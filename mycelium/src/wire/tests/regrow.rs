@@ -1,5 +1,6 @@
-//! A session to regrow and the session regrown, as the socket reads
-//! each and writes it back. Each is said here as the JSON a client
+//! A session to regrow and the session regrown, and a session's
+//! fence to lower and the fence lowered, as the socket reads each
+//! and writes it back. Each is said here as the JSON a client
 //! writes, so these cases read the socket's words and no type of
 //! this build's.
 
@@ -106,6 +107,84 @@ fn a_session_regrown_is_written_as_read_with_the_hold_ended_where_one_was() {
             rest,
             Ok(wanted),
             "a session regrown is written otherwise than read"
+        );
+    }
+}
+
+/// The ask that lowers the fence of a session seen in the agent
+/// fence by mistake.
+fn lowers() -> Value {
+    json!({"LowerFence": {"session": "019b2c4e-7d1a-7c3e-9f10-5a6b7c8d9e0f",
+                          "why": "listed for the fence by hand, by mistake"}})
+}
+
+#[test]
+fn a_fence_to_lower_is_read_as_it_is_asked_and_written_back_the_same() {
+    let read = serde_json::from_value::<Request>(lowers()).map_err(|error| error.to_string());
+    let written = read.map(|read| serde_json::to_value(&read).expect("the ask writes"));
+    assert_eq!(
+        written,
+        Ok(lowers()),
+        "a fence to lower isn't read and written as asked"
+    );
+}
+
+// The ask names a session and says why, and nothing more: who asks
+// it is the node's own judging, and what it is lowered from and to
+// is the node's own record's. A key that would say one is no ask at
+// all, so no asker's word of who vouches is ever left unread, and
+// one that leaves the session or the why out is none either.
+#[test]
+fn a_fence_to_lower_that_says_more_or_less_than_its_session_and_why_is_no_ask() {
+    for more in ["by", "asker", "surface", "from", "to", "fence", "was"] {
+        let mut said = lowers();
+        let lower = said["LowerFence"]
+            .as_object_mut()
+            .expect("a fence to lower");
+        lower.insert(more.to_owned(), json!("person"));
+        assert_eq!(
+            unread(said),
+            format!("unknown field `{more}`, expected `session` or `why`"),
+            "a fence to lower that says its `{more}` is refused for another reason"
+        );
+    }
+    for less in ["session", "why"] {
+        let mut said = lowers();
+        let lower = said["LowerFence"]
+            .as_object_mut()
+            .expect("a fence to lower");
+        lower.remove(less);
+        assert_eq!(
+            unread(said),
+            format!("missing field `{less}`"),
+            "a fence to lower that says no `{less}` is refused for another reason"
+        );
+    }
+}
+
+// What a node answers: the session, and the lowering it keeps of it,
+// which is left out of a session it never saw in a fence. An agent's
+// lowering names the session that asked, and the person's names none.
+#[test]
+fn a_fence_lowered_is_written_as_read_with_the_lowering_where_one_is_kept() {
+    let session = "019b2c4e-7d1a-7c3e-9f10-5a6b7c8d9e0f";
+    let by_an_agent = json!({"was": "fence", "at": "2026-12-09T05:00:00Z", "by": "agent",
+                             "asker": "HARBOR", "asker_session": "s-harbour",
+                             "why": "listed for the fence by hand, by mistake"});
+    let by_the_person = json!({"was": "fence", "at": "2026-12-09T05:00:00Z", "by": "person",
+                               "why": "listed for the fence by hand, by mistake"});
+    for lowered in [Some(by_an_agent), Some(by_the_person), None] {
+        let mut said = json!({"FenceLowered": {"session": session}});
+        if let Some(lowered) = &lowered {
+            said["FenceLowered"]["lowered"] = lowered.clone();
+        }
+        let read =
+            serde_json::from_value::<Response>(said.clone()).map_err(|error| error.to_string());
+        let written = read.map(|read| serde_json::to_value(&read).expect("the answer writes"));
+        assert_eq!(
+            written,
+            Ok(said),
+            "a fence lowered is written otherwise than read, its lowering: {lowered:?}"
         );
     }
 }

@@ -1,7 +1,0 @@
-{
-	"name": "LOOKS_EVERY_MS",
-	"where": "extensions/shell-workflow/temp-code.ts",
-	"number": 10,
-	"unit": "min",
-	"why": "How long after a session's run ended and it asked whether a pass over the temporary folder's compiled code is due, and none was, before a run's end asks again. Ten minutes: a look reads one stamp for each cache, and a pass due on the hour is then started at most ten minutes late by a session whose runs end often."
-}

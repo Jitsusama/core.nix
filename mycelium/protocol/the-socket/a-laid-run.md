@@ -52,7 +52,9 @@ session claims it. The scope of a run the person laid is none of
 those units, and what it asks is the person's own. Known wrong: where
 a run is held in no scope, the node stands above its processes and
 no pi does, so what an agent's laid run asks there is read as the
-person's, as is what a process an agent left behind asks. The node's
+person's, as is what a process an agent left behind asks where the
+kernel tells no job of the node's own process (The Socket). The
+node's
 own unit, where a run its asker waits on runs, is none of those units
 either, and such a run ends with its asker's connection. What an
 agent's laid run reaches is bounded too by its fence's launcher, as

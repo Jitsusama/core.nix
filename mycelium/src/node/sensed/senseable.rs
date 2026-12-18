@@ -41,7 +41,7 @@ pub(in crate::node) const ANSWERED_BY: &str = "what is sensed is answered by `of
 pub(in crate::node) fn is_one(of: &Request) -> bool {
     matches!(
         of,
-        Request::Found { .. } | Request::Sensed { .. } | Request::Senseable(_)
+        Request::Found(_) | Request::Sensed(_) | Request::Senseable(_)
     )
 }
 
@@ -77,8 +77,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Answers `of`, an ask of what is sensed ([`is_one`]).
     pub(in crate::node) async fn of_a_sense(&self, of: Request) -> Reply {
         match of {
-            Request::Found { source, lines } => self.found(source, lines).await,
-            Request::Sensed { cell, after } => self.sensed(cell, after).await,
+            Request::Found(crate::wire::ReceptorFound { source, lines }) => {
+                self.found(source, lines).await
+            }
+            Request::Sensed(crate::wire::SensedAsked { cell, after }) => {
+                self.sensed(cell, after).await
+            }
             Request::Senseable(asked) => Ok(self.senseable(asked).await),
             _ => Err(ANSWERED_BY.to_owned()),
         }

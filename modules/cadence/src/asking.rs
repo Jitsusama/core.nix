@@ -10,6 +10,7 @@
 //! answered, escalated and forgotten on, reading the state between them.
 
 mod budgets;
+mod unlisted;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -165,7 +166,8 @@ fn restart(s: &Snapshot) -> String {
 /// net's question is settled too once its hold is seen to end or pass to
 /// another, as is one about a break on main once the net holds main on
 /// it no more. On a tick that couldn't read the net's holds, no one is
-/// named silent about a break on main (`broken::unknown`).
+/// named silent about a break on main (`broken::unknown`). What is kept
+/// of another machine no realm asked lists is let go unsaid (`unlisted`).
 pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     let mut out = Vec::new();
     let mut escalate = |state: &mut State, key: String, text: String| {
@@ -198,6 +200,7 @@ pub fn tick(s: &Snapshot, state: &mut State) -> Vec<Question> {
     }
 
     settle_holds(s, state);
+    unlisted::let_go(s, state);
     state.asked.retain(|_, q| {
         let answers = match &q.by {
             Some(by) => s.answered_by.get(by).map_or(&[][..], Vec::as_slice),

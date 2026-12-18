@@ -1141,6 +1141,19 @@ provider claims, then from the shapes the person has mapped.
 A reference is a URL, an `owner/repo#number` short form, or
 a bare number inside a checkout.
 
+A bare number means "in this repository", so it is read in the
+checkout the session stands in, or in the one `repo` names:
+
+```
+review_offer ready change:2820169 repo:/trees/wharf/src
+```
+
+A session that starts in a folder of its own, as one on a lent
+machine does, stands in no checkout. There a bare number with
+no `repo` is refused, and the refusal says what does name the
+change: its URL, its short form, or its checkout. `review_say`
+takes no `repo`, so give it the URL or the short form.
+
 This matters most when it is invisible. A checkout can carry
 remotes pointing at two different systems, one of them a
 read-only mirror, and a review posted to the mirror succeeds

@@ -21,10 +21,14 @@
  * carry, a scratch the done file says nothing of, a path that stayed
  * and is needed, a tree the carry left, a branch that stayed, a tree
  * the settle kept, and a settle that didn't end settled each say
- * why. So does a scratch that crossed with no sum held at both ends:
- * nothing here holds what the landing laid against what left, so
- * until a landing's count is held against the done file's
- * (scratch-counted.ts) only a scratch that held nothing is whole.
+ * why. So does a scratch that crossed with no sum held at both ends.
+ * One that followed a pass sent ahead has such a sum: its done file
+ * says what it held in all, by files, bytes and the SHA-256 of each
+ * path with its size, and its landing says what it counted before
+ * it placed a file (scratch-counted.ts); the scratch is whole there
+ * where the two are the same, and the record keeps the count. Any
+ * other that crossed has none, so of those only a scratch that held
+ * nothing is whole.
  *
  * What it doesn't say: the outs of commands still running as the
  * session left, and files in no tree and no scratch, which no carry
@@ -42,6 +46,7 @@ import { writeWhole } from "../write-whole.ts";
 import { CLOCKS_DIFFER_MS } from "./arrival-home.ts";
 import type { Handover } from "./handover.ts";
 import { type OwnHandover, ownSaid } from "./left-own-handover.ts";
+import { countedIn, type Whole, wholeIn } from "./scratch-counted.ts";
 import { packedSaidIn, type StayedNamed } from "./scratch-goes.ts";
 import type { SettleLine } from "./settle.ts";
 import { unlinked } from "./stage.ts";
@@ -99,10 +104,19 @@ export interface LeftRecord {
 	readonly to?: string;
 	/** When that arrival ended, by the landing's clock. */
 	readonly arrived?: string;
-	/** What the done file says its scratch's archive held. */
+	/**
+	 * What the done file says its scratch's archive held, or the
+	 * scratch in all where it followed a pass sent ahead.
+	 */
 	readonly went?: Held;
 	/** What its landing says stands of the scratch as it came. */
 	readonly landed?: Held;
+	/**
+	 * What its landing counted a scratch sent ahead to hold, where
+	 * that is what its done file says left: its files, their bytes,
+	 * and the SHA-256 of each path with its size.
+	 */
+	readonly counted?: Whole;
 	/** What its packing left here that is needed. */
 	readonly stayed: StayedHere;
 	/** What its landing didn't lay, and is needed. */
@@ -245,6 +259,40 @@ function landedOf(done: Handover, landing: LandingHanded | undefined): Landed {
 	};
 }
 
+/** A count of files and their bytes, as a why says it. */
+const heldSaid = (held: Held): string =>
+	`${count(held.files, "file")}, ${count(held.bytes, "byte")}`;
+
+/**
+ * Why a scratch that followed a pass sent ahead isn't known whole
+ * where it landed: `ahead` is what its done file says it held in
+ * all, and `there` its landing's word of the scratch.
+ */
+function aheadLacks(ahead: unknown, there: unknown): string[] {
+	const left = wholeIn(ahead);
+	if (left === undefined) {
+		return [
+			"Its done file says its scratch followed a pass sent ahead and gives no sum of what it held in all, so nothing holds what landed against it.",
+		];
+	}
+	const came = countedIn(there).counted;
+	if (came === undefined) {
+		return [
+			`Its landing says no count of the scratch that was sent ahead of it, so nothing holds what it placed against the ${heldSaid(left)} that left.`,
+		];
+	}
+	if (came.files !== left.files || came.bytes !== left.bytes) {
+		return [
+			`Its landing counted ${heldSaid(came)} of its scratch, and ${heldSaid(left)} left here, so its scratch isn't whole there.`,
+		];
+	}
+	return came.sha256 === left.sha256
+		? []
+		: [
+				`Its landing counted the ${heldSaid(left)} that left under another sum, so a path or a size differs there.`,
+			];
+}
+
 /** Why the scratch isn't known whole where it landed, from what both ends say of it. */
 function scratchLacks(
 	done: Handover,
@@ -280,6 +328,9 @@ function scratchLacks(
 			`${count(unlaid.needed, "path")} of its scratch ${verb(unlaid.needed, "wasn't", "weren't")} laid where it landed and ${verb(unlaid.needed, "is", "are")} needed: ${namesOf(unlaid)}`,
 		);
 	}
+	if (done.scratch.ahead !== undefined) {
+		return [...lacks, ...aheadLacks(done.scratch.ahead, there)];
+	}
 	const went = heldIn(done.scratch);
 	const nothingWent =
 		went?.files === 0 &&
@@ -290,7 +341,7 @@ function scratchLacks(
 		const both =
 			went === undefined || came === undefined
 				? ""
-				: ` (${count(came.files, "file")}, ${count(came.bytes, "byte")} there; ${count(went.files, "file")}, ${count(went.bytes, "byte")} packed here)`;
+				: ` (${heldSaid(came)} there; ${heldSaid(went)} packed here)`;
 		lacks.push(
 			`No sum holds what its landing laid against what left${both}, so its scratch isn't known whole there.`,
 		);
@@ -367,8 +418,15 @@ export function recordOf(recording: Recording): LeftRecord {
 			`${all.length - lacks.length} more that this record has no room for.`,
 		);
 	}
-	const went = heldIn(done.scratch);
+	const ahead = isRecord(done.scratch) ? done.scratch.ahead : undefined;
+	const went = heldIn(ahead === undefined ? done.scratch : ahead);
 	const came = landed.lacks.length === 0 ? heldIn(landed.scratch) : undefined;
+	const counted =
+		landed.lacks.length === 0 &&
+		ahead !== undefined &&
+		aheadLacks(ahead, landed.scratch).length === 0
+			? countedIn(landed.scratch).counted
+			: undefined;
 	return {
 		session: done.session,
 		hypha: done.quest,
@@ -378,6 +436,7 @@ export function recordOf(recording: Recording): LeftRecord {
 		...(landed.arrived === undefined ? {} : { arrived: landed.arrived }),
 		...(went === undefined ? {} : { went }),
 		...(came === undefined ? {} : { landed: came }),
+		...(counted === undefined ? {} : { counted }),
 		stayed,
 		unlaid,
 		...(own === undefined || own.entries === 0 ? {} : { own }),

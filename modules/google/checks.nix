@@ -519,8 +519,8 @@ onLinux {
   # The table a machine that senses the mail gives its node, handed to
   # the node of the mycelium locked here, started on it, with each line
   # as google-senses hands one (the inbox with mail waiting and with
-  # none, each sort of it as a part, a conversation waiting, quiet and
-  # not held; src/sense/mail.rs)
+  # none, each sort of it as a unit beside the inbox, a conversation
+  # waiting, quiet and not held; src/sense/mail.rs)
   # and a line of every shape with every field senses-mail.json says,
   # plain and at the longest id and time and the largest count written
   # here, as the calendar's are handed above and for its reasons. A line
@@ -566,14 +566,14 @@ onLinux {
           waiting = 1;
           latest = plain.time;
         })
-        (said "inbox/direct" {
+        (said "sorted/direct" {
           waiting = 1;
           latest = plain.time;
           thread = plain.id;
         })
-        (said "inbox/list" { waiting = 0; })
-        (said "inbox/notice" { waiting = plain.count; })
-        (said "inbox/summary" {
+        (said "sorted/list" { waiting = 0; })
+        (said "sorted/notice" { waiting = plain.count; })
+        (said "sorted/summary" {
           waiting = 1;
           latest = plain.time;
         })
@@ -595,7 +595,13 @@ onLinux {
           fields.messages = 1;
         })
         (builtins.toJSON {
-          unit = "mail/work/inbox/planted";
+          unit = "mail/work/sorted/planted";
+          fields.waiting = 1;
+        })
+        # A sort beneath the inbox, which the node would tell to each
+        # cell that keeps the whole inbox.
+        (builtins.toJSON {
+          unit = "mail/work/inbox/direct";
           fields.waiting = 1;
         })
         (builtins.toJSON {

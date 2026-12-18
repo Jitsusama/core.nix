@@ -8,7 +8,13 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fromElsewhere, goneFrom, peer, startSession } from "./support/mesh.ts";
+import {
+	endedFrom,
+	fromElsewhere,
+	goneFrom,
+	peer,
+	startSession,
+} from "./support/mesh.ts";
 
 describe("a question from an asker gone elsewhere", () => {
 	const later = () => vi.setSystemTime(Date.now() + 5 * 60 * 1000 + 1000);
@@ -51,7 +57,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent, tools } = await start();
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 		keptGone();
 		const answer = await tools
 			.get("mesh_send")
@@ -71,7 +77,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
 		const refused = async (call: string) => {
-			goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+			endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 			const answer = await tools
 				.get("mesh_send")
 				?.execute(call, { intent: "fyi", text: "yes", re: question.id });
@@ -116,7 +122,7 @@ describe("a question from an asker gone elsewhere", () => {
 		] as const) {
 			later();
 			await vi.waitFor(() => expect(sent).toHaveLength(count));
-			goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+			endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 			const answer = await tools
 				.get("mesh_send")
 				?.execute(call, { intent: "fyi", text: "yes", re: question.id });
@@ -140,7 +146,7 @@ describe("a question from an asker gone elsewhere", () => {
 		await vi.waitFor(() => expect(sent).toHaveLength(2));
 		later();
 		await vi.waitFor(() => expect(sent).toHaveLength(3));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 		for (const call of ["call-1", "call-2"]) {
 			const answer = await tools
 				.get("mesh_send")
@@ -184,7 +190,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent } = await start(onScreen(notify));
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
@@ -207,7 +213,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
 		const gone = () =>
-			goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+			endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 		const heldSaid = () =>
 			notify.mock.calls.filter(([text]) =>
 				String(text).startsWith("Mesh: holding back"),
@@ -231,7 +237,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent } = await start(onScreen(notify));
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
@@ -257,7 +263,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent } = await start(onScreen(notify));
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
@@ -278,7 +284,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent } = await start();
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
@@ -294,7 +300,7 @@ describe("a question from an asker gone elsewhere", () => {
 		peer("01a2-zq7k2m", ["ZQ7K2M"], []);
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
@@ -308,7 +314,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent } = await start();
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 5 * 60 * 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 5 * 60 * 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();
@@ -322,7 +328,7 @@ describe("a question from an asker gone elsewhere", () => {
 		const { sent } = await start();
 		const question = asked();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		goneFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
+		endedFrom("room-a", "ZQ7K2M", Date.parse(question.at) + 1000);
 
 		vi.useFakeTimers({ toFake: ["Date"] });
 		later();

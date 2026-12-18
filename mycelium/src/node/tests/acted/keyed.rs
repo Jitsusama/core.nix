@@ -30,6 +30,8 @@ use super::typed_within::{
 };
 use super::*;
 
+mod on_a_mac;
+
 /// The portal's process, as the stand-in kernel names it.
 const PORTAL: i32 = 62;
 

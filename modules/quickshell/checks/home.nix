@@ -24,6 +24,7 @@ let
       "WaitingOnYou.qml" = ../WaitingOnYou.qml;
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
+      "WaitingRises.js" = ../WaitingRises.js;
       "WaitingWord.js" = ../WaitingWord.js;
       "PiSource.js" = ../PiSource.js;
       "QuestId.js" = ../QuestId.js;
@@ -56,8 +57,10 @@ let
       '';
       "Notices.qml" = singleton "Notices.qml" ''
         property var live: ({})
+        property var settled: ({})
+        property int settlings: 0
         function mark(id, read, how) {}
-        function settleWaiting(standing) {}
+        function settleWaiting(standing) { settled = standing; settlings += 1; }
       '';
     };
 in
@@ -480,7 +483,10 @@ in
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
-  # holds WaitingWord.js and launcher/NeedsYou.js to. And an ask the agents
+  # holds WaitingWord.js and launcher/NeedsYou.js to. A to-do's notice is
+  # given as its row rises on his list, once, as
+  # modules/quickshell/tests/waiting-rises.qml holds WaitingRises.js to.
+  # And an ask the agents
   # daemon serves that stands on no row of his list is said once past its
   # bound, as modules/quickshell/tests/ask-life.qml holds
   # launcher/AskLife.js to.
@@ -494,7 +500,9 @@ in
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
       cp ${../tests/waiting-afar.qml} waiting-afar.qml
       cp ${../tests/waiting-word.qml} waiting-word.qml
+      cp ${../tests/waiting-rises.qml} waiting-rises.qml
       cp ${../tests/far-record.js} far-record.js
+      cp ${../tests/folder-to-do.js} folder-to-do.js
       cp ${../tests/wants-left.qml} wants-left.qml
       cp ${../tests/ask-life.qml} ask-life.qml
       cp ${../launcher/AskLife.js} AskLife.js
@@ -502,6 +510,7 @@ in
         "Rides.js"
         "Waiting.js"
         "WaitingAfar.js"
+        "WaitingRises.js"
         "WantSums.js"
         "WantsLeft.js"
       ]}
@@ -513,6 +522,7 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-on-you.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-rises.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
@@ -548,8 +558,16 @@ in
   # one raised anew already rung. One back that he answers is told as
   # answered as it leaves, and the folder's, on which the stand-in daemon
   # keeps no word of his, is told in the second run as waiting on and
-  # back no longer. The journal's lines are held to their words after
-  # each.
+  # back no longer. Three runs more, each over a state folder of its
+  # own, hold when a notice is given: one told gone and back at once
+  # doesn't ring, one that left his list, was forgotten and rises again
+  # does, one said again while its row stands doesn't, and one its
+  # session renamed doesn't, whose notice the stand-in for the notices
+  # is told stands. Every run is made before any is judged, so
+  # each case that fails is read on its own, but the second over the
+  # one state folder, which is not made where the first failed: it
+  # would be read over half a state. The journal's lines are held to
+  # their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -561,9 +579,17 @@ in
           exit 1
         fi
       '';
-      ran = run: ''
+      saidTimes = run: times: wanted: ''
+        count=$(grep -cF -- ${lib.escapeShellArg wanted} ${run}.log || true)
+        if [ "$count" != ${toString times} ]; then
+          echo "${run} said this $count times, not ${toString times}: "${lib.escapeShellArg wanted}
+          exit 1
+        fi
+      '';
+      ran = state: run: ''
         : > noticed
-        RUN=${run} timeout 60 ${qs} -p shell.qml > ${run}.log 2>&1 || { cat ${run}.log; exit 1; }
+        export XDG_STATE_HOME=$TMPDIR/${state}
+        RUN=${run} timeout 60 ${qs} -p shell.qml > ${run}.log 2>&1 || failed="$failed ${run}"
         cat ${run}.log
       '';
     in
@@ -575,13 +601,40 @@ in
       mkdir -m 700 runtime
       mkdir runtime/daemons bin
       ln -s ${notifySend} bin/notify-send
-      export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state XDG_RUNTIME_DIR=$PWD/runtime
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime
       export LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
       export NOTICED=$PWD/noticed PATH=$PWD/bin:$PATH
       ${shellFolderLint}
-      ${ran "first"}
+      failed=
+      ${ran "left" "left"}
+      ${ran "resaid" "resaid"}
+      ${ran "renamed" "renamed"}
+      ${ran "state" "first"}
+      case "$failed" in
+      *first*) echo "the again run wasn't made: the first, whose state it starts over, failed" ;;
+      *)
+        ${ran "state" "again"}
+        ;;
+      esac
+      if [ -n "$failed" ]; then
+        echo "these runs' cases didn't hold:$failed"
+        exit 1
+      fi
+      ${saidTimes "left" 2 "slack:home of this machine's folder, new on the person's list"}
+      ${saidTimes "left" 1 "slack:home of this machine's folder, its row had its notice"}
+      ${said "resaid" ":sign of the session KTT752, new on the person's list"}
+      ${said "resaid" "no notice was given for a to-do QEST-20261215-KTT752:sign of the session KTT752"}
+      ${said "resaid" "KTT752, said again while its row stands, its notice given"}
+      ${said "renamed" "no notice was given for a to-do slack:house of this machine's folder, one row"}
+      ${said "renamed" "renamed: it took the place of a to-do slack:home of this machine's folder and asks"}
+      ${said "renamed" "a notice was given for a to-do slack:garden of this machine's folder, new on the"}
       ${said "first" "heard here for the first time, and the 1 that stood is remembered as said"}
-      ${said "first" "a notice was given for a to-do the session KTT752 said on another machine"}
+      ${said "first" "a notice was given for a to-do QEST-20261215-KTT752:review of the session KTT752,"}
+      ${said "first" ":anew of the session KTT752, back under the person's done (a)"}
+      ${said "first" "a notice was given for a to-do slack:home of this machine's folder, back under the"}
+      ${said "first" ":review of the session KTT752, its row had its notice"}
+      ${said "first" "ends-unfinished-KTT752 of the session KTT752, said again while its row stands"}
+      ${said "first" "KTT752: it is that session's ask, and the ask's notice, which the person has had,"}
       ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
       ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
@@ -601,7 +654,6 @@ in
       ${said "first" "slack:home of this machine's folder waits again, raised anew since the person's"}
       ${said "first" "given on it (a), a new ask, so it rings once"}
       ${said "first" "of the session KTT752, back (a), rings nothing after all: that session's ask, which"}
-      ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "again" "slack:home of this machine's folder, back (a), stood"}
       ${said "again" " s and waits on, no longer back under the person's word"}

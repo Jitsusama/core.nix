@@ -22295,8 +22295,7 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_) =
-                request
+            if let crate::wire::Request::EndStart(_) | crate::wire::Request::EndOrphan(_) = request
             {
                 ended = Some(request);
             }
@@ -22345,11 +22344,11 @@ mod tests {
         );
         assert_eq!(
             ended,
-            Some(crate::wire::Request::EndStart {
+            Some(crate::wire::Request::EndStart(crate::wire::EndStartAsked {
                 held: "h-1".to_owned(),
                 from: "kestrel".to_owned(),
                 cell: "OSPREY".to_owned(),
-            })
+            }))
         );
         let (reply, ended) = a_starters_end_as_handed_on(realm("skiff")).await;
         assert_eq!(
@@ -41019,7 +41018,7 @@ mod tests {
         let ended = heard.into_iter().find(|request| {
             matches!(
                 request,
-                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_)
+                crate::wire::Request::EndStart(_) | crate::wire::Request::EndOrphan(_)
             )
         });
         (answers.remove(&2).expect("its end is answered"), ended)
@@ -41041,11 +41040,11 @@ mod tests {
         };
         let starter = || hold::end::Asker::Starter("TERN01".to_owned());
         let handed_on: Reply = Err("it starts nothing".to_owned());
-        let to_the_node = Some(crate::wire::Request::EndStart {
+        let to_the_node = Some(crate::wire::Request::EndStart(crate::wire::EndStartAsked {
             held: "h-1".to_owned(),
             from: "tern".to_owned(),
             cell: "TERN01".to_owned(),
-        });
+        }));
         let refused: Reply = Err("skiff ends nothing for a worker".to_owned());
 
         let (reply, ended) =

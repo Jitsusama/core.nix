@@ -50,8 +50,8 @@ use mycelium::store::Store as _;
 use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
-    Answer, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response, Run, Saying, Sprout,
-    StartsAct, Tell, title_refused,
+    AgentMachines, Answer, EndAsked, Entered, Entries, NO_SUCH_ASK, Ran, Reply, Request, Response,
+    Run, Saying, Sprout, StartsAct, Tell, title_refused,
 };
 use mycelium::{
     carry, from_before, hold, hosted_attach, install, link, node, place, rejoin, served,
@@ -1663,12 +1663,12 @@ struct Node {
     ways: Option<PathBuf>,
     /// How many seconds a link whose way in turned this machine away
     /// waits before it is dialled once more, and again after each such
-    /// try is refused. Unnamed, as on a person's machine, a refusal
-    /// stands until its record is removed, since each try is a failed
-    /// login someone may see. A machine linking only to machines like
-    /// it, whose keys are let in as each is made, as made machines do
-    /// each other, names it, so a key not let in yet when it first dials
-    /// isn't kept out for good.
+    /// try is refused. Unnamed, as on a person's machine, it is 3600,
+    /// since each try is a failed login someone may see; removing the
+    /// refusal's record dials it sooner. A machine linking only to
+    /// machines like it, whose keys are let in as each is made, as made
+    /// machines do each other, names fewer, so a key not let in when
+    /// it first dials is tried again sooner.
     #[arg(long, value_name = "SECS")]
     refused_again_after: Option<u64>,
     /// A machine to keep linked with through a provider's program, as
@@ -3110,10 +3110,10 @@ fn say_found(
         *client = Client::connect_whole_within(socket, FOUND_WITHIN, FOUND_ANSWER_AT_MOST)
             .map_err(cut(false))?;
     }
-    let found = Request::Found {
+    let found = Request::Found(mycelium::wire::ReceptorFound {
         source: source.to_owned(),
         lines: lines.to_vec(),
-    };
+    });
     let reply =
         answered(client, &found).map_err(|cut| went(cut, socket, "a saying", FOUND_WITHIN))?;
     match reply {
@@ -3636,7 +3636,7 @@ fn orchestrates(
     match free {
         Some(quest) => Request::Free { quest },
         None if heads.is_none() && quests.is_empty() && !forget => Request::Orchestrating,
-        None => Request::Orchestrates { heads, quests },
+        None => Request::Orchestrates(mycelium::wire::OrchestratesAsked { heads, quests }),
     }
 }
 
@@ -3961,7 +3961,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             lines: Lines,
         } => {
             let act = act.into();
-            print_reply(&socket, &Request::Rooms { act, machine })
+            print_reply(&socket, &Request::Rooms(AgentMachines { act, machine }))
         }
         Action::Made(asked) => return made_said::say(&socket, asked),
         Action::Bearing(asked) => return bearing::asked(&socket, worker.as_deref(), &realm, asked),
@@ -4206,7 +4206,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             let this = rustix::process::geteuid().as_raw();
             return attach_next(socket, realm, &held, this);
         }
-        Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
+        Tree::End(id, tree) => print_reply(socket, &Request::End(EndAsked { held: id, tree })),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
         Tree::StoodOwn => stood_own(),
@@ -10354,7 +10354,7 @@ fn end_own(socket: &Path) -> io::Result<()> {
                  `mycelium holds` lists what is held here, and holds ID end ends one",
             )
         })?;
-    print_reply(socket, &Request::End { held, tree: None })
+    print_reply(socket, &Request::End(EndAsked { held, tree: None }))
 }
 
 /// Ends the lane held as `id` that this session's cell sprouted on a
@@ -10690,7 +10690,7 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 /// a worker socket named so among them, so its words are said as
 /// they came too.
 fn print_stood(socket: &Path, held: bool, machine: String) -> io::Result<()> {
-    match Client::connect(socket)?.ask(&Request::Stood { machine })? {
+    match Client::connect(socket)?.ask(&Request::Stood(mycelium::wire::TakeStood { machine }))? {
         Ok(Response::Stood(stood)) => print_line(&stood),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than how a take went",
@@ -12874,18 +12874,18 @@ mod tests {
         assert_eq!(asked(&[]), Ok(Request::Orchestrating), "bare, it reads");
         assert_eq!(
             asked(&["--forget"]),
-            Ok(Request::Orchestrates {
+            Ok(Request::Orchestrates(mycelium::wire::OrchestratesAsked {
                 heads: None,
                 quests: Vec::new()
-            }),
+            })),
             "--forget forgets"
         );
         assert_eq!(
             asked(&["--heads", "QEST-20261007-WCJQSG", "QEST-20261108-OSPHT4"]),
-            Ok(Request::Orchestrates {
+            Ok(Request::Orchestrates(mycelium::wire::OrchestratesAsked {
                 heads: Some("QEST-20261007-WCJQSG".to_owned()),
                 quests: vec!["QEST-20261108-OSPHT4".to_owned()]
-            }),
+            })),
             "and naming quests claims them"
         );
         assert_eq!(

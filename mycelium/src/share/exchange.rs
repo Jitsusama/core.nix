@@ -52,8 +52,10 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
+mod bound_ahead;
 pub mod carried_beside;
 mod carry_named;
+mod caught_up;
 mod emptied;
 mod ended_carried;
 mod ended_given;
@@ -84,6 +86,7 @@ mod took_said;
 
 use above_kept::ABOVE;
 pub use begun_listed::{BegunListed, TookUp};
+pub use bound_ahead::{AHEAD, AHEAD_LARGEST, BOUND};
 use carry_named::names_read;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
@@ -4467,6 +4470,8 @@ struct Beside {
     direct: BTreeMap<String, bool>,
     /// Whether the log was told that word can't be read.
     unread: bool,
+    /// The sessions' ahead files it said it holds ([`bound_ahead`]).
+    ahead: bound_ahead::Heard,
 }
 
 /// The start of the key of each file under `machine`'s own folder of a
@@ -5560,6 +5565,7 @@ impl Exchange {
             || self.places.given(&self.other, id)
             || self.serves_above(id)
             || self.says_record_beside(id)
+            || self.names_ahead(id)
     }
 
     /// The quests this machine shares that are said and served to the
@@ -5583,6 +5589,7 @@ impl Exchange {
         let listed = listed.map(|mut given| {
             given.extend(self.untaken.above.iter().cloned());
             given.extend(self.named_beside());
+            given.extend(self.named_ahead());
             given
         });
         let Some(given) = listed else {
@@ -6579,17 +6586,7 @@ impl Exchange {
             self.hold_journey(id, &looked.ledger, &files);
         }
         self.sent_before(id, &looked.ledger, &files);
-        if !looked.ledger.would_read_by(&self.other, &files) {
-            return Ok(());
-        }
-        // A worker says so once a file as it takes a quest, so what
-        // it holds is written soon and not at each word.
-        let mut held = looked.to_change();
-        let again = held.ledger.read_again(&self.other, &files);
-        if held.ledger.read_by(&self.other, files) {
-            held.keep_soon(again)?;
-        }
-        Ok(())
+        self.keeps_read(id, looked, files)
     }
 
     /// Keeps this end's journey of quest `id` as the worker given it to
@@ -7175,6 +7172,7 @@ impl Exchange {
         self.read_beside();
         turns.extend(self.hear_marked_since());
         turns.extend(self.hear_record_kept());
+        turns.extend(self.ahead_looked_whole());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
@@ -9469,6 +9467,7 @@ impl Exchange {
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
+        self.rest.awaited.forget(id);
         self.watch.forget(id);
         self.above_again = true;
         said!("{id} {why}, so it is shared no longer");
@@ -9567,13 +9566,8 @@ impl Exchange {
     /// what this end says back before any of it leaves
     /// ([`Self::outbound`]), for a look that says it with the rest.
     fn heard(&mut self, say: Say) -> io::Result<Vec<Say>> {
-        let say = if self.sibling() {
-            match self.heard_of_sibling(say) {
-                Some(say) => say,
-                None => return Ok(Vec::new()),
-            }
-        } else {
-            say
+        let Some(say) = self.heard_beside(say) else {
+            return Ok(Vec::new());
         };
         let first = self.first_answer(&say);
         let mut says = self.answer(say)?;
@@ -9591,11 +9585,7 @@ impl Exchange {
     /// this once, as it leaves.
     fn outbound(&mut self, says: Vec<Say>) -> Vec<Say> {
         let says = self.over_theirs(says);
-        let says = if self.sibling() {
-            self.said_to_sibling(says)
-        } else {
-            says
-        };
+        let says = self.said_beside(says);
         for say in &says {
             if let Say::Want { quest, file, .. } = say {
                 self.leaves((quest.clone(), file.clone()));
@@ -15278,6 +15268,7 @@ mod tests {
 
     mod above_named;
     mod beside_record;
+    mod bound_ahead;
     mod emptied_then_written;
     mod ended_carried;
     mod ended_given;
@@ -15285,6 +15276,7 @@ mod tests {
     mod ended_unread;
     mod failed_named;
     mod gift_named_next;
+    mod gift_written;
     mod given_read_once;
     mod held_already;
     mod known_there;
@@ -15308,6 +15300,7 @@ mod tests {
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
+    mod word_held_back;
 
     // #664's look (F1, F3, F4, F8): each line a worker's words reach is
     // said with them escaped, so a newline in a quest id, a gate's key or

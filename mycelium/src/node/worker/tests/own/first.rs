@@ -275,6 +275,66 @@ async fn a_lay_that_stopped_is_followed_again_once_a_harness_is_laid_anew() {
     .expect("the worker's run");
 }
 
+/// The first hold of `machine` follows the harness laid in `dir` and
+/// its program ends at once, its holder starting nothing else and
+/// keeping `how` (`code` or `signal`) as `number`: the second is told
+/// the lay stopped, and this is why, in a line a session reads whole.
+fn the_first_ends_at_its_start(
+    machine: &Shared<Memory>,
+    dir: &Path,
+    how: &str,
+    number: i32,
+) -> String {
+    the_first_goes_and_the_second_waits(machine, dir);
+    let now = jiff::Timestamp::now().to_string();
+    let mut outcome = json!({"id": FIRST, "command": ["pi"], "since": now, "at": now});
+    outcome[how] = json!(number);
+    fs::write(
+        machine.held.join(format!("{FIRST}.ended")),
+        outcome.to_string(),
+    )
+    .expect("how it ended is kept");
+    let stopped = the_first_ends_and_the_lay_stops(machine);
+    assert!(
+        !named(&machine.held, SECOND),
+        "the second runs on as it is: {stopped}"
+    );
+    let why = stopped["Err"].as_str().unwrap_or_default().to_owned();
+    assert!(why.len() <= 240, "{} bytes: {why}", why.len());
+    why
+}
+
+// A launcher that starts and can't run what it names exits 126 inside
+// its first second, and its holder, with nothing else to start, ends
+// the hold. No session was ever present from it, so the lay stops at
+// that one hold, and the rest read the code its holder kept.
+#[tokio::test]
+async fn a_first_whose_program_exits_126_at_its_start_stops_the_lay_and_says_the_code() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = machine(dir.path());
+    let dir = dir.path().to_owned();
+    let exits = move || the_first_ends_at_its_start(&machine, &dir, "code", 126);
+    let why = (tokio::task::spawn_blocking(exits).await).expect("the worker's run");
+    assert!(
+        why.contains(FIRST) && why.ends_with("the hold ended, code 126"),
+        "it says which hold went and the code it exited with: {why}"
+    );
+}
+
+// One killed at its start exited with no code: the signal is said.
+#[tokio::test]
+async fn a_first_whose_program_is_killed_at_its_start_stops_the_lay_and_says_the_signal() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = machine(dir.path());
+    let dir = dir.path().to_owned();
+    let killed = move || the_first_ends_at_its_start(&machine, &dir, "signal", 9);
+    let why = (tokio::task::spawn_blocking(killed).await).expect("the worker's run");
+    assert!(
+        why.contains(FIRST) && why.ends_with("the hold ended, signal 9"),
+        "it says which hold went and the signal that ended it: {why}"
+    );
+}
+
 // A session whose quit failed takes its naming back and runs on
 // (`UnnameOwn`): it went nowhere, so nothing waits on it.
 #[tokio::test]
