@@ -17,3 +17,29 @@ impl Stamp {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::{Duration, SystemTime};
+
+    use super::super::Folder;
+
+    // Its own fault: a file given its written time alone, which the
+    // system tells a watch of as of a write.
+    #[test]
+    fn a_file_touched_is_given_both_its_times() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("one.json");
+        fs::write(&file, "{}").expect("laid");
+        let folder = Folder::open(dir.path(), &[]).expect("the folder opens");
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(86_400);
+        folder.touch("one.json", at).expect("touched");
+        let found = fs::metadata(&file).expect("looked at");
+        assert_eq!(
+            (found.modified().ok(), found.accessed().ok()),
+            (Some(at), Some(at)),
+            "when it was written and when it was read"
+        );
+    }
+}
