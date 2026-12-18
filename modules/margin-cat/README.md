@@ -226,7 +226,14 @@ lteters in"); its body stays behind the bag, so nothing changes side.
 The other is a letter in its jaws, drawn
 over the puppy and the bag, whole: under the puppy the end at its chest
 was hidden, up to a fifth of its ink, and it read as a smaller letter
-than the laid ones (Joel, 2026-12-16 16:33Z). Sat holding a letter out
+than the laid ones (Joel, 2026-12-16 16:33Z). With its bag on, the
+letter is drawn two pixels further out the way it faces than where its
+jaws are (`MarginCatHolds.js`), so two columns of its chest show between
+the letter's end and the bag: the two met edge to edge and read as one
+shape, the bag the larger for it. Three quarters round and sat looking
+up it's one pixel, and square on to him none, the letter laid over it.
+Only the drawing moves: the ledge hands the row the letter so and keeps
+where its jaws are, which every script plans from. Sat holding a letter out
 it sits eight pixels further out than at ease (`Posts.OFFERS`), so the
 letter is two clear pixels off the bag; on a top with less than 110
 pixels out from her middle it holds it out from its seat, the letter
