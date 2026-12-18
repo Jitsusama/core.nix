@@ -97,7 +97,7 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn served_quests(&self) -> Vec<serde_json::Value> {
         self.served
             .records("quest")
-            .map(|records| records.into_values().collect())
+            .map(|records| records.values().map(crate::daemon::Record::value).collect())
             .unwrap_or_default()
     }
 }

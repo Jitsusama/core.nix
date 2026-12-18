@@ -47,9 +47,9 @@ impl<S: Store> Shared<S> {
 
     /// The quests the node serves, by address: the ones last read
     /// while the quests' watch has been told of nothing since, and
-    /// else read now, every one copied once. None is kept where it
+    /// else read now, every one parsed once. None is kept where it
     /// serves no quests.
-    fn quests_named(&self) -> Named {
+    pub(super) fn quests_named(&self) -> Named {
         let told = self.served.told("quest").map(|told| *told.borrow());
         let mut kept = self.quests.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let (Some(told), Some((read_at, quests))) = (told, kept.as_ref())
@@ -59,12 +59,13 @@ impl<S: Store> Shared<S> {
         }
         #[cfg(test)]
         QUESTS_READ.set(QUESTS_READ.get() + 1);
-        let named = |quest: Value| {
+        let named = |quest: &daemon::Record| {
+            let quest = quest.value();
             let address = quest.get("address")?.as_str()?.to_owned();
             Some((address, quest))
         };
         let quests = self.served.records("quest").unwrap_or_default();
-        let quests: Named = Arc::new(quests.into_values().filter_map(named).collect());
+        let quests: Named = Arc::new(quests.values().filter_map(named).collect());
         *kept = told.map(|told| (told, Arc::clone(&quests)));
         quests
     }

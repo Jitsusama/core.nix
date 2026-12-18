@@ -7044,8 +7044,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             sensing::KIND => Some(self.sensing.records()),
             starts::KIND => Some(self.starts.records()),
             kinds::LEAVES => Some(self.leaves_records()),
-            // Shown but any whose act is done; the node's own judgements read every record.
-            _ => self.served.shown(kind),
+            // Shown but any whose act is done, each the bytes the served keep.
+            _ => return self.served.shown(kind),
         }?;
         // Each held as its bytes as soon as it is made, so the kind is never
         // held whole twice.
@@ -11830,7 +11830,8 @@ impl<S: Store> Shared<S> {
             .served
             .records("quest")
             .unwrap_or_default()
-            .into_values()
+            .values()
+            .map(daemon::Record::value)
             .collect();
         // Where the park markers can't be read, which park its holder
         // wakes can't be told, so none is, and that is said once.
@@ -17487,7 +17488,7 @@ impl<S: Store> Shared<S> {
     /// naming `address`, where it can't be read.
     fn quests_holding(&self, session: &str, address: &str) -> Result<Option<Vec<String>>, String> {
         let quests = match self.served.records_whole("quest") {
-            Some(Ok(quests)) => quests,
+            Some(Ok(quests)) => quests.into_values().map(|quest| quest.value()),
             Some(Err(why)) => {
                 return Err(format!(
                     "the harness's list of hyphae can't be read ({why}), so {address} isn't carried"
@@ -17497,9 +17498,8 @@ impl<S: Store> Shared<S> {
         };
         Ok(Some(
             quests
-                .values()
                 .filter(|quest| ordered::open(quest) && ordered::attached(quest, session))
-                .map(|quest| ordered::id(quest).to_owned())
+                .map(|quest| ordered::id(&quest).to_owned())
                 .collect(),
         ))
     }
