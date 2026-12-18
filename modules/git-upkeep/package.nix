@@ -9,6 +9,7 @@
 # coreutils for stat, df, du and timeout as GNU spells them, on a Mac as
 # on Linux, findutils for the find that looks for a link in a clone, and
 # lsof to say whether a lock or a part-written pack is held open. The
+# reader of nights takes GNU's grep to keep the lines it judges by. The
 # test of a start takes timeout from coreutils and systemctl from
 # systemd, so it is Linux's alone. The test of a build asks pgrep, which
 # a Mac has of its own and Linux takes from procps. Each program is
@@ -17,6 +18,7 @@
 {
   coreutils,
   findutils,
+  gnugrep,
   lib,
   lsof,
   procps,
@@ -56,7 +58,10 @@ let
     };
     unkept = writeShellApplication {
       name = "git-upkeep-unkept";
-      runtimeInputs = [ coreutils ];
+      runtimeInputs = [
+        coreutils
+        gnugrep
+      ];
       text = builtins.readFile ./unkept.sh;
     };
   };

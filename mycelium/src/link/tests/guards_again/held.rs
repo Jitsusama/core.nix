@@ -260,12 +260,12 @@ async fn a_machine_held_by_its_reach_is_sent_only_the_quests_given_to_it() {
 
 // A second lived beside it: nothing failed whether or not the log
 // says that a held machine is told each session on a quest kept
-// home as a room is. It is no worker by its way in and may be the
-// person's own, held only by a node's silence, so the log says
-// it, with what each machine is taken for. Skiff keeps a quest
-// home, and a session on it stands as tern, held, is kept among
-// the machines, and another on it starts after: no word of the
-// quest's title crosses, from the link's first word on.
+// home as an agents' machine is. It is no worker by its way in and may be
+// the person's own, held only by a node's silence, so the log says it, with
+// what each machine is taken for. Skiff keeps a quest home, and a session
+// on it stands as tern, held, is kept among the machines, and another on it
+// starts after: no word of the quest's title crosses, from the link's first
+// word on.
 #[tokio::test]
 async fn a_machine_held_by_its_reach_is_told_no_title_of_a_quest_kept_home_which_the_log_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");

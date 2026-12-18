@@ -124,7 +124,7 @@ BYTE, RGB, RGBA = 8, 2, 6
 # (modules/margin-cat/MarginCatLetters.js's FIRST and SEAT, MarginCatMail.js's LIES), and how
 # many of those pixels her drawing is across; and how much further out each letter under the
 # top one begins (MarginCatLetters.js's FAN).
-FIRST, SEAT, LAIN, SQUARE = 14, 76, 80, 32
+FIRST, SEAT, LAIN, SQUARE = 14, 74, 78, 32
 FAN = 5
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.

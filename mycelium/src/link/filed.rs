@@ -44,7 +44,7 @@ use crate::record::Intent;
 use crate::wire::Draft;
 
 /// How many tellings a link writes while it stands: as many as it is
-/// told stubs of one machine's sessions, since a room can hold many
+/// told stubs of one machine's sessions, since a machine can hold many
 /// lanes and a reading back brings each one's.
 pub(super) const TELLINGS_MOST: usize = super::stubs::MOST_FROM;
 

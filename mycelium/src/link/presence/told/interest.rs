@@ -83,19 +83,19 @@ pub const LAUNCHER: [&str; 10] = [
 /// it is the harness's.
 pub const FOOTER: &str = "footer";
 
-/// Whether a session is paused, which a room's node counts a team's
+/// Whether a session is paused, which a machine's node counts a team's
 /// paused by: of the launcher's fields the one a worker machine beside
 /// this one is told ([`Reads::Beside`]).
 const PAUSED: &str = "paused";
 
-/// What a session waits on of its own, which a room's node reads to
-/// tell no lane idle that waits: told a room beside this one with a
-/// stub as with a whole body ([`Reads::StubBeside`]).
+/// What a session waits on of its own, which a machine's node reads to tell
+/// no lane idle that waits: told a machine beside this one with a stub as
+/// with a whole body ([`Reads::StubBeside`]).
 const WAITS: &str = "waits";
 
 /// Where a presence's usage says when its session's last model call
-/// ended, which a room's node dates a far lane's idleness by: all a
-/// room beside this one is told of a session's usage.
+/// ended, which a machine's node dates a far lane's idleness by: all a
+/// machine beside this one is told of a session's usage.
 pub const LAST_TURN: &str = "/turns/last/at";
 
 /// The field no worker is told of this machine's sessions, whole or as
@@ -230,10 +230,10 @@ pub struct Interest {
     /// Each cell a worker's session names as its steward, by its
     /// address uppercased.
     named: BTreeSet<String>,
-    /// Each session of a room beside this one, by its id and by each
-    /// of its addresses, uppercased: who a session here may name as
-    /// leading it ([`Self::leads`]). None of a worker by its way in
-    /// ([`Self::of`]), which is told as it ever was.
+    /// Each session of a machine beside this one, by its id and by each of
+    /// its addresses, uppercased: who a session here may name as leading it
+    /// ([`Self::leads`]). None of a worker by its way in ([`Self::of`]),
+    /// which is told as it ever was.
     own: BTreeSet<String>,
 }
 
@@ -257,10 +257,10 @@ impl Interest {
         interest
     }
 
-    /// What the sessions of `machine`, a room beside this one, work
-    /// in, and who they are. A hub on one room starts lanes on those
-    /// beside it and its node watches each, so its room reads whole a
-    /// session that names one of the room's own as leading it too.
+    /// What the sessions of `machine`, a machine beside this one, work in,
+    /// and who they are. A hub on one machine starts lanes on those beside
+    /// it and its node watches each, so its machine reads whole a session
+    /// that names one of the machine's own as leading it too.
     #[must_use]
     pub fn beside(reading: &Reading, machine: &str) -> Self {
         let mut interest = Self::of(reading, machine);
@@ -277,7 +277,7 @@ impl Interest {
     }
 
     /// Whether `named`, an address or a session's id, is a session
-    /// of the room beside this one: whether that room leads what
+    /// of the machine beside this one: whether that machine leads what
     /// names it so, as its starter or its steward.
     fn leads(&self, named: &str) -> bool {
         self.own.contains(&named.to_ascii_uppercase())
@@ -286,8 +286,8 @@ impl Interest {
     /// Whether the other machine's sessions work with the session
     /// saying `body`, which this machine's node says `started_by`
     /// started: one they want ([`Self::wants`]), or one a session of
-    /// a room beside this one started. A session doesn't say its
-    /// starter itself; its node's book does.
+    /// a machine beside this one started. A session doesn't say its starter
+    /// itself; its node's book does.
     #[must_use]
     pub fn works_with(&self, body: &Value, started_by: Option<&str>) -> bool {
         self.wants(body) || started_by.is_some_and(|by| self.leads(by))
@@ -388,22 +388,22 @@ pub enum Reads {
     /// sessions works in that session's quest, or for it
     /// ([`Interest::wants`]).
     Whole,
-    /// Whole as a room beside the one that tells it reads, a sibling
-    /// and no worker of that machine's: as [`Self::Whole`], with
-    /// whether the session is paused and when its last turn ended
-    /// ([`cut`]), which its node counts a team's paused by and
-    /// dates an idle lane by. A room's hub runs beside the lanes it
-    /// started on its siblings, where no home stands between them.
+    /// Whole as a machine beside the one that tells it reads, a sibling and
+    /// no worker of that machine's: as [`Self::Whole`], with whether the
+    /// session is paused and when its last turn ended ([`cut`]), which its
+    /// node counts a team's paused by and dates an idle lane by. A
+    /// machine's hub runs beside the lanes it started on its siblings,
+    /// where no home stands between them.
     Beside,
     /// As who the session is: its [`STUB`] fields.
     Stub,
-    /// As who the session is, to a room beside the one that tells
-    /// it: its [`STUB`] fields and what a room's node acts on of a
-    /// far session, whoever works with it: whether it waits on
-    /// something of its own, whether it is paused and when its last
-    /// turn ended. That node tells a lane's starter and its owner it
-    /// is idle by its own book of the starts it relayed, which is
-    /// more than this machine can know works with that room.
+    /// As who the session is, to a machine beside the one that tells it:
+    /// its [`STUB`] fields and what a machine's node acts on of a far
+    /// session, whoever works with it: whether it waits on something of its
+    /// own, whether it is paused and when its last turn ended. That node
+    /// tells a lane's starter and its owner it is idle by its own book of
+    /// the starts it relayed, which is more than this machine can know
+    /// works with that machine.
     StubBeside,
     /// As a stub of a session whose quest keeps its documents home on
     /// the machine that tells of it, where the quest's title may be
@@ -425,9 +425,9 @@ impl Reads {
         }
     }
 
-    /// This, as a room beside the one that tells it reads it: whole
-    /// as [`Self::Beside`] says, a stub as [`Self::StubBeside`]
-    /// says, and one of a quest kept home as any worker reads it.
+    /// This, as a machine beside the one that tells it reads it: whole as
+    /// [`Self::Beside`] says, a stub as [`Self::StubBeside`] says, and one
+    /// of a quest kept home as any worker reads it.
     #[must_use]
     pub const fn beside(self) -> Self {
         match self {
@@ -454,7 +454,7 @@ impl Reads {
 /// them a quest kept home leaves ([`HOME`]), without its fence
 /// ([`UNTOLD`]) each way. Any but a whole body says of its `code` what
 /// is of its shape ([`told_code`]), and of its `ended` the instant it
-/// names ([`instant`]), where it is named to say it at all. A room
+/// names ([`instant`]), where it is named to say it at all. A machine
 /// beside this one reads of its usage when its last turn ended
 /// ([`LAST_TURN`]) and nothing else.
 #[must_use]

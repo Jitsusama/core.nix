@@ -175,6 +175,16 @@ export interface IdleWarmingOptions {
 	 * `refreshedAt`. Nothing real ending it calls this.
 	 */
 	readonly onEnd?: (ctx: ExtensionContext, refreshedAt: number) => void;
+	/**
+	 * A start that is no reload took back the request the session's last
+	 * shutdown kept for warming, its entry still warm: a park's wake,
+	 * hours after the kept request's own hour, has no other word of
+	 * where its last request ended.
+	 */
+	readonly taken?: (
+		sessionId: string,
+		sent: { readonly payload: unknown },
+	) => void;
 }
 
 /** What warming is doing, for `/compaction-status`. */
@@ -437,8 +447,13 @@ export function registerIdleWarming(
 		if (id === undefined) return;
 		const kept = carried().get(id);
 		carried().delete(id);
-		inherited = event.reason === "reload" ? kept : restarted(ctx, id);
-		if (event.reason !== "reload") recordParkedWarms(pi, id);
+		if (event.reason === "reload") {
+			inherited = kept;
+			return;
+		}
+		inherited = restarted(ctx, id);
+		if (inherited) options.taken?.(id, inherited.held);
+		recordParkedWarms(pi, id);
 	});
 	pi.on("session_shutdown", async (event, ctx) => {
 		const going = carry();

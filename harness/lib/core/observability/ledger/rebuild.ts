@@ -32,6 +32,12 @@ import { LOG_BYTES, WAITS_MS } from "./shrink.ts";
 /** How many rowids one chunk of a table covers before the run is asked whether to go on. */
 export const PIECE_ROWS = 100_000;
 
+/**
+ * How often at most the new file's log is asked to fold into the
+ * ledger: a minute of asks at the five seconds each waits.
+ */
+export const FOLD_ASKS = 12;
+
 /** How many pages one step puts into the ledger: 64 MiB of 4 KiB pages. */
 const STEP_PAGES = 16_384;
 
@@ -65,8 +71,16 @@ export interface RebuildAsks {
 	 * least, and at home on 17 December 2026 four times the file.
 	 */
 	readonly ahead?: (bytes: number) => string | undefined;
+	/**
+	 * Asked last, with the ledger held against writers and still as it
+	 * was: a reason ends the run there, as where the asker has lost
+	 * what kept other writers off.
+	 */
+	readonly last?: () => string | undefined;
 	/** How long a step waits for the ledger's write lock; five seconds unless set. */
 	readonly waitsMs?: number;
+	/** How often at most the log is asked to fold in; {@link FOLD_ASKS} unless set. */
+	readonly folds?: number;
 }
 
 /** What a builder wrote into the new file. */
@@ -80,13 +94,25 @@ export interface Written<T> {
 	readonly writtenSince: () => Promise<string | undefined>;
 }
 
+/** What putting the new file in the ledger's place took. */
+export interface Put {
+	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
+	readonly heldMs: number;
+	/** How often the new file's log was asked to fold into the ledger. */
+	readonly folds: number;
+	/**
+	 * Whether it folded. Where it did not, the ledger reads as the
+	 * new file and a reader held its log through every ask.
+	 */
+	readonly folded: boolean;
+}
+
+/** What a put-in took, where the run got as far as one. */
+export type PutIfAny = Partial<Put>;
+
 /** How a run that writes the ledger anew ended. */
 export type Rebuilt<T> =
-	| {
-			readonly built: T;
-			/** How long the ledger was held against writers while the new file went in. */
-			readonly heldMs: number;
-	  }
+	| ({ readonly built: T } & Put)
 	| { readonly paused: string };
 
 /** A name as a statement reads it whatever it holds. */
@@ -326,22 +352,25 @@ export async function rebuildLedger<T>(
 		// writers from its first step, and a session that opens it then
 		// waits its five seconds and fails, so it is held no longer than
 		// the copy takes.
-		const left = await restoreDb(dbPath, next, {
+		const put = await restoreDb(dbPath, next, {
 			pages: STEP_PAGES,
 			waitsMs,
 			logBytes: LOG_BYTES,
+			folds: asks.folds ?? FOLD_ASKS,
 			between: async () => {
 				if (held) return undefined;
 				held = true;
-				return await written.writtenSince();
+				return (await written.writtenSince()) ?? asks.last?.();
 			},
 		});
-		return left === undefined
+		return put.left === undefined
 			? {
 					built: written.built,
 					heldMs: Math.round(performance.now() - began),
+					folds: put.folds,
+					folded: put.folded,
 				}
-			: { paused: left };
+			: { paused: put.left };
 	} finally {
 		await sortsBack?.();
 		await db.close().catch(() => undefined);

@@ -758,6 +758,14 @@
         "verb:on:waiting:answer"
       ],
       "why": "A look's choices and a session's question are answered by one act, each on its own row, so the two never stand side by side."
+    },
+    {
+      "word": "clear it",
+      "things": [
+        "verb:on:look:clear",
+        "verb:on:waiting:ungiven:clear"
+      ],
+      "why": "A look is cleared out of For You and an answer that reached nobody is cleared as read by one act, each on its own row, so no row offers both."
     }
   ],
   "terminal": {

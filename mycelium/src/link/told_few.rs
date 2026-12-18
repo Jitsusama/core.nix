@@ -59,7 +59,7 @@ impl Homed {
         !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
     }
 
-    /// Whether the two ends are sibling rooms, as far as each has said:
+    /// Whether the two ends are sibling machines, as far as each has said:
     /// this machine declares itself a worker, the other end said its
     /// machine declares itself one too, and it didn't make this one.
     /// An end yet to say either is none yet: it may be a lasting

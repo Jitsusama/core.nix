@@ -142,11 +142,12 @@ impl Starters {
     /// the session held as `held` on `machine` and the book doesn't
     /// name it that hold's starter: what the cell can do now, which is
     /// to tell the hold's session to end its own or to end the hypha,
-    /// and who else ends the hold. The book names another, never said
-    /// to a cell that isn't it, or names none, and then only the
-    /// person is left. The words are the same of every such hold: a
-    /// cell that isn't the starter is told nothing of who claims this
-    /// one.
+    /// and that the person ends it too. The book names another or
+    /// names none, and the cell is sent to no starter either way: it
+    /// is never told which cell that is, and one that has ended, or
+    /// whose hold two sessions claim, ends nothing. The words are the
+    /// same of every such hold: a cell that isn't the starter is told
+    /// nothing of who claims this one.
     /// `by_book` says no session shows the hold there, so where it is
     /// said to be is where the book says it was started.
     #[must_use]
@@ -156,12 +157,9 @@ impl Starters {
         address: &str,
         by_book: bool,
     ) -> String {
-        let (named, also) = match self.of(machine, held) {
-            Some(_) => (
-                format!("doesn't name {address} its starter"),
-                "its starter or the person ends",
-            ),
-            None => ("names no starter of it".to_owned(), "the person ends"),
+        let named = match self.of(machine, held) {
+            Some(_) => format!("doesn't name {address} its starter"),
+            None => "names no starter of it".to_owned(),
         };
         let stands = if by_book {
             format!("This node's book says {held} was started on {machine}, and {named}")
@@ -170,7 +168,7 @@ impl Starters {
         };
         format!(
             "{stands}: tell its session to end its own, or end the hypha, whose end ends its \
-             holds; {also} it too"
+             holds; the person ends it too"
         )
     }
 }

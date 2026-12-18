@@ -496,26 +496,25 @@ pub enum Frame {
         /// Its store path.
         path: PathBuf,
         /// Whether this end's node proved the build by its own health
-        /// and passes it on ([`crate::take::passed`]). A room takes a
-        /// build from a room beside it only where this is said, and
-        /// only on top of what proved that room; an end older than
-        /// this never says so.
+        /// and passes it on ([`crate::take::passed`]). A machine takes a
+        /// build from a machine beside it only where this is said, and only
+        /// on top of what proved that machine; an end older than this never
+        /// says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
         /// Whether whoever asked it asked for the build to go onward,
-        /// from the other end's machine to rooms beside it once it
-        /// proves it there, and to which ([`crate::take::Onward`]):
-        /// the rooms named as `to`, never with `onward` beside them,
-        /// so an end from before rooms were named drops them and reads
-        /// a take of the one machine; every room as `onward` with
-        /// `to_all`, which such an end reads as it always read
-        /// `onward`.
+        /// from the other end's machine to machines beside it once it
+        /// proves it there, and to which ([`crate::take::Onward`]): the
+        /// machines named as `to`, never with `onward` beside them, so an
+        /// end from before machines were named drops them and reads a take
+        /// of the one machine; every machine as `onward` with `to_all`,
+        /// which such an end reads as it always read `onward`.
         #[serde(flatten)]
         onward: crate::take::Onward,
     },
     /// Carry a quest's sessions off the other end's machine, as the
-    /// person asked on this one; or, said with `asked`, its one seat
-    /// there to a room beside it, as a program on this one asks.
+    /// person asked on this one; or, said with `asked`, its one session
+    /// there to a machine beside it, as a program on this one asks.
     Carry {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -696,9 +695,9 @@ pub enum Frame {
         /// The ids of the lines kept.
         ids: Vec<String>,
     },
-    /// What the sending end's machine, a room, wants told of an outside
-    /// source the other end's machine reads: the units its own cells
-    /// sense there, whole, in place of all it said of that source
+    /// What the sending end's machine, an agents' machine, wants told of an
+    /// outside source the other end's machine reads: the units its own
+    /// cells sense there, whole, in place of all it said of that source
     /// before, and the count it has read up to. Sent only to an end
     /// that said it `senses`. Answered by [`Frame::Started`], at once
     /// where something moved after that count and else once something
