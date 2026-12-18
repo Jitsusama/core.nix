@@ -9,7 +9,8 @@
  * whole. The kind is kept in the compaction's details, under what the
  * provider kept, and said only of a summary this harness's own
  * summariser wrote: pi's summariser is asked no such line, so a
- * compaction it wrote names no kind and moves nothing.
+ * compaction it wrote names no kind and moves nothing. Nor is any
+ * summary asked on a machine that has turned the move up off.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -19,6 +20,7 @@ import {
 	isWorkKind,
 	KINDS_MEAN,
 	movesUpFrom,
+	moveUpOff,
 	sayKindNamed,
 	type WorkKind,
 } from "../../lib/roles/index.ts";
@@ -32,7 +34,10 @@ export function kindsToName(
 	branch: readonly unknown[],
 	model: { readonly provider: string; readonly id: string },
 ): string | undefined {
-	return movesUpFrom(branch, model) === undefined ? undefined : KINDS_MEAN;
+	if (movesUpFrom(branch, model) === undefined) return undefined;
+	// Read only for a session that would be asked, and as it is asked:
+	// the switch turns the move off under sessions already running.
+	return moveUpOff() ? undefined : KINDS_MEAN;
 }
 
 /**

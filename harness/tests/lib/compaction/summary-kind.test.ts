@@ -158,6 +158,27 @@ describe("the kind line read off a summary", () => {
 		).toEqual({ summary: `S\n${rest}` });
 	});
 
+	it("trusts for a word a line among the reply's last six, and none above", () => {
+		const followedBy = (lines: number) =>
+			takeKindLine(`S\nKind of work: find\n${"a line\n".repeat(lines)}`);
+
+		expect(
+			[followedBy(5).word, followedBy(6).word],
+			"the word, five lines and six lines from the end",
+		).toEqual(["find", undefined]);
+	});
+
+	// A fence goes with the line only where the two hold it alone: the
+	// one above a line that follows a block is the block's own close.
+	it("leaves the fence that closes a block the line follows", () => {
+		const block = "S\n```\nthe code\n```";
+
+		expect(
+			takeKindLine(`${block}\nKind of work: find\nthe end`),
+			"the reading",
+		).toEqual({ summary: `${block}\nthe end`, word: "find" });
+	});
+
 	it("reads a line as long as a reply may be in no more than a moment", () => {
 		const long = `S\nKind of work: a${"*".repeat(50_000)}x`;
 		const before = performance.now();

@@ -693,8 +693,8 @@ plus the output.
 ### The Kind of Work It Names
 
 A session started on a role runs on the model its kind of work runs
-on (`model-roles-workflow`), and work turns: one started to find a
-cause ends up building the fix. The model writing the summary has
+on (`model-roles-workflow`), and work turns: one started to lead a
+piece of work ends up building it. The model writing the summary has
 just read every step of the stretch it covers, so the summary of a
 session that may be moved up is asked one thing more, as the last
 paragraph of its closing instruction: to end on a line of its own,
@@ -705,9 +705,10 @@ start words them. It costs a line of output and no request.
 
 Only a session whose log says its start put it on a role other than
 `build`, that is still on the model that start left it on and has not
-been moved, is asked (`kind.ts`, by `lib/roles/drift.ts`). Every
-other summary is asked for in the same bytes as before, and its reply
-is kept whole.
+been moved, is asked (`kind.ts`, by `lib/roles/drift.ts`), and none
+is on a machine that has turned the move up off (`PI_MOVE_UP=off`, or
+its switch file). Every other summary is asked for in the same bytes
+as before, and its reply is kept whole.
 
 The line is taken off the reply before the summary is kept, whatever
 it names, so it never becomes the session's context. Every line that

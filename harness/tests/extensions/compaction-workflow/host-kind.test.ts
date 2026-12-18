@@ -4,6 +4,8 @@
  * the kind is said once the compaction has landed.
  */
 
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DRIFT_ENTRY,
@@ -11,6 +13,8 @@ import {
 	KIND_NAMED,
 	KINDS_MEAN,
 	type KindNamed,
+	MOVE_UP_ENV,
+	moveUpSwitch,
 	ROLE_ENTRY,
 } from "../../../lib/roles/index.ts";
 
@@ -148,6 +152,38 @@ describe("a summary of a session nothing would move", () => {
 			completeSimple.mockClear();
 
 			await compacted(opening);
+
+			expect(asked(), "the instruction").toEqual([
+				...withKind.slice(0, -2),
+				"Reply with the summary only.",
+			]);
+		},
+	);
+
+	it.each([
+		["its environment says off", () => vi.stubEnv(MOVE_UP_ENV, "off")],
+		[
+			"its machine's switch says off",
+			() => {
+				mkdirSync(dirname(moveUpSwitch()), { recursive: true });
+				writeFileSync(moveUpSwitch(), "off\n");
+			},
+		],
+	])(
+		"is asked as it was before kinds where %s, though a start put it on a role",
+		async (_which, turnOff) => {
+			replies("## Goal\nMend the gate.");
+			await compacted([started("find")]);
+			const withKind = asked();
+			completeSimple.mockClear();
+			turnOff();
+
+			try {
+				await compacted([started("find")]);
+			} finally {
+				vi.unstubAllEnvs();
+				rmSync(moveUpSwitch(), { force: true });
+			}
 
 			expect(asked(), "the instruction").toEqual([
 				...withKind.slice(0, -2),

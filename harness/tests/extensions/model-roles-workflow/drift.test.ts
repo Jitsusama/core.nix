@@ -125,6 +125,36 @@ describe("a session started on a role whose summary names building", () => {
 			movedUp("build", "medium"),
 		]);
 	});
+
+	// pi's own move may wait on a provider's credentials for longer than
+	// the compaction waits for it, and it can't be called back.
+	it("is moved by a move pi was still making as its compaction went on", async () => {
+		const move = held();
+		const { pi, moved, nameAsItsCompaction } = found({
+			waits: { move: move.wait },
+		});
+
+		const { ended } = await nameAsItsCompaction("build", ASTRA, 1);
+		move.end();
+		await ended();
+
+		expect(
+			{ moved, entries: pi.recorded.entries },
+			"what became of it",
+		).toEqual({ moved: [FABLE], entries: [movedUp()] });
+	});
+
+	it("is moved once where two compactions' moves were waiting on pi at once", async () => {
+		const move = held();
+		const { pi, name } = found({ waits: { move: move.wait } });
+
+		const first = name("build", ASTRA);
+		const second = name("build", ASTRA, "c2");
+		move.end();
+		await Promise.all([first, second]);
+
+		expect(pi.recorded.entries, "what its log keeps").toEqual([movedUp()]);
+	});
 });
 
 /** What a session left where it is, with a reason to say, is told. */
@@ -236,8 +266,43 @@ describe("a session nothing moves up", () => {
 			"what became of it",
 		).toEqual({
 			...nothing,
-			notices: [stays("pi's move onto anthropic/fable failed (No API key).")],
+			notices: [stays("pi's move onto anthropic/fable failed.")],
 		});
+	});
+
+	// pi puts the session on the model before it writes the change to
+	// the log, so a throw may come with the session already moved.
+	it("is one pi's move fails for once it is on the model, which is put back where it was", async () => {
+		expect(
+			await left("build", ASTRA, { throwsOnceOn: [FABLE] }),
+			"what became of it",
+		).toEqual({
+			moved: [FABLE, ASTRA],
+			levels: ["xhigh"],
+			notices: [
+				stays(
+					"pi's move onto anthropic/fable failed, so it is back on what it ran on.",
+				),
+			],
+			entries: [],
+		});
+	});
+
+	it("is one whose machine's table can't be read at all, which holds up nothing and is told so", async () => {
+		expect(
+			await left("build", ASTRA, { tableFails: "no such folder" }),
+			"what became of it",
+		).toEqual({
+			...nothing,
+			notices: [stays("what that is could not be worked out.")],
+		});
+	});
+
+	it("is told nothing of why it stays where it has no window", async () => {
+		expect(
+			await left("build", ASTRA, { refuses: [FABLE], headless: true }),
+			"what became of it",
+		).toEqual(nothing);
 	});
 
 	// The shipped row is not what building runs on here: a move onto it
@@ -300,6 +365,36 @@ describe("a session nothing moves up", () => {
 		});
 	});
 
+	// pi's own move can't be called back, so the person may have put
+	// the session on a model by the time it lands, which is theirs.
+	it("is one the person put on another model while pi was making the move, which is put back on theirs", async () => {
+		const move = held();
+		const { pi, moved, levels, notices, nameAsItsCompaction, choose } = found(
+			{ waits: { move: move.wait } },
+			[ASTRA, OPUS, FABLE, NEON],
+		);
+
+		const { ended } = await nameAsItsCompaction("build", ASTRA, 1);
+		choose(NEON);
+		move.end();
+		await ended();
+
+		expect(
+			{ moved, levels, notices, entries: pi.recorded.entries },
+			"what became of it",
+		).toEqual({
+			moved: [FABLE, NEON],
+			// The level is pi's to set for the model the person chose.
+			levels: [],
+			notices: [
+				stays(
+					"it was put on google/neon while pi was making the move, so it is back on that.",
+				),
+			],
+			entries: [],
+		});
+	});
+
 	it("is one whose move can't be written to its log, which is put back where it was", async () => {
 		expect(
 			await left("build", ASTRA, { writeFails: 1 }),
@@ -309,11 +404,44 @@ describe("a session nothing moves up", () => {
 			levels: ["high", "xhigh"],
 			notices: [
 				stays(
-					"the move onto anthropic/fable could not be kept in its log (no log to write), so it is back on what it ran on.",
+					"the move onto anthropic/fable could not be kept in its log, so it is back on what it ran on.",
 				),
 			],
 			entries: [],
 		});
+	});
+
+	it.each([
+		["refuses", { refuses: [ASTRA] }],
+		["fails", { throwsOn: [ASTRA] }],
+	] as const)(
+		"is one whose move can't be written to its log and that pi %s to put back, which is told where it is left",
+		async (_how, given) => {
+			expect(
+				await left("build", ASTRA, { writeFails: 1, ...given }),
+				"what became of it",
+			).toEqual({
+				moved: [FABLE],
+				levels: ["high"],
+				notices: [
+					stays(
+						"the move onto anthropic/fable could not be kept in its log, and pi would not put it back on what it ran on.",
+					),
+				],
+				entries: [],
+			});
+		},
+	);
+
+	// The log can't tell a put-back from the person's own choice of a
+	// model, and in doubt nothing moves.
+	it("is one put back once, which a later summary no longer moves", async () => {
+		const { moved, name } = found({ writeFails: 1 });
+		await name("build", ASTRA);
+
+		await name("build", ASTRA, "c2");
+
+		expect(moved, "the models it was moved onto").toEqual([FABLE, ASTRA]);
 	});
 
 	// pi's bus outlives a reload, and the runtime that comes next

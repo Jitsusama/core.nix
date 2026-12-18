@@ -4,14 +4,20 @@
  * and how a named kind is said to whoever moves a session.
  */
 
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	DRIFT_ENTRY,
 	isKindNamed,
 	KIND_NAMED,
 	type KindNamed,
+	MOVE_UP_ENV,
+	modelsSetIn,
 	movedTo,
 	movesUpFrom,
+	moveUpOff,
 	ROLE_ENTRY,
 	sayKindNamed,
 } from "../../../lib/roles/index.ts";
@@ -97,6 +103,35 @@ describe("the row a session may be moved up from", () => {
 		expect(movesUpFrom(branch, OPUS), "the row").toBe("find");
 	});
 
+	// The log says no word of who made a change: a move of the
+	// harness's own that was put back reads as the person's choice.
+	it("is none for a session moved onto building's model and put back, whoever did so", () => {
+		const branch = [
+			started("find", "anthropic/opus:high"),
+			changed("anthropic", "fable"),
+			changed("anthropic", "opus"),
+		];
+
+		expect(movesUpFrom(branch, OPUS), "the row").toBeUndefined();
+		expect(modelsSetIn(branch), "the models it was put on").toEqual([
+			FABLE,
+			OPUS,
+		]);
+	});
+
+	// A change to a role is what a restart on a role writes, so a
+	// person's own pick of a role, and then of the start's model, is not
+	// told from one.
+	it("is still its row where the person went by a role back to the start's model", () => {
+		const branch = [
+			started("find", "anthropic/opus:high"),
+			changed("role", "lead"),
+			changed("anthropic", "opus"),
+		];
+
+		expect(movesUpFrom(branch, OPUS), "the row").toBe("find");
+	});
+
 	it("is none once the session has been moved, whatever it is on now", () => {
 		const branch = [started("find", "anthropic/opus:high"), moved()];
 
@@ -121,6 +156,44 @@ describe("the row a session may be moved up from", () => {
 			movesUpFrom([started("ponder", "anthropic/opus")], OPUS),
 			"an unknown row",
 		).toBeUndefined();
+	});
+});
+
+describe("whether a machine has turned the move up off", () => {
+	const folder = mkdtempSync(join(tmpdir(), "move-up-"));
+	const missing = join(folder, "none");
+	/** A switch file that says `text`. */
+	const switched = (text: string) => {
+		const path = join(folder, "switch");
+		writeFileSync(path, text);
+		return path;
+	};
+
+	it("is on with no variable and no switch", () => {
+		expect(moveUpOff({}, missing), "whether it is off").toBe(false);
+	});
+
+	it("is off where the session's environment says off", () => {
+		expect(
+			moveUpOff({ [MOVE_UP_ENV]: " off " }, missing),
+			"whether it is off",
+		).toBe(true);
+	});
+
+	it("is off where the machine's switch holds a line off, and on for any other", () => {
+		expect(
+			["off\n", "# why\n off \n", "on\n", "offline\n", ""].map((text) =>
+				moveUpOff({}, switched(text)),
+			),
+			"whether each is off",
+		).toEqual([true, true, false, false, false]);
+	});
+
+	it("is on for any other word in the environment", () => {
+		expect(
+			moveUpOff({ [MOVE_UP_ENV]: "on" }, missing),
+			"whether it is off",
+		).toBe(false);
 	});
 });
 

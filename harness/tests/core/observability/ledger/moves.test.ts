@@ -171,6 +171,10 @@ describe.each(["first", "numbered"] as const)(
 			]);
 
 			expect(await spent("role"), "spend by role").toEqual([["find", 15, 4]]);
+			expect(
+				(await store.rolesUnread()).includes("never-seen"),
+				"whether it was given a row",
+			).toBe(false);
 		});
 
 		it("reads a move again where the ledger was written anew without one", async () => {

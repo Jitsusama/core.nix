@@ -378,6 +378,29 @@ describe("a log read for its session's move", () => {
 	});
 
 	it("reads no log once its pass is stopped, and keeps what it had read", async () => {
+		const names = ["2026-12-17T08-00-00-000Z_b.jsonl", "2026-12-01_a.jsonl"];
+		for (const name of names) log(name, [...FOUND, movedUp(3)]);
+		const { store, recorded } = kept(
+			names.map((sessionId) => ({ sessionId, role: "find", read: 0 })),
+		);
+		const stopped = new AbortController();
+		// The pass lets the session's work in after each log it read, which
+		// is when this stop lands: after the newest log and before the next.
+		setImmediate(() => stopped.abort());
+
+		await keepMoves(
+			store,
+			names.map((name) => ({ path: join(root, "work", name), name })),
+			{ signal: stopped.signal },
+		);
+
+		expect(
+			recorded.map(({ sessionId }) => sessionId),
+			"the logs whose reading was kept",
+		).toEqual([names[0]]);
+	});
+
+	it("reads no log for a pass stopped before it began", async () => {
 		log("found.jsonl", [...FOUND, movedUp(3)]);
 		const { store, recorded } = kept([
 			{ sessionId: "found.jsonl", role: "find", read: 0 },

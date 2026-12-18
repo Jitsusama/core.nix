@@ -221,8 +221,8 @@ line and is not held so.
 
 ## A Move up at a Compaction
 
-Work turns. A session started to find a cause ends up building the
-fix, on the model finding runs on. Over one week's real sessions the
+Work turns. A session started to lead a piece of work ends up
+building it, on the model leading runs on. Over one week's real sessions the
 stretch before a compaction was mostly building at 178 of 210
 compaction moments, whatever each session was started for.
 
@@ -259,7 +259,8 @@ The rule is narrow by measure:
   is one they put on another model and then back. The log is what
   says so, and a change to the start's own model is what a start
   writes as it puts a session back: a person who picks the very
-  model the start left it on reads as having chosen nothing.
+  model the start left it on, or a role and then that model, reads
+  as having chosen nothing.
 - **Only up.** Nothing moves a session down: work alternates, and in
   that week a rule that moved both ways changed one session's model
   up to 40 times.
@@ -273,10 +274,22 @@ The rule is narrow by measure:
   written, and the next compaction asks again.
 - **In doubt, no move.** A machine whose own rows can't be read is
   not moved onto the shipped row, which is not what building runs on
-  there. A move the log would not keep is put back, since no start,
-  no later compaction and no ledger would know of it. A session with
-  a window is told, in one line, why it stays, for these, for a move
-  pi refuses or fails, and for a compaction that went on first.
+  there. A move the log would not keep, or one pi fails part way, is
+  put back, since no start, no later compaction and no ledger would
+  know of it; and a session put back stays for good, its log no
+  longer telling it from one the person put on a model. A session
+  with a window is told, in one line, why it stays, for these, for a
+  move pi refuses or fails, and for a compaction that went on first:
+  never in an error's own words, which may be a credential tool's.
+  One with no window is told nothing, and its log keeps nothing of a
+  move not made. The kind is a model's word about text the session
+  read, which may be written to steer it; all it can reach is this
+  one move, onto this machine's own `build` row.
+- **A machine can turn it off.** `PI_MOVE_UP=off` in a session's
+  environment, or a line `off` in the file `move-up` of this
+  extension's state folder, which is read as each summary is asked
+  for and so reaches sessions already running. No summary is then
+  asked for its kind, and nothing moves.
 
 The compaction's end waits for the move for fifteen seconds at most,
 as a start waits for its kind's (`MOVE_WAIT_MS`). Who may be moved is
@@ -284,7 +297,9 @@ read again just before pi is asked, the table and the credentials
 having been waited on, and a move not yet asked of pi by the time the
 compaction has gone on is not made. Only a move pi is already making
 then lands when pi answers, with the session's next request perhaps
-already out on the model it was on. The listener is taken off the bus
+already out on the model it was on; where the person has put the
+session on a model meanwhile, it is put back on theirs, and where
+another compaction's move landed first, that one is kept. The listener is taken off the bus
 as its runtime ends, so a reload leaves no second one to move the
 session.
 

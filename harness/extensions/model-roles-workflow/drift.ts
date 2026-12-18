@@ -18,9 +18,15 @@
  * can ask or names what the session runs on already, a machine whose
  * own rows can't be read, a compaction that went on before the move
  * could be made, and a move pi refuses or fails all leave the session
- * as it was, with nothing written: the next compaction asks again. So
- * does a move the log would not keep, which is put back. Where the
- * session has a reason to hear, it is told why it stays.
+ * as it was, with nothing written: the next compaction asks again. A
+ * move the log would not keep, or one pi fails part way, is put back,
+ * and a session put back is left there for good, its log no longer
+ * telling it from one the person put on a model. pi's own move can't
+ * be called back once asked, so one still being made as the compaction
+ * goes on lands when pi answers, unless the person has put the session
+ * on a model meanwhile, which it is then put back on. Where the
+ * session has a window and a reason to hear, it is told why it stays,
+ * never in an error's own words, which may be a credential tool's.
  * The log keeps the move in an entry of its own, which a start reads
  * for the model to put the session back on (started.ts) and the
  * spend ledger for the role its work is booked to from then.
@@ -37,17 +43,25 @@ import {
 	type KindNamed,
 	levelAsked,
 	type MovedOnDrift,
+	modelsSetIn,
 	movesUpFrom,
 	ROLE_PROVIDER,
 	type RolesTable,
 	type SettledRoles,
 	MOVED_UP_TO as UP,
 	type WorkRole,
+	wasMovedUp,
 } from "../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
 	type ThinkingLevel,
 } from "../../lib/thinking/index.ts";
+
+/** How a notice of a move undone ends, the session back where it was. */
+const BACK = "so it is back on what it ran on.";
+
+/** How it ends where pi would not put the session back. */
+const NOT_BACK = "and pi would not put it back on what it ran on.";
 
 /** What the move reads of its surroundings. */
 export interface DriftDeps {
@@ -85,11 +99,23 @@ export function registerMoveUp(pi: ExtensionAPI, deps: DriftDeps): void {
 		);
 	};
 
-	/** Why something failed, in its own words. */
-	const said = (error: unknown) =>
-		error instanceof Error ? error.message : String(error);
+	const moveUp = async (named: KindNamed) => {
+		try {
+			await attempt(named);
+		} catch {
+			// The table or the credentials could not be read: nothing was
+			// asked of pi, and the next compaction asks again.
+			stays(named.ctx, "what that is could not be worked out.");
+		}
+	};
 
-	const moveUp = async ({ kind, role, compaction, ctx, lapsed }: KindNamed) => {
+	const attempt = async ({
+		kind,
+		role,
+		compaction,
+		ctx,
+		lapsed,
+	}: KindNamed) => {
 		if (role !== UP) return;
 		/** The row the session may be moved up from, as it stands now. */
 		const row = () => movesUpFrom(ctx.sessionManager.getBranch(), ctx.model);
@@ -127,13 +153,43 @@ export function registerMoveUp(pi: ExtensionAPI, deps: DriftDeps): void {
 		const to = `${provider}/${id}`;
 		// Read before the move: pi's sets its settings' default over it.
 		const was = pi.getThinkingLevel();
+		/** Whether the session is on the model of building. */
+		const there = () => ctx.model?.provider === provider && ctx.model.id === id;
+		const set = modelsSetIn(ctx.sessionManager.getBranch()).length;
 		try {
 			if (!(await pi.setModel(model))) {
 				stays(ctx, `pi would not move it onto ${to}.`);
 				return;
 			}
-		} catch (error) {
-			stays(ctx, `pi's move onto ${to} failed (${said(error)}).`);
+		} catch {
+			// pi puts a session on the model before it writes the change to
+			// its log, so a move that throws may have been made all the same.
+			if (!there()) {
+				stays(ctx, `pi's move onto ${to} failed.`);
+				return;
+			}
+			const back = await putBack(on, was);
+			stays(ctx, `pi's move onto ${to} failed, ${back ? BACK : NOT_BACK}`);
+			return;
+		}
+		// pi was waited on, perhaps past the compaction's own wait: another
+		// compaction's move may have landed first, which is the one kept.
+		const branch = ctx.sessionManager.getBranch();
+		if (wasMovedUp(branch)) return;
+		// And the person may have put it on a model meanwhile, which is
+		// theirs: every change but this move's own is one.
+		const theirs = modelsSetIn(branch)
+			.slice(set)
+			.filter((one) => one.provider !== provider || one.id !== id)
+			.at(-1);
+		if (theirs !== undefined) {
+			const chosen = `${theirs.provider}/${theirs.id}`;
+			// At the level pi gives that model, as their own choice of it did.
+			const back = !there() || (await putOn(theirs, ctx));
+			stays(
+				ctx,
+				`it was put on ${chosen} while pi was making the move, ${back ? "so it is back on that." : "and pi would not put it back on that."}`,
+			);
 			return;
 		}
 		let moved: MovedOnDrift;
@@ -152,13 +208,13 @@ export function registerMoveUp(pi: ExtensionAPI, deps: DriftDeps): void {
 				compaction,
 			};
 			pi.appendEntry(DRIFT_ENTRY, moved);
-		} catch (error) {
+		} catch {
 			// A move the log does not keep is one no start, no later
 			// compaction and no ledger knows of, so it is undone.
 			const back = await putBack(on, was);
 			stays(
 				ctx,
-				`the move onto ${to} could not be kept in its log (${said(error)}), ${back ? "so it is back on what it ran on." : "and pi would not put it back on what it ran on."}`,
+				`the move onto ${to} could not be kept in its log, ${back ? BACK : NOT_BACK}`,
 			);
 			return;
 		}
@@ -181,6 +237,23 @@ export function registerMoveUp(pi: ExtensionAPI, deps: DriftDeps): void {
 		} catch {
 			// pi holds no credentials for it any more, or its runtime has
 			// ended: the session stays where the move left it, which is said.
+			return false;
+		}
+	};
+
+	/**
+	 * Put the session on the model the person chose, `named`, at the
+	 * level pi gives it. Answers whether it is there.
+	 */
+	const putOn = async (
+		named: { readonly provider: string; readonly id: string },
+		ctx: ExtensionContext,
+	) => {
+		const model = ctx.modelRegistry.find(named.provider, named.id);
+		if (model === undefined) return false;
+		try {
+			return await pi.setModel(model);
+		} catch {
 			return false;
 		}
 	};
