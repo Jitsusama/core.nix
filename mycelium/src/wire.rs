@@ -42,7 +42,7 @@ pub use carried::{
 mod carry;
 pub use carry::{Carry, Newer};
 mod carry_asked;
-pub use carry_asked::{ByAProgram, CarryAsked};
+pub use carry_asked::{ByAProgram, CarryAsked, CarryStart, Starter};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod dial_turn;
@@ -423,16 +423,12 @@ pub enum Request {
     /// of its own and no field on [`Self::Starts`]: a node too old to know
     /// a field would stop its own starts for an ask that named another's.
     StartsOf(crate::starts_of::Asked),
-    /// Carry the one session of a quest that stands on this machine to a
-    /// machine beside it, as a program on the machine that made this one
-    /// asks ([`CarryAsked`]). A machine takes this only from the machine
-    /// that made it, over a link its key proved: the end of that link hands
-    /// it to the machine's node, saying which machine asked as `from`, and
-    /// the node believes that word as it believes a mark asked laid or
-    /// lifted ([`Self::Stays`]). The node tells the session, keeps the
-    /// carry as ordered by its own name and carries it on, or refuses it
-    /// with the session told nothing.
+    /// The carry a program on the machine that made this one asks
+    /// ([`CarryAsked`]).
     CarryAsked(CarryAsked),
+    /// The carry the starter of a lane here asks ([`CarryStart`]), in a
+    /// request of its own, which a node from before it answers as no ask.
+    CarryStart(CarryStart),
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
     /// ([`Unbegun`]), answered [`Response::Noted`] where none did:

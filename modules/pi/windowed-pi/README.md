@@ -21,6 +21,10 @@ the `.mjs` of that name here. No form of it is kept for pi 1.10, whose
 build takes none of the loader's patches, so it sits apart from the
 patches the forms' check reads.
 
+`pi-windowed-lets-go-of-sessions-it-left` starts pi on a pty python
+makes, since only an interactive pi keeps what its start made reachable
+while it waits, so it runs on Linux alone.
+
 The build also takes the host's three patches of pi's extension loader,
 from ../host-patches as they stand, so a package that says its state is
 keyed has each module its extensions import evaluated once at a start
@@ -42,13 +46,13 @@ way of loading runs a module two extensions share once for a small package
 that says `pi.sessionStateKeyed`, twice for one that doesn't, and that the
 harness's manifest says it, so the loads go the keyed way.
 
-`on-1-10/` keeps the two windowed patches as they apply to pi 1.10.0,
+`on-1-10/` keeps the windowed patches as they apply to pi 1.10.0,
 and nothing else of the build above: what each adds and removes is what
 its patch here does, and only the lines around differ. core's own pi is
 older, and a repository built on core whose pi is 1.10 names them there
 by path, over its own patches. Its `default.nix` builds pi's own 1.10.0
-with those two alone, exactly, taking none of the host's patches, and
-`pi-windowed-patches-hold-on-pi-1-10` runs the three tests here on that
+with those alone, exactly, taking none of the host's patches, and
+`pi-windowed-patches-hold-on-pi-1-10` runs the four tests here on that
 build. A change to a patch here is made to its form there in the same
 change, which `pi-windowed-forms-make-the-same-change` holds by the
 `.sh` of its name here, shown to fail on each difference by the
