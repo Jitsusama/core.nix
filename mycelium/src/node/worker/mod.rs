@@ -492,9 +492,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
                     }
-                    Ok(Asked::StartsOf(_)) => {
-                        Err("a machine's starts are asked on a connection of their own".to_owned())
-                    }
+                    Ok(Asked::StartsOf(_)) => Err(starts_of::OPENS.to_owned()),
                     Ok(Asked::Moves(_)) => Err(moves::OPENS.to_owned()),
                     Ok(Asked::Tends(_)) => Err(tends::after_a_presence(&self.shared.machine)),
                     Err(_) if reads::First::of(&line).is_some() => {
