@@ -2627,7 +2627,7 @@ where
     let saying_unread = tokio::spawn(shared.clone().say_unread());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
-    let looking = tokio::spawn(shared.clone().looks_to_stop_and_start(looking));
+    let looking = tokio::spawn(shared.clone().looks_and_asks(looking));
     // Before a link takes an agents' machine's asks, so one that links
     // while the person's stop of agents' starts stands is stopped as it
     // links.
