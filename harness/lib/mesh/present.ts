@@ -158,10 +158,13 @@ export function isKeptPresent(): boolean {
 
 /**
  * Stops keeping this process present and closes its connection, which
- * the node reads as this process's end. Only tests call it today, to
- * start each from nothing. Never call it at `session_shutdown`: a reload
- * fires that too, and the node would end a session that carries on. A
- * process that exits needs nothing, since its end closes the connection.
+ * the node reads as this process's end. A session about to be frozen
+ * at a park calls it, since its node takes a freeze only from a
+ * program that holds no other connection there (`keepPresent` begins
+ * again at the thaw), and tests do, to start each from nothing. Never
+ * call it at `session_shutdown`: a reload fires that too, and the node
+ * would end a session that carries on. A process that exits needs
+ * nothing, since its end closes the connection.
  */
 export function stopPresent(): void {
 	const held = globalThis as PresentGlobal;

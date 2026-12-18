@@ -218,6 +218,14 @@ export interface WorkerLink {
 	 */
 	uncountedTold(words: string | undefined): void;
 	/**
+	 * Hang up both until {@link WorkerLink.wake}, done once what was
+	 * written has gone: a session its node freezes holds no connection
+	 * to it (own-freeze.ts). What is said meanwhile waits, undialled.
+	 */
+	rest(): Promise<void>;
+	/** Dial again after a rest, as after a drop: presence, leases, watch. */
+	wake(): void;
+	/**
 	 * Hang up both connections, for good, once what was written to the
 	 * node has gone; each message never written is told as unsent.
 	 */
@@ -238,6 +246,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	const firstRetry = options.retryMs ?? FIRST_RETRY_MS;
 	const mostLine = options.mostLine ?? MOST_LINE;
 	let closed = false;
+	let resting = false;
 	const unreached = createUnreached(options.socket, options.unreachedGraceMs);
 	// Each refusal is told once until the node takes something of the same
 	// kind, so a node that refuses on each reconnect or each presence fills
@@ -493,7 +502,8 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 
 	const openHold = () => {
 		again = undefined;
-		if (closed || held !== undefined || presence === undefined) return;
+		if (closed || resting || held !== undefined) return;
+		if (presence === undefined) return;
 		const socket = connect(socketName(options.socket));
 		held = socket;
 		let reached = false;
@@ -542,7 +552,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			clearTimeout(again);
 			again = undefined;
 			if (closed) tellUnsent();
-			else again = later("hold", openHold);
+			else if (!resting) again = later("hold", openHold);
 		});
 	};
 
@@ -611,7 +621,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 
 	const openWatch = () => {
 		watchAgain = undefined;
-		if (closed || !holding || watching !== undefined) return;
+		if (closed || resting || !holding || watching !== undefined) return;
 		if (presence === undefined) return;
 		const socket = connect(socketName(options.socket));
 		watching = socket;
@@ -699,6 +709,25 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 				unsent.push(message);
 				if (held === undefined && again === undefined) openHold();
 			}
+		},
+		rest() {
+			const socket = held;
+			if (closed || resting) return Promise.resolve();
+			resting = true;
+			for (const timer of [again, watchAgain]) clearTimeout(timer);
+			again = undefined;
+			watching?.destroy();
+			if (socket === undefined) return Promise.resolve();
+			return new Promise((resolve) => {
+				socket.once("close", () => resolve());
+				if (socket.connecting) socket.destroy();
+				else socket.end(() => socket.destroy());
+			});
+		},
+		wake() {
+			if (!resting) return;
+			resting = false;
+			openHold();
 		},
 		close() {
 			if (closed) return;
