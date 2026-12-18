@@ -480,10 +480,37 @@ an ask took a kept answer so, a panel's or a gate's pick or an answer
 to a look, the session is handed a message of the harness's with no
 turn of its own, which says the same seconds and to stop where what
 the answer acts on has moved since
-([`peer/steer-kept-told.ts`](../peer/steer-kept-told.ts)). Known and
-kept: it follows the ask's result and is not that result, so what a
-gate held has run by the time it is read. A node from before the word
-drops it from the steers it relays, and the frame then stays as it
-was. Nothing else of a steer moves: its `at`, the order it is taken
-in, what its talk and the bus say of it, and every row, count and
-bell are as they were.
+([`peer/steer-kept-told.ts`](../peer/steer-kept-told.ts)). It follows
+the ask's result and is not that result, so what a gate held has run
+by the time it is read.
+
+A row held for the person's word is the gate a kept yes passes after
+a park, and its take tells the session of the pick in a line of its
+own, which starts the session on the act. That line says the same
+words after its own, so the session reads the yes's age before it
+makes the call again, and the message that follows is not said for
+that take. Whatever tells a session of an answer reads the words
+from [`given-by.ts`](../../../lib/internal/session/given-by.ts), and
+the row's teller is
+[`lib/guardian/held-through.ts`](../../../lib/guardian/held-through.ts).
+
+Known and kept:
+
+- A node from before the word drops it from the steers it relays, and
+  the daemon's kept handing has yet to lay it. Until both do, the
+  frame, the row's line and the message all read as they did.
+- A gate whose panel stands, drawn or said with no screen, runs its
+  call at the pick, and nothing is refused for an answer's age. So
+  nothing can be read before that call, and its age comes in the
+  message that follows.
+- A look's pick is told in a sentence the review tools read back
+  whole (`lib/mesh/looks/picked.ts`), so its age stays in the message
+  that follows. So does that of a question's pick, whose message is
+  read beside the question's own result, before anything is done on
+  it.
+- A row's line told by a load from before this says no age, and the
+  message that follows then says it.
+
+Nothing else of a steer moves: its `at`, the order it is taken in,
+what its talk and the bus say of it, and every row, count and bell
+are as they were.
