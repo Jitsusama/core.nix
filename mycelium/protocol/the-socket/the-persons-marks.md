@@ -209,8 +209,8 @@ holds:
 - `surface` is said: the node of `from` proved which of the
   person's surfaces made the pick. That node tells the person's
   own login by less than it proves a surface by, so a pick that
-  bears none, as one a bare command makes does, is turned back to
-  the desk's row;
+  bears none, as a bare command's does, is turned back to the
+  desk's row;
 - the pick says an `act` of `answer`, a `want` or a `look`, a
   `value`, and beside them only `raised`, `from`, `at` and `id`.
   What the person types stays on the machine they typed it on;
