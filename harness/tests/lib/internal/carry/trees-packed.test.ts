@@ -8,7 +8,7 @@
  * off a room one after the other.
  */
 
-import { realpathSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
@@ -26,6 +26,7 @@ import {
 	exec,
 	folder,
 	removeAll,
+	treeNamed,
 } from "./support/machines.ts";
 import { fromHome, roomOf } from "./support/room.ts";
 
@@ -160,33 +161,14 @@ describe("a leaving carry's trees, packed", () => {
 		await expect(done).rejects.toThrow("b threw");
 	});
 
-	it("go together only in a room's shared trees, however the path is spelled", async () => {
+	it("go together on a room, wherever they lie, and off a room never", async () => {
 		const room = await roomOf(made, await bareOrigin(made));
-		const led = join(room.trees, "app", "src");
-		const linked = fromHome(room, led);
-		const elsewhere = join(room.home, "app");
-		const onRoom = [led, linked, elsewhere].filter((path) =>
-			packsTogether(path, room),
-		);
-		expect(onRoom).toEqual([led, linked]);
-		const offRoom = [led, linked, elsewhere].filter((path) =>
-			packsTogether(path, undefined),
-		);
-		expect(offRoom).toEqual([]);
+		expect([packsTogether(room), packsTogether(undefined)]).toEqual([
+			true,
+			false,
+		]);
 	});
 });
-
-/** The tree a git's words name with `-C`, at its real path. */
-function treeOf(args: readonly string[]): string | undefined {
-	const at = args.indexOf("-C");
-	const named = at === -1 ? undefined : args[at + 1];
-	if (named === undefined) return undefined;
-	try {
-		return realpathSync(named);
-	} catch {
-		return named;
-	}
-}
 
 /**
  * Two trees of one origin in a room's shared trees, each ahead of it
@@ -211,7 +193,7 @@ async function twoTrees(patience: number) {
 	});
 	let held = false;
 	const through: Exec = async (command, args) => {
-		const tree = treeOf(args);
+		const tree = treeNamed(args);
 		if (tree !== undefined) named.push(tree === first ? "a" : "b");
 		if (tree === second) secondAsked();
 		if (tree === first && !held) {
