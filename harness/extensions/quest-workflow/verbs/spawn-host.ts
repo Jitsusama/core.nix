@@ -103,7 +103,7 @@ const NEVER_SENT = new Set(["ENOENT", "ECONNREFUSED", "ENOTSOCK"]);
 /** The host a call names, if it names one, and the call as it goes on. */
 export interface HostTarget {
 	readonly kind?: HostKind;
-	/** The call, without a `machine` that named this one beside `host`. */
+	/** The call, a `machine` that named this one beside `host` dropped. */
 	readonly params: QuestToolParams;
 	/** What the answer says of a `machine` so taken. */
 	readonly note?: string;
@@ -115,7 +115,8 @@ export interface HostTarget {
  * that shapes a terminal, places the session elsewhere or runs another
  * command is refused beside it rather than quietly ignored. A `machine`
  * that `here` says names this one places it nowhere else, so the call
- * goes on without it, as `host` alone, and its answer says so.
+ * goes on as `host` alone and its answer says so: with no needs, since
+ * a machine named stands where the hypha's would, as with no host.
  */
 export function hostTargetOf(
 	params: QuestToolParams,
@@ -143,7 +144,7 @@ export function hostTargetOf(
 	}
 	if (!machine) return { ok: true, kind: asked, params };
 	const note = `${machine} is this machine, so the call was taken as \`host\` alone.`;
-	return { ok: true, kind: asked, params: alone, note };
+	return { ok: true, kind: asked, params: { ...alone, needs: [] }, note };
 }
 
 /** Why no host takes a session that goes to `machine`, another one. */

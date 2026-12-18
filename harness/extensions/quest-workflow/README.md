@@ -582,9 +582,11 @@ shipped and tested.
   alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`, `needs`
   and `command` are refused beside it. A host runs sessions on its own
   machine alone, so a `machine` beside it that names this machine is
-  taken as `host` alone, which the answer says, and one naming another
-  machine is refused, as is a hypha whose needs place it on another:
-  each refusal ends on leaving `host` out to start there. A host that
+  taken as `host` alone, which the answer says, and stands where the
+  hypha's needs would, as a machine named with no host does. One
+  naming another machine is refused, as is a hypha whose needs place
+  it on another where the call names none: each refusal ends on
+  leaving `host` out to start there. A host that
   refuses names its code; one that never answers, or answers
   something unreadable, leaves the outcome unknown, and nothing is
   retried or opened in its place. A dry run calls nothing.

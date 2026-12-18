@@ -11,7 +11,8 @@
  * offers no session, so each sentence here that names the act says
  * `inoculate`.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,12 +22,12 @@ import {
 	type ControlCall,
 	hostBySetting,
 	hostTargetOf,
-	spawnByHost,
 	spawnInHost,
 } from "../../../../extensions/quest-workflow/verbs/spawn-host.ts";
 import { hostSocketPath } from "../../../../host/service/address.ts";
 import type { ControlRequest } from "../../../../host/service/protocol.ts";
 import { listenControl } from "../../../../host/service/server.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard, freeTip, refused, succeeded } from "../_helpers.ts";
 
@@ -55,6 +56,7 @@ let runtime: string;
 let saved: Record<string, string | undefined>;
 let received: ControlRequest[];
 let listener: Awaited<ReturnType<typeof listenControl>> | undefined;
+let node: Server | undefined;
 
 beforeEach(() => {
 	envGuard.enter();
@@ -71,6 +73,9 @@ beforeEach(() => {
 afterEach(async () => {
 	await listener?.close();
 	listener = undefined;
+	const served = node;
+	node = undefined;
+	if (served) await new Promise((closed) => served.close(closed));
 	for (const [name, value] of Object.entries(saved)) {
 		if (value === undefined) delete process.env[name];
 		else process.env[name] = value;
@@ -116,6 +121,33 @@ async function serveHost() {
 	});
 }
 
+/** The realm's node, placing all work it is asked about on `machine`. */
+async function serveNode(machine: string) {
+	mkdirSync(join(runtime, "mycelium"), { recursive: true });
+	const placed = { Ok: { Placement: { placed: { machine, passed: [] } } } };
+	const server = createServer((client) => {
+		client.on("data", () => client.write(`${JSON.stringify(placed)}\n`));
+	});
+	node = server;
+	await new Promise<void>((done) =>
+		server.listen(socketName(join(runtime, "mycelium", "home.sock")), done),
+	);
+}
+
+/** A hypha no session extends, whose needs place it on kestrel. */
+async function hyphaForKestrel() {
+	await serveNode("kestrel");
+	const hypha = await hyphaNamed("Alpha");
+	succeeded(
+		await handle(hypha.state, fakePi(), ctx("asker"), {
+			action: "need-add",
+			id: hypha.id,
+			ref: "machine=kestrel",
+		}),
+	);
+	return hypha;
+}
+
 /** A hypha no session extends, and the state it was made in. */
 async function hyphaNamed(title: string) {
 	const state = createQuestState({ questsRoot: join(root, "quests") });
@@ -145,10 +177,12 @@ describe("a machine named beside host", () => {
 			here,
 		);
 
+		// The machine named stands where the hypha's needs would, as it
+		// does with no host, so the call goes on naming none.
 		expect(target).toEqual({
 			ok: true,
 			kind: "background",
-			params: { action: "spawn", host: "background" },
+			params: { action: "spawn", host: "background", needs: [] },
 			note: TAKEN_AS_HOST,
 		});
 	});
@@ -222,20 +256,41 @@ describe("a machine named beside host", () => {
 	});
 
 	it("refuses a hypha its needs place on another machine in the same words", async () => {
-		const answer = await spawnByHost({
-			target: {
-				kind: "background",
-				params: { action: "spawn", host: "background" },
-			},
-			elsewhere: "kestrel",
-			agent: async () => "pi",
-			spawn: background(),
-		});
+		await serveHost();
+		const { state, id } = await hyphaForKestrel();
 
-		if (!("result" in answer)) throw new Error("expected the host's answer");
-		expect(refused(answer.result).guidance).toBe(
-			"⊘ kestrel is another machine, where QEST-1's needs place it, and a host runs sessions on its own machine alone; leave `host` out to start on kestrel.",
+		const result = refused(
+			await handle(state, fakePi(), ctx("asker"), {
+				action: "spawn",
+				id,
+				host: "background",
+			}),
 		);
+
+		expect(result.guidance).toBe(
+			`⊘ kestrel is another machine, where ${id}'s needs place it, and a host runs sessions on its own machine alone; leave \`host\` out to start on kestrel.`,
+		);
+		expect(received).toEqual([]);
+	});
+
+	// A machine the call names replaces the hypha's needs with no host
+	// named, so it does beside one: the caller said where, and is not
+	// sent to a machine it never asked for.
+	it("opens such a hypha here where the call names this machine", async () => {
+		await serveHost();
+		const { state, id } = await hyphaForKestrel();
+
+		const opened = succeeded(
+			await handle(state, fakePi(), ctx("asker"), {
+				action: "spawn",
+				id,
+				host: "background",
+				machine: "osprey",
+			}),
+		);
+
+		expect(received.map((request) => request.op)).toEqual(["open"]);
+		expect(opened.message).toContain(TAKEN_AS_HOST);
 	});
 });
 
