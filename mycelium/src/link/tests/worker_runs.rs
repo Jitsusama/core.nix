@@ -226,6 +226,79 @@ async fn a_machine_besides_act_goes_to_the_node_under_no_hypha_marked_as_this_en
     }
 }
 
+// The bars a worker machine beside's run is weighed by stand for
+// its act too, in their order, and one fed its asker's input is
+// refused ahead of them all. A run that names a command, or runs
+// at a commit, is no act whatever else it says, so under no hypha
+// it is refused for that.
+#[tokio::test]
+async fn a_machine_besides_act_is_held_to_every_bar_of_a_run_ahead_of_its_hypha() {
+    let named = |why: &str| format!("skiff runs nothing for tern: {why}");
+    let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
+                   beside this one: ask it from the machine that made skiff, if one did, whose \
+                   runs it takes";
+    let needs = "it needs more of a machine than that it is skiff: ask it again needing nothing \
+                 else of one";
+    let prefers = "it prefers something of a machine: ask it again preferring nothing";
+    let folder = "it names a folder to run in: ask it again naming none, and it runs where this \
+                  machine's node puts it";
+    let unnamed = format!("it names no hypha: {NO_MADE}tern asked skiff a run under no hypha");
+    let fed = format!(
+        "skiff feeds no run that a worker machine beside it asks yet, so nothing was started: {}",
+        crate::acts::TELLS
+    );
+    let mut needing = act_saying(json!({}));
+    let wren = crate::placement::Need::Machine("wren".to_owned());
+    needing.work.needs.push(wren);
+    let mut preferring = act_saying(json!({}));
+    preferring.work.prefers.push(crate::placement::Need::Cloud);
+    let commit = json!({"repository": "core", "id": "a".repeat(40), "command": ["echo"]});
+    let cases = vec![
+        (act_saying(json!({"by": "Person"})), named(persons)),
+        (act_saying(json!({"asked_by": "Person"})), named(persons)),
+        (needing, named(needs)),
+        (preferring, named(prefers)),
+        (act_saying(json!({"folder": "/srv/rows"})), named(folder)),
+        (act_saying(json!({"fed": {"command": [], "bytes": 3}})), fed),
+        (asked_saying(json!({})), named(&unnamed)),
+        (
+            act_saying(json!({"command": ["echo", "ran"]})),
+            named(&unnamed),
+        ),
+        (act_saying(json!({"commit": commit})), named(&unnamed)),
+    ];
+    let (mut runs, mut whys): (Vec<Run>, Vec<String>) = cases.into_iter().unzip();
+    // The last is let, so all refused ahead of it were weighed.
+    runs.push(asked_saying(json!({"quest": GIVEN})));
+    whys.push(HANDED.to_owned());
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::ByKey, runs).await;
+    assert_eq!(
+        failed, whys,
+        "each is refused in the words its run is, and the last alone is let"
+    );
+    assert_eq!(
+        handed.len(),
+        1,
+        "the last alone goes to the node: {handed:?}"
+    );
+    let (failed, handed) =
+        runs_asked_of_skiff(Word::Given, Reached::Unproven, vec![act_saying(json!({}))]).await;
+    let unproved = format!(
+        "skiff runs nothing for tern: nothing proved it is tern, neither the key this link \
+         came in by nor this node's dial of a line of its SSH file: {NO_MADE}skiff holds \
+         nothing that proves tern"
+    );
+    assert_eq!(
+        failed,
+        [unproved],
+        "an act asked by an end nothing proved is refused for that"
+    );
+    assert!(
+        handed.is_empty(),
+        "and its node is asked nothing: {handed:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_dialled_workers_run_fed_input_or_naming_a_folder_is_refused_saying_what_works() {
     let fed = "skiff feeds no run that a worker it dialled asks yet, so nothing was started: \

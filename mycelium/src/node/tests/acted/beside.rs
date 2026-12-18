@@ -11,7 +11,7 @@
 //! machine refuses it for naming no hypha, which an act never
 //! names. The person's own machines run the same act and answer.
 
-use super::super::makers::BESIDE;
+use super::super::makers::{BESIDE, Keeps, a_machine};
 use super::super::runs_beside::{
     GOES_ON, NOTHING, a_machine_sharing, handed_on as run_handed_on, heard, refused, says_beside,
     says_beside_in_time, taken,
@@ -328,4 +328,126 @@ async fn a_machine_besides_act_this_machine_doesnt_declare_is_refused_as_any_ask
         why.starts_with("skiff declares no acts, so none named says-so"),
         "and on a machine that declares none, as that: {why}"
     );
+}
+
+// Where a person works a link's end is judged the person's, so an
+// act it hands on from any machine runs, marked or not, and is
+// counted among no machine's runs: nothing of that changes.
+#[tokio::test]
+async fn where_a_person_works_a_machine_besides_act_runs_as_any_act_a_links_end_hands_on() {
+    for marked in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, _) = a_machine(dir.path(), Keeps::AsAWorker, true);
+        declares_the_act(&link);
+        let asked = Run {
+            proven: marked,
+            ..act_from(BESIDE, "skiff")
+        };
+        let (on, said) = (link.run(asked).await).expect("skiff runs it");
+        let (out, ended) = heard(said).await;
+        assert_eq!(
+            (on.as_str(), String::from_utf8_lossy(&out).as_ref(), ended),
+            ("skiff", "skiff ran", Ran::Exited(0)),
+            "marked {marked}: it runs on skiff the words skiff declares"
+        );
+        assert_eq!(
+            says_beside(&link),
+            Value::Null,
+            "marked {marked}: and is counted among no machine's runs"
+        );
+    }
+}
+
+// Where no person works every asker is judged an agent's, so only a
+// mark a link's end may say lets another machine's act run. One no
+// end marked, one marked as let on the machine's own word of its
+// maker, which no end says of an act, and one whose mark isn't
+// believed of its asker each run nothing, and nothing is kept as
+// begun or counted.
+#[tokio::test]
+async fn where_no_person_works_an_act_whose_mark_is_none_or_not_believed_runs_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut link = a_machine_sharing(dir.path());
+    declares_the_act(&link);
+    let unmarked = act_from(BESIDE, "skiff");
+    let alike = Run {
+        made_alike: true,
+        ..act_from(BESIDE, "skiff")
+    };
+    let both = Run {
+        made_alike: true,
+        ..handed_on(BESIDE)
+    };
+    for (what, asked) in [
+        ("no end marked", unmarked),
+        ("marked as let on its machine's own word", alike),
+        ("marked both ways", both),
+    ] {
+        let why = refused(&link, asked).await;
+        assert!(why.contains(NOTHING), "one {what} runs nothing: {why}");
+    }
+    link.starts_apart = false;
+    let why = refused(&link, handed_on(BESIDE)).await;
+    assert!(
+        why.contains(NOTHING),
+        "where sessions run as the node's own account the mark is no proof: {why}"
+    );
+    link.starts_apart = true;
+    link.client = Some(50);
+    link.client_started = Some(500);
+    let why = refused(&link, handed_on(BESIDE)).await;
+    assert!(
+        why.contains(NOTHING),
+        "an asker that is no link's end saying the mark runs nothing: {why}"
+    );
+    assert!(
+        acts_begun(&link).is_empty(),
+        "nothing is kept as begun: {:?}",
+        acts_begun(&link)
+    );
+    assert_eq!(
+        says_beside(&link),
+        Value::Null,
+        "and none was counted among a machine's runs"
+    );
+    // A link's end lets a machine beside by a key the machine that
+    // made this one pinned, so a machine keeping no maker takes no
+    // mark.
+    let other = tempfile::tempdir().expect("a temporary folder");
+    let (link, _) = a_machine(other.path(), Keeps::None, false);
+    declares_the_act(&link);
+    let why = refused(&link, handed_on(BESIDE)).await;
+    assert!(
+        why.ends_with("runs nothing asked from another machine"),
+        "a machine that keeps no maker runs nothing so marked: {why}"
+    );
+}
+
+// The node's own bar on a hypha rests on no end's word: of what is
+// marked as a machine beside's and names no hypha, one that names a
+// command, or runs at a commit, misses its hypha as a run does,
+// whatever act it says.
+#[test]
+fn a_marked_act_that_names_a_command_or_a_commit_misses_its_hypha_at_the_node() {
+    let misses = |run: &Run| crate::node::run_beside::misses(run, "skiff");
+    let named = Run {
+        command: vec!["echo".to_owned(), "ran".to_owned()],
+        ..handed_on(BESIDE)
+    };
+    let commit = crate::run::at_commit::Commit {
+        repository: "nest".to_owned(),
+        id: "0123456789abcdef0123456789abcdef01234567".to_owned(),
+        command: vec!["true".to_owned()],
+    };
+    let laid = Run {
+        commit: Some(Box::new(commit)),
+        ..handed_on(BESIDE)
+    };
+    for (what, run) in [("a command", named), ("a commit", laid)] {
+        assert_eq!(
+            misses(&run).as_deref(),
+            Some("names no hypha"),
+            "an act that names {what} too is held to a hypha"
+        );
+    }
 }
