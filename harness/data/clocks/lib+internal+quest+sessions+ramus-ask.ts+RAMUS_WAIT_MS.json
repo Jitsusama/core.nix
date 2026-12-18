@@ -1,0 +1,7 @@
+{
+	"name": "RAMUS_WAIT_MS",
+	"where": "lib/internal/quest/sessions/ramus-ask.ts",
+	"number": 90,
+	"unit": "s",
+	"why": "How long mesh_sprout waits for the hypha workflow to answer its ask for a ramus, or its ask that one be taken back. Germinating one reads the hyphae, asks the session's node of its start and, on a cloud machine, asks that node to share it, twenty seconds at the most; ninety allows for a loaded machine and a node slow to answer. Shorter, and a ramus still being germinated would be read as none and the piece started as a cell of its own beside it; longer, and a call whose workflow never answers would hold its turn for minutes before the piece starts at all."
+}
