@@ -3,7 +3,8 @@
 
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::config::{Config, Package};
 use crate::crossing::{self, Crossing};
@@ -144,7 +145,7 @@ impl Done {
 /// Keep what a run before this noted and didn't keep, as one stopped
 /// once the link had moved, before anything moves again: a crossing
 /// (crossing.rs), and a guarded swap made and never read (owed.rs).
-fn settle(place: &Place) -> Result<(), String> {
+pub(crate) fn settle(place: &Place) -> Result<(), String> {
     crossing::settle(place)
         .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
     owed::settle(place)
@@ -609,6 +610,24 @@ fn caches(config: &Config) -> Vec<PathBuf> {
     caches
 }
 
+/// How often a lock another run holds is tried again.
+const TRIES_EVERY: Duration = Duration::from_millis(50);
+
+/// The package's lock, waited for while another run holds it, or
+/// nothing where that run still holds it once `within` has passed.
+pub(crate) fn hold_within(place: &Place, within: Duration) -> Result<Option<Held>, String> {
+    let began = Instant::now();
+    loop {
+        if let Some(held) = hold(place)? {
+            return Ok(Some(held));
+        }
+        if began.elapsed() >= within {
+            return Ok(None);
+        }
+        thread::sleep(TRIES_EVERY);
+    }
+}
+
 /// The package's lock, or nothing when another run holds it.
 fn hold(place: &Place) -> Result<Option<Held>, String> {
     fs::create_dir_all(&place.dir).map_err(|error| format!("{}: {error}", place.dir.display()))?;
@@ -628,7 +647,7 @@ fn hold(place: &Place) -> Result<Option<Held>, String> {
 /// copy of it until it runs its program, and the lock lasts while any copy
 /// is open, so the next update would find it still held. Unlocking frees
 /// it for every copy at once.
-struct Held(File);
+pub(crate) struct Held(File);
 
 impl Drop for Held {
     fn drop(&mut self) {

@@ -8,13 +8,43 @@
 //! cure from a commit that merely came after, so neither is taken until
 //! an update names one by hand, which is somebody's word that it may
 //! be: that takes away each turned-back commit the named one holds.
+//!
+//! A turn back is made here, for the reading after a swap (swap.rs)
+//! and for one asked later (back.rs) alike.
 
 use std::fs;
 use std::io::ErrorKind;
+use std::path::Path;
+use std::time::SystemTime;
 
 use crate::config::Config;
 use crate::moves;
 use crate::version::{self, Place};
+
+/// Turn `current` back to the link `back`, with `commit`, the one it
+/// names, kept as turned back first: a run stopped between the two
+/// takes the commit no second time. A link that can't be moved takes
+/// the mark away again, since the package stays on the commit, and one
+/// marked there would keep every later commit from it.
+///
+/// # Errors
+///
+/// Says why the mark couldn't be kept or the link moved, and where the
+/// mark then stays.
+pub(crate) fn back(
+    place: &Place,
+    back: &Path,
+    commit: &str,
+    why: &str,
+    now: SystemTime,
+) -> Result<(), String> {
+    moves::turn_back(place, commit, why, now)
+        .map_err(|error| format!("it couldn't be kept as turned back: {error}"))?;
+    version::swap(place, back, now).map_err(|error| match moves::take_again(place, commit) {
+        Ok(_) => error,
+        Err(stays) => format!("{error}; and its mark stays: {stays}"),
+    })
+}
 
 /// The commits turned back, in order.
 fn turned(place: &Place) -> Result<Vec<String>, String> {

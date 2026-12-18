@@ -85,13 +85,16 @@
 //! turns it back, and then as what became of it (moves.rs), one whose
 //! run ended before its reading as unread (owed.rs), and a commit turned
 //! back is taken by no update again, nor any commit that holds it, until
-//! one names it (turned.rs).
+//! one names it (turned.rs). What a swap breaks later than its reading is
+//! turned back the same way by `back`, told the version to go back to
+//! by whatever saw it break (back.rs).
 //!
 //! Versions were first kept in `releases/`, a word that names giving a
 //! tree back here. That folder is still read, so each version in it goes
 //! like any other once nothing uses it, and the folder with the last.
 
 pub mod ask;
+pub mod back;
 pub mod check;
 pub mod config;
 pub mod crossing;

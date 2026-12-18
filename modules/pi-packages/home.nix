@@ -67,6 +67,10 @@
 # whether anything turns it back, then what became of it: each is kept
 # beside the versions, and `pi-packages status` says the last
 # (src/moves.rs).
+# `pi-packages back --to KEY=VERSION WHY` turns a package back to a version
+# it still keeps, as a reading does, for what a swap breaks later than its
+# reading: whatever sees it break says which version stood before
+# (src/back.rs).
 {
   config,
   lib,

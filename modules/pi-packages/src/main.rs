@@ -15,7 +15,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 use terminal_kit::{Context, Exit, Failure, Format, Help, Room, layout};
 
-use pi_packages::ask::{Asked, Named, asked, usage};
+use pi_packages::ask::{Asked, Kept, Named, asked, usage};
+use pi_packages::back;
 use pi_packages::config::{Config, Package};
 use pi_packages::crossing::{self, Crossing};
 use pi_packages::environment;
@@ -82,6 +83,22 @@ fn help() -> Help {
             .example("pi-packages release", "updates swap in again")
             .exit(Exit::Failed, "the hold couldn't be ended"),
     )
+    .subcommand(
+        sub("back", "turns a package back to a version it keeps")
+            .example(
+                "pi-packages back --to KEY=VERSION a host fell on it",
+                "current names that version again",
+            )
+            .argument(
+                "<why>...",
+                "why, kept with the turn back and said with status",
+            )
+            .option(
+                "--to KEY=VERSION",
+                "the package, KEY as status names it, and the version's folder by name",
+            )
+            .exit(Exit::Failed, "nothing was turned back"),
+    )
     .option(
         "--config FILE",
         "the settings file the account's command gives",
@@ -117,6 +134,7 @@ fn body(context: &Context) -> Result<(), Failure> {
         Asked::Status(file) => status(context, &read(file)?),
         Asked::Hold { file, why, length } => put_hold(context, &read(file)?, why, length),
         Asked::Release(file) => release(context, &read(file)?),
+        Asked::Back { file, to, why } => turn_back(context, &read(file)?, to, &why),
     }
 }
 
@@ -260,6 +278,54 @@ fn release(context: &Context, config: &Config) -> Result<(), Failure> {
     )
 }
 
+/// Turn one package back to a version it keeps, and say what no update
+/// takes from then on, with the line that takes it again.
+fn turn_back(context: &Context, config: &Config, to: Kept, why: &str) -> Result<(), Failure> {
+    let package = config
+        .packages
+        .iter()
+        .find(|package| package.key == to.key)
+        .ok_or_else(|| no_package(config, to.key))?;
+    let name = name(package);
+    let turned = back::turn_back(
+        config,
+        package,
+        to.version,
+        why,
+        SystemTime::now(),
+        back::WAITS,
+    )
+    .map_err(|error| {
+        Failure::new(Exit::Failed, format!("{name} wasn't turned back"))
+            .because(error)
+            .try_this("pi-packages status")
+    })?;
+    let fact = json!({
+        "package": name,
+        "done": "turned_back",
+        "commit": turned.left,
+        "to": turned.to,
+        "why": why,
+    });
+    answer(
+        context,
+        &[
+            format!(
+                "{name}: turned back from {} to {}: {why}",
+                short(&turned.left),
+                short(&turned.to)
+            ),
+            format!(
+                "{name}: no update takes {} or a commit that holds it until one names it: \
+                 pi-packages update --now --at {name}=COMMIT",
+                short(&turned.left)
+            ),
+        ],
+        &json!({ "schema": "pi-packages.back/1", "package": fact }),
+        &[("package", fact.clone())],
+    )
+}
+
 fn short(commit: &str) -> &str {
     commit.get(..SHORT).unwrap_or(commit)
 }
@@ -340,7 +406,7 @@ fn update(
     unless_failed(&failed, "not every package was updated", "not updated")
 }
 
-/// `--at` named a key no package has, saying the keys there are.
+/// `--at` or `--to` named a key no package has, saying the keys there are.
 fn no_package(config: &Config, key: &Path) -> Failure {
     let keys: Vec<String> = config.packages.iter().map(name).collect();
     usage(format!("no package is {}", key.display()))
