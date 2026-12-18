@@ -1169,6 +1169,21 @@ fn waking(tell: &Sender<Woken>) -> acts::Wake {
     Box::new(move || drop(said.send(Woken::Said)))
 }
 
+/// Serves the shell at `socket`: what it is told, what answers his
+/// word on it, and why each to-do rose, which answers a rising
+/// noticed before every other ask of the daemon's own.
+fn serving(
+    socket: &Path,
+    paths: &Paths,
+    tell: &Sender<Woken>,
+) -> io::Result<(Arc<Shared>, Arc<Acts>, Arc<rose::Rose>)> {
+    let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(tell));
+    let rose = rose::Rose::keeping(paths.rose.clone(), waking(tell));
+    let shared = Shared::new(DOMAIN, rose.own(acts.own()));
+    serve::accept(Arc::clone(&shared), serve::listen(socket)?);
+    Ok((shared, acts, rose))
+}
+
 fn run(
     paths: Paths,
     core: PathBuf,
@@ -1198,18 +1213,12 @@ fn run(
         .filter_map(|t| Some((inode(&t.folder)?, t.watch.clone())));
     let shells = shells.collect();
     let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
-    let shared = match sockets.socket {
-        Some(socket) => {
-            let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(&tell));
-            let rose = rose::Rose::keeping(paths.rose.clone(), waking(&tell));
-            let shared = Shared::new(DOMAIN, rose.own(acts.own()));
-            serve::accept(Arc::clone(&shared), serve::listen(&socket)?);
-            Some((shared, acts, rose))
-        }
+    let served = match &sockets.socket {
+        Some(socket) => Some(serving(socket, &paths, &tell)?),
         None => None,
     };
-    let rose = shared.as_ref().map(|(_, _, rose)| Arc::clone(rose));
-    let shared = shared.map(|(shared, acts, _)| (shared, acts));
+    let rose = served.as_ref().map(|(_, _, rose)| Arc::clone(rose));
+    let shared = served.map(|(shared, acts, _)| (shared, acts));
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
     let quiet = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&signals);

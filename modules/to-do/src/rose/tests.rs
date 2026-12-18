@@ -141,11 +141,24 @@ fn a_rising_stays_as_it_was_while_its_row_stands_under_now() {
     );
 }
 
+/// Holds each of `cases` to why its to-do rose, and to what of its
+/// ask changed: what the case is, the tellings in turn, and those two.
+fn each_says(cases: Vec<(&str, Vec<Value>, Value, Value)>) {
+    for (which, tellings, why, changed) in cases {
+        let rose = rose_through(&tellings);
+        assert_eq!(
+            (&rose["why"], rose.get("changed").unwrap_or(&Value::Null)),
+            (&why, &changed),
+            "{which}: {rose}"
+        );
+    }
+}
+
 #[test]
-fn a_row_back_under_now_says_why_it_is() {
+fn a_row_of_the_folders_back_under_now_says_why_it_is() {
     let now = || row("Q:a", "now");
     let anew = |said: &str| json!({"said": said, "at": 5, "anew": true});
-    let cases = [
+    each_says(vec![
         (
             "his done, and its to-do raised anew after",
             vec![done(row("Q:a", "done")), with(now(), "/joel", anew("done"))],
@@ -187,6 +200,13 @@ fn a_row_back_under_now_says_why_it_is() {
             json!("back"),
             Value::Null,
         ),
+    ]);
+}
+
+#[test]
+fn a_far_row_back_under_now_says_why_it_is() {
+    let now = || row("Q:a", "now");
+    each_says(vec![
         (
             "a far one's done unsent for so long that it waits on him again",
             vec![
@@ -235,15 +255,7 @@ fn a_row_back_under_now_says_why_it_is() {
             json!("again"),
             Value::Null,
         ),
-    ];
-    for (which, tellings, why, changed) in cases {
-        let rose = rose_through(&tellings);
-        assert_eq!(
-            (&rose["why"], rose.get("changed").unwrap_or(&Value::Null)),
-            (&why, &changed),
-            "{which}: {rose}"
-        );
-    }
+    ]);
 }
 
 #[test]
@@ -416,7 +428,8 @@ fn the_book_is_kept_through_a_start_so_no_row_rises_for_one() {
         "the row from before the book bears none still, the spent one is spent, the \
          third is as it rose"
     );
-    let (more, _) = stamped(&started, &[rows[0].clone(), row("Q:c", "now")], 3_601);
+    let other = with(row("Q:c", "now"), "/item/title", json!("Sign out"));
+    let (more, _) = stamped(&started, &[rows[0].clone(), other], 3_601);
     assert_eq!(
         more[1]["rose"]["why"], "new",
         "after a start, with its book read, one first told rises as any does"

@@ -27,7 +27,11 @@
 # each to-do worded for For You, with what it found and Joel's word on it
 # from mission/settled.json, which it keeps as he says it, each look the
 # agents left him in the harness's looks folder, and all of it counted,
-# for the bar's For You mark. What the receptors caught and still keep it
+# for the bar's For You mark. Each to-do's record says why it rose to
+# wait on him, and whether a surface has noticed that rising, kept in a
+# file of this account's alone beside core.git (--rose), so a start of
+# the daemon is no rising and rings nothing (src/rose.rs). What the
+# receptors caught and still keep it
 # serves as well (--caught), which the launcher finds by typing (Caught.qml) wherever
 # the shell is: it reads the mycelium's receptors folder and never
 # writes there. A receptor's item names a change and never a host, so
@@ -140,6 +144,8 @@ in
             "${config.xdg.stateHome}/pi/agentic-harness.pi/looks"
             "--settled"
             "${mission}/settled.json"
+            "--rose"
+            "${config.xdg.stateHome}/to-do/rose.json"
             "--caught"
             "${config.xdg.stateHome}/mycelium/receptors"
           ]

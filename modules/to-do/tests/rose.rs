@@ -84,17 +84,16 @@ fn watching_for(daemon: &Daemon, key: &str) -> (Client, BTreeMap<String, Value>)
     (client, held)
 }
 
-/// The answer to `ask`, asked under `id`, taking in each line the
-/// watch is told before it.
-fn answered(
-    client: &mut Client,
-    held: &mut BTreeMap<String, Value>,
-    id: u64,
-    ask: &Value,
-) -> Value {
-    let mut ask = ask.clone();
-    ask["id"] = json!(id);
-    client.ask_hearing(&ask, |said| take(held, said))
+/// What the daemon answers `ask`, without the id it was asked under,
+/// each line the watch is told before the answer taken into `held`.
+fn asked(client: &mut Client, held: &mut BTreeMap<String, Value>, ask: &Value) -> Value {
+    let mut asked = ask.clone();
+    asked["id"] = json!(7);
+    let mut answer = client.ask_hearing(&asked, |said| take(held, said));
+    if let Some(answer) = answer.as_object_mut() {
+        answer.remove("id");
+    }
+    answer
 }
 
 const STOOD: &str = "to-do:QEST-10:stood";
@@ -128,8 +127,8 @@ fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
     );
     let noticed = json!({"ask": "noticed", "item": "QEST-10:came", "at": rose["at"]});
     assert_eq!(
-        answered(&mut client, &mut held, 2, &noticed),
-        json!({"id": 2, "noticed": true}),
+        asked(&mut client, &mut held, &noticed),
+        json!({"noticed": true}),
         "a surface's word that it noticed that rising"
     );
     told(&mut client, &mut held, |held| {
@@ -140,13 +139,13 @@ fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
         "spent, it is the same rising"
     );
     let put_off = json!({"ask": "act", "act": "notNow", "item": "QEST-10:came"});
-    answered(&mut client, &mut held, 3, &put_off);
+    asked(&mut client, &mut held, &put_off);
     told(&mut client, &mut held, |held| {
         held[CAME]["state"] == "later"
     });
     assert_eq!(held[CAME].get("rose"), None, "put off, it says no rising");
     let back = held[CAME]["back"]["ask"].clone();
-    answered(&mut client, &mut held, 4, &back);
+    asked(&mut client, &mut held, &back);
     told(&mut client, &mut held, |held| held[CAME]["state"] == "now");
     let again = held[CAME]["rose"].clone();
     assert_eq!(
@@ -155,7 +154,7 @@ fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
         "his put-off taken back is a rising of its own, unspent: {again}"
     );
     assert_eq!(
-        answered(&mut client, &mut held, 5, &noticed)["error"]["code"],
+        asked(&mut client, &mut held, &noticed)["error"]["code"],
         "changed",
         "the first rising's token is refused of the second"
     );

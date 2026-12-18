@@ -6,7 +6,7 @@ done or ready by itself by running its check and hearing its signal, and
 answers over `$XDG_RUNTIME_DIR/daemons/to-do.sock` in version 1 of the
 shell's [daemon interface][daemons]. [`src/main.rs`][main] says what it
 reads and when, [`src/stream.rs`][stream] what each record holds, and
-[`src/interface.rs`][interface] its kinds and its two asks of its own.
+[`src/interface.rs`][interface] its kinds and the asks of its own.
 
 Given a mycelium node's socket (`--node`), it also lists the to-dos that
 sessions on other machines say of themselves, beside this machine's
@@ -117,6 +117,11 @@ no to-do that names one waits on a signal here.
 A to-do's record is `to-do:<hypha>:<id>`, with `item`, `verdict`, `joel`,
 `state` and `order` as [`src/stream.rs`][stream] says them. Given the
 launcher's words it carries `acts` too, each with the ask that does it.
+
+`rose` is on the record of a to-do, the folder's or a far one, while
+its `state` is `now`, and says why it came to wait on him
+([Why a To-Do Rose](#why-a-to-do-rose)). A record that bears none is no
+rising: its row stood before the daemon kept why.
 
 `far` is true on the record of a to-do a session on another machine
 said, whoever that is, and on no record of the folder's.
@@ -339,6 +344,81 @@ drew, tells its session nothing.
 The journal is told of each word handed over and of each given up on.
 A session never told asks the person itself.
 
+## Why a To-Do Rose
+
+A surface that rings as a to-do comes to wait on him had to remember
+what it rang for, and to guess from two tellings why a row was back.
+The daemon tells every record and reads his word on each, so it says
+why itself ([`src/rose.rs`][rose]), and a surface rings for a rising it
+finds unspent and remembers nothing. A rising is a to-do coming to
+`now`. Its record bears `rose` for as long as it stays there:
+
+- `at`: text, a token of that rising, read by equality alone.
+- `why`: one word of the table below.
+- `changed`: with `changed` alone, what of its ask reads otherwise,
+  among `title`, `steps`, `at`, `deadline` and `done`.
+- `from`: with `renamed` alone, the record key it was told under.
+- `spent`: true once a surface said the rising noticed, absent before.
+
+| `why`        | The to-do                                             |
+| ------------ | ----------------------------------------------------- |
+| `new`        | is first told, or first ready after its owner held it |
+| `again`      | is said again after his done or his put-off on it     |
+| `changed`    | asks otherwise than under his done or his put-off     |
+| `renamed`    | is one told before, under another id; the same to-do  |
+| `ready`      | stood under now before, and is ready again            |
+| `back`       | asks the same, his put-off on it taken back           |
+| `owed`       | waits again, his done on it a minute unsent           |
+| `turnedBack` | had his done turned back by its session               |
+
+`again` is a folder's to-do raised anew (another `raisedAt`) after his
+done or his put-off, or a far one said again after its session took his
+done or raised at another time after his put-off. `back` is also a far
+to-do whose put-off the daemon holds no longer, as after a start, while
+it is raised when it was and asks the same: a surface that keeps that
+put-off gives it anew. `rose` does not move while the row stays under
+now, whatever else its record comes to say, but for a done first turned
+back on a row already there, which is a rising of its own.
+
+`{"ask": "noticed", "item", "at"}` is a surface's word that it noticed
+the rising `at` of the to-do `item`, by a notice it gave or one it
+withheld. It is answered `{"noticed": true}`, and the record says
+`spent` from then; said again, it is answered the same. It is refused
+`bad-ask` where either is said in no words, `unknown-item` where no
+to-do is told under the key, and `changed` where the record bears
+another rising by now, or none: the surface reads the record again.
+What else the ask says, as `of` and `said`, is not read.
+
+The book is each to-do as it was last told, kept in the file `--rose`
+names and read as the daemon starts, so a start is no rising and
+spends no notice; without the flag it stands in memory alone. A to-do
+told no longer is kept, 512 of them at the most, so one that comes back
+raised when it was and asking the same keeps the rising it had.
+
+The journal is told of each to-do of the folder's as it is listed and
+as it leaves, in the words a far one's lines open and close with
+([`src/far/kept.rs`][kept]), so one reader counts both. One listed is
+`the to-do <id> of <quest>, said by the session <address> on this
+machine, is listed`. One that leaves is `the to-do <id> of <quest> left
+the list: the session <address>, which said it, has it in this
+machine's folder of to-dos no longer`. Each is one line, at level 6.
+
+At most 512 such lines in a run of the daemon, and then one that says
+no more are told. A to-do kept in the book through a start is not
+listed again by it.
+
+What it does not do:
+
+- It brings no row back and keeps none away: his word and the to-do's
+  own saying do that. It only names why.
+- A to-do that stood as the daemon first kept a book, or as it starts
+  with a book it can't read, bears no `rose` until it next rises.
+- A to-do renamed while its rising was unspent bears that rising no
+  longer, and `renamed` asks for no notice. One is read as renamed
+  where the same session says it, raised when the one that left was
+  and asking the same; two to-dos alike in all of that are one to it.
+- A to-do that is listed and leaves between two tellings is never said.
+
 ## Retries
 
 His done on a to-do a session on another machine said is handed to that
@@ -537,4 +617,5 @@ What it does not do:
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs
+[rose]: src/rose.rs
 [left]: src/history/left.rs
