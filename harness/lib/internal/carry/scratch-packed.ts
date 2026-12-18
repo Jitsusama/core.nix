@@ -64,6 +64,7 @@ import {
 } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
+import { CARRY_STAGING } from "../sandbox/quest-folders.ts";
 import { messageOf } from "./message.ts";
 import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
 import {
@@ -456,14 +457,17 @@ async function gathered(
 
 /**
  * Whether `entry` right in the scratch is the quest's temporary
- * folder holding nothing but the cache the harness compiles into:
+ * folder holding nothing but the cache the harness compiles into
+ * and what a pack in the hypha's fence stages there (stage.ts):
  * every loaded quest has one, so it is named as staying only where a
  * command wrote there.
  */
 async function isIdleTmp(scratch: string, entry: Dirent): Promise<boolean> {
 	if (entry.name !== TMP || !entry.isDirectory()) return false;
 	const held = await readdir(join(scratch, TMP)).catch(() => undefined);
-	return held?.every((name) => name === TMP_CACHE) ?? false;
+	return (
+		held?.every((name) => name === TMP_CACHE || name === CARRY_STAGING) ?? false
+	);
 }
 
 /** `path` as a record names it: a folder's ends `/`. */

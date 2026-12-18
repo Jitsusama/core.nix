@@ -36,6 +36,7 @@ import {
 	neverLeft,
 	whereItWent,
 } from "../../../../lib/internal/carry/went.ts";
+import { pidNamespaceHere } from "../../../../lib/internal/process/pid-namespace.ts";
 import {
 	arrived,
 	asideIn,
@@ -365,6 +366,7 @@ describe("letting a session in here on the word that its carry failed", () => {
 				owner: SESSION,
 				machine: hostname(),
 				pid: spawnSync(process.execPath, ["-e", ""]).pid,
+				pidSpace: pidNamespaceHere(),
 				placed: [basename(file)],
 			}),
 		);

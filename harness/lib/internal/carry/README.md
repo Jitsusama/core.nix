@@ -20,6 +20,14 @@ one of them that lies where no arrival takes a tree and the place
 its carry names it at, `handed-name.ts` for what a tree's files
 and such a place are named, `stayed-said.ts` for
 how a carry that went says what it left,
+`pack-parked.ts` for a session packed where it lies parked, by its
+node and with no pi started, so that it lands parked,
+`parked-along.ts` for what of its park goes beside its done file and
+what the done file says of it, `pack-parked-asked.ts` for the two
+words that ask the pack, `--parked` and `--hypha`, and
+`park-retired.ts` for the park it left here retired once it stands
+where it went, by `settle --retire`, the last program of its hold,
+which its node tells when it claimed the park with `--claimed-at`,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
