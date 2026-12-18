@@ -251,6 +251,26 @@ from lands-parked elsewhere -- sh -lic x mycelium r k "${parked[@]}"
 gave session-given "${landed[@]}"
 gave as root
 [[ ! -e level-given ]] || fail "handed a held parked arrival to the level's program too"
+# A parked hold that is woken with no next command named starts its
+# nine words again, its wake file standing (mycelium's holder): they
+# go the same way a second time, the launcher ends as the program
+# ends and with no end of its own, and it writes no wake file and
+# takes none away, since the holder reads a 75 beside a wake file as
+# a start to make again.
+echo woken >wake
+echo 75 >session-ends
+MYCELIUM_WAKE=${here}/wake from lands-parked elsewhere -- sh -lic x mycelium r k "${parked[@]}"
+rm session-ends
+((ended == 75)) || fail "ended ${ended}, not 75, at a parked arrival started again: $(<said)"
+gave session-given "${landed[@]}"
+gave as root
+gave wake woken
+[[ -z "$(<said)" ]] || fail "said $(<said) of a parked arrival started again"
+# And where that program fails, its end is the launcher's, never 75.
+echo 64 >session-ends
+from lands-parked elsewhere -- "${parked[@]}"
+rm session-ends wake
+((ended == 64)) || fail "ended ${ended}, not its session's program's 64, at a parked arrival"
 # Only those nine words are one. A word more or fewer, another name
 # for the program, another shell or flag, or a cut before them is a
 # plain run, whole and as it came.
