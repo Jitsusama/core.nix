@@ -57,13 +57,24 @@ type Said = Box<dyn Fn(&str, &str, &str) -> Option<String> + Send>;
 /// start was answered with: nothing once it ended, or why it didn't.
 type Ends = Box<dyn Fn(&str, &str, &str) -> Result<(), String> + Send>;
 
+/// How they ask the node they are of for a word of its own, given
+/// what the word is of: a machine or a hypha.
+type Word = Box<dyn Fn(&str) -> bool + Send>;
+
 /// What a carry's hands ask of an arrival where it runs: the node's
-/// own, which alone has a link's end to ask by.
+/// own, which alone has a link's end to ask by. Beside it, what
+/// they ask that node of itself, which alone keeps it.
 pub struct Arriving {
     /// Whether it began no session there ([`Hands::arrival_said`]).
     pub said: Said,
     /// That it be ended there ([`Hands::end_arrival`]).
     pub end: Ends,
+    /// Whether the machine named lands a session parked, by what
+    /// that machine told this node ([`Hands::lands_parked`]).
+    pub lands_parked: Word,
+    /// Whether what no session of the hypha named carried went
+    /// already, by the run this node asked ([`Hands::rest_went`]).
+    pub rest_went: Word,
 }
 
 /// The answer step of a carry: waits until each of `arrived` runs on
