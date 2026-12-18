@@ -354,3 +354,31 @@ async fn a_reading_made_here_tells_a_stricter_cell_what_its_makers_looser_line_h
         "and the strict cell is told how the change stands, by a reading made here"
     );
 }
+
+// A line a reader on this machine said bears no fence of an ask: the
+// table here judged each cell's sense as it was taken. So a strict
+// cell that comes to sense a unit a looser one senses, which a reader
+// here said, is told at once how it stands.
+#[tokio::test]
+async fn a_line_read_on_this_machine_is_told_to_a_stricter_cell_that_comes_to_sense_its_unit() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let skiff = made_by_wren(dir.path());
+    sense(&skiff, &[("AAAAAA", Kind::None, &[CHANGE])]);
+    let now = jiff::Timestamp::now().as_millisecond();
+    let found = skiff.sensing.tray.found("changes", &[line(CHANGE)], now);
+    assert_eq!(
+        found.map(|found| found.moved),
+        Ok(1),
+        "a reader here says the change"
+    );
+    let both: [(&str, Kind, &[&str]); 2] = [
+        ("AAAAAA", Kind::None, &[CHANGE]),
+        ("BBBBBB", Kind::Strict, &[CHANGE]),
+    ];
+    sense(&skiff, &both);
+    assert_eq!(
+        told(&skiff, "BBBBBB"),
+        [(CHANGE.to_owned(), json!([]))],
+        "a strict cell that comes to sense it is told how it stands, a reading made here"
+    );
+}
