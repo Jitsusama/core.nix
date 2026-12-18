@@ -8845,8 +8845,10 @@ Singleton {
                     continue;
                 const bare = WantRaisings.bareAfter(before, session.address, thing);
                 if (beneath || again || bare) {
-                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, bare ? "bare" : again ? "again" : "beneath", bare));
+                    console.info(bare
+                        ? WantMoves.bareSaid(session.address, thing, wordsShown, bare)
+                        : SessionLines.wantBellUnrung(session.address, thing.wants,
+                            wordsShown, again ? "again" : "beneath"));
                     // One a start said again under another sum than the
                     // one that went by says both, so how often a start
                     // moves a sum is counted (WantMoves.js's sumWent).
