@@ -10,7 +10,9 @@
 //! ([`Fared`]) is what the landing end answered, so a carry that
 //! asks how its parts fared is told what lies there, never what was
 //! written to a stream, and is told while they are sent
-//! ([`Faring`]).
+//! ([`Faring`]). The one file an act handed its asker is sent the
+//! same way, from the folder its run left it in
+//! ([`Sending::handed`]).
 
 use std::fs;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
@@ -23,7 +25,7 @@ use tokio::io::{AsyncBufRead, AsyncRead, AsyncWrite, AsyncWriteExt as _, BufRead
 use super::done::parts_said;
 use super::ground::{Folder, Ground, Unopened};
 use super::landing::BULK;
-use super::lines::{self, Answered, Chunk, Part, Sent, is_name, sum_of};
+use super::lines::{self, Answered, Chunk, HANDED, Part, Sent, is_name, sum_of};
 use super::{CHUNK, CHUNK_TRIES, unsent};
 use crate::carry::through::short_host;
 
@@ -127,6 +129,10 @@ pub struct Sending {
     to: String,
     /// Where this machine keeps the quests' scratch.
     scratch: PathBuf,
+    /// The folder the one file an act handed lies in, under the name
+    /// it was handed by, where that is what is sent
+    /// ([`Self::handed`]) and no session's parts.
+    handed: Option<PathBuf>,
     parts: Vec<Part>,
     fared: Faring,
 }
@@ -174,15 +180,62 @@ impl Sending {
             here,
             to: to.to_owned(),
             scratch: ground.scratch().to_owned(),
+            handed: None,
             parts,
             fared,
         })
+    }
+
+    /// The one file an act on `here` handed, to send to `to` for the
+    /// scratch of `quest`: the file `name` of `bytes` bytes that
+    /// hashes to `sha256`, lying in `folder`, which is no scratch and
+    /// named by no done file. It crosses as `<name>.handed`, all the
+    /// parts there are; none where a word of it is shaped as none
+    /// ([`Part::shaped`]).
+    #[must_use]
+    pub fn handed(
+        (here, to): (&str, &str),
+        quest: &str,
+        (name, bytes, sha256): (&str, u64, &str),
+        folder: PathBuf,
+    ) -> Option<Self> {
+        let part = Part {
+            quest: quest.to_owned(),
+            session: name.to_owned(),
+            file: format!("{name}{HANDED}"),
+            bytes,
+            sha256: sha256.to_owned(),
+            sum: bytes,
+        };
+        let fared = Faring::of([(part.file.as_str(), bytes)].into_iter());
+        part.shaped().then(|| Self {
+            here: short_host(here).to_owned(),
+            to: to.to_owned(),
+            scratch: PathBuf::new(),
+            handed: Some(folder),
+            parts: vec![part],
+            fared,
+        })
+    }
+
+    /// The quest and the file of the first part sent, which names a
+    /// handed file's send whole.
+    #[must_use]
+    pub fn first(&self) -> Option<(&str, &str)> {
+        let part = self.parts.first()?;
+        Some((&part.quest, &part.file))
     }
 
     /// The machine sent to.
     #[must_use]
     pub fn to(&self) -> &str {
         &self.to
+    }
+
+    /// This machine, as its parts' folder is named.
+    #[must_use]
+    pub fn here(&self) -> &str {
+        &self.here
     }
 
     /// How each part fared so far, in the done file's order.
@@ -354,14 +407,20 @@ impl Sending {
     }
 
     /// `part`'s file on this machine, opened to be read through no
-    /// link, where it holds the bytes its done file says.
+    /// link, where it holds the bytes its done file says, or the
+    /// act that handed it said.
     fn opened(&self, part: &Part) -> Result<fs::File, Unsent> {
-        let file = Folder::at(&self.scratch)
-            .map_err(Unopened::from)
-            .and_then(|scratch| scratch.within(&part.quest))
-            .and_then(|quest| quest.within(BULK))
-            .and_then(|bulk| bulk.within(&self.here))
-            .and_then(|parts| parts.file(&part.file));
+        let file = match &self.handed {
+            Some(folder) => Folder::at(folder)
+                .map_err(Unopened::from)
+                .and_then(|folder| folder.file(&part.session)),
+            None => Folder::at(&self.scratch)
+                .map_err(Unopened::from)
+                .and_then(|scratch| scratch.within(&part.quest))
+                .and_then(|quest| quest.within(BULK))
+                .and_then(|bulk| bulk.within(&self.here))
+                .and_then(|parts| parts.file(&part.file)),
+        };
         let file = match file {
             Ok(file) => file,
             Err(Unopened::Failed(error)) => return Err(unread(error.to_string())),

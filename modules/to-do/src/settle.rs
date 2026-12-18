@@ -1,8 +1,13 @@
 //! Joel's word on a to-do, kept in `mission/settled.json` as the shell
 //! kept it (Waiting.js's `settle`): `done`, by identity, when he said it,
 //! in milliseconds; `notNow`, by identity, what the item said when he put
-//! it off, whole, how it was known done where it said, and when, so it
-//! comes back once it asks something else of him (stream.rs's `joel`).
+//! it off, whole, how it was known done where it said, when, and the
+//! raising it was given on, so it comes back once it asks something else
+//! of him or is raised anew (stream.rs's `joel`); and `doneOn`, by
+//! identity, the same of a done, under the moment `done` holds for it.
+//! `done` stays a moment alone, as every reader of it takes it, so what
+//! is kept beside it is lost on nobody who doesn't read it, and one
+//! under another moment than `done`'s is of an older done and unread.
 //! The daemon writes it as Mark It Done and Put It Off ask it to, so the
 //! shell writes no file for them (Y2YBTS, 2026-11-10), and reads the file
 //! afresh first, since the orchestrator may clear what Joel said. It's
@@ -47,11 +52,13 @@ pub fn field_of(act: &str) -> Result<&'static str, Refused> {
 
 /// What a to-do says as Joel's word is given on it: all of it
 /// (stream.rs's `said`), and how it is known done, in one word, where
-/// it says (stream.rs's `done_word`).
+/// it says (stream.rs's `done_word`), and when it was raised, as it
+/// says that.
 #[derive(Clone, Copy)]
 pub struct Saying<'a> {
     pub said: &'a str,
     pub done: Option<&'a str>,
+    pub raised: Option<&'a str>,
 }
 
 /// Keeps Joel's word `act`, `done` or `notNow`, on the to-do `item`,
@@ -73,15 +80,19 @@ pub fn settle(path: &Path, act: &str, item: &str, now: Saying, at: u64) -> Resul
             word.insert(each.to_owned(), json!({}));
         }
     }
-    let mut said = if field == "done" {
-        json!(at)
-    } else {
-        json!({"said": now.said, "at": at})
-    };
-    if let Some(done) = now.done.filter(|_| field != "done") {
+    let mut said = json!({"said": now.said, "at": at, "raised": now.raised});
+    if let Some(done) = now.done {
         said["done"] = json!(done);
     }
-    word[field][item] = said;
+    if field == "done" {
+        if !word.get("doneOn").is_some_and(Value::is_object) {
+            word.insert("doneOn".to_owned(), json!({}));
+        }
+        word["doneOn"][item] = said;
+        word[field][item] = json!(at);
+    } else {
+        word[field][item] = said;
+    }
     written(path, &Value::Object(word).to_string())
         .map_err(|error| refused("refused", error.to_string()))
 }
@@ -105,9 +116,14 @@ mod tests {
         serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
     }
 
-    /// A to-do that says `said` and not how it is known done.
+    /// A to-do that says `said`, and neither how it is known done nor
+    /// when it was raised.
     fn saying(said: &str) -> Saying<'_> {
-        Saying { said, done: None }
+        Saying {
+            said,
+            done: None,
+            raised: None,
+        }
     }
 
     #[test]
@@ -123,13 +139,42 @@ mod tests {
         settle(&path, "notNow", "Q:b", saying(r#"["B"]"#), 7).expect("kept beside the rest");
         assert_eq!(
             read(&path),
-            json!({"done": {"Q:a": 5, "Q:z": 1}, "notNow": {"Q:b": {"said": "[\"B\"]", "at": 7}},
+            json!({"done": {"Q:a": 5, "Q:z": 1},
+                "notNow": {"Q:b": {"said": "[\"B\"]", "at": 7, "raised": null}},
                 "cleared": true}),
             "what was there stays, and what he said now joins it"
         );
         assert!(
             !folder.path().join("mission/settled.json.writing").exists(),
             "written beside, then renamed into place"
+        );
+    }
+
+    #[test]
+    fn his_word_is_kept_with_what_its_to_do_asked_and_its_raising() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settled.json");
+        let raised = "2026-12-01T00:00:00.000Z";
+        let now = Saying {
+            said: r#"["A"]"#,
+            done: Some("person"),
+            raised: Some(raised),
+        };
+        settle(&path, "done", "Q:a", now, 5).expect("his done");
+        settle(&path, "notNow", "Q:b", now, 6).expect("his put-off");
+        settle(&path, "done", "Q:c", saying("[]"), 7).expect("his done on one that says less");
+        assert_eq!(
+            read(&path),
+            json!({
+                "done": {"Q:a": 5, "Q:c": 7},
+                "doneOn": {
+                    "Q:a": {"at": 5, "said": "[\"A\"]", "done": "person", "raised": raised},
+                    "Q:c": {"at": 7, "said": "[]", "raised": null}},
+                "notNow": {
+                    "Q:b": {"said": "[\"A\"]", "done": "person", "at": 6, "raised": raised}}}),
+            "when he said done stays a number, as every reader of it takes it, and what \
+             the to-do asked then is kept beside it under the same moment; his put-off \
+             keeps the raising it was given on"
         );
     }
 

@@ -4,13 +4,15 @@
 //! the day it appears; so does a file every change queues on, once it
 //! queues a fifth and its floor more than it did. A figure that stands on
 //! too few (`Day::thin`) is held to its bar alone, and is no day before
-//! to a later one. The note says them in a few plain lines.
+//! to a later one; one that moves with what was measured more than how
+//! it went (`day::unheld`) is held to its bar alone on every day. The
+//! note says them in a few plain lines.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::day::{Day, KINDS, WORSE, measures, median};
+use crate::day::{Day, KINDS, WORSE, measures, median, unheld};
 
 /// How many days before are held against a day.
 pub const BEFORE: usize = 7;
@@ -44,6 +46,9 @@ pub struct Judged {
     /// Figures said and not judged against the days before, each standing
     /// on too few (`Day::thin`), in the words the day's record keeps.
     pub thin: Vec<String>,
+    /// Figures said and held to no days, whatever they stand on
+    /// (`day::unheld`), in the words the day's record keeps.
+    pub unheld: Vec<String>,
 }
 
 /// Judges `day` against `before`, the days ahead of it, any order.
@@ -68,7 +73,11 @@ pub fn judge(day: &Day, before: &[Day]) -> Judged {
             .collect();
         let says = measure.said(key);
         let worse = measure.worse();
-        let enough = past.len() >= ENOUGH && thin.is_none();
+        // A daemon's changes are held to no days at all: 48 on the
+        // panel read 31 ms on 17 December against days at 22, most of
+        // them another place's.
+        let alone = unheld(key);
+        let enough = past.len() >= ENOUGH && thin.is_none() && alone.is_none();
         let middle = enough.then(|| median(&past)).flatten();
         if middle.is_some() {
             judged.held += 1;
@@ -87,6 +96,16 @@ pub fn judge(day: &Day, before: &[Day]) -> Judged {
             judged.thin.push(format!(
                 "{says} was {} over {count}, under the {least} it takes to be held against \
                  the days before",
+                said(now)
+            ));
+        }
+        if let Some(why) = alone.filter(|_| !by_screen) {
+            let over = day
+                .counted
+                .get(key)
+                .map_or_else(String::new, |count| format!(" over {count}"));
+            judged.unheld.push(format!(
+                "{says} was {}{over}, held to no days before, since {why}",
                 said(now)
             ));
         }
@@ -196,15 +215,20 @@ fn judge_names(day: &Day, before: &[Day], judged: &mut Judged) {
 /// on them in `late`, what got worse, what got better, and how much was read.
 #[must_use]
 pub fn note(day: &Day, judged: &Judged, before: usize, late: &[String]) -> String {
-    // Only a day with a figure on too few says so, in its count alone:
-    // the day's record keeps each one's words, which ask nothing.
+    // Only a day with a figure on too few, or one held to no days, says
+    // so, in its count alone: the day's record keeps each one's words,
+    // which ask nothing.
     let thin = match judged.thin.len() {
         0 => String::new(),
         thin => format!(", {thin} on too few to judge"),
     };
+    let unheld = match judged.unheld.len() {
+        0 => String::new(),
+        unheld => format!(", {unheld} held to no days"),
+    };
     let mut lines = vec![format!(
         "Day to {}: {} worse, {} better, of {} figures read ({} held against {} days \
-         before{thin}).",
+         before{thin}{unheld}).",
         day.date,
         judged.worse.len(),
         judged.better.len(),
@@ -251,6 +275,9 @@ pub(crate) fn round(value: f64) -> String {
 
 #[cfg(test)]
 mod thin;
+
+#[cfg(test)]
+mod unheld;
 
 #[cfg(test)]
 mod tests {

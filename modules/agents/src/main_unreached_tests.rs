@@ -161,32 +161,71 @@ fn an_answer_told_to_be_kept_bears_the_raising_it_was_pressed_on() {
 }
 
 /// His own words to a line that lists no choice name the count that
-/// line says for them (`ownRaised`, `own_words::offered`), and the keep
-/// holds an answer by its ask's `raised`, which such a line doesn't
-/// say. So told to be kept they bear no raising, whatever count they
-/// named, and are kept as they were before they named one. Bearing
-/// it, every such answer read as pressed on another raising than its
-/// ask stands at and was let go, his words turned back for a count
-/// (kept/unreached.rs's `laid`; VV0WMB's ruling, 2026-12-17).
+/// line says for them (`ownRaised`, `own_words::offered`). Told to be
+/// kept they bear the count they named, which is the one witness of
+/// the raising his row showed once the keep holds a later one: the
+/// keep reads it against that line's count and never lets them go
+/// for it (kept/unreached.rs's `laid`; VV0WMB's ruling, 2026-12-17).
+/// Left off, as it was, words typed to an earlier raising sat on the
+/// one that stood by then and went as his line to that. Where the
+/// line says no count the keep can read none, and they bear none.
 #[test]
-fn his_words_told_to_be_kept_bear_no_raising_the_keep_cant_read() {
-    let want = json!({"kind": wants::KIND, "address": "ABCDEF",
-        "answers": {"want": "which", "choices": [], "own": true, "ownRaised": 3}});
-    let wanted = Wants::default();
-    let _ = wanted.hold([&want].into_iter(), 0);
-    let typed = |raised: Value| {
+fn his_words_told_to_be_kept_bear_the_count_their_line_can_be_read_by() {
+    let told = |answers: Value, raised: Value| {
+        let want = json!({"kind": wants::KIND, "address": "ABCDEF", "answers": answers});
+        let wanted = Wants::default();
+        let _ = wanted.hold([&want].into_iter(), 0);
         let answer = json!({"ask": "answer", "address": "ABCDEF", "want": "which",
             "other": "the blue key", "raised": raised});
-        wanted.answer_told(&answer, 0)
+        wanted.answer_told(&answer, 0).map(|(_, kept)| kept)
     };
-    let kept = Some((
-        "ABCDEF".to_owned(),
-        json!({"want": "which", "other": "the blue key"}),
-    ));
+    let counted = || json!({"want": "which", "choices": [], "own": true, "ownRaised": 3});
+    let bare = json!({"want": "which", "other": "the blue key"});
+    let naming = |raised: u8| json!({"want": "which", "other": "the blue key", "raised": raised});
     assert_eq!(
-        [typed(json!(3)), typed(json!(2)), typed(Value::Null)],
-        [kept.clone(), kept.clone(), kept],
+        [
+            told(counted(), json!(3)),
+            told(counted(), json!(2)),
+            told(counted(), Value::Null)
+        ],
+        [Some(naming(3)), Some(naming(2)), Some(bare.clone())],
         "his words told to be kept, as (naming the count their line says, an earlier one, \
-         none), bear a raising the keep holds no ask by"
+         none), don't bear the count they named"
+    );
+    let uncounted = json!({"want": "which", "choices": [], "own": true});
+    assert_eq!(
+        told(uncounted, json!(3)),
+        Some(bare),
+        "his words to a line that says no count bear one the keep can read nothing by"
+    );
+}
+
+/// Words kept that bear a count were typed to an earlier raising than
+/// the one their line stood at as they were laid (kept.rs's `to_give`).
+/// They go as his answer in words naming the want and that count, so
+/// its session reads which asking they answer as it does a line typed
+/// now, and dated when he wrote, so they count from then. The steer
+/// bears the talk their handing named, so a session that takes
+/// nothing of them says so on it (kept/turned.rs).
+#[test]
+fn words_kept_for_an_earlier_raising_are_steered_naming_it_dated_when_he_wrote() {
+    let want = "question@2026-12-15T12:00:00.000Z";
+    let talk = agents::receipts::minted(1_797_336_002_000);
+    let give = wants::kept::Give {
+        address: "SKIFF".to_owned(),
+        ask: json!({"ask": "answer", "address": "SKIFF", "want": want, "talk": talk,
+            "other": "the blue key", "raised": 2, "at": "2026-12-15T12:00:01.000Z"}),
+        record: json!({"address": "SKIFF", "answers": {"want": want, "choices": [],
+            "own": true, "ownRaised": 3}}),
+        surface: None,
+    };
+    assert_eq!(
+        kept_steer(&give, 7).map(|ask| ask["steer"].clone()),
+        Ok(
+            json!({"act": "answer", "want": want, "from": "joel", "other": "the blue key",
+            "raised": 2, "at": "2026-12-15T12:00:01.000Z", "id": talk})
+        ),
+        "words kept for an earlier raising weren't steered as his answer naming it, dated \
+         when he wrote"
     );
 }

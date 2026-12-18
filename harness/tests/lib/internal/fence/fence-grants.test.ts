@@ -4,7 +4,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { fenceArgs, grantArgs } from "../../../../lib/internal/fence/fence.ts";
+import {
+	type FencePlace,
+	fenceArgs,
+	grantArgs,
+	HIDDEN,
+} from "../../../../lib/internal/fence/fence.ts";
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import { grantsTheFenceHides } from "../../../../lib/internal/fence/fence-grants.ts";
 
@@ -33,10 +38,24 @@ const disk: Disk = {
 
 const grants = {
 	read: ["/run/worker-signing", "/run/user/1001/delta"],
-	write: ["/world", "/dev/kvm"],
+	write: ["/wharf", "/dev/kvm"],
 };
 
-const place = { home: "/home/worker", runtimeDir: "/run/user/1001" };
+/**
+ * The place every case fences, with all the fence would else read of the
+ * machine it runs on handed in. Its home is one no machine holds: the
+ * fence reads the repository homes a home's own settings name from the
+ * home itself (`fence-repository-homes.ts`), so a home that is the
+ * running account's own brings in what that machine named, a grant's
+ * path among it.
+ */
+const place: FencePlace = {
+	home: "/home/someone",
+	runtimeDir: "/run/user/1001",
+	hidden: HIDDEN,
+	tempCaches: [],
+	compileRoots: [],
+};
 
 /** Where `args` holds the run of words `run`, or -1. */
 function at(args: readonly string[], run: readonly string[]): number {
@@ -71,7 +90,7 @@ describe("a machine's grants inside the fence", () => {
 			"the signing folder is bound read-only",
 		).toBeGreaterThan(-1);
 		expect(
-			at(args, ["--bind", "/world", "/world"]),
+			at(args, ["--bind", "/wharf", "/wharf"]),
 			"the World disk is bound writable",
 		).toBeGreaterThan(-1);
 	});
@@ -83,7 +102,7 @@ describe("a machine's grants inside the fence", () => {
 		const binds = [
 			["--ro-bind", "/run/worker-signing", "/run/worker-signing"],
 			["--ro-bind", "/run/user/1001/delta", "/run/user/1001/delta"],
-			["--bind", "/world", "/world"],
+			["--bind", "/wharf", "/wharf"],
 			["--dev-bind", "/dev/kvm", "/dev/kvm"],
 		];
 		for (const bind of binds) {
@@ -121,7 +140,7 @@ describe("a machine's grants inside the fence", () => {
 		const args = fenceArgs({ ...place, grants }, noKvm);
 		expect(args, "no kvm to bind").not.toContain("/dev/kvm");
 		expect(
-			at(args, ["--bind", "/world", "/world"]),
+			at(args, ["--bind", "/wharf", "/wharf"]),
 			"the rest still bound",
 		).toBeGreaterThan(-1);
 	});
@@ -184,16 +203,13 @@ describe("a machine's grants inside the fence", () => {
 	});
 
 	it("binds the grants where there is no runtime folder to empty", () => {
-		const args = fenceArgs(
-			{ home: place.home, runtimeDir: undefined, grants },
-			disk,
-		);
+		const args = fenceArgs({ ...place, runtimeDir: undefined, grants }, disk);
 		expect(
 			at(args, ["--dev-bind", "/dev/kvm", "/dev/kvm"]),
 			"kvm is bound",
 		).toBeGreaterThan(at(args, ["--dev", "/dev"]));
 		expect(
-			at(args, ["--bind", "/world", "/world"]),
+			at(args, ["--bind", "/wharf", "/wharf"]),
 			"the World disk is bound",
 		).toBeGreaterThan(-1);
 		expect(

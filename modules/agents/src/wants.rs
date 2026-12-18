@@ -43,6 +43,7 @@ mod gave_way;
 pub mod kept;
 mod own_words;
 pub(crate) mod parts;
+pub mod relayed;
 mod summed;
 
 /// The kind of a session's want record.
@@ -113,19 +114,40 @@ impl Wants {
             let address = steer["address"].as_str().unwrap_or("");
             bid_of(&held.records, address, said, &steer["steer"]["value"])
         });
-        drop(held);
         let steer = match steer {
             Ok(steer) => steer,
-            Err(why) => return Some(json!({"error": {"code": "not-an-ask", "message": why}})),
+            Err(why) => return Some(gave_way::refused(said, &held.records, &why)),
         };
+        drop(held);
         if let Some(unkept) = bid::unkept(bid, node, surface) {
             return Some(unkept);
         }
+        // A pick for a session this machine only hears of goes by the
+        // node's interface, which alone says its three answers apart,
+        // naming its surface as that road takes one (relayed.rs).
+        let afar = self.relayed_from(said).is_some();
         Some(match node {
+            Some(node) if afar => acts::done(Ok(relayed::asked_on(steer, surface)), node),
             Some(node) => acts::done_by(Ok(steer), node, surface),
             None => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
         })
+    }
+
+    /// The machine the session the answer `said` is for lives on,
+    /// where its want's record says this machine only hears of it
+    /// (relayed.rs); none for any other session, and for one that
+    /// asks nothing held here.
+    #[must_use]
+    pub fn relayed_from(&self, said: &Value) -> Option<String> {
+        let address = asked_by("answer", &said["address"]).ok()?;
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let record = held.records.iter().find(|one| {
+            one["address"]
+                .as_str()
+                .is_some_and(|own| capitals(own) == address)
+        })?;
+        relayed::of(record).map(str::to_owned)
     }
 
     /// [`Self::kept_answer`] for an answer pressed on `surface`, each
@@ -147,9 +169,8 @@ impl Wants {
         let (address, answer) = match self.kept_answer(said, now_ms)? {
             Ok(kept) => kept,
             Err(why) => {
-                return Some(Err(
-                    json!({"error": {"code": "not-an-ask", "message": why}}),
-                ));
+                let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+                return Some(Err(gave_way::refused(said, &held.records, &why)));
             }
         };
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -176,18 +197,19 @@ impl Wants {
     /// of the loop later, and holds it for that raising alone
     /// (kept/unreached.rs).
     ///
-    /// His own words bear none where their ask says no `raised`: a
-    /// line that lists no choice says its count for his words alone
-    /// (`ownRaised`, `own_words::offered`), which the keep holds no
-    /// ask by. Bearing the count they named, they read there as
-    /// pressed on another raising than their ask stands at and were
-    /// let go, his words turned back for a count.
+    /// His own words to a line that lists no choice bear the count
+    /// they named where that line says one for his words (`ownRaised`,
+    /// `own_words::offered`): it is the one witness of the raising
+    /// his row showed once the keep holds a later one, and the keep
+    /// reads it against that count, letting them go for none
+    /// (kept/unreached.rs's `laid`). Where the line says no count
+    /// the keep can read theirs by nothing, and they bear none.
     #[must_use]
     pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let ask = answer_of(said, &held.records, now_ms)?.ok()?;
         let address = ask["address"].as_str()?.to_owned();
-        let stood = held
+        let asked = held
             .records
             .iter()
             .find(|one| {
@@ -195,7 +217,9 @@ impl Wants {
                     .as_str()
                     .is_some_and(|own| capitals(own) == address)
             })
-            .and_then(|record| raising(&offered(record, &said["want"])["raised"]));
+            .map(|record| offered(record, &said["want"]));
+        let stood = asked.and_then(|asked| raising(&asked["raised"]));
+        let own = asked.and_then(|asked| raising(&asked["ownRaised"]));
         drop(held);
         let mut answer = json!({});
         for field in ["want", "value", "other", "raised"] {
@@ -206,7 +230,7 @@ impl Wants {
         let words = answer.get("value").is_none();
         match (answer.get("raised"), stood) {
             (None, Some(stood)) => answer["raised"] = json!(stood),
-            (Some(_), None) if words => {
+            (Some(_), None) if words && own.is_none() => {
                 answer.as_object_mut()?.remove("raised");
             }
             _ => {}
@@ -992,6 +1016,13 @@ pub fn records(
                 .to_owned();
             let mut record = asks(one.address(), wants, (put_off, now_ms));
             let also = also(*one, &record["known"], (put_off, now_ms));
+            // One this machine only hears of serves what crosses to
+            // it and no more, which the fields below leave as made.
+            let far = relayed::on(one.presence());
+            let also = if far.is_some() { Vec::new() } else { also };
+            if let Some(on) = &far {
+                relayed::served(&mut record, one.0, wants, on);
+            }
             for (field, value) in [
                 ("key", json!(format!("{KIND}:{PLACE}:{}", one.address()))),
                 ("kind", json!(KIND)),
@@ -1821,6 +1852,9 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
             "{address} asks Joel nothing he can answer here"
         )));
     };
+    if let Some(why) = relayed::words_refused(record, said, &address) {
+        return Some(Err(why));
+    }
     let named = said["want"].as_str().filter(|named| !named.is_empty());
     let beside = record["also"].as_array().into_iter().flatten();
     if named.is_none() && beside.into_iter().any(|thing| thing["answers"].is_object()) {

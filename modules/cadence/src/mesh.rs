@@ -381,6 +381,15 @@ pub struct Message {
     pub ends_hold: bool,
 }
 
+impl Message {
+    /// Each address it went to, without the mesh's `@`.
+    pub fn went_to(&self) -> impl Iterator<Item = String> + '_ {
+        self.to
+            .iter()
+            .map(|to| to.strip_prefix('@').unwrap_or(to).to_owned())
+    }
+}
+
 /// A message as [`Mesh::senders`] finds it: who sent it and what it said.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sent {
@@ -682,6 +691,33 @@ impl Mesh {
                 read_json::<Message>(path).filter(|m| m.id == stem && m.from == named)
             })
             .collect()
+    }
+
+    /// The messages `asker` sent at `from_ms` or later that `asks` keeps,
+    /// and each reply to one of them, by the id its `re` names whole, from
+    /// those `may` names for them, so only the asker's files and theirs
+    /// are opened. The hour hears its questions' replies so, and the day
+    /// its lines'.
+    #[must_use]
+    pub fn asked_and_answered(
+        &self,
+        from_ms: i64,
+        asker: &str,
+        asks: impl Fn(&Message) -> bool,
+        may: impl FnOnce(&[Message]) -> BTreeSet<String>,
+    ) -> (Vec<Message>, Vec<Message>) {
+        let put: Vec<Message> = self
+            .sent_since_by(from_ms, &BTreeSet::from([asker.to_owned()]))
+            .into_iter()
+            .filter(|ask| asks(ask))
+            .collect();
+        let ids: BTreeSet<&str> = put.iter().map(|ask| ask.id.as_str()).collect();
+        let replies = self
+            .sent_since_by(from_ms, &may(&put))
+            .into_iter()
+            .filter(|reply| reply.re.as_deref().is_some_and(|re| ids.contains(re)))
+            .collect();
+        (put, replies)
     }
 
     /// Every message's file whose id is stamped at `from_ms` or later, as
@@ -1607,6 +1643,50 @@ mod tests {
                 format!("{}-A-1-dd", midnight + 7_200_000)
             ],
             "one sent before the moment read, one since missed, or a day long past listed"
+        );
+    }
+
+    #[test]
+    fn an_askers_asks_are_read_with_the_replies_of_those_who_may_answer_them() {
+        let (_dir, mesh) = mesh();
+        let reply = |id: &str, from: &str, re: Option<&str>| Message {
+            from: from.to_owned(),
+            re: re.map(str::to_owned),
+            ..question(id, "CADENCE")
+        };
+        let sent = [
+            question("5-CADENCE-1-aa", "OWNER"),
+            question("10-CADENCE-1-bb", "OWNER"),
+            question("11-CADENCE-1-cc", "OTHER"),
+            reply("6-OWNER-1-dd", "OWNER", Some("5-CADENCE-1-aa")),
+            reply("12-OWNER-1-ee", "OWNER", Some("10-CADENCE-1-bb")),
+            reply("13-STRANGER-1-ff", "STRANGER", Some("10-CADENCE-1-bb")),
+            reply("14-OWNER-1-gg", "OWNER", Some("11-CADENCE-1-cc")),
+            reply("15-OWNER-1-hh", "OWNER", None),
+            reply("16-OWNER-1-ii", "OWNER", Some("bb")),
+        ];
+        for message in &sent {
+            mesh.send(message).unwrap();
+        }
+        let (asked, answered) = mesh.asked_and_answered(
+            10,
+            "CADENCE",
+            |ask| ask.to == ["@OWNER"],
+            |asks| asks.iter().flat_map(Message::went_to).collect(),
+        );
+        let ids = |messages: &[Message]| -> Vec<String> {
+            let mut ids: Vec<String> = messages.iter().map(|m| m.id.clone()).collect();
+            ids.sort();
+            ids
+        };
+        assert_eq!(
+            (ids(&asked), ids(&answered)),
+            (
+                vec!["10-CADENCE-1-bb".to_owned()],
+                vec!["12-OWNER-1-ee".to_owned()]
+            ),
+            "an ask from before the moment or one not kept was read, or a reply to either, \
+             one from a sender who may not answer, or one naming no ask by its whole id"
         );
     }
 

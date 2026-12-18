@@ -6,8 +6,10 @@ anything as anyone. A node given `--worker-socket PATH` and
 `--worker-uid UID` takes them on a socket of its own instead, in a
 folder only the node's account or the system's may change, made 0755
 if it isn't there. It answers only a process the kernel names as of
-account UID, refusing any other with one `{"Err": ...}` line, and one
-the kernel names no process for the same way: it says 0 of a client
+account UID, and a process of an account the machine declares for
+programs in that account's two asks alone (below), refusing any
+other with one `{"Err": ...}` line, and one the kernel names no
+process for the same way: it says 0 of a client
 the node's process namespace can't see, and every such client would
 be one process to the node, which gives a watch to the process
 holding its session and finds a hold by the process below it. The
@@ -26,6 +28,50 @@ the socket in `MYCELIUM_WORKER_SOCKET`, which the harness speaks
 through. Where it is another, or the node serves no worker socket,
 none is told, and any the node's own environment names is taken
 away, since no socket there would answer them.
+
+A machine's programs that are no session may run as an account of
+their own, neither the node's nor the one its sessions run as, which
+the machine's declaration names in a row of its `programs` with the
+labels that account alone says under (The Socket). A process the
+kernel names as of such an account is answered two asks, each a
+line, and any number of them on one connection. `{"Send": {"from":
+"", "groups", "text", "program", "intent"?, "re"?}}` is a line the
+node says under its own name with the label under `program`, as the
+node's own socket says one for the node's account, and is answered
+as there, `{"Ok": {"Sent": {...}}}` with the message as kept or
+`{"Err": "why"}`: where the label is none or is not one the
+declaration gives that account, where it names a sender or a realm
+other than the node's, where it is a hold, a pivot or for the
+whole machine, which a declared account's program never says, and
+where it is a question that names a group, since such a question
+asks an answer of every session in the group at once: a program's
+question goes to peers by address, and what it says to a group is
+an fyi or a finding.
+`{"Watch": {"program", "since"?, "recent"?}}`, for a label of the
+account's own, is answered `{"Ok": "Watching"}` and takes the
+connection, which then hears what a session's watch hears (below),
+`MessagesChanged` with the first state and `Message` with each
+after, of the messages kept here that answer (`re`) a line this
+machine's node said under that label, whatever peer or group each
+is sent to, and of no other: the latest `recent` after the marker
+`since`, a thousand at most where it names a marker and no count,
+and none where it names neither. The label of a line is read as the
+node kept it, so a watch opened after the node starts again hears
+what answers the lines said before. Anything more the client says,
+or its hanging up, ends the watch. Any other ask is answered `Err`
+in a line that names the two. The declaration is read at each
+connection and each ask, so an account it names no more is refused
+as any other at its next connection, and a label it gives the
+account no more at the next ask. A process of the account the
+socket answers the sessions of that asks either, a `Send` that
+names a `program` beside its `from` or a `Watch` of a `program`, is
+refused in a line that says no session says as a program, which
+closes the connection. `mycelium send --program LABEL` asks the
+first and `mycelium watch --program LABEL` the second, each of
+this socket and only where `--socket` names it. The watch takes
+`--since` and `--recent` as the ask does and prints each line the
+socket says, as it says it, until the socket hangs up; a refusal
+is its failure in the socket's words, and it prints nothing then.
 
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
@@ -587,7 +633,14 @@ digits and `-_./` with neither `..` nor `//`, then any number of
 `--models`, `--provider` and `--thinking`, each with one word: a
 name of letters, digits and `._-/:` that opens with none of `-`,
 `/` and `.` and holds neither `..` nor `//`, or after `--models`
-such names parted by `,`, each of which may hold `*`. What the
+such names parted by `,`, each of which may hold `*`; and last, once,
+`--harness-tree` and a harness folder's whole path, a word that opens
+with `/` and is of letters, digits and `-_./` with neither `..` nor
+`//`, which the launcher a cloud machine's hold starts in takes from
+pi's words, loading that harness where its own readings of the folder
+hold, so a session reloaded onto a tree of its harness starts again on
+it. The node reads nothing at that path, and a launcher that doesn't
+take the flag hands it to pi, which refuses it. What the
 hold starts within was chosen for pi, and the node can't hold the
 asker to the hold's own pi, so a named `sh -c`, an `env` before it,
 pi by a path, a prompt, `-e` and `-a`
@@ -829,7 +882,8 @@ node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
 session's bare id or its record's whole path, then each of
 `--model`, `--models`, `--provider`
-and `--thinking` at most once, each with one word. A path names the
+and `--thinking` at most once, each with one word, and `--harness-tree`
+and its path last, at most once. A path names the
 session its file's name ends in after its last `_`, as pi writes
 `<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
 the command a hold keeps is read so too: the hold's own session
@@ -2219,8 +2273,8 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "quest_as"?, "typed"?,
-"behind"?, "unattended"?, "fence"?, "persons_model"?}}`, a
-lane sprouted below the hold the kernel shows the connection's
+"behind"?, "unattended"?, "fence"?, "persons_model"?, "kind"?}}`,
+a lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
@@ -2420,7 +2474,34 @@ lines of why the log says `the models its asker said the person
 named go with its seed, so its session is told of none`. A node
 from before the key refuses a sprout that says it and begins
 nothing, and `mycelium sprout --persons-model` then asks once more
-without it (`"Sprout"`). It
+without it (`"Sprout"`). It may say `kind`, the kind of work the
+sprout hands over, in the shape a sprout at the node's own socket
+says it in (`"Sprout"`): one word of 1 to 32 lowercase letters,
+digits and dashes, a letter first, no hypha's kind and no
+document's, and any other shape is no ask of this socket, its
+reason that socket's words after `not an ask of the worker
+socket:`. The node lays it in the seed the lane's command hands
+its session, as `kind` there,
+beside `quest_as` and `persons_model` where the lane says those
+too, and nowhere else: its start has no such key, and the node
+keeps no kind and judges nothing by one. Where the lane names a
+`model` too, that model stands and the seed says no kind: the log
+says `ADDRESS in HOLD sprouts a lane handed a seed: the kind of
+work it hands over is left out of its seed, since it names the
+model its session runs on, and that model stands`, `handed a seed`
+giving way to `naming an id for its hypha` where the lane names
+one, or else to `naming models the person named` where the node
+keeps some of those it said. A lane that names the
+`quest` it works is handed no seed to say it: the log says `ADDRESS
+in HOLD sprouts a lane and says the kind of work it hands over: its
+lane works a hypha the sprout names, and a session started so is
+handed no seed to hold it, so its session is handed none`, and the
+lane is the lane that said none. Where the seed is left out the
+kind goes with it, and among that lane's lines of why the log says
+`the kind of work it hands over goes with its seed, so its session
+is handed none`. A node from before the key refuses a sprout that
+says it and begins nothing, and `mycelium sprout --kind` then asks
+once more without it (`"Sprout"`). It
 names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its
@@ -2639,6 +2720,19 @@ names is never changed for another. A lane so placed from a hold
 whose tree is cut of a repository, as below, begins in a tree cut
 of that repository where the machine chosen declares a way to cut
 one, and on its asker's machine where it declares none.
+
+A lane that names no machine, no folder and no zone, answered on
+its asker's machine, begins in its asker's hold's folder, but for
+one from a hold whose own tree its start cut. That hold stands
+where its launcher began it, which is no folder of its work: its
+session works in the tree. So such a lane begins on that machine
+in a tree cut for it of what its asker's tree is cut of: the zone,
+or the repository the node keeps with its holds. It begins as a
+lane naming that zone there does, in the agent fence and by a name
+its start makes. Such a lane begins in its asker's hold's folder
+all the same where the machine declares no way to cut a tree of
+that zone or repository, and where a lane begun there is strict:
+no machine begins a strict lane in a tree it cuts.
 
 Where its `folder` spells a repository as a tree's record does,
 `<host>:<owner>/<repo>`, as `example.com:owner/skiff`, or

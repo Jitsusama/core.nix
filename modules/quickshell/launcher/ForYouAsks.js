@@ -320,6 +320,15 @@ function heldTo(record, drawn, asksOf) {
     return { want: drawn?.want, says: drawn?.says ?? asksNow, drawn, asksNow };
 }
 
+// The machine the session of a want lives on, where this machine only hears of that
+// session, as its want's record says it (`record`, the agents daemon's; its
+// wants/relayed.rs), else "": such a session takes nothing said from here but a pick of a
+// choice it shows, so its row gives no way to say anything else to it (Now.qml's wantRow).
+function livesOn(record) {
+    const on = record?.relayedFrom;
+    return typeof on === "string" ? on : "";
+}
+
 // The key such a row stands under: its session's, then the kind of ask and
 // since when, as a look's id says its want, so two from one session never
 // share one and neither shares the first's.

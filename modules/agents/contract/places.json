@@ -3988,8 +3988,22 @@
     "key": "row:cell/TIDE01:spend:own",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Its Own",
+            "said": "the spend watch says its runs in words alone, so what is left as its own is no figure it gives yet"
+          }
+        ],
+        "title": "Its Own"
+      },
       "key": "row:cell/TIDE01:spend:own",
       "kind": "figure",
       "name": "Its Own",
@@ -4079,8 +4093,26 @@
     "key": "row:cell/TIDE01:spend:turn",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": "about $0.16",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "A Turn",
+            "said": "its last answer at list price, as its harness counts it: no side call is in it"
+          }
+        ],
+        "title": "A Turn"
+      },
       "key": "row:cell/TIDE01:spend:turn",
       "kind": "figure",
       "name": "A Turn",
@@ -4089,7 +4121,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "about $0.16"
         }
       ]
     }
@@ -4319,8 +4351,22 @@
     "key": "row:cell/TIDE01:footprint:trees",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Its Trees",
+            "said": "nothing reads it yet"
+          }
+        ],
+        "title": "Its Trees"
+      },
       "key": "row:cell/TIDE01:footprint:trees",
       "kind": "figure",
       "name": "Its Trees",
@@ -4338,8 +4384,22 @@
     "key": "row:cell/TIDE01:footprint:log",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Its Log",
+            "said": "nothing reads it yet"
+          }
+        ],
+        "title": "Its Log"
+      },
       "key": "row:cell/TIDE01:footprint:log",
       "kind": "figure",
       "name": "Its Log",
@@ -4357,8 +4417,22 @@
     "key": "row:cell/TIDE01:footprint:traffic",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Traffic",
+            "said": "nothing reads it yet"
+          }
+        ],
+        "title": "Traffic"
+      },
       "key": "row:cell/TIDE01:footprint:traffic",
       "kind": "figure",
       "name": "Traffic",
@@ -7248,11 +7322,20 @@
     "row": {
       "acts": [
         {
-          "copy": "…",
-          "key": "verb:copy"
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "What Holds Disk",
+            "said": "nothing reads it yet"
+          }
+        ],
+        "title": "What Holds Disk"
+      },
       "key": "row:machine/heron:footprint:holds",
       "kind": "figure",
       "name": "What Holds Disk",

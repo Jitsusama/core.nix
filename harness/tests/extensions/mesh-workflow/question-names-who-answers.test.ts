@@ -64,10 +64,10 @@ describe("a question put to a group", () => {
 			?.execute("call-1", { intent: "question", text: "Who has lunch?" });
 
 		expect(answer?.content[0]?.text).toContain(
-			"Not sent: a question starts a turn in every peer it reaches, and #quest/5gv2ah/7m6jkg is a group",
+			"Not sent: a question starts a turn in every peer it reaches, and #hypha/5gv2ah/7m6jkg is a group",
 		);
 		expect(answer?.content[0]?.text).toContain(
-			"It named no group, so it goes to #quest/5gv2ah/7m6jkg:",
+			"It named no group, so it goes to #hypha/5gv2ah/7m6jkg:",
 		);
 		expect(sent()).toEqual([]);
 	});

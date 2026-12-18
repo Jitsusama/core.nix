@@ -22,6 +22,10 @@ import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
+import {
+	type OneWordPassed,
+	pastOneWord,
+} from "../../../lib/mesh/need-one-word.ts";
 import { passingBy } from "../../../lib/mesh/need-passes-by.ts";
 import { keepNeedOnce, needAt } from "../../../lib/mesh/need-route.ts";
 import { nodeSocket, servedAt, tiesAmong } from "../../../lib/mesh/node.ts";
@@ -95,14 +99,26 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					need: (asked, live, stopped, rest) =>
-						needAt(nodeSocket(m.env), asked, {
+					need: async (asked, live, stopped, rest) => {
+						// Past the cells at rest, then past a cell one word many
+						// cells work on found, which the answer names to its asker.
+						let oneWord: OneWordPassed | undefined;
+						const found = await needAt(nodeSocket(m.env), asked, {
 							live,
 							stopped,
-							over: (reach, ties) => passingBy(asked, reach, ties, rest),
+							over: (reach, ties) => {
+								const past = pastOneWord(
+									asked,
+									passingBy(asked, reach, ties, rest),
+								);
+								oneWord = past.passed;
+								return past.reach;
+							},
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
-						}),
+						});
+						return found && oneWord ? { ...found, oneWord } : found;
+					},
 					needKept: (record) => keepNeedOnce(m.paths.mesh, record),
 					// A worker's node knows which cell asks, and a node's own is told
 					// it with the start, so either tells the cell it begins that a

@@ -1,6 +1,6 @@
-//! The words of a notice of a seat nothing said again: who the cells
-//! told are, what became of the seat, and what is said of a cell its
-//! own connection answered to. Whom and when are its parent's.
+//! The words of a notice of a session nothing said again: who the cells
+//! told are, what became of the session, and what is said of a cell its own
+//! connection answered to. Whom and when are its parent's.
 //!
 //! A session judged not presenting is said in one short notice
 //! ([`SessionStood::not_presenting`]), under [`MOST`] characters and
@@ -32,7 +32,7 @@ pub(super) const MOST: usize = 239;
 /// The most of a session's own names such a notice repeats.
 const OWN_MOST: usize = 2;
 
-/// Whom the book of starts names for a seat's hold, beside the
+/// Whom the book of starts names for a session's hold, beside the
 /// orchestrator its last presence named.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Names {
@@ -57,7 +57,7 @@ impl Names {
     }
 }
 
-/// Who the cells told of a seat are ([`super::Present::led_by`]).
+/// Who the cells told of a session are ([`super::Present::led_by`]).
 pub(super) enum By {
     /// The orchestrator its last presence named, which another
     /// session answers to, beside those the book of starts names
@@ -76,9 +76,9 @@ pub(super) enum By {
 }
 
 impl By {
-    /// Why nobody is told of a seat whose presence last read as
-    /// `last`, as the log says it. What it named is known only of a
-    /// presence that reads as a session's.
+    /// Why nobody is told of a session whose presence last read as `last`,
+    /// as the log says it. What it named is known only of a presence that
+    /// reads as a session's.
     pub(super) fn nobody(&self, last: Option<&Session>) -> String {
         let lead = last.map(|last| last.orchestrated_by.as_deref());
         let unanswered = matches!(self, Self::Book { unanswered: true });
@@ -97,7 +97,7 @@ impl By {
     }
 }
 
-/// A seat that stood, as a notice says it.
+/// A session that stood, as a notice says it.
 pub(super) struct SessionStood<'a> {
     pub(super) session: &'a str,
     pub(super) machine: &'a str,
@@ -384,14 +384,13 @@ impl SessionStood<'_> {
     /// its own or another's there, which may be another cell's,
     /// and the notice says where a reader has its hold: in
     /// [`crate::hold::HELD_SAID`], where its holder told it; left
-    /// none and named a worker socket, as a room's session is,
-    /// which a fence passes no hold, of its node, by the record
-    /// `mycelium holds` prints first; and left neither, told of no
-    /// hold, so it can't tell its own. A reader that can't, as
-    /// none can where the hold is no id the node repeats or where
-    /// its node was asked none or answered it none, which the
-    /// command says on its error output, ending well, what it then
-    /// prints being other holds or, where the account that asks is
+    /// none and named a worker socket, as a worker's session is, which a
+    /// fence passes no hold, of its node, by the record `mycelium holds`
+    /// prints first; and left neither, told of no hold, so it can't tell
+    /// its own. A reader that can't, as none can where the hold is no id
+    /// the node repeats or where its node was asked none or answered it
+    /// none, which the command says on its error output, ending well, what
+    /// it then prints being other holds or, where the account that asks is
     /// its node's own, its own among them unmarked, reads only that
     /// a session, which may be
     /// its own, answered to its address. Nothing where there is
@@ -454,7 +453,7 @@ pub(super) fn own(session: &Holding, cells: &BTreeSet<String>, of: &str) -> Opti
 mod tests {
     use super::*;
 
-    /// What a notice of a seat held as `held` on skiff says of the
+    /// What a notice of a session held as `held` on skiff says of the
     /// starter its connection answered to.
     fn of_itself(held: &str) -> String {
         let stood = SessionStood {

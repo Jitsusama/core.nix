@@ -22,6 +22,7 @@ import {
 	turnedAway,
 } from "../../../lib/internal/session/turned-away.ts";
 import { writerHold } from "../../../lib/internal/session/writer-hold.ts";
+import { saidGroups } from "../../../lib/mesh/group.ts";
 import { carryLeases } from "../../../lib/mesh/lease.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
@@ -225,7 +226,7 @@ export function onSessionStart(
 		void m.tidy();
 		if (started.hasUI) {
 			const groups =
-				peer.groups.length > 0 ? `, in ${peer.groups.join(", ")}` : "";
+				peer.groups.length > 0 ? `, in ${saidGroups(peer.groups)}` : "";
 			started.ui.notify(
 				`Mesh: this peer is ${peer.addresses.join(" or ")}${groups}`,
 				"info",

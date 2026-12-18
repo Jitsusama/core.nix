@@ -5,67 +5,22 @@
  * answered no, so its asker can say what is true where it runs.
  */
 
-import {
-	type AgentToolResult,
+import type {
+	AgentToolResult,
 	createEventBus,
 } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { runOrHandOff } from "../../../lib/jobs/hand-off.ts";
-import { announceJobHost, type JobSpec } from "../../../lib/jobs/index.ts";
 import { askMoveAbove } from "../../../lib/jobs/move-above.ts";
-
-/** A minute, as a call waits before it moves on its own. */
-const MINUTE_MS = 60_000;
-
-/**
- * How long a test waits for a call that should have moved. Far short of
- * the minute, so a call that waited it out fails here, not at the
- * test's own timeout.
- */
-const MOVES_WITHIN_MS = 2_000;
+import {
+	answered,
+	controllable,
+	MINUTE_MS,
+	recordingHost,
+	said,
+} from "./support/calls.ts";
 
 const WHY = "A call it made sleeps ten seconds or more";
-
-const disposers: (() => void)[] = [];
-afterEach(() => {
-	for (const dispose of disposers.splice(0)) dispose();
-});
-
-/** A bus with a job host that records what it was asked to hold. */
-function recordingHost() {
-	const bus = createEventBus();
-	const specs: JobSpec[] = [];
-	disposers.push(
-		announceJobHost(bus, {
-			start(spec) {
-				specs.push(spec);
-				return {
-					id: `j${specs.length}`,
-					signal: new AbortController().signal,
-					finish: () => {},
-					onDelivered: () => {},
-					withdraw: () => false,
-				};
-			},
-		}),
-	);
-	return { bus, specs };
-}
-
-const said = (text: string): AgentToolResult<undefined> => ({
-	content: [{ type: "text", text }],
-	details: undefined,
-});
-
-/** A call that runs until it is told to end. */
-function controllable() {
-	let end: (result: AgentToolResult<undefined>) => void = () => {};
-	const run = () =>
-		new Promise<AgentToolResult<undefined>>((resolve) => {
-			end = resolve;
-		});
-	return { run, end: (result: AgentToolResult<undefined>) => end(result) };
-}
 
 /** Run a script's call numbered `toolCallId` through the hand-off. */
 function script(
@@ -88,20 +43,6 @@ function script(
 		run,
 		afterMs: MINUTE_MS,
 	});
-}
-
-/** The text a result says, or what a call that never answered says. */
-async function answered(
-	running: Promise<AgentToolResult<unknown>>,
-): Promise<string> {
-	const late = new Promise<string>((resolve) =>
-		setTimeout(() => resolve("no answer in time"), MOVES_WITHIN_MS),
-	);
-	const result = await Promise.race([running, late]);
-	if (typeof result === "string") return result;
-	return result.content
-		.map((block) => (block.type === "text" ? block.text : ""))
-		.join("");
 }
 
 describe("a call that asks the one above it to move", () => {

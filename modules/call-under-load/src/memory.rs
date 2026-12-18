@@ -17,6 +17,11 @@
 //! An hour passed over for memory writes no hour and keeps no rest
 //! (src/power.rs), so cadence counts it among its hours with no
 //! figures, and six of them as a fault.
+//!
+//! A run that made its starts says its own stall on memory as it ends
+//! (`stalled`): its unit sits in Joel's apps' slice, so the slice's
+//! stall over a run holds the call's own, and the kernel drops the
+//! unit's count with its cgroup as the run ends.
 
 use crate::power;
 use std::fs;
@@ -54,13 +59,16 @@ fn free_kb(meminfo: &str) -> Option<u64> {
     (words.next() == Some("kB")).then_some(kb)
 }
 
+/// What `file` holds, or why it can't be read, as a run's line says it.
+fn held(file: &Path) -> Result<String, String> {
+    fs::read_to_string(file).map_err(|error| format!("{} can't be read ({error})", file.display()))
+}
+
 /// The kB free on the machine whose `/` is `root`, or why they can't
 /// be told, as a run's line says it.
 fn read(root: &Path) -> Result<u64, String> {
     let file = root.join(MEMINFO);
-    let meminfo = fs::read_to_string(&file)
-        .map_err(|error| format!("{} can't be read ({error})", file.display()))?;
-    free_kb(&meminfo).ok_or_else(|| format!("{} names no MemFree in kB", file.display()))
+    free_kb(&held(&file)?).ok_or_else(|| format!("{} names no MemFree in kB", file.display()))
 }
 
 /// What the memory says of a run, with `root` standing for `/` and
@@ -123,6 +131,90 @@ pub fn gate(
         Some(why) => Gate::Stops(why),
         None => free(root, least),
     })
+}
+
+/// Where the kernel names the cgroups a process runs in, under the root.
+const CGROUP: &str = "proc/self/cgroup";
+
+/// Where the kernel keeps each cgroup's files, under the root.
+const CGROUPS: &str = "sys/fs/cgroup";
+
+/// The file of a cgroup's in which the kernel totals its stall on memory.
+const STALL: &str = "memory.pressure";
+
+/// The path in the cgroup tree of the service this runs as, from
+/// `cgroup`, the kernel's lines on the cgroups it runs in: its line of
+/// the one tree (cgroup v2), which opens `0::`. A run in anything but a
+/// service has no unit of its own, as one started in a terminal is in
+/// the terminal's scope, whose stall is of all that runs there.
+fn service(cgroup: &str) -> Result<&str, String> {
+    let path = cgroup
+        .lines()
+        .find_map(|line| line.strip_prefix("0::"))
+        .ok_or("the kernel names the run no cgroup of the one tree (cgroup v2)")?;
+    if path.ends_with(".service") {
+        Ok(path)
+    } else {
+        Err(format!("the run is in {path}, no service of its own"))
+    }
+}
+
+/// The µs a cgroup's stall on memory, in the kernel's words `said`,
+/// totals on its line named `kind`: `some`, while any of its tasks
+/// waited, or `full`, while all of them did.
+fn total(said: &str, kind: &str) -> Option<u64> {
+    let mut words = said
+        .lines()
+        .map(str::split_whitespace)
+        .find(|words| words.clone().next() == Some(kind))?;
+    words
+        .find_map(|word| word.strip_prefix("total="))?
+        .parse()
+        .ok()
+}
+
+/// The run's own stall on memory on the machine whose `/` is `root`,
+/// as its line says it, or why it can't be told.
+fn stall(root: &Path) -> Result<String, String> {
+    let path = held(&root.join(CGROUP))?;
+    let path = service(&path)?;
+    let file = root
+        .join(CGROUPS)
+        .join(path.trim_start_matches('/'))
+        .join(STALL);
+    let said = held(&file)?;
+    let (Some(some), Some(full)) = (total(&said, "some"), total(&said, "full")) else {
+        return Err(format!("{} names no some and full totals", file.display()));
+    };
+    let (above, unit) = path.rsplit_once('/').unwrap_or(("", path));
+    // The cgroup the unit sits in, whose own count holds the unit's.
+    let holds = match above.rsplit('/').next() {
+        Some(slice) if !slice.is_empty() => format!("; {slice}'s some holds its some"),
+        _ => String::new(),
+    };
+    Ok(format!(
+        "the run's own memory stall since {unit} began: some {some} µs, full {full} µs{holds}"
+    ))
+}
+
+/// What a run says of its own stall on memory as it ends, with `root`
+/// standing for `/`: the µs any of its tasks, and all of them, have
+/// waited on memory since its unit began, which the kernel totals in
+/// the unit's cgroup and drops with it as the run ends. The unit is the
+/// one the run is in, asked of the kernel and named nowhere here.
+///
+/// The test call's unit sits in Joel's apps' slice (home.nix), whose
+/// some counts each moment a task of the run's waited. On 18 December
+/// the slice's rose 14,626 µs over the 02:35 UTC run, past the 10,000
+/// its timer is stopped at, and 9,114 of them were the call's own,
+/// known only because the unit's count was read by hand while the run
+/// lived. Taking the run's some from the slice's leaves the least that
+/// fell on his apps, since a moment both waited is counted once there.
+///
+/// A stall that can't be read, as on a kernel that keeps none or in a
+/// run no service holds, is said so, and holds the run to nothing.
+pub fn stalled(root: &Path) -> String {
+    stall(root).unwrap_or_else(|why| format!("the run's own memory stall is unread: {why}"))
 }
 
 #[cfg(test)]

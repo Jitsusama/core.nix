@@ -86,6 +86,13 @@ export interface ReviewConfig {
 	 * account owns, where a change asks nobody else's review.
 	 */
 	own?: OwnRepository[];
+	/**
+	 * The machines asked, through this machine's node, for the rounds
+	 * each holds on a change no ledger here holds a council for
+	 * (`ask/rounds-there.ts`), `*` standing for every machine the node
+	 * lists; none where left out.
+	 */
+	roundsFrom?: string[];
 }
 
 /** What parsing the section produced, and anything wrong with it. */
@@ -247,9 +254,29 @@ function readOwn(value: unknown, problems: string[]): OwnRepository[] {
 	return own;
 }
 
+/** The word that names every machine this machine's node lists. */
+export const EVERY_MACHINE = "*";
+
+/** A machine's name, as a hostname is written, or the word for every one. */
+const MACHINE = /^(?:\*|[A-Za-z0-9][A-Za-z0-9._-]*)$/;
+
+/**
+ * The machines asked for their rounds, read whole or not at all: a
+ * name that is none leaves no machine asked, and says so.
+ */
+function readRoundsFrom(value: unknown, problems: string[]): string[] {
+	if (value === undefined) return [];
+	const names = Array.isArray(value) ? value : [undefined];
+	if (names.every((name) => typeof name === "string" && MACHINE.test(name))) {
+		return names;
+	}
+	problems.push("review.roundsFrom should be a list of machines' names.");
+	return [];
+}
+
 /** The list of authors whose changes are posted on, as the section says it. */
 /** The keys an entry of the posting list takes. */
-const ENTRY_KEYS = ["author", "repos", "paths"];
+const ENTRY_KEYS = ["author", "repos", "paths", "whenAsked"];
 
 function readPosting(value: unknown, problems: string[]): ListedAuthor[] {
 	if (value === undefined) return [];
@@ -294,10 +321,20 @@ function readPosting(value: unknown, problems: string[]): ListedAuthor[] {
 			);
 			continue;
 		}
+		// Read as it is written or not at all: a word that isn't true or
+		// false must not leave the entry holding where they aren't asked.
+		const whenAsked = entry.whenAsked;
+		if (whenAsked !== undefined && typeof whenAsked !== "boolean") {
+			problems.push(
+				`${at} has "whenAsked" that is not true or false, so the entry is dropped rather than read as holding on any change.`,
+			);
+			continue;
+		}
 		listed.push({
 			author: entry.author.trim(),
 			...(repos === undefined ? {} : { repos }),
 			...(paths === undefined ? {} : { paths }),
+			...(whenAsked === true ? { whenAsked: true as const } : {}),
 		});
 	}
 	return listed;
@@ -345,6 +382,7 @@ export function parseReviewSection(section: unknown): LoadedReviewConfig {
 	const posting = readPosting(section.posting, problems);
 	const ownAccounts = readOwnAccounts(section.posting, problems);
 	const own = readOwn(section.own, problems);
+	const roundsFrom = readRoundsFrom(section.roundsFrom, problems);
 	return {
 		config: {
 			...(repos.length > 0 ? { repos } : {}),
@@ -352,6 +390,7 @@ export function parseReviewSection(section: unknown): LoadedReviewConfig {
 			...(posting.length > 0 ? { posting } : {}),
 			...(ownAccounts.length > 0 ? { ownAccounts } : {}),
 			...(own.length > 0 ? { own } : {}),
+			...(roundsFrom.length > 0 ? { roundsFrom } : {}),
 		},
 		problems,
 	};

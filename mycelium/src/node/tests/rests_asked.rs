@@ -1,6 +1,6 @@
 //! What a node weighs of the asks it holds itself before it says a
 //! link would rest: a carry it asked that laid no mark, and a run it
-//! placed on a room that the room has yet to answer.
+//! placed on an agents' machine that the machine has yet to answer.
 
 use super::carried::{carried, handed};
 use super::rests_more::{MACHINES, linking, row};

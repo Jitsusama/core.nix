@@ -1,7 +1,6 @@
-//! Whether the person is at the machine that made a room, read
-//! through the worker socket by a seat on it: answered as the node's
-//! own socket answers it, to a hold that reads the realm and no
-//! other.
+//! Whether the person is at the machine that made a worker, read through
+//! the worker socket by a session on it: answered as the node's own socket
+//! answers it, to a hold that reads the realm and no other.
 
 use super::*;
 

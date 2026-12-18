@@ -1,7 +1,7 @@
-//! What a room asks to be told of an outside source its maker's
-//! machine reads: the ask as it crosses, its bounds, what a link
-//! holds of the asks, whether the fences a room says are handed to
-//! the node, and the end's answer to one, asked of its machine's node.
+//! What a machine asks to be told of an outside source its maker's machine
+//! reads: the ask as it crosses, its bounds, what a link holds of the asks,
+//! whether the fences a machine says are handed to the node, and the end's
+//! answer to one, asked of its machine's node.
 
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -18,8 +18,7 @@ use crate::link::{Dialled, End};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
-/// What a room asks to be told of an outside source
-/// ([`Frame::Senses`]).
+/// What a machine asks to be told of an outside source ([`Frame::Senses`]).
 ///
 /// [`Frame::Senses`]: crate::link::Frame::Senses
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,14 +27,14 @@ pub struct Senses {
     pub ask: u64,
     /// The source, as a unit opens with it.
     pub source: String,
-    /// The units the room's cells sense of that source.
+    /// The units the machine's cells sense of that source.
     pub units: Vec<String>,
-    /// The count the room has read up to, or none for all.
+    /// The count the machine has read up to, or none for all.
     #[serde(default)]
     pub after: u64,
-    /// The fence the cell that senses each unit runs in on the room,
-    /// by the unit as `units` says it, which this end hands its node
-    /// only where [`Fences::HandedOn`]: as the room's node asked
+    /// The fence the cell that senses each unit runs in on the machine, by
+    /// the unit as `units` says it, which this end hands its node only
+    /// where [`Fences::HandedOn`]: as the machine's node asked
     /// ([`starts::Asks::senses`]), and none from an end built before the
     /// word.
     ///
@@ -44,7 +43,7 @@ pub struct Senses {
     pub fences: BTreeMap<String, crate::declared::Kind>,
 }
 
-/// The most units one ask of what a room senses names.
+/// The most units one ask of what a machine senses names.
 pub(crate) const SENSES_MOST: usize = 1024;
 
 /// The most lines one answer to it holds, and the most units it says
@@ -67,8 +66,8 @@ const SENSES_AT_ONCE: usize = 8;
 /// its answer to come.
 pub(in crate::link) const SENSES_WITHIN: Duration = Duration::from_secs(61 * 60);
 
-/// What a link holds of what the other end's machine, a room, asks to
-/// be told of outside sources this machine reads
+/// What a link holds of what the other end's machine, an agents' machine,
+/// asks to be told of outside sources this machine reads
 /// ([`End::senses_here`]).
 pub(in crate::link) struct Sensing {
     /// Whether both ends said they carry it.
@@ -88,38 +87,37 @@ pub(in crate::link) struct Sensing {
     within: Duration,
     /// What the log said of asks refused or dropped, each once.
     told: HashSet<String>,
-    /// The other way about: the asks of what this machine, a room,
-    /// senses that its node made of an end that never said it tells
-    /// one, after the first, which was told so; none until that first
+    /// The other way about: the asks of what this machine, an agents'
+    /// machine, senses that its node made of an end that never said it
+    /// tells one, after the first, which was told so; none until that first
     /// ([`End::too_old`]).
     pub(in crate::link) unheard: Option<Vec<oneshot::Sender<Reply>>>,
 }
 
-/// Whether the fence a room says each unit's cell runs in is handed
-/// to this machine's node ([`Senses::fences`]): only where this end
-/// dialled it by a way of its node's own program, which releases it,
-/// and knew its name before its hello ([`fences_of`]): a make of this
-/// node's booked that very name, or the place the program was given,
-/// as by a line of the node's links file, is that name letter for
-/// letter, or a link over that way said the name before this one.
-/// A way keeps the names any machine said over it, so the last is
-/// "some machine this program reached at that place said it", and a
-/// way's first link at a place that isn't its name hands none until
-/// it is dialled again. Whoever asked the make or wrote the line, an
+/// Whether the fence a machine says each unit's cell runs in is handed to
+/// this machine's node ([`Senses::fences`]): only where this end dialled it
+/// by a way of its node's own program, which releases it, and knew its name
+/// before its hello ([`fences_of`]): a make of this node's booked that very
+/// name, or the place the program was given, as by a line of the node's
+/// links file, is that name letter for letter, or a link over that way said
+/// the name before this one. A way keeps the names any machine said over
+/// it, so the last is "some machine this program reached at that place said
+/// it", and a way's first link at a place that isn't its name hands none
+/// until it is dialled again. Whoever asked the make or wrote the line, an
 /// agent or the person, the machine's node is the same, and it says
 /// the fence. An end that came in, a key let in, a line of the SSH
 /// file reached or a hand dialled by its own way says none this
 /// node takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::link) enum Fences {
-    /// Handed on as the room says them.
+    /// Handed on as the machine says them.
     HandedOn,
     /// Dropped, so the node judges every unit at the strictest, for
     /// the reason said, which the log says once a link.
     Dropped(String),
 }
 
-/// Whether the fences a room says reach this machine's node
+/// Whether the fences a machine says reach this machine's node
 /// ([`Fences`]), by what this end knew of its far end, which said it
 /// is `said`, before its hello: whether its way in `releases` it,
 /// whether a make of this node's booked that name (`name_booked`),
@@ -264,8 +262,8 @@ pub(in crate::link) async fn sensed_by_node(
 }
 
 impl<S: Store> End<S> {
-    /// Answers what the other end's machine, a room, asks to be told
-    /// of an outside source this machine reads, away from the link's
+    /// Answers what the other end's machine, an agents' machine, asks to be
+    /// told of an outside source this machine reads, away from the link's
     /// own work: refused where [`Self::lets_senses`] says why, and
     /// else asked of this machine's node under the name the other
     /// end's way in pinned, never one the frame says, with the ask's

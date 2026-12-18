@@ -475,7 +475,7 @@ describe("carrying a steered session's work", () => {
 	])(
 		"refuses a carry to a room of a tree no room takes, before its run is waited on, where %s",
 		async (_, judging) => {
-			const room = "v2s-gcp-provider-lane-1";
+			const room = "skiff-cloud-room-lane-1";
 			const home = folder(made, "home");
 			const tree = join(home, "src", "app");
 			mkdirSync(tree, { recursive: true });
@@ -546,7 +546,7 @@ describe("carrying a steered session's work", () => {
 			providerId: "git",
 			sessions: ["s-asked"],
 		});
-		const room = "v2s-gcp-provider-lane-1";
+		const room = "skiff-cloud-room-lane-1";
 
 		expect(
 			await untakenBy("s-asked", room, { home, trees: join(home, "trees") }),
@@ -556,7 +556,7 @@ describe("carrying a steered session's work", () => {
 	// The trees a carry takes are read once its run has wound down, after
 	// the look above: one taken up in between would leave unjudged.
 	it("refuses a carry to a room of a tree taken up while its run wound down, writing no done file", async () => {
-		const room = "v2s-gcp-provider-lane-1";
+		const room = "skiff-cloud-room-lane-1";
 		const home = folder(made, "home");
 		const tree = join(home, "src", "late");
 		mkdirSync(tree, { recursive: true });
@@ -590,7 +590,7 @@ describe("carrying a steered session's work", () => {
 	});
 
 	it("carries to a room a tree the broker cut, naming it as it lies under home", async () => {
-		const room = "v2s-gcp-provider-lane-1";
+		const room = "skiff-cloud-room-lane-1";
 		const home = folder(made, "home");
 		const trees = join(home, "state", "trees");
 		const tree = await cloneAt(await bareOrigin(made), join(trees, "w-cut"));
@@ -618,7 +618,7 @@ describe("carrying a steered session's work", () => {
 	// A person's Carry looks before it touches anything, and a Park or a
 	// second Carry landing in that wait must find the carry under way.
 	it("holds the session's doors while it looks at what a room takes, and lets them go after", async () => {
-		const room = "v2s-gcp-provider-lane-1";
+		const room = "skiff-cloud-room-lane-1";
 		const home = folder(made, "home");
 		const tree = join(home, "src", "app");
 		mkdirSync(tree, { recursive: true });

@@ -25,6 +25,8 @@ import {
 	orchestratorLeftOut,
 	personLeftOut,
 	personNamed,
+	saidGroup,
+	saidGroups,
 } from "../../../lib/mesh/group.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
@@ -102,7 +104,7 @@ function askedWholeText(
 	groups: readonly string[],
 	peers: readonly string[],
 ): string {
-	const said = groups.join(", ");
+	const said = saidGroups(groups);
 	const out =
 		peers.length > 0
 			? `Leave ${said} out and it asks ${peers.join(", ")} alone.`
@@ -347,7 +349,7 @@ export async function sendAcross(
 			: "",
 	].filter(Boolean);
 	return answer(
-		`Sent to the ${realm} realm as ${crossed.from}: [${shortId(crossed)}] ${crossed.intent} to ${crossed.to.join(", ")}: ${crossed.text}\n${notes.join(" ")}`,
+		`Sent to the ${realm} realm as ${crossed.from}: [${shortId(crossed)}] ${crossed.intent} to ${saidGroups(crossed.to)}: ${crossed.text}\n${notes.join(" ")}`,
 		{ sent: true, crossed } satisfies SendDetails,
 	);
 }
@@ -657,7 +659,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				);
 	if (routed) {
 		notes.push(
-			`It named no group, so it goes to ${routed.to.join(", ")}: ${routed.why}. Name the groups with to to send elsewhere.`,
+			`It named no group, so it goes to ${saidGroups(routed.to)}: ${routed.why}. Name the groups with to to send elsewhere.`,
 		);
 	}
 	// A stop is absolute: a peer that stopped this one is not written to
@@ -1012,7 +1014,7 @@ function questionTaken(at: Local, to: readonly string[]): Message | undefined {
  * may be in. A group too long to join is never written to (see send).
  */
 function unreadNote(unread: readonly string[], setAside: readonly string[]) {
-	return `This peer couldn't join every group it sent to, so it won't hear the answers there (${unread.join(", ")}: this peer is in ${MOST_GROUPS} groups, the most a peer may be in, so ${roomToJoin(setAside)}).`;
+	return `This peer couldn't join every group it sent to, so it won't hear the answers there (${saidGroups(unread)}: this peer is in ${MOST_GROUPS} groups, the most a peer may be in, so ${roomToJoin(setAside.map(saidGroup))}).`;
 }
 
 /** How long ago an address may last have spoken and still be written to with no presence. */

@@ -113,7 +113,7 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         self.share(&Doing::Looking, Exchange::look, writing).await?;
-        // A path this machine may not read, as a file a seat made for
+        // A path this machine may not read, as a file a session made for
         // itself alone, is something it holds and hasn't said, and so is
         // all a failed look would have said: the end told it had handed
         // over would let the machine go with it. The word waits for a

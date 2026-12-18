@@ -71,8 +71,8 @@ const DRAWN = {
 // a rest of its own as a breath is, since lids that droop in a
 // blink's time are a blink; and its lids and its open eyes as it's
 // called from a doze.
-const HELD = { lids: 3, shuts: 3, opens: 9, breath: [40, 20], heeds: 6, flicks: [3, 5, 2],
-    droops: [48, 24], stirs: [24, 12], wakes: 6 };
+const HELD = { lids: 8, shuts: 8, opens: 9, breath: [40, 20], heeds: 6, flicks: [8, 8, 8],
+    droops: [48, 24], stirs: [24, 12], wakes: 8 };
 const TWICE = 1 / 3;
 
 // How far over her ground she must be for it to look up at her and how
@@ -130,11 +130,13 @@ function seated(to, pose) {
     return { puppy: Object.assign({}, to.now.puppy, { pose }) };
 }
 
-// A blink, so many `times`: its lids half down, shut, half down, open.
+// A blink, so many `times`: shut at once and open through its lids half
+// down, as an eye shuts quicker than it opens; each drawing is held as long
+// as hers in place (Joel, 2026-12-17: "way less care and attention than the
+// kitty in so many ways, timing"), so there are two and not three.
 function blinks(to, times) {
     const open = to.now.puppy.pose;
     for (let time = 0; time < times; time += 1) {
-        Mail.show(to, HELD.lids, "blinks", seated(to, DRAWN.lids));
         Mail.show(to, HELD.shuts, "blinks", seated(to, DRAWN.shuts));
         Mail.show(to, HELD.lids, "blinks", seated(to, DRAWN.lids));
         Mail.show(to, time + 1 < times ? HELD.opens : 1, "blinks", seated(to, open));
@@ -157,8 +159,8 @@ function breathes(to) {
 function wags(to, times) {
     const { x, set } = to.now.puppy;
     for (let time = 0; time < times; time += 1) {
-        Mail.show(to, Mail.HELD.wags, "wags", { puppy: Mail.posed(Mail.DRAWN.wags, x, set) });
-        Mail.show(to, Mail.HELD.wags, "wags", { puppy: Mail.posed(Mail.DRAWN.sits, x, set) });
+        Mail.show(to, Mail.HELD.wags[0], "wags", { puppy: Mail.posed(Mail.DRAWN.wags, x, set) });
+        Mail.show(to, Mail.HELD.wags[1], "wags", { puppy: Mail.posed(Mail.DRAWN.sits, x, set) });
     }
 }
 
@@ -219,7 +221,7 @@ function dozes(to, roll, at) {
             Mail.show(to, Mail.HELD.sinks[1 - nth], "sits",
                 { puppy: Mail.posed(Mail.DRAWN.sinks[nth], Mail.SINKS[nth]) });
         }
-        Mail.show(to, Mail.HELD.wags, "sits",
+        Mail.show(to, Mail.HELD.wags[1], "sits",
             { puppy: Mail.posed(Mail.DRAWN.sits, Letters.SEAT, "sat") });
     }
 }
@@ -234,7 +236,7 @@ function scratches(to) {
         Mail.show(to, stroke, "scratches", sat(Mail.DRAWN.scratches[1]));
         Mail.show(to, stroke, "scratches", sat(Mail.DRAWN.scratches[0]));
     }
-    Mail.show(to, Mail.HELD.wags, "scratches", sat(Mail.DRAWN.sits));
+    Mail.show(to, Mail.HELD.wags[1], "scratches", sat(Mail.DRAWN.sits));
 }
 
 // Whether, lain down, it's up at a rest with this `roll`: `at.since` ms
@@ -279,7 +281,7 @@ function eases(to, roll, at) {
         lies(to);
     } else {
         Mail.show(to, Mail.HELD.looks, "looks", seated(to, Mail.DRAWN.looks));
-        Mail.show(to, Mail.HELD.wags, "looks", seated(to, Mail.DRAWN.sits));
+        Mail.show(to, Mail.HELD.wags[1], "looks", seated(to, Mail.DRAWN.sits));
     }
 }
 

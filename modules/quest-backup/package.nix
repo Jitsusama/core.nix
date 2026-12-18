@@ -1,4 +1,4 @@
-# The quest backup, built from this directory, its tests run as it builds. It
+# The hypha backup, built from this directory, its tests run as it builds. It
 # takes its shape from the terminal kit (../terminal-kit), so the source is
 # cut from the folder holding both.
 {
@@ -39,7 +39,7 @@ rustPlatform.buildRustPackage rec {
       ./src
       # The secret scan's rules, which the program carries in itself.
       ./gitleaks.toml
-      # A dump and a chain the Python quest backup made, which the tests
+      # A dump and a chain the Python backup before it made, which the tests
       # hold this one to reading.
       ./tests
       ../terminal-kit/Cargo.toml

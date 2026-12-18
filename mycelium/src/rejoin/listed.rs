@@ -273,7 +273,7 @@ struct Listed {
     here: Vec<String>,
     /// Once it lists none there, when the last is taken to have left.
     leaves_at: Option<tokio::time::Instant>,
-    /// Where the seat is listed instead, and when it has stood so
+    /// Where the session is listed instead, and when it has stood so
     /// long enough to be followed there ([`FOLLOWED_AFTER_PART`]).
     moves: Option<(Moved, tokio::time::Instant)>,
     /// The account the system says what it watches runs as, none
@@ -288,7 +288,7 @@ impl Listed {
         [self.leaves_at, moves].into_iter().flatten().min()
     }
 
-    /// Keeps where the seat is listed instead, to be followed there
+    /// Keeps where the session is listed instead, to be followed there
     /// at `follows_at` unless it stood listed so already, when it is
     /// followed when it was to be.
     fn stands(&mut self, moved: Option<Moved>, follows_at: tokio::time::Instant) {
@@ -379,7 +379,7 @@ impl Listed {
         None
     }
 
-    /// What a wait that ran out makes of the watch: the seat is
+    /// What a wait that ran out makes of the watch: the session is
     /// followed where it stood listed on another machine long enough;
     /// and a hold left for `returns` has its session taken to have
     /// ended, unless a carry takes it from `on` or the node at `node`
@@ -509,7 +509,7 @@ fn reaching<'words>(words: &'words [String], on: &str, held: &str) -> Option<&'w
 /// hold on that machine ([`reaching`]), which leaves out all a
 /// session could spell itself; and for a session joined by its host
 /// and conversation, which keeps the words it was given, as a join
-/// through a room does ([`Takes`](super::Takes)).
+/// through a machine does ([`Takes`](super::Takes)).
 pub(super) fn reached_now(sessions: &[Session], on: &str, target: &Target) -> Option<Vec<String>> {
     let Target::Held(held) = target else {
         return None;

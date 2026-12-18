@@ -122,6 +122,40 @@ export function whatHeDid(
 	return BARE_YES.test(line.trim()) ? "bare-yes" : "answered";
 }
 
+/**
+ * A session's words, on the line that takes its ask back, for an ask
+ * it raises again elsewhere: carried to another machine, where the
+ * session that arrives asks it anew. Read on 17 December 2026 on a
+ * cloud machine: "Needs you: nothing, carried to another machine and
+ * asked again there".
+ */
+const CARRIED =
+	/\bcarried (?:to|over|across)\b|\bmoved to (?:another|a new|the other) (?:machine|session|room)\b|\basked (?:it )?again there\b/i;
+
+/**
+ * A session's words, on the line that takes its ask back, for an ask
+ * he answered where the session's log holds no line of his: at a
+ * gate's own panel, on a row, or in another session. Read the same
+ * day: "Needs you: nothing, the write was approved and the draft is
+ * open."
+ */
+const ANSWERED_ELSEWHERE =
+	/\b(?:was|were|is|are|been|got) (?:approved|answered|granted|confirmed|picked|chosen|released)\b|\byou(?:'ve| have| had| already| just)* (?:approved|answered|granted|confirmed|picked|chose|said|decided|replied|released)\b|\byour (?:answer|yes|go|pick|approval|word|reply)\b/i;
+
+/**
+ * What became of an ask its session took back, read from the line
+ * that did so: carried where it is asked again, answered by him in
+ * another place, or taken back with no word of his, which is the
+ * one a cell could have settled. A line that gives no reason reads
+ * as that last.
+ */
+export function whyTakenBack(
+	line: string,
+): "carried" | "answered" | "taken-back" {
+	if (CARRIED.test(line)) return "carried";
+	return ANSWERED_ELSEWHERE.test(line) ? "answered" : "taken-back";
+}
+
 /** A kind of decision and the words of an ask that signal it. */
 const KIND_PATTERNS: ReadonlyArray<readonly [DecisionKind, RegExp]> = [
 	[

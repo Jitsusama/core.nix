@@ -595,11 +595,13 @@ impl Acts {
             }
             let done = done_word(&record["item"]);
             let done = done.as_deref();
-            return self.filed(
-                act,
-                Saying { said: &now, done },
-                told.afar.contains_key(item),
-            );
+            let raised = record["item"].get("raisedAt").and_then(Value::as_str);
+            let now = Saying {
+                said: &now,
+                done,
+                raised,
+            };
+            return self.filed(act, now, told.afar.contains_key(item));
         };
         let shown = act.said.as_deref().unwrap_or_default();
         if of.is_empty() || shown.is_empty() {

@@ -1,12 +1,12 @@
 //! A link the node keeps, handed on to a successor before the way
 //! under it grows old.
 //!
-//! A way into a room in a cloud runs through a tunnel its provider
-//! ends at the tunnel's twelfth hour, and the link ended with it:
-//! every room of a node whose links began together dropped together,
-//! twice a day, and each was dialled again as a drop. A link a newer
-//! one takes over lays no mark of a drop ([`super::leaving`]), so
-//! the node makes the newer one itself, on purpose and in time.
+//! A way into a machine in a cloud runs through a tunnel its provider ends
+//! at the tunnel's twelfth hour, and the link ended with it: every machine
+//! of a node whose links began together dropped together, twice a day, and
+//! each was dialled again as a drop. A link a newer one takes over lays no
+//! mark of a drop ([`super::leaving`]), so the node makes the newer one
+//! itself, on purpose and in time.
 //!
 //! Only the link of a way that says something ends it by age is
 //! handed on ([`Dial::ends_by_age`]): one over SSH alone runs for as
@@ -26,10 +26,10 @@
 //! holds it as any does: until the successor stands as the way's
 //! link, or until the making of it ends another way, or for as
 //! long as a dial that says nothing holds one,
-//! whichever is first. So a node of fifty rooms whose links fall due
-//! together dials them a second time no faster than it dials
-//! anything, [`super::budget::IN_FLIGHT`] in flight at once, and a
-//! dial for a room that dropped waits behind no more than those.
+//! whichever is first. So a node of fifty machines whose links fall due
+//! together dials them a second time no faster than it dials anything,
+//! [`super::budget::IN_FLIGHT`] in flight at once, and a dial for a machine
+//! that dropped waits behind no more than those.
 //!
 //! A link with an ask of its own unanswered, or a run, a lend or a
 //! session's entries crossing it, is waited on for [`IDLE_WITHIN`]
@@ -91,9 +91,9 @@ use crate::share::exchange::Places;
 use crate::store::Store;
 
 /// How old a link is when its node first means to hand it on: ten
-/// hours. A tunnel into a room ends at its twelfth, and what comes
-/// after this at most ([`SPREAD`], [`IDLE_WITHIN`] and
-/// [`STANDS_WITHIN`]) is done most of an hour before then.
+/// hours. A tunnel into a machine ends at its twelfth, and what comes after
+/// this at most ([`SPREAD`], [`IDLE_WITHIN`] and [`STANDS_WITHIN`]) is done
+/// most of an hour before then.
 pub const SUCCEEDED_AT: Duration = Duration::from_secs(10 * 60 * 60);
 
 /// The most a link waits past [`SUCCEEDED_AT`] by its way's name

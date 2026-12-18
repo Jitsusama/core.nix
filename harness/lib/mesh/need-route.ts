@@ -69,6 +69,7 @@ import { thisMachine } from "../internal/machine/machine.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import { MOST_NOT_MINE } from "./need-onward.ts";
+import { workSaid } from "./need-title.ts";
 import { serveNeed } from "./needs-served.ts";
 import { listAt, TIE_HALF_LIFE_MS } from "./node.ts";
 import { lists, recordsOf } from "./node-records.ts";
@@ -572,8 +573,8 @@ export function hubTakesNone(subject: string): boolean {
 
 /**
  * The cells in a node's list of its `cell` kind, each with the words of
- * its title, repository and declared subjects; none for an answer that
- * lists no records. A node that doesn't know subjects yet lists none.
+ * its name (need-title.ts), repository and declared subjects; none for
+ * an answer that lists no records, or subjects where a node knows none.
  */
 export function foragersFrom(line: string): Forager[] {
 	return recordsOf(line).flatMap((record): Forager[] => {
@@ -584,8 +585,7 @@ export function foragersFrom(line: string): Forager[] {
 		// person's or the machine's name, never reaches a reply.
 		if (!isAddress(key.slice("cell:".length))) return [];
 		const declared = firstSubjects(subjects);
-		const said = [title, repo].filter((one) => typeof one === "string");
-		const titled = titleWordsOf(said.join(" "));
+		const titled = titleWordsOf(workSaid(title, repo));
 		return [
 			{
 				address: key.slice("cell:".length),

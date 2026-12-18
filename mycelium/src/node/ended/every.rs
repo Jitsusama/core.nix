@@ -135,10 +135,10 @@ pub struct Gone {
     /// the hold it ran in ended, where the node keeps no presence of
     /// it.
     pub at: String,
-    /// What it last said in its seat, as this node last read its
-    /// presence there, or when this node last saw it running here
-    /// where there are no seats ([`super::Ran`]), where a hold's
-    /// end says it went: a hold may outlive the session it ran.
+    /// What it last said in its place, as this node last read its presence
+    /// there, or when this node last saw it running here where there are no
+    /// places ([`super::Ran`]), where a hold's end says it went: a hold may
+    /// outlive the session it ran.
     pub spoke: Option<jiff::Timestamp>,
     /// Why it counts ([`ENDED`], [`PARKED_UNWAKEABLE`]).
     pub why: &'static str,
@@ -201,7 +201,7 @@ pub struct Leaving {
     /// refusal takes back is never kept beside it.
     pub beside: Option<Left>,
     /// Whether this node watched the session, where sessions have
-    /// no seats ([`super::Ran`]): an end judged of it then says
+    /// no places ([`super::Ran`]): an end judged of it then says
     /// [`LEAVING`].
     pub watched: bool,
     /// Whether something that could say it left went unread at

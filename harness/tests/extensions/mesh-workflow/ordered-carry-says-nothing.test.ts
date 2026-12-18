@@ -14,6 +14,7 @@ const ORDER = {
 	to: "skiff",
 	why: "its camera work needs the Mac",
 	by: "WCJQSG",
+	itself: true as const,
 };
 
 const HELD = "it holds a lease";

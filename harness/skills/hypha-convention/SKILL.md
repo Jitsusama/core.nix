@@ -259,7 +259,10 @@ While a session extends a hypha, commands run with
 cloud room at a folder of its own that no group can write,
 and with Go's caches in the scratch folder too. Use
 `$TMPDIR` or `mktemp`, never a path you name in `/tmp`,
-which is refused with that remedy. `autolyse` and `regress` remove
+which is refused with that remedy. A move to another
+machine takes the scratch folder and leaves `$TMPDIR`
+behind, so put what a later step reads in the scratch
+folder. `autolyse` and `regress` remove
 the whole scratch folder, so move what's worth keeping
 into `attachments/` first. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While
@@ -515,6 +518,13 @@ brings in is paid for on every turn after it, so a shell
 is refused with the `show` call that answers it. Asked
 again, it goes through, for the rare time the raw file is
 what you need.
+
+A hypha another machine keeps is read with `show` through
+this machine's node, and never written here. A document of
+it is read in one call by naming its hypha before it
+(`id: F0BKO3/PLAN-20261128-IIMUVI`), what it attaches is
+listed with `id: F0BKO3/attachments`, and one attachment
+is read by the name that list gives.
 
 Ending a hypha cascades so it leaves nothing live behind:
 its growth drops to `latent` and every document still

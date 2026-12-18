@@ -278,6 +278,22 @@ Provider {
         return lined(every().filter(row => sent(row.sender)), []);
     }
 
+    // A notice's row as it stands now, by its key, for the launcher to
+    // weigh a row an act holds becoming against (Launcher.qml's nowRow):
+    // the one copy a search lists of the row the place serves, with none
+    // made and none asked for past the page. Left to be found among
+    // everything(), each d over a history past the page asked for every
+    // row and made them all, 875 of 1,000 in the lab, 186 to 343 ms to the
+    // frame of an opening's first d (2026-12-17). One the page doesn't
+    // serve is left to the launcher to look for, as it was.
+    function rowNow(key) {
+        const kind = "notice:";
+        const id = String(key).startsWith(kind) ? String(key).slice(kind.length) : "";
+        const record = `row:${mixed.place}:${id}`;
+        const row = id !== "" && mixed.served(record) ? mixed.rowAt(record) : null;
+        return row && !row.gone ? listed([row], [])[0] : undefined;
+    }
+
     // A notice's row as last served, by the place or past its page by an
     // answer still kept: null for one no longer served.
     function servedRow(key) {
@@ -557,15 +573,31 @@ Provider {
 
     // The row of `key` a kept answer found: the place's where it serves
     // one, else the answer's own, made as the place makes one the first
-    // time it's listed and let go with the answer; null for neither.
+    // time it's listed and let go with the answer; null for neither. One
+    // another answer kept already made of the same record is that row: a
+    // letter typed on is answered anew, mostly with the notices the answer
+    // before it found, and each answer made its own of every one, so the
+    // notices were the slowest to list in 10 of 21 of Joel's letters past
+    // a first, 3 to 19 ms of each (2026-12-15 to 2026-12-18).
     function foundRow(kept, key, ready = mixed) {
         if (key in ready.held)
             return ready.rowAt(key);
         if (!(key in kept.made)) {
             const row = kept.rows[key];
-            kept.made[key] = row ? ready.make(row, key) : null;
+            kept.made[key] = row ? madeBefore(kept, key) ?? ready.make(row, key) : null;
         }
         return kept.made[key];
+    }
+
+    // The row an answer kept beside `kept` made of `key`, where it brought
+    // the record `kept` did, read as text as every row answered is
+    // (wholeAnswered): null where none did, or it reads otherwise.
+    function madeBefore(kept, key) {
+        const said = JSON.stringify(kept.rows[key]);
+        const one = answers.kept.concat([whole.kept, pastWhole.kept]).find(other =>
+            !!other && other !== kept && !!other.made[key]
+                && JSON.stringify(other.rows[key]) === said);
+        return one?.made[key] ?? null;
     }
 
     // Whether a search of these letters waits on the daemon's answer, asked

@@ -15,7 +15,7 @@ use std::sync::Arc;
 /// of who lives on a machine that worker links itself ([`shown`]): its
 /// node handed it where to keep one, and the link is one to a worker
 /// by its way in. Only such an end says so in its hello
-/// ([`Hello::lists`]): a room is told it by the end that made it, and
+/// ([`Hello::lists`]): a machine is told it by the end that made it, and
 /// any other would let each word go, said in its log, and never say
 /// which machines it reaches, so it would be told for as long as its
 /// link stood.
@@ -76,16 +76,16 @@ impl<S: Store> End<S> {
         if let Some(teller) = &self.tells_shown {
             teller.forget(session);
         }
-        // One this node hears of itself is the room's to tell until
-        // it hears which machines this node reaches, as at each
-        // opening of its link, and nothing to say.
+        // One this node hears of itself is the machine's to tell until it
+        // hears which machines this node reaches, as at each opening of its
+        // link, and nothing to say.
         let Some(why) = why else {
             return Refused::Unsaid;
         };
-        // Said once: its room says the word again as its session's
-        // state moves, and each would be a line here. Past as many as
-        // one room's rows are kept, a session new to this end is let
-        // go unsaid, which is said as the last is.
+        // Said once: its machine says the word again as its session's state
+        // moves, and each would be a line here. Past as many as one
+        // machine's rows are kept, a session new to this end is let go
+        // unsaid, which is said as the last is.
         let room = self.shown_refused.len() < shown::OF_ONE_MOST;
         if !(room && self.shown_refused.insert(session.to_owned())) {
             return Refused::Unsaid;
@@ -144,7 +144,7 @@ impl<S: Store> End<S> {
         })?;
         let reach = stubs::reach(&reading);
         // A link the node let rest marks no drop, and stands no more:
-        // a room's word of who lives on its machine is the node's one
+        // a machine's word of who lives on its machine is the node's one
         // road to hearing of them, and what it dials the machine by.
         let at_rest = self.at_rest.clone();
         let linked = |machine: &str| {
@@ -161,8 +161,8 @@ impl<S: Store> End<S> {
             (None, Some(teller)) => {
                 let cut = told.cut();
                 teller.keep(told)?;
-                // Said of the first such row alone: a room that tells
-                // so tells so of every session of nine names or more.
+                // Said of the first such row alone: a machine that tells so
+                // tells so of every session of nine names or more.
                 if let Some(cut) = cut.filter(|_| teller.first_cut()) {
                     said!(
                         "{} told of {session} {cut}: a room of an older build tells more than \

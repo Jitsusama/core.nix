@@ -34,7 +34,7 @@ const SAMPLE_QUEST_FM = {
 	due: "2026-08-01",
 	eta: "2026-07-15",
 	aliases: [
-		{ type: "github-issue", value: "quay/world#47281" },
+		{ type: "github-issue", value: "quay/wharf#47281" },
 		{ type: "slack-thread", value: "harbour/CXXXX/p1778683833000200" },
 	],
 	sessions: [
@@ -164,7 +164,7 @@ describe("quest front-matter", () => {
 				{
 					path: "/Users/joel/src/wharf/.worktrees/feature-x",
 					branch: "feature-x",
-					repoRoot: "/Users/joel/src/world",
+					repoRoot: "/Users/joel/src/wharf",
 					providerId: "git-worktree",
 				},
 				{
@@ -378,7 +378,7 @@ describe("every front-matter field", () => {
 	it("round-trips every field a quest can hold", () => {
 		const fm: EveryField<QuestFrontMatter> = {
 			...SAMPLE_QUEST_FM,
-			aliases: [{ type: "github-issue", value: "quay/world#47281" }],
+			aliases: [{ type: "github-issue", value: "quay/wharf#47281" }],
 			sessions: [
 				{
 					id: "live-session",
@@ -417,7 +417,6 @@ describe("every front-matter field", () => {
 			],
 			short: "a-short-name",
 			orchestrator: true,
-			orchestratedBy: "QEST-20260601-PPP000",
 			steward: true,
 			hears: "addressed",
 			realm: "work",
@@ -425,7 +424,7 @@ describe("every front-matter field", () => {
 				{
 					path: "/Users/joel/src/wharf/.worktrees/feature-x",
 					branch: "feature-x",
-					repoRoot: "/Users/joel/src/world",
+					repoRoot: "/Users/joel/src/wharf",
 					providerId: "world-dev-tree",
 					zones: ["areas/tools/pi"],
 					origin: "scaffolded",
@@ -612,14 +611,14 @@ describe("frontmatter parser failure branches", () => {
 			"started: 2026-06-03",
 			"updated: 2026-06-03",
 			"aliases:",
-			"  - github-pr:quay/world#1",
+			"  - github-pr:quay/wharf#1",
 			"sessions: []",
 			"---",
 			"# Title",
 		].join("\n");
 		const parsed = parseQuestFrontMatter(text);
 		expect(parsed?.frontMatter.aliases).toEqual([
-			{ type: "github-pr", value: "quay/world#1" },
+			{ type: "github-pr", value: "quay/wharf#1" },
 		]);
 	});
 
@@ -634,5 +633,23 @@ describe("frontmatter parser failure branches", () => {
 		const rendered = serializeQuestFrontMatter(parsed?.frontMatter as never);
 		expect(rendered).toContain("customField: hello");
 		expect(rendered).toContain("- x");
+	});
+
+	// Until 17 December `orchestratedBy` was a field of its own, naming a
+	// hypha above this one. No session is led, so it is no field: a
+	// README that still bears it keeps it as any other unknown key.
+	it("keeps an `orchestratedBy` an older README bears as an unknown key, written back as it was", () => {
+		const base = serializeQuestFrontMatter(SAMPLE_QUEST_FM);
+		const text = `${base.replace(/^---\n/, "---\norchestratedBy: QEST-20260601-PPP000\n")}\n# Title`;
+
+		const parsed = parseQuestFrontMatter(text)?.frontMatter;
+
+		expect(parsed).not.toHaveProperty("orchestratedBy");
+		expect(parsed?._extra).toEqual({
+			orchestratedBy: "QEST-20260601-PPP000",
+		});
+		expect(serializeQuestFrontMatter(parsed as never)).toContain(
+			"orchestratedBy: QEST-20260601-PPP000",
+		);
 	});
 });

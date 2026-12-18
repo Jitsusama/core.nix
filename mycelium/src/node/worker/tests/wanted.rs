@@ -1,7 +1,7 @@
-//! The cover a room's reader asks through the worker socket: said only
-//! by a node whose own start line says it may, whatever a worker says,
-//! and then as units alone, naming no cell, to a connection that asks
-//! nothing else.
+//! The cover a worker's reader asks through the worker socket: said only by
+//! a node whose own start line says it may, whatever a worker says, and
+//! then as units alone, naming no cell, to a connection that asks nothing
+//! else.
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;

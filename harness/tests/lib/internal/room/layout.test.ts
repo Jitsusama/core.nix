@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	roomAccepted,
+	roomBefore,
 	roomCheckouts,
 	roomLayout,
 	roomMark,
@@ -21,6 +22,7 @@ import {
 } from "../../../../lib/internal/room/layout.ts";
 import {
 	holdRoomLayoutForTests,
+	releaseRoomLayoutForTests,
 	roomLayoutHeld,
 } from "../../../../lib/internal/room/layout-held.ts";
 import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
@@ -29,12 +31,18 @@ import { ownConfigPath } from "../../../../lib/internal/workplace/own-config.ts"
 describe("the layout a machine reads for its cloud machines", () => {
 	let scratch: string;
 
+	// These cases are about the layout held before itself, so what the
+	// suite's setup holds in its place is let go of for them.
+	const suites = roomLayoutHeld();
+
 	beforeAll(() => {
 		scratch = mkdtempSync(join(tmpdir(), "room-layout-"));
+		releaseRoomLayoutForTests();
 	});
 
 	afterAll(() => {
 		rmSync(scratch, { recursive: true, force: true });
+		if (suites !== undefined) holdRoomLayoutForTests(suites.layout);
 	});
 
 	/** A home folder named `name` whose own config holds `text`, when given. */
@@ -89,25 +97,37 @@ describe("the layout a machine reads for its cloud machines", () => {
 		});
 	});
 
-	// The suite's setup holds its own home folder, so a case that says
-	// no layout is the same on a machine whose config tells one.
-	it("is the one held before for a home folder a suite holds, whatever its config tells", () => {
-		const home = homeWith(
+	// The suite's setup holds a layout of its own, so a case that says
+	// no layout is the same on a machine whose config tells one, and on
+	// a cloud machine, whichever home folder it asks of.
+	it("is the layout a suite holds: for its own home folder whatever its config tells, and for any whose config tells none", () => {
+		const own = homeWith(
 			"held",
-			telling({ root: "/atoll", store: "reef.git" }),
+			telling({ root: "/strait", store: "reef.git" }),
 		);
-		const own = process.env.HOME;
-		process.env.HOME = home;
+		const suite = { root: "/holm", store: "reef.git", repositories: [] };
+		const home = process.env.HOME;
+		process.env.HOME = own;
 		try {
-			holdRoomLayoutForTests();
-			expect(roomLayoutHeld(home), "the folder held").toBe(true);
-			expect(roomReading(home)).toEqual({ layout: ROOM_BEFORE });
+			holdRoomLayoutForTests(suite);
+			expect(roomReading(own), "the suite's own").toEqual({ layout: suite });
+			expect(roomLayout(homeWith("held-silent")), "one told none").toBe(suite);
+			expect(
+				roomLayout(
+					homeWith(
+						"held-telling",
+						telling({ root: "/atoll", store: "reef.git" }),
+					),
+				).root,
+				"one that tells its own",
+			).toBe("/atoll");
+			expect(roomBefore()).toBe(suite);
 		} finally {
-			process.env.HOME = own;
-			holdRoomLayoutForTests();
+			process.env.HOME = home;
+			releaseRoomLayoutForTests();
 		}
-		expect(roomLayoutHeld(home), "held no longer").toBe(false);
-		expect(roomLayout(home).root).toBe("/atoll");
+		expect(roomLayout(own).root, "held no longer").toBe("/strait");
+		expect(roomBefore()).toBe(ROOM_BEFORE);
 	});
 
 	it("says nothing went unread where the config tells one, or tells none", () => {

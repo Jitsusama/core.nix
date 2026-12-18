@@ -6,24 +6,22 @@
 //! it had held: each session stayed ended until a hand started it
 //! again, and only where that hand knew its id and its folder.
 //!
-//! So at each look, and at the judgement that first finds its seat
-//! ([`super::line_kept`]), the node keeps a line for each hold here
-//! that one session of this machine stands in
-//! ([`Shared::keep_holds`]), a file
-//! a hold in a folder of its own state, beside its record of carries
-//! ([`Kept`]), written whole under another name first: the hold's id,
-//! the boot it was seen in, when it began, the folder its program
-//! started in and the one its session says it runs in, whether it is
-//! parked, the session that stands in it with its address and its
-//! quest, the strictest fence that session said, was seen in or was
-//! started in, and the words of its command that choose its model
-//! ([`flags`]). A hold nobody stands in keeps the line of the one
-//! session its command resumes that no hold seats
-//! ([`Shared::resumed_alone`], in [`super::line_kept`]): a pi a shell runs is that shell's
-//! child, so its process is not its hold's, and a pi that runs names
-//! no wake file. A session a host runs has no line: its host brings
-//! it back itself, and a pi begun beside that would be a second
-//! program writing the one log.
+//! So at each look, and at the judgement that first finds its place
+//! ([`super::line_kept`]), the node keeps a line for each hold here that
+//! one session of this machine stands in ([`Shared::keep_holds`]), a file a
+//! hold in a folder of its own state, beside its record of carries
+//! ([`Kept`]), written whole under another name first: the hold's id, the
+//! boot it was seen in, when it began, the folder its program started in
+//! and the one its session says it runs in, whether it is parked, the
+//! session that stands in it with its address and its quest, the strictest
+//! fence that session said, was seen in or was started in, and the words of
+//! its command that choose its model ([`flags`]). A hold nobody stands in
+//! keeps the line of the one session its command resumes that no hold
+//! places ([`Shared::resumed_alone`], in [`super::line_kept`]): a pi a
+//! shell runs is that shell's child, so its process is not its hold's, and
+//! a pi that runs names no wake file. A session a host runs has no line:
+//! its host brings it back itself, and a pi begun beside that would be a
+//! second program writing the one log.
 //!
 //! A line is taken away at the look that finds its hold ended as
 //! asked, by anything but this node's own regrow of its session
@@ -50,10 +48,10 @@
 //!
 //! A node told a folder keeps the lines there instead
 //! ([`Kept::named`]): on a machine whose state a boot may replace,
-//! as a room's is when its image is swapped, its unit names one on a
-//! disk that is kept. That folder lies where another account may
-//! write beside it, so the node makes it and none above it, and
-//! reads and writes it only while it is its own account's alone.
+//! as an agents' machine's is when its image is swapped, its unit names one
+//! on a disk that is kept. That folder lies where another account may write
+//! beside it, so the node makes it and none above it, and reads and writes
+//! it only while it is its own account's alone.
 //!
 //! Either folder is opened once for each thing done in it, as a
 //! folder and never through a link, and it is that opened folder
@@ -343,8 +341,8 @@ impl Kept {
     /// where it was named, judged as it stands opened: this
     /// account's own, that no group and no other may enter, read or
     /// write. A named folder lies where another account may write
-    /// beside it, as a room's worker may beside its node's, so one
-    /// made there by another, or opened to others since, holds lines
+    /// beside it, as an agents' machine's worker may beside its node's, so
+    /// one made there by another, or opened to others since, holds lines
     /// the node never wrote. What is judged is what is then listed,
     /// read and written, whatever its name is given to meanwhile.
     ///
@@ -623,7 +621,7 @@ impl<S: Store> Shared<S> {
             let Ok(lies) = hold::lies(&self.held, &line.id) else {
                 continue;
             };
-            // By its own hold alone: a session's id is its seat's own
+            // By its own hold alone: a session's id is its place's own
             // word, so one said in another hold takes no line of a
             // hold that still lies here.
             if let Some(newer) = in_hold.get(line.session.as_str()).filter(|_| !lies) {

@@ -25,8 +25,8 @@ describe("questWorkspacesRoot", () => {
 	it("keeps workspaces where PI_QUEST_WORKSPACES names, as a room's shared store", () => {
 		// A quest given to a cloud room lands its scratch where the room's
 		// node writes, which the room names to its sessions here.
-		process.env.PI_QUEST_WORKSPACES = "/world/node/cache/quest-workspace";
-		expect(questWorkspacesRoot()).toBe("/world/node/cache/quest-workspace");
+		process.env.PI_QUEST_WORKSPACES = "/wharf/node/cache/quest-workspace";
+		expect(questWorkspacesRoot()).toBe("/wharf/node/cache/quest-workspace");
 	});
 });
 

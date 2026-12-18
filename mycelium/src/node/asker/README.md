@@ -31,9 +31,11 @@ What `../asker.rs` keeps apart from itself:
   declared for it, and dropped of any other, its log saying why;
   and the one word `command` of a sprout, kept of any asker that
   is the person's own and still the process that connected, but
-  one in a service a command started; and whether a sprout's
+  one in a service a command started; whether a sprout's
   surface was proved of the declared program, by which a start's
-  mark keeps that its words were typed.
+  mark keeps that its words were typed; and whether the node can
+  prove a surface of any asker at all, by which it says whether
+  a pick made on its machine can cross to another.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
   and whether a command had that manager start it; and the login a

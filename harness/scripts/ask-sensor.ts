@@ -37,8 +37,14 @@
  * - `not-understood`: his line asks what is being asked;
  * - `taken-back`: the session ended the ask itself before he said
  *   anything, so it never needed him;
+ * - `carried`: the session took it back to ask it again where it was
+ *   carried, on another machine, whose count holds it from there;
  * - `unanswered`: it stood a day with no word of his;
  * - `open`: it stands, less than a day old.
+ *
+ * An ask the session took back saying he answered it elsewhere, as at
+ * a gate's own panel, reads `answered`: its line says so, in the
+ * session's words (`whyTakenBack`).
  *
  * `yours-to-settle` and `taken-back` are the asks a cell could have
  * settled, and their share of the day's asks is the figure to bend to
@@ -129,6 +135,7 @@ export const OUTCOMES: readonly Outcome[] = [
 	"yours-to-settle",
 	"not-understood",
 	"taken-back",
+	"carried",
 	"unanswered",
 	"open",
 ];
@@ -287,7 +294,9 @@ export function renderReport(days: readonly DayCount[]): string {
 		"Asks first raised each UTC day by this machine's sessions, by what he",
 		"did with each and how each reached him. Settleable is what a cell",
 		"could have settled: sent back as the session's own, or taken back by",
-		"the session before he said anything. The aim is none, and no line of",
+		"the session before he said anything, unless its line says he answered",
+		"elsewhere or that it was carried to be asked again on another machine.",
+		"The aim is none, and no line of",
 		"his saying he should not have been asked. Held-first is asks sent",
 		"back to their session to settle first, which never reached him;",
 		"went-on is those whose next run ended with no ask, each to be read",

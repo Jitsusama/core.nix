@@ -167,6 +167,13 @@ export interface ListedAuthor {
 	 * one of them. Any path when left out.
 	 */
 	paths?: string[];
+	/**
+	 * Set where the entry holds only for a change its host says the
+	 * person is asked to review now: "when specifically asked", as the
+	 * person said of two authors on 16 December. A caller that can't say
+	 * whether they are asked reads the entry without it.
+	 */
+	whenAsked?: true;
 }
 
 /** What is known of a change, to judge posting on it. */
@@ -189,6 +196,12 @@ export interface PostingFacts {
 	 * where an entry's scope asks.
 	 */
 	paths: () => Promise<readonly string[]>;
+	/**
+	 * Whether its host says the person is asked to review it now, read
+	 * only where an entry holds by that. Left out by a caller that has
+	 * no way to say.
+	 */
+	asked?: () => Promise<boolean>;
 }
 
 /** Whether a session may post on a change, and why not. */
@@ -348,10 +361,15 @@ export async function postingOn(
 	}
 	let short: keyof typeof SHORT | undefined;
 	let touched: readonly string[] | undefined;
+	let asked: boolean | undefined;
 	for (const entry of listed) {
 		if (!same(entry.author, facts.author)) continue;
 		const here = entry.repos?.some((one) => isRepo(facts.repo, one));
 		if (here === false) continue;
+		if (entry.whenAsked && facts.asked !== undefined) {
+			asked ??= await facts.asked();
+			if (!asked) continue;
+		}
 		const folders = entry.paths;
 		if (folders === undefined) return { may: true };
 		touched ??= await facts.paths();
@@ -371,6 +389,13 @@ export async function postingOn(
 		return {
 			may: false,
 			why: `${facts.author} wrote this change, and their entry in the list of authors whose changes are posted on (review.posting.authors) holds only for changes that stay inside its paths, ${SHORT[short]}, so nothing is posted here: no verdict, finding, reply or reaction. ${FOR_THE_PERSON}`,
+		};
+	}
+	if (asked === false) {
+		// Listed, and not asked: the list is not what to mend here either.
+		return {
+			may: false,
+			why: `${facts.author} wrote this change, and their entry in the list of authors whose changes are posted on (review.posting.authors) holds only where the change's host says the person is asked to review it, which it doesn't say of this one, so nothing is posted here: no verdict, finding, reply or reaction. ${FOR_THE_PERSON}`,
 		};
 	}
 	return {

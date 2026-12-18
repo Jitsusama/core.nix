@@ -2,12 +2,24 @@
 //! call's steps alone.
 
 use super::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
-/// What the call's starts did, in the order they did it, where each
-/// stand-in says its step and the step named in `fails` fails.
-fn starts_said(fails: Option<&str>) -> (Vec<String>, Result<(End, End), Step>) {
+/// What the call's starts did and said, in the order they did it, where
+/// each stand-in says its step and the step named in `fails` fails. The
+/// run's clock is handed in: 40 ms have gone as it's first asked, and
+/// 1,200 more at each ask after. It's given back with how often it was
+/// asked.
+fn starts_said(fails: Option<&str>) -> (Vec<String>, u64, Result<(End, End), Step>) {
     let said = RefCell::new(Vec::new());
+    let asked = Cell::new(0);
+    let gone = || {
+        asked.set(asked.get() + 1);
+        Duration::from_millis(40 + 1_200 * (asked.get() - 1))
+    };
+    let says = Says {
+        gone: &gone,
+        line: &|line| said.borrow_mut().push(line),
+    };
     let step = |what: String| {
         let failed = fails == Some(what.as_str());
         said.borrow_mut().push(what.clone());
@@ -18,18 +30,20 @@ fn starts_said(fails: Option<&str>) -> (Vec<String>, Result<(End, End), Step>) {
         }
     };
     let ends = parted(
+        &says,
         || step("the display is up".to_owned()),
         |end| step(format!("{end:?} starts")).map(|()| end),
         |end: &mut End| step(format!("{end:?} is up")),
     );
-    (said.into_inner(), ends)
+    (said.into_inner(), asked.get(), ends)
 }
 
 #[test]
 fn each_of_the_call_s_starts_waits_for_the_one_before_it_to_be_up() {
-    let (said, ends) = starts_said(None);
+    let (said, _, ends) = starts_said(None);
+    let did: Vec<&String> = said.iter().filter(|line| !line.contains(" ms ")).collect();
     assert_eq!(
-        said,
+        did,
         [
             "the display is up",
             "Near starts",
@@ -46,19 +60,49 @@ fn each_of_the_call_s_starts_waits_for_the_one_before_it_to_be_up() {
 }
 
 #[test]
+fn each_start_says_as_it_begins_how_far_into_the_run_it_began() {
+    let (said, asked, _) = starts_said(None);
+    assert_eq!(
+        said,
+        [
+            "the call's display starts 40 ms into the run",
+            "the display is up",
+            "the call's near Chromium starts 1240 ms into the run",
+            "Near starts",
+            "Near is up",
+            "the call's far Chromium starts 2440 ms into the run",
+            "Far starts",
+            "Far is up",
+            "the call's three starts are up 3640 ms into the run",
+        ],
+        "a start didn't say when it began before it began"
+    );
+    assert_eq!(
+        asked, 4,
+        "the run's clock wasn't asked once as each start began and once with all up"
+    );
+}
+
+#[test]
 fn a_start_that_never_comes_up_starts_nothing_after_it() {
-    for (fails, before) in [
-        ("the display is up", 1),
-        ("Near starts", 2),
-        ("Near is up", 3),
-        ("Far starts", 4),
-        ("Far is up", 5),
+    // What was done and said by the failing step: each start says when
+    // it begins, and a call whose starts aren't all up never says they are.
+    for (fails, before, clock) in [
+        ("the display is up", 2, 1),
+        ("Near starts", 4, 2),
+        ("Near is up", 5, 2),
+        ("Far starts", 7, 3),
+        ("Far is up", 8, 3),
     ] {
-        let (said, ends) = starts_said(Some(fails));
+        let (said, asked, ends) = starts_said(Some(fails));
         assert_eq!(
             said.len(),
             before,
             "with {fails:?} failing, the starts went on: {said:?}"
+        );
+        assert_eq!(
+            asked, clock,
+            "with {fails:?} failing, a start not begun said when it began: {said:?}"
         );
         assert!(
             matches!(ends, Err(Step::Failed(ref why)) if why == fails),

@@ -49,6 +49,7 @@ import type { PersonAsk } from "../../../lib/mesh/asks-ended.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import { keepFlow } from "../../../lib/mesh/own-flow.ts";
 import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
+import { dropWill } from "../../../lib/mesh/own-wake.ts";
 import {
 	carriedOnLine,
 	dropRemains,
@@ -682,6 +683,8 @@ async function endOnceSaid(
 		}
 	}
 	dropRemains(own.dir, own.session);
+	// The time it named to be woken at was a session's that meant to go on.
+	dropWill(own.dir, own.session);
 	own.close(`mesh_end from ${own.cell}, of itself`);
 	return `This session closes once this turn ends; nothing is signalled and nobody ended it but itself. ${where} ${ownWordsLine(params)}`;
 }

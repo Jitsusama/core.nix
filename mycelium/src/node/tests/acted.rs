@@ -14,6 +14,7 @@ use super::*;
 // dialled asks, an act refused, one whose machine declares how far
 // apart its runs are held, and one it declares for named hyphae.
 mod dialled;
+mod handed;
 mod held_apart;
 mod hyphae;
 mod refused;

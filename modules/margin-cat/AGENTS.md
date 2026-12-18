@@ -45,7 +45,7 @@ must keep, whatever a ruling says, is Joel's.
 What a letter or the puppy means is the margin's to say, not the cat's: the
 cat draws how many the margin counts, with the puppy that brought them sat
 by them, and has it hold one up while the margin says somebody waits: for
-an ask that is waiting on him, until he answers or sends it off. Nothing here names a
+an ask waiting on him, until he answers or sends it off. Nothing here names a
 sound, a count's rule or what an ask does without him, and nothing is
 drawn that settles two asks from one window; those are another's to rule.
 
@@ -164,10 +164,10 @@ screen with it on niri's spring if that's where niri scrolls it, and back
 with it the same way if the keys come back first. niri says the keys back
 and the scroll back in two words, so on the first alone it waits where it
 was carried, its window cut by the screen's edge and not moved since, for
-the second, and takes its seat as it did before once the keys have rested
-there with niri moving nothing. Then it comes back in at
-that edge head first, as between workspaces, and walks the strip to its
-seat, leaping the gap at the edge only where its window is all past it.
+the second, and takes its seat once the keys have rested there with niri
+moving nothing. Then it comes in at that edge head first, as between
+workspaces, and walks the strip to its seat, leaping the gap at the edge
+only where its window is all past it.
 Caught mid-walk by the scroll standing on its window's top, it stops where
 it's drawn and rides the same way, then walks on to its seat as the keys come
 back; caught mid-leap or anywhere else, or carried by a drag or a column
@@ -181,15 +181,15 @@ on a window long after reads as ended. A column's move begun inside a
 scroll's spring is ridden from its own begin, the later, since niri says
 only each tile's latest motion and draws its window by that one; ridden from
 the scroll's, the cat was drawn ahead of its window. niri can say its window
-scrolled wholly off the screen before it says the keys left that window; the move is
-taken then, as it would be after, since it's never heard again: sitting, it
+scrolled wholly off the screen before it says the keys left it; the move is
+taken then, since it's never heard again: sitting, it
 rides off with that window, a walk to it is caught and a puppy's visit over
 it cut. While the keys give it no seat, so on another screen or in the
 overview too, only a scroll's move is taken, across, on the screen or off
 it, and never a window gone fullscreen, resized or elsewhere. Moved
 to another workspace while it's off the edge, it holds out of sight through
 niri's slide, then comes in at that edge head first over the new workspace's
-windows; with its workspace emptied, it comes in at that edge along the floor.
+windows, or along the floor where its workspace is emptied.
 
 - Held by `margin-cat-one-screen.qml`: "its window scrolled, it's carried as far"
 - Held by `margin-cat-one-screen.qml`: "its window moved with no seat for the keys"
@@ -338,10 +338,11 @@ out in the middle then walk across, that is not believable"
   shoved or thinking"
 - Held by `margin-cat-rides.qml`: "and from the floor to its seat by an edge, in no face, never
   gliding"
-- Held by `margin-cat-rides.qml`: "the window over it grown down too, it falls never above that
-  window's edge"
-- Held by `margin-cat-rides.qml`: "told by niri when the window began to grow, it goes as far into
-  it as niri says"
+- Held by `margin-cat-rides.qml`: "the window over it grown down too, it falls by its weight from
+  where it sat"
+- Held by `margin-cat-rides.qml`: "drawn over the windows for its fall alone"
+- Held by `margin-cat-rides.qml`: "and at the speed it had, never hung in the air where it was
+  set again"
 - Held by `margin-cat-rides.qml`: "heard to close once the row below moved into its place, it
   falls all the same"
 
@@ -836,22 +837,15 @@ rises, level at the top with her eyes open, nose down as she comes in; they stan
 their square, eleven rows clear over her ears; and in a leap the screen puts her
 square over its top as far as her drawing is clear in it, so none of her is cut. In any
 other drawing it's held to the top as it was, and so is a leap that begins or ends over
-the screen's top, which is drawn at the top throughout, so she never snaps up and back as
+the screen's top, drawn at the top throughout, so she never snaps up and back as
 its drawings change. A key that ends a play mid-leap finds her in the air over her
 window: she comes down onto it and lands, as the leap would have, and neither grabs at a
-corner nor shakes a fall off. A hop where she sits is five cells high, ten rows
-of her and all the gap's height she doesn't fill, and a hop along her window's top
-four, where they were one or two, then three while her rising and falling drawings
-stood taller. Her
-crouch is three rows down from standing, where it was five, and her gallop's drawings keep
-her whole trunk too. Through her gallop her head keeps near level, her ears' tips within
-two rows from one drawing to the next, where they fell six from her launch to her flight:
-launched she's two rows lower over her push, and in flight she holds her head up over her
-reach. Her head's edge and her tail's tip, which the side of two of its drawings cut off,
-are drawn whole.
+corner nor shakes a fall off. A hop where she sits is five cells high and a hop along her
+window's top four. Her crouch is three rows down from standing, and her gallop's drawings
+keep her whole trunk too, her ears' tips within two rows from one drawing to the next.
 
-The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. Her paw
-keeps its end now where she pinned the ball, and the shell lays it from there to the ball,
+Her paw keeps the yarn's thread's end where she pinned the ball, and the shell lays it from
+there to the ball,
 as long as the ball has rolled (`README.md`, Her Yarn). The ball turns as a wheel does, an
 eighth of a turn a drawing, and lies as it stopped, each of its four drawings plainly
 another. Since 16 Dec it drops in from above, wound, with no thread.
@@ -861,10 +855,9 @@ frame, coming in from the edge, while the lying yarn fades beside it: nothing wa
 the fade and then appears (his word of ~18:27Z, "I want to make sure that things don't ever
 just pop into view, I want them to be brought in").
 
-The snake was her string, a line lying in waves and drawn thicker that afternoon, which
-made it worse. A string couldn't be drawn to read as one at her size, so what she chases is
-a butterfly: it flies in six cells off the ground, comes down by her paws with its wings
-spread, and each time she runs after it and leaps at it, it's off again from under her
+The snake was her string. A string couldn't be drawn to read as one at her size, so what
+she chases is a butterfly: it flies in six cells off the ground, comes down by her paws with
+its wings spread, and each time she runs after it and leaps at it, it's off again from under her
 nose, then away over the screen's edge. It's up already as it comes over it and still up as
 it goes off, never along the ground there, and its wings beat about 90 ms a
 drawing however slowly it's going, so it never glides on still wings. She never pins it;
@@ -1027,18 +1020,17 @@ comes up a pixel or two at a time, a wash draws the paw down from her ear (`wash
 `washing`) with a lick to wet it, and a bat is a swipe down one side of her, up by her
 cheek, through the middle (`battingMid`) and out low. A swat at the pointer toward her
 tail is her right fore paw (`battingRight`). A play in place keeps one pace throughout,
-drawn once for the whole of it, where each drawing's time was drawn apart.
+drawn once for the whole of it.
 
-After a fall, when a window closes under her, she "shook it off" by turning to face him
-and freezing a third of a second in the drawing she washes in: the same cleaning, where
-none belongs. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
+After a fall she "shook it off" turned to him, frozen a third of a second in the drawing
+she washes in. She shakes on her feet now, in profile as she landed (`MarginCatFalls.js`'s
 `shakes()`): from her crouch, two drawings of her stand turn and turn about six times,
 her eyes shut, her head and ears tossed one way and her tail the other, the fur along her
 back up in tufts (`shakingA`, `shakingB`), and she walks on from there.
 
 The butterfly at rest was a wide low oval with two feelers: a beetle. It perches side on,
-its wings shut upright over its back; flying, it shows four wings and their notch. Since
-16 Dec its body and feelers are teal, where the outline's dark hid them.
+wings shut upright; flying, it shows four wings and their notch. Its body and feelers are
+teal since 16 Dec.
 
 Her leap over a gap was a dart: over in 160 ms at most whatever it rose, a third of it in
 each of three drawings, across ground she walks at a fifth of that pace. It is a thrown
@@ -1067,7 +1059,7 @@ its length gave between 24 cells a second and 60. His laptop's own record of 15 
 never shown) says no frame was dropped: she was stepped that slowly. At an amble she was in
 a new place every fifth frame, 24 times a second, and at her trot every other frame; a
 pace between the two can't fall on whole frames, so its steps come two frames apart and
-then three, by turns, which is seen as a shudder. She steps by her
+then three, by turns, seen as a shudder. She steps by her
 drawing's own pixels now, half a cell (`MarginCatScreen.qml`'s `pixel`, a way's `grain`),
 and walks at one of two gaits and nothing between (`MarginCat.js`'s `pace()`): an amble
 of 30 cells a second over a way of up to five of her lengths, a pixel on every other frame
@@ -1373,7 +1365,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "he lands beside her a quarter of a second"
 - Held by `margin-cat-rounds.qml`: "he lands clear of her by his own width"
 - Held by `margin-cat-rounds.qml`: "he lays the pile out again in one shove"
-- Held by `margin-cat-rounds.qml`: "is held out again inside two seconds"
+- Held by `margin-cat-rounds.qml`: "is held out again inside 2.2 seconds"
 - Held by `margin-cat-follows.qml`: "he packs in one rake and stands, his bag on"
 - Held by `margin-cat-follows.qml`: "he runs after her along the tops"
 - Held by `margin-cat-follows.qml`: "never within 62 pixels of her as she walks"
@@ -1571,9 +1563,9 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-At 19:24Z: "the bag on his back doesn't look great". It's a canvas pack now, across his
-trunk, bigger than a letter laid. At 16:33Z: "he holds a letter smaller than the ones that
-are put down which looks like shit". It's drawn over him now, whole.
+At 19:24Z: "the bag on his back doesn't look great". It's a canvas bag now, across his
+back. At 16:33Z: "he holds a letter smaller than the ones that are put down which looks
+like shit". It's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1601,7 +1593,21 @@ are put down which looks like shit". It's drawn over him now, whole.
   only sat at rest"
 - Held by `margin-cat-chases.qml`: "perched, a teal body lies under its wings and two
   feelers reach out before it"
-- Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, held under The
-  Puppy Brings the Letters.
+- Owed since 2026-12-16: the butterfly never a beetle; his flow, under The Puppy Brings
+  the Letters.
+
+### The Puppy Against the Kitty
+
+Joel, 2026-12-17 23:10Z: "the puppy currently has way less care and attention than the kitty
+in so many ways, timing, sizing, animation quality. Even his bag changes sizes when it is on
+or off him."
+
+- Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
+- Held by `margin-cat-pets.qml`: "sat, his every sit is one height and no smaller than he stands"
+- Held by `margin-cat-pets.qml`: "falling, he is one size legs out and legs down"
+- Held by `margin-cat-pets.qml`: "shaking a fall off, his head tosses a column each way"
+- Held by `margin-cat-pets.qml`: "winding up to go, his head stays, his back sinks two rows"
+- Held by `margin-cat-pets.qml`: "at a trot with no bag, no drawing holds his head still"
+- Owed since 2026-12-17: his holds on her beat; his halt; his bag carried in sight.
 
 [design]: ../../docs/design.md

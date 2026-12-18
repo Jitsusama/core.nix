@@ -590,8 +590,8 @@ async fn an_address_that_flaps_each_seventeen_seconds_has_a_way_dialled_twenty_t
 }
 
 // A hurry started the waits of a way never reached over too, so each
-// move had a room that was gone dialled nine times in the quarter of
-// an hour after it, where its waits alone dial it once in ten
+// move had an agents' machine that was gone dialled nine times in the
+// quarter of an hour after it, where its waits alone dial it once in ten
 // minutes.
 #[tokio::test(start_paused = true)]
 async fn a_way_never_reached_is_dialled_once_at_a_move_and_keeps_a_wait_under_a_minute() {

@@ -14,6 +14,13 @@
 //! it stands; one that was given up is begun again, and goes on from
 //! what the landing end holds staged.
 //!
+//! The one file an act handed its asker is sent the same way
+//! ([`Sends::hand`]), with two differences: no carry's mark is read
+//! for it, since the node itself says where it goes, and one handed
+//! again by the same name is refused while the first is in hand and
+//! begun anew once it is over, landed or not, since each run of an
+//! act leaves a file of its own.
+//!
 //! A send is taken only for a session whose carry is marked as going
 //! to the machine ([`going::goes_to`]), and is counted among what the
 //! node's machine holds from then until it is over
@@ -80,12 +87,14 @@ struct Begun {
 }
 
 impl Kept {
-    /// How the parts of `of` fare, where its send is in hand or
-    /// every part of it landed: one a new ask starts nothing for.
-    fn stands(&self, of: &Of) -> Option<Vec<Fared>> {
+    /// How the parts of `of` fare, where its send is in hand or,
+    /// unless it is begun `anew` once over, every part of it landed:
+    /// one a new ask starts nothing for.
+    fn stands(&self, of: &Of, anew: bool) -> Option<Vec<Fared>> {
         let send = self.sends.get(of)?;
         let fared = send.faring.now();
-        (!send.over || fared.iter().all(|part| part.landed.is_some())).then_some(fared)
+        let landed = !anew && fared.iter().all(|part| part.landed.is_some());
+        (!send.over || landed).then_some(fared)
     }
 
     /// Notes that the send of `of` is over, forgetting the one that
@@ -154,7 +163,7 @@ impl Sends {
         {
             return Err(unsent::no_send_said(&here));
         }
-        if let Some(stands) = self.kept().stands(&of) {
+        if let Some(stands) = self.kept().stands(&of, false) {
             return Ok(stands);
         }
         if self.in_hand() >= IN_HAND_MOST {
@@ -169,25 +178,79 @@ impl Sends {
             Ok(read) => read?,
             Err(error) => return Err(unsent::uncounted(&here, &error.to_string())),
         };
-        Ok(self.begun(of, sending, counted, dials))
+        Ok(match self.begun(of, sending, counted, dials, false) {
+            Ok(fared) | Err(fared) => fared,
+        })
+    }
+
+    /// Takes `sending`, the one file an act handed
+    /// ([`Sending::handed`]), as a send from this machine, whose
+    /// holds lie in `held`, over the streams `dials` dials, and
+    /// answers it as it stands: begun now, behind any send to the
+    /// same machine asked before it. `left` is kept until the send
+    /// is over and dropped then, or at once where it isn't taken.
+    ///
+    /// # Errors
+    ///
+    /// The words nothing is sent in: where a file of that name is in
+    /// hand for the same hypha and machine already; as many sends are
+    /// in hand as may be; or the send can't be counted among what the
+    /// machine holds.
+    pub async fn hand<D, L>(
+        self: &Arc<Self>,
+        sending: Sending,
+        held: PathBuf,
+        left: L,
+        dials: D,
+    ) -> Result<Vec<Fared>, String>
+    where
+        D: Dials + Send + Sync + 'static,
+        L: Send + 'static,
+    {
+        let here = sending.here().to_owned();
+        let to = sending.to().to_owned();
+        let Some((quest, file)) = sending.first() else {
+            return Err(unsent::no_send_said(&here));
+        };
+        let of = Of {
+            quest: quest.to_owned(),
+            session: file.to_owned(),
+            to,
+        };
+        let again = || unsent::handed_in_hand(&here, &of.session, &of.to);
+        if self.kept().stands(&of, true).is_some() {
+            return Err(again());
+        }
+        if self.in_hand() >= IN_HAND_MOST {
+            return Err(unsent::in_hand_most(&here));
+        }
+        let counted = match tokio::task::spawn_blocking(move || in_hand::laid(&held)).await {
+            Ok(Ok(counted)) => counted,
+            Ok(Err(error)) => return Err(unsent::uncounted(&here, &error.to_string())),
+            Err(error) => return Err(unsent::uncounted(&here, &error.to_string())),
+        };
+        (self.begun(of.clone(), sending, (counted, left), dials, true)).map_err(|_| again())
     }
 
     /// Begins `sending`, the send of `of`, counted as in hand by
-    /// `counted`, unless one of it came to be in hand meanwhile, and
-    /// answers its parts as they stand.
-    fn begun<D>(
+    /// `counted`, and answers its parts as they stand; or, where one
+    /// of it stands meanwhile ([`Kept::stands`], begun `anew` or
+    /// not), begins nothing and answers that one's.
+    fn begun<D, C>(
         self: &Arc<Self>,
         of: Of,
         mut sending: Sending,
-        counted: InHand,
+        counted: C,
         dials: D,
-    ) -> Vec<Fared>
+        anew: bool,
+    ) -> Result<Vec<Fared>, Vec<Fared>>
     where
         D: Dials + Send + Sync + 'static,
+        C: Send + 'static,
     {
         let mut kept = self.kept();
-        if let Some(stands) = kept.stands(&of) {
-            return stands;
+        if let Some(stands) = kept.stands(&of, anew) {
+            return Err(stands);
         }
         let faring = sending.faring();
         let fared = faring.now();
@@ -224,7 +287,7 @@ impl Sends {
                 kept.last_to.remove(&of.to);
             }
         });
-        fared
+        Ok(fared)
     }
 }
 
