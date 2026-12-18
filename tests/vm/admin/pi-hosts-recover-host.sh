@@ -13,7 +13,10 @@
 # command that takes a gigabyte, as a conversation's build might, which
 # writes how it ended to hog.status if it gets to. One named fail-stop makes
 # one start exit 1 when it's stopped, as a host's stop did when a write
-# threw on its way out.
+# threw on its way out. One named falls in the version the harness's
+# program leads to, where the install's current is a link to one, makes
+# every start on that version fail before it's ready, as a host does that
+# can't start on a harness swapped in under it.
 kind="${*: -1}"
 entry="${*: -2:1}"
 dir="$HOME/stand-in"
@@ -24,6 +27,11 @@ echo "$$" >>"$dir/$kind.starts"
 echo "$entry" >>"$dir/$kind.entries"
 if [ -e "$dir/refuse" ]; then
   exit 78
+fi
+# The version holds the program in its scripts folder.
+program="$(readlink -m "$entry")"
+if [ -e "${program%/*/*}/falls" ]; then
+  exit 1
 fi
 systemd-notify --ready "STATUS=ready, serving no conversations"
 while true; do

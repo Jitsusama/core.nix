@@ -9,13 +9,16 @@ notice that says so, whose words the journal keeps too, which is what the tests 
 shows no notices. It also starts the unit that says its pain into the harness's count, a stand-in
 here that keeps the words it was given, as does the unit that follows alice's journal for the pains
 her programs write there. The reading a swap of the harness is given once it is made is run
-over both hosts too, as its guard runs it. Each test starts the background host afresh, its start
-limit cleared, so any test runs alone with `-k`. The tests need no value from Nix.
+over both hosts too, as its guard runs it, and a host left down on a harness swapped in under it,
+later than that reading, turns alice's install back by her own pi-packages. Each test starts the
+background host afresh, its start limit cleared, so any test runs alone with `-k`. The tests need
+no value from Nix.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import shlex
 from typing import TYPE_CHECKING
@@ -40,10 +43,10 @@ FOLDER = "/home/alice/stand-in"
 STARTS = f"{FOLDER}/background.starts"
 # The harness's program each start was given, in the order of its starts.
 ENTRIES = f"{FOLDER}/background.entries"
+# Where alice's harness is installed: its versions, and the current the hosts start from.
+INSTALL = "/home/alice/.local/share/pi-packages/github.com/Jitsusama/agentic-harness.pi"
 # Where the harness's install puts its scripts.
-SCRIPTS = (
-    "/home/alice/.local/share/pi-packages/github.com/Jitsusama/agentic-harness.pi/current/scripts"
-)
+SCRIPTS = f"{INSTALL}/current/scripts"
 # The host program the unit runs, which the harness's install puts there.
 ENTRY = f"{SCRIPTS}/pi-host.mjs"
 # The host program of a harness from before the .mjs, which the unit runs where the .mjs isn't.
@@ -121,6 +124,27 @@ HOSTS = f"{ATTENDED} {UNIT}"
 READING = f"/etc/harness-swap-reading /run/current-system/sw/bin/systemctl 30 {HOSTS}"
 # Where a test keeps what the reading before said, which the reading after is given.
 READ_BEFORE = "/home/alice/read-before-the-swap"
+# Two versions of the harness, named as pi-packages names one, for a whole commit: the one the
+# host last came back on, and the one swapped in under it, on which it falls.
+STOOD = "a" * 40
+TAKEN = "b" * 40
+# The install made one a host can be swapped under: each version a copy of what current held,
+# with the walk that says what a host loads of it and a host program of its own bytes, so the
+# two differ in the hosts' code; the one swapped in told to fall; and current a link to the
+# other, with what it held kept aside.
+LAID = (
+    f"cd {INSTALL} && mkdir versions && for version in {STOOD} {TAKEN}; do"
+    " cp -r current versions/$version"
+    " && cp /etc/harness-host-reach.ts versions/$version/scripts/host-reach.ts"
+    ' && echo "// $version" > versions/$version/scripts/pi-host.mjs || exit; done'
+    f" && touch versions/{TAKEN}/falls && mv current aside && ln -s versions/{STOOD} current"
+)
+# The install put back as every other test finds it, with nothing kept of a swap.
+UNLAID = (
+    f"cd {INSTALL} && rm -rf current versions retired turned-back moves.jsonl && mv aside current"
+)
+# Where the background host says, once it is ready, which version it came back on.
+CAME_BACK = "/run/user/1000/pi-host/test-background.came-back"
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -390,6 +414,42 @@ def test_a_host_that_keeps_crashing_stays_down_after_three_starts(host: Host) ->
     assert host.show("ActiveState") == "failed"
     told = host.told(f"{DOWN} It kept failing, so it was left down.")
     assert f"systemctl --user reset-failed {UNIT}" in told, told
+
+
+def test_a_host_left_down_on_a_harness_swapped_in_under_it_turns_the_swap_back(host: Host) -> None:
+    """A host left down starting on a version it never came back on turns the install back.
+
+    A swap's reading keeps it while no host has restarted, so the unit's failure is what asks.
+    By alice's own pi-packages current goes back to the version the host last said it came back
+    on, the commit left is kept from every update, and the host is started, with nobody told.
+    """
+    host.run(f"systemctl --user stop {UNIT} && {LAID}")
+    try:
+        host.afresh()
+        [first] = host.starts()
+        # What the host says once it is ready, which the stand-in doesn't; then the swap, and
+        # the host's own restart onto it, which it asks of systemd as a hand does.
+        said = json.dumps({"root": f"{INSTALL}/versions/{STOOD}"})
+        host.run(f"mkdir -p /run/user/1000/pi-host && echo {shlex.quote(said)} > {CAME_BACK}")
+        host.run(f"ln -sfn versions/{TAKEN} {INSTALL}/current")
+        host.run(f"systemctl --user restart {UNIT} || true")
+        host.until(f'test "$(readlink {INSTALL}/current)" = versions/{STOOD}')
+        host.until(f"systemctl --user is-active {UNIT}")
+        why = host.run(f"cat {INSTALL}/turned-back/{TAKEN}")
+        assert f"{UNIT} was left down (start-limit-hit) starting on {TAKEN[:12]}" in why, why
+        assert f"it last came back on {STOOD[:12]}" in why, why
+        last = json.loads(host.run(f"tail -n 1 {INSTALL}/moves.jsonl"))
+        assert (last["what"], last["from"], last["to"]) == ("turned_back", STOOD, TAKEN), last
+        # The start on the version it stood on, the two systemd made on the one swapped in
+        # before it left the host down, and the one on the version put back.
+        starts = host.starts()
+        assert (len(starts), starts[0]) == (START_LIMIT + 1, first), starts
+        assert host.show("MainPID") == starts[-1]
+        host.heard(NOTICE, f"the harness is turned back to it, and {UNIT} is started on it")
+        told = host.told("failed (start-limit-hit), and is starting again")
+        assert DOWN not in told.rpartition("the harness is turned back to it")[2], told
+    finally:
+        host.run(f"systemctl --user stop {UNIT}; rm -f {CAME_BACK}; {UNLAID}")
 
 
 def test_a_host_that_refuses_what_it_was_given_is_left_down_at_once(host: Host) -> None:

@@ -425,7 +425,11 @@ let
         # the failed state a restart would pass through; the journal and
         # cadence's evening read keep those. A restart asked of systemd whose
         # stop exits failing does reach it, starting again at once, so the
-        # notice stays quiet while the unit starts again.
+        # notice stays quiet while the unit starts again. Where the harness is
+        # guarded, the same unit first asks whether a swap of it felled the
+        # host, and turns the swap back (harness-swap/home.nix): it is asked
+        # there and not by a unit named here, since a change to this unit
+        # restarts every host once.
         OnFailure = [ "pi-host-down@%N.service" ];
       };
       Service = {

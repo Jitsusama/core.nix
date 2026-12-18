@@ -711,6 +711,18 @@
 # tests' lines are held 48 higher, at 52668: those cases in
 # tests/vm/screens and no more, so the room the rise before this left
 # for the two changes it names and for mends stays what it was.
+# A pi host left down starting on a harness swapped in under it turns
+# the swap back and is started on the version it stood on: which starts
+# systemd counts toward the unit's limit, the failure it hands the unit
+# OnFailure= starts, read as the host's unit stands when each command
+# of that unit begins, and that a start asked from inside that unit is
+# seen by the saying that the host is down, are a real user manager's
+# doing, and the first run of the test caught the second where every
+# stand-in passed. What the asking decides is held in a shell check
+# (modules/pi/harness-swap/harness-swap-test.sh) and the verb's cases
+# in cargo's. VM tests' lines are held 44 higher, at 52712: that one
+# test in tests/vm/admin/pi-hosts-recover-vm-test.py and no more, so
+# the room main had stays what it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -727,7 +739,7 @@
   held = {
     duplicated-lines = 36500;
     suppressions = 715;
-    vm-test-lines = 52668;
+    vm-test-lines = 52712;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

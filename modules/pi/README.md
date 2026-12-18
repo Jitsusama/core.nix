@@ -15,7 +15,8 @@ The doors, the agent proxy, the fence's programs, the program that does a
 line said into the void (`void-line`), the spawner, the timers,
 a failed unit's saying of its own pain (`unit-pain`),
 a journal line's saying of a program's (`journal-pain`),
-what a swap of the harness waits on and is read by (`harness-swap`),
+what a swap of the harness waits on, is read by and is turned back by
+where a host falls on it later (`harness-swap`),
 the proof a realm's node takes its growth, pi as a windowed session runs it,
 the harness built whole for a machine that takes it as a path
 (`harness-whole`) and the checks' own programs each have a folder of their
