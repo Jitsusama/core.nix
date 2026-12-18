@@ -249,6 +249,23 @@ impl Shared {
         }
     }
 
+    /// Runs `retime`, which gives the presence file `name` a new time
+    /// and answers, with its own word, the stamp that leaves the file
+    /// at where what is kept of it stands, and keeps that stamp as
+    /// seen, naming and moving nothing. What a watch says it saw waits
+    /// until then, so the watch that tells of the new time finds it
+    /// seen; one that finds the file at any other stamp moves the
+    /// generation, as for any change. With no stamp answered nothing
+    /// is kept.
+    pub(super) fn retimed<T>(&self, name: &str, retime: impl FnOnce() -> (T, Option<Stamp>)) -> T {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let (answer, stamp) = retime();
+        if let Some(stamp) = stamp {
+            seen.insert(name.to_owned(), Some(stamp));
+        }
+        answer
+    }
+
     /// The reading of this generation, made by `read` where none is kept,
     /// or the one kept is of an earlier generation, of fewer ends told
     /// than `ends` says, or holds a verdict past its time. One made of
