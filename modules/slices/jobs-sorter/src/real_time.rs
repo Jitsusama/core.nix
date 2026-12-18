@@ -27,6 +27,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::kept;
+
 /// Looked for on every fifth pass. Reading each thread's policy took 7 ms
 /// of CPU for 523 threads, 0.7% of a core at a pass a second; a fifth of
 /// that leaves a thread real time for at most five passes, and its own
@@ -64,7 +66,7 @@ impl Ran {
     pub fn since<'a>(
         &mut self,
         roots: impl IntoIterator<Item = (&'a Path, Vec<&'a Path>)>,
-        used: impl Fn(&Path) -> Option<u64>,
+        mut used: impl FnMut(&Path) -> Option<u64>,
     ) -> HashSet<&'a Path> {
         self.looks += 1;
         if self.looks >= WHOLE {
@@ -74,7 +76,7 @@ impl Ran {
         let mut now = HashMap::new();
         let mut ran = HashSet::new();
         for (root, cgroups) in roots {
-            let still = self.asked(root, &used, &mut now);
+            let still = self.asked(root, &mut used, &mut now);
             for cgroup in cgroups {
                 if cgroup == root {
                     if !still {
@@ -86,7 +88,7 @@ impl Ran {
                     still.then(|| self.used.remove_entry(cgroup)).flatten()
                 {
                     now.insert(path, had);
-                } else if !self.asked(cgroup, &used, &mut now) {
+                } else if !self.asked(cgroup, &mut used, &mut now) {
                     ran.insert(cgroup);
                 }
             }
@@ -100,7 +102,7 @@ impl Ran {
     fn asked(
         &self,
         cgroup: &Path,
-        used: impl Fn(&Path) -> Option<u64>,
+        mut used: impl FnMut(&Path) -> Option<u64>,
         now: &mut HashMap<PathBuf, u64>,
     ) -> bool {
         let Some(used) = used(cgroup) else {
@@ -109,14 +111,32 @@ impl Ran {
         now.insert(cgroup.to_path_buf(), used);
         self.used.get(cgroup) == Some(&used)
     }
+
+    /// Whether `cgroup` was among those last asked of.
+    pub fn holds(&self, cgroup: &Path) -> bool {
+        self.used.contains_key(cgroup)
+    }
 }
 
-/// What the cgroup at `path` has used of the processors, in microseconds,
-/// as its cpu.stat says first.
-pub fn used(path: &Path) -> Option<u64> {
-    // One that can't be read is looked in as one that has run.
-    let stat = fs::read_to_string(path.join("cpu.stat")).ok()?;
-    usage(&stat)
+/// Each cgroup's cpu.stat, kept open from one look to the next
+/// (`src/kept.rs`): beside a queue a third of whose cgroups run something
+/// each second, every look asks each of 170 scopes what it has used.
+#[derive(Default)]
+pub struct Uses(kept::Kept<PathBuf>);
+
+impl Uses {
+    /// What the cgroup at `path` has used of the processors, in
+    /// microseconds, as its cpu.stat says first.
+    pub fn of(&mut self, path: &Path) -> Option<u64> {
+        // One that can't be read is looked in as one that has run.
+        let stat = self.0.read(path, || path.join("cpu.stat"))?;
+        usage(stat)
+    }
+
+    /// Closes the cpu.stat of each cgroup `keeps` doesn't take.
+    pub fn keep_only(&mut self, keeps: impl Fn(&Path) -> bool) {
+        self.0.keep_only(|cgroup| keeps(cgroup));
+    }
 }
 
 /// The processor time a cgroup's cpu.stat says it has used.

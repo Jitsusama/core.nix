@@ -36,7 +36,7 @@
 //!
 //! The kernel hands a list over a page at a time, each a whole number of
 //! lines, so a read that comes back with room to spare for many more
-//! ([`SPARE`]) has reached the list's end, and no second read is made to
+//! ([`kept::SPARE`]) has reached the list's end, and no second read is made to
 //! be told so: that second read was a third of what a walk asked the
 //! kernel. Every [`RELIST`] walks each list is read until the kernel says
 //! it has ended, so one that answered short otherwise would leave a
@@ -48,23 +48,16 @@
 //! path name by name, was a fifth of a walk.
 
 use std::fs::{self, File};
-use std::os::unix::fs::{FileExt, MetadataExt};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+
+use crate::kept;
 
 /// How many walks of a cgroup go by before every directory under it is
 /// listed again whatever its link count: a minute of the door's, which
 /// walks each second.
 pub const RELIST: u32 = 60;
-
-/// How much of a list of processes one read asks for: no more than the
-/// smallest page a kernel hands a list over in.
-const CHUNK: usize = 4096;
-
-/// How much of [`CHUNK`] a read leaves unfilled when the list has ended:
-/// a page is filled to within one line of its end, and a line is a pid of
-/// ten digits at most.
-const SPARE: usize = 64;
 
 /// A process and the cgroup that lists it, whose path every process in it
 /// shares: a walk a second over a thousand processes copied each one's
@@ -118,35 +111,13 @@ impl Node {
     /// Reads its list of processes into `text`, saying whether it could,
     /// and when `whole` until the kernel says the list has ended.
     fn read(&self, text: &mut Vec<u8>, whole: bool) -> bool {
-        text.clear();
-        let Some(procs) = &self.procs else {
+        match &self.procs {
+            Some(procs) => kept::read(procs, text, whole),
             // One that can't be read has gone, as the walk takes it.
-            return fs::read(self.path.join("cgroup.procs")).is_ok_and(|read| {
+            None => fs::read(self.path.join("cgroup.procs")).is_ok_and(|read| {
                 *text = read;
                 true
-            });
-        };
-        loop {
-            let held = text.len();
-            text.resize(held + CHUNK, 0);
-            let at = u64::try_from(held).unwrap_or(u64::MAX);
-            match procs.read_at(&mut text[held..], at) {
-                Ok(0) => {
-                    text.truncate(held);
-                    return true;
-                }
-                Ok(read) => {
-                    text.truncate(held + read);
-                    if !whole && read + SPARE <= CHUNK {
-                        return true;
-                    }
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
-                    text.truncate(held);
-                }
-                // One that can't be read has gone, as the walk takes it.
-                Err(_) => return false,
-            }
+            }),
         }
     }
 
@@ -561,7 +532,10 @@ mod tests {
         let pids: Vec<u32> = (100_000..102_000).collect();
         let lines: Vec<String> = pids.iter().map(u32::to_string).collect();
         let text = lines.join("\n") + "\n";
-        assert!(text.len() > 3 * CHUNK, "the list is over three reads long");
+        assert!(
+            text.len() > 3 * kept::CHUNK,
+            "the list is over three reads long"
+        );
         cgroup(&root, &text);
         let mut census = Census::default();
         let first = census.pids_under(&root);

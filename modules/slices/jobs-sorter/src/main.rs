@@ -145,6 +145,7 @@ mod holds;
 mod hosts;
 mod joins;
 mod keep;
+mod kept;
 mod kitty;
 mod known;
 mod left;
@@ -341,6 +342,11 @@ struct Sorter {
     refused: HashSet<(String, u32)>,
     /// What's been said of scopes moved back to where they belong.
     returns: Returns,
+    /// The list of processes of each scope looked at, kept open
+    /// (`src/kept.rs`).
+    lists: kept::Kept<PathBuf>,
+    /// The stat of each process in them, kept open.
+    stats: kept::Kept<u32>,
 }
 
 /// What's been said of scopes moved back to where they belong, by name,
@@ -572,17 +578,41 @@ impl Sorter {
     ) -> HashSet<u32> {
         let mut alive = HashSet::new();
         let mut scopes = HashSet::new();
+        let mut looked = HashSet::new();
         for (slice, jobs) in under.iter().zip(sends) {
             for scope in looked_at(slice, &settings.homes, settings.hosts.as_deref()) {
-                let procs = samples(&scope);
+                let procs = self.sampled_in(&scope);
                 alive.extend(procs.iter().map(|proc| proc.pid));
                 let name = scope.file_name().unwrap_or_default().to_string_lossy();
                 self.move_busy(&name, &procs, jobs, now, settings);
                 scopes.insert(name.into_owned());
+                looked.insert(scope);
             }
         }
         self.forget_unlooked(&scopes);
+        self.lists.keep_only(|scope| looked.contains(scope));
         alive
+    }
+
+    /// Each process `scope` lists, as its stat describes it now, the list
+    /// and each stat read through files kept open: every second's look
+    /// reads the same windows' and hosts' lists and the same processes in
+    /// them.
+    fn sampled_in(&mut self, scope: &Path) -> Vec<Sample> {
+        // One gone since it was listed runs nothing.
+        let Some(listed) = self.lists.read(scope, || scope.join("cgroup.procs")) else {
+            return Vec::new();
+        };
+        let stats = &mut self.stats;
+        listed
+            .lines()
+            .filter_map(|pid| pid.parse::<u32>().ok())
+            .filter_map(|pid| {
+                // One that ended since it was listed is no longer there.
+                let stat = stats.read(&pid, || PathBuf::from(format!("/proc/{pid}/stat")))?;
+                parse_stat(stat)
+            })
+            .collect()
     }
 
     /// Forgets the refusals of scopes no longer looked at, whose names
@@ -630,6 +660,7 @@ impl Sorter {
     /// Forgets processes that have gone, and notes when this look was.
     fn finish(&mut self, alive: &HashSet<u32>, now: u64) {
         self.seen.retain(|pid, _| alive.contains(pid));
+        self.stats.keep_only(|pid| alive.contains(pid));
         self.last = now;
     }
 }
@@ -919,6 +950,11 @@ struct Ranks {
     /// What each cgroup of work had used of the processors when real time
     /// was last looked for in it (`src/real_time.rs`).
     ran: real_time::Ran,
+    /// Each such cgroup's cpu.stat, kept open.
+    uses: real_time::Uses,
+    /// The list of processes of each window's scope and each host's
+    /// unit, kept open (`src/kept.rs`).
+    lists: kept::Kept<PathBuf>,
     /// The mesh's presences as last read (src/keep.rs).
     presences: keep::Presences,
     /// Whether Joel is at a window that still waits to be held
@@ -1439,15 +1475,16 @@ fn rest(watch: &low::Watch, every: Duration, windows: &Windows, ranks: &mut Rank
     if ranks.unheld {
         ranks.stirred.stir();
     }
-    if ranks.stirred.weighs(running_in(windows)) {
+    if ranks.stirred.weighs(running_in(windows, &mut ranks.lists)) {
         weigh_windows(windows, ranks);
     }
 }
 
 /// What runs in the windows' scopes, their pis' and in the hosts' and
 /// conversations' units: each one's path and the processes its cgroup
-/// lists, in the order of their paths.
-fn running_in(windows: &Windows) -> String {
+/// lists, in the order of their paths, each list read through a file
+/// kept open in `lists`.
+fn running_in(windows: &Windows, lists: &mut kept::Kept<PathBuf>) -> String {
     let services = windows.hosts.into_iter().chain(
         windows
             .conversations
@@ -1467,15 +1504,18 @@ fn running_in(windows: &Windows) -> String {
     units.sort();
     units.dedup();
     let mut running = String::new();
-    for unit in units {
+    for unit in &units {
         // One gone since it was listed runs nothing, and its going is a
         // change in what runs.
-        let listed = fs::read_to_string(unit.join("cgroup.procs")).unwrap_or_default();
+        let listed = lists
+            .read(unit.as_path(), || unit.join("cgroup.procs"))
+            .unwrap_or_default();
         running.push_str(&unit.to_string_lossy());
         running.push(' ');
-        running.push_str(&listed);
+        running.push_str(listed);
         running.push('\n');
     }
+    lists.keep_only(|unit| units.binary_search(unit).is_ok());
     running
 }
 
@@ -4429,7 +4469,9 @@ fn rank_for_memory(
     let listing = found
         .iter()
         .map(|(dir, found)| (&**dir, by_cgroup(found).map(|(cgroup, _)| cgroup).collect()));
-    let ran = ranks.ran.since(listing, real_time::used);
+    let uses = &mut ranks.uses;
+    let ran = ranks.ran.since(listing, |cgroup| uses.of(cgroup));
+    uses.keep_only(|cgroup| ranks.ran.holds(cgroup));
     for (dir, found) in &found {
         let pids: Vec<u32> = by_cgroup(found)
             .filter(|(cgroup, _)| ran.contains(cgroup))
@@ -5441,19 +5483,21 @@ mod tests {
         let prefixes = ["kitty-".to_owned()];
         let pis = ["mycelium-pi-".to_owned()];
         let windows = hosted(&under, (&prefixes, &pis), &root, &root);
-        let before = running_in(&windows);
-        assert_eq!(before, running_in(&windows), "the same while nothing moves");
+        let mut lists = kept::Kept::default();
+        let mut running_in = || running_in(&windows, &mut lists);
+        let before = running_in();
+        assert_eq!(before, running_in(), "the same while nothing moves");
         fs::write(slice.join("work-9-9.scope/cgroup.procs"), "7\n8\n").unwrap();
-        assert_eq!(before, running_in(&windows), "work's scope is none of them");
+        assert_eq!(before, running_in(), "work's scope is none of them");
         let mut seen = vec![before];
         for unit in &units[..4] {
             fs::write(slice.join(unit).join("cgroup.procs"), "7\n8\n").unwrap();
-            let now = running_in(&windows);
+            let now = running_in();
             assert!(!seen.contains(&now), "a process started in {unit}");
             seen.push(now);
         }
         fs::create_dir_all(slice.join("pi-host-b.service")).unwrap();
-        let now = running_in(&windows);
+        let now = running_in();
         fs::remove_dir_all(&root).unwrap();
         assert!(!seen.contains(&now), "a host's unit came, empty as yet");
     }
