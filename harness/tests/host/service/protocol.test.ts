@@ -205,17 +205,6 @@ describe("wire validation", () => {
 				sprout: '{"v":1,"words":"mend the harbour"}',
 				env: { PI_SCREEN: "none" },
 			},
-			// The launcher's Orchestrate as an install older than 16 December
-			// sends it: the key is still taken, and read nowhere.
-			{
-				v: 1,
-				id: "o",
-				op: "open",
-				cwd: "/repo",
-				attended: true,
-				quest: "QEST-20261112-ABCDEF",
-				orchestrate: true,
-			},
 			// pi's highest thinking level, which its --thinking takes too.
 			{
 				v: 1,
@@ -276,6 +265,17 @@ describe("wire validation", () => {
 			{ ...close, op: "heap-snapshot", by: "" },
 			{ ...close, op: "heap-snapshot", keepRaw: "yes" },
 			{ v: 1, id: "a", op: "adopt", sessionFile: "relative", attended: true },
+			// An open asks for no session above others: the key that once did
+			// is one the protocol doesn't name, as any other.
+			{
+				v: 1,
+				id: "o",
+				op: "open",
+				cwd: "/repo",
+				attended: true,
+				quest: "QEST-20261112-ABCDEF",
+				orchestrate: true,
+			},
 			// Only how a session runs its commands, never a key or a path.
 			...[
 				{ API_KEY: "secret" },

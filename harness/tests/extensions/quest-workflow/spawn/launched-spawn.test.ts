@@ -409,7 +409,7 @@ describe("deciding the launcher's own start headless", () => {
 	it("is a start only when the launcher says so, on a quest", () => {
 		expect(
 			launchedStart(
-				["--start", "--orchestrate", "--model", "proxy/claude-opus:high"],
+				["--start", "--model", "proxy/claude-opus:high"],
 				envOf(),
 				root,
 			),
@@ -445,20 +445,16 @@ describe("deciding the launcher's own start headless", () => {
 		expect(open, "Joel types its first words himself").not.toHaveProperty(
 			"first",
 		);
-		expect(open).not.toHaveProperty("orchestrate");
 		expect(patience.get("open")).toBe(OPEN_PATIENCE_MS);
 	});
 
-	// The launcher's Orchestrate entry still passes the flag. Until 16
-	// December the open it sent asked the host to mark the hypha.
-	it("opens an Orchestrate as any start, on the model it names, asking no role of the host", async () => {
+	it("opens it on the model the launcher names", async () => {
 		const hosted = randomUUID();
 
 		expect(
 			await started(
 				"attended",
 				opening(hosted),
-				"--orchestrate",
 				"--model",
 				"proxy/claude-opus",
 			),
@@ -471,7 +467,6 @@ describe("deciding the launcher's own start headless", () => {
 			quest: QUEST,
 			model: { provider: "proxy", id: "claude-opus" },
 		});
-		expect(open).not.toHaveProperty("orchestrate");
 	});
 
 	it("answers stays, saying nothing and asking no host, while startHost is off or unset", async () => {

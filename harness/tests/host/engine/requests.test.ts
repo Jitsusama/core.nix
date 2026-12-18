@@ -19,18 +19,6 @@ describe("a conversation's launch hints", () => {
 		});
 	});
 
-	// A spawn-decide from an install older than 16 December still sends
-	// the key for the launcher's Orchestrate entry, and a host restarts
-	// onto a laid harness before every client does (XL4N3E [a034fcc1]).
-	it("start an open that carries `orchestrate` as one without it", () => {
-		expect(hintsFor({ ...open, quest: QUEST, orchestrate: true })).toEqual(
-			hintsFor({ ...open, quest: QUEST }),
-		);
-		expect(hintsFor({ ...open, quest: QUEST, orchestrate: true })).toEqual({
-			questId: QUEST,
-		});
-	});
-
 	// 16 December: a sprout started with no screen is opened in a host,
 	// which until then had no way to be handed the seed plain pi reads.
 	it("say a sprout's seed as the open hands it on, unread", () => {
