@@ -98,6 +98,7 @@
       "term": "Machine/machine",
       "said": {
         "on": "on {machine}",
+        "afar": "on {machine} · act on it there",
         "away": "{machine}, out of reach",
         "unheld": "not joined · {machine} can't hand it over",
         "unreached": "not joined · {machine} is out of reach",

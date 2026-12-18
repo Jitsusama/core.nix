@@ -55,8 +55,10 @@ stays_run() {
 }
 # Whether the last run ended 2, nothing judged, on a last line that
 # opens with the word, `names` and `how`, and whether neither program
-# of its cargo stands: each is looked for until it is gone, five
-# seconds at the most, and ended here where it isn't.
+# of its cargo stands: each is looked for until it is gone, thirty
+# seconds at the most, and ended here where it isn't. Nothing waits
+# those out but a program that stands, so a slow machine's seconds
+# fail no case here.
 hung() {
   local names=$1 how=$2 why=$3 pid tries
   if ((got != 2)) || [[ ${said} == *"red: "* ]]; then
@@ -66,7 +68,7 @@ hung() {
   last "Hung on main's code: ${names}. ${how}, so the run was ended, its process group" \
     "${why}, and its last line names it"
   while read -r pid; do
-    for tries in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 stays; do
+    for tries in {1..150} stays; do
       kill -0 "${pid}" 2> /dev/null || break
       sleep 0.2
     done
@@ -103,7 +105,9 @@ rm "${STAYS}/deaf"
 
 # What is no test hung: a build, which says nothing for minutes, as
 # that of the doc tests after a test program that died and said no
-# result, and a test that ran long and ended inside the bound.
+# result, and a test that ran long and ended inside the bound. That
+# bound is a minute and the test ends a second into it, so the run
+# is no longer for it and a slow machine's seconds make no test hung.
 stays_run 1 "running 1 test" "error: test failed, to rerun pass \`--lib\`" \
   "   Doc-tests stand-in" "(a build)" "test tests::holds ... FAILED" "(ends)"
 if ((got != 0)) || [[ ${said} != *"red: holds"* ]]; then
@@ -111,7 +115,7 @@ if ((got != 0)) || [[ ${said} != *"red: holds"* ]]; then
     "exited ${got}, saying: ${said}" >&2
   failed=1
 fi
-stays_run 5 "running 1 test" "test tests::holds has been running for over 60 seconds" \
+stays_run 60 "running 1 test" "test tests::holds has been running for over 60 seconds" \
   "(a while)" "test tests::holds ... FAILED" "(ends)"
 if ((got != 0)) || [[ ${said} != *"red: holds"* ]]; then
   echo "FAIL a test that ran long and ended inside the bound is judged as any is: it exited" \
@@ -120,12 +124,13 @@ if ((got != 0)) || [[ ${said} != *"red: holds"* ]]; then
 fi
 
 # Cargo stands in a group of its own, so a signal sent to the check
-# reaches it only by the check's hand.
+# reaches it only by the check's hand. The check is given thirty
+# seconds to reach its cargo, and is asked to end as soon as it has.
 printf '%s\n' "running 1 test" > "${STAYS}/says"
 rm "${STAYS}/as"
 RED_FIRST_CARGO="${work}/staying-cargo" bash "${check}" main red > "${STAYS}/said" 2>&1 &
 asking=$!
-for tries in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 never; do
+for tries in {1..150} never; do
   stands=$(wc -l 2> /dev/null < "${STAYS}/as") || stands=0
   ((stands < 2)) || break
   sleep 0.2

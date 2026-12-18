@@ -35,6 +35,7 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "HeardOf.js" as HeardOf
 import "Hearing.js" as Hearing
 import "HeldListing.js" as HeldListing
 import "Kept.js" as Kept
@@ -8168,12 +8169,35 @@ Singleton {
         return false;
     }
 
+    // The machine the session at `address` lives on, where this machine only
+    // hears of it (HeardOf.js), else "": such a session takes no words from
+    // here, so none are sent it.
+    function livesOn(address) {
+        const upper = PiSource.capitals(address);
+        const goes = one => PiSource.capitals(one.address) === upper;
+        return upper === "" ? ""
+            : HeardOf.livesOn((running.find(goes) ?? parked.find(goes))?.presence);
+    }
+
+    // The sessions a field for words may be made for: each running or parked
+    // but one this machine only hears of, which takes none from here.
+    function takingWords() {
+        return running.concat(parked).filter(one => HeardOf.livesOn(one.presence) === "");
+    }
+
     // Talks to a session: the words go with an id, so the session writes
-    // what became of them where the launcher reads its talks.
+    // what became of them where the launcher reads its talks. None go to a
+    // session this machine only hears of, which the node hands no words:
+    // its caller, told false, keeps them in its field.
     function talk(address, words) {
         const text = words.trim();
         if (text === "")
             return false;
+        const on = livesOn(address);
+        if (on !== "") {
+            console.info(HeardOf.keptBack(address, on, "a talk", wordsShown));
+            return false;
+        }
         // Talk gives a parked session a turn, as a question would: the node
         // wakes one parked here once its words are in its inbox.
         steer(address, { text: text, id: `talk-${Date.now()}` });
@@ -8227,6 +8251,11 @@ Singleton {
     // the day).
     readonly property real began: Date.now()
     property var told: ({})
+    // The last ask told of each session this machine only hears of, by its
+    // address, so what it asks next is said as that in the journal as it
+    // goes by the bell (HeardOf.js's heardNext): such a session's next ask
+    // is heard of only once its first has left.
+    property var farTold: ({})
     // The raisings heard of each want, its first and its newest, and
     // the highest that went by the bell here, so an ask that comes up
     // from beneath one that did rings for nothing and one raised over a
@@ -8810,6 +8839,10 @@ Singleton {
                 const before = raisings;
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]) || went;
+                // Whether it is the next ask of a session only heard of,
+                // read before it is told.
+                const far = HeardOf.heardNext(farTold, session.address, thing);
+                farTold = far.told;
                 told[known] = true;
                 if (raising !== "")
                     told[raising] = true;
@@ -8841,14 +8874,22 @@ Singleton {
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).
-                if (Date.parse(thing.since ?? "") < began && !over)
+                // One of a session this machine only hears of is weighed
+                // by when it reached here: what such a session asks next
+                // is heard of once its first has left, however long ago
+                // it was raised (HeardOf.js's stoodBefore).
+                if (HeardOf.stoodBefore(thing, began) && !over)
                     continue;
+                // Nor is such a session's ask ever from beneath one that
+                // went by the bell: it rings as the raising it is.
+                const hushed = HeardOf.hushed(thing, beneath, again);
+                // A panel's bare remainder is no raising, even from afar.
                 const bare = WantRaisings.bareAfter(before, session.address, thing);
-                if (beneath || again || bare) {
+                if (hushed !== "" || bare) {
                     console.info(bare
                         ? WantMoves.bareSaid(session.address, thing, wordsShown, bare)
                         : SessionLines.wantBellUnrung(session.address, thing.wants,
-                            wordsShown, again ? "again" : "beneath"));
+                            wordsShown, hushed));
                     // One a start said again under another sum than the
                     // one that went by says both, so how often a start
                     // moves a sum is counted (WantMoves.js's sumWent).
@@ -8877,12 +8918,18 @@ Singleton {
                 rung = WantRaisings.wantKeptBy(session.address, thing);
                 // One that sounds, its sum gone by the bell under another
                 // want before, is a pain of the bell's own, said in fixed
-                // words for the machine's count (WantMoves.js's pain).
+                // words for the machine's count (WantMoves.js's pain). A next
+                // ask of a session only heard of says so as it goes by the
+                // bell, so the hour counts them.
+                const address = session.address;
                 root.sounds(session, thing, bell => {
-                    const pain = bell === "rung"
-                        ? WantMoves.pain(before, session.address, under) : "";
+                    const pain = bell === "rung" ? WantMoves.pain(before, address, under) : "";
                     if (pain !== "")
                         console.info(WantMoves.painSaid(pain));
+                    const line = far.next
+                        ? HeardOf.nextSaid(bell, address, thing, wordsShown) : "";
+                    if (line !== "")
+                        console.info(line);
                 });
             }
         }
