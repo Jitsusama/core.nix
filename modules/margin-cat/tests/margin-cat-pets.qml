@@ -155,6 +155,20 @@ QtObject {
                 [still(gait, ["A", "B", "C", "D"], 32), tops(gait)]),
             [[[], [[10, 11], [11, 12], [12, 11], [11, 10]]],
                 [[], [[7, 11], [8, 12], [9, 11], [8, 10]]]]);
+        // Between his trot and his gallop he canters (Joel, 2026-12-16 19:24Z: "not racing
+        // across the screen"): his gallop's gathered, launched and landed drawings round one
+        // of its own, where he's upright. His leg is six rows, too short to hold a foot down
+        // through a drawing at that pace, so it's his gallop with less reach.
+        const his = name => Drawings.poses[name];
+        const reach = name => Math.max(...his(name).slice(26)
+            .map(row => row.replace(/\.+$/, "").length - row.search(/[^.]/)));
+        const backed = name => his(name).findIndex(row => /[%&]/.test(row));
+        expect("at a canter he runs upright, his paws five columns nearer than flat out",
+            ["puppyBolting", "puppyRushing"].map(gait =>
+                [still(gait, ["D", "A", "Upright", "C"], 32),
+                    reach(gait + "B") - reach(gait + "Upright"),
+                    backed(gait + "B") - backed(gait + "Upright")]),
+            [[[], 5, 1], [[], 5, 1]]);
     }
 
     // His bag goes on and comes off by way of his sit (the same words of Joel's; it was

@@ -19,6 +19,10 @@
 //! And what the script of a stand-in holder ends with, so it stands
 //! as a holder does while its program runs ([`HOLDS`]).
 //!
+//! And how a stand-in holder keeps the words it was given to hold,
+//! the command whole whether its starter said it among its
+//! arguments or handed it ([`keeps`]).
+//!
 //! And a shared quest's ledger as another process of the machine
 //! finds it on the disk and keeps it ([`ledgers`]).
 //!
@@ -143,6 +147,35 @@ impl Drop for Process {
 /// reads what the node keeps of its starts then reads one line more
 /// or less by how its threads ran.
 pub const HOLDS: &str = "echo held\nexec sleep 30 >/dev/null 2>&1\n";
+
+/// The lines of a stand-in holder's script that keep what it was
+/// given to hold at `given`, a line each word, as a holder started
+/// with its command whole is given them: its own words, less the
+/// one that says its command is handed to it, and after `--` the
+/// command whole, read from its standard input where it was handed
+/// there ([`crate::hold::hands`]) and from its arguments where not.
+/// So a case reads what its node asked a starter to hold, however
+/// the starter gave it to the holder. They are laid beside the file
+/// and moved there, so whoever finds it reads it whole.
+pub fn keeps(given: &Path) -> String {
+    KEEPS.replace("GIVEN", &given.display().to_string())
+}
+
+/// [`keeps`], for the file `GIVEN`.
+const KEEPS: &str = r#"{
+handed= past=
+for word; do
+  if [ -z "$past" ] && [ "$word" = --handed ]; then handed=1; continue; fi
+  printf '%s\n' "$word"
+  if [ -z "$past" ] && [ "$word" = -- ]; then
+    past=1
+    [ -z "$handed" ] || break
+  fi
+done
+[ -z "$handed" ] || tr '\0' '\n'
+} > 'GIVEN.laid'
+mv 'GIVEN.laid' 'GIVEN'
+"#;
 
 /// Puts a program saying `text` at `path`, runnable, written by a child.
 /// Its `chmod` is given no `--`, which a Mac's takes for a file's name;

@@ -2362,7 +2362,16 @@ The lines are:
     which this end proves nothing of and the node keeps beside
     `from` in its record, steering nothing by it; an end from
     before the word drops it, and its node keeps `from` alone. Its
-    `commit`, where it says one (The Socket, `mycelium run
+    `cores`, where it says some, is handed on as heard: the cores
+    the run said it needs, a whole number above none and read as
+    65535 where it is more. The node that asks the run writes it,
+    since the need itself goes no further. The node running it
+    reads it only to tell the launcher that the run of a worker
+    machine beside goes through (The Socket, `runs_beside_cores`),
+    and neither places nor refuses by it. An end or a node from
+    before the word reads past it, so that run's launcher is told
+    nothing and counts it as one that said none.
+    Its `commit`, where it says one (The Socket, `mycelium run
     --commit`), is handed on as heard, its command inside it; an
     end from before the word drops it, which leaves its node a run
     that names no command, and that node refuses it. Its
@@ -6995,9 +7004,12 @@ Three seams shape a link:
   the record below is read under is the far end's own first
   word. The run is an agent's, or
   says nobody: never the person's, nor one they asked. It needs
-  nothing of a machine, or this one by name, prefers and tolerates
-  nothing, and names no folder; whether it `may_wait` and how long
-  it `lasts` go on as said. And it names a quest that the
+  nothing of a machine, or this one by name, prefers nothing, and
+  names no folder; the `cores` it says, what it tolerates, whether
+  it `may_wait` and how long it `lasts` go on as said. One that
+  prefers anything is refused as `it prefers something of a
+  machine: ask it again preferring nothing`.
+  And it names a quest that the
   machine kept as having made this one said that sibling was
   given, the record `siblings/<machine>/<quest>/given` (see A
   Shared Quest): its maker's word, never the asking machine's, and
@@ -7065,8 +7077,11 @@ Three seams shape a link:
   saying which of these held where one did. Either holds the
   run to more. One that names a folder or no quest, is said
   asked by the person, needs other of a machine than that it is
-  this one, prefers or tolerates anything of one, or declares a
-  fence runs nothing, and none is mended to fit. Its quest
+  this one, prefers anything of one, or declares a fence runs
+  nothing, and none is mended to fit. The `cores` it says are told
+  its launcher where this machine declares the word for them
+  ([The Socket](the-socket.md#the-socket), `runs_beside_cores`).
+  Its quest
   counts on the word of the end that let it, which held the machine
   to its maker's word, where this machine shares that quest
   itself, not aside and not only as one above another: no

@@ -138,8 +138,10 @@ shipped and tested.
   hold. Nothing is refused on a word not found, since one
   really said can lie where the look doesn't reach. A session
   the hypha's record doesn't name states it freely, and a cell
-  takes one so stated as its own once. One that holds a name
-  its cell coined (an id, an address, a path, code) is said
+  takes one so stated as its own once. A statement that holds
+  a name its cell coined (an id, an address, a path, code) is
+  refused, the first included, and told to say what each thing
+  is; one a hand or an older harness left so is said
   again in words that read cold on no word, once, since what
   it is said into reads cold. A `germinate` that
   puts its session on the new hypha answers with how to state
@@ -723,7 +725,9 @@ shipped and tested.
   and `pi-fence census` says it. Said with the id of a hypha
   whose session was begun fenced by default, it begins that
   session again with none, on its own conversation and log, from
-  its next start. A reopen, a start on another machine, a room
+  its next start. A reopen, a start on another machine, a room,
+  a machine whose declaration says pi fences itself
+  (`lib/internal/fence/fence-machine-says.ts`)
   and a command that isn't pi are as they were. One the launcher
   starts is listed for the fence by its id, since the launcher
   hands on no environment.

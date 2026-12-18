@@ -28,6 +28,7 @@ use notices::daemon::{Marked, Ruled, State};
 use notices::front;
 use notices::held::Holding;
 use notices::judged::Judge;
+use notices::keeper::Keeper;
 use notices::posted;
 use notices::row::{self, Rows};
 use notices::sender::{Marks, Senders, Signs};
@@ -490,31 +491,32 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     }
     keep_set(&state, &args.state.join(SAID));
     // Everything changed meanwhile is taken at once, so a burst is told
-    // and written once; each burst is written as it's told, so a notice
-    // that's arrived is never lost to a stop. It's written first, so a
-    // notice the shell has been told of is already kept.
+    // and written once. One that holds an arrival is written before it's
+    // told, so a notice the shell has been told of is already kept and
+    // none that's arrived is lost to a stop; any other is told first, so
+    // the row Joel pressed never waits on the disk (keeper.rs, which
+    // says what a stop between the two loses).
+    let keeper = Keeper::over(kept);
     while let Ok(()) = heard.recv() {
         let _ = heard.try_iter().count();
-        let (told, owed, asking, journal) = {
-            let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Err(why) = store::write(&kept, &held.holding) {
-                eprintln!("notices: can't write {}: {why}", kept.display());
-            }
+        let take = |held: &mut State| {
             let owed = std::mem::take(&mut held.owed);
             let asking = std::mem::take(&mut held.asking);
             let journal = (held.silent(), held.unforeseen(), held.marks());
-            (records(&mut held), owed, asking, journal)
+            (records(held), owed, asking, journal)
         };
-        journalled(&journal.0, &journal.1, &journal.2);
-        shared.change(told, json!({}));
-        for (id, asked, at) in asking {
-            ask(Arc::clone(&state), asker.clone(), id, asked, at);
-        }
-        for signal in &owed {
-            if let Err(why) = bus::send(&connection, signal) {
-                eprintln!("notices: can't send {signal:?}: {why}");
+        keeper.turn(&state, take, |(told, owed, asking, journal)| {
+            journalled(&journal.0, &journal.1, &journal.2);
+            shared.change(told, json!({}));
+            for (id, asked, at) in asking {
+                ask(Arc::clone(&state), asker.clone(), id, asked, at);
             }
-        }
+            for signal in &owed {
+                if let Err(why) = bus::send(&connection, signal) {
+                    eprintln!("notices: can't send {signal:?}: {why}");
+                }
+            }
+        });
     }
     Ok(())
 }

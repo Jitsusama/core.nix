@@ -45,6 +45,7 @@
 //! ```
 
 mod bounds;
+mod busiest;
 mod cells;
 mod crossed;
 mod day;

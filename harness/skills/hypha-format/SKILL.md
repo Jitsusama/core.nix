@@ -381,8 +381,10 @@ Field semantics:
   the purpose, `until` or `role` the end), never by hand: a
   statement in part reads as none. A cell changes the one it
   stated only with `reason`, the new word from who asked for it,
-  as it was said; one holding an id, an address, a path or code
-  is said again in words that read cold on no word. It is not the README's
+  as it was said. A statement holding an id, an address, a path
+  or code is refused, so say what each thing is; one left
+  holding one is said again in words that read cold on no word.
+  It is not the README's
   Purpose section, which says why the hypha exists.
 
 Documents under a hypha carry their own smaller
