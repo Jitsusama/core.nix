@@ -36,6 +36,17 @@ into the system prompt of the next. They are also the watch-list
 the advisor reviews turns against: capture files a rule, the
 advisor enforces it.
 
+Since every rule there is said to every later session, the agent
+fence keeps the store's folder read-only
+(`lib/internal/fence/fence-read-only.ts`): a fenced command, and a
+fenced session's own file tools, are refused a write to it.
+`capture_lesson` files and removes a rule from a fenced session all
+the same, since it writes from pi's own process. An edit by hand, a
+`when` among it, is the person's to make, or a session's in no
+fence. The fence closes the road for a command, not for the tool:
+`capture_lesson` acts on the model's call, and only its guideline,
+not a gate, says to file no rule the person has not seen.
+
 ## Rules for One Kind of Work
 
 The resident block is read again on every turn, so a rule for one

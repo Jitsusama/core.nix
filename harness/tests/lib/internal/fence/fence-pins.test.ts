@@ -258,8 +258,8 @@ describe.skipIf(bwrap === undefined)(
 			);
 			expect(fenced(`cat ${item}`), "an item read").toBe(true);
 			expect(readFileSync(item, "utf8")).toBe("{}");
-			// An orchestrator writes what lies beside the folder by hand.
-			expect(fenced(`touch ${mission}/top.json`), "a file beside it").toBe(
+			// A session's commands write the ledgers beside the folder.
+			expect(fenced(`touch ${mission}/asks.jsonl`), "a ledger beside it").toBe(
 				true,
 			);
 		});

@@ -132,6 +132,15 @@ refused, and so is any `pineapple resume`. Reading goes on: `cat`,
 `ls`, `jq`, `find` without `-delete` or `-exec`, `pineapple stops`
 and `pineapple-slack heard`.
 
+That rule reads a command's words, not what a script it runs does,
+so the agent fence keeps the records' folder under the state folder
+read-only too (`lib/internal/fence/fence-read-only.ts`): a fenced
+command removes, rewrites and lays no stop there, nor a link at the
+name of a log this extension appends to, however it is spelled. The
+readers, their script, the person's resume and this extension's own
+logs write from outside every fence. A stop a command removed or
+laid before a fence kept the folder stays as it left it.
+
 ## A Folder Pi Is Told
 
 What starts pi may name the stops' folder in pi's own environment, as
