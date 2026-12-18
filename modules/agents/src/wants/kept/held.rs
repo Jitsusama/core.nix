@@ -85,11 +85,6 @@ impl Hold {
         }
     }
 
-    /// Takes that its session is unheard: no hold goes.
-    pub(super) fn unheard(&mut self) {
-        self.since = None;
-    }
-
     /// Whether what it stands at went by the bell as another raising,
     /// so it rings nothing.
     pub(super) fn rang(self) -> bool {
@@ -114,6 +109,14 @@ impl Hold {
 }
 
 impl Stood {
+    /// Takes that its session is unheard: it is kept as one whose
+    /// session is, and neither its time back nor a hold goes.
+    pub(super) fn goes_unheard(&mut self) {
+        self.unheard = true;
+        self.back_at = None;
+        self.hold.since = None;
+    }
+
     /// Whether it stands on at `now_ms`, its session heard without
     /// it: while that session is starting or in a run, and for
     /// `BACK_FOR_MS` from when it is first heard at rest, counted

@@ -1085,9 +1085,7 @@ impl Kept {
                 && !one.beside()
             {
                 one.park = Park::Held { parked };
-                one.unheard = true;
-                one.back_at = None;
-                one.hold.unheard();
+                one.goes_unheard();
                 one.woke_at = None;
                 // His answer goes now, which wakes its session, and
                 // again a minute on where the node missed it.
@@ -1123,9 +1121,7 @@ impl Kept {
                 if one.spent() && !one.flying(now_ms) {
                     return one.spent_leaves(&mut lines);
                 }
-                one.unheard = true;
-                one.back_at = None;
-                one.hold.unheard();
+                one.goes_unheard();
                 one.owed_again();
                 return true;
             }
