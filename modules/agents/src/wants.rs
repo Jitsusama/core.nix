@@ -3090,6 +3090,87 @@ mod tests {
         );
     }
 
+    /// An ask he saved for later is held with no hour: nothing brings
+    /// it back to what needs him but his own word or what it asks
+    /// becoming something new, so its entry in the file says `later`
+    /// and no time. Read as any entry was, it was left out for saying
+    /// no time, and kept with a time it needed him again an hour on,
+    /// woke the daemon each minute until then, and was let go as the
+    /// next ask was put off.
+    #[test]
+    fn an_ask_saved_for_later_is_held_past_any_hour_and_wakes_nothing() {
+        let question = |said: &str| {
+            json!({"id": "question@2026-12-18T09:00:00.000Z", "kind": "question",
+                "said": said, "since": "2026-12-18T09:00:00.000Z"})
+        };
+        let first = served(&[asking("SKIFF", "running", &question("Which tide?"))]);
+        let known = first[0]["known"].as_str().expect("who it is");
+        let sum = first[0]["sum"].as_str().expect("its sum");
+        let path = std::env::temp_dir()
+            .join(format!("agents-put-off-later-{}", std::process::id()))
+            .join(PUT_OFF_FILE);
+        fs::create_dir_all(path.parent().expect("its folder")).expect("a folder");
+        let saved = json!({known: {"later": true, "sum": sum},
+            "KELP question-1": {"later": true}});
+        fs::write(&path, saved.to_string()).expect("written");
+        let read = PutOff::read(&path, 1_000);
+        let day = 24 * PUT_OFF_FOR_MS;
+        let said = |words: &str, put_off: &PutOff, now_ms: u128| {
+            let session = asking("SKIFF", "running", &question(words));
+            let wants = served_at(std::slice::from_ref(&session), put_off, now_ms);
+            (
+                wants[0]["putOff"].clone(),
+                wants[0]["later"].clone(),
+                wants[0]["rings"].clone(),
+                put_off.holds_for(Session(&session), now_ms),
+            )
+        };
+        assert_eq!(
+            [
+                said("Which tide?", &read, 2_000),
+                said("Which tide?", &read, 1_000 + day),
+                said("Which boat?", &read, 1_000 + day),
+            ],
+            [
+                (json!(true), json!(true), json!(false), true),
+                (json!(true), json!(true), json!(false), true),
+                (json!(false), Value::Null, json!(true), false),
+            ],
+            "whether an ask read from the file as saved for later says it is put off, says \
+             it is saved, rings, and is put off as its row reads it: at once, a day on, \
+             and once it asks something else under its name"
+        );
+        assert_eq!(
+            (
+                read.wait(1_000),
+                read.ended_between(0, 1_000 + day),
+                read.holds("KELP question-1", sum, 1_000 + day)
+            ),
+            (None, false, true),
+            "one saved for later is waited for by nothing and ends no hour, and one saved \
+             with no sum is held by its name"
+        );
+        let mut on = read.clone();
+        let _ = on.put("BUOY approval-1", "", 1_000 + day);
+        on.write(&path).expect("kept");
+        let until = u64::try_from(1_000 + day + PUT_OFF_FOR_MS).unwrap_or(0);
+        let written = fs::read_to_string(&path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+        let again = PutOff::read(&path, 1_000 + day);
+        let _ = fs::remove_dir_all(path.parent().expect("its folder"));
+        assert_eq!(
+            (written, again == on),
+            (
+                Some(json!({known: {"later": true, "sum": sum},
+                    "KELP question-1": {"later": true}, "BUOY approval-1": until})),
+                true
+            ),
+            "what the file says once another ask is put off a day on, each saved one \
+             still there with no time, and whether it is read back as it was written"
+        );
+    }
+
     /// The bell rang 15.7 s after an ask began (Joel's desktop,
     /// 2026-12-12) and no line said where the seconds went: the
     /// harness's wait before a panel is a want, the room's link, the

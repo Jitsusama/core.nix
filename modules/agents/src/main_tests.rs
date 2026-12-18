@@ -512,6 +512,58 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
     );
 }
 
+/// His Not Now says what it did with the ask: put it off for the hour,
+/// as it always answered; saved it for later, with no hour to say; or
+/// brought it back. Answered alike, the shell had an hour to show for
+/// an ask held until he brings it back, and one for an ask no longer
+/// held at all. One that says both is refused and tells the loop
+/// nothing.
+#[test]
+fn not_now_answers_whether_it_put_off_saved_or_brought_back_the_ask() {
+    let (told, heard) = mpsc::channel();
+    let wanted = Wants::default();
+    let want = json!({"kind": wants::KIND, "address": "SKIFF1",
+        "known": "SKIFF1 question-1", "sum": "00000000000000a1"});
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let own = own(
+        told,
+        None,
+        Routes::default(),
+        (Landings::default(), wanted),
+        std::env::temp_dir().join("agents-not-now-later-feedback"),
+    );
+    let asked = |more: Value| {
+        let mut said = json!({"ask": "not-now", "address": "SKIFF1",
+            "known": "SKIFF1 question-1"});
+        for (field, value) in more.as_object().into_iter().flatten() {
+            said[field] = value.clone();
+        }
+        let answer = own(&said, None).unwrap_or_default();
+        (answer, heard.try_iter().count())
+    };
+    let both = asked(json!({"later": true, "back": true}));
+    assert_eq!(
+        [
+            asked(json!({})),
+            asked(json!({"later": true})),
+            asked(json!({"back": true})),
+            (both.0["error"]["code"].clone(), both.1),
+        ],
+        [
+            (
+                json!({"putOff": "SKIFF1 question-1", "forMs": 3_600_000}),
+                1
+            ),
+            (json!({"putOff": "SKIFF1 question-1", "later": true}), 1),
+            (json!({"back": "SKIFF1 question-1"}), 1),
+            (json!("not-an-ask"), 0),
+        ],
+        "what each Not Now is answered, and how many things the loop is told of it: one \
+         that says no more, one that saves the ask for later, one that brings it back, \
+         and one that says both"
+    );
+}
+
 /// The node's sessions are followed with how their watch stands: as the
 /// node hangs up on that watch the loop is handed its going away after
 /// its answer, which stamps what was in reach then (sources.rs's
