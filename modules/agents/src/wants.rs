@@ -176,18 +176,19 @@ impl Wants {
     /// of the loop later, and holds it for that raising alone
     /// (kept/unreached.rs).
     ///
-    /// His own words bear none where their ask says no `raised`: a
-    /// line that lists no choice says its count for his words alone
-    /// (`ownRaised`, `own_words::offered`), which the keep holds no
-    /// ask by. Bearing the count they named, they read there as
-    /// pressed on another raising than their ask stands at and were
-    /// let go, his words turned back for a count.
+    /// His own words to a line that lists no choice bear the count
+    /// they named where that line says one for his words (`ownRaised`,
+    /// `own_words::offered`): it is the one witness of the raising
+    /// his row showed once the keep holds a later one, and the keep
+    /// reads it against that count, letting them go for none
+    /// (kept/unreached.rs's `laid`). Where the line says no count
+    /// the keep can read theirs by nothing, and they bear none.
     #[must_use]
     pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let ask = answer_of(said, &held.records, now_ms)?.ok()?;
         let address = ask["address"].as_str()?.to_owned();
-        let stood = held
+        let asked = held
             .records
             .iter()
             .find(|one| {
@@ -195,7 +196,9 @@ impl Wants {
                     .as_str()
                     .is_some_and(|own| capitals(own) == address)
             })
-            .and_then(|record| raising(&offered(record, &said["want"])["raised"]));
+            .map(|record| offered(record, &said["want"]));
+        let stood = asked.and_then(|asked| raising(&asked["raised"]));
+        let own = asked.and_then(|asked| raising(&asked["ownRaised"]));
         drop(held);
         let mut answer = json!({});
         for field in ["want", "value", "other", "raised"] {
@@ -206,7 +209,7 @@ impl Wants {
         let words = answer.get("value").is_none();
         match (answer.get("raised"), stood) {
             (None, Some(stood)) => answer["raised"] = json!(stood),
-            (Some(_), None) if words => {
+            (Some(_), None) if words && own.is_none() => {
                 answer.as_object_mut()?.remove("raised");
             }
             _ => {}
