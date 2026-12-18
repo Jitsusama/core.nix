@@ -154,6 +154,9 @@ pub struct Walked {
     pub files: u64,
     pub roots: usize,
     pub read: usize,
+    /// Whether it read every root and all beneath each, with room in
+    /// mind for all it met: where not, a class holds more than is said.
+    pub whole: bool,
 }
 
 /// How much a walk keeps at once.
@@ -708,7 +711,10 @@ pub fn count<F: Folders>(
     }
     notes.extend(passed_by(&walk));
     let files = walk.files;
+    let short = walk.forgot.0 + walk.unwalked.0 + walk.unlisted.0;
+    let whole = read == given && short == 0 && walk.unread.iter().all(|of| of.first.is_none());
     Some(Walked {
+        whole,
         classes: said(classes, walk, &counted, who, &mut notes),
         notes,
         files,
@@ -736,6 +742,7 @@ fn said<F: Folders>(
             roots: class.roots.clone(),
             made_by: class.made_by.clone(),
             what_for: class.what_for.clone(),
+            part: class.part.clone(),
             ..Class::default()
         })
         .collect();

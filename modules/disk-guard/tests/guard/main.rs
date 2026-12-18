@@ -39,6 +39,7 @@ mod clock;
 mod collecting;
 mod commands;
 mod config;
+mod config_locks;
 mod config_words;
 mod coredumps;
 mod counting;
@@ -48,6 +49,8 @@ mod counting_by_night;
 mod counting_held;
 #[cfg(target_os = "linux")]
 mod counting_kinds;
+#[cfg(target_os = "linux")]
+mod counting_rests;
 mod counting_said;
 #[cfg(target_os = "linux")]
 mod counting_says;
@@ -233,6 +236,7 @@ mod walked_bounds;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod walked_here;
 mod walked_twice;
+mod walked_whole;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]

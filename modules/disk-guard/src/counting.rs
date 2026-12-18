@@ -454,6 +454,7 @@ pub fn by_class(
                 roots,
                 made_by: declared.map_or_else(String::new, |class| class.made_by.clone()),
                 what_for: declared.map_or_else(String::new, |class| class.what_for.clone()),
+                part: declared.map_or_else(String::new, |class| class.part.clone()),
                 items: Vec::new(),
             }
         })
@@ -789,5 +790,6 @@ pub fn disk(
         kept_bytes: count.kept_bytes,
         notes,
         walked_of: None,
+        whole: true,
     }))
 }

@@ -98,7 +98,7 @@ pub enum Way {
     /// frozen `writer` the next step thaws before its passes.
     Thaw { path: PathBuf, writer: Writer },
     /// A writers' hold begun since the pass did, by the mark that
-    /// stands and keeps it.
+    /// stands and keeps it, or the file another holds locked.
     Mark(PathBuf),
     /// A writers' hold begun since the pass did, by the account's file
     /// that says a call is on.

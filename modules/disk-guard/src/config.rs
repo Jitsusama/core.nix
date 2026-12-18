@@ -632,6 +632,12 @@ fn plain_classes(account: &Counting) -> Result<(), String> {
         ] {
             crate::accounting::told_whole(&what, word)?;
         }
+        if !class.part.bytes().all(|letter| letter.is_ascii_lowercase()) {
+            return Err(format!(
+                "the part of the class {name:?}, {:?}, isn't one word of the letters a to z",
+                class.part
+            ));
+        }
         if let Some(root) = class.roots.iter().find(|root| !plain_absolute(root)) {
             return Err(format!("{} is not a plain absolute path", root.display()));
         }
@@ -877,6 +883,14 @@ pub struct Config {
     /// collection short of nearly full. Named apart from
     /// `holders`, what fills a disk, and the processes holding the store.
     pub writer_holds: Vec<PathBuf>,
+    /// Files another program holds locked while the disk's writes must
+    /// wait, as a machine's run of work holds one for its length; a
+    /// folder named stands for every file straight in it. While any
+    /// is locked, a writers' hold stands as a mark's does, for as long
+    /// as the lock is held and no longer: the kernel lets a lock go
+    /// with its last holder. Read from the kernel's list of locks, on
+    /// Linux, so the guard opens none of them and takes no lock.
+    pub writer_locks: Vec<PathBuf>,
     /// The folder of the accounts' runtime folders, `/run/user`, in each
     /// of which calls-heard (modules/calls) keeps whether a call is on:
     /// while one says so, a writers' hold stands as a mark's does, and no
@@ -906,6 +920,12 @@ pub struct Class {
     pub made_by: String,
     #[serde(default, rename = "for")]
     pub what_for: String,
+    /// Which part of the machine's disk it is, where the machine says:
+    /// one word of the letters a to z, as `trees` or `store`, kept
+    /// beside its bytes for a reader that sums the classes by part and
+    /// knows none of their paths.
+    #[serde(default)]
+    pub part: String,
 }
 
 /// How the machine's guard counts its Btrfs disks for their account.
@@ -1086,6 +1106,8 @@ struct Rendered {
     #[serde(default)]
     writer_holds: Vec<PathBuf>,
     #[serde(default)]
+    writer_locks: Vec<PathBuf>,
+    #[serde(default)]
     calls_heard: Option<PathBuf>,
     #[serde(default)]
     account: Counting,
@@ -1213,6 +1235,7 @@ impl Config {
             .chain(&nix.profiles)
             .chain(roots)
             .chain(&rendered.writer_holds)
+            .chain(&rendered.writer_locks)
             .chain(&rendered.calls_heard)
             .chain(&rendered.account.reads_lock)
             .chain(short.into_iter().flat_map(|short| [&short.file, &short.of]))
@@ -1245,6 +1268,7 @@ impl Config {
             holders: rendered.holders,
             keep: rendered.keep,
             writer_holds: rendered.writer_holds,
+            writer_locks: rendered.writer_locks,
             calls_heard: rendered.calls_heard,
             account: rendered.account,
             pain: rendered.pain,

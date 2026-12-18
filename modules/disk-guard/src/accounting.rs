@@ -198,6 +198,10 @@ pub struct Class {
     pub made_by: String,
     #[serde(default)]
     pub what_for: String,
+    /// Which part of the machine's disk it is, as the machine declared:
+    /// left out where it said none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub part: String,
     /// Each folder in its roots, where it counts them apart, the one
     /// holding most of its own first.
     #[serde(default)]
@@ -280,6 +284,19 @@ pub struct Counted {
     /// a walked count kept before this was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walked_of: Option<PathBuf>,
+    /// Whether the count met all it was asked of. Not so for a walk
+    /// that left a root unread, couldn't read something beneath one or
+    /// came to the most a walk keeps in mind: its classes then hold
+    /// more than it says, and its notes say what. Written only where
+    /// it isn't, so a count kept before this was said reads as whole:
+    /// a `bool` clones to itself, which leaves a true one out.
+    #[serde(default = "whole", skip_serializing_if = "Clone::clone")]
+    pub whole: bool,
+}
+
+/// What a count kept before it said whether it was whole reads as.
+const fn whole() -> bool {
+    true
 }
 
 /// The file the machine's guard keeps its counts in, in its state

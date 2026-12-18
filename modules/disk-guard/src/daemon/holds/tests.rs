@@ -40,7 +40,11 @@ fn at(seconds: f64) -> SystemTime {
 /// What a guard's steps had seen, where a case says: of the marks
 /// and of a call.
 fn having(marks: WritersMarks, call: Call) -> Looked {
-    Looked { marks, call }
+    Looked {
+        marks,
+        call,
+        locks_unread: None,
+    }
 }
 
 /// Sets the time of `mark`'s file, as touching it does.

@@ -501,6 +501,34 @@ pub fn lock_waiters(proc_locks: &Path, me: u32, inodes: &[u64]) -> io::Result<Ve
 
 const LISTING_TRIES: usize = 3;
 
+/// Which of `files` the kernel's list of locks, as `listing` reads,
+/// says is locked now: the first a held lock names, where one does.
+/// Each file is given as the list names one, by its device's two
+/// numbers and its own, as stat says them; a file on Btrfs is so
+/// never found, the list naming its device by numbers stat doesn't
+/// give. A waiter's line holds nothing, and neither does a lease. The
+/// list is read by root outside every namespace of processes: read
+/// from inside one it leaves out a lock whose taker has ended, as the
+/// program that took a lock for all it then started has.
+#[must_use]
+pub fn locked(listing: &str, files: &[(u32, u32, u64)]) -> Option<usize> {
+    // Each line: id, an arrow for a waiter, kind, mode, access, pid,
+    // then major:minor:inode, the first two in hex.
+    let named = |line: &str| -> Option<(u32, u32, u64)> {
+        let mut words = line.split_whitespace().skip(1);
+        let kind = words.next()?;
+        if !["FLOCK", "POSIX", "OFDLCK"].contains(&kind) {
+            return None;
+        }
+        let mut numbers = words.nth(3)?.split(':');
+        let major = u32::from_str_radix(numbers.next()?, 16).ok()?;
+        let minor = u32::from_str_radix(numbers.next()?, 16).ok()?;
+        Some((major, minor, numbers.next()?.parse().ok()?))
+    };
+    let mut held = listing.lines().filter_map(named);
+    held.find_map(|held| files.iter().position(|file| *file == held))
+}
+
 fn waiters_in(text: &str, me: u32, inodes: &[u64]) -> Option<Vec<i32>> {
     // Each line: id, an arrow for a waiter, kind, mode, access, pid, then
     // major:minor:inode.

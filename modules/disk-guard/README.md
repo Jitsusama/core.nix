@@ -2252,7 +2252,20 @@ name.
   way, it stands down as a writers' hold begins, the hours end, the
   charger goes, power comes to be saved or a disk comes to be nearly
   full, through the tally too,
-  and goes on from the subvolumes it finished. A pass says in the
+  and goes on from the subvolumes it finished. Where the machine walks
+  (`account.walks`), a count under way rests through a writers' hold
+  and isn't stood down for it: its thread waits where it is, reading
+  nothing, and goes on from the folder it was in as the hold ends, the
+  guard saying that it rests and that it goes on
+  (`src/daemon/counting/rest.rs`). A walk cut short keeps nothing, so
+  on a machine whose work lays a hold every few minutes one stood down
+  for each would never end. The hours' end, the charger going, power
+  saved and a nearly full disk stand a count down at rest as they do
+  one reading, and the line says which of them, never the hold. A
+  count at rest keeps what it had in mind, its disk's lock and the
+  lock its machine names (`account.reads_lock`), so whatever else
+  locks that file waits out the hold with it, and the seconds its
+  count says it took hold the rest. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
   (`src/daemon/counting/says.rs`): a count reads gigabytes, and what
@@ -2308,9 +2321,10 @@ name.
   minutes set before the run for a walk every machine would get, so
   a machine still asks, and no night has been run with it. Two
   things of such a night are known and
-  unmended. A walk told to stand down keeps nothing and starts again,
-  and the guard's line says so: one that takes longer than the night
-  leaves it between stand-downs never ends. And its memory is held in
+  unmended. A walk stood down keeps nothing and starts again,
+  and the guard's line says so: no hold stands one down, but one that
+  takes longer than its hours leave it, its rests counted, never
+  ends. And its memory is held in
   the guard's own unit, under the bound that unit was given for a guard
   that holds far less. The disks after a walk that never ends don't wait
   behind it: a disk whose count a stop cut short is asked through after
@@ -2490,7 +2504,18 @@ name.
   the guard and read by any account, as its status file is: it names
   every class and every thing straight in an `each` root with its bytes,
   so declare `each` only where those names may be read by every account
-  on the machine. A disk not counted for thirty days has its count and
+  on the machine. A class says which part of the machine's disk it is
+  where its machine declares one (`part`: one word of the letters a to
+  z, as `trees` or `store`, refused at the config check otherwise), so
+  a reader that knows none of the machine's paths sums the classes'
+  own bytes by it; a class of no part says none. A count that met less
+  than it was asked of says `"whole": false`: a walk that left a root
+  unread, couldn't read something beneath one or came to the most it
+  keeps in mind, whose notes say which, so its classes hold more than
+  it says. A count says nothing of it otherwise, one kept before this
+  was said reads as whole, and a walk stood down is kept not at all.
+  Both are in the file alone: the account's own words say neither. A
+  disk not counted for thirty days has its count and
   its runs let go, its folder left with the `lock` alone: removed too, a
   count of that disk could make another and begin on runs being
   removed. Its age is asked again once the lock is held, since a count
@@ -3861,7 +3886,33 @@ name.
   long as it keeps touching it, which is what a mark is for. A mark's
   age goes by its modification time and not its change time, which
   only the kernel sets: no case could date a file by it, and a change
-  of mode or owner would renew a mark. While any
+  of mode or owner would renew a mark.
+  `writer_locks` names files another program holds locked while it
+  works the disk hard, as a machine that runs builds for others keeps
+  one locked for each build under way; a folder named stands for every
+  file straight in it, its first 4,096 entries, through no link. One
+  holds for as long as another holds a lock on it and no longer: the
+  kernel lets a lock go with its last holder, so no age is asked of a
+  holder that died, and a file left behind unlocked holds nothing. The
+  guard reads the kernel's list of locks (`/proc/locks`) at each step
+  and opens none of the files: a lock it took to ask, even for a
+  moment, would refuse whoever asks for the file without waiting, as a
+  switch of the system asks for its own. `src/daemon/holds/locks.rs`
+  holds the look and `linux::locked` the reading of the list: a held
+  lock of the kinds `FLOCK`, `POSIX` and `OFDLCK` counts, a waiter's
+  line and a lease don't, and a file is known by its device's two
+  numbers and its own. The list is read only while a file named
+  stands, and once more where it names none, since the kernel lists a
+  page at a time and can leave a held lock out of one reading. Four
+  things are known and left: a file on Btrfs is never found locked,
+  the list naming its device by numbers stat doesn't give, so a
+  machine names a lock on a disk of another kind, as `/run` is; a
+  guard run inside a namespace of processes isn't shown a lock whose
+  taker has ended, though what it started holds it still; a Mac's
+  kernel lists no locks, and a machine that names some there is told
+  once, as a warning, that none holds anything, as any machine is
+  whose list won't read; and a lock taken and let go between two steps
+  is never seen. While any
   of them holds, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
