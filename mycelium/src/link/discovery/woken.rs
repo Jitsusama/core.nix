@@ -108,3 +108,26 @@ impl Woken {
         self.last = Some(Instant::now());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Woken;
+
+    // A watch is a thread of its own. Made for a file with no folder
+    // to watch, it hears nothing and ends, and its ending wakes
+    // whoever waits on it from that thread.
+    #[test]
+    fn a_file_whose_folder_is_not_there_has_no_watch_made_for_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("not-there").join("vias");
+        let before = crate::watching::made();
+
+        let _woken = Woken::of(std::iter::once(file.as_path()));
+
+        assert_eq!(
+            crate::watching::made() - before,
+            0,
+            "no watch is made where there is no folder to watch"
+        );
+    }
+}
