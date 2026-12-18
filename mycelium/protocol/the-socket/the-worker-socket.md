@@ -2960,8 +2960,8 @@ no repository, as one whose `folder` is the word `none` does, since
 that launcher begins a lane's command in no folder but a tree or
 one of the lane's own, and a lane that names nothing is held to no
 folder. So does one from a hold that was cut no tree and stands in
-its sessions' home, where it is not strict; a strict one is refused that
-home by its start, which says so. Each is answered `no_repository`,
+its sessions' home, a strict one too, though its fence won't let
+it write that home. Each is answered `no_repository`,
 as above. On a machine whose node runs its sessions itself, as its
 own account, each begins in its asker's hold's folder. A lane that
 names a folder begins in that folder or doesn't begin: one that

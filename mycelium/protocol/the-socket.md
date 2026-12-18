@@ -5345,7 +5345,16 @@ the colon the same, as a node of an older kit says it. Known wrong:
 a node of an older kit reads only those shorter words so, and takes
 the longer ones as a start that may have begun: it tells its asker
 the refusal where it would have placed the start again, and counts a
-carry's start as sent. `strict` is false where it
+carry's start as sent. One held strict that names a sprout's own
+folder that isn't there, and that goes within the words that make
+it (`trees`'s `own`, above), is begun all the same: it begins in
+the folder made, never at home. Known wrong: where the words that
+make the folder fail, its command runs in its sessions' home, which
+that fence won't let it write, its asker answered before the
+failure. A sprout's command ends itself there, saying that it would
+begin in that machine's home, as below, and a lane's asker meets
+that end as it meets any lane's whose program ends before a session
+of it is present (The Worker Socket). `strict` is false where it
 isn't said and isn't written when false, so a node, or a link's end,
 from before it reads the start as ever, dropping `strict`, and it
 begins in that machine's home; a sprout's command then ends itself
