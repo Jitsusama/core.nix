@@ -27,6 +27,7 @@ mod act;
 mod at_commit;
 mod awaited;
 mod cores;
+mod kept;
 mod maker;
 mod node_stops;
 mod stranger;

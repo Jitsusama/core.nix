@@ -15,12 +15,13 @@ use super::*;
 // apart its runs are held, one it declares for named hyphae, one it
 // declares as taking a word, one it declares as fed, one it
 // declares for a session the person wrote to, the portal's word
-// that their keys went to one, and one it declares as run so often
-// for each line of theirs.
+// that their keys went to one, one it declares as run so often
+// for each line of theirs, and one asked kept.
 mod dialled;
 mod handed;
 mod held_apart;
 mod hyphae;
+mod kept;
 mod keyed;
 mod most_a_line;
 mod refused;
