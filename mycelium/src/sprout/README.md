@@ -11,6 +11,10 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `guards.rs`: the guard a sprout's command stands behind, the
   shell words that end its session where it would begin in home,
   and each guard a sprout's command is known behind.
+- `kind.rs`: the kind of work a sprout hands over. How it is laid
+  in the seed of a start, of either shape, and nowhere else; that
+  a model the sprout names stands in its place; and what is said
+  where the seed that would carry it is left out.
 - `left_out.rs`: what a sprout's seed leaves out, and what is said
   of the sprout by its id: where its start went, what was left out
   once that start has answered, and how the proof of its session

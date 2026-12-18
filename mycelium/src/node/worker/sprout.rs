@@ -73,21 +73,21 @@ use within::{asks_none, folder_within};
 /// where none is present by the time its answer must leave
 /// ([`below::present`]). Its start says how the asking hold stood and what
 /// was said typed ([`stood`]), and its seed holds the models its asker said
-/// the person named. One that names no quest to work, or whose asker's
-/// realm a starter chose, runs a sprout's own command ([`lane`]). One that
-/// names a machine beside this one ([`beside::begins`]) is placed there by
-/// the same start, which asks it of that machine through the link reaching
-/// it, saying which cell asked and declaring the agent fence, under the
-/// name its asker gave it, if any, so an ask again under that name joins
-/// it, as one does a lane begun here; it is kept as no sprout of the hold
-/// here, since that machine's sweep knows nothing of this one's holds, and
-/// answered once a session of it is present there, or refused naming it,
-/// ended by nothing ([`beside::present`]). One that names the machine that
-/// made this one is asked of it so too, strict and with no repository
-/// ([`maker`]). One of its asker's quest on a worker machine beside this
-/// one gives that machine the quest first, on this machine's word
-/// ([`gives`]). With the lane it says the fence it declared for the lane's
-/// start.
+/// the person named and its kind of work. One that names no quest to work,
+/// or whose asker's realm a starter chose, runs a sprout's own command
+/// ([`lane`]). One that names a machine beside this one ([`beside::begins`])
+/// is placed there by the same start, which asks it of that machine through
+/// the link reaching it, saying which cell asked and declaring the agent
+/// fence, under the name its asker gave it, if any, so an ask again under
+/// that name joins it, as one does a lane begun here; it is kept as no
+/// sprout of the hold here, since that machine's sweep knows nothing of
+/// this one's holds, and answered once a session of it is present there, or
+/// refused naming it, ended by nothing ([`beside::present`]). One that names
+/// the machine that made this one is asked of it so too, strict and with no
+/// repository ([`maker`]). One of its asker's quest on a worker machine
+/// beside this one gives that machine the quest first, on this machine's
+/// word ([`gives`]). With the lane it says the fence it declared for the
+/// lane's start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -113,7 +113,7 @@ pub(super) async fn sprout<S: Store>(
     let beside = on != shared.machine;
     let who = (hold.as_str(), session.address.as_str());
     let stood = stood(shared, (&record, who.1), client, asked.says());
-    let told = (asked.model.as_ref(), stood.models());
+    let told = (asked.model.as_ref(), stood.models(), asked.kind.as_ref());
     let apart = told_apart(shared, &session.id, beside);
     let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));

@@ -72,7 +72,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -8280,6 +8280,42 @@ and of such a node, at either socket, asks once more without the
 key, saying on its error stream `mycelium sprout: the node here is
 from before a sprout said which models the person named, so it is
 asked once more without it: its session is told of none`.
+`kind` is the kind of work the sprout hands over, where its asker
+says one: one word of 1 to 32 lowercase letters, digits and dashes,
+a letter first, such as `build`. It is no hypha's kind and no
+document's: it is its asker's word for the work, and no more. A
+`kind` of any other shape is no request, and its reason opens
+``not a request: a sprout's kind is 1 to 32 of a-z, 0-9 and -, a
+letter first, which "Build" isn't; say one that is``, where
+`"Build"` is what was said: a string in its quotes, its first
+letters where it is long and a backtick among them as its code
+point, in no more than 40 characters, and any other value by what
+it is, as `a number` or `null`. A word read as another would hand
+a session a kind nobody said. The node lays it in the seed the
+session is given, as `kind` there (below), whatever that seed's `v`, and
+nowhere else: a `"Start"` has no such key, so a node a start is
+handed on to needs no word of it, and the hash a start says of its
+seed, of its words and link, stands as it was. That is all the node
+does with it. It lists no kinds, counts none, keeps none and judges
+nothing by one: which model does a kind of work on a machine is for
+the harness of the session that starts there to choose. Where the
+sprout names a `model` too, that model stands: the seed says no
+kind, and the node's log says by the sprout's id `the kind of work
+it hands over is left out of its seed, since it names the model its
+session runs on, and that model stands`. Where the seed is left
+out, the kind goes with it, and the log says `the kind of work it
+hands over goes with its seed, so its session is handed none`; the
+start goes on either way. `kind` goes beside `asker`, `quest` and
+`quest_as` alike. A node from before the key refuses a sprout that
+says it, as any field it doesn't know, naming the field, and begins
+nothing. A worker's session's sprout says it on these terms too
+(The Worker Socket). `mycelium sprout --kind WORD` says it to
+either socket; refuses a word of any other shape before a socket is
+asked, in the words above after `not a request:`; and of such a
+node, at either socket, asks once more without the key, saying on
+its error stream `mycelium sprout: the node here is from before a
+sprout said its kind of work, so it is asked once more without it:
+its session is handed none`.
 `fence` is the fence its session is declared, where its asker says
 one: `"strict"` alone, as a sprout at a worker socket says it (The
 Worker Socket). An agent's sprout that says it has its start declare
@@ -8401,7 +8437,10 @@ seed whose `v` is 1 and where the sprout names the id its quest is
 made under, which its harness makes the quest under;
 `persons_model`, a list as a sprout says it, only in a seed whose
 `v` is 1 and where the node kept the models its sprout said the
-person named; `from`, a
+person named; `kind`, a string, the kind of work the sprout hands
+over, no hypha's kind and no document's, as the sprout said it, in
+a seed of either `v`, only where the sprout said one and named no
+`model`; `from`, a
 string, only where
 `from` is an address, so its harness makes and ties the quest itself;
 and `id`, a string of at most 64 letters, digits, dots, dashes and

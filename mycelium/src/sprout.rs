@@ -23,6 +23,7 @@ use crate::wire::{Sprout, Start};
 mod asker;
 mod asks;
 mod guards;
+mod kind;
 mod left_out;
 mod quest;
 mod runs;
@@ -1276,8 +1277,8 @@ fn told_too(command: &mut Vec<String>, more: &str, left_out: &mut Vec<String>) {
 /// lands on makes, so it is never kept here for its folder's sake.
 /// Where it names the quest its session works, that session is told
 /// to load it and make none ([`works_in`]), and its seed says so
-/// ([`seeded`]): nothing of it goes beside the command, so a node that
-/// only hands the start on needs no word of it.
+/// ([`seeded`]), as it says the kind of work it hands over: neither
+/// goes beside the command, so a node handing the start on needs none.
 ///
 /// # Errors
 ///
@@ -1368,9 +1369,7 @@ pub fn starting(
             reasons: plain.left_out.reasons,
         }
     });
-    if let Some(under) = under {
-        sprouted.made_under(under);
-    }
+    sprouted.seeded_too(under, (asked.kind.as_ref(), asked.model.as_ref()));
     sprouted.kept_here = kept_here;
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);
@@ -5393,9 +5392,10 @@ pub(crate) mod tests {
     mod guard;
 
     // A place no manifest names, the quest a sprout's session works,
-    // what it tolerates and the cell it says asks it, in files of
-    // their own for this one's length.
+    // what it tolerates, the cell it says asks it and the kind of
+    // work it hands over, in files of their own for this one's length.
     mod asker;
+    mod kind;
     mod made_as;
     mod named;
     mod quest;

@@ -137,6 +137,7 @@ impl DeskStart {
             screen: Screen::Pis,
             fence: strictly.then(|| STRICT.to_owned()),
             persons_model: PersonsModel::default(),
+            kind: None,
         }
     }
 
