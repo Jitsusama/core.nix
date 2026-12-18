@@ -8,9 +8,26 @@
  * words are the person's only by the rule their talk from the launcher
  * passes: written under their name, said outright, and opening with no
  * header of a program's. Anything else is nobody's line.
+ *
+ * An answer to a look is the person's own by a wider rule, since a
+ * look takes a pick too: whatever they gave but word that they only
+ * saw it.
  */
 
+import { SEEN } from "../internal/session/wants.ts";
 import { isPersonsTalk, type Steer } from "./steer.ts";
+import { isFromPerson } from "./steer-who.ts";
+
+/**
+ * Whether `one` is an answer the person wrote themselves: a pick or
+ * their words. Word that they only saw a look answers nothing asked,
+ * and what a peer or the machine wrote is no word of theirs.
+ */
+export function isOwnAnswer(one: Pick<Steer, "given" | "from">): boolean {
+	const { given } = one;
+	if (given === undefined || !isFromPerson(one.from)) return false;
+	return "other" in given || ("value" in given && given.value !== SEEN);
+}
 
 /**
  * The words `answer` gives where they are the person's own; nothing

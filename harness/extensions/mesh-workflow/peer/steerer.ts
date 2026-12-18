@@ -27,11 +27,7 @@ import { raiseHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
-import {
-	SEEN,
-	sessionWants,
-	wantId,
-} from "../../../lib/internal/session/wants.ts";
+import { sessionWants, wantId } from "../../../lib/internal/session/wants.ts";
 import { answerSteerWaiting, saySteered } from "../../../lib/jobs/steer.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { looksIn } from "../../../lib/mesh/looks/looks.ts";
@@ -56,6 +52,7 @@ import {
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
 import { laidTaken } from "../../../lib/mesh/waiting-laid.ts";
+import { isOwnAnswer } from "../../../lib/mesh/words-want.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
@@ -142,17 +139,6 @@ function answersLook(
 	});
 }
 
-/**
- * Whether `one` is an answer the person wrote themselves: a pick or
- * their words. Word that they only saw a look answers nothing asked,
- * and what a peer or the machine wrote is no word of theirs.
- */
-function isOwnAnswer(one: Steer): boolean {
-	const { given } = one;
-	if (given === undefined || !isFromPerson(one.from)) return false;
-	return "other" in given || ("value" in given && given.value !== SEEN);
-}
-
 /** Steering for this peer, from the person's inboxes. */
 export function createSteerer(m: MeshState) {
 	/**
@@ -212,11 +198,12 @@ export function createSteerer(m: MeshState) {
 	 * The person's words from outside the window, as their own message:
 	 * a turn when idle, otherwise as steerDelivery says for a steer: into
 	 * the run under way for the person's talk, else once that run ends
-	 * (steer-handed.ts, which gives `brought` back where pi takes none). A
-	 * look's answer comes with no steer, and waits for the run to end.
-	 * Talk read into the run is said as a typed line is, and waits as one
-	 * does until pi reads it or the run settles, so a call that can move
-	 * to the background moves, running or started since (lib/jobs).
+	 * (steer-handed.ts, which gives `brought` back where pi takes none,
+	 * an answer's words as a talk). A look's answer comes with no steer,
+	 * and waits for the run to end. Talk read into the run is said as a
+	 * typed line is, and waits as one does until pi reads it or the run
+	 * settles, so a call that can move to the background moves, running
+	 * or started since (lib/jobs).
 	 */
 	const steered = (
 		text: string,
@@ -302,6 +289,8 @@ export function createSteerer(m: MeshState) {
 			counted();
 			return;
 		}
+		// Made before their talk is said, which ends the ask it names.
+		const back = handed.line(framed, wrote);
 		if (answers) m.pausing.talked(one.at, one.from);
 		const at = steerWrittenAt(one);
 		m.pi.events?.emit(PERSON_TALKED, {
@@ -310,7 +299,7 @@ export function createSteerer(m: MeshState) {
 			...(to === undefined ? {} : { earlier: to }),
 		});
 		const busy = steerDelivery(talk, idle) === "steer";
-		steered(steerText(framed, { busy }, wrote), idle, talk);
+		steered(steerText(framed, { busy }, wrote), idle, talk, back);
 		counted();
 	};
 
@@ -334,9 +323,12 @@ export function createSteerer(m: MeshState) {
 		// Read before the answer is given, which lowers what it answers.
 		const looked =
 			m.ctx !== undefined && answersLook(one, m.ctx, m.paths.looks);
-		const taken = answerTaken(one, (onHisList) => {
-			why = onHisList;
-		});
+		// Given with its inbox, where its words go back if pi takes none.
+		const taken = handed.answering(one, inbox, () =>
+			answerTaken(one, (onHisList) => {
+				why = onHisList;
+			}),
+		);
 		// Counted where no ask took it for a why the log keeps a count of.
 		countUntaken(m.pi, one, why);
 		keptPickTold(m, one, taken && !asLine);

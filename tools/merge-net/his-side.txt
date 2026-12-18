@@ -162,6 +162,8 @@ harness/extensions/mesh-workflow/end-hold.ts
 harness/extensions/mesh-workflow/ordered-carry.ts
 harness/extensions/mesh-workflow/peer/steer-vouched.ts
 harness/extensions/mesh-workflow/peer/steerer.ts
+harness/extensions/mesh-workflow/peer/steer-handed.ts
+harness/extensions/mesh-workflow/peer/answer-back.ts
 harness/extensions/mesh-workflow/peer/ordered-holds.ts
 harness/extensions/mesh-workflow/peer/order-stands.ts
 harness/extensions/mesh-workflow/peer/steer-unshown.ts
@@ -175,6 +177,7 @@ harness/extensions/mesh-workflow/tools/end-own.ts
 harness/extensions/away-workflow/
 harness/lib/mesh/steer.ts
 harness/lib/mesh/steer-vouch.ts
+harness/lib/mesh/words-want.ts
 harness/lib/mesh/worker-link.ts
 harness/lib/mesh/biddings.ts
 harness/lib/mesh/stands-apart.ts
