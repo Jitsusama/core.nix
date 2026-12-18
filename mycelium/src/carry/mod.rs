@@ -514,7 +514,7 @@ pub trait Hands {
     fn start(&mut self, start: Start) -> Result<Started, String>;
     /// Whether `one`, a session's done file, starts on `to` by the
     /// start that lands its session parked and starts no pi
-    /// ([`arrival::chosen`]): where `to` said it lands one so, and
+    /// ([`arrival::started`]): where `to` said it lands one so, and
     /// the done file, read again as this carry read it, says its
     /// session was at rest. Asked only of a carry a cell or a node
     /// ordered, and never of the hypha's own done file
@@ -1702,7 +1702,7 @@ fn passed_over((quest, here): (&str, &str), skipped: &[String]) -> String {
 /// trees no session held, arrives there too, but no session starts for it,
 /// so it isn't among those answered. Each arrives as `ordered` says, where
 /// an orchestrator ordered it, and one its hands say lands parked starts
-/// by the arrival that starts no pi ([`arrival::chosen`]). The sessions
+/// by the arrival that starts no pi ([`arrival::started`]). The sessions
 /// told to carry start first, then the quest's own, as the find asked of
 /// them, and only then those it couldn't ask of: a session that had ended,
 /// or one an earlier carry left.
@@ -1751,8 +1751,7 @@ fn start_each(
             ));
             continue;
         }
-        let start = arrival::chosen(hands, (quest, here, to), one, ordered);
-        let started = match hands.start(start) {
+        let started = match arrival::started(hands, (quest, here, to), one, ordered) {
             Ok(started) => started,
             Err(why) => {
                 failed.push(format!("{address} didn't start on {to}: {why}"));
