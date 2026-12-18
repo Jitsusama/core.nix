@@ -49,6 +49,8 @@ mod dial_turn;
 pub use dial_turn::{DialTurn, DialTurnFor};
 mod draft;
 pub use draft::Draft;
+mod end;
+pub use end::{EndAsked, EndStartAsked};
 mod end_orphan;
 pub use end_orphan::EndOrphan;
 mod entries;
@@ -93,6 +95,8 @@ mod open;
 pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
 mod or_none;
 use or_none::{Keys, OrNone, once, text};
+mod orchestrates;
+pub use orchestrates::OrchestratesAsked;
 pub mod passed;
 mod ran;
 pub use ran::Ran;
@@ -115,8 +119,10 @@ mod secret;
 pub use secret::Secret;
 mod senseable;
 pub use senseable::Senseable;
+mod sense;
+pub use sense::{ReceptorFound, SenseAsked};
 mod sensed_within;
-pub use sensed_within::SensedWithin;
+pub use sensed_within::{SensedAsked, SensedWithin};
 pub mod sessions_on;
 pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod spawned;
@@ -341,34 +347,10 @@ pub enum Request {
     /// Put what the person says into a session's steer inbox, on the one
     /// machine running the session that goes by its address ([`Tell`]).
     Steer(Tell),
-    /// End the session held as `held` for good, on the machine holding
-    /// it: here, or through the link reaching that machine. The
-    /// person's own login ends one, and so does the session that runs
-    /// in it, on the machine where it runs, or the cell the asked
-    /// node's book names its starter. No other session ends one,
-    /// whatever it leads.
-    End {
-        /// Its held id, as `holds` lists it.
-        held: String,
-        /// What the ender may say of the tree it worked in: read, and
-        /// nothing is judged or kept by it.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        tree: Option<crate::hold::end::Tree>,
-    },
-    /// End the session held here as `held` for good, as the node of the
-    /// linked machine `from` asks for `cell`, whose start it is by that
-    /// node's book: only where this node's own book took it as relayed
-    /// from `from`, or as an arrival that left started by `cell`, heard
-    /// on `from`. Only this node's own process, or one judged the
-    /// person's, as a link's end is, asks it.
-    EndStart {
-        /// Its held id, as `holds` lists it.
-        held: String,
-        /// The machine whose node asks it.
-        from: String,
-        /// The cell whose start it is, as that node proved it asks.
-        cell: String,
-    },
+    /// A held session ended for good ([`EndAsked`]).
+    End(EndAsked),
+    /// A held session ended for its starter ([`EndStartAsked`]).
+    EndStart(EndStartAsked),
     /// An end asked for an ended starter's cell, refused ([`EndOrphan`]).
     EndOrphan(EndOrphan),
     /// The latest messages to the groups `groups` hears, oldest first.
@@ -499,19 +481,8 @@ pub enum Request {
     Secret(Secret),
     /// A signed build a machine is asked to take ([`TakeAsked`]).
     Take(TakeAsked),
-    /// Says that the session asking heads the orchestrating quest
-    /// `heads` and orchestrates `quests`, or with neither that it does
-    /// no more. No node keeps who orchestrates what: it is answered
-    /// [`Response::Orchestrated`] to whoever asks, changing nothing,
-    /// for a harness from before this that says it.
-    Orchestrates {
-        /// The orchestrating quest it has loaded.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        heads: Option<String>,
-        /// The quests it orchestrates.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        quests: Vec<String>,
-    },
+    /// What a session says it orchestrates ([`OrchestratesAsked`]).
+    Orchestrates(OrchestratesAsked),
     /// The sessions this node started lately, and whether agents may
     /// start more: stopping, resuming and listing are each taken only
     /// from the person's own login, since a list names their folders.
@@ -533,13 +504,7 @@ pub enum Request {
     /// or taking it out, as `act` asks: the node writes `agent-rooms` so,
     /// and names only a machine its own book holds as made for an agent,
     /// though placement trusts a line put by hand.
-    Rooms {
-        /// What to do.
-        act: AgentMachinesAct,
-        /// The machine named or taken out, which a list needs none of.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        machine: Option<String>,
-    },
+    Rooms(AgentMachines),
     /// As [`Self::Rooms`], by the word it is to have: answered in that
     /// word too ([`Response::AgentMachines`]).
     AgentMachines(AgentMachines),
@@ -617,28 +582,10 @@ pub enum Request {
         /// The session its program resumes, by id.
         session: String,
     },
-    /// What a receptor of `source` found its units hold now, a line a
-    /// unit as the source says one, taken only from the person's own
-    /// login and only of a unit some cell here senses. The node keeps
-    /// what each holds and tells the senses that take what moved.
-    Found {
-        /// The source, as a unit opens with it.
-        source: String,
-        /// What each unit holds, a line each.
-        #[serde(deserialize_with = "words::list")]
-        lines: Vec<serde_json::Value>,
-    },
-    /// What the cell at `cell` is told of what it senses: each of its
-    /// senses' records that moved after the count `after`. Answered
-    /// only to the session that is that cell, and to the person's own
-    /// login, which reads any cell's that senses here.
-    Sensed {
-        /// The cell's address.
-        cell: String,
-        /// The count the asker has read up to, or none for all.
-        #[serde(default)]
-        after: u64,
-    },
+    /// What a receptor found its units hold now ([`ReceptorFound`]).
+    Found(ReceptorFound),
+    /// What a cell is told of what it senses ([`SensedAsked`]).
+    Sensed(SensedAsked),
     /// What may be sensed on this machine by whoever asks
     /// ([`Senseable`]), answered [`Response::Senseable`].
     Senseable(Senseable),
@@ -672,16 +619,8 @@ pub enum Request {
     SensedWithin(SensedWithin),
     /// The whole state, then each change, for as long as the client stays.
     Watch(Watch),
-    /// What the node reads of itself, cells and machines, sensed by a
-    /// place that is no cell: how each unit beneath `senses` stands,
-    /// then a line as one moves, for as long as the place stays.
-    Sense {
-        /// Each sense, as a cell says one.
-        senses: Vec<String>,
-        /// The count the place has read up to, or none for all.
-        #[serde(default)]
-        after: u64,
-    },
+    /// What a place that is no cell senses of the node ([`SenseAsked`]).
+    Sense(SenseAsked),
 }
 
 #[cfg(test)]

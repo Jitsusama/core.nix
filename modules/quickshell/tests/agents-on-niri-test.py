@@ -8311,6 +8311,23 @@ def pointer_over_the_rows(shell: Shell) -> None:
     shell.as_account(f"{wlrctl} pointer move {across} {int(card['top'] + tall // FIRST_ROW)}")
 
 
+# dd on a row of For You that it ends nothing on says why in that row's own words, where it
+# said "nothing to end" on every one (O3RDTN's design, 2026-12-18): a menu holds entries and
+# is none, so its foot says what dd clears and how to step in.
+
+
+def test_dd_on_a_menu_of_for_you_says_what_it_clears(shell: Shell) -> None:
+    """Dd on Needs You's menu says dd clears an entry, not a menu, and that Return steps in."""
+    in_for_you(shell)
+    shell.down_to(NEEDS)
+    shell.normal()
+    shell.send_chars("dd")
+    shell.launcher_until(
+        lambda shown: shown["operated"].endswith("dd clears an entry, not a menu \u00b7 \u21b5 in")
+    )
+    shell.close_launcher()
+
+
 def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_pointer_rests(
     shell: Shell,
 ) -> None:

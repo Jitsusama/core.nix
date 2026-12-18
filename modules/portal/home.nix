@@ -40,8 +40,10 @@
 # account's packages (modules/mycelium's provesKeys, as the agents' daemon
 # is named for provesSurfaces). Only root writes that link, and the switch
 # that moves it moves the program at once. A home that no system holds has
-# no such link and names none, so its node takes that word from nobody;
-# and a Mac names none, since its node takes that word from no program.
+# no such link and names none, so its node takes that word from nobody.
+# A Mac names it as Linux does, since nix-darwin keeps the same link; a
+# node there that can't tell which program a process runs refuses the
+# word, whatever is named.
 {
   config,
   lib,
@@ -96,8 +98,8 @@ in
     }) key;
   }
   // lib.optionalAttrs says {
-    mycelium.provesKeys = lib.mkIf (
-      pkgs.stdenv.hostPlatform.isLinux && (osConfig.home-manager.useUserPackages or false)
-    ) (lib.mkDefault { program = link; });
+    mycelium.provesKeys = lib.mkIf (osConfig.home-manager.useUserPackages or false) (
+      lib.mkDefault { program = link; }
+    );
   };
 }

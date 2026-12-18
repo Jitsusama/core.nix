@@ -2092,8 +2092,10 @@ up, and no other bears it while the machine runs. Where a kernel
 tells neither, the process's number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed
-by no session, is answered there as the person is, as its `carry`
-is; and a listing that told nothing refuses the person's own login
+by no session, is told from the person's only by the job it runs
+in (The Socket), and is answered as the person is where the kernel
+tells no job of the node's own process, as its `carry` is; and a
+listing that told nothing refuses the person's own login
 too, as of a `carry`, the refusal saying so and that asking again
 mends it where the listing that failed is the one read for a
 session's claim. `sessions` names 1 to 64 of them, each once, as

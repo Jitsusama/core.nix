@@ -28,7 +28,8 @@ several at a time, and held back together once one of a hypha's own
 is refused, `tree-hand.ts` for the process each of them is packed
 by, so the carry's own thread starts none of their gits,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
-scratch folder stays,
+scratch folder stays, `leaving-here.ts` for a session's carry off
+this machine as what it leaves unsaid is read for it,
 `log-rolled.ts` for a session's log staged rolled, down to what the
 model still reads, with its whole log following as its parent, which
 its done file names (`sessionParent`: a file, its bytes and their

@@ -49,7 +49,11 @@ fn booked(held: &str, sprouted_from: Option<&str>) -> String {
 /// What skiff's node at `socket` answers an end of `held`.
 async fn ends(socket: &Path, held: &str) -> Reply {
     let held = held.to_owned();
-    ask(socket.to_owned(), Request::End { held, tree: None }).await
+    ask(
+        socket.to_owned(),
+        Request::End(crate::wire::EndAsked { held, tree: None }),
+    )
+    .await
 }
 
 #[tokio::test]

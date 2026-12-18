@@ -1,101 +1,141 @@
 /**
  * Sweeping node's compile cache in the runtime folder. node keeps an
- * entry for each module it compiles and never removes one, and every
- * install of the harness lies at a path of its own, so each adds a new
- * set: in pi's state the cache grew about 70 MB a day from 20 to 22
- * November, by its files' dates. The runtime folder is memory, so what
- * no process reads any more is removed: an entry neither written nor
- * read for a day, as its times say. One swept while still in use is
- * only compiled again. A host start sweeps at most once an hour, as a
- * stamp in the folder says, so a storm of child starts walks it once.
+ * entry for each module it compiles, in a folder for each of its
+ * versions, and never removes one. Every install of the harness lies
+ * at a path of its own, so each adds a set; and where a session's
+ * commands run with the cache's place in their environment, as on a
+ * machine that is itself the fence, every node a command runs adds an
+ * entry for each file of each tree it loads. The runtime folder is
+ * memory every session of the login shares, and full, nothing can
+ * write there: on 18 December 2026 one cloud machine's cache held
+ * 14.5 GB in 2,378,721 entries of one version, none of them four
+ * days unused and some nine hundred thousand read or written inside
+ * one, where a machine made that morning held 37 MB.
+ *
+ * The rule: an entry neither read nor written for a day goes, and
+ * while the entries hold more than an eighth of the file system the
+ * cache lies in, or more than 2 GiB, the least lately read or written
+ * go first until they hold no more, but never one read or written
+ * within the hour. A version's folder whose every entry went as
+ * unused goes with them, and so does one that stood empty and
+ * unchanged for a day. The day alone would have left that machine
+ * 9 GB. What goes is compiled again by the next node to load it, and
+ * a node whose version's folder went while it ran writes nothing and
+ * ends as it would have.
+ *
+ * A read moves an entry's time there at the first read after it was
+ * written and then once its time is a day old (a tmpfs mounted
+ * relatime), so an entry in steady use may go in the moment between
+ * its time turning a day old and its next read, and is compiled again.
+ *
+ * Only a plain file is taken, in the cache's folder or a version's:
+ * no link is followed or removed, no folder below a version's is
+ * entered, and a cache that is a link or another account's is left
+ * whole (files/least-used.ts). One pass runs on a machine at a time,
+ * an hour after the last began, and takes 500,000 entries or 4 GiB at
+ * the most: in memory a removal waits on no disk, and a pass an hour
+ * must outrun what that machine took in, some thirty-eight thousand
+ * entries an hour by its day's count. It runs in a process of its own that a session
+ * starts as a run of its ends (scripts/age-compiled-code.ts), on a
+ * machine with a pi host or without one, and never in a start's way:
+ * until 18 December only a host's start swept, on its own thread, so
+ * a machine where no host started was never swept.
  */
 
+import { statfsSync } from "node:fs";
 import {
-	lstatSync,
-	readdirSync,
-	rmSync,
-	statSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
+	ageLeastUsed,
+	type LeastUsedAged,
+	type LeastUsedRule,
+	leastUsedDue,
+} from "../files/least-used.ts";
+import type { PassBudget } from "../files/pass.ts";
+
+const GIB = 1024 ** 3;
 
 /** How long an entry may lie unread and unwritten before it is swept. */
 export const IDLE_COMPILED_MS = 24 * 60 * 60 * 1000;
 
-/** How long after one sweep a host start leaves the folder alone. */
+/** How long after one pass began the next is due. */
 export const SWEEP_EVERY_MS = 60 * 60 * 1000;
 
-/** The file whose time says when the folder was last swept. */
-const STAMP = ".swept";
+/** The most the entries may hold, however large the memory they lie in. */
+export const RUNTIME_CODE_MOST_BYTES = 2 * GIB;
 
-/** What a sweep did: whether it walked the folder, and what it removed. */
-export interface Swept {
-	readonly walked: boolean;
-	readonly removed: number;
+/** The share of the file system it lies in that the cache may hold: one in so many. */
+const RUNTIME_CODE_SHARE = 8;
+
+/** How lately an entry was read or written for no pass to take it. */
+const USED_LATELY_MS = 60 * 60 * 1000;
+
+/** The most one pass takes: small entries reach the count first. */
+export const SWEEP_MOST: PassBudget = { entries: 500_000, bytes: 4 * GIB };
+
+/**
+ * The most the cache may hold in a file system of `size` bytes: an
+ * eighth of it, and never more than {@link RUNTIME_CODE_MOST_BYTES}.
+ */
+export function runtimeCodeMost(size: number): number {
+	return Math.min(RUNTIME_CODE_MOST_BYTES, size / RUNTIME_CODE_SHARE);
+}
+
+/** The bytes the file system `folder` lies in can hold, where it says. */
+function sizeOfSystem(folder: string): number {
+	try {
+		const { blocks, bsize } = statfsSync(folder);
+		return blocks * bsize;
+	} catch {
+		// Gone or unreadable: the fixed bound alone holds.
+		return Number.POSITIVE_INFINITY;
+	}
+}
+
+/** When a pass runs and what it takes; the defaults are the product's. */
+export interface RuntimeSweep {
+	readonly now?: number;
+	/** The most the entries may hold. */
+	readonly mostBytes?: number;
+	/** The most one pass takes before it stops. */
+	readonly most?: PassBudget;
+}
+
+/** The rule a pass over the cache at `folder` goes by. */
+function ruleOf(folder: string, how: RuntimeSweep): LeastUsedRule {
+	return {
+		idleMs: IDLE_COMPILED_MS,
+		mostBytes: how.mostBytes ?? runtimeCodeMost(sizeOfSystem(folder)),
+		usedLatelyMs: USED_LATELY_MS,
+		everyMs: SWEEP_EVERY_MS,
+		most: how.most ?? SWEEP_MOST,
+		// Whatever plain file lies there: node's entries, what it left
+		// half-written, and the stamp an earlier harness swept by.
+		named: () => true,
+		within: true,
+	};
 }
 
 /**
- * Remove the entries under `folder` neither read nor written within
- * `idleMs` of `now`, unless it was swept within `everyMs`. Links are
- * removed by their own times and never followed. Never throws: an
- * entry that can't be read or removed is left for the next sweep.
+ * Whether a pass over the cache at `folder` is due at `now`: a folder
+ * of this account's stands there, and no pass began within the hour.
  */
-export function sweepIdleCompiled(
+export function runtimeCompiledDue(
 	folder: string,
-	now: number = Date.now(),
-	idleMs: number = IDLE_COMPILED_MS,
-	everyMs: number = SWEEP_EVERY_MS,
-): Swept {
-	const stamp = join(folder, STAMP);
-	if (sweptWithin(stamp, now, everyMs)) return { walked: false, removed: 0 };
-	try {
-		writeFileSync(stamp, "");
-		const at = new Date(now);
-		utimesSync(stamp, at, at);
-	} catch {
-		// No folder to sweep, or none to stamp: nothing is lost but a walk
-		// the next start makes again.
-		return { walked: false, removed: 0 };
-	}
-	return { walked: true, removed: sweepUnder(folder, now - idleMs, stamp) };
+	now: number,
+): Promise<boolean> {
+	return leastUsedDue(folder, now, SWEEP_EVERY_MS);
 }
 
-/** Whether `stamp` says a sweep ran within `everyMs` of `now`. */
-function sweptWithin(stamp: string, now: number, everyMs: number): boolean {
-	try {
-		const at = statSync(stamp).mtimeMs;
-		return at <= now && now - at < everyMs;
-	} catch {
-		// No stamp yet: never swept.
-		return false;
-	}
-}
-
-/** Remove what under `folder` was last used before `before`, but `stamp`. */
-function sweepUnder(folder: string, before: number, stamp: string): number {
-	let removed = 0;
-	let entries: string[];
-	try {
-		entries = readdirSync(folder);
-	} catch {
-		// Gone or unreadable: nothing here to sweep.
-		return 0;
-	}
-	for (const entry of entries) {
-		const path = join(folder, entry);
-		if (path === stamp) continue;
-		try {
-			const stat = lstatSync(path);
-			if (stat.isDirectory()) removed += sweepUnder(path, before, stamp);
-			else if (Math.max(stat.mtimeMs, stat.atimeMs) < before) {
-				rmSync(path, { force: true });
-				removed += 1;
-			}
-		} catch {
-			// Removed by another start meanwhile, or unreadable: left for the
-			// next sweep.
-		}
-	}
-	return removed;
+/**
+ * Remove from `folder`, node's compile cache in the runtime folder,
+ * each entry neither read nor written for a day, each version's folder
+ * left with nothing, and then the least lately used past what the
+ * cache may hold, unless a pass began within the hour or another
+ * holds the folder. Never rejects. The walk holds the thread it runs
+ * on.
+ */
+export function sweepRuntimeCompiled(
+	folder: string,
+	how: RuntimeSweep = {},
+): Promise<LeastUsedAged> {
+	return ageLeastUsed(folder, ruleOf(folder, how), how.now);
 }
