@@ -57,6 +57,7 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use super::started::{ANSWERED_WITHIN, Unasked};
+use super::{End, Housed};
 use crate::store::{self, Store};
 use crate::wire::{self, Fare, Reply, Request, Response};
 
@@ -133,6 +134,24 @@ pub(super) struct Fared {
     marked: Option<(i64, Option<i64>)>,
     /// Where each word's answer goes, for the link's loop.
     answers: mpsc::UnboundedSender<Answer>,
+}
+
+impl<S: Store> End<S> {
+    /// Has this end say to its node how its lines fare, where it runs
+    /// apart from it, and gives where the node's answers come out.
+    /// No line leaves over a link with the machine that keeps copies
+    /// ([`Self::lines_that_cross`]), so its end says nothing of how
+    /// lines fare and marks nothing as standing apart: a node reads
+    /// an end apart that says nothing of a line as a link the line
+    /// may have left over, and would tell no sender that a line
+    /// reached nobody for as long as that link stood.
+    pub(super) fn fares(&mut self) -> Option<mpsc::UnboundedReceiver<Answer>> {
+        let apart = self.housed == Housed::ApartFromItsNode && self.copies().is_none();
+        let node = self.node.clone().filter(|_| apart)?;
+        let (fared, heard) = Fared::new(node, self.other.clone());
+        self.fared = Some(fared);
+        Some(heard)
+    }
 }
 
 /// Which of two words of one line says more: one sent is never

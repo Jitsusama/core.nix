@@ -6973,22 +6973,6 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Has this end say to its node how its lines fare, where it runs
-    /// apart from it, and gives where the node's answers come out.
-    /// No line leaves over a link with the machine that keeps copies
-    /// ([`Self::lines_that_cross`]), so its end says nothing of how
-    /// lines fare and marks nothing as standing apart: a node reads
-    /// an end apart that says nothing of a line as a link the line
-    /// may have left over, and would tell no sender that a line
-    /// reached nobody for as long as that link stood.
-    fn fares(&mut self) -> Option<mpsc::UnboundedReceiver<fared::Answer>> {
-        let apart = self.housed == Housed::ApartFromItsNode && self.copies().is_none();
-        let node = self.node.clone().filter(|_| apart)?;
-        let (fared, heard) = fared::Fared::new(node, self.other.clone());
-        self.fared = Some(fared);
-        Some(heard)
-    }
-
     /// Notes how the line `id` fared with the other end, for an end
     /// apart from its node to say to it, marking at once that it
     /// stands apart where its node may count an earlier word of the
