@@ -1155,6 +1155,7 @@
     {
       "id": "verb:on:waiting:back",
       "command": "snooze",
+      "bang": true,
       "in": "on",
       "name": "Bring It Back",
       "verb": "back",
