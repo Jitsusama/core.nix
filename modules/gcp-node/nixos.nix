@@ -182,7 +182,10 @@ in
         What the machine declares to its realm, as mycelium reads a
         declaration: its agents and its fences. It's written to
         /etc/mycelium/declared.json, and the node is started with it
-        and the end root kept beside it.
+        and the end root kept beside it. A machine whose parked
+        sessions are to be frozen where they stand, rather than quit,
+        says `freezes = true` here: its node has a holder freeze a
+        program only where the declaration says so.
       '';
     };
     mycelium = lib.mkOption {

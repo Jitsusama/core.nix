@@ -331,6 +331,7 @@ impl Holdings {
         self.tell_unstarted(shared);
         self.regrows_still(shared);
         super::own::first::looked(shared);
+        super::own::frozen::looked(shared);
         self.settle(shared);
         self.weighs_parked_again(shared);
     }

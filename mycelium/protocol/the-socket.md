@@ -4094,6 +4094,15 @@ is packed in parts for it; a machine that doesn't say so, and one
 nothing is known of, takes none. Said in any shape but `true`, it is
 read as not said, with all else the machine declares; a node from
 before this reads none and says none.
+Where true, `freezes` says the machine's holders freeze a parked
+program where it stands (A Held Session), which keeps the program's
+memory while it rests: whoever sets what the machine declares says it
+only of a machine made for agents, never of one a person works at.
+Its own node reads it before it has a holder freeze a program (The
+Worker Socket's `FreezeOwn`), and a machine that doesn't say so
+freezes none. Said in any shape but `true`, it is read as not said,
+with all else the machine declares; a node from before this reads
+none and says none.
 Where given, `proves_surfaces` says what this machine's node proves
 a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":

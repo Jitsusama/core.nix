@@ -852,6 +852,48 @@ away is said in the node's log and refuses nothing. A node from
 before this word writes none: a steer a link
 carries to a session parked on its machine wakes nothing and is
 read at the session's next start.
+`{"FreezeOwn": {}}` asks that the program of the hold its asker runs
+in, found as `EndOwn` finds it and naming none, be frozen where it
+stands in place of quitting to park (see A Held Session), so its wake
+starts no program. A session asks it once it has said its park, asked
+`ParkOwn` and closed every other connection it held here, the one
+that holds its presence among them, so that presence stands as while
+a hold starts its program again. It is a connection's first and only
+ask, refused after a presence. The node has the hold's holder freeze
+the program and answers `{"Ok": "Frozen"}` only once it is frozen:
+the asker is stopped with the rest of its hold, so it reads the
+answer as it runs again, and any end of that read but a refusal says
+it was frozen and has thawed. The node keeps the presence that stood
+for the hold as it does after any park, by a look made before it
+answers, and holds nothing of the connection after. The hold is
+parked, to every ask and every count, and is woken as any parked hold
+is; the program that presents next in it is the same process.
+It is refused, `{"Err": "why"}`, each why naming the machine first
+and ending on what its asker does, `park instead`, or `park first`
+where the hold isn't marked parked: where the machine doesn't declare
+`freezes` (What a Machine Declares), where the hold's record says no
+`"freeze"` among its `honours`, where the machine is short of memory,
+and where its holder froze nothing, in the holder's words. A session
+so refused quits to park as before the ask, as does one answered
+`{"Err": "not an ask of the worker socket: ..."}` by a node from
+before this.
+A frozen program spends only memory nothing else wants. The machine
+is short of it where more than three fifths of its memory is in use
+(`MemTotal` less `MemAvailable`), or where its kernel says tasks
+stall on memory: every task at once for any part of the last minute,
+or some task for more than a hundredth of the last ten seconds
+(`pressure/memory`). The node judges that as a freeze is asked and at
+each look it makes of its holds, which it makes as one changes, as a
+start or an arrival changes one, and each minute, by no clock of its
+own. Short of memory it freezes none and ends frozen programs, the
+one frozen longest first: as many as give back what is in use past
+three fifths, counted by the memory no file backs in each one's scope,
+and one a look while tasks stall. A harness laid for the machine's
+sessions since a program froze ends it too, with every other frozen
+there, as the node next reads which is laid. An ended program leaves
+its hold parked, with nothing lost, since a park's writing came first,
+and its next wake starts it as from any park. The node's log says
+each freeze and each end with the bytes the program kept.
 `{"StoodOwn": {}}` marks the hold its asker runs in as one whose run
 began with no tree, found as `EndOwn` finds it and naming none: the
 node writes `<id>.stood` (see A Held Session), empty, over nothing,

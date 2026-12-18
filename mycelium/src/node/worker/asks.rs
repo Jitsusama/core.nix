@@ -84,6 +84,11 @@ pub(super) enum Asked {
         #[serde(default, deserialize_with = "crate::heard::word")]
         wakes_at: Value,
     },
+    /// The asker's own hold, marked parked, kept with its program
+    /// frozen where it stands in place of quitting
+    /// ([`own::frozen::tell`]): a connection's first and only ask,
+    /// answered once it is frozen, so read as it thaws.
+    FreezeOwn {},
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
     /// Who its book says started the asker's hold ([`own::started`]),
@@ -310,6 +315,9 @@ pub(super) enum Said {
     Unnamed { held: String },
     /// The hold it runs in is marked parked, as its program would.
     Parked,
+    /// The hold it runs in was parked with its program frozen where
+    /// it stood, and has been woken since: it reads this thawed.
+    Frozen,
     /// The hold it runs in is marked as begun with no tree.
     Stood,
     /// Who started the hold it runs in, as this node's book says.

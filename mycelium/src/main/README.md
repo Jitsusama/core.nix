@@ -172,6 +172,8 @@ than fewer, longer ones.
   what it has on each machine it links, or why none of it can be
   told whole, and the hyphae it took up from the workers that began
   them, the answer's own object.
+- `parking.rs`: what `mycelium holds self park` and `mycelium holds
+  self freeze` ask of the hold they run in as its program parks.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.

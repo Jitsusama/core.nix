@@ -27,6 +27,7 @@ use crate::placement::Need;
 mod basin;
 mod escapes;
 pub mod for_a_person;
+mod freezes;
 mod keeper;
 mod kept_sealed;
 mod kind;
@@ -45,6 +46,7 @@ use basin::basin_or_none;
 pub use escapes::controls_escaped;
 pub(crate) use escapes::escaped;
 use for_a_person::{called_or_none, costs_or_none};
+pub use freezes::{Freezes, freezes};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
@@ -335,6 +337,12 @@ pub struct Declared {
     /// any other shape takes none ([`takes_bulk()`]).
     #[serde(default, skip_serializing_if = "TakesBulk::is_unsaid")]
     pub takes_bulk: TakesBulk,
+    /// Whether its holders freeze a parked program where it stands, to
+    /// thaw at its wake (`crate::hold::holder::frozen`). Said as `true`,
+    /// by its built configuration alone, as no machine a person works
+    /// at says; any other shape freezes none ([`freezes()`]).
+    #[serde(default, skip_serializing_if = "Freezes::is_unsaid")]
+    pub freezes: Freezes,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
@@ -1549,8 +1557,10 @@ mod standing;
 #[cfg(test)]
 mod tests {
     mod basin;
+    mod escaped;
     mod fells;
     mod for_a_person;
+    mod freezes;
     mod leaves_by;
     mod lends;
     mod on_no_pipe;
@@ -1560,30 +1570,6 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
-
-    #[test]
-    fn a_format_character_is_escaped_and_any_other_kept_as_is() {
-        assert_eq!(
-            controls_escaped("a\u{ad}b\u{feff}c\u{e0041}"),
-            "a\\u{ad}b\\u{feff}c\\u{e0041}",
-            "a soft hyphen, a byte-order mark and a tag, from the table's ends"
-        );
-        assert_eq!(
-            controls_escaped("cafe\u{301}\u{a0}l'\u{e9}t\u{e9}"),
-            "cafe\u{301}\u{a0}l'\u{e9}t\u{e9}",
-            "while an accent, a no-break space and an apostrophe show as they are"
-        );
-    }
-
-    // Our Mac round on #600 (F46): a log reader may break a line at a line
-    // or paragraph separator, so a name holding one could start a line.
-    #[test]
-    fn a_line_or_paragraph_separator_is_escaped() {
-        assert_eq!(
-            controls_escaped("a\u{2028}b\u{2029}c"),
-            "a\\u{2028}b\\u{2029}c"
-        );
-    }
 
     /// The accounts a test trusts to declare: root, its own, and the one a
     /// build's sandbox shows root as.

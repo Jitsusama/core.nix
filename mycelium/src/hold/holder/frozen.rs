@@ -34,7 +34,7 @@ use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -470,7 +470,44 @@ pub(super) fn answer(said: &str) -> Vec<u8> {
 /// Nothing is ended but what stands stopped below that hold's own
 /// scope, as the kernel says of the process the record names.
 pub fn end(dir: &Path, id: &str) -> bool {
-    frozen_pid(dir, id).is_some_and(|pid| scope::end(pid, id))
+    let Some(pid) = frozen_pid(dir, id) else {
+        return false;
+    };
+    #[cfg(test)]
+    if let Some(ended) = stand_in::ended(&dir.join(format!("{id}.json")), pid) {
+        return ended;
+    }
+    scope::end(pid, id)
+}
+
+/// A hold that stands parked with its program frozen, as whoever
+/// would end it for its memory reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    /// The hold.
+    pub id: String,
+    /// When its program was frozen, as the kernel dates the group it
+    /// stands stopped in; none where the kernel doesn't say.
+    pub since: Option<SystemTime>,
+    /// The bytes its end would give back ([`keeps`]).
+    pub keeps: Option<u64>,
+}
+
+/// Each hold kept in `dir` that stands parked with its program
+/// frozen, the one frozen longest first, and before it any whose
+/// time the kernel doesn't say.
+#[must_use]
+pub fn standing(dir: &Path) -> Vec<Standing> {
+    let parked = super::super::held(dir).into_iter().filter(|one| one.parked);
+    let mut frozen: Vec<Standing> = parked
+        .filter_map(|one| {
+            let pid = frozen_pid(dir, &one.id)?;
+            let (since, keeps) = (scope::since(pid, &one.id), scope::keeps(pid, &one.id));
+            Some(Standing { id: one.id, since, keeps })
+        })
+        .collect();
+    frozen.sort_by(|one, other| (one.since, &one.id).cmp(&(other.since, &other.id)));
+    frozen
 }
 
 /// The bytes of memory the frozen program of the hold `id` in `dir`
@@ -487,7 +524,9 @@ mod scope {
     //! A hold's scope as the kernel shows it: the control group its
     //! holder runs in, and the one below it that holds what is frozen.
 
-    use super::{Arc, CHILD, Duration, Freezer, Instant, Path, PathBuf, WITHIN, fs, io};
+    use super::{
+        Arc, CHILD, Duration, Freezer, Instant, Path, PathBuf, SystemTime, WITHIN, fs, io,
+    };
 
     /// Where control groups are mounted.
     const MOUNTED: &str = "/sys/fs/cgroup";
@@ -550,6 +589,12 @@ mod scope {
         let said = fs::read_to_string(scope.join("memory.stat")).ok()?;
         let anon = said.lines().find_map(|line| line.strip_prefix("anon "))?;
         anon.trim().parse().ok()
+    }
+
+    /// When the group the process `pid` stands stopped in, below the
+    /// scope of the hold `id`, was made.
+    pub(super) fn since(pid: u32, id: &str) -> Option<SystemTime> {
+        fs::metadata(frozen_in(pid, id)?).ok()?.modified().ok()
     }
 
     /// The processes the group at `dir` holds.
@@ -651,9 +696,13 @@ mod scope {
 mod scope {
     //! No scope is frozen where the kernel has no such control groups.
 
-    use super::{Arc, Freezer};
+    use super::{Arc, Freezer, SystemTime};
 
     pub(super) fn own(_id: &str) -> Option<Arc<dyn Freezer>> {
+        None
+    }
+
+    pub(super) fn since(_pid: u32, _id: &str) -> Option<SystemTime> {
         None
     }
 
@@ -667,9 +716,10 @@ mod scope {
 }
 
 #[cfg(test)]
-pub(super) mod stand_in {
+pub(crate) mod stand_in {
     //! The freezer a test gives the holder of one record, in place of
-    //! a scope no test runs in.
+    //! a scope no test runs in, and what it has end a frozen program
+    //! out of its holder.
 
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
@@ -687,6 +737,26 @@ pub(super) mod stand_in {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .insert(record.to_owned(), stood);
+    }
+
+    /// What ends the frozen program of a record, out of its holder.
+    type Ends = Arc<dyn Fn(u32) -> bool + Send + Sync>;
+
+    static ENDED: LazyLock<Mutex<HashMap<PathBuf, Ends>>> = LazyLock::new(Mutex::default);
+
+    /// Has `ends` asked in place of the kernel wherever the frozen
+    /// program of the record at `record` is ended out of its holder.
+    pub(crate) fn ends_by(record: &Path, ends: Ends) {
+        ENDED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(record.to_owned(), ends);
+    }
+
+    /// What [`ends_by`] gave for `record` says of ending `pid`.
+    pub(super) fn ended(record: &Path, pid: u32) -> Option<bool> {
+        let ended = ENDED.lock().unwrap_or_else(PoisonError::into_inner);
+        ended.get(record).map(|ends| ends(pid))
     }
 
     /// The freezer given for the record at `record`, taken.

@@ -205,6 +205,7 @@ fn of_holds(holds: &Holds) -> Taken {
             | Tree::EndOwn
             | Tree::AgainOwn { .. }
             | Tree::ParkOwn
+            | Tree::FreezeOwn
             | Tree::StoodOwn => Taken::Held,
             // A hold is added, joined and named its next start in
             // the account's own folder, with no node asked.

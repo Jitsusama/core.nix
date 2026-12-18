@@ -118,7 +118,8 @@ fn named<S>(shared: &Shared<S>) -> Option<PathBuf> {
 /// What `shared`'s node keeps of the lay, as its link stands now: a
 /// harness it hasn't kept as laid is one laid anew, kept from here
 /// with the one before it, which nix is asked to hold, and with no
-/// hold gone first.
+/// hold gone first. Each program frozen under the one before is
+/// ended, its hold left parked ([`super::frozen::laid_anew`]).
 pub(super) fn read<S: Store>(shared: &Shared<S>) -> Lay {
     let was = kept_says(&shared.held);
     let laid = named(shared);
@@ -131,6 +132,7 @@ pub(super) fn read<S: Store>(shared: &Shared<S>) -> Lay {
         first: None,
     };
     keep(&shared.held, &lay);
+    super::frozen::laid_anew(shared);
     if let Some(before) = &lay.before {
         holds(shared, before);
     }

@@ -92,6 +92,8 @@ mod starting;
 use starting::{Starting, start};
 #[path = "main/of_started.rs"]
 mod of_started;
+#[path = "main/parking.rs"]
+mod parking;
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
@@ -2495,7 +2497,8 @@ struct Holds {
     /// marks it parked just before its program quits to park, each by
     /// its node at that worker socket or in the file its holder named.
     /// `self stood` marks it as begun with no tree, as the words that
-    /// cut a start's tree ask where a cut failed.
+    /// cut a start's tree ask where a cut failed. `self freeze` has
+    /// its node keep it parked with its program frozen where it stands.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     #[command(flatten)]
@@ -2539,6 +2542,10 @@ enum HoldAct {
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
     Park,
+    /// Stops the program of the hold this command runs in where it
+    /// stands, once marked parked, to run again at its wake in place
+    /// of a start: `self freeze` alone, answered as it runs again.
+    Freeze,
     /// Marks the hold this command runs in as begun with no tree, so
     /// its holder tells each later start of it to cut none and run
     /// where it stands: `self stood` alone.
@@ -2613,6 +2620,9 @@ enum Tree {
     /// The hold this command runs in, marked parked through that
     /// worker socket by the node, which alone may write there.
     ParkOwn,
+    /// The hold this command runs in, kept parked with its program
+    /// frozen where it stands, by the node at that worker socket.
+    FreezeOwn,
     /// The hold this command runs in, marked as begun with no tree
     /// through that worker socket, or beside its parked mark.
     StoodOwn,
@@ -2719,6 +2729,11 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Park)) => Err(format!(
             "a hold is marked parked from within it, by holds self park: {id}'s program \
              says it itself, in the file MYCELIUM_PARKED names"
+        )),
+        (Some(_), Some(HoldAct::Freeze)) if own => Ok(Tree::FreezeOwn),
+        (Some(id), Some(HoldAct::Freeze)) => Err(format!(
+            "a hold's program is frozen from within it, by holds self freeze, and {id} \
+             isn't the hold this runs in"
         )),
         (Some(_), Some(HoldAct::Stood)) if own => Ok(Tree::StoodOwn),
         (Some(id), Some(HoldAct::Stood)) => Err(format!(
@@ -4234,7 +4249,8 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         Tree::End(id, tree) => print_reply(socket, &Request::End(EndAsked { held: id, tree })),
         Tree::Carry(_) => Err(of_started::no_worker()),
         Tree::EndOwn => end_own(socket),
-        Tree::ParkOwn => park_own(),
+        Tree::ParkOwn => parking::park_own(),
+        Tree::FreezeOwn => parking::freeze_own(),
         Tree::StoodOwn => stood_own(),
         Tree::AgainOwn { command, at_once } => again_own(&command, at_once),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
@@ -10382,28 +10398,6 @@ fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
     Err(io::Error::other(
         "this terminal runs in no hold, so none names its next program here: holds ID \
          again names one for a hold from outside it",
-    ))
-}
-
-/// Has the node mark the hold this command runs in as parked, by
-/// asking the worker socket it named: a program writes that mark just
-/// before it quits to park, in a folder that on a worker machine is the node's
-/// alone, so a session there can't. Where none is named, the mark is
-/// written in the file its holder named it ([`hold::say_parked`]).
-fn park_own() -> io::Result<()> {
-    if let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID) {
-        let ask = serde_json::json!({"ParkOwn": {}});
-        return asked_of_worker(Path::new(&worker), &ask);
-    }
-    // Where no worker socket is named, the folder of holds is this
-    // account's own, and the holder named the mark's file to what it
-    // holds: the command writes it as the program would.
-    if hold::say_parked()? {
-        return print_line(&serde_json::json!({"Ok": "Parked"}));
-    }
-    Err(io::Error::other(
-        "this terminal runs in no hold, so there is none to mark parked: holds self park \
-         is asked from within the hold it marks",
     ))
 }
 

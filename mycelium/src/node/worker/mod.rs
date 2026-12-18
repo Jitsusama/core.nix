@@ -300,6 +300,7 @@ async fn serve_session<S: Store>(
             open_watch(&shared, &holdings, client, asked, (lines, writing)).await;
         }
         Ok(Asked::EndOwn {}) => own::tell_ending(&shared, client, writing).await,
+        Ok(Asked::FreezeOwn {}) => own::frozen::tell(&shared, &holdings, client, writing).await,
         Ok(
             asked @ (Asked::AgainOwn(_)
             | Asked::UnnameOwn {}
@@ -488,6 +489,7 @@ impl<S: Store> Present<'_, S> {
                         | Asked::AgainOwn(_)
                         | Asked::UnnameOwn {},
                     ) => Err(OWN_OPENS.to_owned()),
+                    Ok(Asked::FreezeOwn {}) => Err(own::frozen::OPENS.to_owned()),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
                     }

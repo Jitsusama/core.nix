@@ -945,11 +945,15 @@ it now said its viewer draws, in the order the one joined longest said
 them, and `[]` where one of them said none or none is joined. A holder
 that reads such names writes the key from its start, `[]` included, and
 one from before writes none, which is how one joining tells the two
-apart. It says `honours` beside them, the marks its holder goes by,
-which is `["claimed"]` from its start, and `claimed`, the name of a
-run, only while its holder answers that run's claim on the hold (a
-claim is said below, after `<id>.stood`); a holder that goes by no
-mark writes neither key. A
+apart. It says `honours` beside them, the marks and asks its holder
+goes by, which is `["claimed"]` from its start, and `["claimed",
+"freeze"]` where its holder can freeze its program, and `claimed`,
+the name of a run, only while its holder answers that run's claim on
+the hold (a claim is said below, after `<id>.stood`); a holder that
+goes by no mark writes neither key. It says `frozen_pid`, the process
+its holder started its program as, only while that program stands
+frozen in a parked hold (a freeze is said below, before `<id>.stood`).
+A
 terminal is counted once it says its size, the first thing each one
 joining says but for what its viewer draws, so what only asks whether
 the holder answers is never
@@ -1535,6 +1539,62 @@ no worker socket it writes the file its holder named it, as the
 program would, over nothing, and prints `{"Ok": "Parked"}`; in no
 hold at all it marks nothing and says so.
 
+A program that has said it parks may be frozen where it stands in
+place of quitting, so its wake starts nothing. Its node asks its
+holder, by a frame on the holder's socket (tag 4, below), and only a
+holder whose record says `"freeze"` among its `honours`: one that
+runs in a scope of the hold's own, `mycelium-pi-<id>.scope`, which
+its service manager delegated to it, as the manager marks on the
+scope's control group (`user.delegate`). A holder anywhere else
+writes no such word and is never asked. The holder freezes only
+while its program runs and `<id>.parked` stands: it makes a control
+group named `frozen` below the scope, freezes that group while it is
+empty, moves every process of the scope but itself into it, and
+waits, two seconds at most, until the kernel says all of them are
+stopped (`frozen 1`). No process ever runs in that group. It then
+answers `Frozen` as the last line on the node's connection and closes
+it; where it froze nothing it leaves nothing stopped and answers why
+in a line that ends `park instead`, or `park first` where the mark
+didn't stand, and the program quits to park as it would have.
+
+A frozen hold is a parked hold, to every reader. Its record says
+`parked` and no `pid`, its journal is told nothing, since no run has
+ended, the mark is taken away as after any run, and everything that
+wakes a parked program wakes it. What differs is one key of the
+record, `frozen_pid`, and the holder's log, which says
+`hold <id> is parked with its program frozen where it stands`. At a
+wake the holder takes its turn as for any start, and then, in place
+of starting the command, moves the processes back into the scope,
+where they run again, removes the `frozen` group, tells the program
+its size anew and says `hold <id>'s frozen program is thawed`. It
+thaws only where what the wake would start is what a wake would have
+started as the program froze: the command named for the next start,
+else the hold's own. Where a wake names another, or the thaw fails,
+the holder ends the frozen program and starts the wake's command as
+from any park.
+
+All a park keeps is written before the program asks to be frozen,
+so a frozen program holds nothing that isn't kept and may be ended at
+any instant, which leaves the hold plain parked. Its holder ends it,
+by the group's `cgroup.kill`, before it answers a claim, so a hold a
+node packs holds no program, and as the hold ends, however it ends.
+Anything that may write in the group ends it the same way, as its
+node does for the memory it keeps (The Worker Socket): the holder
+reads the program's end, tells the journal as of any run's end, says
+`hold <id>'s frozen program ended while frozen, so it is parked with
+none`, and the hold stays parked. A hold ended by its id whose holder
+was killed has the program its record names as frozen ended first, by
+that group and only where the kernel says the process stands in it,
+so none outlives its hold stopped. A service manager that reloads
+leaves a delegated scope's groups as they are.
+
+`mycelium holds self freeze` asks the node for it,
+`{"FreezeOwn": {}}` of the worker socket, and is stopped with the
+rest of its hold, so it prints the answer, `{"Ok": "Frozen"}`, once
+the hold has been woken; refused, it fails at once with the node's
+why. Told no worker socket it asks nothing and says to park instead:
+only a machine's node has a program frozen.
+
 A hold whose run began with no tree, the cut of its start's tree
 having failed (see `trees`), is marked `<id>.stood`, empty, by its
 node or by `mycelium holds self stood`. The holder reads only that
@@ -1665,6 +1725,13 @@ record says `viewers_say`: `attach <id>` reads the record beside the
 socket before it joins, as a listing of what is held reads one, and
 where it has no such key, or can't be read, says its size first and
 no names. A terminal whose viewer names nothing sends no such frame.
+Tag 4, which carries nothing, asks the holder to freeze its program
+(above). It is the first and only frame on a connection of its own,
+which the hold's node alone opens, since the socket is in its folder:
+the holder counts no terminal for it, and answers in a line of its
+own, the last it writes there, `Frozen` or why not. A holder from
+before stops reading at the tag and answers nothing, which its node
+reads as a no; its record says no `"freeze"`, so it is never sent one.
 The holder sends back the program's output as it comes. Any number may
 join at once; the program takes the latest size it was told. One joining
 at the size the program already has makes it one column narrower first,

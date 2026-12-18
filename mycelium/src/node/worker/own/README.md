@@ -13,6 +13,16 @@ What `../own.rs` keeps apart from itself:
   begun since, and as stopped where it didn't come back. A first
   that didn't come back is begun again on the harness laid before,
   and no session names a harness in the node's store for itself.
+- `frozen.rs`: a parked hold's program frozen where it stands for
+  the session in it, in place of quitting: asked first and alone on
+  a connection, answered once its holder froze it, and refused,
+  each refusal ending on the park to make in its place, where the
+  machine doesn't declare that its holders freeze, the hold isn't
+  marked parked, its holder doesn't say it freezes, or the machine
+  is short of memory. And the frozen its node ends again, each left
+  plain parked: the longest frozen first where the machine is short
+  of memory, at the looks it makes of its holds, and every one where
+  a harness was laid since.
 - `launched.rs`: what bounds a command a session names for its
   own hold: the fence its node said of the hold, and its holder's
   own words, read where the kernel shows them, which must tell it
