@@ -22,7 +22,10 @@
 //!
 //! The word that a session is a rehearsal goes each of these roads
 //! beside it, said of the same holds and off the same lines
-//! ([`rehearsal`]), and neither word stands for the other.
+//! ([`rehearsal`]), and neither word stands for the other. That
+//! word hides what its session asks, so it is kept of fewer starts
+//! than this one, and a start that bears it and is none of them
+//! is refused.
 //!
 //! The node says nothing of a gate's start or a lend's
 //! ([`crate::gate::asked`]) that its asker left the word out of: one
@@ -152,7 +155,7 @@ impl<S: Store> Shared<S> {
     /// node kept of that carry, where it is the arrival of a carry
     /// this node kept, as a start's starter is read off one
     /// ([`Self::arrival_kept`]).
-    fn arrival_left(&self, by: By, asked: &Start) -> Option<(String, kept::Kept)> {
+    pub(super) fn arrival_left(&self, by: By, asked: &Start) -> Option<(String, kept::Kept)> {
         let arrives = crate::carry::arrives(&asked.command)?;
         let kept = self.arrival_kept(by, asked)?;
         Some((arrives.session.to_owned(), kept))
@@ -168,9 +171,12 @@ impl<S: Store> Shared<S> {
     /// Nothing where it is not kept so. A failed proof keeps no
     /// starter, which the log says, and by this it keeps each word
     /// all the same: a session can hold its own look, and one nobody
-    /// attends would leave as one somebody attends by doing so. Each
-    /// word only ever makes a start stricter, so reading it of what
-    /// the session says of itself hands nobody anything.
+    /// attends would leave as one somebody attends by doing so. The
+    /// first word only ever makes a start stricter, so reading it of
+    /// the hold a session names hands nobody anything. The second
+    /// hides what its session asks: a session whose presence names
+    /// a rehearsal's hold that is not its own leaves as a rehearsal
+    /// wherever no look proved its hold, which nothing here closes.
     fn words_left(
         &self,
         leaving: &Session,

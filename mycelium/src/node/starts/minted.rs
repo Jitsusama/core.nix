@@ -24,7 +24,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::{Kept, Starts};
-use crate::wire::Start;
+use crate::wire::{Maker, Start};
 
 /// The most holds whose words are held at once, the oldest let go
 /// first: a start that failed once its id was minted is never
@@ -77,22 +77,36 @@ impl Minted {
 }
 
 /// A start about to begin its hold: the words it says, to be held
-/// against the hold's id as that is minted.
+/// against the hold's id as that is minted, and who asked it, as
+/// the log says of a rehearsal.
 #[derive(Debug)]
 pub struct Minting {
     words: Words,
     minted: Arc<Minted>,
+    asker: Option<Maker>,
 }
 
 impl Minting {
     /// Holds this start's words against `id`, the id just minted
     /// for its hold, where it says either, and answers the id: the
     /// hold's program is begun only after, so no ask of that hold
-    /// comes before its words are held.
+    /// comes before its words are held. A hold begun as a rehearsal
+    /// is said in the log, in a line that opens as every such line
+    /// does, so what reads a machine's log counts them: with the
+    /// hold's id, which its session's row says beside its address,
+    /// and who asked the start.
     #[must_use]
     pub fn minted(&self, id: String) -> String {
         if self.words != Words::default() {
             self.minted.hold(&id, self.words);
+        }
+        if self.words.rehearsal {
+            let asker = match &self.asker {
+                Some(Maker::Cell(address)) => format!("the cell {address}"),
+                Some(Maker::Person) => "the person".to_owned(),
+                None => "nobody its start names".to_owned(),
+            };
+            said!("rehearsal starts: the hold {id} begins here as a rehearsal, asked by {asker}");
         }
         id
     }
@@ -110,6 +124,7 @@ impl Starts {
         Minting {
             words,
             minted: Arc::clone(&self.minted),
+            asker: start.asked.as_ref().map(|asked| asked.by.clone()),
         }
     }
 

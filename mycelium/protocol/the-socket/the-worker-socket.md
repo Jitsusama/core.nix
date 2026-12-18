@@ -2907,7 +2907,11 @@ only where its asker said it. It may say `"rehearsal": true`, that
 its lane is a rehearsal, on the same terms, and `mycelium sprout
 --rehearsal` says that key so; a lane sprouted below a hold whose
 start the book keeps as a rehearsal is one whether or not its
-sprout says so. It may say `"fence": "strict"`, that
+sprout says so. Such a lane makes its own hypha: one that names a
+`quest` or a `quest_as` is refused once its asker's hold is read
+and before anything is given or cut for it, in the words a start
+is refused in (a start's `rehearsal`, The Socket), and the log
+says the hold it was asked from. It may say `"fence": "strict"`, that
 its lane is declared strict whatever fence its asker's hold was
 started in: the word only tightens, so the lane begins where a
 strict hold's lane does or nowhere, and one that names a machine

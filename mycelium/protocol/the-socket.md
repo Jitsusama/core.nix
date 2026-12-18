@@ -7841,13 +7841,40 @@ left out wherever it is not true, and is true or false and nothing
 else: a start that says it in another shape is no start at all,
 refused as `a start's rehearsal is true or false and this one says
 a string: say true where its session is a rehearsal, or leave the
-word out`. It only ever makes a start stricter, so a node keeps it
-of any asker and of any relay, proved or not. A node says the word
-itself of each start it counts, relayed by no other node, whose
-asker runs in a hold its book keeps as a rehearsal's: a sprout at
-either socket, a fork of a session in such a hold, and a start such
-a session asks, but for a gate's or a lend's as above; its log says
-each start it so marked. As a node keeps a carry of a session it
+word out`. The word hides what its session asks, so a node keeps it
+only of a start that makes its own hypha: one whose command is a
+sprout's own (`"Sprout"`, below) and hands its session a seed that
+names no `quest`, no `quest_as` and no `link`, whichever asker or
+relay says it, proved or not. Two starts more are kept, each of a
+session the book keeps so: the arrival of a carry, where the line
+this node kept of that carry says the word or a relay a link's key
+proved passes it on, and the start by which a node itself brings a
+session back, after a boot or a carry that failed. Every other
+start that bears the word is refused and begins nothing, and none
+is begun without the word in its place: `a start is kept as a
+rehearsal only where it makes its own hypha, and this one <what it
+is>, so nothing was started: ...`, ending on what starts as one,
+where what it is reads `is no sprout's own command`, `names the
+hypha its session works`, `names an id for its hypha`, `is seeded
+with a link, which a hypha that stands may hold`, `hands its
+session no seed, so nothing says which hypha it makes`, `is the
+arrival of a carry whose line here says no such thing` or `is the
+arrival of a carry relayed by an end no key proved`; the book keeps
+the refusal as it keeps any. A node says the word itself of each
+start it counts, relayed by no other node, whose asker runs in a
+hold its book keeps as a rehearsal's: a sprout at either socket, a
+fork of a session in such a hold, and a start such a session asks,
+but for a gate's or a lend's as above; its log says each start it
+so marked. So what a rehearsal's hold asks is held to the same
+rule: a sprout that makes its own hypha begins as a rehearsal, and
+a fork, which joins its source's hypha, a sprout onto a hypha and
+any other start such a session asks are refused. A node says in
+its log each hold it begins as a rehearsal, one line a hold, as
+`rehearsal starts: the hold <id> begins here as a rehearsal, asked
+by the cell <address>`, or `by the person`, or `by nobody its start
+names`, so what reads a machine's log counts them; the id is the
+one the session's row says it is held by. As a node keeps a carry
+of a session it
 keeps the word on the carry's line as its book says it of the
 session's hold, never as a caller says it; the arrival that carry
 asks says it off that line, as does the start that brings the
@@ -7868,7 +7895,10 @@ from before the word reads a start said at its own socket without
 it and begins real work, so a command says the word by a sprout
 alone (`mycelium sprout --rehearsal`), which such a node refuses.
 A session a program hosts and one started by no node are never
-rehearsals.
+rehearsals. KNOWN: a node reads which hypha a session works only
+of its presence, once it runs, so a session started as a rehearsal
+that takes up a hypha that stands by its own tool is its harness's
+to refuse, and no node's.
 
 A node placing a start that says the word passes over each machine
 whose record doesn't say `keeps_unattended`, so the start goes to a
@@ -8681,8 +8711,13 @@ without it, and the command says the same of it. `rehearsal` is
 --rehearsal`) and is left out otherwise: the start the node makes
 of the sprout says the word (a start's `rehearsal`, above), and a
 sprout asked from a hold kept as a rehearsal's is kept so whatever
-it says. It is true or false and nothing else, refused in a start's
-words for it. A node from before `rehearsal` refuses a sprout that
+it says. A rehearsal makes its own hypha: a sprout that bears the
+word, by its own saying or by its asker's hold, and names a
+`quest`, with `give` or without, or a `quest_as`, or is seeded with
+a link, or whose seed is left out, is refused in that start's
+words and begins nothing. It is true or false and nothing else,
+refused in a start's words for it. A node from before `rehearsal`
+refuses a sprout that
 says it and begins nothing; the command asks nothing more after
 that, since the same ask without the word starts a session whose asks
 reach the person, and ends `the node here is older than
@@ -10121,7 +10156,10 @@ own object as one line fails there, saying that nothing was read
 and that the node answers once a build that holds the word runs.
 
 `"Fork"` starts a new session from one of this machine's, as
-`mycelium fork <session> [-- words]` asks: `session` names it by its id
+`mycelium fork <session> [-- words]` asks, but for a session in a
+hold kept as a rehearsal's, whose fork is refused since it would
+join its source's hypha (a start's `rehearsal`, above): `session`
+names it by its id
 or address, and `words`, where given, are the new session's first
 prompt, refused where empty or opening with `-`, `@`, `!` or `/`. An
 address names each session listed by it, and only where none is, the
