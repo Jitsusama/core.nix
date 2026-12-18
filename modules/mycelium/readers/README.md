@@ -40,6 +40,12 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `runs-ended.sh` | the program runs reads a road's folder by: each wanted   |
 |               | run's file there, said as passed, failed or stopped with   |
 |               | its code and when it ended, and never another word of it   |
+| `runs-ended-cases.sh` | the cases `runs-ended.sh` is held to, over a folder |
+|               | it makes: what is said of a run, what is left unsaid, and  |
+|               | that three hundred runs start no more programs than one    |
+| `runs-reads-a-road.sh` | the check that the program a machine's reader is  |
+|               | told for a road reads the folder the machine names, and    |
+|               | holds those cases as the machine packages it               |
 | `names.nix`   | whether the mycelium a machine's nodes are built from      |
 |               | reads a part of a unit a cell spells for itself, which     |
 |               | refs and runs each say a shape by only where it does       |

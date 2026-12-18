@@ -2,14 +2,14 @@
 # Holds the program a machine's runs reader is told for a road's word
 # to reading the folder the machine names for that word, in every round
 # that wants it; and holds that program, as the machine packages it, to
-# every case the script is held to (tests/runs-ended.sh), so what it
+# every case the script is held to (runs-ended-cases.sh), so what it
 # runs with is all it needs.
 #
-# Usage: tests/runs-reads-a-road.sh EXECSTART WORD FOLDER CASES
+# Usage: runs-reads-a-road.sh EXECSTART WORD FOLDER CASES
 #
 # EXECSTART is the reader unit's whole command, whose `--hosts` names
 # the file of hosts it is told; WORD the road's word and FOLDER the
-# folder the machine names for it; CASES is tests/runs-ended.sh.
+# folder the machine names for it; CASES is runs-ended-cases.sh.
 set -euo pipefail
 
 reader=$1

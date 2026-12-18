@@ -1216,10 +1216,10 @@ onLinux {
   # unsaid; a first line of another form is counted and not quoted; and
   # three hundred runs are read by the same two programs as one
   # (readers/runs-ended.sh). The script is held to each case in
-  # tests/runs-ended.sh over a folder made there. Then the program a
+  # readers/runs-ended-cases.sh over a folder made there. Then the program a
   # machine's reader is told for a road's word is held to reading the
   # folder the machine names, in every round, and to the same cases as
-  # the machine packages it (tests/runs-reads-a-road.sh). And the units
+  # the machine packages it (readers/runs-reads-a-road.sh). And the units
   # that make its rounds, the path unit that starts one as the folder
   # moves among them, start at login in an order systemd keeps, read by
   # systemd's verify beside the manager's own units (readers/ordered.sh).
@@ -1237,9 +1237,9 @@ onLinux {
         reader = toString runsReading.systemd.user.services.sense-reader-runs.Service.ExecStart;
       }
       ''
-        bash ${./tests/runs-ended.sh} ${./readers/runs-ended.sh}
-        bash ${./tests/runs-reads-a-road.sh} "$reader" hand /var/lib/kept-runs/ended \
-          ${./tests/runs-ended.sh}
+        bash ${./readers/runs-ended-cases.sh} ${./readers/runs-ended.sh}
+        bash ${./readers/runs-reads-a-road.sh} "$reader" hand /var/lib/kept-runs/ended \
+          ${./readers/runs-ended-cases.sh}
         bash ${./readers/ordered.sh} ${
           lib.escapeShellArgs [
             "${pkgs.systemd}/example/systemd/user"

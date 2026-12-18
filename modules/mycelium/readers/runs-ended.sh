@@ -96,8 +96,8 @@ names=$(jq -rR --arg under "runs/$word/" '
 	| .[($under | length):]
 	| select(test("^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$"))
 ' | awk '!seen[$0]++')
-[ -n "$names" ] || exit 0
-[ -d "$folder" ] || exit 0
+[[ -n $names ]] || exit 0
+[[ -d $folder ]] || exit 0
 
 # A run's end as its road writes it: its code or a word, END and a time,
 # then nothing, or the road's own words after a space, `:` or `;`.
@@ -131,7 +131,7 @@ if [[ $unread -gt 0 ]]; then
 	echo "runs-ended: $unread of the runs wanted of $word have a file whose first line is no end" \
 		"this reads (rc=CODE END TIME), and are left unsaid" >&2
 fi
-[ -n "$said" ] || exit 0
+[[ -n $said ]] || exit 0
 jq -Rc --arg under "runs/$word/" '
 	select(length > 0)
 	| split("\t")
