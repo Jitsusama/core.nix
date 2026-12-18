@@ -264,6 +264,53 @@ async fn on_a_mac_itself_this_process_is_told_as_not_launchds_own() {
     );
 }
 
+// On a Mac itself the kernel is asked, of this very process: it gave
+// it a number of its own, the same at each ask, by which the node
+// holds an asker to the process that connected, and it gave the
+// process that started this one another. So what that number is
+// read from is held at every build there. Elsewhere no kernel tells
+// it and the case asks nothing, which it says past what a run holds
+// back of a case that passes.
+#[test]
+fn on_a_mac_itself_this_process_is_held_to_the_number_the_kernel_gave_it_alone() {
+    if !cfg!(target_os = "macos") {
+        use std::io::Write as _;
+        let case = "on_a_mac_itself_this_process_is_held_to_the_number_the_kernel_gave_it_alone";
+        let why = "it asks a Mac's own kernel, and this is no Mac";
+        let said = format!("{case} judged nothing: {why}\n");
+        io::stderr().write_all(said.as_bytes()).expect("said aloud");
+        return;
+    }
+    let here = Processes::Listed("/".into());
+    let own = i32::try_from(std::process::id()).expect("this process's number");
+    let mine = start_taken(own, &here, "client");
+    assert!(
+        mine.is_some(),
+        "wanted the number the kernel gave this process alone"
+    );
+    assert_eq!(
+        worker::still_the_asker((own, mine), &here),
+        Ok(()),
+        "wanted this process told as the one whose number was read"
+    );
+    assert_eq!(
+        worker::still_the_asker((own, mine.map(|given| given + 1)), &here),
+        Err(TAKEN.to_owned()),
+        "wanted a process given another number told as not the one that connected"
+    );
+    assert_eq!(
+        worker::still_the_asker((own, None), &here),
+        Err(TAKEN.to_owned()),
+        "wanted a process no number was read of told as not the one that connected"
+    );
+    let starter = i32::try_from(std::os::unix::process::parent_id()).expect("its starter's number");
+    assert_ne!(
+        start_taken(starter, &here, "client"),
+        mine,
+        "wanted another number of the process that started this one"
+    );
+}
+
 // A process that ended as it asked leaves nothing for the kernel to
 // tell, and its word is dropped saying so, where the kernel tells of
 // others.
