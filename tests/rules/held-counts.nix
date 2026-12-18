@@ -552,6 +552,7 @@
 # Then main came to 37102 by many heads' adds of a few lines each, each under the figure
 # alone, so a head adding 8 passed its gate and failed at its join: held 50 higher, 37155,
 # for the room two heads need to land beside each other; a fold lowers it as before.
+# Then five more of the harness's suites said their setups once: 36843, held 100 over, 36943.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -606,7 +607,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37155;
+    duplicated-lines = 36943;
     suppressions = 715;
     vm-test-lines = 51692;
   };
