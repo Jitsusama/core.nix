@@ -438,7 +438,8 @@ Programs run beside the repository rather than built into the command:
   minutes, named by the line libtest on one thread leaves open as it
   begins a test, or by nothing where no line says which. Only a test
   program is bounded, from the line it says it runs its tests on to
-  the line of their result: a build says nothing for minutes. The
+  the line of their result, or to cargo's next word where it died
+  and said none: a build says nothing for minutes. The
   group is asked to end and killed where it stands yet two seconds
   on, each test is said as `hung:`, the last line opens `Hung on
   main's code` with their names, which is the line the writers' gate

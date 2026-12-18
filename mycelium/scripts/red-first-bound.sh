@@ -42,11 +42,14 @@ fi
 
 # What stands open in cargo's words, the file named: nothing where no
 # test program is between its `running N tests` and its `test result:`,
-# and else a line `open` and under it each test cargo said had run for
-# over 60 seconds that said no result since, as the line that said so
-# and its name, and the test a program on one thread had begun, as `0`
-# and its name. A name is all libtest says between `test` and what
-# follows it, a doc test's blanks with it.
+# and else a line `open` and each test cargo said had run for over 60
+# seconds that said no result since, as the line that said so and its
+# name, and the test a program on one thread had begun, as `0` and its
+# name. A program that died said no result, so cargo's own next word,
+# of the program it runs next or of that one's failing, closes it too:
+# the doc tests are built after it, saying nothing. A name is all
+# libtest says between `test` and what follows it, a doc test's blanks
+# with it.
 standing() {
   awk '
     function named(line) {
@@ -57,7 +60,7 @@ standing() {
       return line
     }
     /^running [0-9]+ tests?$/ { open = 1; split("", slow); begun = ""; next }
-    /^test result: / { open = 0; next }
+    /^test result: / || /^ *(Running|Doc-tests) / || /^error: / { open = 0; next }
     !open { next }
     { begun = "" }
     /^test .* has been running for over 60 seconds$/ { slow[named($0)] = NR; next }
