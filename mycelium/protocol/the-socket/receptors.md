@@ -1128,6 +1128,11 @@ within the minute and still remembers, and the cell is judged as one
 the look leaves out. No hold tells a cell whose session two presences
 that stand on the machine name, whether or not either says a want; a
 cell whose session one alone names is told by its hold all the same.
+A lane's read of what its cell was told is judged at its hold's fence
+too, by that same word of the node's: through the worker socket it is
+shown the records of units the table opens to a cell fenced as the
+node says it started the hold, and what every cell may where the node
+says no fence of it or runs its sessions as its own account.
 After a node starts again the presence the node before it kept of a
 lane reads as of a process that ended once that node's process is
 seen to have, so no sense of the lane is gathered until a process in

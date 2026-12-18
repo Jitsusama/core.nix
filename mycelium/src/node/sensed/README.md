@@ -55,7 +55,9 @@ read a cell's records. Each module beside it keeps one part apart:
   fence its line was asked for, a stricter cell's sense awaiting the
   unit until a line its cell may be told says it.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
-  account says what it found, and every record is marked as their word.
+  account says what it found, and every record is marked as their word;
+  and a lane's read of its cell's records, judged at the fence the node
+  says it started the lane's hold in.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it
   feeds, and in `tied/kept.rs` how many feedings each receptor
   counted in the day, kept through a start.

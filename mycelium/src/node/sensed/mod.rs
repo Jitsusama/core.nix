@@ -14,7 +14,10 @@
 //! ask only by what its process names ([`Proof::Named`]) reads only
 //! the records of units that table opens to every cell, since which of
 //! its host's sessions it is, is its own word; a refusal it reads as any
-//! cell may, naming only a row open to every cell. The person's own login
+//! cell may, naming only a row open to every cell. A lane of a
+//! machine whose sessions run as an account of their own reads the
+//! records of units open to the fence the node says it started the
+//! lane's hold in ([`Proof::Held`]). The person's own login
 //! reads any cell's ([`Reader::Person`]): what the cells of their
 //! machine are told is theirs to look at, as what a receptor found is
 //! theirs alone to say, but on an agents' machine ([`lanes`]).
@@ -480,11 +483,12 @@ impl Tray {
     /// this node's own count, which then began again since the cell
     /// read it. A session told by `proof` only as the
     /// one its process names reads those of a unit the person's table
-    /// opens to every cell, and none before the node has read it; and
-    /// of a sense refused, why as any cell may read it, which names no
-    /// row of the table shut to a stricter cell than the one refused.
+    /// opens to every cell, one told by its hold those of a unit open
+    /// to that hold's fence ([`Self::shows`]), and neither any before
+    /// the node has read it; and of a sense refused, each reads why
+    /// as any cell may read it, which names no row of the table shut
+    /// to a stricter cell than the one refused.
     pub(super) fn of(&self, session: &str, cell: &str, after: u64, proof: Proof) -> Vec<Value> {
-        let any_may = |record: &Record| self.every_cell_may(record);
         // Its session's own records sit together, so a read costs what
         // one cell holds and nothing of how many cells there are.
         let first = (session.to_owned(), String::new());
@@ -499,8 +503,9 @@ impl Tray {
         } = &mut *held;
         // An ask on past a record is its reader's word that it has
         // it only where its asker may be shown it: one proved only by
-        // name confirms nothing of a record it can't read.
-        let may = |record: &Record| proof == Proof::Alone || any_may(record);
+        // name, or by its hold, confirms nothing of a record it can't
+        // read.
+        let may = |record: &Record| self.shows(record, proof);
         aside.asked(session, cell, after, may);
         let read = records
             .range_mut(first..)
