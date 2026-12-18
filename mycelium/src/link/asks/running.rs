@@ -85,6 +85,8 @@ pub(in crate::link) struct Runs {
     pub(in crate::link) feeding: HashMap<u64, mpsc::Sender<()>>,
     /// Where runs and lends tell the link's loop what to send.
     pub(in crate::link) saying: mpsc::UnboundedSender<RunSaid>,
+    /// The runs this end refused the other end and counted.
+    pub(in crate::link) counted: super::unlike::Alike,
 }
 
 impl Runs {
@@ -111,6 +113,7 @@ impl Runs {
             entered: HashMap::new(),
             feeding: HashMap::new(),
             saying,
+            counted: super::unlike::Alike::default(),
         };
         (runs, said)
     }
@@ -421,7 +424,7 @@ impl<S: Store> End<S> {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
         if run.fed.is_some() {
-            self.refused_beside(&machine, "it is fed its asker's input");
+            self.refused_beside(&machine, "it is fed its asker's input", &run);
             let refused = Ran::Failed(crate::run::fed::not_for_a_worker_beside(&here));
             // The link outlives this call, so its loop is there to send it.
             let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
@@ -467,7 +470,7 @@ impl<S: Store> End<S> {
                 self.runs_on(node, ask, run);
             }
             Err(unrun) => {
-                self.refused_beside(&machine, &unrun.why);
+                self.refused_beside(&machine, &unrun.why, &run);
                 let refused = Ran::Failed(unrun.said(&here, &machine));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));

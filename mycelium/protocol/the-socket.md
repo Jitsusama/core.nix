@@ -2838,7 +2838,15 @@ the nodes of a machine's realms share that folder and each keeps its
 own count. The node's worker socket, its lend and the end of a link
 that hears a worker add to the file as they refuse, and the node as
 its machine's unit refuses it a take, so no clock keeps
-it. A machine that counts and refused nothing says `day` and `bar`
+it. A run refused over a link is counted once for each ask that
+differs: one the same end is asked alike in its command, its folder,
+the command it is fed for, its act and the word that act is asked
+with, and refuses for the same reason, is refused each time and
+counted the first. What an end
+counted so is its link's own, 64 asks that differ at the most: the
+link that follows it counts each once more, and an ask past the 64
+is counted each time. A machine that counts and refused nothing says
+`day` and `bar`
 alone. As a node answers what the realm's machines are, its own
 machine's `unlike` says too, under `left`, what each machine that has
 left last counted, by that machine's name: `at`, the second it left
