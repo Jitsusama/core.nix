@@ -11,25 +11,17 @@
  * Whatever draws the gate is stood in for by what it would send.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
 import { promptGate } from "../../../lib/guardian/gate-prompt.ts";
-import {
-	type GuardReport,
-	setGuardReportSink,
-} from "../../../lib/guardian/report.ts";
-import {
-	resetUnanswered,
-	standingAsks,
-} from "../../../lib/guardian/unanswered.ts";
-import { resetAway } from "../../../lib/internal/away/state.ts";
+import { standingAsks } from "../../../lib/guardian/unanswered.ts";
 import { UNREAD, UNVOUCHED } from "../../../lib/internal/session/took.ts";
 import {
 	answerStanding,
 	hearNoScreen,
 	standingWant,
 } from "../../support/heard-wants.ts";
-import { declareApproval } from "./declared-approval.ts";
+import { reportsEachCase } from "./declared-approval.ts";
 
 const GUARD = "t-cleared";
 const TITLE = "Send message to #ops";
@@ -42,21 +34,7 @@ const PANEL = {
 	actions: [{ key: "r", label: "Reject" }],
 };
 
-let reports: GuardReport[];
-
-beforeEach(() => {
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	reports = [];
-	setGuardReportSink((report) => reports.push(report));
-	declareApproval(GUARD);
-});
-
-afterEach(() => {
-	vi.unstubAllEnvs();
-	setGuardReportSink(undefined);
-	resetUnanswered();
-	resetAway();
-});
+const reports = reportsEachCase(GUARD);
 
 /** Ask under `guard` in a session bound with no screen: its wants, and what asking came to. */
 function asked(guard = GUARD) {

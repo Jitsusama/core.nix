@@ -7,23 +7,17 @@
  * The node and that window are stood in for by what they would send.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetAway } from "../../../lib/internal/away/state.ts";
-import { forgetNoPerson } from "../../../lib/internal/session/no-person.ts";
+import { describe, expect, it } from "vitest";
 import { boundWithNoScreen } from "../../../lib/internal/session/no-screen.ts";
 import { UNVOUCHED } from "../../../lib/internal/session/took.ts";
 import type { WantEvent } from "../../../lib/internal/session/wants.ts";
 import {
 	answerStanding,
-	forgetHeard,
 	hearWants,
 	type StandingWant,
 	standingWant,
 } from "../../support/heard-wants.ts";
-import { askedOf, askTool } from "./asked.ts";
+import { askedOf, askTool, eachCaseAttended, NO_SCREEN } from "./asked.ts";
 
 const SCOPE = {
 	id: "scope",
@@ -35,27 +29,9 @@ const SCOPE = {
 	],
 };
 
-/** A theme that colours nothing. */
-const plain = {
-	fg: (_role: string, text: string) => text,
-	bg: (_role: string, text: string) => text,
-	bold: (text: string) => text,
-	italic: (text: string) => text,
-	underline: (text: string) => text,
-	strikethrough: (text: string) => text,
-};
-
 const CLEARED = { cleared: true } as const;
 
-/** A session with no screen of pi's, as `ask` is handed one. */
-const NO_SCREEN = {
-	hasUI: false,
-	ui: { theme: plain },
-	sessionManager: { getSessionId: () => "s-1" },
-};
-
 let heard: WantEvent[] = [];
-let scratch: string;
 
 /** What `ask` answers its caller for one question, in a session with no screen. */
 function asked(): Promise<string> {
@@ -69,19 +45,8 @@ async function standing(): Promise<StandingWant> {
 	return standingWant(heard);
 }
 
-beforeEach(() => {
-	scratch = mkdtempSync(join(tmpdir(), "ask-cleared-"));
-	vi.stubEnv("XDG_RUNTIME_DIR", scratch);
-	vi.stubEnv("XDG_STATE_HOME", join(scratch, "state"));
-	resetAway();
-	forgetNoPerson();
+eachCaseAttended("ask-cleared-", () => {
 	heard = hearWants();
-});
-
-afterEach(() => {
-	forgetHeard();
-	vi.unstubAllEnvs();
-	rmSync(scratch, { recursive: true, force: true });
 });
 
 describe("ask whose question the person clears from away", () => {
