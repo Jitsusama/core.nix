@@ -52,29 +52,14 @@ impl Reading {
     /// holds in all. A cgroup's own share is read after its children's,
     /// so the two are as near in time as they can be.
     fn walk(&mut self, cgroups: &Path, dir: &Path, slice: &Path) -> u64 {
-        let below: Vec<PathBuf> = fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-            .map(|entry| entry.path())
-            .collect();
-        let name = || {
-            dir.strip_prefix(cgroups)
-                .unwrap_or(dir)
-                .display()
-                .to_string()
-        };
-        if below.is_empty() && dir.starts_with(slice) && dir != slice {
-            // A program that ended since its folder was listed, or one the
-            // kernel keeps no pressure for, waited for nothing to name.
-            let waited = fs::read_to_string(dir.join("memory.pressure"))
-                .ok()
-                .as_deref()
-                .and_then(pressure::totals);
-            if let Some(waited) = waited {
-                self.waited.insert(name(), waited.some);
-            }
+        let below = below(dir);
+        let name = || name(cgroups, dir);
+        if below.is_empty()
+            && dir.starts_with(slice)
+            && dir != slice
+            && let Some(waited) = wait(dir)
+        {
+            self.waited.insert(name(), waited);
         }
         let children: u64 = below.iter().map(|dir| self.walk(cgroups, dir, slice)).sum();
         // The root, a cgroup without the memory controller and one that
@@ -111,10 +96,64 @@ impl Reading {
     }
 
     /// The slice's programs that waited most since `before`, each with
-    /// its microseconds, longest first.
-    pub fn stalled(&self, before: &Reading) -> Vec<(String, u64)> {
-        most(&self.waited, &before.waited, 1)
+    /// its microseconds, longest first. `seen` is what each had waited
+    /// when a stalled second last read it, so one that ended before
+    /// this reading is named by that.
+    pub fn stalled(&self, before: &Reading, seen: &BTreeMap<String, u64>) -> Vec<(String, u64)> {
+        let mut waited = seen.clone();
+        for (program, now) in &self.waited {
+            let most = waited.entry(program.clone()).or_default();
+            *most = (*most).max(*now);
+        }
+        most(&waited, &before.waited, 1)
     }
+}
+
+/// How long each program in the folder `slice` has waited for memory, in
+/// microseconds, by its cgroup's path below `root`'s cgroups: the
+/// slice's own files and no other cgroup's, which a stalled second can
+/// afford where every cgroup's it can't.
+pub fn waited(root: &Path, slice: &Path) -> BTreeMap<String, u64> {
+    let mut waited = BTreeMap::new();
+    let mut left = vec![slice.to_path_buf()];
+    while let Some(dir) = left.pop() {
+        let below = below(&dir);
+        if below.is_empty()
+            && dir != slice
+            && let Some(us) = wait(&dir)
+        {
+            waited.insert(name(&root.join("sys/fs/cgroup"), &dir), us);
+        }
+        left.extend(below);
+    }
+    waited
+}
+
+/// The cgroups directly below the one in `dir`.
+fn below(dir: &Path) -> Vec<PathBuf> {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path())
+        .collect()
+}
+
+/// The cgroup in `dir` by its path below `cgroups`.
+fn name(cgroups: &Path, dir: &Path) -> String {
+    dir.strip_prefix(cgroups)
+        .unwrap_or(dir)
+        .display()
+        .to_string()
+}
+
+/// How long the program in `dir` has waited for memory. One that ended
+/// since its folder was listed, or that the kernel keeps no pressure
+/// for, waited for nothing to name.
+fn wait(dir: &Path) -> Option<u64> {
+    let pressure = fs::read_to_string(dir.join("memory.pressure")).ok()?;
+    Some(pressure::totals(&pressure)?.some)
 }
 
 /// The few of `now` that rose most since `then`, by `least` or more.
@@ -349,6 +388,61 @@ mod tests {
     }
 
     #[test]
+    fn the_slices_programs_alone_say_how_long_each_waited() {
+        let machine = Machine::new();
+        let app = format!("{MANAGER}/app.slice");
+        let file = |cgroup: &str| format!("sys/fs/cgroup/{cgroup}/memory.pressure");
+        machine
+            .says(&file(&app), &pressure(9000))
+            .says(&file(&format!("{app}/app-slack.scope")), &pressure(5901))
+            .says(
+                &file(&format!("{app}/app-dbus.slice/dbus.service")),
+                &pressure(3),
+            )
+            .says(
+                &file(&format!("{MANAGER}/jobs.slice/a.service")),
+                &pressure(8),
+            )
+            .says(&file("system.slice/sshd.service"), &pressure(77));
+
+        let waited = waited(machine.root(), &machine.apps());
+
+        assert_eq!(
+            waited.into_iter().collect::<Vec<_>>(),
+            [
+                (format!("{app}/app-dbus.slice/dbus.service"), 3),
+                (format!("{app}/app-slack.scope"), 5901),
+            ]
+        );
+    }
+
+    // At 05:45Z on 18 December 2026 the apps waited 6,159 µs and the
+    // stall named no app: the one that waited had ended by the reading
+    // the stall took as it ended. One a stalled second saw is named by
+    // what it had waited then, and one seen both then and at the end by
+    // the later.
+    #[test]
+    fn an_app_that_ended_before_the_stall_did_is_named_by_what_a_stalled_second_saw() {
+        let before = reading(&[], &[("app.slice/slack.scope", 100)]);
+        let seen = [
+            ("app.slice/short.service".to_owned(), 6159),
+            ("app.slice/slack.scope".to_owned(), 110),
+        ]
+        .into();
+        let after = reading(&[], &[("app.slice/slack.scope", 130)]);
+
+        let stalled = after.stalled(&before, &seen);
+
+        assert_eq!(
+            stalled,
+            [
+                ("app.slice/short.service".to_owned(), 6159),
+                ("app.slice/slack.scope".to_owned(), 30),
+            ]
+        );
+    }
+
+    #[test]
     fn the_programs_that_waited_at_all_are_named_longest_first() {
         let before = reading(
             &[],
@@ -366,7 +460,7 @@ mod tests {
             ],
         );
 
-        let stalled = after.stalled(&before);
+        let stalled = after.stalled(&before, &BTreeMap::new());
 
         assert_eq!(
             stalled,
