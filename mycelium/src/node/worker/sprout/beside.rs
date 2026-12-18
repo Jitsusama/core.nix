@@ -608,10 +608,9 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// began again here as it did the cell is held to the hold the cell
 /// sprouted the same way ([`Shared::sprouted_whence`]). A lane held
 /// here ends as the node's own socket ends one for its starter, that
-/// lane and none with it ([`super::ends_with::for_its_starter`]): until
-/// 11 December 2026 it was refused, and ended only once its asker's
-/// hold had gone. One beside ends through the link reaching that room
-/// for the cell as the start's starter
+/// lane and none with it ([`super::ends_with::for_its_starter`]). One
+/// beside ends through the link reaching that machine for the cell as
+/// the start's starter
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
 /// refusal answers every hold that is no such start, so an asker
@@ -631,7 +630,8 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// node's ([`crate::node::ended::Unended::to_a_session`]), the
 /// words the node's own socket answers a session in. A lane a carry
 /// moved is asked to end where this node hears it stand now
-/// ([`moved_on::stands_now`]), and answered of the id asked.
+/// ([`moved_on::stands_now`]), and answered of the id asked and the
+/// machine it ended on.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
