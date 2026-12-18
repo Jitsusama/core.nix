@@ -91,8 +91,9 @@ in
   # loaded again, and holds the go's word that it may begin nowhere else,
   # under the launcher's own where both are said. A gate closed with no
   # line, or one that said anything but a whole go, ends it with 70 and
-  # one line, a go to a folder that doesn't stand with 65, and a go that
-  # says only how to end with that code and no word; a name that is no
+  # one line, a go to a folder that doesn't stand or is named through a
+  # link with 65, and a go that says only how to end with that code and
+  # no word; a name that is no
   # pipe pi holds, a socket and a file among them, ends it before it
   # loads a module, and nothing pi loads or starts sees the name, nor a
   # module loaded ahead the launcher's other words. The test starts pi

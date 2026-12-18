@@ -39,8 +39,9 @@ said whole: a second line, as a second writer would add, makes it no go
 rather than riding along unseen behind one. A pipe that ends with no
 line, as one does whose launcher died or was ended, ends pi with 70 and one
 line, and so does anything that is no go: a key pi doesn't know, one of the
-three left out, or more than 64 KiB said. A go to a folder pi can't enter
-ends it with 65, the code a room's launcher ends the same case with. A
+three left out, or more than 64 KiB said. A go to a folder pi can't enter,
+or by a name that isn't the folder's own as the disk says it, ends it with
+65, the code a room's launcher ends the same case with. A
 launcher that refuses the start says so itself and has pi end with its own
 code and no word, in a line of that one key: {"ends": 65}. A code pi can't
 end with, or one said beside a folder, is no go either, so a refusal never
@@ -64,7 +65,10 @@ What a launcher that holds a start so still owes, since pi can't:
   passes no descriptor there may have pi wait on one of those for good.
   Its reading end blocks: one opened not to is read as broken, with 70.
 - The folder's judgement. pi enters the folder the go names and judges it no
-  further than the start's other words do.
+  further than the start's other words do, but that the name is the
+  folder's own, with no link on the way to it: a launcher says the name it
+  judged, as the disk says it, and a folder changed for a link since
+  begins nothing.
 - The pipe alone. Nothing else may write to it, least of all a program that
   reads a file a session could have written.
 - The fence and the environment. The go carries neither, so a held pi runs
@@ -110,7 +114,7 @@ through its own runtime and never by this road.
  function createExtension(extensionPath: string, resolvedPath: string): Extension {
 --- /dev/null
 +++ b/packages/coding-agent/src/core/starts-at-a-go.ts
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,229 @@
 +/**
 + * A start held at a gate: a launcher that must settle where a session works before pi may begin it, and
 + * takes a second or so to, starts pi beside that work with a pipe's reading end named in
@@ -148,7 +152,7 @@ through its own runtime and never by this road.
 +
 +/** What a launcher's go says. */
 +export interface Go {
-+	/** The folder the start begins in, an absolute path. */
++	/** The folder the start begins in: its own absolute name, as the disk says it, with no link in it. */
 +	cwd: string;
 +	/** The words the start takes after the ones pi was started with. */
 +	args: string[];
@@ -325,6 +329,15 @@ through its own runtime and never by this road.
 +		endsWith(
 +			NO_FOLDER_EXIT,
 +			`can't enter ${onOneLine(go.cwd)} (${code}), where its go begins it: nothing begun, nothing written.`,
++		);
++	}
++	// A go names the folder as the disk does, with no link on the way to it: its launcher judged that name,
++	// and a folder changed for a link since would begin the start somewhere nobody judged.
++	const entered = process.cwd();
++	if (entered !== go.cwd) {
++		endsWith(
++			NO_FOLDER_EXIT,
++			`can't begin in ${onOneLine(go.cwd)}, where its go begins it, which is ${onOneLine(entered)} by its own name: nothing begun, nothing written.`,
 +		);
 +	}
 +	// A launcher that stood in the folder itself would have named it so to what it starts.

@@ -19,7 +19,7 @@
 // beside this file.
 // Run as: node THIS PI_ROOT [CLI]
 import assert from "node:assert/strict";
-import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
 import {
@@ -246,7 +246,8 @@ try {
 
   // A go pi can't begin by: a folder that doesn't stand ends the start
   // with 65, the code a room's launcher ends the same case with, its name
-  // said on one line. Anything else the gate says that is no go ends it
+  // said on one line, and so does a folder named through a link, which is
+  // no name its launcher judged. Anything else the gate says that is no go ends it
   // with 70: a line that is none, a folder that isn't absolute, a key
   // left out, mistyped or unknown, words that aren't words, a refusal pi
   // can't end with or one said beside a folder, a second line, and more
@@ -260,6 +261,17 @@ try {
       code: 65,
       expected: new RegExp(
         `^pi: can't enter \\S+no\\?where \\(ENOENT\\), where its go begins it: ${NOTHING}$`,
+        "u",
+      ),
+    });
+    const linked = join(top, "linked-unread");
+    symlinkSync(made, linked);
+    const byLink = laidHeld("by-link", made);
+    await endsHavingBegunNothing(byLink, "a go to a folder by a link", {
+      says: saying({ cwd: linked, args: goesOn(byLink), only: true }),
+      code: 65,
+      expected: new RegExp(
+        `^pi: can't begin in \\S+linked-unread, where its go begins it, which is \\S+made-unread by its own name: ${NOTHING}$`,
         "u",
       ),
     });
