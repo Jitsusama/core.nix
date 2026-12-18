@@ -126,6 +126,10 @@ Item {
     // The showing under way (Posts.shows), or null at rest, and what it
     // was planned for, so the same want plans nothing again.
     property var showing: null
+    // A plan cut short, as Rests.slices keeps it from turn to turn, and how
+    // many turns plans were cut short at in all, which the view's case reads.
+    property var plans: null
+    property int cutShort: 0
     property string wantedFor: ""
     // What's kept of the ground sliding under the row (Letters.rides),
     // and how far into its showing the puppy was as the clock last
@@ -717,9 +721,6 @@ Item {
             later();
             return;
         }
-        wantedFor = wants;
-        if (fetches)
-            fetchedAt = Date.now();
         // Not there yet as she sits, with new mail or gone with a
         // workspace, it comes as a first time: told its way in along
         // the tops where her own top's end is out in the screen (Joel,
@@ -732,9 +733,26 @@ Item {
         // own doesn't reach the screen's edge (Comes.exits).
         const quits = wanted.laid && wanted.count === 0 && stands.puppy !== null
             ? { exits: Comes.exits(lies, laidOn(drawnAt), now.tiles) } : chase;
-        const plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(),
-            row ? { ends: row.ends, back: row.back, closed: row.closed, screen: row.screen } : {},
-            { chase: fresh ? { enters, fresh } : quits }));
+        // Planned a turn's room at a time (Rests.slices), so no plan holds the thread
+        // that hears Joel's keys a frame: cut short, it's made on next frame (`slice`).
+        const sliced = Rests.slices(plans, wants, fresh ? { enters, fresh } : quits, Date.now());
+        let plan = null;
+        try {
+            plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(), row
+                ? { ends: row.ends, back: row.back, closed: row.closed, screen: row.screen } : {},
+                { chase: sliced.chase, plans: sliced.memo }));
+        } catch (late) {
+            if (late !== Rests.LATER)
+                throw late;
+            plans = sliced;
+            slice.restart();
+            return;
+        }
+        plans = null;
+        cutShort += sliced.cuts;
+        wantedFor = wants;
+        if (fetches)
+            fetchedAt = Date.now();
         if (plan.steps.length === 0 || carded || wanted.gone) {
             clock.stop();
             showing = null;
@@ -871,6 +889,14 @@ Item {
     Timer {
         id: fetch
 
+        onTriggered: ledge.later()
+    }
+
+    // A plan cut short is made on in the next frame's turn (settle()).
+    Timer {
+        id: slice
+
+        interval: 1
         onTriggered: ledge.later()
     }
 

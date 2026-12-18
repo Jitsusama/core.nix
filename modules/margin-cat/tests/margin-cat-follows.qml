@@ -254,15 +254,38 @@ QtObject {
         const gait = Object.assign(Rounds.gaited(false, stood), Rounds.stands(false),
             { starts: true, stops: true, slowdown: 1, turned: false });
         let tried = 0;
-        const held = Follows.paces(760, strolls, (out, back) => {
-            tried += 1;
-            return Trots.way(760, Mail.OVER, Object.assign({ hurries: { out, back,
-                pace: strolls.pace } }, gait));
-        });
+        const set = plans => Follows.paces(760, Object.assign({ plans, scope: "" }, strolls),
+            (out, back) => Rests.kept(plans, `${out} ${back}`, () => {
+                tried += 1;
+                return Trots.way(760, Mail.OVER, Object.assign({ hurries: { out, back,
+                    pace: strolls.pace } }, gait));
+            }, Rests.costs(760)));
+        const held = set(Rests.plans(Infinity));
         expect("a long walk of hers costs his set-off a few dozen ways tried, not one search "
             + "for every four frames he holds back: it held the thread that hears Joel's "
             + "keys nine seconds; and he holds back as long as he did",
             [tried <= 48, Math.round(held.wait)], [true, 1404]);
+        // With a turn's room alone his plan is cut short, and made on from what it keeps.
+        const kept = Rests.plans(Rests.ROOM);
+        const made = [];
+        let sliced = null;
+        while (sliced === null && made.length < 20) {
+            const before = tried;
+            kept.room = Rests.ROOM;
+            try {
+                sliced = set(kept);
+            } catch (late) {
+                sliced = late === Rests.LATER ? null : late;
+            }
+            made.push(tried - before);
+        }
+        expect("no turn of the thread that hears his keys makes more than seven ways of "
+            + "it: cut short, it's made on a frame later from what it keeps, and comes out "
+            + "the same in a few turns (E6N55C, 2026-12-18: \"no one stretch of his planning "
+            + "over a frame\")",
+            [made.length > 1 && made.length <= 8, Math.max(...made) <= 7,
+                Math.round(sliced.wait), sliced.way.length === held.way.length],
+            [true, true, 1404, true]);
         const turned = ran(packed(-1, false), 544, 4533);
         expect("turned from her seat to be, he turns about first, drawn past her top's end",
             [Ledge.beats(turned), turned.steps.slice(0, 3).every(step =>
