@@ -3212,7 +3212,19 @@ the quest to write or as a seat, as far as the first that doesn't
 say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
-the machine holds each at that version or newer. A git clone and a
+the machine holds each at that version or newer. A worker given a
+session on the quest is held to a README above only for a copy of
+it: one that the ledger of the quest above names the worker as
+holding, by the copy of this machine's that the worker last said
+it held, kept once it names another, is neither waited for nor
+counted where the worker's copy is not this machine's, and is
+named in `above_behind`. A quest above is written by its own session and
+crosses by its own share, and a session reads whichever copy its
+machine holds. A README above that the worker never said it held
+is lacked as any file, and so is each README above for a worker
+given the quest to write. KNOWN WRONG: a copy the worker removed
+after saying it held one is counted as held, and a session that
+arrives there reads the copy its carry brought. A git clone and a
 deletion aren't waited on. It looks as a ledger it reads moves on
 this machine, the quest's own or that of a quest above it, and a
 quarter of a second after its last look where none does or its
@@ -3276,7 +3288,10 @@ the quest was offered:
   how many there are as `cut_there_in_all`: the worker's own writer
   emptied it, and what it writes there next is taken. One it cut
   from a copy this machine has changed since is lacked as any file
-  behind is;
+  behind is. A README above that a worker given a session holds
+  another copy of is left out of `files` and named in
+  `above_behind`, by its key, and a share held so says on stderr
+  which, for the log of whatever asked it;
 - not held, exiting 1: the same with `"held": false`, up to 20 of the
   files it lacks as `lacking`, and a `reason`, with `why` in words, also
   said on stderr: `refused` when the quest couldn't be shared, the
