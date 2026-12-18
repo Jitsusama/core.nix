@@ -159,9 +159,10 @@ function settleOf(
 	const holderOf = async (folder: string): Promise<string | undefined> => {
 		const held = await holderIn(folder, {
 			brokerHolds: async (one) => (await memory.otherHolders(one)).length,
-			// What works there is asked below, as an arrival asks it.
+			// What works there is asked below, as an arrival asks it, so
+			// no process is read here for this one to be told from.
 			cwds: async () => [],
-			self: process.pid,
+			self: 0,
 		});
 		if (held !== undefined) return held;
 		const [one] = (back.working ?? workingIn)(folder);
