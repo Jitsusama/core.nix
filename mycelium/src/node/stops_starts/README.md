@@ -103,8 +103,15 @@ What `../stops_starts.rs` keeps in files of their own:
   each a placer lists to place runs on and doesn't let go and
   each that booted within twenty minutes; and what its kept
   line says of those its reading passed.
+- `released.rs`: how a node asks for its own machine to be
+  stopped once its keeper releases it, with no look: the line of
+  root's file that names where its keeper's word lies, what is
+  taken as that word, the 300 s nothing must be on the machine
+  together, what the log is told, and the asking, a line of a
+  day's file beside the request and then the request.
 - `stops_itself.rs`: how a node asks for its own machine to be
-  stopped: the file of root's that arms it by naming its machine,
+  stopped: the file of root's that arms it by naming its machine
+  and may name where its keeper's word lies,
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.
