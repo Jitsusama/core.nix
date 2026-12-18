@@ -23,6 +23,8 @@ mod asked_on;
 mod at_commit;
 // And a stranger's run, which any machine asks too.
 mod strangers;
+// And the cores a machine beside's run says, told its launcher.
+mod told_cores;
 
 /// A worker skiff dialled.
 pub(super) const WORKER: &str = "osprey";

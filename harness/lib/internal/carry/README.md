@@ -35,6 +35,16 @@ SHA-256), and `rolls-here.ts` for how the session's own pi says its
 log is rolled, asked only for a machine that says it lays a parent,
 `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-gzipped.ts` for that archive gzipped to cross, a member for
+each megabyte so a landing unzips it in the room one takes, which
+goes only to a machine whose word says its arrival unzips one
+(`scratchGzipped` in `arrival-takes.ts`), `scratch-unzipped.ts` for
+the plain copy a landing unzips of one to lay it and to hold it
+against its scratch, in a folder of its own beside the scratch that
+no fenced command writes (`.carrying/<hypha>/unzipped-…` beside the
+scratches), taken away once it is read, or by the next such reading
+where its process was stopped first: one found there with no carry
+running holds nothing a scratch lacks,
 `scratch-folders.ts` for the folders its walk reads, each through
 no link, and the trees a carry left there, `scratch-going.ts` for
 the entries that go, the order they go in (a hidden name below the
@@ -183,7 +193,9 @@ starts in and under, as two verbs say them and as an arrival asked
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
-whole carry or of the one tree its session names),
+whole carry or of the one tree its session names, its done file
+found under the name the machine's node goes by where its hostname
+is another),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,

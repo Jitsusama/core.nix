@@ -42,7 +42,12 @@ in
       # A stop before its first half minute's tick writes only the days it
       # holds, as the replay may be under way. A stop just past midnight
       # also loses the old day's journal lines it hadn't read yet, as a
-      # start reads only today's.
+      # start reads only today's. Its journalctl followers are stopped
+      # between its half-minute beats, since each woke at every line any
+      # program wrote (18 CPU seconds an hour between them at rest on 18
+      # December), so most of the time they show as stopped; a stop has
+      # them say what was written since the last beat before the day is
+      # written (src/source/beat.rs).
       Restart = "always";
       RestartSec = 5;
       Slice = "background.slice";

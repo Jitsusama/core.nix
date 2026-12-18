@@ -13,14 +13,16 @@ import {
 	readHandover,
 	writeHandover,
 } from "../../../../../lib/internal/carry/handover.ts";
-import { packedBeside } from "../../../../../lib/internal/carry/scratch-packed.ts";
+import { packedWhole } from "../../../../../lib/internal/carry/scratch-parts-packed.ts";
 
 /**
  * The scratch of `quest` under `workspaces`, on a machine `session`
  * came to from kestrel at `came` without its scratch's archive; `left`
  * and `held` are empty folders for the scratch it left and for the
  * archive until `lands` puts it beside its done file. The scratch it
- * left holds one file, `labs/out.txt`, of four bytes.
+ * left holds one file, `labs/out.txt`, of four bytes. Its archive
+ * crossed gzipped where `gzipped` says so, and `archive` is then
+ * the gzipped file.
  */
 export async function cameWithout(at: {
 	readonly workspaces: string;
@@ -29,15 +31,24 @@ export async function cameWithout(at: {
 	readonly session: string;
 	readonly quest: string;
 	readonly came: number;
+	readonly gzipped?: boolean;
 }) {
 	const { workspaces, left, held, session, quest } = at;
-	const archive = `${session}.scratch.tar`;
+	const plain = `${session}.scratch.tar`;
 	const scratch = join(workspaces, quest);
 	const from = join(scratch, "handover", "kestrel");
 	mkdirSync(join(left, "labs"), { recursive: true });
 	writeFileSync(join(left, "labs", "out.txt"), "ran\n");
-	const packed = await packedBeside(left, held, session, []);
-	if (packed === undefined) throw new Error("the scratch wasn't packed");
+	const leaving = { scratch: left, session: { id: session } };
+	const packed = await packedWhole(
+		{ ...leaving, gzipped: at.gzipped === true },
+		held,
+		[[], []],
+	);
+	const [archive] = packed?.placed ?? [];
+	if (packed === undefined || archive === undefined) {
+		throw new Error("the scratch wasn't packed");
+	}
 	mkdirSync(from, { recursive: true });
 	const done = writeHandover(from, {
 		session,
@@ -61,7 +72,7 @@ export async function cameWithout(at: {
 			files: 0,
 			bytes: 0,
 			stayed: [
-				{ path: archive, why: absentSaid(handover, archive), needed: true },
+				{ path: plain, why: absentSaid(handover, archive), needed: true },
 			],
 			stayedNeeded: 1,
 		},

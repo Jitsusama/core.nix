@@ -45,12 +45,14 @@ export const WRITTEN = CAME / 1000 - 3600;
  * A session whose scratch was laid from its archive after it came,
  * in folders of `made`: the scratch it left held `files` beside
  * `labs/out.txt`, and `before` is done to the scratch here before
- * the archive is laid.
+ * the archive is laid. Its archive crossed gzipped where `gzipped`
+ * says so.
  */
 export async function laidFrom(
 	made: string[],
 	files: Readonly<Record<string, string>> = {},
 	before: (scratch: string) => void = () => {},
+	gzipped = false,
 ) {
 	const left = folder(made, "left");
 	for (const [path, holds] of Object.entries(files)) {
@@ -63,6 +65,7 @@ export async function laidFrom(
 		session: SESSION,
 		quest: QUEST,
 		came: CAME,
+		gzipped,
 	});
 	before(one.scratch);
 	one.lands();

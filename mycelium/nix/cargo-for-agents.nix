@@ -9,6 +9,8 @@
   lib,
   replaceVars,
   runCommand,
+  stdenv,
+  util-linux,
 }:
 runCommand "cargo-for-agents"
   {
@@ -19,6 +21,9 @@ runCommand "cargo-for-agents"
     install -Dm755 ${
       replaceVars ./cargo-for-agents.sh {
         cargo = lib.getExe cargo;
+        rm = lib.getExe' coreutils "rm";
+        # What takes a lock as rustc does on Linux; elsewhere the shim sheds nothing.
+        flock = lib.optionalString stdenv.hostPlatform.isLinux (lib.getExe' util-linux "flock");
         true = lib.getExe' coreutils "true";
       }
     } $out/bin/cargo

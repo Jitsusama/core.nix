@@ -8,6 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::{HOLDS_WITHIN, How, Scope, Starter, says_early, says_on_its_log};
+use crate::hold::hands;
 use crate::hold::launcher::Launched;
 
 /// Who a start has told of its hold's end: called once, off the
@@ -68,7 +69,9 @@ impl Starter {
     /// telling its holder where the launcher those words open with is
     /// declared, where they say it, so each start of its program runs
     /// within the launcher declared by then
-    /// ([`crate::hold::launcher`]).
+    /// ([`crate::hold::launcher`]). What `command` hands its session
+    /// is named in no argument of the holder, which is handed the
+    /// command whole on its standard input ([`hands`]).
     ///
     /// # Errors
     ///
@@ -83,6 +86,7 @@ impl Starter {
         (reads, ends): (impl FnOnce(u32) -> Read, Option<Ends>),
     ) -> io::Result<(String, Option<Read>)> {
         let Launched { within, follows } = within;
+        let hands = hands::apart(command);
         let mut holder = self.scope.command(&self.program, &id);
         // A session and its tools are given the limit on open files the
         // node was started with, not the node's own.
@@ -111,9 +115,10 @@ impl Starter {
         // says who started it.
         let on_its_log = says_on_its_log(self.scope, login);
         let mut holder = holder
+            .args(hands.any().then_some(hands::HANDED))
             .arg("--")
-            .args(command)
-            .stdin(Stdio::null())
+            .args(&hands.shown)
+            .stdin(hands.input())
             .stdout(Stdio::piped())
             .stderr(if on_its_log {
                 Stdio::inherit()
@@ -121,6 +126,7 @@ impl Starter {
                 Stdio::null()
             })
             .spawn()?;
+        hands::hand(holder.stdin.take(), command);
         let out = holder.stdout.take();
         let (told, said) = mpsc::channel();
         std::thread::spawn(move || {

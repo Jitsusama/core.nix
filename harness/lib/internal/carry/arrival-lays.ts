@@ -15,16 +15,12 @@ import type { Arriving } from "./arrive.ts";
 import { absentSaid } from "./crossing.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
-import {
-	archiveNamedIn,
-	layScratch,
-	noneToLay,
-	withPacked,
-} from "./scratch-laid.ts";
+import { archiveNamedIn, noneToLay, withPacked } from "./scratch-laid.ts";
 import { partsArrived } from "./scratch-late-parts.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
 import { partsBeside } from "./scratch-parts-laid.ts";
 import { takenBefore } from "./scratch-taken.ts";
+import { layCrossed } from "./scratch-unzipped.ts";
 import { treesLeftIn } from "./trees-left.ts";
 
 /**
@@ -48,8 +44,9 @@ export function layBeside(
 
 /**
  * Lays the archive `handover` names as its scratch into the quest's
- * scratch here, telling what was laid and what stayed, here and
- * where it was packed. A done file that says its scratch held
+ * scratch here, unzipped first where it crossed gzipped
+ * (scratch-unzipped.ts), telling what was laid and what stayed, here
+ * and where it was packed. A done file that says its scratch held
  * nothing is told as none to lay; one that says it went in parts
  * has them laid from where the node brings them, the folder of the
  * machine it left under `bulk` in the scratch
@@ -89,7 +86,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 		name === undefined
 			? (partsArrived(parts, { machine, scratch, now, session, carry }) ??
 				noneToLay(handover))
-			: layScratch({
+			: layCrossed({
 					archive: join(arriving.from, name),
 					scratch,
 					now,

@@ -8,7 +8,8 @@
   where its time went and a Chrome go by its reloads or way back, counts a tool call
   that failed, was refused or was made twice running and Joel's words that sound pained, reading
   each session's log on from where it stopped and never twice, keeps what pi and the shell hold
-  by their copies' ages and the day's most through a restart, counts an agent whose presence says
+  by their copies' ages and the day's most through a restart, looking each five minutes and at
+  the defunct each half minute, counts an agent whose presence says
   busy or listening though its process is gone and keeps the day's deaths after their presences
   go, counts the asks for a secret shown, said yes to unread and asked again though said only as
   information, keeps each disk's least free space and gravest band through a restart as the disk
@@ -36,5 +37,8 @@
   journalctl, over a journal journal-remote wrote, each follower reads its line of two boots
   and follows on into the second, and a day whose clock was stepped back is replayed in the
   order it was written, each history ending at the line it's given as the journal's last, and
-  the journal's last line is the one written last, by journald's number
+  the journal's last line is the one written last, by journald's number; its followers are
+  stopped between beats and let run at each, and two held over a journal written on meanwhile
+  say what they missed at the next beat, sent on in the order written, and what was written
+  since the last beat as health ends them, which a stopped run hears out before it writes the day
 ''

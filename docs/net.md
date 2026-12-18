@@ -489,7 +489,8 @@ crate's folder builds no library there: the gate lets it off the library's
 tests, the command's and the doc tests
 (`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
 `left to the landed run:` in that build's place, which `ready` takes as it
-takes the build's and says with its yes. What that gives up: no test of the
+takes the build's, where the head the line names is the one asked of, and
+says with its yes. What that gives up: no test of the
 library runs on such a head before its merge, so the checks left to the
 gate first run on the main that holds the merge, where a red is one revert
 by the head's writer; and the line is taken at the log's word, as the rest
@@ -887,8 +888,9 @@ his-side reader is a session outside the fence, named by the session that
 holds the say on what reaches the person; a writer asks one by a need put
 to the mesh about "his-side read" with the head's whole name, and
 `merge-net needs` says so of a head that will be asked, while its gate
-runs. A reader inside the fence says its yes by question to one outside
-it, who writes it. The
+runs; where git can't say which listed files the head moves, it says that
+and why on standard error, so its silence means no read is asked. A reader
+inside the fence says its yes by question to one outside it, who writes it. The
 yes stands on the head, or on a commit under it that main doesn't hold
 where none of the listed files the head moves differs between the two. A
 read covers what its reader saw: where main has moved one of those files

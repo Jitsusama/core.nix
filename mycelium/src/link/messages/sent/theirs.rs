@@ -2,13 +2,28 @@
 //! on: which lines kept here were said under a name only another
 //! machine's session holds, the count of those left, and what the
 //! log is told of them; and who holds a name, for the node that
-//! judges a line as a client says it.
+//! judges a line as a client says it. Those names are made once for
+//! each reading of presence rather than once by each link that sends
+//! a line, and kept for the last reading asked of.
 
 use crate::link::{End, answers_to, cut, id_said, kept_standing, names, stands};
 use crate::store;
 use crate::store::{Reading, Store};
 use serde_json::Value;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
+use std::sync::Arc;
+
+thread_local! {
+    /// The names this thread last made of a reading
+    /// ([`held_elsewhere_alone`]), and that reading's id. A node's
+    /// links share one thread with what the node asks of a line a
+    /// client says ([`holder`]), so they share this; a link on a
+    /// thread of its own makes its own, which costs it only the
+    /// making. A reading's id is never another's in its process, so
+    /// the names of one are never given for another.
+    static MADE: RefCell<Option<(u64, Arc<BTreeSet<String>>)>> = const { RefCell::new(None) };
+}
 
 /// What one sending left to other machines of the lines kept here
 /// with no word of a link ([`End::said_by_anothers`]).
@@ -18,7 +33,7 @@ pub(in crate::link) struct LeftToTheirs {
     /// answers to ([`held_elsewhere_alone`]), each in lower case,
     /// once a line of the sending was judged by them:
     /// none where the reading of presence came up short.
-    names: Option<BTreeSet<String>>,
+    names: Option<Arc<BTreeSet<String>>>,
     /// How many lines were left.
     pub(in crate::link) many: usize,
     /// The first left, by its id, and the name it was said under:
@@ -52,11 +67,34 @@ impl LeftToTheirs {
 /// long as that session holds the name there ([`holds_name`];
 /// council 000010: F3).
 ///
+/// They are made by the first on this thread to ask them of that
+/// reading and shared with each that asks after, until the store
+/// reads presence anew: each link of a machine sends the line a
+/// session there says, and each would else walk every presence held
+/// for it, one after another on the node's one thread. Both that ask
+/// them ask of a reading that is whole and leaves no file out, so
+/// none are kept of one that came up short.
+///
 /// [`said_elsewhere_alone`]: crate::link::messages::sent::read_back::said_elsewhere_alone
 /// [`holds_name`]: crate::link::presence::heard::names::holds_name
-fn held_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
+fn held_elsewhere_alone(reading: &Reading) -> Arc<BTreeSet<String>> {
+    MADE.with_borrow_mut(|made| {
+        if let Some((id, names)) = made
+            && *id == reading.id
+        {
+            return Arc::clone(names);
+        }
+        let names = Arc::new(elsewhere_alone(&reading.presences));
+        *made = Some((reading.id, Arc::clone(&names)));
+        names
+    })
+}
+
+/// The names [`held_elsewhere_alone`] gives of `presences`, by one
+/// walk of them.
+fn elsewhere_alone(presences: &[store::Presence]) -> BTreeSet<String> {
     let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
-    for presence in &reading.presences {
+    for presence in presences {
         let names = names(&presence.session, &presence.body);
         if presence.elsewhere.is_some() {
             let held = names
@@ -166,7 +204,7 @@ impl<S: Store> End<S> {
             if reading.whole && !reading.left_out {
                 held_elsewhere_alone(&reading)
             } else {
-                BTreeSet::new()
+                Arc::default()
             }
         });
         names.contains(&from.to_ascii_lowercase())
@@ -194,6 +232,116 @@ impl<S: Store> End<S> {
             left.many,
             id_said(id),
             cut(from)
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::borrow::Borrow;
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::link::tests::makers::presence;
+    use crate::store::Presence;
+
+    /// The names `said`, each owned, as a set.
+    fn names_of(said: &[&str]) -> BTreeSet<String> {
+        said.iter().map(|&name| name.to_owned()).collect()
+    }
+
+    // Proves the names only other machines' sessions hold are made
+    // once for a reading, whoever judges by them after: a node's
+    // links each send a line a session here said, and each judged
+    // every presence held for it, one after another on the node's one
+    // thread. Each asking is read as the set it borrows, so the case
+    // asks only whether the two were given one set. The next
+    // reading's names are made of its own presences.
+    #[test]
+    fn the_names_held_elsewhere_alone_are_made_once_for_all_that_judge_by_a_reading() {
+        let first = Reading::new(vec![presence("k1", Some("kestrel")), presence("s1", None)]);
+
+        let (one, other) = (held_elsewhere_alone(&first), held_elsewhere_alone(&first));
+        let (made, given): (&BTreeSet<String>, &BTreeSet<String>) = (one.borrow(), other.borrow());
+
+        assert_eq!(
+            made,
+            &names_of(&["k1"]),
+            "only the session kestrel said holds a name no session here answers to"
+        );
+        assert!(
+            std::ptr::eq(made, given),
+            "two judged by one reading and each was made a set of the names held elsewhere \
+             alone, where the second is given the set the first was made"
+        );
+
+        let next = Reading::new(vec![
+            presence("k1", Some("kestrel")),
+            presence("s1", None),
+            presence("t1", Some("tern")),
+        ]);
+        let moved = held_elsewhere_alone(&next);
+        let moved: &BTreeSet<String> = moved.borrow();
+        assert_eq!(
+            moved,
+            &names_of(&["k1", "t1"]),
+            "the next reading's names are made of its own presences, so they hold the \
+             session tern said since"
+        );
+    }
+
+    // Pins who holds a name as one reading of presence has it, which
+    // a node asks of a line a client says: only a living session of
+    // another machine, a session here whoever else lists the name, or
+    // nobody, where no presence answers to it or the one that does
+    // lives no more on another machine; and that a reading that came
+    // up short, or left a file out, says nothing of any name.
+    #[test]
+    fn who_holds_a_name_is_here_elsewhere_or_nobody_and_unsaid_by_a_reading_short() {
+        let listing = |session: &str, machine: Option<&str>| Presence {
+            body: Arc::new(json!({ "session": session, "addresses": ["ab12cd"] })),
+            ..presence(session, machine)
+        };
+        let presences = || {
+            vec![
+                presence("k1", Some("kestrel")),
+                presence("s1", None),
+                listing("k2", Some("kestrel")),
+                listing("s2", None),
+                Presence {
+                    lives: false,
+                    ..presence("g1", Some("tern"))
+                },
+            ]
+        };
+
+        let whole = Reading::new(presences());
+        let held = ["K1", "s1", "AB12CD", "g1", "n1"].map(|name| holder(&whole, name));
+
+        assert_eq!(
+            held,
+            [
+                Some(Holder::Elsewhere),
+                Some(Holder::Here),
+                Some(Holder::Here),
+                Some(Holder::Nobody),
+                Some(Holder::Nobody)
+            ],
+            "a name is held elsewhere by a living session of another machine alone, here \
+             by a session of this one whoever else lists it, and by nobody else"
+        );
+
+        let short = Reading::short(presences());
+        let left_out = Reading {
+            left_out: true,
+            ..Reading::new(presences())
+        };
+        assert_eq!(
+            [holder(&short, "k1"), holder(&left_out, "k1")],
+            [None, None],
+            "a reading that came up short, or left a file out, says who holds no name"
         );
     }
 }

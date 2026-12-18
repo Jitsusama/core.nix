@@ -102,18 +102,17 @@ import {
 	stoodOf,
 } from "./sense-carried.ts";
 import { AWAY_MS, cutWaits } from "./sense-cut.ts";
+import { judged, letPass, READ_AGAIN_MS } from "./sense-judged.ts";
 import {
-	CHANGE_UNITS,
-	judged,
-	letPass,
-	READ_AGAIN_MS,
-} from "./sense-judged.ts";
-import {
-	namedWait,
-	refusedSaysRead,
-	refusedWayOn,
-	WAIT_AGAIN,
-} from "./sense-words.ts";
+	asRead,
+	notTaken,
+	type Refusals,
+	refusalsIn,
+	refusedStands,
+	refusedWay,
+	settled,
+} from "./sense-refused.ts";
+import { namedWait, refusedSaysRead, WAIT_AGAIN } from "./sense-words.ts";
 
 /** What mesh_sense is called with. */
 export interface SenseParams {
@@ -187,6 +186,8 @@ interface CarriedWait extends CarriedWork {
 	readonly seen?: Seen;
 	/** What each unit of each want it had read held, which any node can say. */
 	readonly stood?: Stood;
+	/** The wants it was told stand refused, and the units a need was told for. */
+	readonly refused?: Refusals;
 	/** The ids of the senses its conversation said itself. */
 	readonly own?: readonly string[];
 }
@@ -331,18 +332,13 @@ async function want(
 	try {
 		const { record, unwaited } = await judged(sensing, made.id, tray, signal);
 		if (record !== undefined && record.state !== "taken") {
-			// Said here, at the want, and lowered: refused or ended, it is
-			// told nothing more and would only count against what the cell
-			// may hold.
+			// Refused for now, it stands and its node judges it again.
+			const stands = refusedStands(sensing.state, made, record);
+			if (stands) return answer(stands, { sense: made, records: [record] });
+			// Refused for good or ended, it is said here and lowered.
 			at.peer.unsense(made.id);
 			keepOwn(at, sensing.state);
-			const why = record.why ? `: ${record.why}` : "";
-			const units = made.said.startsWith("changes/") ? ` ${CHANGE_UNITS}` : "";
-			return refused(
-				record.state === "refused"
-					? `Not taken: the node refused ${made.said}${why}. Nothing is wanted of it now.${units}${refusedWayOn([record], " ")}`
-					: `Not taken: the node has ended ${made.said}${why}, so it says no more of it. Nothing is wanted of it now.`,
-			);
+			return refused(notTaken(made, record));
 		}
 		if (record !== undefined) {
 			return answer(
@@ -417,11 +413,12 @@ async function read(
 			{ senses },
 		);
 	}
-	const records = ofOwn(sensing.state, tray.records);
-	readNow(sensing.state, records, true);
+	const { state } = sensing;
+	const records = asRead(state.refused, ofOwn(state, tray.records));
+	readNow(state, records, true);
 	const passed = passedOver(tray.passed ?? 0);
 	return answer(
-		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, sensing.state)}${beside}${refusedWayOn(records)}`,
+		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, state)}${beside}${refusedWay(state, senses, records)}`,
 		{ senses, records },
 	);
 }
@@ -579,8 +576,8 @@ async function wordBy(
 	const stood = ofOwn(state, standing.records);
 	const fresh = readNow(state, stood, true);
 	if (fresh.length > 0) return wordOf(fresh, passed);
-	if (stood.length > 0 && stood.every((one) => one.state !== "taken")) {
-		// Refused or ended, a want is told nothing more.
+	if (stood.length > 0 && stood.every(settled)) {
+		// Refused for good or ended, a want is told nothing more.
 		return {
 			summary: `Nothing this cell wants word of can change any more, so nothing is waited on: drop each, and say anew what is still wanted.\n${sensedText(stood.map(wantOf), stood, WAIT_CHARS)}${refusedSaysRead(stood)}`,
 		};
@@ -766,6 +763,7 @@ export function takeUpWait(
 	// whichever session it ran before.
 	waiting.state.seen = seenIn(work.seen);
 	waiting.state.stood = stoodIn(work.stood);
+	waiting.state.refused = refusalsIn(work.refused);
 	waiting.state.own = ownIn(work.own);
 	const still = work.still === true;
 	let armed: Armed | undefined;

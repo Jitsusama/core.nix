@@ -243,8 +243,12 @@ fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
         over["s-oldc01"] = over["s-tide01"].clone();
         over["s-skif01"] = json!({"today": {"dollars": 0.004, "said": ""}});
     });
-    // The same realm with spend-watch saying nothing at all.
-    let bare = contract::inputs_but(|realm| realm["spend"] = Value::Null);
+    // The same realm with spend-watch saying nothing at all, nor
+    // TIDE01's own harness what its calls cost.
+    let bare = contract::inputs_but(|realm| {
+        realm["spend"] = Value::Null;
+        realm["session"]["s-tide01"]["presence"]["usage"]["pi.cost.usd"] = Value::Null;
+    });
     let moving = crate::cells_place::lens(Standing::Moving);
     let (quiet, ended) = (
         crate::cells_place::lens(Standing::Quiet),
@@ -303,31 +307,28 @@ fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
 
 #[test]
 fn a_cells_row_says_an_amount_only_of_a_day_read_and_orders_by_the_book_that_said_it() {
-    let bare = contract::inputs_but(|realm| realm["spend"] = Value::Null);
     let moving = crate::cells_place::lens(Standing::Moving);
     // A session only the day's book names says its day, as its page
     // does; a file with no cut by session read no day, whatever its
-    // book of days holds, and the row ends with nothing, as its page
-    // says unread.
+    // book of days holds, and the row ends with no amount of the
+    // watch's: with what TIDE01's own harness counts, as its page says
+    // a floor there.
     let days = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = json!({}));
     let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
     // A watch on hold that still names the session read no day either.
     let held = contract::inputs_but(|realm| {
         realm["spend"]["findings"] = json!([{"key": "held"}]);
     });
+    let floor = vec![json!({"said": "about $6.42+", "keep": 1})];
     assert_eq!(
-        (
-            amounts(&side(&days, &moving, "TIDE01")),
-            side(&spanless, &moving, "TIDE01"),
-            side(&held, &moving, "TIDE01")
-        ),
-        (
+        [&days, &spanless, &held].map(|inputs| amounts(&side(inputs, &moving, "TIDE01"))),
+        [
             vec![json!({"said": "$7.88", "keep": 1})],
-            side(&bare, &moving, "TIDE01"),
-            side(&bare, &moving, "TIDE01")
-        ),
-        "by the day's own word where its spans don't name it, and no amount of a day \
-         the file didn't read or a hold's"
+            floor.clone(),
+            floor
+        ],
+        "by the day's own word where its spans don't name it, and of a day the file \
+         didn't read or a hold's no amount of the watch's: its own harness's floor"
     );
     // One only the day's book names has no amount to order by: the
     // costliest lens lists it, after every cell with one.

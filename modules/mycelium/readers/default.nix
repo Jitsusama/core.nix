@@ -195,6 +195,10 @@ in
 
   inherit sensed rounds roundsIn;
 
+  # What reads one first part of a source's units, for the readers of
+  # the sources a module says for itself (said.nix).
+  inherit host;
+
   # The reader's rounds, on a machine whose cells may sense a change.
   units = rounds {
     source = "changes";
