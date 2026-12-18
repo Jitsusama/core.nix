@@ -2930,12 +2930,17 @@ CARGO_HOME="../tmp-from-here/.cargo" TMPDIR="${work}/tmp-from-here" expect 2 mai
 # Nor does a program a writer's own settings name to watch a
 # repository's files run in the check's clone: git runs it as a
 # hook wherever it reads an index, whatever folder of hooks is named.
-printf '#!%s\npwd >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
+# Where it ran is read as the folder leads, on both sides: git names
+# the repository as the shell came to it, and a program it starts
+# may read where it stands past a link, as one under a folder for
+# temporary files that is a link does.
+asked_leads=$(cd "${asked_in}" && pwd -P)
+printf '#!%s\npwd -P >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
 chmod +x "${work}/watch"
 printf '[core]\n\tfsmonitor = %s\n' "${work}/watch" > "${work}/settings-watch"
 GIT_CONFIG_GLOBAL="${work}/settings-watch" expect 0 main red "red: holds" \
   "a watch a writer's own settings name changes no verdict"
-if grep -q -v -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+if grep -q -v -x -F "${asked_leads}" "${work}/watch-ran" 2> /dev/null; then
   echo "FAIL nor does it run in the check's clone" >&2
   failed=1
 fi
@@ -2943,7 +2948,7 @@ fi
 # where the writer stands, with those settings, it does.
 rm -f "${work}/watch-ran"
 GIT_CONFIG_GLOBAL="${work}/settings-watch" git status > /dev/null
-if ! grep -q -x -F "${asked_in}" "${work}/watch-ran" 2> /dev/null; then
+if ! grep -q -x -F "${asked_leads}" "${work}/watch-ran" 2> /dev/null; then
   echo "FAIL a watch a writer's settings name runs where the writer asks git" >&2
   failed=1
 fi
