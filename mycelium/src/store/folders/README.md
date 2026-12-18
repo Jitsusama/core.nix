@@ -43,7 +43,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   two: left in memory by a keep, and at each write-out said by what
   moved since the whole this store wrote, or written whole where
   that can't be said, what is older first. Both are written whole
-  as the machine's claim is taken and as it is let go.
+  as the machine's claim is taken and as it is let go. A whole is
+  written only where the record doesn't lie so.
 - `lagged.rs`: what a far session's machine last said of it that its
   file doesn't hold yet. A word that moved only its `at` and what it
   says of its run and of the work it shows is held in memory, read
@@ -147,14 +148,16 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `together.rs`: what moved in the claims folder since each record
   there was written whole, held by the node's own store and written
   out in one file, `moved.together`, once the oldest of it has
-  stood unwritten 60 seconds, as a claim is let go, and never where
-  nothing moved. Every reader lays what the file says of a record
-  over the whole it follows; the node writes a machine's records
-  whole, and says nothing more of them, as its claim is taken and
-  as it is let go. The file is held to no length of its own: what
-  it says of a record of what is held back is held to 16 KiB, past
-  which that record is written whole, and a record said in less
-  lies as it was however long the file is.
+  stood unwritten 60 seconds, and never where nothing moved. Every
+  reader lays what the file says of a record over the whole it
+  follows; the node writes a machine's records whole, and says
+  nothing more of them, as its claim is taken and as it is let
+  go. `together/` holds what it keeps apart from itself: a claim
+  let go, which leaves the file to its turn. The file is held to
+  no length of its own: what it says of a record of what is held
+  back is held to 16 KiB, past which that record is written whole,
+  and a record said in less lies as it was however long the file
+  is.
 - `vouched.rs`: a far session's file given a new time, as a link's
   keep gives each it carried every minute and a far word that goes
   unwritten gives its own, and not opened again for it. Where this

@@ -40,9 +40,12 @@
 //! and nothing is held of it after ([`Folders::settle`]): so a
 //! link apart that claims the machine next, and a build that knows
 //! no such file started after a node that stopped in order, read
-//! records that say everything. A node that starts holds what the
-//! file says as its own word until each claim is taken, and writes
-//! nothing until then.
+//! records that say everything. The file waits its turn through a
+//! claim let go ([`super::let_go`]): a word it holds of a record
+//! written whole since follows another whole than the one that
+//! lies there, and every reader passes such a word over. A node
+//! that starts holds what the file says as its own word until each
+//! claim is taken, and writes nothing until then.
 //!
 //! Every word the file holds is written again each time it is
 //! written, so the file costs what it holds and not what moved. It
@@ -82,6 +85,8 @@ use super::{
     Change, Folders, HELD_LONG, SAID, alters, plain_at, read_plain, safe, write_staged, write_whole,
 };
 use crate::store::held_back::since;
+
+mod let_go;
 
 /// The file of the claims folder that holds what moved.
 pub(super) const TOGETHER: &str = "moved.together";
@@ -206,6 +211,9 @@ struct Held {
     numbered: u64,
     /// Since when the oldest word unwritten has stood so.
     unwritten: Option<Instant>,
+    /// The whole each word follows in the file as this store last
+    /// wrote it, or found it as it began, by the record's name.
+    filed: BTreeMap<String, String>,
     /// The stamp of the file `said` was read from, where this store
     /// only reads it.
     read: Option<Stamp>,
@@ -327,6 +335,7 @@ impl Together {
             Ok(said) => (said, Ok(())),
             Err(why) => (BTreeMap::new(), Err(why)),
         };
+        held.filed = follows(said.iter());
         held.take(said);
         read
     }
@@ -335,6 +344,17 @@ impl Together {
     /// whole.
     pub(super) fn says(&self, file: &str) -> bool {
         self.held().said.contains_key(file)
+    }
+
+    /// Whether nothing is said of any record since its whole.
+    pub(super) fn says_nothing(&self) -> bool {
+        self.held().said.is_empty()
+    }
+
+    /// The whole that the file, as this store last wrote it, says
+    /// the record `file` follows: none where it says no word of it.
+    pub(super) fn filed(&self, file: &str) -> Option<String> {
+        self.held().filed.get(file).cloned()
     }
 
     /// The number of what is said of each record whose file's name
@@ -442,20 +462,33 @@ impl Together {
     /// Writes the file out as this store holds it, or takes it away
     /// where it holds nothing.
     pub(super) fn write(&self) -> io::Result<()> {
-        let held = self.held();
+        let mut held = self.held();
         let said: BTreeMap<&str, &Since> = (held.said.iter())
             .map(|(file, (_, since))| (file.as_str(), since))
             .collect();
         if said.is_empty() {
-            return match fs::remove_file(&self.path) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            };
+            match fs::remove_file(&self.path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        } else {
+            let text = serde_json::to_vec(&said).map_err(io::Error::other)?;
+            let claims = self.path.parent().unwrap_or(Path::new("."));
+            write_staged(claims, TOGETHER, &text, |_| Ok(()))?;
         }
-        let text = serde_json::to_vec(&said).map_err(io::Error::other)?;
-        let claims = self.path.parent().unwrap_or(Path::new("."));
-        write_staged(claims, TOGETHER, &text, |_| Ok(()))
+        let filed = follows(said);
+        held.filed = filed;
+        Ok(())
     }
+}
+
+/// The whole each word of `said` follows, by its record's name.
+fn follows<'a, N: AsRef<str>>(
+    said: impl IntoIterator<Item = (N, &'a Since)>,
+) -> BTreeMap<String, String> {
+    (said.into_iter())
+        .map(|(file, since)| (file.as_ref().to_owned(), since.follows.clone()))
+        .collect()
 }
 
 /// The bytes of the record `file`, written whole as `whole`, with
@@ -553,30 +586,6 @@ impl Folders {
         let held = claimed.contains(name);
         drop(claimed);
         held && self.together.writes()
-    }
-
-    /// Whether anything is held of `machine`'s records: said of one
-    /// since its whole, or kept of what it holds back.
-    fn says_of(&self, machine: &str) -> bool {
-        let mut endings = [HELD_LONG, HELD, SAID].into_iter().chain(SMALL);
-        self.held_keeps.pair(machine).is_some()
-            || endings.any(|ending| self.together.says(&format!("{machine}{ending}")))
-    }
-
-    /// Settles `machine`'s records as its claim is let go, and
-    /// where anything was held of them writes out what else moved,
-    /// with nothing of that machine: a link ends with its claim, and
-    /// a node that stops ends each, so one that stops in order
-    /// leaves every record whole. A claim let go that nothing was
-    /// said under writes nothing, as one taken for the moment of a
-    /// look is each second.
-    pub(super) fn unclaimed(&self, machine: &str) {
-        let said = self.says_of(machine);
-        let settled = self.settle(machine);
-        let written = if said { self.write_together() } else { Ok(()) };
-        if let Err(why) = settled.and(written) {
-            said!("what moved in the claims isn't written as a link ends: {why}");
-        }
     }
 
     /// What the record `file` of the claims folder now says, as the
