@@ -317,7 +317,32 @@ describe("a pi on a worker machine", () => {
 		},
 	);
 
-	it("names nothing for a session its pi left for another runtime while it was asked", async () => {
+	it("names nothing where its runtime ended while its node was asked what its hold starts with", async () => {
+		let answer: (command: readonly string[]) => void = () => {};
+		const named: (readonly string[])[] = [];
+		const namer = recordNamer({
+			say: () => {},
+			astray: () => undefined,
+			held: () =>
+				new Promise((resolve) => {
+					answer = (command) => resolve({ ok: true, command });
+				}),
+			name: async (_socket, command) => {
+				named.push(command);
+				return { ok: true, held: "h1" };
+			},
+		});
+
+		namer.runs(onWorker());
+		await quietFor(5);
+		namer.left();
+		answer(CARRIES_ON);
+		await quietFor(20);
+
+		expect(named).toEqual([]);
+	});
+
+	it("names nothing of an ask its runtime's end let go, and is asked again at its next run's end where it stayed", async () => {
 		let answer: (why: string | undefined) => void = () => {};
 		const { namer, heard } = namerOf(
 			CARRIES_ON,
@@ -333,8 +358,13 @@ describe("a pi on a worker machine", () => {
 		namer.left();
 		answer(undefined);
 		await quietFor(20);
+		const letGo = { named: [...heard.named], held: heard.held };
+		namer.ended();
+		answer(undefined);
+		await until("it is named", () => heard.named.length === 1);
 
-		expect(heard).toMatchObject({ named: [], unnamed: [], held: 0 });
+		expect(letGo).toEqual({ named: [], held: 0 });
+		expect(heard.unnamed).toEqual([]);
 	});
 
 	it("takes its naming back as it goes on to a conversation with no record", async () => {

@@ -100,10 +100,14 @@ export const byNameOff = (
 			},
 		);
 		const stops = setTimeout(() => {
-			child.kill("SIGKILL");
-			child.stdout?.destroy();
-			child.stderr?.destroy();
-			resolve({ status: null, stdout: "", failed: "ETIMEDOUT" });
+			// A thread held past its time finds this due beside an answer
+			// that came in time: one more turn lets that answer be taken.
+			setImmediate(() => {
+				child.kill("SIGKILL");
+				child.stdout?.destroy();
+				child.stderr?.destroy();
+				resolve({ status: null, stdout: "", failed: "ETIMEDOUT" });
+			});
 		}, withinMs);
 		// It is asked with nothing to read, as byName asks it.
 		child.stdin?.end();

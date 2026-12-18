@@ -239,9 +239,10 @@ export interface RecordNamer {
 	/** A run of it ended. */
 	ended(): void;
 	/**
-	 * This pi left its session for a runtime with a namer of its own, as
-	 * a reload, a resume or a fork makes one: what is still being asked
-	 * here names nothing.
+	 * Its runtime ended, for a quit or for a runtime with a namer of
+	 * its own, as a reload, a resume or a fork makes one: what is still
+	 * being asked here names nothing. Only the ask under way is let go,
+	 * so a pi that stays after all is asked of at its next run's end.
 	 */
 	left(): void;
 	/** What its hold was named was taken back, and it stays. */
@@ -298,9 +299,11 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 	};
 
 	// The question of whether it would stray takes about a second where
-	// a program has to answer it, and a pi can leave its session in one.
-	const movedOn = (its: HeldPi): boolean =>
-		pi === undefined || keyOf(pi) !== keyOf(its);
+	// a program has to answer it, and a pi can leave its session in one:
+	// by a start this namer hears, or by its runtime's end, counted here.
+	let ends = 0;
+	const movedOn = (its: HeldPi, asked: number): boolean =>
+		ends !== asked || pi === undefined || keyOf(pi) !== keyOf(its);
 
 	const bySocket = async (
 		socket: string,
@@ -312,13 +315,14 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		if (its.env[SANDBOX_VARIABLE]?.trim() === "strict") {
 			return { why: STRICT_NAMED_NONE };
 		}
+		const asked = ends;
 		const astray = await (options.astray === undefined
 			? judgedAskingOff((asks) => wouldStray(its, saysAt, asks))
 			: options.astray(its));
-		if (movedOn(its)) return MOVED_ON;
+		if (movedOn(its, asked)) return MOVED_ON;
 		if (astray !== undefined) return { why: astray };
 		const held = await (options.held ?? askHeld)(socket);
-		if (movedOn(its)) return MOVED_ON;
+		if (movedOn(its, asked)) return MOVED_ON;
 		if (!held.ok) {
 			const why = `its node wouldn't say what its hold starts with: ${held.why}`;
 			return { why, passing: true };
@@ -410,7 +414,7 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		},
 		ended: ask,
 		left() {
-			pi = undefined;
+			ends += 1;
 		},
 		takenBack(session) {
 			if (pi?.session !== session) return;

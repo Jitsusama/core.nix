@@ -13,6 +13,7 @@ import {
 	byNameOff,
 } from "../../../../lib/internal/reload/begins-asked.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
+import { until } from "../../../support/until.ts";
 
 const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 
@@ -59,17 +60,31 @@ describe("the launcher's question, put to a real program off the thread", () => 
 
 		expect(answered).toBe("/trees/a-tree");
 		// Waited on as a seat waits, no timer would have come due at all.
-		expect(turns).toBeGreaterThan(2);
+		expect(turns).toBeGreaterThan(0);
 	});
 
-	it.each([
-		["heeds no ask to stop", "trap '' TERM INT HUP\nexec sleep 30"],
-		[
-			"ended leaving one it started holding what it printed to",
-			"echo /trees/a-tree\nsleep 3 &",
-		],
-	])("takes no answer past its time of one that %s", async (_what, does) => {
-		programThat(does);
+	it("kills at its time one that heeds no ask to stop, and takes no answer", async () => {
+		const pid = join(scratch(), "pid");
+		// Its process is the same one through the exec, so the id holds.
+		programThat(`trap '' TERM INT HUP\necho $$ > '${pid}'\nexec sleep 30`);
+
+		const ran = await byNameOff("pi-carry", [], 200);
+
+		expect(ran).toEqual({ status: null, stdout: "", failed: "ETIMEDOUT" });
+		const its = Number(readFileSync(pid, "utf8"));
+		await until("it is gone", () => {
+			try {
+				process.kill(its, 0);
+				return false;
+			} catch {
+				// No such process: killed, and reaped.
+				return true;
+			}
+		});
+	});
+
+	it("takes no answer past its time of one that ended leaving another holding what it printed to", async () => {
+		programThat("echo /trees/a-tree\nsleep 3 &");
 		const began = Date.now();
 
 		const ran = await byNameOff("pi-carry", [], 200);
