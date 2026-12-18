@@ -7434,6 +7434,7 @@ ShellRoot {
         changedThingsShowAgain(toDo, lookAt);
         trayLightsForWhatNeedsHim(toDo, lookAt);
         forYouIsFiveMenus(toDo, lookAt);
+        forYouHoldsFourKinds(toDo, lookAt);
         forYouKeepsLater(toDo);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
@@ -10709,6 +10710,109 @@ ShellRoot {
             ["To Look At", "To Try", "To Read"]);
         agents.forYou = [];
         WaitingOnYou.now = [];
+        now.lookTexts = {};
+        laid();
+    }
+
+    // For You holds four kinds of entry and no row that holds rows but its
+    // menus (O3RDTN's design, ruled by VV0WMB, 2026-12-18; the person the
+    // same day: "the sub-resource types were not thought through and are
+    // often confusing to me"). Each entry wears its kind's mark, leads
+    // with what it asks and names whose it is in its note. Needs You
+    // lists a critical notice unread as its own entry, first, then his
+    // own and each session's as one block, with no row
+    // named Agents or Desktop and no heading; Might Interest You lists
+    // what was left to look at, to try and to read as one run. :filter
+    // offers the four kinds and no other, and For You's own row counts by
+    // menu, its first figure the one number the tray says. What an older
+    // dd on a row that held rows took out crosses the change with him
+    // (Y2YBTS, 2026-12-18): a look into Later, a critical notice as
+    // cleared from For You, nothing read.
+    function forYouHoldsFourKinds(toDo, lookAt) {
+        const asking = (address, said) => ({ address, title: `Session ${address}`, presence: {
+            session: `s-${address}`, addresses: [], wants: { kind: "question", said,
+                since: "2026-11-17T07:00:00Z" } } });
+        const first = asking("KINDA", "Which branch?");
+        const given = (kind, name) => ({ row: { key: `agent:${kind}:${name}`, name: name,
+            forYou: { kind: kind, source: "sessions" } },
+            thing: { kind: kind, since: Date.now(), due: null } });
+        const battery = { id: 71, at: Date.now(), app: "power", summary: "Battery at 5%",
+            urgency: "critical", read: false };
+        const marks = { ask: Theme.glyph.reply, "to-do": Theme.glyph.waitsOnJoel,
+            look: Theme.glyph.look, notice: Theme.glyph.notifications };
+        const holders = ["Agents", "Desktop", "Slack", "To Look At", "To Try", "To Read"];
+        const holds = rows => rows.filter(row => row.heading === true
+            || holders.includes(row.name)
+            || String(row.key).startsWith("on:waitingOnYou:kind:")).map(row => row.name);
+        const told = rows => rows.map(row => [row.forYou?.kind ?? "", row.name,
+            row.glyph === marks[row.forYou?.kind]]);
+        const [sessionsWere, askedWere, historyWere] = [WaitingOnYou.sessionOf, agents.asked,
+            Notices.history];
+        const [goneWere, laterWere, clearedWere] = [now.givenGone, now.laterSaved,
+            now.clearedAt];
+        Sessions.wanting = [first, asking("KINDB", "Where to?")];
+        agents.asked = { KINDA: "Which branch?", KINDB: "Where to?" };
+        WaitingOnYou.now = [toDo("File the Receipts")];
+        WaitingOnYou.sessionOf = { "File the Receipts": first };
+        now.lookTexts = { "x.json": lookAt("x", "Read X"), "y.json": lookAt("y", "Read Y"),
+            "z.json": lookAt("z", "Read Z") };
+        agents.forYou = [given("try", "Try the Portal")];
+        Notices.history = [battery];
+        const needs = () => now.waitingRows()[0].verbs();
+        const interest = () => now.waitingRows()[2].verbs();
+        same("Needs You lists its four entries one step in, the notice first, then each "
+            + "session's as one block its ask leads, each wearing its kind's mark",
+            told(needs()), [["notice", "Battery at 5%", true], ["ask", "Which branch?", true],
+                ["to-do", "File the Receipts", true], ["ask", "Where to?", true]]);
+        same("with no row named Agents or Desktop and no heading", holds(needs()), []);
+        same("each names whose it is in its note: a notice its sender, an ask its session, "
+            + "and a to-do the session behind it",
+            needs().map(row => row.forYou?.kind === "to-do"
+                ? String(row.note).includes("Session KINDA") : row.note),
+            ["power", "Session KINDA", true, "Session KINDB"]);
+        same("Might Interest You lists the three looks and the thing to try as four looks, "
+            + "one run, each wearing a look's mark",
+            told(interest()).sort(), [["look", "Read X", true], ["look", "Read Y", true],
+                ["look", "Read Z", true], ["look", "Try the Portal", true]]);
+        same("with no row named To Look At, To Try or To Read", holds(interest()), []);
+        same(":filter offers the four kinds and no other, each by its name with how many",
+            now.filterCommands(null)[0].args("").filter(one => one.field === "kind")
+                .map(one => [one.value, one.note, one.side]),
+            [["ask", "Asks", "2"], ["to-do", "To-Dos", "1"], ["look", "Looks", "4"],
+                ["notice", "Notices", "1"]]);
+        same("For You's row counts by menu, its first figure Needs You's entries and the "
+            + "tray's", [now.toDoCount, now.waiting.side, inTray.value],
+            [4, "4 need you \u00b7 4 of interest", "4"]);
+        // What an older record keeps crosses the change: the look a dd on
+        // To Look At took out stands in Later, saved, and the notice a dd
+        // on Desktop's row hid is cleared from For You, nothing read.
+        const lookX = now.forYouItems.find(item => item.look === "x")?.is ?? "";
+        const marked = Notices.marks.length;
+        now.givenLeaves({ "on:waitingOnYou:kind:look": JSON.stringify([lookX]),
+            "on:waitingOnYou:lately:desktop": JSON.stringify([`71 ${battery.at} `]) });
+        now.heldCarried();
+        same("an older dd on To Look At is carried into Later as saved, and one on Desktop's "
+            + "row as its notice cleared from For You, none marked read and none counted",
+            [Object.keys(now.givenGone), later().map(row => row.name),
+                told(interest()).map(row => row[1]).sort(), told(needs()).map(row => row[0]),
+                now.toDoCount, inTray.value, Notices.marks.length - marked],
+            [[], ["Read X"], ["Read Y", "Read Z", "Try the Portal"],
+                ["ask", "to-do", "ask"], 3, "3", 0]);
+        now.givenLeaves(goneWere);
+        now.laterLeaves(laterWere);
+        now.clearedLeaves(clearedWere);
+        // One alone needs him, and home's row with nothing needing him says
+        // the same run less its first figure.
+        Sessions.wanting = [];
+        Notices.history = historyWere;
+        same("one entry alone needs you, in the singular", now.waiting.side,
+            "1 needs you \u00b7 4 of interest");
+        WaitingOnYou.now = [];
+        same("with nothing needing him For You's row and home's say what is left, by menu",
+            [now.waiting.side, now.homeSays()], ["4 of interest", "4 of interest"]);
+        agents.forYou = [];
+        agents.asked = askedWere;
+        WaitingOnYou.sessionOf = sessionsWere;
         now.lookTexts = {};
         laid();
     }

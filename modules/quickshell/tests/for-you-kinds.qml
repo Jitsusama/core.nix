@@ -64,6 +64,18 @@ QtObject {
         expect("a notice is never an ask, whatever it says of a pick",
             Kinds.of({ kind: "notice", picks: true }), "notice");
 
+        // What a source gives For You says its own kind where it knows
+        // better than where it stands does: the offer to choose a
+        // microphone by ear stands among the things to try and is his to
+        // do (O3RDTN, 2026-12-18). A word that is no kind says nothing.
+        expect("what a source says is a to-do is one, wherever it stands",
+            Kinds.of({ kind: "try", entry: "to-do" }), "to-do");
+        expect("a source may say any of the four",
+            Kinds.KINDS.map(entry => Kinds.of({ kind: "do", entry })), Kinds.KINDS);
+        expect("a word that is no kind says nothing of it",
+            ["agent", "", null, "constructor"].map(entry => Kinds.of({ kind: "try", entry })),
+            ["look", "look", "look", "look"]);
+
         // Each kind's mark, the theme's name for it, and no two alike.
         expect("each kind's mark", Kinds.KINDS.map(kind => Kinds.markOf(kind)),
             ["reply", "waitsOnJoel", "look", "notifications"]);

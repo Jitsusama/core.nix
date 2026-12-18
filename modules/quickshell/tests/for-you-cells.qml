@@ -4,12 +4,12 @@
 // modules/quickshell/launcher/ForYou.js, ForYouCells.js and Order.js beside
 // this file and runs `qml -platform offscreen for-you-cells.qml`. Each case
 // is one of What Needs Me's rules (42P0R4 and Y2YBTS, 2026-11-18): a cell's
-// rows under it, the cells by their heaviest, what a cell asks leading it;
-// each heading in Agents' words for its cell; a session's own notices found
-// by the cell they name and standing under it; and every cell's heading
-// and rows inside Agents, never at For You's top (Joel, 2026-11-25).
-// The case "no session's heading or row stands at For You's top, only Agents
-// among his own" is the one that says so.
+// rows together, the cells by their heaviest, what a cell asks leading it;
+// each cell named in Agents' words for it; a session's own notices found
+// by the cell they name and standing with its rows; and a menu's rows laid
+// flat, with no heading and no row holding the cells' (O3RDTN's design,
+// ruled by VV0WMB, 2026-12-18). The case "no heading and no row holding
+// rows stands among a menu's" is the one that says so.
 import QtQuick
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
@@ -53,37 +53,38 @@ QtObject {
             Cells.byCell([{ name: "one" }], () => ({ title: "x" }))
                 .map(group => group.cell), [null]);
         expect("nothing, no groups", Cells.byCell(undefined, () => cellA), []);
-        // What leads For You's rows of what needs him, read without making
-        // any, as laidOut lays them out, so home's row can name what
-        // Return, Return reaches: his own where it weighs no less than any
-        // cell's, else Agents, by the first cell's first (round 5, F43).
+        // What leads a menu's rows, read without making any, as flat lays
+        // them, so home's row can name what Return, Return reaches: his
+        // own where it weighs no less than any cell's, else the first
+        // cell's first (round 5, F43).
         const ownItem = { name: "own", weight: 5 };
         const askedItem = { name: "asked", weight: 5 };
         const lighterItem = { name: "lighter", weight: 3 };
+        const leads = groups => Cells.leading(groups)?.name ?? null;
         expect("his own leads where it weighs as much as a cell's",
-            Cells.leading([{ cell: null, items: [ownItem] }, { cell: cellA, items: [askedItem] }]),
-            { item: ownItem, gathered: false });
-        expect("a cell's heavier, Agents leads, by the first cell's first",
-            Cells.leading([{ cell: null, items: [lighterItem] },
-                { cell: cellA, items: [askedItem] }]), { item: askedItem, gathered: true });
-        expect("no cell, his own", Cells.leading([{ cell: null, items: [ownItem] }]),
-            { item: ownItem, gathered: false });
-        expect("nothing, nothing leads", Cells.leading([]), null);
+            leads([{ cell: null, items: [ownItem] }, { cell: cellA, items: [askedItem] }]),
+            "own");
+        expect("a cell's heavier, the first cell's first leads",
+            leads([{ cell: null, items: [lighterItem] }, { cell: cellA, items: [askedItem] }]),
+            "asked");
+        expect("what leads is the item itself, as it was given",
+            Cells.leading([{ cell: null, items: [ownItem] }]) === ownItem, true);
+        expect("nothing, nothing leads", [Cells.leading([]), Cells.leading(undefined)],
+            [null, null]);
         // A cell is weighed by its heaviest item, not the one it leads with:
         // byCell puts its ask first whatever it weighs, so an ask at nothing
-        // beside a look it left at 5 outweighs his own at 4, as laidOut lays
-        // Agents first (#6777's sixth review, F54).
+        // beside a look it left at 5 outweighs his own at 4, as flat lays
+        // its block first (#6777's sixth review, F54).
         const askAtNothing = { name: "ask", weight: 0 };
         const leftLook = { name: "left", weight: 5 };
         const ownAtFour = { name: "own", weight: 4 };
         const heaviestBehind = [{ cell: null, items: [ownAtFour] },
             { cell: cellA, items: [askAtNothing, leftLook] }];
-        expect("a cell weighs its heaviest, not the item it leads with",
-            Cells.leading(heaviestBehind), { item: askAtNothing, gathered: true });
-        expect("and laidOut lays Agents first there too",
-            Cells.laidOut(heaviestBehind, items => items.map(item => item.name),
-                cell => `cell ${cell.address}`, (inside, weight) => `agents ${weight}`)[0],
-            "agents 5");
+        expect("a cell weighs its heaviest, not the item it leads with, and what leads is "
+            + "the row flat lays first",
+            [leads(heaviestBehind),
+                Cells.flat(heaviestBehind, items => items.map(item => item.name))[0]],
+            ["ask", "ask"]);
         // What a cell asks leads it, whatever a look it left weighs, since
         // the ask is what holds the session up; the cells stay where their
         // heaviest put them.
@@ -93,27 +94,10 @@ QtObject {
         expect("what a cell asks leads it, the rest in the order they came",
             led.map(group => group.items.map(item => item.name)), [["ask", "look"], ["own"]]);
 
-        // The groups laid out: Joel's own loose, and the cells' gathered into
-        // one row, ASKED here, holding each one's heading over its rows. A
-        // group whose rows all went as they were made is left out, and with
-        // no cell's left nothing is gathered, so no heading stands alone.
+        // A row is made for each item, none for one whose row went as it
+        // was made.
         const rowsOf = items => items.filter(item => item.name !== "gone")
             .map(item => item.name);
-        const headingOf = cell => `# ${cell?.address ?? "yours"}`;
-        const gather = (inside, weight) => ({ asked: inside, weight });
-        const laid = groups => Cells.laidOut(groups, rowsOf, headingOf, gather);
-        expect("Joel's own loose, each cell's heading over its rows inside the one gathered",
-            laid(grouped), [{ asked: ["# AAAAAA", "one", "four", "# BBBBBB", "three"],
-                weight: 9 }, "two", "five"]);
-        expect("a lone cell is still gathered and named",
-            laid(Cells.byCell([{ name: "one" }], () => cellA)),
-            [{ asked: ["# AAAAAA", "one"], weight: 0 }]);
-        expect("only Joel's own, nothing gathered, no heading over them",
-            laid(Cells.byCell([{ name: "two" }, { name: "five" }], () => null)), ["two", "five"]);
-        expect("a cell whose rows all went gathers nothing, and leaves Joel's own unheaded",
-            laid(Cells.byCell([{ name: "gone" }, { name: "two" }],
-                item => item.name === "gone" ? cellA : null)), ["two"]);
-        const top = laid(grouped).map(one => typeof one === "string" ? one : "ASKED");
 
         // The groups laid flat, as a menu holds them once nothing in For You
         // holds rows but its menus (O3RDTN's design, ruled by VV0WMB,
@@ -161,29 +145,22 @@ QtObject {
                 { name: "y", weight: 1 }], item => item.cell ?? null),
             items => items.reduce((rows, item) => rows.concat([item.name, `${item.name}'s`]),
                 [])), ["x", "x's", "y", "y's"]);
-        expect("no session's heading or row stands at For You's top, only Agents"
-            + " among his own", [top.filter(one => one.startsWith("#")),
-            top.filter(one => ["one", "three", "four"].includes(one)), top],
-        [[], [], ["ASKED", "two", "five"]]);
-        expect("nothing laid out, nothing", laid([]), []);
+        expect("no heading and no row holding rows stands among a menu's",
+            Cells.flat(grouped, rowsOf).filter(row => typeof row !== "string"), []);
+        expect("nothing laid out, nothing", [Cells.flat([], rowsOf), Cells.flat(undefined,
+            rowsOf)], [[], []]);
 
-        // A heading says its cell as Agents' row for it does, its name and
-        // how the agents daemon says it stands, never words made here; its
-        // title alone while the daemon says neither. A title is filled in
-        // once, as it reads: `$&` and `{doing}` in it stay as they are.
-        const said = { cell: "{title} \u00b7 {doing}", yours: "yours alone" };
-        expect("a cell's heading, its served name and how it stands",
-            Cells.headingName(cellA, { name: "Served A", doing: "needs you" }, said),
-            "Served A \u00b7 needs you");
-        expect("no row served, its title alone", Cells.headingName(cellA, null, said), "a");
+        // Whose an entry is, for its note: its cell as Agents' row for it
+        // names it, never words made here (Y2YBTS, 2026-11-18); its title
+        // while the daemon serves no name, its address with neither, and
+        // nothing where no cell is behind it, never how it stands, which
+        // its own row in Agents says.
+        expect("a cell by its served name, never how it stands",
+            Cells.titleOf(cellA, { name: "Served A", doing: "needs you" }), "Served A");
+        expect("no row served, its title", Cells.titleOf(cellA, null), "a");
         expect("no title, its address",
-            Cells.headingName({ address: "cccccc" }, { doing: "" }, said), "CCCCCC");
-        expect("Joel's own heading", Cells.headingName(null, null, said), "yours alone");
-        expect("a title filled in as it reads",
-            Cells.headingName(cellA, { name: "$& and {doing}", doing: "working" }, said),
-            "$& and {doing} \u00b7 working");
-        expect("no words, nothing made up", Cells.headingName(cellA, { doing: "working" }, {}),
-            "");
+            Cells.titleOf({ address: "cccccc" }, { doing: "" }), "CCCCCC");
+        expect("no cell behind it, nothing", Cells.titleOf(null, null), "");
 
         // A desktop notice a session raised names its cell as a link, which
         // finds the session among those held by any address it answers to,
@@ -383,43 +360,23 @@ QtObject {
         const noticed = ForYou.banded([{ kind: "notice",
             thing: Cells.noticeThing({ at: now - hour }) }], now);
         expect("a session's notice needs Joel now, weighed as it's waited",
-            [noticed.now.length, noticed.now[0]?.weight],
+            [noticed.all.length, noticed.all[0]?.weight],
             [1, ForYou.weigh({ since: now - hour }, now).weight]);
 
-        // Agents stands among Joel's own before the first that weighs
-        // less than the heaviest it holds, as agentAt places it (Y2YBTS,
-        // 2026-11-18 15:49), however its cells' asks lead their rows.
-        const own = [{ name: "two", weight: 9 }, { name: "five", weight: 2 }];
-        const asking = (weight, also) => Cells.laidOut(Cells.byCell(own.concat([
-            { name: "look", weight, cell: cellA }, { name: "ask", weight: 0, cell: cellA,
-                asks: true }], also ?? []), item => item.cell ?? null, item => item.asks === true),
-        rowsOf, headingOf, inside => `ASKED ${inside.join(" ")}`);
-        expect("before the first lighter row, its ask leading its cell", asking(5),
-            ["two", "ASKED # AAAAAA ask look", "five"]);
-        expect("heaviest of all, first", asking(10), ["ASKED # AAAAAA ask look", "two", "five"]);
-        expect("lightest, last", asking(1), ["two", "five", "ASKED # AAAAAA ask look"]);
-        expect("a second cell inside it, after the first, by its heaviest",
-            asking(5, [{ name: "three", weight: 4, cell: cellB }]),
-            ["two", "ASKED # AAAAAA ask look # BBBBBB three", "five"]);
-        expect("nothing of his own, it alone",
-            Cells.laidOut(Cells.byCell([{ name: "one", weight: 3 }], () => cellA), rowsOf,
-                headingOf, inside => `ASKED ${inside.join(" ")}`), ["ASKED # AAAAAA one"]);
-        // It stands where banded's agentAt puts it, a row weighing the same
-        // before it, so For You and its :filter, which reads agentAt, list
-        // in one order; `all` holds what agents ask among the rest.
+        // What needs him now as it is banded lays flat as it weighs: of
+        // those alike his own stands before a cell's block, so For You and
+        // its :filter list in one order.
         const ask = name => ({ kind: "agent", thing: { kind: "todo", blocks: 1,
             since: now - hour }, name, cell: cellA });
         const tied = ForYou.banded([ask("a"), ask("b"), { kind: "do", thing: { kind: "todo",
             blocks: 1, since: now - hour }, name: "tie" }, { kind: "do",
             thing: { kind: "todo" }, name: "light" }], now);
-        const tiedNames = tied.now.map(one => one.name);
-        expect("a tie stands before it, where agentAt puts it",
-            [Cells.laidOut(Cells.byCell(tied.all, one => one.cell ?? null), rowsOf, headingOf,
-                () => "ASKED"),
-                tiedNames.slice(0, tied.agentAt).concat(["ASKED"], tiedNames.slice(tied.agentAt))],
-            [["tie", "ASKED", "light"], ["tie", "ASKED", "light"]]);
-        expect("a lone ask is among all of them too",
-            ForYou.banded([ask("a")], now).all.map(one => one.name), ["a"]);
+        expect("what is banded lays flat, a tie of his own before the cell's block",
+            Cells.flat(Cells.byCell(tied.all, one => one.cell ?? null), rowsOf),
+            ["tie", "a", "b", "light"]);
+        expect("a lone ask stands as itself",
+            Cells.flat(Cells.byCell(ForYou.banded([ask("a")], now).all,
+                one => one.cell ?? null), rowsOf), ["a"]);
 
         if (failures.length > 0) {
             for (const failure of failures)

@@ -118,6 +118,13 @@ function leading(groups) {
     return { item: cells[0].items[0], gathered: true };
 }
 
+// Whose an entry is, for its note. A stub, so its cases in
+// tests/for-you-cells.qml fail by what they assert: the next commit
+// names the cell.
+function titleOf(cell, served) {
+    return "";
+}
+
 // A cell's heading as Agents' own row says the cell: its name and how it
 // stands as the agents daemon words them (`served`, Agents' row for it, or
 // null), never words made here (Y2YBTS, 2026-11-18); its title alone, or

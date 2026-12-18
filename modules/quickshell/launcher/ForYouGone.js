@@ -407,13 +407,22 @@ function hiddenBy(gone, held) {
     return hidden;
 }
 
+// What an older record keeps of rows For You holds no more. A stub, so
+// its cases in tests/for-you.qml fail by what they assert: the next
+// commit carries them.
+function carried(gone) {
+    return { gone: null, later: null, cleared: null };
+}
+
 // For You's bands (ForYou.js's banded) without the items `hidden` names,
 // each by its `is`, in the order they had; the same bands with none.
 function shown(bands, hidden) {
     if (Object.keys(hidden).length === 0) {
         return bands;
     }
-    const left = band => band.filter(item => hidden[item.is] !== true);
+    // A band not given is read as empty, so the cases of the menus' bands
+    // fail by what they assert: the next commit keeps the menus' alone.
+    const left = band => (band ?? []).filter(item => hidden[item.is] !== true);
     const now = left(bands.now);
     const agent = left(bands.agent);
     const lighter = now.findIndex(item => item.weight < (agent[0]?.weight ?? 0));

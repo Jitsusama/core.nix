@@ -488,19 +488,17 @@ QtObject {
         // only while it blocks a session; one of those only due within the
         // day, or overdue, is his to read today with nobody stuck, so it
         // stands apart and what needs him means one thing (VV0WMB,
-        // 2026-12-15); the rest stand in their kind's own row (VKCF3Z,
-        // 2026-11-09).
-        // The bands an item stands in, `all` aside, which holds what two of
-        // them do, and `interest`, which holds what three do.
-        const joined = ["all", "interest"];
+        // 2026-12-15); the rest are of interest, one run whichever kind
+        // each is, since no row holds a kind's any more (O3RDTN's design,
+        // ruled by VV0WMB, 2026-12-18). A band is a menu's: `all` Needs
+        // You's, `due` Important's and `interest` Might Interest You's.
         const band = (kind, thing) => {
             const bands = ForYou.banded([{ kind, thing, name: "it" }], now);
-            return Object.keys(bands).filter(key => !joined.includes(key)
-                && bands[key].length > 0);
+            return Object.keys(bands).filter(key => bands[key].length > 0);
         };
-        expect("a to-do needs him now", band("do", { kind: "todo" }), ["now"]);
+        expect("a to-do needs him now", band("do", { kind: "todo" }), ["all"]);
         expect("a look that blocks a session is lifted", band("look",
-            { kind: "look", blocks: 1 }), ["now"]);
+            { kind: "look", blocks: 1 }), ["all"]);
         expect("a look due within the day is his to read today, and needs him no more for it",
             band("look", { kind: "look", due: now + 5 * hour }), ["due"]);
         expect("a look overdue is too", band("look", { kind: "look", due: now - hour }),
@@ -508,47 +506,44 @@ QtObject {
         expect("a thing to try due within the day is too", band("try",
             { kind: "look", due: now + 5 * hour }), ["due"]);
         expect("one that blocks a session needs him now, due or not", band("look",
-            { kind: "look", blocks: 1, due: now - hour }), ["now"]);
+            { kind: "look", blocks: 1, due: now - hour }), ["all"]);
         expect("a to-do due within the day needs him now, as any to-do", band("do",
-            { kind: "todo", due: now + 5 * hour }), ["now"]);
-        expect("a look that doesn't goes in To Look At", band("look",
-            { kind: "look", since: now - 7 * hour }), ["look"]);
-        expect("a look due in three days goes in To Look At", band("look",
-            { kind: "look", due: now + 72 * hour }), ["look"]);
+            { kind: "todo", due: now + 5 * hour }), ["all"]);
+        expect("a look that doesn't is of interest", band("look",
+            { kind: "look", since: now - 7 * hour }), ["interest"]);
+        expect("a look due in three days is of interest", band("look",
+            { kind: "look", due: now + 72 * hour }), ["interest"]);
         expect("a thing to try that blocks is lifted", band("try",
-            { kind: "look", blocks: 2 }), ["now"]);
-        expect("a thing to try that doesn't goes in To Try", band("try",
-            { kind: "look", since: now - hour }), ["try"]);
-        expect("a kind with no row of its own needs him now", band("notice",
-            { kind: "look" }), ["now"]);
-        // What agents ask stands together in :filter's flat order, never
-        // loose among the to-dos, however it presses, once two ask (Joel,
-        // 2026-11-18 10:18); For You's own rows gather even one into Agents
-        // (ForYouCells.js, Joel 2026-11-25 21:52), as for-you-cells.qml holds.
+            { kind: "look", blocks: 2 }), ["all"]);
+        expect("a thing to try that doesn't is of interest", band("try",
+            { kind: "look", since: now - hour }), ["interest"]);
+        expect("a kind that is none of interest needs him now", band("notice",
+            { kind: "look" }), ["all"]);
+        // What agents ask stands among what needs him now by its weight,
+        // however few ask: no row gathers it (O3RDTN's design, 2026-12-18),
+        // and whose each is, is ForYouCells.js's flat to lay out.
         const asks = (...others) => ForYou.banded([
             { kind: "agent", thing: { kind: "todo", blocks: 1, since: now - hour }, name: "a" },
             { kind: "agent", thing: { kind: "todo", blocks: 1, since: now - 9 * hour,
                 due: now - hour }, name: "c" }
         ].concat(others), now);
-        const placed = bands => [bands.now.map(one => one.name), bands.agent.map(one =>
-            one.name), bands.agentAt];
-        expect("two asks go in Agents, even overdue, heaviest first",
-            placed(asks()), [[], ["c", "a"], 0]);
-        expect("one alone stands as itself", placed(ForYou.banded([{ kind: "agent",
-            thing: { kind: "todo", blocks: 1 }, name: "a" }], now)), [["a"], [], 1]);
-        // It stands where its heaviest weighs among what needs him now, so a
-        // to-do blocking more still leads, as Reopen Them All does after a
-        // boot, and a lighter one follows.
-        expect("where its heaviest weighs", placed(asks(
+        expect("two asks need him now, even overdue, heaviest first, and nothing else holds them",
+            [band("agent", { kind: "todo", blocks: 1 }), asks().all.map(one => one.name),
+                Object.keys(asks()).sort()],
+            [["all"], ["c", "a"], ["all", "due", "interest"]]);
+        // Each stands where it weighs among what needs him now, so a to-do
+        // blocking more still leads, as Reopen Them All does after a boot,
+        // and a lighter one follows.
+        expect("each where it weighs", asks(
             { kind: "do", thing: { kind: "todo", blocks: 9 }, name: "reopen" },
-            { kind: "do", thing: { kind: "todo" }, name: "b" })),
-            [["reopen", "b"], ["c", "a"], 1]);
-        // A look that asks nothing stands To Read, never lifted, since it
-        // asks nothing of him however long it's been (VKCF3Z, 2026-11-12).
-        expect("a look that asks nothing goes in To Read", band("read",
-            { kind: "look", since: now - hour }), ["read"]);
+            { kind: "do", thing: { kind: "todo" }, name: "b" }).all.map(one => one.name),
+            ["reopen", "c", "a", "b"]);
+        // A look that asks nothing is never lifted, since it asks nothing
+        // of him however long it's been (VKCF3Z, 2026-11-12).
+        expect("a look that asks nothing is of interest", band("read",
+            { kind: "look", since: now - hour }), ["interest"]);
         expect("and is never lifted", band("read", { kind: "look", blocks: 1,
-            due: now - hour }), ["read"]);
+            due: now - hour }), ["interest"]);
         // Inside each, the heaviest first, those alike the oldest first,
         // then as they came, and each item keeps what its caller gave it.
         const looked = ForYou.banded([
@@ -559,20 +554,18 @@ QtObject {
             { kind: "look", thing: { kind: "look", since: now - hour }, name: "e" },
             { kind: "do", thing: { kind: "todo" }, name: "f" }
         ], now);
-        expect("a band heaviest first, ties the oldest first", looked.look.map(one =>
+        expect("a band heaviest first, ties the oldest first", looked.interest.map(one =>
             one.name), ["c", "b", "a", "e", "d"]);
-        expect("each given its weight", looked.look.map(one => one.weight),
+        expect("each given its weight", looked.interest.map(one => one.weight),
             [25, 25, 10, 10, 5]);
-        expect("the rest in their own band", [looked.now.map(one => one.name),
-            looked.try.length], [["f"], 0]);
+        expect("the rest in their own band", [looked.all.map(one => one.name),
+            looked.due.length], [["f"], 0]);
         expect("no items, every band empty", ForYou.banded(undefined, now),
-            { now: [], agent: [], agentAt: 0, all: [], due: [], interest: [], look: [], try: [],
-                read: [] });
+            { all: [], due: [], interest: [] });
         // What Might Interest You holds, one run (O3RDTN's design, ruled by
         // VV0WMB, 2026-12-18): what was left to look at, to try and to read
         // together, the heaviest first and those alike the oldest first,
         // whichever of the three each is, and nothing lifted among them.
-        const interestOf = bands => bands.interest ?? [];
         const mixed = ForYou.banded([
             { kind: "try", thing: { kind: "look", since: now - hour }, name: "tried" },
             { kind: "look", thing: { kind: "look", since: now - 1000 * hour }, name: "old" },
@@ -584,14 +577,13 @@ QtObject {
             { kind: "do", thing: { kind: "todo" }, name: "to do" }
         ], now);
         expect("what was left to look at, to try and to read, one run, heaviest first",
-            interestOf(mixed).map(one => one.name),
+            mixed.interest.map(one => one.name),
             ["oldest", "old", "tried", "read", "undated"]);
-        expect("each with its weight, as its own band gave it",
-            interestOf(mixed).map(one => one.weight), [25, 25, 10, 10, 5]);
-        expect("none of it in two menus", [mixed.now.map(one => one.name),
+        expect("each with its weight, as its kind gives it",
+            mixed.interest.map(one => one.weight), [25, 25, 10, 10, 5]);
+        expect("none of it in two menus", [mixed.all.map(one => one.name),
             mixed.due.map(one => one.name)], [["lifted", "to do"], ["due"]]);
-        expect("nothing left to see, nothing of interest", interestOf(ForYou.banded([], now)),
-            []);
+        expect("nothing left to see, nothing of interest", ForYou.banded([], now).interest, []);
         // What needs him now and what agents ask, whoever is behind each, in
         // one order for For You to lay out by whose it is (ForYouCells.js).
         expect("what needs him now and what agents ask, together, heaviest first",
@@ -599,19 +591,19 @@ QtObject {
             ["c", "a", "b"]);
         // The next moment time alone lifts a row into what needs him now, as
         // its due comes within the day, so For You bands again then: banded
-        // only as its items changed, a look due tomorrow stayed in To Look
-        // At past the hour it was due within the day (2026-11-14).
+        // only as its items changed, a look due tomorrow stayed among what
+        // might interest him past the hour it was due within the day
+        // (2026-11-14).
         const lifting = (kind, thing) => ({ kind, thing, name: "it" });
         const dueIn = hours => lifting("look", { kind: "look", due: now + hours * hour });
         expect("a look due in three days lifts a day before", ForYou.liftsAt([dueIn(72)], now),
             now + 48 * hour);
         const bandAt = (item, at) => {
             const bands = ForYou.banded([item], at);
-            return Object.keys(bands).filter(key => !joined.includes(key)
-                && bands[key].length > 0);
+            return Object.keys(bands).filter(key => bands[key].length > 0);
         };
         expect("banded a moment before, it still waits", bandAt(dueIn(72), now + 48 * hour - 1),
-            ["look"]);
+            ["interest"]);
         expect("banded then, it is his to read today", bandAt(dueIn(72), now + 48 * hour),
             ["due"]);
         expect("the soonest of several", ForYou.liftsAt([dueIn(72), lifting("try",
@@ -647,7 +639,7 @@ QtObject {
         };
         const many = ForYou.banded(Array.from({ length: 50 }, (_, at) => counted(at)), now);
         expect("fifty things' times read once each", [reads.since, reads.due], [50, 50]);
-        expect("read once, still the oldest first", many.look.slice(0, 3).map(one =>
+        expect("read once, still the oldest first", many.interest.slice(0, 3).map(one =>
             one.name), ["6", "13", "20"]);
 
         // A look blocks the session that left it while that session wants
@@ -657,15 +649,15 @@ QtObject {
         const wanting = presence => [{ address: "A9", presence: presence }];
         const lookBand = (one, sessions) => band("look", ForYou.lookThing(one, sessions));
         expect("a look whose session wants Joel is lifted",
-            lookBand(left, wanting({ session: "S1" })), ["now"]);
+            lookBand(left, wanting({ session: "S1" })), ["all"]);
         expect("as is one naming its session by an address it answers to",
-            lookBand({ session: "", address: "A2" }, wanting({ addresses: ["A2"] })), ["now"]);
+            lookBand({ session: "", address: "A2" }, wanting({ addresses: ["A2"] })), ["all"]);
         expect("or by the session's own address",
-            lookBand({ address: "A9" }, wanting({})), ["now"]);
-        expect("a look whose session doesn't want Joel goes in To Look At",
-            lookBand(left, wanting({ session: "S2", addresses: ["A2"] })), ["look"]);
-        expect("as does one with no session named", lookBand({ session: "" },
-            wanting({ session: "" })), ["look"]);
+            lookBand({ address: "A9" }, wanting({})), ["all"]);
+        expect("a look whose session doesn't want Joel is of interest",
+            lookBand(left, wanting({ session: "S2", addresses: ["A2"] })), ["interest"]);
+        expect("as is one with no session named", lookBand({ session: "" },
+            wanting({ session: "" })), ["interest"]);
         expect("its thing counts each session it blocks, and keeps its times",
             ForYou.lookThing({ session: "S1", due: now + hour, since: now - hour },
                 wanting({ session: "S1" }).concat(wanting({ session: "S1" }))),
@@ -1641,19 +1633,6 @@ QtObject {
                 now).weight }
         ]).map(one => one.name), ["session", "passwords", "look"]);
 
-        // How many each band holds, as a row's side says it.
-        const bandWords = { toDo: "{count} to do", toLookAt: "{count} to look at",
-            toTry: "{count} to try" };
-        expect("every band, needed most first", ForYou.bandsRun({ now: 1, look: 44, try: 2 },
-            bandWords).map(item => [item.said, item.keep]),
-            [["1 to do", 3], ["44 to look at", 2], ["2 to try", 1]]);
-        expect("a band holding none left out", ForYou.bandsRun({ now: 0, look: 44, try: 2 },
-            bandWords).map(item => item.said), ["44 to look at", "2 to try"]);
-        expect("a band not given counts none", ForYou.bandsRun({ try: 2 }, bandWords)
-            .map(item => item.said), ["2 to try"]);
-        expect("all empty, nothing", ForYou.bandsRun({ now: 0, look: 0, try: 0 }, bandWords),
-            []);
-
         // How many each menu holds, as For You's own row on Now says it, in
         // the menus' order, Later and History never (O3RDTN's design, ruled
         // by VV0WMB, 2026-12-18): its first figure is the one number the
@@ -1689,9 +1668,9 @@ QtObject {
             ForYou.heaviest(lead, "Read the plan"), "Answer the ask \u00b7 2 min");
         expect("one with no minutes by its title", ForYou.heaviest(lead.slice(0, 1), ""),
             "Answer the ask");
-        expect("nothing to do, the heaviest look", ForYou.heaviest([], "Read the plan"),
-            "Read the plan");
-        expect("only things to try, none", ForYou.heaviest([], undefined), "");
+        expect("nothing to do, the heaviest of what might interest him",
+            ForYou.heaviest([], "Read the plan"), "Read the plan");
+        expect("nothing of either, none", ForYou.heaviest([], undefined), "");
 
         // History's drawer, a place's, saying what its row can't: how many
         // it keeps of each source, since its side counts them all
@@ -2045,21 +2024,54 @@ QtObject {
                     { body: "Plug in." })))],
             [true, true, false, false, false, false]);
         const heldItem = (is, weight) => ({ is: is, weight: weight });
-        const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
-            agent: [heldItem("want:A:question:1", 3)], agentAt: 1,
-            all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
+        const heldBands = { all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
                 heldItem("item:Say Yes", 1)],
             due: [heldItem("look:d", 2), heldItem("look:e", 2)],
-            look: [heldItem("look:x", 0)], try: [], read: [heldItem("look:y", 0)] };
-        const bandsNamed = shown => ["now", "agent", "all", "due", "look", "try", "read"].map(band =>
-            shown[band].map(one => one.is).join(" ")).concat([shown.agentAt]);
+            interest: [heldItem("look:x", 0), heldItem("look:y", 0)] };
+        const bandsNamed = shown => [Object.keys(shown).sort().join(" ")].concat(
+            ["all", "due", "interest"].map(band =>
+                `${band}: ${(shown[band] ?? []).map(one => one.is).join(" ")}`));
         expect("the bands are the same ones while nothing is left out",
             Gone.shown(heldBands, {}) === heldBands, true);
-        expect("and without what is, each in its order, Agents standing where it weighs",
+        expect("and without what is, each menu's in its order, and no band but the menus'",
             bandsNamed(Gone.shown(heldBands,
                 { "item:Sign In": true, "look:y": true, "look:e": true })),
-            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:d",
-                "look:x", "", "", 0]);
+            ["all due interest", "all: want:A:question:1 item:Say Yes", "due: look:d",
+                "interest: look:x"]);
+        // What an older record keeps of rows For You holds no more crosses
+        // the change with him (Y2YBTS, 2026-12-18: nothing he took out
+        // comes back to him by an update). What a dd on Agents, To Look At,
+        // To Try or To Read took out is his to find in Later, saved, and
+        // each critical notice a dd on Desktop's or Slack's row hid stands
+        // cleared from For You by the name its own entry is cleared by,
+        // nothing read. Sessions to Reopen and the rows other sources give
+        // are kept as they were.
+        const raised = { id: 9, at: 1765101600000, raisedAt: 1765101900000 };
+        const older = Object.assign({}, batteryOut, {
+            [Gone.agentsKey()]: JSON.stringify(["item:Left"]),
+            "on:waitingOnYou:kind:look": JSON.stringify(["look:x", "look:y"]),
+            "on:waitingOnYou:kind:try": JSON.stringify(["given:agent:try:Portal"]),
+            "on:waitingOnYou:kind:read": JSON.stringify(["look:z"]),
+            [Gone.latelyKey("slack")]: JSON.stringify([Gone.noticeNamed(raised)]),
+            [Gone.reopenKey()]: JSON.stringify(["s-1 boot 4"]),
+            "passwords:todo": "[\"Change Passwords\",\"3 breached\"]" });
+        const crossed = Gone.carried(older);
+        expect("an older record's rows that hold rows no more are carried: what a kind's row "
+            + "held into Later, each critical notice as cleared, the rest kept as it was",
+            [crossed?.later, crossed?.cleared, Object.keys(crossed?.gone ?? {})],
+            [["item:Left", "look:x", "look:y", "given:agent:try:Portal", "look:z"],
+                [Asks.noticeNamed(battery), Asks.noticeNamed(raised)],
+                [Gone.reopenKey(), "passwords:todo"]]);
+        const justReopen = { [Gone.reopenKey()]: JSON.stringify(["s-1 boot 4"]) };
+        expect("a record holding none of those is the same record, nothing carried",
+            [Gone.carried(justReopen)?.gone === justReopen, Gone.carried(justReopen)?.later,
+                Gone.carried(justReopen)?.cleared, Gone.carried(undefined)?.later],
+            [true, [], [], []]);
+        expect("a record out of shape under one of those keys carries nothing and is let go",
+            [Gone.carried({ "on:waitingOnYou:kind:look": "not names" })?.later,
+                Object.keys(Gone.carried({ "on:waitingOnYou:kind:look": "not names" })?.gone
+                    ?? { kept: true })],
+            [[], []]);
         stampsHold(expect);
         standsHold(expect);
         laterHolds(expect);
