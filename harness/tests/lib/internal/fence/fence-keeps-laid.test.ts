@@ -219,7 +219,9 @@ describe.skipIf(bwrap === undefined)(
 		it("refuses a write to the named file, and its taking away", () => {
 			expect(ran(`echo '[x]' >> ${settings}`)).toBe("refused");
 			expect(ran(`rm ${settings}`)).toBe("refused");
-			expect(ran(`mv ${settings}.new ${settings}`)).toBe("refused");
+			const mine = `${settings}.new`;
+			expect(ran(`echo '[mine]' > ${mine}`), "a file beside it").toBe("passes");
+			expect(ran(`mv ${mine} ${settings}`)).toBe("refused");
 		});
 
 		it("refuses to move a folder above one aside and lay its own there", () => {

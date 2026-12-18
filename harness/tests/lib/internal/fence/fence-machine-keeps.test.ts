@@ -193,13 +193,15 @@ describe("an entry the fence can't keep", () => {
 		expect(keeps.files).toEqual([]);
 	});
 
-	it("is left out where a git folder's hooks are a link, which no fence binds over", () => {
+	// Leaving the folder out for one link would open its settings to
+	// whoever laid the link.
+	it("is kept where a git folder's hooks are a link, and the link said", () => {
 		const { keeps, said } = read(
 			{ gitFolders: [STORE] },
 			{ [`${STORE}/hooks`]: A_LINK },
 		);
-		expect(keeps.gitFolders).toEqual([]);
-		expect(said.join()).toContain("hooks");
+		expect(keeps.gitFolders).toEqual([STORE]);
+		expect(said.join()).toContain("holds hooks as a link");
 	});
 
 	it("is left out where a git folder is a file, or a file a folder", () => {

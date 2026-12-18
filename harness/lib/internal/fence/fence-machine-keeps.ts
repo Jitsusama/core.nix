@@ -36,9 +36,11 @@
  * nothing the system or the fence needs whole. Nor may it lie among the
  * devices or in a runtime folder, which the fence lays itself, where a
  * bind would bring back what it emptied. A git folder must be a folder
- * and a file a plain file where they are there, and none of a git
- * folder's code may be a link, which bubblewrap can't bind over. One
- * that isn't on this machine's disk is taken and binds nothing.
+ * and a file a plain file where they are there. One that isn't on this
+ * machine's disk is taken and binds nothing. A git folder one of whose
+ * code names is a link is kept in the others, and the link said:
+ * bubblewrap can't bind over a link, and leaving the folder out for it
+ * would open its settings to whoever laid the link.
  *
  * The agent fence binds each kept path read-only over itself, last of
  * what it binds, and pins the folders above it (`fenceArgs`). bubblewrap
@@ -151,7 +153,16 @@ export function machineKeeps(
 			);
 			return false;
 		});
-	return { gitFolders: kept("gitFolders"), files: kept("files") };
+	const gitFolders = kept("gitFolders");
+	for (const git of gitFolders) {
+		for (const name of GIT_CODE) {
+			if (disk.lstat(join(git, name))?.kind !== "link") continue;
+			disk.say(
+				`this machine's ${path} names ${JSON.stringify(git)} under gitFolders, which holds ${name} as a link, so no ordinary fence keeps ${name} there from a command, though it keeps the rest. ${MENDED_BY}`,
+			);
+		}
+	}
+	return { gitFolders, files: kept("files") };
 }
 
 /** A file's two lists, or none where it is of another shape. */
@@ -201,8 +212,8 @@ function placeRefusal(
 
 /**
  * Why `entry`, as this disk holds it, is nothing `key` names, or none
- * where it is or isn't there: a git folder that is no folder or holds
- * code that is a link, or a file that isn't a plain one.
+ * where it is or isn't there: a git folder that is no folder, or a file
+ * that isn't a plain one.
  */
 function kindRefusal(
 	entry: string,
@@ -217,13 +228,7 @@ function kindRefusal(
 		}
 		return found.kind === "file" ? undefined : "is no plain file";
 	}
-	if (found.kind !== "folder") return "is no folder, so no git folder";
-	const linked = GIT_CODE.find(
-		(name) => disk.lstat(join(entry, name))?.kind === "link",
-	);
-	return linked === undefined
-		? undefined
-		: `holds ${linked} as a link, which the fence can't bind over`;
+	return found.kind === "folder" ? undefined : "is no folder, so no git folder";
 }
 
 /** Every path `keeps` closes: each git folder's code, and each file. */
