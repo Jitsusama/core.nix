@@ -134,7 +134,7 @@ function side(held, now, say, words) {
         ? (words.laterWhen ?? "").replace("{when}", () => held.when) : words.laterUnready ?? "";
 }
 
-// Which refusal an entry its owner keeps for later gives s and d, by its
+// Which refusal an entry its owner keeps for later gives s, by its
 // name among the words: its owner's words for what it waits for, a sign
 // it waits on, or neither.
 function ownersRefusal(held) {

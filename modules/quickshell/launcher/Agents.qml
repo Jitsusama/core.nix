@@ -934,18 +934,6 @@ Provider {
         void ungivenMoves;
         return AnswersUngiven.listed(ungivenKind?.held ?? {});
     }
-    // Asks the daemon to clear those of `keys`, each a record's key whole, as he has
-    // read them: `then` hears its answer, how many it read or why not, or null where
-    // no daemon was there to ask. A key it cleared is served no more, so its row
-    // goes as the watch tells it.
-    function clearUngiven(keys, then) {
-        if (!ungivenKind) {
-            then(null);
-            return;
-        }
-        ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
-    }
-
     // The session a row is of, by its address, running or parked.
     function sessionAt(address) {
         return Sessions.running.find(one => one.address === address)

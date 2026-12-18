@@ -10200,11 +10200,14 @@ Scope {
             actsBegun += 1;
             for (const action of actions)
                 Operators.doing(action)();
-            // One ending that says its own line for being done says it,
-            // as a Save It for Later that is its row's ending does.
+            // Clears say they cleared, with how many rows were passed
+            // over (ForYouClears.js). Else one ending that says its own
+            // line for being done says it, as a Save It for Later that
+            // is its row's ending does.
             if (changedBy(actions) === actions.length)
-                operatorTells(actions.length === 1 && actions[0].tells
-                    ? actions[0].tells : Operators.doneSaid(actions.length, words));
+                operatorTells(ForYouClears.doneSaid(actions, taken.length - actions.length, words)
+                    ?? (actions.length === 1 && actions[0].tells
+                        ? actions[0].tells : Operators.doneSaid(actions.length, words)));
             Report.say(`ended ${actions.length}`);
         };
         if (!Operators.asks(actions, Options.commands ?? {})) {

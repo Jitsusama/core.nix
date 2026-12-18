@@ -64,6 +64,7 @@
 // check runs it in Qt's own engine (tests/waiting-afar.qml).
 .pragma library
 .import "Waiting.js" as Waiting
+.import "WaitingCleared.js" as Cleared
 .import "WaitingWord.js" as Word
 
 // The front of a to-do's key, as the to-do daemon gives them.
@@ -122,9 +123,9 @@ function turnedBack(word, item) {
 // `to-do` records by key: its item as its session said it, with who
 // keeps it (`from`), whether the daemon finds it ready, and under `far`
 // what only a far one has: its key, who says it, whether the daemon
-// tells it done or put off, each act's ask, the one that takes his
-// put-off back among them where the record gives it, and a done owed
-// its session.
+// tells it done, put off or cleared (WaitingCleared.js), each act's ask,
+// those that take a word of his back among them where the record gives
+// one, and a done owed its session.
 // The folder's own records, and one with no title or quest, say nothing.
 // They're listed by quest, then as raised, then by key.
 function served(held) {
@@ -145,6 +146,8 @@ function served(held) {
                 of: typeof record.of === "string" ? record.of : "",
                 done: record.state === "done",
                 putOff: record.joel?.said === "not now" && record.joel.current === true,
+                cleared: Cleared.toldOf(record),
+                clears: Cleared.asksOf(record),
                 asks: { done: askOf(record, "done"), notNow: askOf(record, "notNow"),
                     back: record.back?.ask ?? null },
                 owed: record.owed ?? null,
@@ -224,8 +227,9 @@ function unworded(words, key) {
 // (`home`) with those said on other machines (`afar`) among them, in the
 // order he does them. `asked` is every item the folder holds, whose keys
 // are the folder's. One his word (`words`) holds on is as his word says,
-// done or put off; any other is as the daemon tells it, and one that
-// waits again under a word of his that holds no longer says so (`back`).
+// done or put off; any other is as the daemon tells it, one he cleared
+// gone unless he put it off since, and one that waits again under a
+// word of his that holds no longer says so (`back`).
 function weighed(home, asked, afar, words) {
     const folders = {};
     for (const one of asked) {
@@ -240,11 +244,13 @@ function weighed(home, asked, afar, words) {
         }
         const word = words[one.far.key];
         const kept = stands(word, one);
-        if (kept ? word.how === "done" : one.far.done) {
+        if (Cleared.hides(one, kept ? word : null) || (kept ? word.how === "done" : one.far.done)) {
             continue;
         }
         const putOff = kept ? word.how === "notNow" : one.far.putOff;
-        const back = word === undefined || kept || putOff ? null : backOf(word, one);
+        const under = Cleared.farBack(one);
+        const back = kept || putOff ? null
+            : word === undefined || under?.at > word.at ? under : backOf(word, one);
         const item = Object.assign({}, one, { listed, verdict: null, putOff, back });
         listed += 1;
         (item.ready && !putOff ? now : later).push(item);

@@ -24,6 +24,7 @@ import "../Fuzzy.js" as Fuzzy
 import "../Hearing.js" as Hearing
 import "../Kept.js" as Kept
 import "../Marks.js" as Marks
+import "../WaitingCleared.js" as Cleared
 import "../When.js" as When
 import "Ago.js" as Ago
 import "AnswersUngiven.js" as AnswersUngiven
@@ -212,6 +213,14 @@ Provider {
             provider.launcher?.tellOnOpen([[Words.name("on:waiting"),
                 waitingSaid("unkept", {}), Theme.alert]]);
         }
+
+        // A clear on a to-do that the to-do daemon didn't keep, or didn't
+        // take back: its row is where the daemon has it, so the foot says
+        // which and what he can press, never a row back with nothing said.
+        function onUncleared(item, how, code) {
+            provider.launcher?.say([[Cleared.refusedSaid(how, code,
+                Words.of("on:waiting").said ?? {}), ""]], true);
+        }
     }
 
     Connections {
@@ -222,6 +231,9 @@ Provider {
                 // What he saved for later is told its session as this
                 // closes, so a u before then tells nothing (laterTells).
                 provider.laterTells();
+                // A look he cleared is settled as this closes, so a u
+                // before then wrote nothing (clearedSettle).
+                provider.clearedSettle();
                 // What Moved stepped into is looked at once he's done, as
                 // it was shown as he stepped in.
                 if (provider.movedStepped) {
@@ -1104,15 +1116,19 @@ Provider {
     // it is kept for later (laterOf).
     function itemRow(each, current, said, kept) {
         const { now, side, note, reason } = said;
-        // One kept for later is in Later, where d ends nothing: it says
-        // why in the row's own words (ForYouClears.js). His own is kept
-        // already, and s brings it back (bringBackItem); its owner's
-        // says what it waits for, to s as well (ForYouLater.js). Its
-        // drawer says how it is kept first.
+        // One kept for later is in Later, where d clears it as it does
+        // anywhere. His own is kept already, and s brings it back
+        // (bringBackItem); its owner's says what it waits for to s
+        // (ForYouLater.js). Its drawer says how it is kept first.
         const why = kept === null || kept.by === "you" ? "" : ForYouLater.ownersRefusal(kept);
         const later = kept === null ? {}
-            : kept.by === "you" ? { unended: "saved", saves: () => provider.bringBackItem(current) }
-            : { unended: why, unsaved: why, waits: kept.waits || kept.when };
+            : kept.by === "you" ? { saves: () => provider.bringBackItem(current) }
+            : { unsaved: why, waits: kept.waits || kept.when };
+        // One the to-do daemon gives no way to clear, as one it hasn't
+        // told yet, says so to d, ending on what he can press: s where
+        // it can be saved, else Return.
+        const clearless = WaitingOnYou.clearAsk(each, "clear") !== null ? {}
+            : { unended: kept === null ? "unclearedSave" : "unclearedOpen" };
         // Go To, where it goes at its side, as going to anything open is
         // said everywhere, so the word never changes shape.
         const does = one => {
@@ -1166,17 +1182,18 @@ Provider {
                 : [deal(one)].concat(cell, [talk, does(one)])).concat([
                 !told ? null : act(one, "done", { stays: true,
                     run: () => WaitingOnYou.settle(one, "done") }),
-                // Its ending, so d on the row saves it for later, as s
-                // does (Operators.js's endingOf, ForYouLater.js's saveOf):
-                // it leaves what needs Joel now for Later until its owner
+                // What s does on the row (ForYouLater.js's saveOf): it
+                // leaves what needs Joel now for Later until its owner
                 // says something new of it (Waiting.js's sorted) or he
                 // brings it back, as u does here by taking his put-off
-                // back (WaitingOnYou.takeBack). None on one in Later
-                // already.
+                // back (WaitingOnYou.takeBack). It is d's no longer,
+                // since d clears. None on one in Later already.
                 kept !== null ? null : act(one, "notNow", Object.assign({ stays: true,
                     run: () => WaitingOnYou.settle(one, "notNow"),
                     undo: () => WaitingOnYou.takeBack(current()) },
-                    Words.ending("verb:on:waiting:notNow"))),
+                    provider.endingInside(Words.ending("verb:on:waiting:notNow")))),
+                // Its ending, which d does on the row.
+                provider.clearItem(current),
                 quest(one)
             ]).filter(row => row !== null);
         };
@@ -1208,8 +1225,30 @@ Provider {
             verbs: inside,
             targets: inside,
             run: () => provider.launcher?.enter(row)
-        }, later));
+        }, later, clearless));
         return row;
+    }
+    // Clear It on a to-do, which d does on its row: he will not do it,
+    // so it leaves For You and every count at once and stands in
+    // History, and the to-do daemon keeps the clear and tells its owner
+    // it was cleared, never done (WaitingOnYou.clear). The foot says
+    // nothing of that telling: the daemon's answer to the press says
+    // only that the clear is kept. u takes it back. Null where the
+    // daemon's record of it gives no way to clear it.
+    function clearItem(current) {
+        if (WaitingOnYou.clearAsk(current(), "clear") === null)
+            return null;
+        return thing(Object.assign({
+            key: `verb:on:look:clear:item:${WaitingOnYou.identity(current())}`,
+            verb: Words.verb("verb:on:look:clear"),
+            name: Words.name("verb:on:look:clear"),
+            glyph: Words.glyph("verb:on:look:clear"),
+            hue: "action",
+            stays: true,
+            cleared: true,
+            run: () => WaitingOnYou.clear(current(), "clear"),
+            undo: () => WaitingOnYou.clear(current(), "back")
+        }, Words.ending("verb:on:look:clear")));
     }
     // Bring It Back on a to-do he saved for later, which s does on its
     // row in Later: his put-off is taken back, the shell's keeping of it
@@ -1287,6 +1326,165 @@ Provider {
             laterSavedFile.setText(JSON.stringify(provider.laterSaved));
         }
     }
+    // The entries he cleared that keep no record of their own, as a
+    // to-do's clear is the to-do daemon's: each by its item's name
+    // (forYouItems' `is`) with when, kept through the shell's restarts as
+    // those saved for later are (ForYouLater.js's read). One named here
+    // is left out of the bands, so For You's menus, its counts and the
+    // tray leave it out (bandsShown), and stands in History, which says
+    // when he cleared it (clearedRows). A row For You takes out by its
+    // key, which is back once it says something new (clearIt), is named
+    // here only for that moment, under a name no item has (clearedStamp).
+    property var clearedAt: ({})
+    function clearedLeaves(cleared) {
+        if (JSON.stringify(cleared) === JSON.stringify(clearedAt))
+            return;
+        clearedAt = cleared;
+        clearedKeep();
+    }
+    property var clearedKeeping: Kept.idle()
+    property bool clearedFailSaid: false
+    function clearedKeep() {
+        const text = JSON.stringify(clearedAt);
+        const asked = Kept.asked(clearedKeeping, text, clearedFile.text());
+        clearedKeeping = asked.state;
+        if (asked.write)
+            clearedFile.setText(text);
+    }
+    // A write ended, `failed` saying why where it wasn't saved.
+    function clearedWritten(failed) {
+        if (failed !== "" && !clearedFailSaid) {
+            clearedFailSaid = true;
+            console.warn(`Now: ${Kept.failedSaid("the entries cleared from For You", failed)}`);
+        }
+        const ended = Kept.ended(clearedKeeping);
+        clearedKeeping = ended.state;
+        if (ended.again)
+            Qt.callLater(() => provider.clearedKeep());
+    }
+    FileView {
+        id: clearedFile
+        path: Quickshell.statePath("for-you-cleared.json")
+        // Read once, below, and never behind the shell's back, as what he
+        // took out is (givenGoneFile says why).
+        preload: false
+        blockLoading: true
+        blockWrites: false
+        printErrors: false
+        onSaved: provider.clearedWritten("")
+        onSaveFailed: error => provider.clearedWritten(FileViewError.toString(error))
+        Component.onCompleted: provider.clearedAt = ForYouLater.read(clearedFile.text())
+        // As the shell stops, a write still going or owed is written
+        // before it goes.
+        Component.onDestruction: {
+            if (!Kept.owedAtStop(provider.clearedKeeping))
+                return;
+            clearedFile.blockWrites = true;
+            clearedFile.setText(JSON.stringify(provider.clearedAt));
+        }
+    }
+    // Names `name` as cleared now (`out`), or no longer.
+    function clearedNamed(name, out) {
+        clearedLeaves(out ? ForYouLater.kept(clearedAt, name, keysClock())
+            : ForYouLater.without(clearedAt, name));
+    }
+    // The name the moment of a clear is kept under for a row For You
+    // takes out by its `key`, which no item is named by.
+    function clearedStamp(key) {
+        return `at:${key}`;
+    }
+    // Clear It on an entry that keeps no record of its own, which d does
+    // on its row: it is cleared here by its name, and u takes that back.
+    // `key` tells its act from every other row's, and `fields`, where
+    // given, are laid over it, as an entry that clears in its own way.
+    function clearBy(name, key, fields) {
+        return thing(Object.assign({
+            key: `verb:on:look:clear:${key}`,
+            verb: Words.verb("verb:on:look:clear"),
+            name: Words.name("verb:on:look:clear"),
+            glyph: Words.glyph("verb:on:look:clear"),
+            hue: "action",
+            stays: true,
+            cleared: true,
+            run: () => provider.clearedNamed(name, true),
+            undo: () => provider.clearedNamed(name, false)
+        }, Words.ending("verb:on:look:clear"), fields ?? {}));
+    }
+    // A row's acts with none of them an ending, so d on a row of For
+    // You finds Clear It alone and never another act the row brought,
+    // as the safe word's Resume was: each stays an act inside the row,
+    // and one that saves for later is still what s does.
+    function unending(acts) {
+        return acts.map(one => one?.act === "ending" ? provider.endingInside(one) : one);
+    }
+    // An ending's fields with what makes it d's taken off. What it ends
+    // and its command stay, so Return on it still writes its line and
+    // waits, as before any act that ends something (Catalogue.js's
+    // ends), and s still finds a save by its command.
+    function endingInside(fields) {
+        const plain = Object.assign({}, fields);
+        delete plain.act;
+        delete plain.lasts;
+        return plain;
+    }
+    // An entry he cleared as History lists it: the row its menu held,
+    // drawn muted, its side saying he cleared it and when, as every row
+    // there says how it went. Kept while it reads the same.
+    function clearedEntry(name, row, at, say) {
+        const side = ForYou.historySide({ how: say.clearedHow, resolved: at, since: null }, say);
+        return keptAlike(doneKept, `cleared:${name}`, [row, side],
+            () => Object.assign({}, row, { hue: "muted", side: side }));
+    }
+    // What he cleared that the shell alone keeps, for History, each
+    // { at, row }: the entries cleared by name, as they stand among the
+    // bands whole, a notice left out, since the notices daemon serves
+    // History its own; and the rows For You took out by key at a d of
+    // his, what a source gives and the sessions to reopen.
+    function clearedRows(now) {
+        const at = clearedAt;
+        if (Object.keys(at).length === 0)
+            return [];
+        const say = forYouSaid(now);
+        const whole = bandsWhole(now);
+        const rows = [];
+        const lay = (name, when, row) => {
+            if (when !== undefined && row !== null)
+                rows.push({ at: when, row: () => provider.clearedEntry(name, row(), when, say) });
+        };
+        for (const band of ["all", "due", "look", "try", "read"]) {
+            for (const one of whole[band].filter(each => each.kind !== "notice"))
+                lay(one.is, at[one.is], () => one.make(now));
+        }
+        for (const one of givenWhole.waiting.filter(
+                each => ForYouGone.isGone(givenGone, each.row)))
+            lay(`given:${one.row.key}`, at[clearedStamp(one.row.key)],
+                () => provider.givenRow(one.row));
+        if (toReopen !== null && reopenOut)
+            lay(ForYouGone.reopenItem(), at[clearedStamp(ForYouGone.reopenKey())],
+                () => provider.reopenRow(provider.toReopen));
+        return rows;
+    }
+    // The looks he cleared are settled by the to-do daemon as the
+    // launcher closes, and at the shell's start for one it stopped
+    // before: the daemon then keeps each in History as cleared by him,
+    // so its name is kept here no longer. A notice he cleared was read
+    // at the press, so its name goes with them. Never while the launcher
+    // is open, where u takes a clear back and nothing was written.
+    function clearedSettle() {
+        if (provider.launcher?.open === true || Object.keys(clearedAt).length === 0)
+            return;
+        let left = clearedAt;
+        for (const one of looks.waiting.concat(looks.reading)) {
+            const name = ForYouAsks.lookNamed(one);
+            if (left[name] === undefined || one.want !== undefined)
+                continue;
+            settleLook(one, "cleared", waitingSaid("clearedHow", {}));
+            left = ForYouLater.without(left, name);
+        }
+        for (const name of Object.keys(left).filter(each => each.startsWith("notice:")))
+            left = ForYouLater.without(left, name);
+        clearedLeaves(left);
+    }
     // What s does on an entry with no save among its acts: it is saved
     // here by its name, and u takes that back.
     function laterSave(name) {
@@ -1333,11 +1531,12 @@ Provider {
     }
     // An entry as it stands in Later: the row its menu would hold, drawn
     // muted, its side saying it is kept for later, by whom and when
-    // (ForYouLater.js's side), and its drawer saying so first. d ends
-    // nothing on it and says it is kept already. `entry` is its `name`,
-    // its `row` and how it is `kept`. One saved by its name (`band`, the
-    // band it came from) gives Bring It Back to s in place of its own
-    // acts' endings; an ask brings its own (putOffWant).
+    // (ForYouLater.js's side), and its drawer saying so first. `entry`
+    // is its `name`, its `row` and how it is `kept`. One saved by its
+    // name (`band`, the band it came from) gives Bring It Back to s and
+    // keeps its own ending, so d clears it there as anywhere; on an ask,
+    // which brings its own Bring It Back (putOffWant), d ends nothing
+    // and says it is kept already.
     function laterEntry(entry, now) {
         const { name, row, kept, band } = entry;
         const side = ForYouLater.side(kept, now, forYouSaid(now),
@@ -1347,10 +1546,10 @@ Provider {
                 : row.nested === true || typeof row.verbs !== "function" ? [] : row.verbs() ?? [];
             const drawn = () => provider.laterDrawn(
                 typeof row.drawer === "function" ? row.drawer() : row.drawer, kept, false);
-            return Object.assign({}, row, { hue: "muted", side, unended: "saved", drawer: drawn },
-                band === undefined ? {} : {
+            return Object.assign({}, row, { hue: "muted", side, drawer: drawn },
+                band === undefined ? { unended: "saved" } : {
                     saves: () => provider.laterBack(name, band),
-                    operands: () => reads().filter(one => one?.act !== "ending")
+                    operands: reads
                 });
         });
     }
@@ -3018,7 +3217,11 @@ Provider {
         // had no ending at all where its file never came.
         // Nor has one a presence says that waits on a choice or his words (LookStands.js).
         }, when))].concat(provider.cellActs(one),
-            waits && one.want === undefined && LookStands.clears(one) ? [thing(Object.assign({
+            // One with a file of its own is cleared here by its name, which u takes
+            // back, and settled as the launcher closes (clearedSettle).
+            !waits || one.want !== undefined || !LookStands.clears(one) ? []
+            : !LookStands.stood(one) ? [clearBy(ForYouAsks.lookNamed(one), one.id)]
+            : [thing(Object.assign({
             key: `verb:on:look:clear:${one.id}`,
             verb: Words.verb("verb:on:look:clear"),
             name: Words.name("verb:on:look:clear"),
@@ -3026,7 +3229,7 @@ Provider {
             hue: "action",
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
-        }, Words.ending("verb:on:look:clear")))] : [],
+        }, Words.ending("verb:on:look:clear")))],
             putsOff ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
                 ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
             Words.verb(opens)));
@@ -3148,19 +3351,25 @@ Provider {
     // still tells of them (ForYou.js's settledItems).
     readonly property var doneItems: ForYou.settledItems(WaitingOnYou.asked,
         WaitingOnYou.settled, each => WaitingOnYou.identity(each))
+    // The to-dos he cleared, the folder's and those said on other
+    // machines, while the to-do daemon still tells of them
+    // (WaitingOnYou.cleared).
+    readonly property var clearedItems: WaitingOnYou.cleared
 
     // A done item's row in History: its title, how it went and when at its
     // side, and its drawer as it had, with when it was resolved. Return
     // goes where it was done, while that's open.
     // Kept while the item, its side and its note read the same, as
     // History's other done rows are (doneKept).
-    function doneRow(one) {
+    // One he cleared says so in place of done (`cleared`).
+    function doneRow(one, cleared) {
         const each = one.item;
         const say = forYouSaid(Date.now());
-        const side = ForYou.historySide({ how: say.doneByYou, resolved: one.resolved,
-            since: null }, say);
+        const side = ForYou.historySide({ how: cleared === true ? say.clearedHow : say.doneByYou,
+            resolved: one.resolved, since: null }, say);
         const note = noteOf(each);
-        return keptAlike(doneKept, `done:${WaitingOnYou.identity(each)}`,
+        return keptAlike(doneKept, `${cleared === true ? "cleared" : "done"}:${
+            Cleared.named(each, WaitingOnYou.identity(each))}`,
             [JSON.stringify(each), side, note], () => madeDone(each, side, note));
     }
     function madeDone(each, side, note) {
@@ -3224,6 +3433,7 @@ Provider {
         const looked = ours ? lookedRows() : null;
         return keptAlike(historyKept, from ?? "", [served, looked, cameDone,
             ours ? looks.history : null, ours ? doneItems : null, ours ? given.done : null,
+            ours ? clearedItems : null, ours ? clearedAt : null, ours ? forYouItems : null,
             new Date(now).toDateString()], () => ours ? madeWhole(served, looked, now)
             : madeHistory(from, served, looked, now));
     }
@@ -3248,6 +3458,9 @@ Provider {
         const ours = from === undefined ? apart.map(one => ({
             at: one.resolved ?? one.since, row: () => provider.keptLook(one, now) }))
             .concat(doneItems.map(one => ({ at: one.resolved, row: () => provider.doneRow(one) })),
+                clearedItems.map(one => ({ at: one.resolved,
+                    row: () => provider.doneRow(one, true) })),
+                clearedRows(now),
                 given.done.map(one => ({ at: one.done.at,
                     row: () => provider.givenDone(one, say) })))
             : [];
@@ -3394,7 +3607,14 @@ Provider {
             () => Object.assign({}, one.row, { side: side, later: true }));
     }
     readonly property int resolvedCount: looks.history.length + doneItems.length
-        + cameDone.length + given.done.length + pastKept()
+        + clearedItems.length + clearedCount + cameDone.length + given.done.length + pastKept()
+    // How many History lists of what he cleared that the shell alone
+    // keeps (clearedRows), read as the bands or what he cleared change.
+    readonly property int clearedCount: {
+        void forYouItems;
+        void givenGone;
+        return clearedRows(Date.now()).length;
+    }
 
     // Whose notices History holds (Lately.js's pastSources), narrowed to
     // `from`, one of them, as a source's own History is.
@@ -3447,9 +3667,10 @@ Provider {
         }
         const named = Object.keys(gave).filter(from => from !== "");
         const unnamed = { name: Words.name("on:waiting:history:elsewhere"),
-            count: gave[""] ?? 0 };
+            count: (gave[""] ?? 0) + clearedCount };
         const kept = [
-            { name: Words.name("for-you:kind:do"), count: doneItems.length },
+            { name: Words.name("for-you:kind:do"),
+                count: doneItems.length + clearedItems.length },
             { name: Words.name("on:waiting:history:looks"), count: looks.history.length },
             { name: Words.name("for-you:source:mail"), count: came("mail") },
             { name: Words.name("for-you:source:slack"),
@@ -3708,22 +3929,40 @@ Provider {
             givenGoneFile.setText(JSON.stringify(provider.givenGone));
         }
     }
-    // A row another source gives, as For You lists it: one that says no
-    // ending of its own gets Clear It among what d reads of it
-    // (Launcher's actionsOf), so every row asking for him here goes on
-    // one key, and u puts it back (Joel, 2026-12-06: rows "that are not
-    // removable"). A row holding rows, as Passwords' to-do holds its
-    // logins, says Clear It alone, so d never reaches into what it holds.
-    // Kept while the source's row is the same one.
+    // A row another source gives, as For You lists it: Clear It is the
+    // one ending among what d reads of it (Launcher's actionsOf), so
+    // every row asking for him here goes on one key, and u puts it back
+    // (Joel, 2026-12-06: rows "that are not removable"). An ending the
+    // row brought of its own, as the safe word's Resume, stays an act
+    // inside it and is d's no longer (unending): d on its row resumed
+    // every stopped session (O3RDTN's design, 2026-12-18). A row holding
+    // rows, as Passwords' to-do holds its logins, says Clear It alone,
+    // so d never reaches into what it holds. When he cleared it is kept
+    // for History (clearedStamp). Where the row brought an ending whose
+    // word his fingers know d by there, the foot says what the clear
+    // didn't do, by that ending's own word (`ends`), as "nothing
+    // resumed". One whose own ending is a clear already keeps it, as a
+    // start that failed drops what the agents daemon keeps of it, and
+    // says it cleared as every clear does; its source keeps nothing of
+    // it for History. Kept while the source's row is the same one.
     function givenRow(row) {
         return keptAlike(itemsKept, `given:${row.key}`, [row], () => {
             const said = () => typeof row.verbs === "function" ? row.verbs() ?? [] : [];
             const reads = () => typeof row.operands === "function" ? row.operands() : said();
-            const own = () => row.nested === true ? [] : reads();
-            if (ForYouGone.endsItself(row, own()))
-                return row;
+            const own = () => row.nested === true ? [] : provider.unending(reads());
+            const brought = row.nested === true ? null
+                : reads().find(one => one?.act === "ending") ?? null;
+            if (brought?.ends === Words.ending("verb:on:look:clear").ends)
+                return Object.assign({}, row, { operands: () => reads().map(one =>
+                    one?.act === "ending" ? Object.assign({}, one, { cleared: true }) : one) });
             const clear = clearIt(row.key, gone => ForYouGone.taken(gone, row));
-            return Object.assign({}, row, { operands: () => own().concat([clear]) });
+            const not = brought === null ? undefined
+                : (Words.of("on:waiting").said ?? {})[`clearedNot:${brought.ends}`];
+            if (not !== undefined)
+                clear.tells = not;
+            const plain = Object.assign({}, row, { operands: () => own().concat([clear]) });
+            delete plain.act;
+            return plain;
         });
     }
     // Clear It on a row For You takes out itself, a given row or one that
@@ -3733,7 +3972,8 @@ Provider {
     // been to since stays been to (ForYouGone.js's heldUntaken).
     // `moved`, where given, is told once it's out (true) or back (false),
     // as one of Lately's rows changes where it stands at once, and what
-    // the row's record said before that d and after it.
+    // the row's record said before that d and after it. When he cleared
+    // it is kept for History under the key (clearedStamp).
     // Its d lasts on a foot short of room, the colon giving way before it
     // (Standing.restYielding), since taking a row out is what For You's
     // rows are for beside opening them: its words say so, as the words of
@@ -3747,16 +3987,19 @@ Provider {
             glyph: Words.glyph("verb:on:look:clear"),
             hue: "action",
             stays: true,
+            cleared: true,
             run: () => {
                 before.said = provider.givenGone[key];
                 const taken = taking(provider.givenGone);
                 before.took = taken[key];
                 provider.givenLeaves(taken);
+                provider.clearedNamed(provider.clearedStamp(key), true);
                 moved?.(true, before);
             },
             undo: () => {
                 provider.givenLeaves(ForYouGone.heldUntaken(provider.givenGone, key,
                     before.said, before.took));
+                provider.clearedNamed(provider.clearedStamp(key), false);
                 moved?.(false, before);
             }
         }, Words.ending("verb:on:look:clear")));
@@ -3829,37 +4072,22 @@ Provider {
     // while Agents hasn't made its row, as in a shell not yet opened.
     readonly property bool reopenOut: ForYouGone.holdsOnly(givenGone, ForYouGone.reopenKey(),
         reopenNames())
-    // Sessions to Reopen as For You lists it. Its own ending, Not Now,
-    // puts off the last boot's alone, and one another machine carried
-    // here, or pi's host gave back, is never put off with them, so with
-    // any of those the row stood at For You's top whatever d did, until
-    // each was reopened or forgotten (Joel, 2026-12-06: rows "that are
-    // not removable"). Holding one, d takes the row out of For You and
-    // its counts until a session comes that wasn't there. With the last
-    // boot's in it too, d is still Not Now and still puts those off, as
-    // it did before the row could leave, and has no way back, as Not Now
-    // never had: the daemon's put-off has none, so a u here would say
-    // the row was back while those sessions were offered nowhere. With
-    // none of the last boot's it's Clear It, which puts nothing off or
-    // forgotten, and u puts the row back. Agents lists what is left.
+    // Sessions to Reopen as For You lists it. d on it is Clear It, which
+    // takes the row out of For You and its counts until a session comes
+    // that wasn't there, puts nothing off or forgotten, and u puts the
+    // row back (Joel, 2026-12-06: rows "that are not removable"). Its
+    // own Not Now, which puts off the last boot's alone and has no way
+    // back, stays an act inside it and is d's no longer (unending;
+    // O3RDTN's design, 2026-12-18). Agents lists what is left.
     function reopenRow(row) {
         return keptAlike(itemsKept, ForYouGone.reopenKey(), [row], () => Object.assign({}, row,
             { operands: () => provider.reopenOperands(row) }));
     }
     function reopenOperands(row) {
         const own = typeof row.verbs === "function" ? row.verbs() ?? [] : [];
-        if (Sessions.apart.length === 0)
-            return own;
         const key = ForYouGone.reopenKey();
-        const taking = gone => ForYouGone.heldTaken(gone, key, provider.reopenNames());
-        if (!own.some(one => one?.act === "ending"))
-            return own.concat([clearIt(key, taking)]);
-        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one, {
-            run: () => {
-                provider.givenLeaves(taking(provider.givenGone));
-                one.run();
-            }
-        }));
+        return unending(own).concat([clearIt(key,
+            gone => ForYouGone.heldTaken(gone, key, provider.reopenNames()))]);
     }
     readonly property string first: toReopen !== null ? toReopen.name
         : sessions.length > 0
@@ -4877,9 +5105,9 @@ Provider {
     // it blocks at its side, or how long ago it stood where it blocks
     // none, and how long it has waited in its note where its side doesn't
     // say. Kept while it reads the same. Inside are Go To, the door to its
-    // cell's page and Save It for Later; no Talk and no Deal With It, since words
-    // said to a session that isn't answering wait unread, and no Mark It
-    // Done, since it leaves by itself the moment its session presents.
+    // cell's page, Save It for Later and Clear It; no Talk and no Deal With It,
+    // since words said to a session that isn't answering wait unread, and no
+    // Mark It Done, since it leaves by itself the moment its session presents.
     function standsRow(one, weighed) {
         const side = ForYou.reason(standsThing(one), weighed, forYouSaid(weighed));
         const note = one.blocks === 0 ? ""
@@ -4901,8 +5129,8 @@ Provider {
             later: true,
             run: () => provider.standsGo(one)
         });
-        // Its ending, so d on the row saves it for later, by its name as s
-        // does (laterSave), and u brings it back.
+        // What s does on the row: it is saved for later by its name
+        // (laterSave), and u brings it back. d clears it, by its name too.
         const save = laterSave(NotPresenting.named(one));
         const putOff = thing(Object.assign({
             key: `verb:on:waiting:notNow:${one.key}`,
@@ -4915,8 +5143,10 @@ Provider {
             stays: true,
             run: save.run,
             undo: save.undo
-        }, Words.ending("verb:on:waiting:notNow")));
-        const inside = () => [go].concat(provider.itsCell(one.address, one.title), [putOff]);
+        }, provider.endingInside(Words.ending("verb:on:waiting:notNow"))));
+        const clear = clearBy(NotPresenting.named(one), one.key);
+        const inside = () => [go].concat(provider.itsCell(one.address, one.title),
+            [putOff, clear]);
         const row = member({
             thing: true,
             key: one.key,
@@ -4984,20 +5214,19 @@ Provider {
     // the daemon holds his answer no more, and that it reached nobody; its drawer
     // says the ask whole, his answer, when, why and when it was let go. It asks
     // nothing of him, so it is in no count, lies as no letter and rings no bell
-    // (ForYou.js's NEVER_LIFTED; forYouItems), and it leaves by his clearing
-    // alone: Return on it asks the daemon to clear it, which only his own Return
-    // does, a walk from outside being told why not. Cleared, the row goes at once
-    // and the daemon serves it no more; where the daemon read fewer than it was
-    // sent, refused or wasn't there, the row stays and the foot says so. Inside
-    // are Clear It and, while its session still runs with a window or is parked,
-    // Go To. His own words stand on the row and in its drawer and nowhere else: no
-    // foot, refusal or journal line says them. Kept while it reads the same.
+    // (ForYou.js's NEVER_LIFTED; forYouItems), and it leaves by his d alone,
+    // since it holds his typed words (O3RDTN's design, 2026-12-18): cleared, it
+    // is cleared at his side by its key (clearBy), so the row goes at once and
+    // stands in History, its drawer still saying what he answered, and u takes
+    // that back whole. The daemon is never asked to drop one, so nothing here
+    // lets his words go. Return goes to its session, while that still runs with
+    // a window or is parked, and clears nothing; where it has ended the foot
+    // says so and that d clears this. Only his own d clears one: a walk from
+    // outside is told why not. Inside are Go To and Clear It. His own words
+    // stand on the row and in its drawer and nowhere else: no foot, refusal or
+    // journal line says them. Kept while it reads the same.
     readonly property var ungivenSaid: Words.of("on:waiting:ungiven").said ?? {}
-    // Those he cleared here, by key, which the daemon's watch may still hold for a
-    // moment: left out at once, so a row cleared isn't drawn until the watch says.
-    property var ungivenCleared: ({})
-    readonly property var ungiven: (provider.source("agents")?.answersUngiven ?? [])
-        .filter(one => provider.ungivenCleared[one.key] !== true)
+    readonly property var ungiven: provider.source("agents")?.answersUngiven ?? []
     readonly property var ungivenKept: keeper()
     // The shell's own count of them since it began (AnswersUngiven.js's counting),
     // journalled as either moves. A plain object never reassigned, so counting a
@@ -5029,14 +5258,10 @@ Provider {
     }
     function madeUngivenRow(one, side) {
         const key = `on:ungiven:${one.key}`;
-        const clears = "verb:on:waiting:ungiven:clear";
-        const clear = {
-            verb: Words.verb(clears),
-            stays: true,
-            // It refuses a walk in its own words (Reached.js's hisAlone).
-            refusesWalks: true,
-            run: () => provider.clearUngiven(one)
-        };
+        // It refuses a walk in its own words (Reached.js's hisAlone).
+        const clear = clearBy(one.key, key, { refusesWalks: true,
+            run: () => provider.clearUngiven(one, true),
+            undo: () => provider.clearUngiven(one, false) });
         const go = cell => thing({
             // Under Go To's own word, so the : line names it as a want's is.
             key: `verb:on:waiting:go:${key}`,
@@ -5049,21 +5274,18 @@ Provider {
             run: () => Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell)
         });
         // Read as it's stepped into, so Go To is there only while its session is.
-        const inside = () => [thing(Object.assign({
-            key: `${clears}:${key}`,
-            name: Words.name(clears),
-            glyph: Words.glyph(clears),
-            hue: "action"
-        }, clear))].concat([provider.ungivenCell(one.address)]
-            .filter(cell => cell !== null).map(go));
-        return member(Object.assign({
+        const inside = () => [provider.ungivenCell(one.address)]
+            .filter(cell => cell !== null).map(go).concat([clear]);
+        return member({
             thing: true,
             key: key,
             // Only to read, a session's, as :filter reads it.
             forYou: { kind: "read", source: "sessions" },
-            // Its own Return clears it and nothing here is an ending, so d
-            // says which key does (ForYouClears.js).
-            unended: "returned",
+            // Return goes to its session, which the foot says whole.
+            verb: Words.verb("verb:on:waiting:go"),
+            verbSaid: ungivenSaid.goes ?? "",
+            later: true,
+            run: () => provider.ungivenGo(one),
             name: one.name,
             glyph: Words.glyph("on:waiting:ungiven"),
             hue: "muted",
@@ -5072,7 +5294,18 @@ Provider {
             drawer: () => provider.ungivenDrawer(one),
             verbs: inside,
             targets: inside
-        }, clear));
+        });
+    }
+    // His Return on one: to its session, as its Go To goes; where that
+    // has ended or has nothing to open, the foot says so and which key
+    // clears the row, never a press that does nothing.
+    function ungivenGo(one) {
+        const cell = ungivenCell(one.address);
+        if (cell === null) {
+            provider.launcher?.say([[String(ungivenSaid.ended ?? ""), ""]], true);
+            return;
+        }
+        Sessions.wakeToGo(Sessions.parkedAs(cell.address), cell);
     }
     function ungivenDrawer(one) {
         const facts = AnswersUngiven.factsOf(one, ungivenSaid, forYouSaid(Date.now()).clock);
@@ -5085,37 +5318,22 @@ Provider {
             body: one.whole === one.asked ? "" : one.whole
         };
     }
-    // His Return on one: the daemon is asked to clear it, and what came of that is
-    // said (AnswersUngiven.js's came and footOf). Only his own Return asks: a walk
-    // from outside is told why not, in words a session reads, and nothing is asked.
-    function clearUngiven(one) {
+    // His d on one (`out`), or his u after it: cleared at his side by its key,
+    // or cleared no longer, and counted. Only his own key clears one: a walk from
+    // outside is told why not, in words a session reads, and nothing is cleared.
+    function clearUngiven(one, out) {
         const launcher = provider.launcher ?? null;
-        if (!Sprouting.fromJoel(launcher)) {
+        if (out && !Sprouting.fromJoel(launcher)) {
             launcher?.walkRefused?.(String(ungivenSaid.outside ?? ""));
-            console.info("launcher: an answer that reached nobody wasn't cleared: it was"
-                + " asked from outside, and only the person's own Return on its row clears one");
-            return;
-        }
-        const heard = reply => {
-            const result = AnswersUngiven.came(reply, 1);
-            if (result.read > 0)
-                ungivenCleared = Object.assign({}, ungivenCleared, { [one.key]: true });
-            ungivenCounted(AnswersUngiven.clearedBy(ungivenCount.now, result.read));
-            const foot = AnswersUngiven.footOf(result, ungivenSaid);
-            if (foot === "")
-                return;
-            launcher?.say([[foot, ""]], true);
             console.info("launcher: an answer that reached nobody wasn't cleared: "
-                + (result.how === "refused" ? Presented.quoted(result.why)
-                    : result.how === "unasked" ? "the agents daemon wasn't there to ask"
-                    : `the agents daemon read ${result.read} of ${result.sent}`));
-        };
-        const agents = provider.source("agents");
-        if (!agents?.clearUngiven) {
-            heard(null);
+                + `${Presented.quoted(one.key)} was asked from outside, and only the `
+                + "person's own dd on its row clears one");
             return;
         }
-        agents.clearUngiven([one.key], heard);
+        if ((clearedAt[one.key] !== undefined) === out)
+            return;
+        clearedNamed(one.key, out);
+        ungivenCounted(AnswersUngiven.clearedBy(ungivenCount.now, out ? 1 : -1));
     }
 
     // Everything For You weighs, each as ForYou.js bands it, { kind, thing,
@@ -5264,11 +5482,33 @@ Provider {
         }))))
     // A session's own notice's row, Desktop's own (PastNotices.qml), saying
     // it's to do from the desktop, as :filter reads every row's (ForYouFilter.js),
-    // kept while the daemon's row is the same one.
+    // kept while the daemon's row is the same one. Its ending, which reads it and
+    // lets it go as the launcher closes, is Clear It here: the notice is read as
+    // cleared, so History says he cleared it, and its row leaves at once by its
+    // name (clearedNamed); u puts it back unread.
     function noticeRow(notice) {
         const row = provider.source("notices")?.desktopRows([notice.id])[0] ?? null;
         return row === null ? null : keptAlike(itemsKept, `on:notice:${notice.id}`, [row],
-            () => Object.assign({}, row, { forYou: { kind: "do", source: "desktop" } }));
+            () => Object.assign({}, row, { forYou: { kind: "do", source: "desktop" },
+                operands: () => provider.noticeClears(notice, row) }));
+    }
+    function noticeClears(notice, row) {
+        const name = ForYouAsks.noticeNamed(notice);
+        const own = typeof row.operands === "function" ? row.operands() : [];
+        return own.map(one => one?.act !== "ending" ? one : Object.assign({}, one,
+            Words.ending("verb:on:look:clear"), {
+                cleared: true,
+                run: () => {
+                    Notices.mark(notice.id, true, "cleared");
+                    one.run();
+                    provider.clearedNamed(name, true);
+                },
+                undo: () => {
+                    one.undo();
+                    Notices.mark(notice.id, false);
+                    provider.clearedNamed(name, false);
+                }
+            }));
     }
     // How many each band holds, as they stand now (ForYou.js's banded):
     // what needs Joel now, the looks and things to try that block a session
@@ -5359,7 +5599,8 @@ Provider {
     // same bands while he took none out, nothing asked of what each holds.
     function bandsShown(bands) {
         const gone = givenGone;
-        const later = Object.keys(laterSaved);
+        // What he cleared by its name is left out as what he saved is.
+        const later = Object.keys(laterSaved).concat(Object.keys(clearedAt));
         if (!ForYouGone.anyHeld(gone) && later.length === 0)
             return bands;
         // The same bands while they and what's left out are the same: with
@@ -5496,8 +5737,13 @@ Provider {
     // And as a source's read turns whole: a whole answer the same as
     // what was held, or holding none, changes nothing else, and a thing
     // that ended while its source wasn't heard would wait on some other
-    // change for its half minute to begin.
-    onLooksChanged: Qt.callLater(provider.heldLetGo)
+    // change for its half minute to begin. And a look he cleared while
+    // the shell wasn't there to settle it as the launcher closed is
+    // settled once the looks are heard (clearedSettle).
+    onLooksChanged: {
+        Qt.callLater(provider.heldLetGo);
+        Qt.callLater(provider.clearedSettle);
+    }
     onLooksWholeChanged: Qt.callLater(provider.heldLetGo)
     Connections {
         target: WaitingOnYou
@@ -6680,7 +6926,8 @@ Provider {
     // since its own row, kept while its count reads the same, no longer
     // moves all of Now for it. Asked after the change, never inside it.
     readonly property var forYouHeard: [forYouItems, WaitingOnYou.later, given, latelyPieces,
-        Sessions.wanting, cellsTold, wantsServed, laterSaved, Sessions.savedStanding]
+        Sessions.wanting, cellsTold, wantsServed, laterSaved, Sessions.savedStanding, clearedAt,
+        clearedItems]
     // What the agents daemon serves of each session wanting him, heard with the rest: a
     // session's row here is made of the daemon's row and want for it (wantRow), which reach
     // the shell apart from its presence, and where they came after it a level held went on
