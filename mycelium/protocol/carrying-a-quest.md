@@ -2556,10 +2556,11 @@ machine, where it was. A line leaves by no age: it goes where a
 settling of its carry says whole and where a newer carry of its
 session is kept. A line marked `back_at` stays, its carry out of
 the count, and loses the mark where its session is seen running
-on another machine; a `back_at` that is no time written as `at`
-is makes no mark. A build from before the mark makes the file
-anew without it, and counts those carries. The node reads the
-file once, as it first counts, and holds it from there on; it adds
+on another machine; a `back_at` that reads as no time, written
+as `at` is, makes no mark, and its carry is counted. A build
+from before the mark makes the file anew without it, and counts
+those carries. The node reads the file once, as it first counts,
+and holds it from there on; it adds
 a line at the file's end as a carry is first counted, and makes
 the file aside and moves it into place as a line leaves or a mark
 moves, and waits for neither to reach the disk, since a line a
