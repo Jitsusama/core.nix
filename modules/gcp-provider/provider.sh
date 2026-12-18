@@ -3712,7 +3712,7 @@ stop_place() {
 # read 137 place folders.
 start_place() {
   local name=${1:-} dir zone at said asker kept as answer status lasting lock mark now fold failed ended reading begun
-  local asks=() was answered mine unanswered
+  local asks=() was answered mine unanswered silent=
   local asked=${EPOCHREALTIME} heard went=no
   said=$(asker_said)
   dir=$(made "${name}")
@@ -3910,7 +3910,7 @@ start_place() {
     printf '%s %s %s boot answered %s s after the start was asked%s\n' "${at}" "${name}" \
       "${asker}" "${answered}" "${as}" >>"${stops}"
   elif (($? == 1)); then
-    printf '%s\n' "${was}" >"${dir}/boot-unanswered" 2>/dev/null || true
+    silent=1
     printf '%s %s %s boot said no new word within %s s of the start being asked%s\n' "${at}" \
       "${name}" "${asker}" "${boot_within}" "${as}" >>"${stops}"
   fi
@@ -3926,6 +3926,10 @@ start_place() {
     fail "${name} was stopped, released or started again as its boot was waited for:" \
       "this start isn't said"
   fi
+  # Kept only once the start is known not overtaken, since a stop that
+  # came during the last read cut that boot short, and the next start's
+  # boot should be waited for.
+  [[ -z "${silent}" ]] || printf '%s\n' "${was}" >"${dir}/boot-unanswered" 2>/dev/null || true
   # Said of a start the cloud failed too, since it is kept as one
   # that went: the node dials the place once and hears how it is.
   node_hears "${name}" started "gcp-provider for ${asker}"

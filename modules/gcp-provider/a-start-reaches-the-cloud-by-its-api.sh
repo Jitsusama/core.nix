@@ -313,6 +313,10 @@ API_UNAVAILABLE='/getGuestAttributes$' BOOT_LATE=1 MYCELIUM_ASKER=${owner} \
   fail "its start didn't read the boot's word of gcloud before the start and until a new one"
 [[ "$(grep -c "^curl	GET	.*/getGuestAttributes?" "${ASKED}")" = 1 ]] ||
   fail "its start asked the API for the boot's word again after it failed: $(kinds)"
+# Each by the provider's gcloud, which names the account it acts as, as
+# a room's gcloud behind sudo drops the variable that would say it.
+! grep -qvx 'boot read as	word' <(grep '^boot read as' "${ASKED}") ||
+  fail "its start read the boot's word of gcloud without naming its account"
 lost=$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /' | tail -n 2)
 [[ "${lost}" = "${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start whose boot's word the API lost wrote: $(wrote)"

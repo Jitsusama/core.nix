@@ -106,7 +106,8 @@
 # the cloud may keep it: the boot before's for the first $BOOT_LATE
 # reads after a start, as a boot not yet said, and none at all, failing
 # as gcloud does of an attribute not there, while $BOOT_UNSAID is set;
-# while $BOOT_HANGS is set, a read after a start hangs for 30 s.
+# while $BOOT_HANGS is set, a read after a start hangs for 30 s; each
+# such read adds `boot read as` to $ASKED, and how it named its account.
 # Each VM's id is its name's and zone's checksum, as create
 # says it, unless $INSTANCE_ID says another, as of a VM made again under
 # the name, or $REMADE_AFTER_KEY is set and its host key was read already;
@@ -1027,6 +1028,7 @@ get-guest-attributes)
   [[ -f "${CLOUD:?}/${name}" ]] || exit 1
   path=$(flag query-path "$@")
   if [[ "${path}" = room/boot ]]; then
+    printf 'boot read as\t%s\n' "${named_as}" >>"${ASKED}"
     [[ -z "${BOOT_UNSAID:-}" ]] || {
       printf 'ERROR: (gcloud.compute.instances.get-guest-attributes) The resource was not found\n' >&2
       exit 1
