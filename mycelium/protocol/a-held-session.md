@@ -385,28 +385,32 @@ takes a build that serves this ask, as before its node runs
 `--unattended`.
 
 A key that isn't the maker's is opened a session all the same where
-a hand pinned it, its line saying neither that it came from a way
-nor that its machine keeps copies, and WORKER's node joins that
-session by a provider's program. A machine that lends others was
-made by none, and a machine of the person's own that dials it is
+three things hold: a hand pinned it, its line saying neither that it
+came from a way nor that its machine keeps copies; WORKER keeps no
+machine as the one that made it; and WORKER's node joins that
+session by a provider's program, which is any program its words run
+that isn't named `ssh`. A machine that lends others was made by
+none, and a machine of the person's own that dials it is
 told of the sessions on the machines it lends only as stubs ([The
 Daemon Interface](the-socket/the-daemon-interface.md#the-daemon-interface)),
 so a window there is opened through the machine that lends them. A
-hand's line is its person's word of which machine holds the key,
+hand's line is the person's word of which machine holds the key,
 and a provider's program reaches only what this machine's own
 provider lends it, where SSH reaches whatever machine a way named.
 So such a key is opened a session its node joins by that program
-and no other, and a way's key and one whose line says its machine
-keeps copies are served as before. What isn't opened is told in one
+and no other; a way's key, one whose line says its machine keeps
+copies, and any key on a machine another made, are told what any
+key not the maker's is. What isn't opened is told in one
 sentence, ``this machine opens a session on another for a key a hand
 pinned only where a provider's program reaches that machine, and
 none joins ID on MACHINE: look with `mycelium sessions` ``, whether
-WORKER's node reads no such hold, says no words for it now or joins it over SSH,
-so the ask is no way to learn what is held where. The last is a key
-asking what it may not: it is kept in `refused-keys.jsonl` as any
-refusal is, as `this machine opens a session on another for a key a
-hand pinned only where a provider's program reaches that machine;
-NAME asked for one on MACHINE, which is joined over SSH`.
+WORKER's node reads no such hold, says no words for it now or joins
+it over SSH, so the ask is no way to learn what is held where. The
+last is a key asking what it may not: it is kept in
+`refused-keys.jsonl` as any refusal is, as `this machine opens a
+session on another for a key a hand pinned only where a provider's
+program reaches that machine; NAME asked for one on MACHINE, which
+is joined over SSH`.
 
 The other two are told to the maker's key alone
 and kept nowhere, as a hold that isn't there is to a key that
