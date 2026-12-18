@@ -3,7 +3,10 @@
 # names what each may take, as the hosts whose pages may be asked for, and
 # declares no act it names nothing for. Each does something before the person, so each is
 # held to a session they wrote to lately. One with no mycelium has no node
-# to do an act, so it declares none whatever it names.
+# to do an act, so it declares none whatever it names. It takes core's
+# mycelium for the program that asks the machine's nodes where a session's
+# window is.
+{ mycelium }:
 {
   config,
   lib,
@@ -14,6 +17,10 @@
 let
   cfg = config.jitsusama.desktop-acts;
   niri = config.programs.niri.package;
+  raise = pkgs.callPackage ./raise-window.nix {
+    inherit niri;
+    mycelium = mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  };
 in
 {
   options.jitsusama.desktop-acts = {
@@ -44,6 +51,22 @@ in
         no such act.
       '';
     };
+    raise-window.typedWithin = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      example = 120;
+      description = ''
+        How many seconds old the person's own line to a session may be for
+        this machine's node to bring that session's own window to the front
+        of the desktop its account is signed in at: the `raise-window` act
+        takes no word, and its node hands it the address of the session
+        that asks. The window takes the keys, so what the person types as
+        it comes lands in that session's line: name few seconds, enough
+        for a session to answer a line that asked for its window. Where
+        `typedWithin` above is fewer, that holds. Left unset, the machine
+        declares no such act.
+      '';
+    };
   };
 
   # No act here says `reads`, `reaches` or `sees`: each runs the program
@@ -60,6 +83,23 @@ in
           takes.https = cfg.open-page.hosts;
           inherit (cfg) typedWithin;
           says = "opens a page in the browser of the desktop here";
+          lasts = 30;
+        };
+      })
+      (lib.mkIf (cfg.raise-window.typedWithin != null) {
+        raise-window = {
+          as = "account";
+          command = [ (lib.getExe raise) ];
+          # Its one word is its asker's own address, which the node proved
+          # and no asker says, so a session raises no window but its own.
+          asker = true;
+          typedWithin = lib.min cfg.typedWithin cfg.raise-window.typedWithin;
+          # The seconds stand between any two raises here, whoever asks, so
+          # they only keep one session from taking the keys over and over.
+          apart = 5;
+          says = "brings the asking session's own window to the front of the desktop here";
+          # It asks each of the machine's nodes, five seconds at the most
+          # for each, and then niri.
           lasts = 30;
         };
       })

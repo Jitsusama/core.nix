@@ -31,7 +31,10 @@ says otherwise). `open-page` takes the hosts whose pages may be asked for
 (`jitsusama.desktop-acts.open-page.hosts`): the page opens as whoever is
 signed in to the browser, at an address the asking session chose, so a
 machine names only hosts where opening a page does no more than show it.
-No machine declares the other programs yet.
+`raise-window` takes the seconds within which the person wrote to the
+session that asks (`jitsusama.desktop-acts.raise-window.typedWithin`),
+and runs within those or the shared seconds, whichever are fewer. No
+machine declares `copy-text` yet.
 
 An act's command is handed no environment, no folder and nothing to read,
 so a program here takes nothing of whoever asked but the one word its act
@@ -63,9 +66,11 @@ session has no window open here. It opens none.
 
 The window raised takes the keys, as going to a session from the launcher
 does, since niri brings a window forward no other way. Keys typed as it
-comes land in the session's line, so the act is declared only for an ask
-the machine can prove its person made moments before, of the session whose
-window it is, and held apart from its last run.
+comes land in the session's line, so the act takes no word of whoever
+asks: its node hands it the address it proved its asker stands at, and a
+session raises no window but its own. Its node runs it only for a session
+the person wrote to within the few seconds the machine names, and a few
+seconds after its last run, so no session takes the keys over and over.
 
 A program here only starts something on the desktop, or moves what is on
 it. None reads the desktop back to whoever asked: what a screen, a

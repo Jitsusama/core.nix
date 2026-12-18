@@ -30,7 +30,8 @@
 # how its link stands, from the shell's own warp daemon. On a machine in a mycelium realm,
 # the agents daemon makes Agents' rows ready for the launcher, and the machine's node
 # opens a page in the desktop's browser for a session of the realm, on the hosts the
-# machine names, for a session its person wrote to lately (desktop-acts).
+# machine names, and brings a session's own window to the front for it, within the
+# seconds the machine names, each for a session its person wrote to lately (desktop-acts).
 { nixosModules, homeModules }:
 {
   imports = [
