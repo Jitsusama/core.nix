@@ -17,9 +17,9 @@
  */
 
 import {
+	copyFileSync,
 	mkdirSync,
 	readFileSync,
-	renameSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -647,7 +647,7 @@ describe("asking which trees a session gave back, and letting them go", () => {
 	it("names none for the trees a hypha's own carry takes", async () => {
 		const at = await left();
 		cameBack(at);
-		renameSync(
+		copyFileSync(
 			join(arrivedDir(), `${SESSION}.json`),
 			join(arrivedDir(), `${HYPHA}.json`),
 		);
