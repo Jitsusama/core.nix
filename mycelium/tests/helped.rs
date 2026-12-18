@@ -547,6 +547,19 @@ fn the_output_option_of_a_read_drawn_at_a_terminal_says_only_what_it_does() {
     }
 }
 
+// `health` said a line of JSON is what it prints, and at a terminal
+// it draws a table: its help says so as `sessions` says its own.
+#[test]
+fn healths_help_says_what_it_draws_at_a_terminal() {
+    let help = folded(&piped(&["health", "--help"]));
+    assert!(
+        help.contains(
+            "At a terminal, a table; anywhere else, one line of JSON, which says each link,"
+        ),
+        "{help}"
+    );
+}
+
 // The root's headings hold every command: one that stood under none
 // would be set under a heading that says nothing of it, so whoever
 // adds a command names its heading.
