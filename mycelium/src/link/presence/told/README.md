@@ -46,7 +46,10 @@ its own machine, a file for each part of it.
 - `returns.rs`: what this machine's node says of each held
   session's return after a boot and of the holds it stood in
   before, asked of the node and said beside the presences, and the
-  end's keeping of each answer as it comes.
+  end's keeping of each answer as it comes. The same answer says
+  which sessions the node's book keeps as rehearsals, which the
+  end lays in each one's presence, and a held session never said
+  on the link waits for its first answer here.
 - `shown.rs`: the sessions this machine's viewers show, as the
   programs on its node's socket say them, and the naming of each to
   the machine that runs it, in a `Watched` frame over the link this

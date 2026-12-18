@@ -67,6 +67,7 @@ The lines are:
    "plain_runs",
    "proves_from",
    "regrows",
+   "rehearsal",
    "releases",
    "renames",
    "reopens",
@@ -327,6 +328,17 @@ The lines are:
    other line it hands on; from an end that doesn't say it the key
    is struck, since an end from before it sends a file whole. Each
    end says `"proves_from": true`.
+   `rehearsal` says its node keeps a start as a rehearsal where
+   the start says so (a start's `rehearsal`, The Socket), and that
+   its end says its node's word of a rehearsal beside a held
+   session's presence (`rehearsalAs`, in 4 below); a node older
+   than it reads such a start without the word and starts a
+   session whose asks reach the person, so an end that doesn't say
+   it is asked no start and no reopening that says the word, and
+   their asker is told what would mend that and where a rehearsal
+   is started until then. A start that says both words to an end
+   that says neither is refused for `unattended`. Each end says
+   `"rehearsal": true`.
    `settles` says it hands its node an ask to let go the trees a
    carry left on its machine (`Settle`, frame 47), or refuses it
    saying why; an end from before it would skip the frame, and its
@@ -1518,6 +1530,28 @@ The lines are:
    older than it keeps the field and reads nothing of it, and a stub
    of a session living elsewhere, which names no `held`, says none;
    a session cut for its reader with its `held` named says it still.
+   Whether a session there was started as a rehearsal goes in the
+   presence itself too, as `"rehearsalAs": true`: written by the
+   sending end from what its node last answered of the session
+   (`Returns`, The Socket), only where that answer says
+   `"rehearsal": true`, and left out of every other session's. It is
+   the node's word off its book of starts and never the session's:
+   a `rehearsalAs` the presence says of itself is dropped first by
+   the sender, and the other end keeps one only as `true`, only
+   beside a `held`, only of a session that isn't relayed, and only
+   from an end whose `Hello` says `rehearsal`, so an end older than
+   the word, which drops none, makes no session a rehearsal. The
+   node's listing reads it into a row's `rehearsal` only from a
+   presence that names another machine than the one reading it; of
+   its own machine's sessions a node reads its own book. A held
+   session never said on a link waits for it as its first presence
+   waits for its starter: it is left out of a pass of every
+   session while its node's first `Returns` answer is out, for five
+   seconds at the most, and said by the pass that answer makes, so
+   no end shows a rehearsal's want for the moment before the word
+   crosses. An ask given up on says the session without the word,
+   and a patch lays the word once the node answers. A stub of a
+   session living elsewhere says none.
    `leases` are the mesh's `change` leases it and its hands hold on a
    repository's files, named as `core.nix:flake.nix`, so a session in
    another clone there is told it overlaps; one named by an absolute
@@ -6959,8 +6993,12 @@ Three seams shape a link:
   on. To such a machine a stub says two fields of its session's
   presence more, each where the presence says it. `wants` is what
   the session asks of the person, as the presence says it but for
-  `answer`, which is taken off, and it is left out where the want
-  is an answer to a line of the person's. `looks` is the looks it
+  `answer` and `rehearsal`, which are taken off, and it is left
+  out where the want is an answer to a line of the person's or a
+  rehearsal's want: a machine leaves a rehearsal's want out only
+  where its session's row says the word too (a session row's
+  `rehearsal`, The Socket), and a stub's row says none, so a stub
+  says no such want. `looks` is the looks it
   laid for them. Each is told whole or left out: `wants` is left
   out past 262,144 bytes as JSON, and `looks` where it is no list,
   lists none, lists more than 16 or holds one past 8,192 bytes.

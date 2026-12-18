@@ -337,7 +337,10 @@ while its record says it runs), `paused` (the person, or a cell for
 them, paused it, as its presence says by a `state` of `paused`, or by
 `paused` true, which one that parked since says beside its `state` of
 `parked`), `moving` and `quiet`, one that runs and wants the person
-counted `needs-you` though it is paused. A session that parked while
+counted `needs-you` though it is paused. A rehearsal's want is
+counted as none (a session row's `rehearsal`, The Socket), so a
+rehearsal that waits on one is counted as it would be without it.
+A session that parked while
 paused stays a member, counted `paused`: on the node's own machine
 while a hold is left to wake it, on any other by its presence's word.
 Its `worst` is the worst of its own and of every team within it,
@@ -533,7 +536,9 @@ a list of cells drawn says `out of reach` on such a cell's line,
 while the tables head no column for it and `--standing` names no
 `unreachable`; a session in reach whose presence says it is paused,
 by either word a team reads, stands `paused`, one that runs and
-wants the person `needs-you` first, and one that parked while paused
+wants the person `needs-you` first, a rehearsal's want read as no
+want (a session row's `rehearsal`, The Socket), and one that parked
+while paused
 `paused` and not `dormant`; one standing `paused` says as its `doing`
 what it was at, where it says; however such a cell stands it says
 `paused`, true and said of no other cell, so a reader offers a
