@@ -6,6 +6,7 @@
 
 use std::io;
 use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
 use std::time::Duration;
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -14,6 +15,31 @@ use crate::hold::back::{Awaited, back, is_a_token, socket};
 
 /// How long a case waits on what should come at once.
 const SOON: Duration = Duration::from_secs(30);
+
+/// Whether a window that waits in `dir` takes the socket `at` away
+/// inside [`SOON`], a new one waiting to look until one does. A
+/// socket takes a connection for as long as any handle of its
+/// listener is open, and a process started while one was holds a
+/// handle of its own until it runs its own program: so a look made
+/// the moment the last handle here is let go may find the socket
+/// waited at, and the look after it finds it left. The pause
+/// between looks doubles, to a second at most: a look leaves a
+/// connection nobody takes in the queue of each window that waits
+/// in `dir`, and a look at a queue that is full never ends.
+async fn swept(dir: &Path, at: &Path) -> bool {
+    let looked = async {
+        let mut pause = Duration::from_millis(10);
+        loop {
+            drop(Awaited::bound_past(dir, Duration::ZERO).expect("a window waits to look"));
+            if !at.exists() {
+                break;
+            }
+            tokio::time::sleep(pause).await;
+            pause = (pause * 2).min(Duration::from_secs(1));
+        }
+    };
+    tokio::time::timeout(SOON, looked).await.is_ok()
+}
 
 // The window's end whole: what is said to the command the dialler
 // runs reaches the window that waits by its token, and what the
@@ -215,4 +241,32 @@ async fn a_window_that_waits_sweeps_the_sockets_no_window_waits_at() {
     assert!(joined.is_ok(), "and the sweep's look took no join of its");
     assert!(carried.is_ok(), "{carried:?}");
     drop(second);
+}
+
+// What tells a socket nobody waits at from one that is waited at is
+// whether it takes a connection, and it takes one for as long as any
+// handle of its listener is open, whoever holds it. A window that
+// waits leaves such a socket, however long it has stood, and one
+// that waits once the last handle is let go takes it away.
+#[tokio::test]
+async fn a_socket_is_left_for_as_long_as_a_handle_of_its_listener_is_open() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let left = socket(dir.path(), "0123456789abcdef");
+    let bound = std::os::unix::net::UnixListener::bind(&left).expect("a socket");
+    let held = bound.try_clone().expect("a second handle of its listener");
+    drop(bound);
+
+    let first = Awaited::bound_past(dir.path(), Duration::ZERO).expect("a window waits");
+    let second = Awaited::bound_past(dir.path(), Duration::ZERO).expect("another waits");
+
+    assert!(
+        left.exists(),
+        "neither sweeps a socket whose listener a handle keeps open"
+    );
+    drop(held);
+    assert!(
+        swept(dir.path(), &left).await,
+        "a window that waits once the handle is let go sweeps it"
+    );
+    drop((first, second));
 }
