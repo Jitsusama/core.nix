@@ -1378,7 +1378,7 @@ describe("trees another provider cut", () => {
 	}
 
 	it("keeps a shareable one its twin record says was asked for within the day", async () => {
-		// World files one tree under two keys, and the removal takes both,
+		// Wharf files one tree under two keys, and the removal takes both,
 		// so either's ask keeps it. The old record is judged first, so only
 		// reading its twin's ask keeps the tree.
 		const { state, memory, elsewhereTree, sweepWith } = await setUp();
@@ -1934,7 +1934,7 @@ describe("trees another provider cut", () => {
 	});
 
 	it("keeps a stopped removal whose folder is gone stopped once its release fails, through a provider that needs no folder", async () => {
-		// World's release resets a tree's processes and datastores, which
+		// Wharf's release resets a tree's processes and datastores, which
 		// outlive its folder: forgotten, a fresh cut would meet what the
 		// failed release never undid.
 		const { memory, elsewhereTree, sweepWith } = await setUp();

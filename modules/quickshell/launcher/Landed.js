@@ -247,13 +247,6 @@ function journalled(name, wrote, answer, said) {
         + `not, so whether the review was taken back isn't known: ${row}`;
 }
 
-// The landing he's on, by the key its rows name it with (`readsLanding`),
-// or none: the one whose drawer is out, `drawn` the row it's out on or
-// null, or else the one whose step he stands in, `steps` those the
-// launcher holds. The drawer goes in as a row is stepped into, which read
-// the landing as though he'd left it and took its row from To Try while he
-// stood in its step, so the step, its fold then holding nothing, went from
-// under him.
 // What For You holds of the landings, of `held`, the daemon's records by key: each `try`
 // it serves (landed.rs), in the order `ordered` puts them, as the landing it names and when
 // he read it, null while it waits in To Try. One naming a landing that isn't held is left
@@ -274,9 +267,4 @@ function sifted(all) {
         waiting: all.filter(tried => tried.read === null).map(tried => tried.one),
         read: all.filter(tried => typeof tried.read === "number")
     };
-}
-
-function on(drawn, steps) {
-    const stood = steps.length > 0 ? steps[steps.length - 1].row : null;
-    return String(drawn?.readsLanding ?? "") || String(stood?.readsLanding ?? "");
 }

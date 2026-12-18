@@ -215,7 +215,7 @@ describe("the machine's queue folder", () => {
 		expect(record().machine.uplink).toEqual({ sentMbit: 6.4 });
 	});
 
-	it("says the class each walk of World's objects waits by, and none for other work", () => {
+	it("says the class each walk of Wharf's objects waits by, and none for other work", () => {
 		// A reader of queue.json sees why a walk asked later goes first.
 		const walk = { kind: WALK, what: "git fetch origin main" };
 		const queue = folder();

@@ -11,7 +11,7 @@ import { createQuestState } from "../../../../../extensions/quest-workflow/state
 import {
 	type FarAsk,
 	showFar,
-} from "../../../../../extensions/quest-workflow/verbs/far.ts";
+} from "../../../../../extensions/quest-workflow/verbs/far/far.ts";
 import { refuse } from "../../../../../lib/core/quest/verbs/shared.ts";
 import type { Hypha, HyphaRecord } from "../../../../../lib/mesh/hyphae.ts";
 import {

@@ -247,7 +247,7 @@ export async function setUp() {
 	}
 
 	/**
-	 * A tree another provider cut whose checkout is git's, as World's
+	 * A tree another provider cut whose checkout is git's, as Wharf's
 	 * keeps its checkout in `src`: a worktree of trunk, and the record.
 	 */
 	async function elsewhereCheckout(key: string): Promise<string> {

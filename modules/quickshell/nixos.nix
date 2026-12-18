@@ -165,16 +165,22 @@ let
   # large run carved sent the next large request to a new chunk; the same
   # lab then held 25 growing to 29, flat from its first tenth
   # (qtdeclarative-small-runs-split-first.patch).
-  # The room the shell's heap module leaves the collector is left again
-  # after every collection, since the heap holds over twice what's live
-  # straight after any sweep, so once one ended the next miss started
+  # The room the shell's heap module leaves the collector is counted in
+  # what's made since it was left or the last collection ended, and left
+  # again after every collection, since the heap holds over twice what's
+  # live straight after any sweep, so once one ended the next miss started
   # another: one opening ran two whole collections 16 s apart, each inside
-  # a key (qtdeclarative-room-after-every-sweep.patch). Its ceiling of two
-  # rooms moves with what the sweeps keep, since a burst kept past it, too
-  # large for the runs they left, collected at every miss: two openings
-  # spent 1955 and 1949 ms of 3269 and 3320 in the collector. The heap
-  # module leaves the room through it, so dropping it means changing the
-  # module.
+  # a key. Counted in how far the chunks might grow, as it was first, it
+  # tied what's held to nothing: each new chunk kept a few small items for
+  # good, and the shell held 124 MB at one closing and 229 at one 71
+  # minutes on, around 70 to 92 live. A miss now collects once the room is
+  # made and the chunks hold more than the last sweep left in use with
+  # the room, so it takes a chunk within the room only when no free run
+  # fits; and slots the module asks to be kept free start a collection
+  # before they're used, so an opening finds them free rather than taking
+  # chunks (qtdeclarative-room-in-what-is-made.patch). The heap module
+  # leaves the room and keeps the slots free through it, so dropping it
+  # means changing the module.
   # A sweep sorts the chunks it keeps into the free bins by what they use,
   # the fullest last, so what's made next fills them first, since in the
   # order they lay what lived long scattered over chunks nearly empty and
@@ -186,6 +192,14 @@ let
   # dropping those three cases. emptiesTheSortList reads the list the patch
   # adds, so without the patch heap_test stops compiling rather than
   # failing three cases.
+  # An item too large for a bin of its own size, 2016 bytes or more, is
+  # made in chunks kept for such items, since what was left of a chunk
+  # taken for one filled with small items, a few of which lived and held
+  # it for good after the large item had gone: a lab making what the shell
+  # hears held 185 MB around 136 live with them among the small items and
+  # 167 apart (qtdeclarative-large-items-apart.patch). The heap module
+  # counts those chunks with the others, and its keepsLargeItemsApart
+  # holds it, so dropping it means changing the module.
   # An animation starting asks only the windows it changes for a frame
   # while Qt's system timer advances animations, as it does unless one
   # window alone is shown on a vsync Qt trusts, since every window drew a
@@ -238,8 +252,9 @@ let
             ./qtdeclarative-heap-held-once.patch
             ./qtdeclarative-large-runs-by-size.patch
             ./qtdeclarative-small-runs-split-first.patch
-            ./qtdeclarative-room-after-every-sweep.patch
+            ./qtdeclarative-room-in-what-is-made.patch
             ./qtdeclarative-chunks-fullest-filled-first.patch
+            ./qtdeclarative-large-items-apart.patch
             ./qtdeclarative-animations-wake-only-their-windows.patch
             ./qtdeclarative-qml-compiled-after-what-it-imports.patch
           ];

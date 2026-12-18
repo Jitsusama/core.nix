@@ -382,8 +382,12 @@ shipped and tested.
 - **One live session at a tip**: `extend` and `inoculate` refuse to
   put a second live session on a hypha, and say to germinate a ramus
   for a piece of its work, or on a room to start it with
-  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
-  `sessions/at-the-tip.ts`). A session
+  `mesh_sprout` and the piece's title (`sessions/one-at-the-tip.ts`,
+  judged by `sessions/at-the-tip.ts`). That call asks here, over the
+  bus, for the ramus: a live one of that title under the session's
+  hypha, else one germinated as the tool's own `germinate` makes it,
+  and for it to be regressed where no lane began for it
+  (`sessions/ramus-asked.ts`). A session
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
@@ -579,15 +583,20 @@ shipped and tested.
   the spawner's model and its first words in the one request; a
   resumable one is adopted from its log and told nothing, so a note
   beside it is refused, as is adopting a session still live. It goes
-  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`,
-  `machine`, `needs` and `command` are refused beside it, and so is a
-  hypha whose needs place it on another machine. A host that refuses
-  names its code; one that never answers, or answers something
-  unreadable, leaves the outcome unknown, and nothing is retried or
-  opened in its place. A dry run calls nothing. `reopen-sessions`
-  refuses `host`. An attended host's answer gives the words that
-  view the session: `mycelium --realm <realm> attach --host <key>
-  --session <id>`.
+  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`, `needs`
+  and `command` are refused beside it. A host runs sessions on its own
+  machine alone, so a `machine` beside it that names this machine is
+  taken as `host` alone, which the answer says, and stands where the
+  hypha's needs would, as a machine named with no host does. One
+  naming another machine is refused, as is a hypha whose needs place
+  it on another where the call names none: each refusal ends on
+  leaving `host` out to start there. A host that
+  refuses names its code; one that never answers, or answers
+  something unreadable, leaves the outcome unknown, and nothing is
+  retried or opened in its place. A dry run calls nothing.
+  `reopen-sessions` refuses `host`. An attended host's answer gives
+  the words that view the session: `mycelium --realm <realm> attach
+  --host <key> --session <id>`.
 - **Spawn into a host by default**: `spawnHost` in the config's
   `quest-workflow` section (`off`, the default, `attended` or
   `background`) sends a plain `inoculate` to that host as if it named
@@ -1077,7 +1086,7 @@ while it waits its turn leaves without running.
   outline says how to search for either of two words, and a
   hypha's list of its documents says each is read by `show`
   with its id.
-- A hypha a room wasn't given (`verbs/far.ts`): a room's own
+- A hypha a room wasn't given (`verbs/far/`): a room's own
   files are the hyphae it was given, and any other is kept by
   the machine the room hangs from. Where the machine names a
   node's worker socket and its files hold nothing by an id,
@@ -1136,6 +1145,15 @@ while it waits its turn leaves without running.
   the keeping machine's files say, are refused in words that
   name that machine and `hypha show ID`. On a machine that
   names neither a worker socket nor a realm nothing is asked.
+  `autolyse` and `regress` of such a hypha close nothing, since
+  whose work a hypha is can be judged only from what the machine
+  that keeps its record holds: its README, its sessions' logs
+  and its node's word on who asked their start. Their refusal
+  says, for each hypha named that this machine's files hold no
+  record of, the machine its node says keeps it and the cells
+  the mesh shows there, to ask one to close it by `mesh_send`
+  (`verbs/far/close.ts`); the node's no, its silence or a
+  machine that names no node is said in that place.
 - The gates are guards under the guard policy:
   `quest-record`, `quest-owned-fields` and
   `quest-plan-stage` block. `quest-document-read` and

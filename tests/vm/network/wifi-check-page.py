@@ -57,7 +57,7 @@ class Page(BaseHTTPRequestHandler):
 certificates = Path(sys.argv[1])
 secure = ThreadingHTTPServer((LANTERN, 443), Page)
 tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-tls.load_cert_chain(certificates / "page.pem", certificates / "page.key")
+tls.load_cert_chain(certificates / "page.pem", certificates / "page-key.pem")
 secure.socket = tls.wrap_socket(secure.socket, server_side=True)
 threading.Thread(target=secure.serve_forever, daemon=True).start()
 ThreadingHTTPServer(("", 80), Page).serve_forever()

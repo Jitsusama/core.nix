@@ -104,7 +104,7 @@ export interface QueueRecord {
 	 */
 	readonly room: RoomLeft & InHand;
 	/**
-	 * World's push gate's turns held by a walk no running job started, as
+	 * A heavy checkout's push gate's turns held by a walk no running job started, as
 	 * a terminal's own git, each counted among the walks running; left out
 	 * while there is none, or the gate keeps no line here.
 	 */
@@ -130,9 +130,9 @@ export interface QueueRecord {
 		/** The cores it said its heavy step uses, where it said (cores-said.ts). */
 		readonly cores?: number;
 		/**
-		 * The class World's push gate ranks it by, which it waits by among
+		 * The class a heavy checkout's push gate ranks it by, which it waits by among
 		 * the walks, 0 first: its own, or 2 for one that carries none. Only
-		 * for a walk of World's objects.
+		 * for a walk of a heavy checkout's objects.
 		 */
 		readonly pushClass?: PushClass;
 		/** When it started, or began to wait. */
@@ -142,7 +142,7 @@ export interface QueueRecord {
 		/** The cgroup it runs in, while it runs. */
 		readonly slice?: string;
 		/**
-		 * Running, its walk waiting for World's push gate's own turn, so it
+		 * Running, its walk waiting for a heavy checkout's push gate's own turn, so it
 		 * holds no walk's place here (gate-line.ts).
 		 */
 		readonly inGateLine?: true;

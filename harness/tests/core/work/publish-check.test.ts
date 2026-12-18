@@ -642,7 +642,7 @@ describe("a push with a push check", () => {
 
 	it("asks in the one shape the queue lets past the walks' turn", async () => {
 		// Our council on this head: the option made the look a line the
-		// queue read as a push of World, so it waited behind the walks
+		// queue read as a push of Wharf, so it waited behind the walks
 		// again while every case here and there passed.
 		const { exec, calls } = fakeExec(treeHolding(HEAD));
 		const { checks } = checksOf(CHECK);

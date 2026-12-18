@@ -7,7 +7,7 @@
  * Judged in the order the broker lists them, every bounded run began
  * with the same trees. Those a provider keeps stay at the front, so a
  * run spent its bound judging them again and reached few behind them:
- * on 4 December runs of twenty minutes each judged about 190 of World's
+ * on 4 December runs of twenty minutes each judged about 190 of a heavy checkout's
  * trees, kept 175 of them as they had been the run before, took 8 to 15
  * and left 1,615 to 1,640 never judged, while sessions made about 200 a
  * day. Worktrees were asked from a start drawn by chance instead, which

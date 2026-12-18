@@ -62,6 +62,22 @@ describe("the count's words", () => {
 		});
 	});
 
+	it("say how far those on main came, after when the last landed", () => {
+		const landed = tally({ proposed: 5, onMain: 3, last: NOON, beneath: 1 });
+
+		expect(
+			counted(landed, NOON, clock, "2 not on your machines yet").words,
+		).toBe(
+			"3 of 5 on main, last 12:00, 2 not on your machines yet, 1 merged beneath another",
+		);
+	});
+
+	it("say nothing of how far where none is on main", () => {
+		expect(
+			counted(tally({ proposed: 2 }), NOON, clock, "on your machines").words,
+		).toBe("0 of 2 on main");
+	});
+
 	it("say only the count where none has landed", () => {
 		expect(counted(tally({ proposed: 2 }), NOON, clock)).toEqual({
 			words: "0 of 2 on main",

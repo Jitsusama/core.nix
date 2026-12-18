@@ -25,6 +25,15 @@
  * a file's ctime for it, which a touch moves, the file is read as
  * above. One that read as nothing is read again too: what failed may
  * have been the read, not the file.
+ *
+ * A folder's files are weighed together by `readsStampedOff`, each
+ * stat taken on the thread and only the reads sent off it: 391 stats
+ * cost 5 ms of processor through the thread pool and half a
+ * millisecond on the thread, and a read still under way for the file
+ * as it stands is joined, not made again. On 18 December an idle pi
+ * listing 391 presences twice a minute, 78 of them laid anew, spent
+ * 17.4 processor seconds an hour with a stat a file sent to the pool
+ * and each listing reading for itself, and 10.6 this way.
  */
 
 import { type Stats, statSync } from "node:fs";
@@ -96,6 +105,8 @@ export function stampAt(path: string): string | undefined {
 type Settled<T> =
 	| { readonly answer: T | undefined }
 	| {
+			/** The file's stamp as the stat saw it. */
+			readonly stamp: string;
 			/** What the file read as before, where only its time moved since. */
 			readonly before: T | undefined;
 			/** Keeps what the file reads as now, and answers it. */
@@ -129,7 +140,7 @@ function settle<T>(
 	};
 	return whole && before !== undefined && bornAs(was, seen)
 		? { answer: keep(before) }
-		: { before, keep };
+		: { stamp, before, keep };
 }
 
 /**
@@ -149,6 +160,48 @@ export function readStamped<T>(
 	return "answer" in settled
 		? settled.answer
 		: settled.keep(read(path, settled.before));
+}
+
+/** A read off the thread under way: the stamp of the file it reads, and what it will read as. */
+interface Reading<T> {
+	readonly stamp: string;
+	readonly value: Promise<T | undefined>;
+}
+
+/**
+ * A reader of many files at once, each as `readStamped` keeps it and
+ * in the order asked: every stat is taken on the thread, and only a
+ * file to be read is sent off it. A read under way for a file at the
+ * stamp it has now is joined: the file was at that stamp before the
+ * read began and is at it still, so it is the file this ask saw.
+ */
+export function readsStampedOff<T>(
+	kept: Map<string, Stamped<T>>,
+	read: (path: string, was?: T) => Promise<T | undefined>,
+	whole = false,
+): (paths: readonly string[]) => Promise<(T | undefined)[]> {
+	const reading = new Map<string, Reading<T>>();
+	return async (paths) => {
+		// The reads this ask waits on, each file holding its place among them.
+		const awaited: Promise<T | undefined>[] = [];
+		const settled = paths.map((path) => {
+			const one = settle(kept, path, seenAt(path), whole);
+			if ("answer" in one) return one;
+			const under = reading.get(path);
+			if (under?.stamp === one.stamp) return awaited.push(under.value) - 1;
+			const value: Promise<T | undefined> = read(path, one.before)
+				.then(one.keep)
+				.finally(() => {
+					if (reading.get(path)?.value === value) reading.delete(path);
+				});
+			reading.set(path, { stamp: one.stamp, value });
+			return awaited.push(value) - 1;
+		});
+		const landed = await Promise.all(awaited);
+		return settled.map((one) =>
+			typeof one === "number" ? landed[one] : one.answer,
+		);
+	};
 }
 
 /** The file at `path` as `readStamped` keeps it, read off the thread. */

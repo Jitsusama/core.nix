@@ -46,6 +46,8 @@ What `../asker.rs` keeps apart from itself:
 - `unit/job.rs`: what a Mac's kernel tells of one process, where
   no control group is kept: the number it gave that process alone,
   whether launchd itself started it, the program it runs and the
-  label its own memory holds, by which a surface is proved there.
+  label its own memory holds, by which a surface is proved there;
+  and that number by itself, by which the process at a connection
+  is told from one that took its number since.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't
   taken, each reason held whole.

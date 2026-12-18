@@ -12,7 +12,8 @@ const NOON: u64 = 1_797_422_400_000;
 const NOON_STAMP: &str = "1797422400.000";
 
 /// A call started `start` minutes after noon that went on `long`
-/// minutes and was written down, not summed up.
+/// minutes and was written down, not summed up, with nobody the book
+/// names.
 fn call(start: u64, long: u64) -> Call {
     Call {
         started: NOON + start * MINUTE,
@@ -20,6 +21,7 @@ fn call(start: u64, long: u64) -> Call {
         recording: false,
         written: true,
         summed: false,
+        sort: Sort::Other,
     }
 }
 
@@ -126,6 +128,7 @@ fn a_call_is_read_from_the_daemons_record_without_its_words() {
             recording: false,
             written: true,
             summed: true,
+            sort: Sort::Meet,
         }
     );
     let said = format!(
@@ -142,6 +145,40 @@ fn a_call_is_read_from_the_daemons_record_without_its_words() {
     assert_eq!(Call::read(&other), None, "a record of another kind");
     let unstarted = json!({"key": "call:x", "kind": "call", "ended": NOON});
     assert_eq!(Call::read(&unstarted), None, "a call that says no start");
+}
+
+#[test]
+fn a_call_is_sorted_by_whether_it_names_a_meeting_or_a_person_never_which() {
+    let sort = |event: Value, person: Value| {
+        let record = json!({
+            "kind": "call", "started": NOON, "ended": NOON + MINUTE,
+            "event": event, "person": person, "transcript": "/calls/planted/t.md",
+        });
+        let read = Call::read(&record).expect("a call");
+        let whole = fields(&lines(&[read], &units(&["calls"]), "desk"));
+        let one = fields(&lines(
+            &[read],
+            &units(&[&format!("calls/{NOON_STAMP}")]),
+            "desk",
+        ));
+        assert_eq!(whole["sort"], one["sort"], "the calls and the call agree");
+        whole["sort"].clone()
+    };
+    let planted = json!("someone@planted.example");
+
+    assert_eq!(sort(json!("plantedevent"), Value::Null), "meet");
+    assert_eq!(
+        sort(json!("plantedevent"), planted.clone()),
+        "meet",
+        "a meeting's first, as the book keys it"
+    );
+    assert_eq!(sort(Value::Null, planted), "tuple");
+    assert_eq!(sort(Value::Null, Value::Null), "other");
+    assert_eq!(
+        sort(json!(""), json!("")),
+        "other",
+        "an empty name names none"
+    );
 }
 
 #[test]
@@ -198,7 +235,7 @@ fn a_call_says_its_times_and_how_it_stands() {
     on.written = false;
     assert_eq!(
         said(on),
-        json!({"state": "on", "starts": "2026-12-16T12:00:00Z"})
+        json!({"state": "on", "sort": "other", "starts": "2026-12-16T12:00:00Z"})
     );
     let mut recording = call(0, 30);
     recording.recording = true;
@@ -208,7 +245,10 @@ fn a_call_says_its_times_and_how_it_stands() {
     writing.written = false;
     assert_eq!(
         said(writing),
-        json!({"state": "writing", "starts": "2026-12-16T12:00:00Z", "ends": ended})
+        json!({
+            "state": "writing", "sort": "other",
+            "starts": "2026-12-16T12:00:00Z", "ends": ended,
+        })
     );
     assert_eq!(said(call(0, 30))["state"], "written");
     let mut summed = call(0, 30);
@@ -247,6 +287,7 @@ fn the_calls_say_what_is_on_and_the_last_written_down_and_summed_up() {
         json!({
             "underway": 2,
             "latest": stamp(NOON + 20 * MINUTE),
+            "sort": "other",
             "ended": "2026-12-16T12:40:00Z",
             "summed": stamp(NOON + 10 * MINUTE),
         }),

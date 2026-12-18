@@ -91,6 +91,13 @@ it to its sshd inside about two seconds.
    machine the node made itself, and neither has a way named by the
    first read of a file that was not there as the node began, though the
    node ran by then: every read of that file after names as any does.
+   A machine the node is told is started begins the same minute for
+   each way to it, counted from that word and among the same four,
+   whatever named the way: a machine stopped and started again is
+   named by no change of a file, and its way waits ten minutes
+   between dials by then. The word tells a way waiting out a drawn
+   wait as an ask at a window does, whatever was dialled early for
+   such an ask before.
 3. «THE NETWORK IS BACK» SPREADS, IT DOES NOT FIRE. The hurry marks the
    way as maybe back and each waiter is given a slot across a window
    sized by how many wait (count over the rate): each takes its turn

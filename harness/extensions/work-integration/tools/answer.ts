@@ -156,9 +156,9 @@ export async function answerWork(
 			case "carry":
 				return await carryHome(exec, found, ctx.sessionManager);
 			case "push":
-				// The tree provider's git, so a push of World waits its turn
+				// The tree provider's git, so a push of a heavy checkout waits its turn
 				// in the machine's queue when it is busy, and otherwise its
-				// clock stands still while World's push gate holds it.
+				// clock stands still while a heavy checkout's push gate holds it.
 				return await publish(
 					pi,
 					treeExec(signal),

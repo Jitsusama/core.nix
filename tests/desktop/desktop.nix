@@ -211,18 +211,12 @@ let
   '';
 
   # A certificate authority the machine trusts, and the Office's server's
-  # certificate from it, naming radius.office.test.
-  certificates = pkgs.runCommand "stand-in-certificates" { nativeBuildInputs = [ pkgs.openssl ]; } ''
-    mkdir $out
-    cd $out
-    key="-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes"
-    openssl req -x509 $key -days 3650 -subj /CN=Stand-in -keyout authority.key -out authority.pem \
-      -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign
-    openssl req $key -subj /CN=radius.office.test -keyout radius.key -out radius.csr
-    printf '%s\n' subjectAltName=DNS:radius.office.test extendedKeyUsage=serverAuth > radius.ext
-    openssl x509 -req -in radius.csr -CA authority.pem -CAkey authority.key -CAcreateserial \
-      -days 3650 -extfile radius.ext -out radius.pem
-  '';
+  # certificate from it, naming radius.office.test: files kept in the tree
+  # (tests/stand-ins/certificates), never made as the test builds, since the
+  # machine's trusted bundle holds the authority's text and the Office reads
+  # its path, and two builders each making their own gave a machine a bundle
+  # from one and an Office from the other, which no join got past.
+  certificates = ../stand-ins/certificates;
 
   # Lantern's front desk, as a hotel's: every page is sent there until
   # someone signs in (tests/desktop/stand-ins/front-desk.py).
@@ -802,7 +796,7 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
             ''}
             ca_cert=${certificates}/authority.pem
             server_cert=${certificates}/radius.pem
-            private_key=${certificates}/radius.key
+            private_key=${certificates}/radius-key.pem
           ''}";
         };
       };

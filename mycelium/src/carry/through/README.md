@@ -12,7 +12,9 @@ What `../through.rs` keeps apart from itself for its length:
   each one ask of the daemon interface.
 - `looks.rs`: how long the hands sleep between two looks at what a
   wait is for: little before a wait's first look and twice as long
-  before each after it, up to the steady pace.
+  before each after it, up to the steady pace; and the watch on
+  their handover that ends a look's sleep the moment a done file
+  or a refusal lands there, where the kernel gives one.
 - `mark_named.rs`: whether a session's name can name a mark in a
   handover, and whether a line is the one line a mark keeps.
 - `may_be_given.rs`: whether a worker may be given a session on a

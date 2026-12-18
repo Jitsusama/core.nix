@@ -4,6 +4,7 @@
     "ended": "time",
     "ends": "time",
     "latest": "stamp",
+    "sort": ["meet", "other", "tuple"],
     "starts": "time",
     "state": ["gone", "on", "summed", "writing", "written"],
     "summed": "stamp",

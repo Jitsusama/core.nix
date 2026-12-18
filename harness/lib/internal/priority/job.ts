@@ -59,10 +59,10 @@ export interface Job {
 	readonly boot?: string;
 	/** When it was given its turn, once it has one. */
 	readonly started?: string;
-	/** What a walk of World's objects does, read from its whole command. */
+	/** What a walk of a heavy checkout's objects does, read from its whole command. */
 	readonly walk?: Walk;
 	/**
-	 * The class a walk of World's objects gave World's push gate, as
+	 * The class a walk of a heavy checkout's objects gave its push gate, as
 	 * push-class.ts's `pushClassOf` reads it from its command and the
 	 * environment its shell runs with: walks wait among themselves by it,
 	 * 0 first (next-turn.ts's `waitingInOrder`). A walk an older harness
@@ -77,7 +77,7 @@ export interface Job {
 	 */
 	readonly sent?: true;
 	/**
-	 * Its fetch of World's main was answered by one that had just made it
+	 * Its fetch of a heavy checkout's main was answered by one that had just made it
 	 * (fetched.ts): given its turn past the walks at once, it walks nothing.
 	 */
 	readonly answered?: true;
@@ -118,8 +118,8 @@ export interface Job {
 	 */
 	readonly quick?: true;
 	/**
-	 * Set on a running walk of World's objects, as the queue last read,
-	 * while its walk waits for World's push gate's own turn, mapping no
+	 * Set on a running walk of a heavy checkout's objects, as the queue last read,
+	 * while its walk waits for a heavy checkout's push gate's own turn, mapping no
 	 * packs, so it holds no walk's place (gate-line.ts).
 	 */
 	readonly inGateLine?: true;
@@ -186,7 +186,7 @@ export interface Room {
 	readonly memoryPressure: number;
 	/**
 	 * The share of the last minute every task stalled on memory (`full
-	 * avg60`), in percent, which the walks of World's objects are held to.
+	 * avg60`), in percent, which the walks of a heavy checkout's objects are held to.
 	 * It is the machine's figure rather than the felt one: a job pressing
 	 * on its own `memory.high` stalls itself, which `full` counts only
 	 * when every other task stalls too, while walks evict one another's
@@ -197,13 +197,13 @@ export interface Room {
 	 */
 	readonly memoryFullMinute?: number;
 	/**
-	 * World's push gate's turns held by a walk no running job started, as
+	 * A heavy checkout's push gate's turns held by a walk no running job started, as
 	 * a terminal's own git, each counted among the walks running
 	 * (gate-line.ts). Left out where the gate keeps no line here.
 	 */
 	readonly walksOutside?: number;
 	/**
-	 * When World's push gate last gave its turn, in epoch milliseconds:
+	 * When a heavy checkout's push gate last gave its turn, in epoch milliseconds:
 	 * the newest live held ticket's rename (gate-line.ts). Its walk maps
 	 * its packs from then, whenever the job behind it started. Left out
 	 * where the gate keeps no line here or no turn is held.
@@ -235,13 +235,13 @@ export interface Room {
 	readonly floorsPressure?: number;
 	/**
 	 * Memory pressure as every task in a floor stalls (`full avg10`), in
-	 * percent, the most any floor's programs feel, which World's walks
+	 * percent, the most any floor's programs feel, which a heavy checkout's walks
 	 * are held to. Nothing where no floor is read.
 	 */
 	readonly floorsMemoryFull?: number;
 	/**
 	 * The kernel's MemAvailable, in GiB, before the floors' keep is taken
-	 * off, which World's walks are held to as the desktop's switch is.
+	 * off, which a heavy checkout's walks are held to as the desktop's switch is.
 	 * Nothing where it isn't read, as on a Mac.
 	 */
 	readonly memAvailableGib?: number;
@@ -296,14 +296,14 @@ export function isVm(job: Pick<Job, "kind">): boolean {
 /**
  * Whether a job takes the quick turn: a build marked quick whose shell
  * reads its own cap, which a shell an older harness started can't, or a
- * push of World marked quick, which it is when it leaves out its LFS
+ * push of a heavy checkout marked quick, which it is when it leaves out its LFS
  * scan (see needs.ts's `PUSH_GIB`). A quick push waits for no other walk
  * to end, and while it runs it holds no walk's place: it maps no packs,
  * and walks are held to a count only because walks side by side evict
  * each other's (needs.ts's `WALKS_AT_ONCE`). On 28 November, with the
  * minute's full stall at 5 to 7 and so one walk at a time, quick pushes
  * held that place from 05:45Z to 06:31Z, each running 5 to 34 minutes
- * as it waited on World's push gate yet peaking at 0 to 6 MB, and a
+ * as it waited on a heavy checkout's push gate yet peaking at 0 to 6 MB, and a
  * fetch of two branches waited 3,704 s, the last 46 minutes behind them
  * alone, to run 4 s. A push that does add an LFS file, or that the
  * hooks can't spare its scan for any other reason, runs the scan under
@@ -354,7 +354,7 @@ export const RULES: Rules = { buildsWaitForVmChecks: true };
 
 /**
  * Why a job waits: `memory`, the memory it needs isn't free; `vms`, the
- * VMs allowed at once are running; `walks`, the walks of World's objects
+ * VMs allowed at once are running; `walks`, the walks of a heavy checkout's objects
  * allowed at once are running; `behind`, a VM check runs and builds
  * beside one are at their limit; `order`, jobs ahead of it come first;
  * `planning`, its shell is asking Nix what it will build; `lending`, a
