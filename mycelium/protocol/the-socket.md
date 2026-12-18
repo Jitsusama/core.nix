@@ -122,7 +122,7 @@ keyed, and costs its ask that word alone.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree`, `handed_back`, `pushed`, `clean` or `drop`, is read, and nothing is judged or kept by it (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | an `Err`: a node ends nothing for the orchestrator of a starter that has ended, whom `orphaned` names, and reads the ask as an ask of its own, so that a client from before this is refused in words (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?, "cores"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -3783,7 +3783,18 @@ is unfit, an empty list among them, refuses the run, naming those
 words, and never puts it through `runs`; one whose `runs_beside`
 isn't a list of words spoils its fences as misshapen `runs` do, and
 so refuses it as well. A machine is still weighed for such a run by
-its `runs`, so those are to be fit as well. With `runs_stranger`, it
+its `runs`, so those are to be fit as well. With `runs_beside_cores`
+beside `runs_beside`, it says what opens the one word such a launcher
+takes for a run's cores, as `"--cores="`. A run a worker machine
+beside asked that says the cores it needs is started with that word
+and their number, as `--cores=4`, first after `runs_beside`'s words
+and ahead of the run's command. One that says none is started with
+no such word, so its launcher counts it as it does a run it is told
+nothing of. `runs_beside_cores` is two hyphens, then lowercase
+letters and hyphens, and may end in `=`; anything else spoils its
+fences as misshapen `runs` do. A machine that says it and no
+`runs_beside` has it left unread, and a node from before the word
+reads past it. With `runs_stranger`, it
 says the words a stranger's run goes through in that fence: a command
 whose code is not the person's own (`"Run"`, below, `--stranger`).
 Such a run is always strictly fenced, so only the strict fence's
@@ -4257,7 +4268,13 @@ offer hasn't said, since the machine made of it says no runs in hand.
 A count of none, or one that is no whole number, is refused as it is
 read by the node, and `--need cores=` refuses one written in anything
 but digits. The need is met where the work is placed and never asked
-of the machine chosen, whose node may be too old to read it. Cores are
+of the machine chosen, whose node may be too old to read it. That
+machine is told the number beside the run's work instead, as `cores`
+on the run its link carries ([A Link](a-link.md#a-link)), which a
+`"Run"` may say for itself and a node from before the word reads
+past; the machine weighs nothing by it, and tells it only to the
+launcher that the run of a worker machine beside goes through
+(`runs_beside_cores`, above). Cores are
 a run's need alone: work that starts a session and names them, needed
 or preferred, is refused as its node reads it, saying so, at each door
 that places one, a `Start`, one relayed, one weighed ahead by `Takes`

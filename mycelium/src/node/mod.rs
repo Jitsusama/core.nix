@@ -21882,7 +21882,7 @@ impl<S: Store> Shared<S> {
             if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let kinds = (bounds, asked.stranger.is_strangers());
+            let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
