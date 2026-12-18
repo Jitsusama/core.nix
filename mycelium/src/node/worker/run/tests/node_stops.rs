@@ -170,13 +170,14 @@ async fn a_nodes_stop_is_said_to_its_runs_before_its_wait_for_them_is_taken_up()
 }
 
 // The stop's wait is for the task telling of each run in hand, and
-// ends as the last of them does, at no bound.
+// ends as the last of them does, at no bound: the clock, stood
+// still but where a wait moves it, is where that telling's end left
+// it.
 #[tokio::test(start_paused = true)]
 async fn a_nodes_stop_waits_for_a_run_until_its_telling_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
     let hears = skiff.hears_stop(&in_hand());
-    let began = tokio::time::Instant::now();
     let mut waiting = std::pin::pin!(skiff.stopped.tell_runs().into_future());
     assert!(
         tokio::time::timeout(Duration::from_secs(1), &mut waiting)
@@ -184,12 +185,13 @@ async fn a_nodes_stop_waits_for_a_run_until_its_telling_ends() {
             .is_err(),
         "the stop waits while a task still tells of a run"
     );
+    let ended = tokio::time::Instant::now();
     drop(hears);
     waiting.await;
-    assert!(
-        began.elapsed() < Duration::from_secs(2),
-        "the wait ends as the last telling does, not at its bound: {:?}",
-        began.elapsed()
+    assert_eq!(
+        tokio::time::Instant::now(),
+        ended,
+        "the wait ends as the last telling does, with no more of its bound waited out"
     );
     let said = crate::lines::said_holding("told the askers of its 1 runs in hand that it stops");
     assert_eq!(said.len(), 1, "the node says it told them: {said:?}");
