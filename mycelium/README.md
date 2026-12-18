@@ -18,6 +18,12 @@ The harness mesh's messages and presence, carried between machines:
 - A quest shared with `mycelium share` keeps the same record on every
   linked machine, with a journal written on both keeping both entries,
   and the same folders of its scratch, those named with `--scratch`.
+- A hypha that goes by an id under `QEST` is given its id under
+  `HYPH` with `mycelium rename`, on a machine no machine made, where
+  no session lives on it: its record, scratch, ledger and marks there
+  go by the new id at once, what its record says of the old id is
+  rewritten, each machine that shares it takes the rename at its
+  link's next look, and the old id finds it too.
 - A quest carried with `mycelium carry --to`
   goes to another machine with
   its sessions: each carries its work into the quest's handover and ends
@@ -939,7 +945,15 @@ The harness mesh's messages and presence, carried between machines:
   machines started at once, not waiting for its watch to hold
   that: as many as the reading says the realm is short, one
   where it says no count, less the starts it asked so that are
-  out. The machines are those a look would start, the last
+  out. A placer's word counts once toward the two: a reading
+  that sums a word the last counted reading held, said at the
+  same time, adds nothing, so one pass of a placer's figures,
+  read each five seconds, starts no machine, and the second
+  reading is the first to sum that placer's next word. The
+  words are those of the machines that made the sum which hold
+  a run unplaced or whose list is short of a machine. A reading
+  that sums none is counted each time. The machines are those a
+  look would start, the last
   stopped first, and one it stopped a second ago is among them:
   only a stop still under way holds a start of its machine
   back. Such a start is out from its asking until the machine
@@ -983,11 +997,14 @@ The harness mesh's messages and presence, carried between machines:
   started again holds nothing of what it filled, and fills each
   machine once more as its links are let in anew, so the
   program is to end at once where a boot was filled already.
-  Known of the start at need: two readings five seconds apart
-  may say one more of a moment a third would take back, and the
-  machine so started is paid for until a stop's twenty quiet
-  minutes pass; a machine whose node says nothing of what a
-  session there would lack is out the whole ten minutes; and
+  Known of the start at need: two readings, five seconds apart
+  where no placer's word is summed, may say one more of a
+  moment a third would take back, and the machine so started is
+  paid for until a stop's twenty quiet minutes pass; a start
+  for a placer's word waits for that placer's next word, and a
+  placer that says one pass under two times is counted twice;
+  a machine whose node says nothing of what a session there
+  would lack is out the whole ten minutes; and
   a machine is filled only where root laid the third
   file. Known of the fourth file: a name in it hands what the
   program lays, sign-ins among it, to whatever proves that name
@@ -1131,6 +1148,16 @@ The harness mesh's messages and presence, carried between machines:
   owner, and who laid the word, how old it is and whether its
   keeper lists the machine again are root's to judge as it reads
   the request.
+  A machine that takes runs is kept off the sessions' list by a
+  taint that refuses for good, which keeps a machine up at a
+  look. So a file that names a place may hold lines that read
+  `tolerates KEY` too, a line a key: a taint the machine declares
+  under a key the file tolerates doesn't keep it up once its
+  keeper released it; every other that refuses work for good
+  does, and a look weighs each as it did. `tolerates` alone on a
+  line is a machine's line as any, a file that tolerates a taint
+  and names no place is not taken, and a node from before this
+  takes a file that holds such a line as not taken.
   Once the word has lain as it is and nothing has been on the
   machine for 300 s together, weighed as at a look, the node
   keeps a line in a day's file beside its request, in
@@ -1142,7 +1169,8 @@ The harness mesh's messages and presence, carried between machines:
   begins again, since the count is in memory alone; its keeper
   takes a release back by taking the word away. It asks again no
   sooner than twenty minutes on, and its log says once, as each
-  changes, where the word lies, that its keeper released it, why
+  changes, where the word lies and which taints the file
+  tolerates, that its keeper released it, why
   a word isn't taken, that it is gone and what keeps the machine
   up. Known of it: whoever may write where the word lies can
   have the node ask, and no more than ask; and the node asks

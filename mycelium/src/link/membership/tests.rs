@@ -609,3 +609,26 @@ fn a_hello_says_whether_its_end_passes_a_steer_on() {
         "wanted a hello from before the word read as passing no steer on: {back}"
     );
 }
+
+// A hypha renamed is said by a word of the share's that an end from
+// before it can't read, among words it reads one by one: said to
+// such an end, the word would fail its link at each look. So an end
+// says in its hello whether it reads a rename, and one that doesn't
+// is said none. This build's says it reads one, and a hello from
+// before the word reads as reading none.
+#[test]
+fn a_hello_says_whether_its_end_reads_a_hyphas_rename() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(
+        said["renames"], true,
+        "wanted this build's hello to say it reads a rename: {said}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("renames");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    assert!(
+        !older.renames,
+        "wanted a hello from before the word read as reading no rename"
+    );
+}

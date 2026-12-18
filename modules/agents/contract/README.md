@@ -330,8 +330,8 @@ and its folder's name), the door finds no row of Code's.
   or folder, as Recent's row of it said.
 - `side`, of a cell that needs him: how long it has asked is counted
   from when it first asked, where its want says it asks the same thing
-  again (`firstSince`: a question's, a time earlier than this
-  asking's `since`), on every row of the cell and on its page's
+  again (`firstSince`: a question's or an approval's, a time earlier
+  than this asking's `since`), on every row of the cell and on its page's
   Standing row; else from this asking's `since`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
@@ -1006,9 +1006,9 @@ On a cell's page as the daemon makes it today:
   node counts it (What a Cell Uses, below): the processor it keeps busy
   and the memory it holds on the part, then Processor, Memory, Disk and
   Processes under it, then Its Trees and Its Log, which say what its
-  node says they hold, and Traffic, which says "not counted": nothing
-  on its machine counts one cell's traffic apart, and its drawer says
-  so.
+  node says they hold, and Traffic, which says what its session sent
+  and received across its machine's edge and since when (A Cell's
+  Traffic, below).
 - Context Rebuilt says what spend-watch says rebuilding the cell's
   context cost today ("$1.20"), read by one function for the page and
   the cell's drawer. It is "none" where the watch's book of today
@@ -1062,7 +1062,7 @@ On a cell's page as the daemon makes it today:
   the costliest lens say today's floor too, in the page's words, and
   nothing, as they keep no place for a mark, where its Today says
   "…".
-- Delivered, the last figure under AI Spend (`spend:delivered`), says
+- Delivered, the last figure but one under AI Spend (`spend:delivered`), says
   what the cell's own hypha delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
   and the open only where there are any, and "none live" where
@@ -1070,7 +1070,7 @@ On a cell's page as the daemon makes it today:
   `missions` of the harness's state; the newest of today's and
   yesterday's is read, of its second version alone (`v` is 2 and each
   `at` is milliseconds), as a cell's page is made and again only once
-  its written time or its length has changed. Only a plain file of 4
+  its written time or its length has changed. Only a plain file of 32
   MiB at the most is read, never a link or a pipe; one refused is
   journalled with why, once a write, and the other day's stands. A
   hypha's row there lists its changes under `live`, `merged` and
@@ -1078,9 +1078,14 @@ On a cell's page as the daemon makes it today:
   one, a `title`, and counts those `open` and `unread`. The
   counts are said only where the row says `whole` as true, says each
   list and each count, and lists nothing unknown and counts nothing
-  unread; short of that the figure says "…". Its drawer names twelve
+  unread. Short of that the figure says those known live as a floor,
+  "2+ live", since a figure in hand is never hidden behind the mark,
+  with nothing of those merged or open and no copy; with none known
+  live it says "…". Its drawer names twelve
   changes at the most, the newest first, each by its state (Live;
-  Merged, Not Live; Merged, Not Known), then how many it didn't name, those open, what isn't known
+  Merged, Not Live; Merged, Not Known), then how many it didn't name, those open, what isn't known,
+  that it was read in part where its row doesn't say `whole` or leaves
+  a list or a count out, what a landing costs
   and the days counted ("the last seven days, as of 2026-12-14", the
   day where Joel is). A change's ref is held to forty-eight letters. A
   title is a host's words: it is held to one line and to eighty
@@ -1088,8 +1093,51 @@ On a cell's page as the daemon makes it today:
   those two days it says "…", as a count that exists and wasn't read;
   of a cell on another's hypha or none, and of a hypha the file leaves
   out, no count exists and it says "not counted". Either way its
-  drawer says which. It says no amount, so it stands while the screen
-  is shared.
+  drawer says which. The figure says no amount, so it stands while the
+  screen is shared.
+- Under It, the last figure under AI Spend (`spend:under-it`), says
+  the same of the hyphae under the cell's own hypha, so a lead whose
+  work was built on hyphae of their own doesn't read as having landed
+  nothing. The measure says it in the hypha's row, as `under`: how
+  many hyphae are beneath it at every depth (`quests`), their changes
+  counted `live`, `merged`, `unknown`, `open` and `unread`, the
+  dollars they took in the same seven days in the measuring machine's
+  logs (`here`) and as sessions on other machines said them (`said`),
+  and `whole`, false where a hypha beneath was read in part or the row
+  sits in a loop of hyphae each under the next. The hypha's own are
+  left out of it. A row says `parent`, the hypha it is under, which
+  nothing here reads. A row with nothing beneath says no `under`, and
+  the file's top says `unplaced`, a count, only once the measure
+  counts what is under each: so a file with no `unplaced` is older
+  than the figure, which then says "…" whatever the row says, its
+  drawer "the daily measure is older than this figure". With
+  `unplaced` there, a row with no `under`, or one read whole whose
+  `quests` is 0, says "none", its drawer "no hypha was started for
+  this one". An `under` is read whole as a hypha's row is: it says
+  `whole` as true, each count and both amounts, and counts nothing
+  unknown or unread. Read whole it says its counts as Delivered does
+  ("4 live · 1 merged, not live · 2 open") and copies them; short of
+  that it says the floor of those live, or "…" with none known live. Its
+  drawer says Hyphae Under It where it counts any, those live (the
+  same floor where it is short of whole), merged and open, what
+  isn't known, Read in Part where `under` doesn't say `whole` or
+  leaves a count or an amount out, Spent Under It ("about $138", the
+  two amounts together, said as the harness's own count is) and the
+  days counted. With no file, a hypha the file leaves out or a cell
+  on no hypha of its own, it says what Delivered does, with the same
+  why.
+- Delivered's drawer says Spent a Landing ("about $30"): what the
+  hypha and the hyphae under it spent, over the changes of both that
+  are live. What the hypha spent is its own row's `here` and `said`,
+  the dollars its sessions took in the measuring machine's logs and
+  as sessions on other machines said them; a row that says either as
+  no amount leaves the line out. It is said only where the hypha and
+  its `under` were both read whole, a row with no `under` in a file that says `unplaced`
+  counting as nothing under it, and one or more change is live; else
+  the line is left out, with no mark and no nought, as it is of a
+  file older than `under` and of an amount under half a cent. Neither
+  amount is said while the screen is shared: the two figures stand,
+  and their drawers leave Spent Under It and Spent a Landing out.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
@@ -1372,6 +1420,57 @@ first said it. One rule holds every figure:
   "none".
 - A network's Footprint sums its cells from the same readings, and is
   "…" while one of them says no processor and memory, as it was.
+
+**A cell's traffic.** The kernel counts nothing of a hold's network, so
+a cell's Traffic is what its machine's firewall counted of its session,
+as its node says it beside the rest (`uses.traffic`: `since`, `sent`,
+`received`, `sent_here`, `received_here`, whole bytes that run from a
+`since` of their own, the session's first packet the firewall counted).
+It is read with what the cell uses, and for a cell on another machine
+rides with the answer brought from its node. The page alone says it: no
+list is ordered by it and no page sums it.
+
+- With counts, the row says what crossed its machine's edge, sent then
+  received, and since when: `[{"said": "1.20 GB out"}, {"said": "340 MB
+  in"}, {"said": "since {time}", "as": "moment", "at": ms}]`. Return
+  copies the two counts as one line, and Peek opens its drawer: Left Its
+  Machine (`sent`), Came From Outside (`received`), Stayed On Its
+  Machine (`sent_here` and `received_here` as one figure, "2.10 GB ·
+  mostly its model calls, through its machine's relay", and the bare
+  "0 B" where nothing stayed), Counted Since (the `since`, a moment)
+  and, once an hour is counted between `since` and the reading's `at`,
+  A Day At This Rate ("10.3 GB out · 2.91 GB in", the two counts over
+  that time, as a day's: the session's average since its counts began,
+  not what it carries now). A count the node says is 0 is said, "0 B
+  out".
+- Without, the node says why in one word (`uses.traffic_unsaid`) and
+  the row says words where no figure exists and "…" where one exists
+  that can't be said, with why in its drawer under its own name:
+
+  | The node says     | Row            | Its drawer                                                                     |
+  | ----------------- | -------------- | ------------------------------------------------------------------------------ |
+  | `uncounted`       | "not counted"  | its machine's firewall counts no traffic                                       |
+  | `unseen`          | "none counted" | its machine's firewall had counted nothing of it when it last wrote its counts |
+  | `unread`          | "…"            | its machine's counts are in a shape this can't read                            |
+  | `stale`           | "…"            | its machine stopped writing its counts                                         |
+  | neither key       | "…"            | its machine's node is older than this figure                                   |
+  | a shape not known | "…"            | its machine's node says it in a shape that isn't read here                     |
+
+  `unseen` is said of a session that has carried nothing yet and of
+  one whose counts a firewall reload took away, until its next packet
+  is written: the node's word doesn't tell them apart, so the words say
+  that nothing is counted and never that nothing was carried. A shape
+  not known is a `traffic` that isn't those five, a `since` that is no
+  time in text, or a word that is none of the four: it costs the
+  reading that figure alone. A `traffic` beside a `traffic_unsaid` is
+  the count.
+- A cell with no reading says "…" with what the rest of its Footprint
+  waits on, where a reading exists and isn't in hand; "not counted"
+  where none exists, since nothing on its machine counts one cell's
+  traffic apart (a cell a pi host runs, whose other figures say
+  "counted with others", one no hold keeps, one whose hold runs in no
+  scope of its own); and "not counted" of an ended cell, which its node
+  says nothing of.
 
 `realm.json` says the readings as `uses`: the node's answers in turn,
 the earlier first, each by session id, with null by one the node listed

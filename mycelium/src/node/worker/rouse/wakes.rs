@@ -10,7 +10,7 @@ use tokio::time::Instant;
 
 use super::super::super::Shared;
 use super::super::stands;
-use super::{COUNTED_FOR, Kept, WAKES_A_MINUTE, WOKEN_FOR, Woke, Woken, now_ms};
+use super::{COUNTED_FOR, Kept, OWED_MOST, WAKES_A_MINUTE, WOKEN_FOR, Woke, Woken};
 use crate::store::Store;
 use crate::wake::Parked;
 
@@ -69,7 +69,9 @@ impl<S: Store> Shared<S> {
     /// line it is owed longest. One whose wake file stands already
     /// is its holder's to take, and one woken within [`WOKEN_FOR`]
     /// whose park is the one it was woken from is being started:
-    /// neither is written or counted again. A wake that can't be
+    /// neither is written or counted again, and the askers of the
+    /// lines settled against a wake this node wrote join that
+    /// wake's. A wake that can't be
     /// written is said once a session, hands its place in the count back
     /// and is tried at the next look.
     fn wake_one(kept: &mut Kept, now: Instant, session: &str, wake: &str) -> Woke {
@@ -78,9 +80,19 @@ impl<S: Store> Shared<S> {
             return Woke::Unwritten;
         };
         let line = line.id.clone();
+        let asking = owed.into_iter().flat_map(|owing| &owing.lines);
+        let asking: Vec<String> = asking.filter_map(|one| one.asker.clone()).collect();
         let file = Path::new(wake);
-        let starting = kept.woken.contains_key(session);
-        if !starting && file.symlink_metadata().is_err() {
+        if let Some(woken) = kept.woken.get_mut(session) {
+            if woken.written.is_some() {
+                let more = OWED_MOST.saturating_sub(woken.askers.len());
+                woken.askers.extend(asking.into_iter().take(more));
+            }
+            kept.told.unwoken.remove(session);
+            return Woke::Now;
+        }
+        let mut written = None;
+        if file.symlink_metadata().is_err() {
             if !kept.allows(now) {
                 return Woke::Left;
             }
@@ -89,24 +101,28 @@ impl<S: Store> Shared<S> {
                 addresses: Vec::new(),
                 wake: file.to_owned(),
             };
-            if let Err(error) = crate::wake::wake(&parked, &line, now_ms()) {
+            let at = jiff::Timestamp::now();
+            if let Err(error) = crate::wake::wake(&parked, &line, at.as_millisecond()) {
                 kept.woke.pop_back();
                 if kept.told.unwoken.insert(session.to_owned()) {
                     said!("couldn't wake {session}, parked here, for {line}: {error}");
                 }
                 return Woke::Unwritten;
             }
+            written = Some(at);
             said!("woke {session}, parked here, for {line}, which landed here for it");
         }
         kept.told.unwoken.remove(session);
-        if !starting {
-            let woken = Woken {
-                wake: wake.to_owned(),
-                at: now,
-                noted: Instant::now(),
-            };
-            kept.woken.insert(session.to_owned(), woken);
-        }
+        let woken = Woken {
+            wake: wake.to_owned(),
+            askers: written
+                .map(|_| asking.into_iter().collect())
+                .unwrap_or_default(),
+            written,
+            at: now,
+            noted: Instant::now(),
+        };
+        kept.woken.insert(session.to_owned(), woken);
         Woke::Now
     }
 

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
 import { HEAVY_INDEX_BYTES } from "../../../lib/core/work/sweep-light.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
+import { idleMachine } from "../../core/work/support/idle-machine.ts";
 import { git } from "../../support/git-fixture.ts";
 import { checkout, scratchDir, work } from "./worked.ts";
 
@@ -22,6 +23,8 @@ async function treeBeside(name: string): Promise<string> {
 	await git(checkout(), "worktree", "add", "-q", "-b", name, path);
 	return path;
 }
+
+idleMachine();
 
 describe("tidy, asked from a worktree beside the main checkout", () => {
 	it("keeps the main checkout, saying the others hang off it", async () => {
@@ -100,7 +103,12 @@ describe("reclaim, asked from a worktree beside the main checkout", () => {
 			`${GLYPH.named} Took back 1 tree beside ${displayPath(stood)}.`,
 		);
 		expect(answer.text).not.toContain(displayPath(checkout()));
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [spare],
+		});
 		expect(existsSync(spare), `${spare} is taken back`).toBe(false);
 		expect(
 			existsSync(join(checkout(), "README.md")),

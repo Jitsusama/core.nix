@@ -47,6 +47,7 @@ row of a call no source names, a case no test declares, and a count of
 | `node --guards _` | `a_node_started_to_guard_networks_says_them_at_its_socket_and_in_its_journal` | Said to whoever starts a node; the case starts one with the word three times and reads its networks answered. |
 | `node --take-key` | `a_node_given_its_flag_again_takes_mycelium_by_each_key_and_says_which` | |
 | `ran _ --end` | `a_laying_prints_its_one_line_and_an_end_by_name_ends_as_the_run_ended` | Said by a machine that holds its most laid runs, to whoever lays one more; the case runs it at the realm's own socket, which a stand-in answers. |
+| `rename _` | `a_rename_refused_for_a_silent_node_names_the_call_that_renames_once_it_answers` | Said by the command where its node gives no answer, where another machine made this one, where the hypha's record waits for another machine's copy and where its moves were cut short; the case takes the call from the first and runs it at the realm's own socket, which a stand-in answers. |
 | `run --folder _ -- _` | `a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs` | Said by the node that would run it, in its own words; the case runs it at the realm's own socket, which a stand-in answers. |
 | `run --lay` | `a_laying_prints_its_one_line_and_an_end_by_name_ends_as_the_run_ended` | Said by the command and by a node to whoever asks of a name that is no laid run's; the case runs it with a command after `--` at the realm's own socket, which a stand-in answers. |
 | `run --need machine=MACHINE -- _` | `a_session_with_no_node_socket_asks_its_run_of_the_worker_socket` | As the carry of itself above. |
@@ -61,6 +62,7 @@ row of a call no source names, a case no test declares, and a count of
 | `share _ --to _ --wait --read` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
 | `share _ --to _ --wait --seat` | `a_share_gives_a_machine_a_session_and_says_the_gift_as_it_stands` | Its case runs it with `--within 1` beside. |
 | `sprout -- _` | `a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_says_what_works` | Run as a worker machine's session told a worker socket, which a stand-in from before the key answers. |
+| `sprout --in _ -- _` | `a_lane_refused_at_home_ends_as_failed_and_the_sprout_it_names_begins_one` | Said by the node a sprout was asked of, of the machine that would begin its start at home; the case runs it as a worker machine's session told a worker socket, which a stand-in answers. |
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |

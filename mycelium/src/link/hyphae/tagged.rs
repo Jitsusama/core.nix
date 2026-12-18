@@ -22,6 +22,12 @@
 //! as before. A view's word is answered unjudged, as it is for an
 //! id, so the node finds its hypha by the tag itself.
 //!
+//! The id a hypha had before it was renamed names it still. Where
+//! this machine's mark says the hypha was renamed here, the reach is
+//! judged, and the node asked, by the id it was given
+//! ([`Places::goes_by`]); the answer's record says that id, which is
+//! the hypha asked for ([`names`]).
+//!
 //! An end from before this refuses a tag as an id shaped as none's,
 //! which it is to that end, and its node holds no hypha by one: so a
 //! tag is refused there and never answered with another hypha.
@@ -40,6 +46,7 @@ use super::{Between, NODE_WITHIN, Reach, Unreached};
 use crate::client::Client;
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
+use crate::share::renamed::twin;
 use crate::wire::{AskedBy, Reply, Request, Response};
 
 /// How many letters or digits a hypha's tag is.
@@ -94,11 +101,13 @@ pub fn tag_in(id: &str) -> Option<&str> {
 }
 
 /// Whether `asked`, the word a hypha is asked for by, names the
-/// hypha whose id is `id`: it is that id, or the tag that id ends
-/// in.
+/// hypha whose id is `id`: it is that id, the id that hypha had
+/// before it was renamed, or the tag that id ends in.
 #[must_use]
 pub fn names(asked: &str, id: &str) -> bool {
-    asked == id || (is_tag(asked) && tag_in(id) == Some(asked))
+    asked == id
+        || twin(asked).as_deref() == Some(id)
+        || (is_tag(asked) && tag_in(id) == Some(asked))
 }
 
 /// The id `record`, a hypha's record as a machine answered it, says
@@ -128,9 +137,11 @@ pub fn tag_of(asked: &str) -> &str {
 /// the hypha `quest` names and its `document`, asked for `asked_by`,
 /// where that end reaches the hypha by `reach`; or why it reaches
 /// none. A hypha named by its tag, or by a document's id, is judged
-/// by the id the node's index holds it under ([`id_of`]), and the
-/// node is asked by that id; a view's word is `viewed`, and goes to
-/// the node unjudged under the word it was asked by.
+/// by the id the node's index holds it under ([`id_of`]), and one
+/// named by the id it had before it was renamed here by the id it
+/// was given; the node is asked by that id. A view's word is
+/// `viewed`, and goes to the node unjudged under the word it was
+/// asked by.
 ///
 /// # Errors
 ///
@@ -141,10 +152,12 @@ pub(super) fn read(
     (quest, document, asked_by): (String, Option<String>, Option<AskedBy>),
     viewed: bool,
 ) -> io::Result<Result<Reply, Unreached>> {
-    let (quest, kept) = if viewed || !is_tag_or_document(&quest) {
+    let (quest, kept) = if viewed {
         (quest, None)
-    } else {
+    } else if is_tag_or_document(&quest) {
         id_of(node, quest, asked_by.clone())?
+    } else {
+        (places.goes_by(quest), None)
     };
     if !viewed && let Err(unreached) = reach.judge(node, places, between, &quest)? {
         // A tag left a tag is judged as a hypha held nowhere here,

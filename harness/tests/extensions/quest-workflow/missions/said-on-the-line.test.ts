@@ -1,6 +1,8 @@
 /**
- * A hypha's one line above the editor says what its cell is for, as
- * the hypha's record states it, so nobody at the window has to ask.
+ * A hypha's line above the editor says what its cell is for, as the
+ * hypha's record states it, so nobody at the window has to ask: after
+ * its title where the line has room, and on a row of its own under it
+ * in a window too narrow for that.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -66,9 +68,38 @@ describe("the line of a hypha whose mission is stated", () => {
 		);
 	});
 
-	it("then leaves it out, where too little of it would be left to read", () => {
-		expect(at(60)).toBe("The Next Evolution \u00b7 2/5");
+	it("then says it on a row of its own under the line, which reads as with no mission", () => {
+		const { purpose: _none, ...without } = input;
+
+		expect(at(72)).toBe(at(72, without as typeof input));
+		expect(renderWidget(input, theme, 72)[1]).toBe(PURPOSE);
 		expect(at(30)).toBe("2/5");
+		expect(renderWidget(input, theme, 30)[1]).toBe(
+			"Keep the gates green and\u2026",
+		);
+	});
+
+	it("starts that row under the title, past the hypha's marks, and inside the window", () => {
+		const long = {
+			...input,
+			questKind: "quest" as const,
+			questStatus: "active" as const,
+			purpose: `${PURPOSE} and say each red gate raw to whoever wrote it`,
+		};
+
+		const [line, under] = renderWidget(long, theme, 60);
+
+		expect(line).toMatch(/^\S \S The Next Evolution/);
+		expect(under).toBe(
+			"    Keep the gates green and land what passes them and say\u2026",
+		);
+		expect(visibleWidth(under ?? "")).toBeLessThanOrEqual(59);
+	});
+
+	it("draws one row where the line says the purpose, or the window is too narrow for a row of it", () => {
+		expect(renderWidget(input, theme, 200)).toHaveLength(1);
+		expect(renderWidget(input, theme, 80)).toHaveLength(1);
+		expect(renderWidget(input, theme, 24)).toHaveLength(1);
 	});
 
 	it("is the line as it was, where the hypha states no mission", () => {
@@ -76,6 +107,7 @@ describe("the line of a hypha whose mission is stated", () => {
 		expect(at(200, without as typeof input)).toBe(
 			"The Next Evolution \u00b7 Building Plan: Quiet Footer \u00b7 2/5 \u2192 wire the widget",
 		);
+		expect(renderWidget(without as typeof input, theme, 60)).toHaveLength(1);
 	});
 });
 

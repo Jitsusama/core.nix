@@ -6,10 +6,17 @@
  * is asked nothing, and what is said is whether a window views it.
  * And what the clock's look leaves there between parks: a window that
  * closes sends nothing, so only its host can say no window views it.
+ * And whether pi draws it a screen at all: one its host bound with none
+ * says so, for a window that is not pi's to show its record by.
  */
 
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { withSession } from "../../../lib/core/session/index.ts";
+import {
+	boundWithNoScreen,
+	forgetNoScreen,
+} from "../../../lib/internal/session/no-screen.ts";
 import { PARKING } from "../../../lib/internal/session/park.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { FOCUS_IN, FOCUS_OUT } from "../../../lib/ui/terminal-reports.ts";
@@ -26,6 +33,7 @@ const LOOK_MS = 60_000;
 
 afterEach(() => {
 	vi.useRealTimers();
+	withSession(ALPHA, () => forgetNoScreen());
 });
 
 /** The clock's looks alone are stepped by hand, from before a start. */
@@ -61,6 +69,32 @@ async function viewedAlpha() {
 		},
 	};
 }
+
+it("says it draws nothing where its host bound it with no screen of pi's", async () => {
+	await inHost();
+	withSession(ALPHA, () => boundWithNoScreen());
+
+	await peer(ALPHA);
+
+	expect(
+		presence()?.hosted,
+		"as a fresh reading of its file has it",
+	).toMatchObject({
+		conversation: ALPHA,
+		drawsNothing: true,
+	});
+});
+
+it("says nothing of what it draws where its host bound it with pi's screen", async () => {
+	await inHost();
+
+	await peer(ALPHA);
+
+	expect(presence()?.hosted, "it is hosted").toMatchObject({
+		conversation: ALPHA,
+	});
+	expect(presence()?.hosted).not.toHaveProperty("drawsNothing");
+});
 
 it("says it has focus when a window on it reports it", async () => {
 	await inHost();

@@ -32,6 +32,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::cell_traffic::Traffic;
 use crate::clock;
 use crate::holds::{PACE, WANTED_FOR, Wanted};
 use crate::session::Session;
@@ -69,6 +70,9 @@ pub struct Used {
     pub log: Option<u64>,
     /// What its work trees hold, as its machine last measured them.
     pub trees: Option<Measured>,
+    /// What its machine's firewall counted of its traffic, or why the
+    /// node says no count.
+    pub traffic: Traffic,
 }
 
 /// What a machine's measure of a session's work trees counted.
@@ -115,10 +119,11 @@ impl Used {
             None | Some(Value::Null) => Some(None),
             Some(count) => count.as_u64().map(Some),
         };
+        let at = uses["at"]
+            .as_str()
+            .and_then(|_| clock::ms_of(&uses["at"]))?;
         Some(Self {
-            at: uses["at"]
-                .as_str()
-                .and_then(|_| clock::ms_of(&uses["at"]))?,
+            at,
             since: uses["since"].as_str()?.to_owned(),
             cpu_usec: count("cpu_usec")?,
             memory: count("memory_bytes")?,
@@ -130,6 +135,9 @@ impl Used {
             // figure, as its trees' does, and not the reading.
             log: uses.get("log_bytes").and_then(Value::as_u64),
             trees: uses.get("trees").and_then(Measured::of),
+            // Its traffic's too, with the reading's own time beside
+            // it, which a day's rate of it is made over.
+            traffic: Traffic::of(uses, at),
         })
     }
 }
@@ -137,8 +145,9 @@ impl Used {
 /// What a node's answer says of one session it lists.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Listed {
-    /// A reading of what its hold uses.
-    Used(Used),
+    /// A reading of what its hold uses, boxed since a reading is far
+    /// larger than no reading.
+    Used(Box<Used>),
     /// It bears no `uses`: that node has no figure of it, as of every
     /// session on another machine.
     Bare,
@@ -147,12 +156,19 @@ pub enum Listed {
 }
 
 impl Listed {
+    /// What a node said of a session it says something of: its reading,
+    /// or one in a shape this doesn't know where `used` is none.
+    #[must_use]
+    pub fn read(used: Option<Used>) -> Self {
+        used.map_or(Self::Misread, |used| Self::Used(Box::new(used)))
+    }
+
     /// What a session's record says of what it uses.
     #[must_use]
     pub fn of(record: &Value) -> Self {
         match record.get("uses") {
             None | Some(Value::Null) => Self::Bare,
-            Some(_) => Used::said(record).map_or(Self::Misread, Self::Used),
+            Some(_) => Self::read(Used::said(record)),
         }
     }
 }
@@ -280,6 +296,9 @@ pub struct Use {
     /// measured: none where its node says none of it.
     pub log: Option<u64>,
     pub trees: Option<Measured>,
+    /// What its machine's firewall counted of its traffic, or why its
+    /// node says no count.
+    pub traffic: Traffic,
     /// How long the two readings its rates are made of are apart.
     pub span: Option<Duration>,
     /// When its hold began, in milliseconds, where that reads as a time.
@@ -341,6 +360,7 @@ impl Pair {
             written: risen(|used| used.written).made(a_minute),
             log: now.log,
             trees: now.trees,
+            traffic: now.traffic,
             span,
             since: clock::ms_of(&json!(now.since)),
         }
@@ -475,7 +495,7 @@ impl Told {
         };
         for (id, listed) in said.into_iter().flatten() {
             let used = match listed {
-                Listed::Used(used) => used,
+                Listed::Used(used) => *used,
                 unsaid => {
                     let own = |pair: &Pair| pair.from == machine;
                     if self.readings.get(&id).is_some_and(own) {

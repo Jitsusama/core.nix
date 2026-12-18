@@ -6121,11 +6121,10 @@ fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathB
 /// then, wherever it stands when asked, and one that can't be said is
 /// in the node's own log from its start, not only in what a later asker
 /// is refused. One folder is said as its state, where its realm and
-/// claims are kept and its shares keep their ledgers. With them goes
-/// `copies`, the name its store says it is told the machine that
-/// keeps copies says, and the name it is told that machine says
-/// where it dials this one, which a link that comes in learns here
-/// alone.
+/// claims are kept and its shares keep their ledgers. With them go
+/// the names its store says the machine that keeps copies says,
+/// dialled and dialling, and whether it relays, as nobody's worker
+/// does: what a link that comes in learns here alone.
 ///
 /// # Errors
 ///
@@ -6172,6 +6171,7 @@ fn folders_said(
             .map(|holds| whole_or_unsaid(&mut unsaid, "machines held off", holds)),
         copies: copies.0,
         copies_in: copies.1,
+        relays: given.worker.is_none(),
     };
     if unsaid.is_empty() {
         Ok(keeps)
@@ -11750,30 +11750,14 @@ impl<S: Store> Shared<S> {
     /// Where the carries can't be read, saying so, since which session
     /// is away can't be told then.
     fn carried_away(&self) -> Result<HashSet<String>, String> {
-        self.carried_seen(|_| true)
+        let away = self.carried_seen(|_| true)?;
+        let sessions = away.iter().map(|carry| carry.said("session").to_owned());
+        Ok(sessions.collect())
     }
 
-    /// The sessions whose end here is a carry, as
-    /// [`Self::carried_away`] judges one, but for one sight: where a
-    /// session is seen on this machine is left out. It is asked of a
-    /// worker's presence that stands past its connection's close
-    /// ([`worker::stands`]), and that presence is the sight: it is
-    /// the node's own, so it lives while the node does, and from the
-    /// moment its session's done file says it left, a carry whose
-    /// session is seen here reads as back, for as long as the
-    /// presence stood. A sight of it on another machine counts as
-    /// before. None where the carries can't be read, so what stands
-    /// then stands as it did. What it gives: a place whose session was
-    /// carried is not kept present here by the hold that keeps its window,
-    /// so the machine it went to is believed.
-    fn carried_past_close(&self) -> HashSet<String> {
-        self.carried_seen(|machine| machine != self.machine)
-            .unwrap_or_default()
-    }
-
-    /// [`Self::carried_away`], a session's sight on a machine taken
-    /// only where `counts` says so.
-    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<HashSet<String>, String> {
+    /// The carries [`Self::carried_away`] reads its sessions of, a
+    /// session's sight on a machine taken only where `counts` says so.
+    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<Vec<kept::Kept>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
         // The record read, so a later outage of it is said again, though
@@ -11791,7 +11775,7 @@ impl<S: Store> Shared<S> {
             seen.runs_on = on.filter(|on| counts(on.as_str())).cloned();
             kept::standing(carry, &seen)
         };
-        Ok(ended::carried(&carries, judge, now))
+        Ok(ended::carried_by(&carries, judge, now).cloned().collect())
     }
 
     /// The carries this node made to ease its machine that haven't landed
@@ -12024,7 +12008,7 @@ impl<S: Store> Shared<S> {
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
         let who = self.who();
-        let mut made = self.ties_named(&who, now).ties.clone();
+        let mut made = BTreeMap::clone(&self.ties_named(&who, now).ties);
         made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
         made
     }
@@ -12132,9 +12116,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
-    /// they were woven a moment ago where every cell goes by the names
-    /// it did then. The time and the names are read once the weaving is
-    /// taken, then the node, then its arrivals, as every reader takes them.
+    /// last woven, a moment ago or of the very ties, where every cell
+    /// goes by the names it did then. The time and the names are read once
+    /// the weaving is taken, then the node, then its arrivals, as every
+    /// reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
         self.woven_at(|| jiff::Timestamp::now().as_millisecond())
     }
@@ -12147,11 +12132,8 @@ impl<S: Store> Shared<S> {
     /// is told to read the one weaving that now stands. Those watching
     /// cells are told only where a cell's network moved.
     fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
-        let weave = self.weaving.woven(
-            clock,
-            || self.who(),
-            |who, now| self.ties_named(who, now).ties.clone(),
-        );
+        let ties = |who: &woven::Who, now| Arc::clone(&self.ties_named(who, now).ties);
+        let weave = self.weaving.woven(clock, || self.who(), ties);
         match self.weaving.untold() {
             woven::Moved::Nothing => {}
             moved => self.said.woven_moved(moved == woven::Moved::Cells),
@@ -12462,6 +12444,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::hosted_joins`]). One here is given words as it was:
     /// `mycelium attach` joins it by its host and conversation, the
     /// host held to the realm's, and never by these words.
+    ///
+    /// One held on a machine that dialled the link that reaches it
+    /// says besides the word that asks its window joined back
+    /// ([`Self::joined_from_here`]).
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
             (Some(held), _, _) if !hold::is_an_id(held) => {
@@ -12482,11 +12468,7 @@ impl<S: Store> Shared<S> {
             }
             _ => return None,
         };
-        if session.machine == self.machine {
-            return Some(words);
-        }
-        let there = self.asks.there(&session.machine)?;
-        Some(there(&session.machine, &words))
+        self.joined_from_here(session, words)
     }
 
     /// Says why the queue's record this node is told of can't be read
@@ -12849,7 +12831,7 @@ impl<S: Store> Shared<S> {
         if let_go.is_empty() {
             return;
         }
-        let done = match shares.ledgers().let_go(&let_go) {
+        let done = match shares.let_go(&let_go) {
             Ok(done) => done,
             Err(error) => {
                 said!("the ledgers couldn't let go of machines released: {error}");
@@ -24206,6 +24188,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    mod weave_stands;
     // And the day's talk by ten-minute spans, folded when asked.
     mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
@@ -44888,7 +44871,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": dir.path().join("told").join("steer"),
                 "waiting": dir.path().join("told").join("waiting"),
                 "parked": parked,
-                "held": held,
+                "held": held, "relays": true,
                 "mesh": socket.with_file_name("mesh"),
                 "state": socket.with_file_name("state"),
                 "shares": {
@@ -44956,7 +44939,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": told.0,
                 "waiting": "/nowhere/waiting",
                 "parked": told.1,
-                "held": told.2,
+                "held": told.2, "relays": true,
                 "mesh": socket.with_file_name("mesh"),
                 "state": socket.with_file_name("state"),
             }}}),
@@ -45011,7 +44994,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": whole("steers"),
                 "waiting": whole("waiting"),
                 "parked": whole("parked"),
-                "held": whole("held"),
+                "held": whole("held"), "relays": true,
                 "mesh": whole("mesh"),
                 "state": whole("state"),
                 "shares": {

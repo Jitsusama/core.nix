@@ -74,7 +74,8 @@ parked, `busy` where it says so and `idle` otherwise; its
 `standing`, as a session heard of this boot says it, whenever that
 time was; its `wants`, read as any presence's are, where its
 `ask` offers a choice to pick, and unsaid where it offers none,
-since only an answer picked is passed on from here; the stub
+since no answer in the person's own words is passed on from
+here; the stub
 whole as its `presence`, where its `looks` are read; and
 `picks_cross`, which no other session's record says: `true` where
 a pick made on this machine can cross to the row's session, and
@@ -938,7 +939,10 @@ and told as cells come, go, change or arrive from another machine, and
 as a weaving weaves other networks than the one before it, not a message
 at a time. One weaving serves the `network`, `cell` and `woven` records
 made within five seconds of it while every cell goes by the names it
-did, so a session's beat weaves nothing anew, and the next is woven when
+did, so a session's beat weaves nothing anew. Past five seconds it
+serves them while the ties it was woven of are the very ties the node
+holds, which a message heard, a carry noted, an arrival read or a minute
+gone makes others of. The next is woven when
 one of those is asked for after that, never by the talk itself. A cell's
 `woven`, its `networks` and the `woven` and `network` records they name
 are read by three watches, so a weaving that moved tells those watching:
@@ -1460,7 +1464,9 @@ ten minutes with nothing joined. The crate keeps these words in
 --joined-back` asks it first and joins as it does without that
 word where the node has it joined back by none; no other join
 asks it. The word is a row's, for a session on a machine that
-dialled this one's link.
+dialled this one's link: a node says it in the `attach` of a
+session held on a machine it keeps no link to in its own process
+(`attach`, The Socket).
 
 The same line with `from` said, the name of the machine the window
 waits on, is what the end of a link this node dialled hands it for a
@@ -1960,7 +1966,8 @@ so a client that says its surface and must tell `not-a-steer`,
 this reads no `surface` here and names none.
 A steer for a session this node lists only by a stub's row, which
 lives on a machine no link of this node's reaches, goes to no inbox
-here. Only a pick goes on: an answer that gives a choice an ask or
+here. Only a pick goes on, and a clearing, below: a pick is an
+answer that gives a choice an ask or
 a look showed, as the person's, which this node saw the person's
 own login make. The node hands it to the node that told the stub,
 to pass on to the machine the stub names (The Person's Marks,
@@ -1984,7 +1991,14 @@ agent says as the person's is refused in. And so is every pick
 made where this node can prove no surface at all, where a row
 says `picks_cross` is `false`: `HERE's node can prove no surface
 of the person's, so it passes no pick on to A on M: open that
-session's window and answer in it`. A pick that can go
+session's window and answer in it`. A clearing of the row's ask,
+an answer that says `"cleared": true` in place of a choice, goes
+on as a pick does and on the same terms, and the node that told
+the stub passes it on only for an ask that says its open panel
+takes one (The Person's Marks, `SteerPassed`). Each of these
+refusals says `clearing` of one where it says `pick`, and that
+node's own say what a clearing is turned back for. A pick or a
+clearing that can go
 nowhere now is `unreached`, as nothing of it was written anywhere:
 where the stub says its session's machine is out of reach, where no
 link reaches the node that told it, where that node is from before

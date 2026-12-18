@@ -43,8 +43,8 @@ use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
-    answered, cell_ask, cell_row, cell_uses, cells_place, clock, delivered, drawer, figures,
-    last_spoke, mission, page, ready, surveyed,
+    answered, cell_ask, cell_row, cell_traffic, cell_uses, cells_place, clock, delivered, drawer,
+    figures, last_spoke, mission, page, ready, surveyed,
 };
 
 /// The first part of the place's name, ahead of the cell's address.
@@ -922,12 +922,19 @@ impl<'a> Page<'_, 'a> {
         if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
             part["graph"] = graph.clone();
         }
-        // What its own quest delivered, as the daily measure last wrote
-        // it: no amount, so it stands while the screen is shared too.
+        // What its own quest delivered and, under that, what the hyphae
+        // under it did, as the daily measure last wrote them. Their
+        // rows say counts and no amount, so they stand while the screen
+        // is shared too; their drawers then leave their amounts out.
         let parent = self.key(PART);
         let under = (self.place.as_str(), parent.as_str());
-        let delivered = delivered::row(&words.places, &inputs.missions, who.quest, now, under);
-        vec![
+        let asked = delivered::Asked {
+            quest: who.quest,
+            now_ms: now,
+            sharing: inputs.sharing,
+        };
+        let delivered = delivered::rows(&words.places, &inputs.missions, &asked, under);
+        let mut rows = vec![
             part,
             figure("spend:today", "spend:today", today),
             figure("spend:hour", "spend:hour", hour),
@@ -950,8 +957,9 @@ impl<'a> Page<'_, 'a> {
                 }
                 None => figure("spend:budget", "budget", why("budgetUnnamed")),
             },
-            delivered,
-        ]
+        ];
+        rows.extend(delivered);
+        rows
     }
 
     /// Why a figure of the day isn't said, or nothing at all while the
@@ -1027,9 +1035,8 @@ impl<'a> Page<'_, 'a> {
     /// isn't said. What it uses is asked of the node only while a
     /// place that shows it is watched, so the page asks. Its trees and
     /// its log say what its node says they hold, a measure cut short as a
-    /// floor. Nothing on a machine counts one cell's traffic apart, so
-    /// its row says that in words and keeps its key and drawer for the
-    /// figure that takes their place.
+    /// floor, and Traffic what its machine's firewall counted of it
+    /// (`cell_traffic.rs`).
     fn footprint(&self) -> Vec<Value> {
         const PART: &str = "footprint";
         let words = self.words();
@@ -1056,24 +1063,49 @@ impl<'a> Page<'_, 'a> {
         let cause = worded.cause.clone().unwrap_or_default();
         let waits = || Says::Waits(cause.clone());
         let read = read.map(|(id, parts)| (id, parts.map_or_else(waits, Says::Each)));
-        let word = |key: &str| words.footprint.word(key).to_owned();
         let kept = |kept: cell_uses::Kept| match (kept.said, kept.why) {
             (Some(said), Some(why)) => Says::Noted(said, why),
             (Some(said), None) => Says::Words(said),
             (None, why) => Says::Waits(why.unwrap_or_default()),
         };
-        let traffic = Says::Noted(word("notCounted"), word("trafficOfCell"));
-        let disk = [
-            ("trees", kept(worded.trees)),
-            ("log", kept(worded.log)),
-            ("traffic", traffic),
-        ];
+        let disk = [("trees", kept(worded.trees)), ("log", kept(worded.log))];
         std::iter::once(part)
             .chain(read.chain(disk).map(|(id, says)| {
                 let id = format!("footprint:{id}");
                 self.figure(Some(PART), &id, &id, says)
             }))
+            .chain([self.traffic(PART, worded.traffic)])
             .collect()
+    }
+
+    /// Traffic, under the part `parent`: what crossed its machine's
+    /// edge, sent then received, and since when, with each count, what
+    /// stayed on its machine and a day at this rate in its drawer; or
+    /// words where no figure exists, and the mark where one does and
+    /// can't be said, with why in its drawer. Return copies the two
+    /// counts, which stand without the moment they began.
+    fn traffic(&self, parent: &str, worded: cell_traffic::Worded) -> Value {
+        const ID: &str = "footprint:traffic";
+        let (side, since, facts) = match worded {
+            cell_traffic::Worded::Counted { side, since, facts } => (side, since, facts),
+            cell_traffic::Worded::Words(said, why) => {
+                return self.figure(Some(parent), ID, ID, Says::Noted(said, why));
+            }
+            cell_traffic::Worded::Waits(why) => {
+                return self.figure(Some(parent), ID, ID, Says::Waits(why));
+            }
+        };
+        let words = self.words();
+        let mut row = self.figure(Some(parent), ID, ID, Says::Each(side));
+        let began = time::said(since, Form::Moment, words.footprint.word("trafficSince"));
+        if let Some(side) = row["side"].as_array_mut() {
+            side.push(began);
+        }
+        if let Some(acts) = row["acts"].as_array_mut() {
+            acts.push(page::peek());
+        }
+        row["drawer"] = json!({"title": row["name"], "facts": facts});
+        row
     }
 
     /// Landed: how many of today's landings are this cell's, a step in

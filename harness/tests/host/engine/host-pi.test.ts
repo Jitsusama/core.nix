@@ -52,7 +52,7 @@ interface FakeSeams {
 /** The version every fake install says it is, unless it says another. */
 const FAKE_VERSION = "1.5.0-fake";
 
-/** A pi install laid out as World's and nixpkgs' are, with the markers each patch adds. */
+/** A pi install laid out as Wharf's and nixpkgs' are, with the markers each patch adds. */
 function fakeInstall(
 	seams: FakeSeams,
 	omit?: keyof ReturnType<typeof hostPiFiles>,

@@ -17,6 +17,9 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
 - `parked.rs`: parked cells held as they were while they ran. One whose
   park stands keeps its senses at the fence it was last judged at, and
   is what `rousing.rs` wakes.
+- `raise_waits.rs`: what a cell holds while senses it newly says
+  wait for room: those it both sensed and senses, at the fence it is
+  judged at as it waits and never the one it stood at before.
 - `rousing.rs`: parked cells woken by what they sense. A cell the
   gathering holds as parked is asked once by the node when a record of
   its own moves, and woken by its park's wake file: 0 to 30 s after the
@@ -34,5 +37,9 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   and asks that machine at once.
 - `table.rs`: the table of senses taken again as its file is
   rewritten, the folder it lies in watched, with no restart.
+- `to_maker.rs`: what a machine asks the machine that made it to read
+  for it, each unit at the strictest fence of the cells that sense
+  it, and the telling as a unit or its fence moves, so the ask is
+  made again.
 - `tests/`: cases of `../sensing.rs`'s tests kept apart from it, each a
   module of them that reads their helpers.

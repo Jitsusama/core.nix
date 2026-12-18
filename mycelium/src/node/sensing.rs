@@ -102,12 +102,14 @@ mod left_out;
 mod let_go;
 mod moved;
 mod parked;
+mod raise_waits;
 pub(super) mod rolled;
 mod rousing;
 mod sensed_by;
 mod shut;
 mod shut_rests;
 mod table;
+mod to_maker;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -129,6 +131,7 @@ use crate::store::{self, Store};
 use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
 use shut::shut;
+pub(super) use to_maker::ToMaker;
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
@@ -575,16 +578,6 @@ pub(super) fn gathered(
     keyed(judged)
 }
 
-/// What an agents' machine asks its maker to read of one source for it
-/// ([`Sensing::asked_of_maker`]).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct ToMaker {
-    /// Each unit, lowest first.
-    pub units: Vec<String>,
-    /// The fence each is asked at.
-    pub fences: BTreeMap<String, Kind>,
-}
-
 /// What the cells of this machine are taken to sense, as last gathered.
 pub(super) struct Sensing {
     /// The file the person's table of open units is read from.
@@ -629,6 +622,9 @@ pub(super) struct Sensing {
     /// Where what that machine shut rests, kept through a start, and
     /// what last rested there.
     shut_rests: shut_rests::Rests,
+    /// What is asked of the maker, as a gathering last told it
+    /// ([`Self::asked_moves`]).
+    asked: watch::Sender<BTreeMap<String, ToMaker>>,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -895,6 +891,7 @@ impl Sensing {
             refused_last: Mutex::default(),
             shut_said: Notify::new(),
             shut_rests: shut_rests::Rests::default(),
+            asked: watch::Sender::new(BTreeMap::new()),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -960,41 +957,6 @@ impl Sensing {
         let units = self.tray.asked_by_machines();
         let moved = self.lock().machines_ask(units, now);
         self.tell(moved, moved);
-    }
-
-    /// What an agents' machine asks the machine that made it to read for
-    /// it, by source: each unit its cells sense, lowest first, with the
-    /// strictest fence of the cells that sense it, which is the
-    /// node's own judgement and never a cell's word. At most
-    /// [`SENSES_MOST`](crate::link::SENSES_MOST) units a source, the
-    /// lowest, since that end takes no more in one ask. Beside them,
-    /// each unit asked of again ([`Self::asked_again`]), at the
-    /// strictest fence of the cells refused it.
-    pub(super) fn asked_of_maker(&self) -> BTreeMap<String, ToMaker> {
-        let mut fences: BTreeMap<Unit, Kind> = BTreeMap::new();
-        let mut ask = |unit: &Unit, at: Kind| {
-            let fence = fences.entry(unit.clone()).or_insert(at);
-            *fence = (*fence).max(at);
-        };
-        let held = self.lock();
-        for cell in held.cells.values() {
-            for wanted in &cell.taken {
-                ask(wanted.sense.unit(), cell.fence);
-            }
-        }
-        drop(held);
-        for (unit, fence) in self.asked_again() {
-            ask(&unit, fence);
-        }
-        let mut asked: BTreeMap<String, ToMaker> = BTreeMap::new();
-        for (unit, fence) in fences {
-            let to = asked.entry(unit.source().to_owned()).or_default();
-            if to.units.len() < crate::link::SENSES_MOST {
-                to.units.push(unit.to_string());
-                to.fences.insert(unit.to_string(), fence);
-            }
-        }
-        asked
     }
 
     /// Keeps that `maker`, the machine that made this one, says each of
@@ -1278,8 +1240,9 @@ impl Sensing {
     /// this gathering, of how many cells. What a cell newly senses, or
     /// is newly refused, is taken whole or not at all: where there is
     /// no room to say it, it isn't taken, and until there is the cell
-    /// holds only what it both sensed and senses. That is said once in
-    /// that time: of the cell where its own bound is what lacks, and
+    /// holds only what it both sensed and senses, at the fence it is
+    /// judged at as it waits ([`raise_waits::stood`]). That is said once
+    /// in that time: of the cell where its own bound is what lacks, and
     /// else of the machine, with how much waits. Room under the
     /// machine's bound goes to the cell that has waited longest, and to
     /// none after it until it is taken, so no cell waits for more than
@@ -1302,6 +1265,7 @@ impl Sensing {
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
         self.tell(changed || machines_moved, counted || machines_moved);
+        self.tell_asked();
         lines
     }
 
@@ -1400,7 +1364,7 @@ impl Sensing {
                 waiting += raised.len();
                 waiting_of += 1;
             }
-            match stood(before, after) {
+            match raise_waits::stood(before, after) {
                 Some(stands) => cells.insert(session.clone(), stands),
                 None => cells.remove(&session),
             };
@@ -1565,20 +1529,6 @@ fn seconds_left(left: i64) -> usize {
 fn counted(count: usize, of: &str) -> String {
     let more = if count == 1 { "" } else { "s" };
     format!("{count} {of}{more}")
-}
-
-/// What a cell holds while senses it newly says wait to be taken: what
-/// it sensed `before` and senses `after`, taken and refused, under the
-/// address it has now. None where that is nothing.
-fn stood(before: Option<&Cell>, after: Option<&Cell>) -> Option<Cell> {
-    let (before, after) = before.zip(after)?;
-    let mut stands = before.clone();
-    stands.address.clone_from(&after.address);
-    stands.taken.retain(|wanted| after.taken.contains(wanted));
-    stands
-        .refused
-        .retain(|refused| after.refused.contains(refused));
-    (!stands.taken.is_empty() || !stands.refused.is_empty()).then_some(stands)
 }
 
 /// The sessions two or more of `standing` name, each by the session
@@ -1769,6 +1719,7 @@ mod tests {
     mod marked;
     mod parked;
     mod parked_in_a_hold;
+    mod raise_waits;
     mod sensed_by;
     mod sensing_node;
     mod shut_said;

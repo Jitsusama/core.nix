@@ -22,6 +22,9 @@
 //! book of starts and the orchestrator its session named; of a hold
 //! no session presents in, to the book's alone, once a session has
 //! had [`NOT_PRESENTING_AFTER`] from the failure to present there.
+//! For a hold kept parked whose program did not start, the same
+//! notice goes to the askers of questions the node woke it for or
+//! settled against that wake.
 //! Where there is none of them the log says so, which is all the
 //! machine's keeper reads of it.
 //!
@@ -226,7 +229,10 @@ impl Holdings {
         let own = (reading.presences.iter())
             .find(|one| one.elsewhere.is_none() && one.session == answered.session);
         let last = own.and_then(|one| crate::mesh::session(one, &shared.machine));
-        let (cells, by) = present.led_by(reading, &answered, last.as_ref(), &record.id);
+        let (mut cells, by) = present.led_by(reading, &answered, last.as_ref(), &record.id);
+        let asked = record.parked
+            && tried.as_held != Some(AsHeld::Started)
+            && shared.rousing.askers(&wake, &tried.at, &mut cells);
         let (held, how) = (&record.id, started(tried));
         let became = became(tried, record.parked);
         let (of, text) = if session.is_some() {
@@ -244,7 +250,7 @@ impl Holdings {
                 closed: Closed::now(),
             };
             let own = notice::own(&answered, &cells, &of);
-            let text = stood.unstarted(&became) + &stood.itself(own.as_deref());
+            let text = stood.unstarted(&became, asked) + &stood.itself(own.as_deref());
             (of, text)
         } else {
             let of = format!("the hold {held} {how}");
@@ -256,11 +262,16 @@ impl Holdings {
                 return;
             }
             let machine = forage::one_line(&shared.machine);
+            let whom = if asked {
+                "This node tells whoever asked a question it woke the hold for and the starter \
+                 and owner its book of starts names."
+            } else {
+                "This is told to the starter and owner the book of starts names for that hold."
+            };
             let text = format!(
                 "The hold {held} on {machine}: {became}; this node reads no session of that \
                  hold.\nThis node woke no program, started none and ended none by it, and \
-                 says this once. This is told to the starter and owner the book of starts \
-                 names for that hold. `mycelium holds {held}` on {machine} says what it tried."
+                 says this once. {whom} `mycelium holds {held}` on {machine} says what it tried."
             );
             (of, text)
         };

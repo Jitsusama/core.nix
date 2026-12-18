@@ -108,6 +108,7 @@ mod host;
 mod host_deletes;
 mod journal;
 mod keeps;
+mod kept_ended;
 #[cfg(target_os = "linux")]
 mod kept_less;
 mod least;
@@ -197,6 +198,8 @@ mod state;
 #[cfg(target_os = "linux")]
 mod status_after_pass;
 #[cfg(target_os = "linux")]
+mod stepping;
+#[cfg(target_os = "linux")]
 mod steps;
 mod store_counted;
 #[cfg(target_os = "linux")]
@@ -238,6 +241,7 @@ mod walked_bounds;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod walked_here;
 mod walked_twice;
+mod walked_until;
 mod walked_whole;
 #[cfg(target_os = "linux")]
 mod watching;

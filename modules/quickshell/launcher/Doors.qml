@@ -16,6 +16,9 @@
 //   with one cell at work in it has out, holds the act Its Cell, which
 //   opens that cell's page.
 //
+// A look in For You that names a place of the launcher's goes there as a
+// door does (toPlace), though it is no door's row: its row is the look's.
+//
 // A door is followed as Ctrl+] is, by Return and Ctrl+] alike, so Ctrl+O
 // and Ctrl+T come back to the row it was pressed on and no place is lost.
 // Tab, which goes into a row's own parts, finds none in a door. One with
@@ -53,6 +56,7 @@ import QtQuick
 import KeyTimes
 import "Doors.js" as Doors
 import "MeshAddress.js" as MeshAddress
+import "Reached.js" as Reached
 import "ReadyRows.js" as Ready
 
 Provider {
@@ -173,6 +177,37 @@ Provider {
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
         return true;
+    }
+
+    // Goes to the place of the launcher's that a look names (`said`, what
+    // follows its link's scheme), from its row in For You, and says how it
+    // went. Walked as a link from outside is (Launcher.qml's showPlace),
+    // by the rows Agents gives for it (its placeWalk), made as it's
+    // pressed, or onto a hypha's or a budget's own row where it is the
+    // launcher's; but with the launcher up and his, which a link asked
+    // over is refused. Where it was pressed is kept for Ctrl+T, as a
+    // door's Return keeps it. "unlisted" where Agents has no such place
+    // now, a cell no session here goes by, a hypha or a budget not listed
+    // or a part not read yet, and nothing moved; "short" where the walk
+    // stopped before the place, a row gone between the ask and the walk,
+    // which Ctrl+T comes back from all the same; else "went".
+    function toPlace(said) {
+        const launcher = provider.launcher;
+        const walk = launcher ? provider.agents?.placeWalk(said) ?? null : null;
+        if (walk === null)
+            return "unlisted";
+        const came = { held: launcher.held, here: launcher.placeLeft() };
+        const id = row => launcher.steadyId(row);
+        const trail = ["collection:agents"].concat(walk.rows.map(id));
+        if (walk.lands === null) {
+            launcher.goTo({ trail: trail, spot: "" });
+        } else {
+            const spot = id(walk.lands);
+            launcher.intoOn(walk.collection, row => id(row) === spot);
+        }
+        launcher.tagsBack = launcher.tagsBack.concat([came]);
+        return walk.lands !== null || Reached.reached(launcher.held.map(step => id(step.row)),
+            trail) ? "went" : "short";
     }
 
     // A door's row: named and marked by the words of `id`, saying `items`

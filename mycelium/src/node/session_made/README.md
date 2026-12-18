@@ -2,6 +2,10 @@
 
 What `../session_made.rs` keeps apart from itself, each a module of it:
 
+- `joined.rs`: the words that join a listed session from a terminal
+  here, as the link that reaches its machine says them, with the
+  word that asks its window joined back where it is held on a
+  machine that dialled that link.
 - `opened.rs`: the hold a stub says joins its session, and the words
   that open that session from a terminal here through the node that
   told the stub.
@@ -10,9 +14,11 @@ What `../session_made.rs` keeps apart from itself, each a module of it:
   machine the stub names: only a pick it saw the person's own login
   make, and only where a pick made here can cross at all, with what
   is refused here in words and what is owed because it can go
-  nowhere now. Its cases are in
-  `../tests/steer_asked/passed.rs`, beside those of every other
-  steer asked here.
+  nowhere now. A clearing of the row's ask goes as a pick does, on
+  the same terms, and is said by its own word. Its cases are in
+  `../tests/steer_asked/passed.rs` and, of a clearing,
+  `../tests/steer_asked/passed_cleared.rs`, beside those of every
+  other steer asked here.
 - `stubs.rs`: the rows a node lists of the stubs it was told that
   say a want or a look, each a session of the machine its stub
   names, which rows it listed, so each stays listed while its stub

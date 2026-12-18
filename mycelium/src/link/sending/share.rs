@@ -105,6 +105,7 @@ pub(in crate::link) fn exchange_with(
         exchange
     };
     exchange.withhold_above(true);
+    exchange.reads_renames(there.renames);
     if !there.facts && !worker {
         said!(
             "{} takes no facts, so it is sent none of the quests above those shared; \

@@ -4,7 +4,7 @@
  * never narrower than the markers say.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -142,5 +142,108 @@ describe("what the peers parked here hear", () => {
 		expect(here.mayHear(["@P9R1KI"]), "untold").toBe(true);
 		expect(here.mayHear(["@P9R1KI"]), "untold still").toBe(true);
 		expect(asked).toBe(2);
+	});
+});
+
+/** Park a session whose presence is gone: it ended parked. */
+function parkGone(session: string, addresses: string[]) {
+	park(session, { addresses });
+	present.delete(session);
+}
+
+// On 18 Dec 2026 four sessions that ended parked left a marker and no
+// presence: every session beside them read all 45 parked presences
+// twice a landing, and judged every landing in full, from then on.
+describe("a parked session whose presence is still unread after a look", () => {
+	it("is heard by what its marker says, and the rest is kept", () => {
+		park("s-parked");
+		parkGone("s-gone", ["4U90K6"]);
+		const here = parkedHere(presences, folder, later);
+		expect(here.mayHear(["@P9R1KI"]), "untold before a look").toBe(true);
+
+		here.forget();
+
+		expect(here.mayHear(["@P9R1KI"]), "another's").toBe(false);
+		expect(here.mayHear(["@4U90K6"]), "its marker's address").toBe(true);
+		expect(here.mayHear(["@85PKB2"]), "a parked peer's").toBe(true);
+	});
+
+	it("costs no read of a presence at the landings after", () => {
+		park("s-parked");
+		parkGone("s-gone", ["4U90K6"]);
+		const here = parkedHere(presences, folder, later);
+		here.mayHear(["@P9R1KI"]);
+		here.forget();
+		here.mayHear(["@P9R1KI"]);
+		const once = asked;
+
+		for (let n = 0; n < 50; n++) here.mayHear(["@P9R1KI"]);
+
+		expect(asked - once, "presences asked after in fifty landings").toBe(0);
+	});
+
+	it("stays so through a look no landing came before", () => {
+		parkGone("s-gone", ["4U90K6"]);
+		const here = parkedHere(presences, folder, later);
+		here.mayHear(["@P9R1KI"]);
+		here.forget();
+		here.forget();
+
+		expect(here.mayHear(["@P9R1KI"]), "another's").toBe(false);
+	});
+
+	it("is heard by its presence once that is read", () => {
+		parkGone("s-gone", ["4U90K6"]);
+		const here = parkedHere(presences, folder, later);
+		here.mayHear(["@P9R1KI"]);
+		here.forget();
+		expect(here.mayHear(["#harness"]), "by its marker").toBe(false);
+
+		present.set("s-gone", {
+			...parked,
+			session: "s-gone",
+			groups: ["#harness/gate"],
+		});
+		here.forget();
+
+		expect(here.mayHear(["#harness"]), "by its presence").toBe(true);
+	});
+
+	it("leaves one that parks after the look untold until the next", async () => {
+		parkGone("s-gone", ["4U90K6"]);
+		const here = parkedHere(presences, folder, later);
+		here.mayHear(["@P9R1KI"]);
+		here.forget();
+		expect(here.mayHear(["@P9R1KI"]), "told by the marker").toBe(false);
+
+		await pastTheStamp();
+		parkGone("s-unread", ["80ECO2"]);
+
+		expect(here.mayHear(["@P9R1KI"]), "untold again").toBe(true);
+		here.forget();
+		expect(here.mayHear(["@P9R1KI"]), "told by both markers").toBe(false);
+		expect(here.mayHear(["@80ECO2"]), "the newer marker's").toBe(true);
+	});
+
+	it("stays untold where its marker stands and can't be read", () => {
+		parkGone("s-torn", ["4U90K6"]);
+		writeFileSync(parkedPath("s-torn", folder), "{");
+		const here = parkedHere(presences, folder, later);
+		here.mayHear(["@P9R1KI"]);
+		here.forget();
+
+		expect(here.mayHear(["@P9R1KI"]), "untold after a look").toBe(true);
+	});
+
+	it("is nobody where its marker is of another boot", () => {
+		parkGone("s-gone", ["4U90K6"]);
+		const here = parkedHere(presences, folder, later);
+		here.mayHear(["@P9R1KI"]);
+		here.forget();
+
+		utimesSync(parkedPath("s-gone", folder), 0, 0);
+		here.forget();
+
+		expect(here.mayHear(["@4U90K6"]), "parked before this boot").toBe(false);
 	});
 });

@@ -645,7 +645,7 @@ function endedSaying(last: string): unknown[] {
 }
 
 const BLOCKED_ON_2AF2DH =
-	"Blocked: (b)'s rebase waits on 2AF2DH landing main in World's store.";
+	"Blocked: (b)'s rebase waits on 2AF2DH landing main in Wharf's store.";
 
 describe("a peer resting blocked on another", () => {
 	// J6OCG0 on 23 Nov: its run ended blocked on 2AF2DH's sha, which came
@@ -661,7 +661,7 @@ describe("a peer resting blocked on another", () => {
 		fromElsewhere({
 			from: "2AF2DH",
 			to: ["@7M6JKG"],
-			text: "main is 4f1e2d3c in World's store",
+			text: "main is 4f1e2d3c in Wharf's store",
 		});
 
 		await vi.waitFor(() => expect(sent).toHaveLength(1));

@@ -259,6 +259,30 @@ fn a_gate_on_a_base_past_a_recorded_head_evaluates_there_only_what_main_reached(
         serde_json::json!({ "head": RECORDED, "main": 1, "tree": 1 }),
         "the run didn't say the record it judged from and what moved since: {run}"
     );
+    // The rung the base ended on, on a line of its own and in the log:
+    // the three other checks and the one VM test are counted together.
+    let end = &run["rung"];
+    assert_eq!(
+        (&end["of"], &end["from"], &end["back"], &end["checks"]),
+        (
+            &serde_json::json!("carried"),
+            &serde_json::json!(RECORDED),
+            &serde_json::json!(1),
+            &serde_json::json!(4)
+        ),
+        "a base carried from a recorded head wasn't logged so: {run}"
+    );
+    let left = end["left"].as_u64().expect("how many were left");
+    let were = if left == 1 { "was" } else { "were" };
+    assert!(
+        left >= 1
+            && text(&ran.stderr).contains(&format!(
+                "changed-checks: the base 0123456789ab was carried from 9876543210fe, 1 file \
+                 back: {left} of its 4 checks {were} evaluated, in "
+            )),
+        "a base carried from a recorded head didn't say so on a line of its own: {}",
+        text(&ran.stderr)
+    );
 }
 
 /// A commit of main between `RECORDED` and the base, named so that it
