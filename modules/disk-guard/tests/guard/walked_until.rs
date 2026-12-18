@@ -3,7 +3,7 @@
 //! says nothing.
 
 use super::walked::{Made, WHO, classes, held, row};
-use disk_guard::walked::{Entry, Folders, Most, Until, count};
+use disk_guard::walked::{Entry, Folders, MOST, Most, Until, count};
 use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io;
@@ -218,5 +218,42 @@ fn a_walk_never_told_to_end_reads_as_one_nothing_could_tell() {
         held(&until),
         held(&plain),
         "and it reads as a walk nothing could tell to end"
+    );
+}
+
+// What a walk asks of its folders beside opening and listing them:
+// what is mounted on one, which a folder's own answer says where the
+// trait's says nothing is known, and how much to keep in mind, here
+// less than the folders it meets.
+#[test]
+fn a_walk_never_told_to_end_asks_its_folders_all_that_a_plain_walk_asks() {
+    let mut bound = made();
+    bound.mounted_on("/a/volume").mounted_on("/a/share");
+    bound.over.insert("/a/volume".into(), Some(1));
+    bound.over.insert("/a/share".into(), None);
+    bound.keeping(Most { minded: 2, ..MOST });
+    let declared = classes(&[("a", &["/a"], false), ("z", &["/z"], false)]);
+    let plain = count(&bound, &declared, &[], 1, WHO, &|| false).unwrap();
+    let until = count(
+        &Until::told(&bound, &|| false),
+        &declared,
+        &[],
+        1,
+        WHO,
+        &|| false,
+    );
+    let until = until.unwrap();
+    let whole = count(&made(), &declared, &[], 1, WHO, &|| false).unwrap();
+    assert_ne!(
+        held(&plain),
+        held(&whole),
+        "the folders mounted on and the little kept in mind change nothing a walk says, \
+         so this case would see no answer of theirs dropped"
+    );
+    assert_eq!(
+        (held(&until), until.whole),
+        (held(&plain), plain.whole),
+        "a walk nothing told to end wasn't answered what is mounted on a folder, or \
+         how much to keep in mind, as the folders it reads answer"
     );
 }

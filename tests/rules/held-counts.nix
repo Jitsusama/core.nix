@@ -638,6 +638,15 @@
 # VM tests' lines are held 27 higher, at 52210: that one test in
 # tests/vm/disks/disk-count-vm-test.py and no more, so the room main
 # had stays what it was.
+# A count told to end, as its unit's manager ends one at the end of its
+# span, keeps what it had read apart from the counts that ran to their
+# end, begins no disk after it and, of a disk's trees, keeps nothing:
+# the signal reaching the count and its shell, the unit's five minutes
+# to keep in, the file's mode under what the unit may write, and that
+# no count kept is touched show only on a running machine, where the
+# command by hand is root's and no cargo case reaches it. VM tests'
+# lines are held 23 higher, at 52233: that one test and its names in
+# tests/vm/disks/disk-count-vm-test.py and no more.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -654,7 +663,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52210;
+    vm-test-lines = 52233;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
