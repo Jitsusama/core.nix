@@ -482,8 +482,8 @@ mod tests {
             ),
             (
                 "machines/tern on=price",
-                "machines has no field price: its fields are reach, system, harness, updated, \
-                 revision, started, sessions, disk, workdisk",
+                "machines has no field price: its fields are reach, lay, layhold, laywhy, system, \
+                 harness, updated, revision, started, sessions, disk, workdisk",
             ),
             ("cells/tern state=parked", "names none it could"),
         ] {

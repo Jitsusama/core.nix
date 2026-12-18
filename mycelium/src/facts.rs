@@ -1813,6 +1813,7 @@ mod tests {
     // When a machine booted and what its network carried since.
     mod says_its_agents_slice;
     mod says_its_boot;
+    mod says_its_lay;
 
     // What a machine's node of the realm itself takes of it.
     mod says_its_node;
