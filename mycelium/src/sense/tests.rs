@@ -26,6 +26,7 @@ fn event(of: &str, changed: &[&str], fields: &[(&str, &[&str])]) -> Event {
                 ((*key).to_owned(), values)
             })
             .collect(),
+        ..Event::default()
     }
 }
 
@@ -438,5 +439,258 @@ fn an_id_is_64_bytes_whole_of_what_a_time_is_written_in() {
             .map(|each| each.id.clone())
             .collect::<Vec<_>>(),
         [of(64), "sense@2026-12-05T00:00:00.000+00:00".to_owned()],
+    );
+}
+
+/// Whether a sense of [`CHANGE`] saying `term` takes a reading in
+/// which `field` moved and now holds `held`.
+fn holds(term: &str, field: &str, held: &str) -> bool {
+    sense(&format!("{CHANGE} {term}")).takes(&event(CHANGE, &[field], &[(field, &[held])]))
+}
+
+#[test]
+fn a_range_holds_a_count_from_its_least_to_its_most_ends_included() {
+    for (term, within, outside) in [
+        (
+            "failing=5..",
+            &["5", "6", "40", "999999999"][..],
+            &["0", "4"][..],
+        ),
+        ("failing=..5", &["0", "4", "5"], &["6", "40"]),
+        ("failing=5..70", &["5", "9", "70"], &["4", "71", "500"]),
+        ("failing=7..7", &["7"], &["6", "8", "70"]),
+        ("failing=0,5..", &["0", "5", "12"], &["1", "4"]),
+        ("failing=..2,9..", &["0", "2", "9", "10"], &["3", "8"]),
+    ] {
+        for held in within {
+            assert!(holds(term, "failing", held), "{term} holds {held}");
+        }
+        for held in outside {
+            assert!(!holds(term, "failing", held), "{term} doesn't hold {held}");
+        }
+    }
+    let narrowed = sense(&format!("{CHANGE} on=checks failing=2.."));
+    let reading = |changed: &'static str, failing: &'static str| {
+        event(CHANGE, &[changed], &[("failing", &[failing])])
+    };
+    assert!(
+        narrowed.takes(&reading("checks", "3")),
+        "a reading within the range that moves a field it names"
+    );
+    assert!(
+        !narrowed.takes(&reading("checks", "1")),
+        "one outside the range is no word to it"
+    );
+    assert!(
+        !narrowed.takes(&reading("review", "3")),
+        "nor one within it that moves no field it names"
+    );
+    assert!(
+        !narrowed.takes(&event(CHANGE, &["checks"], &[])),
+        "nor one of a unit that holds no such field"
+    );
+}
+
+#[test]
+fn a_range_holds_a_time_from_its_least_to_its_most_ends_included() {
+    let noon = "2026-12-04T12:00:00Z";
+    for (term, within, outside) in [
+        (
+            format!("updated={noon}.."),
+            &[noon, "2026-12-04T12:00:01Z", "2031-01-01T00:00:00Z"][..],
+            &["2026-12-04T11:59:59Z", "1999-12-31T23:59:59Z"][..],
+        ),
+        (
+            format!("updated=..{noon}"),
+            &[noon, "2026-12-04T11:59:59Z", "1969-07-20T20:17:40Z"],
+            &["2026-12-04T12:00:01Z"],
+        ),
+        (
+            format!("updated={noon}..2026-12-05T12:00:00Z"),
+            &[noon, "2026-12-05T00:00:00Z", "2026-12-05T12:00:00Z"],
+            &["2026-12-04T11:59:59Z", "2026-12-05T12:00:01Z"],
+        ),
+    ] {
+        for held in within {
+            assert!(holds(&term, "updated", held), "{term} holds {held}");
+        }
+        for held in outside {
+            assert!(!holds(&term, "updated", held), "{term} doesn't hold {held}");
+        }
+    }
+    assert!(
+        !holds("updated=5..", "updated", noon),
+        "a range of counts holds no time"
+    );
+    assert!(
+        !holds(&format!("failing={noon}.."), "failing", "5"),
+        "nor a range of times a count"
+    );
+}
+
+#[test]
+fn a_value_shaped_as_no_range_is_the_value_it_spells() {
+    // Ends that are neither both counts nor both times, written
+    // otherwise than a field holds them, or out of order, say no
+    // range: the term then names a value no count is.
+    for term in [
+        "failing=..",
+        "failing=70..50",
+        "failing=05..",
+        "failing=5...",
+        "failing=5..9..12",
+        "failing=5..x",
+        "failing=1000000000..",
+        "failing=2..2026-12-04T12:00:00Z",
+        "failing=2026-12-04T12:00:00.5Z..",
+        "failing=2026-12-04T12:00:00..",
+    ] {
+        assert!(Sense::parse(&format!("{CHANGE} {term}")).is_ok(), "{term}");
+        for held in ["0", "5", "7", "60", "70"] {
+            assert!(!holds(term, "failing", held), "{term} holds {held}");
+        }
+    }
+    assert!(
+        holds("failing=5..x,6..", "failing", "7"),
+        "beside one that is a range, which still holds"
+    );
+}
+
+#[test]
+fn a_range_is_one_its_source_can_answer_only_of_a_count_or_a_time() {
+    let answers = |said: &str| kept::node_answers(&sense(said)).expect("a source of the node's");
+    for sound in [
+        format!("{CHANGE} on=checks failing=1.."),
+        format!("{CHANGE} threads=..3 comments=10..99 pending=0,5.."),
+        format!("{CHANGE} updated=2026-12-04T12:00:00Z.."),
+        format!("{CHANGE} updated=..2026-12-04T12:00:00Z"),
+        "machines/tern sessions=3..".to_owned(),
+        "machines/tern/skiff on=sessions sessions=..0".to_owned(),
+    ] {
+        assert_eq!(answers(&sound), Ok(()), "{sound}");
+    }
+    for (unsound, why) in [
+        (
+            format!("{CHANGE} state=1..5"),
+            "the field state holds one of open, merged, closed, and only a count or a time is \
+             held to a range",
+        ),
+        (
+            format!("{CHANGE} head=2026-12-04T12:00:00Z.."),
+            "the field head holds 7 to 64 letters of lowercase hex, and only a count or a time \
+             is held to a range",
+        ),
+        (
+            "machines/tern reach=..3".to_owned(),
+            "the field reach holds one of ready, unreachable, stopped, and only a count or a \
+             time is held to a range",
+        ),
+        (
+            "cells/tern state=1..2,busy..".to_owned(),
+            "the field state holds one of busy, idle, ended, unreachable, and only a count or \
+             a time is held to a range",
+        ),
+        // A field that is held to ranges, though not to this one.
+        (
+            format!("{CHANGE} failing=2026-12-04T12:00:00Z.."),
+            "the field failing holds a count, and its term names none it could",
+        ),
+        (
+            format!("{CHANGE} updated=5.."),
+            "the field updated holds a time as 2026-12-04T19:00:00Z, and its term names none \
+             it could",
+        ),
+        (
+            format!("{CHANGE} failing=70..50"),
+            "the field failing holds a count, and its term names none it could",
+        ),
+        (
+            "machines/tern sessions=05..".to_owned(),
+            "the field sessions holds a count, and its term names none it could",
+        ),
+    ] {
+        assert_eq!(answers(&unsound), Err(why.to_owned()), "{unsound}");
+    }
+}
+
+#[test]
+fn into_names_fields_that_each_have_a_term_of_their_own() {
+    let crossing = sense(&format!("{CHANGE} into=failing failing=1.."));
+    assert_eq!(
+        crossing.fields().collect::<Vec<_>>(),
+        ["failing"],
+        "into is the sense's own term, and names no field beside those it holds"
+    );
+    assert_eq!(
+        kept::node_answers(&crossing),
+        Some(Ok(())),
+        "so its source is asked of no field `into`"
+    );
+    let both = sense(&format!(
+        "{CHANGE} on=review into=checks,failing checks=failing failing=1.."
+    ));
+    assert_eq!(
+        both.fields().collect::<Vec<_>>(),
+        ["review", "checks", "failing"]
+    );
+    for (said, why) in [
+        (
+            format!("{CHANGE} into=failing"),
+            "the term into names fields that each have a term of their own",
+        ),
+        (
+            format!("{CHANGE} into=checks,failing failing=1.."),
+            "the term into names fields that each have a term of their own",
+        ),
+        (
+            format!("{CHANGE} on=failing into=failing"),
+            "the term into names fields that each have a term of their own",
+        ),
+        (
+            format!("{CHANGE} into=Failing failing=1.."),
+            "the term into names fields, each 1 to 16 lowercase letters",
+        ),
+        (
+            format!("{CHANGE} into=1.. failing=1.."),
+            "the term into names fields, each 1 to 16 lowercase letters",
+        ),
+        (
+            format!("{CHANGE} into=failing into=checks failing=1.."),
+            "the term into is named twice",
+        ),
+    ] {
+        assert_eq!(Sense::parse(&said), Err(why.to_owned()), "{said}");
+    }
+}
+
+#[test]
+fn a_sense_with_into_takes_a_reading_of_a_field_that_held_nothing_before() {
+    let crossing = sense(&format!("{CHANGE} into=failing failing=1.."));
+    let reading = |changed: &[&str], failing: &'static str| {
+        event(CHANGE, changed, &[("failing", &[failing])])
+    };
+    assert!(
+        crossing.takes(&reading(&["failing"], "2")),
+        "a field first read within its term came into it"
+    );
+    assert!(
+        !crossing.takes(&reading(&["failing"], "0")),
+        "one first read outside it didn't"
+    );
+    assert!(
+        !crossing.takes(&reading(&["review"], "2")),
+        "nor one that stands within it while another field moves"
+    );
+    let settled = sense(&format!(
+        "{CHANGE} on=checks into=checks checks=passing,failing"
+    ));
+    let checks = |now: &'static str| event(CHANGE, &["checks"], &[("checks", &[now])]);
+    assert!(
+        settled.takes(&checks("passing")),
+        "a word a term names is come into as a range is"
+    );
+    assert!(
+        !settled.takes(&checks("pending")),
+        "and one it doesn't isn't"
     );
 }

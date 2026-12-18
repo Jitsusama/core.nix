@@ -325,3 +325,59 @@ async fn past_the_most_places_one_more_is_refused_until_one_hangs_up() {
         .await
         .expect("a place is taken once one hangs up");
 }
+
+// A place that wants the one line of a crossing, as a page that marks
+// a machine once it holds too many sessions, is told as the count
+// comes into its range and not at each move within it.
+#[tokio::test]
+async fn a_place_with_into_is_told_as_a_count_comes_into_its_range_and_not_as_it_moves_there() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = node(dir.path());
+    let sense = "machines/skiff into=sessions sessions=3..";
+    let mut place = Place::senses(&shared, &[sense], 0).await;
+    assert_eq!(
+        place.hears().await,
+        json!({"Ok": "Sensing"}),
+        "a sense with into is one the node answers"
+    );
+    assert_eq!(
+        place.hears().await["told"],
+        json!([]),
+        "its own machine, which holds no session, stands outside the range"
+    );
+    let tern = |sessions: u32| {
+        let fields = json!({"reach": "ready", "sessions": sessions});
+        json!({"unit": "machines/skiff/tern", "fields": fields})
+    };
+    says(&shared, "machines", &[tern(2)]);
+    assert!(
+        place.hears_nothing().await,
+        "a machine first said outside the range is no word to it"
+    );
+    says(&shared, "machines", &[tern(3)]);
+    let reached = place.hears().await;
+    assert_eq!(
+        reached["told"],
+        json!([{
+            "sense": sense, "unit": "machines/skiff/tern", "seq": reached["seq"],
+            "changed": ["sessions"], "fields": {"reach": "ready", "sessions": "3"},
+        }]),
+        "it is told as the count reaches the range"
+    );
+    says(&shared, "machines", &[tern(5)]);
+    assert!(
+        place.hears_nothing().await,
+        "a move within the range is no word to it"
+    );
+    says(&shared, "machines", &[tern(1)]);
+    assert!(
+        place.hears_nothing().await,
+        "nor is the count leaving the range"
+    );
+    says(&shared, "machines", &[tern(4)]);
+    assert_eq!(
+        place.hears().await["told"][0]["fields"]["sessions"],
+        "4",
+        "and it is told again as the count comes into the range again"
+    );
+}
