@@ -48,8 +48,8 @@ pub const FOUND_MOST: usize = 50;
 
 /// What a cell is found by, the nearest to its name first; `short` is
 /// the short name the harness lists it by, or "", and `called` what its
-/// machine is said as (called.rs), which finds it as its machine's whole
-/// name does.
+/// machine is called, said so or not (called.rs), or "", which finds it
+/// as its machine's whole name does.
 fn found_by(cell: &Cell, (short, called): (&str, &str)) -> [String; 3] {
     let session = cell.session;
     let presence = session.presence();

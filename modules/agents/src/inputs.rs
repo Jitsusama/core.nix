@@ -427,6 +427,8 @@ struct LandedFrom {
     fed_back: usize,
     read: Reading,
     carried: Carried,
+    /// What each machine is called, which a landing's drawer says.
+    called: Called,
     /// Each running or parked session's address, title, id and landings.
     live: Vec<(String, String, String, Value)>,
 }
@@ -733,9 +735,7 @@ impl Inputs {
     /// of every machine at once, since a name is short only where it
     /// names one of them.
     pub fn called(&self) -> Called {
-        let machines = self.measured.machines.records();
-        let machines: Vec<&Value> = machines.map(|(_, machine)| machine).collect();
-        Called::among(&machines)
+        self.measured.called()
     }
 
     /// Every session there is to reopen, by the sessions running or
@@ -914,6 +914,7 @@ impl Inputs {
             fed_back: self.fed_back.len(),
             read: self.read.clone(),
             carried: self.carried.clone(),
+            called: self.called(),
             live: live
                 .iter()
                 .map(|one| {
@@ -941,7 +942,7 @@ impl Inputs {
         {
             return (Arc::clone(&made.records), Arc::clone(&made.held));
         }
-        let (records, held) = self.landed_from(&live, now);
+        let (records, held) = self.landed_from(&live, &from.called, now);
         let (records, held) = (Arc::new(records), Arc::new(held));
         // A live session's own landings leave the day as the node's do.
         let carried = live
@@ -1042,7 +1043,12 @@ impl Inputs {
         ))
     }
 
-    fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
+    fn landed_from(
+        &self,
+        live: &[Session],
+        machines: &Called,
+        now: i64,
+    ) -> (Vec<Value>, HashSet<String>) {
         let (mut records, held) = landed::landed(
             self.landings
                 .records()
@@ -1054,7 +1060,6 @@ impl Inputs {
         );
         landed::waiting_for_switch(&mut records, &self.carried);
         let titles = self.quest_titles();
-        let machines = self.called();
         let called = |name: &str| machines.said(name).to_owned();
         landed::drawn(&mut records, (&self.words, &called), &titles, &self.carried);
         if !self.fed_back.is_empty() {
@@ -1455,8 +1460,8 @@ impl Inputs {
         let by_lead = shape::by_lead(self.teams.records().map(|(_, team)| team));
         let shaped = |id: &str| by_lead.get(id).copied();
         let put_off = |one: Session| self.off(one, now_ms);
-        // Read of the machines when a row first says one, since most
-        // rows are of this machine and say none.
+        // Read of the machines when a row first says one: a row of a
+        // session here says none (row.rs's `noted`).
         let machines = OnceCell::new();
         let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let known = Known {
@@ -1655,7 +1660,16 @@ mod tests {
         );
         inputs.sessions.took(&sessions(&json!("skiff")));
         assert_eq!(inputs.home(), Some("skiff"), "the one here names it");
+        // Its node calls tern petrel: the row of the one there says so,
+        // and what it asks still names the machine whole.
+        inputs.measured.machines.took(&json!({"records": [
+            {"key": "machine:tern", "name": "tern", "declared": {"called": "petrel"}}]}));
         let served = served(&inputs);
+        assert_eq!(
+            served.get("row:agents:A").expect("its row")["row"]["held"]["note"],
+            "on petrel",
+            "the row of a session elsewhere says its machine as its node calls it"
+        );
         let carries = |address: &str| -> Vec<Value> {
             served
                 .get(&format!("row:agents:{address}"))
@@ -2081,6 +2095,20 @@ mod tests {
         );
         inputs.carried = Carried::of(&[1]);
         remade(&mut was, &inputs, "what the system carries");
+        // A landing's drawer said its machine's whole name for as long
+        // as nothing else of Landed moved, where the node said what the
+        // machine is called after its first landing was heard.
+        let tern = |called: &str| {
+            json!({"records": [{"key": "machine:tern", "name": "tern",
+                "declared": {"called": called}}]})
+        };
+        inputs.measured.machines.took(&tern("petrel"));
+        remade(&mut was, &inputs, "what a machine is called");
+        inputs.measured.machines.took(&tern("petrel"));
+        assert!(
+            Arc::ptr_eq(&was, &inputs.landed_at(now).0),
+            "a machine told again as it was called, yet the landings were made again"
+        );
         // Each step says the whole presence, which a change replaces, so
         // only the one field it names moves; titled by its quest, the
         // session's title doesn't follow its address.

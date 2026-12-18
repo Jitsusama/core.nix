@@ -30,7 +30,7 @@ struct Ready {
     short: String,
     /// Its quest's title, which a title kept here may stand in for.
     title: String,
-    /// What its machine was said as, which its node may rename.
+    /// What its machine was called, which its node may rename.
     called: String,
     /// What it is found by, the nearest to its name first.
     by: [Item; 3],
@@ -91,7 +91,7 @@ impl Readied {
         for cell in cells {
             let session = cell.session;
             let short = shorts.get(session.address()).copied().unwrap_or("");
-            let called = realm.called(session.machine());
+            let called = realm.goes_by(session.machine());
             let key = session.0.get("key").and_then(Value::as_str);
             let Some((key, moved)) = key.and_then(|key| Some((key, held.moved_at(key)?))) else {
                 // One no watch holds by a key is made ready each time.
@@ -304,6 +304,38 @@ mod tests {
             now,
             found(&inputs, &Mutex::new(Readied::default()), "quillwort"),
             "it was found otherwise than by a search keeping nothing"
+        );
+    }
+
+    // A cell kept ready was found by what its machine was called when
+    // it was made so, and by no name its node gave the machine since.
+    #[test]
+    fn a_cell_whose_machine_is_called_otherwise_is_found_by_the_new_name() {
+        let mut inputs = contract::inputs();
+        let readied = Mutex::new(Readied::default());
+        let kelp = "row:cells:cell:KELP01";
+        assert_eq!(
+            found(&inputs, &readied, "petrel")["keys"][0],
+            kelp,
+            "a cell on the machine its node calls petrel wasn't found by that"
+        );
+        let mut tern = inputs
+            .measured
+            .machines
+            .records()
+            .find_map(|(_, machine)| (machine["name"] == "tern").then(|| machine.clone()))
+            .expect("the contract's tern");
+        tern["declared"]["called"] = json!("fulmar");
+        inputs.measured.machines.took(&json!({"changed": [tern]}));
+        let now = found(&inputs, &readied, "fulmar");
+        assert_eq!(
+            now["keys"][0], kelp,
+            "its machine called otherwise, it wasn't found by the new name: {now}"
+        );
+        assert_eq!(
+            found(&inputs, &readied, "petrel")["found"],
+            0,
+            "and it was still found by the name its machine goes by no more"
         );
     }
 

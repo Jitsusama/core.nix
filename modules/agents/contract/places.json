@@ -8287,6 +8287,7 @@
       "name": "petrel",
       "order": 4096,
       "depth": 1,
+      "keywords": "tern",
       "side": [
         {
           "said": "4% of 96 cores"

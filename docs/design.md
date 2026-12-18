@@ -1843,7 +1843,9 @@ works the same way everywhere.
   stays in the machine's drawer, is what its page's Name copies, and
   typing it still finds the machine and the cells on it. Two machines
   called alike each go by their whole name, since two rows that read
-  the same are one row he can't tell apart.
+  the same are one row he can't tell apart, and the word they share
+  still finds them both. A machine the node lists no more is said as
+  it was named: what it was called went with it.
 - **A cell's row says what is wrong first.** One past 80% of its context
   says how full first ("84% full · moving · $4.20"), its mark in the
   warning's hue, the

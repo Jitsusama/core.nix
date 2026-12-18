@@ -183,12 +183,13 @@ impl<'a> Survey<'a> {
         self.names().said(name)
     }
 
-    /// The whole name of the machine going by `name` where it is said
-    /// by another, which its row is still found by (the row's
-    /// `keywords`).
+    /// The name of the machine going by `name` that its row doesn't
+    /// say and is still found by (the row's `keywords`): its whole one
+    /// where it is said as called, and what it is called where another
+    /// is called alike.
     #[must_use]
-    pub fn found_by<'n>(&self, name: &'n str) -> Option<&'n str> {
-        self.names().whole(name)
+    pub fn found_by<'n>(&'n self, name: &'n str) -> Option<&'n str> {
+        self.names().found_by(name)
     }
 
     fn names(&self) -> &Called {

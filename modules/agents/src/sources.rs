@@ -68,7 +68,8 @@ pub enum Heard {
     /// says of its sessions'.
     CarriesStand(Stands),
     /// Something of the node's machines or of the agents' holds, which
-    /// only the mycelium's places read (measured.rs).
+    /// the mycelium's places read, and of which the old rows read only
+    /// what each machine is called (measured.rs).
     Measured(crate::measured::Told),
     /// An answer to the to-do daemon's watch of its to-dos.
     ToDos(Value),
@@ -1127,10 +1128,7 @@ impl Inputs {
             }
             Heard::Carries(answer) => return self.hear_carries(&answer),
             Heard::CarriesStand(stood) => return self.carries_stand(&stood),
-            Heard::Measured(told) => {
-                self.measured.hear(told, Instant::now());
-                return false;
-            }
+            Heard::Measured(told) => return self.measured.hear(told, Instant::now()),
             Heard::ToDos(answer) => return watched(&mut self.to_dos, &answer),
             Heard::Windows(answer) => return watched(&mut self.windows, &answer),
             Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),
@@ -2774,6 +2772,38 @@ pub(crate) mod tests {
             first.3 < heard.3 && again.3 < later.3,
             "and each that moved says what a place is made from changed, as the shell's \
              standing search waits to hear (cells_place.rs)"
+        );
+    }
+
+    // The session rows said a machine's whole name until something
+    // else made them again, a minute at the most, after its node first
+    // said what it is called.
+    #[test]
+    fn only_a_telling_that_moves_what_a_machine_is_called_makes_the_rows_again() {
+        use crate::measured::Told;
+        let paths = paths_in(Path::new("/nonexistent/agents-machines-called"));
+        let mut inputs = Inputs::default();
+        let told = |called: &Value, busy: f64| {
+            Heard::Measured(Told::Machines(json!({"records": [
+                {"key": "machine:tern", "name": "tern", "cpu": {"cores": 4, "busy": busy},
+                 "declared": {"called": called}}]})))
+        };
+        assert!(
+            inputs.hear(told(&json!("petrel"), 0.1), &paths),
+            "a machine first told with what it is called made no row again"
+        );
+        assert!(
+            !inputs.hear(told(&json!("petrel"), 0.9), &paths),
+            "a measure that moved no name made the rows again"
+        );
+        assert!(
+            inputs.hear(told(&Value::Null, 0.9), &paths),
+            "a name its node says no more made no row again"
+        );
+        let stood = Told::Stands(daemon_serve::watch::Stood::Answers, 0);
+        assert!(
+            !inputs.hear(Heard::Measured(stood), &paths),
+            "what is no telling of the machines made the rows again"
         );
     }
 

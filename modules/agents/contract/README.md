@@ -260,14 +260,26 @@ the record.
   (`machine:<name>`), its place (`machine/<name>`), its drawer's key,
   what a row holds (`held`), what an ask names and what its page's
   Name copies, which its drawer folds under its identifiers. A machine's
-  row said by another name than its whole one serves the whole one as
-  `keywords`, which the shell's typing matches beside `name`, and a
-  cell is found by either name of its machine. Two machines called
-  alike, or one called as another is named, whatever the case of the
-  letters, each say their whole name: a short name is said only where
-  it names one machine, so no two rows read alike. A name of more than
-  64 characters, of more than one line or of none is passed over. Where
-  a list orders machines by name it orders them by the whole one.
+  row said by another name than its whole one, and a figure of
+  Footprint named for it, serves the whole one as `keywords`, which the
+  shell's typing matches beside `name`, and a cell is found by either
+  name of its machine. Two machines called alike, or one called as
+  another is named, whatever the case of the letters, each say their
+  whole name: a short name is said only where it names one machine, so
+  no two rows read alike. Each of those serves what it is called as its
+  `keywords`, so the word they share still finds them both and their
+  cells. A machine called exactly its whole name has no second name
+  and serves none. A name of more than 64 characters, of more than one
+  line or of none, or holding a character that isn't drawn or a brace,
+  is passed over. Where a list orders machines by name it orders them
+  by the whole one. Two things say a whole name where a short one is
+  known: words the node wrote itself, as why a carry waits ("carried
+  to petrel by Tide Tables · tern has the room"), are passed on as it
+  wrote them; and a machine the node lists no more, or says no name of
+  while it doubts its make, is said as it was named, so a row of
+  Recent or Landed may read whole after its machine is gone. A row
+  made before its machine's name was heard says it as soon as the
+  name is.
 - **Rows hold their place.** A part or a check with nothing to say reads
   "none", and one not yet read "…"; neither leaves.
 - **Colour only where wrong.** `alert` for needs you and a bad check;

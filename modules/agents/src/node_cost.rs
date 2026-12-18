@@ -380,8 +380,9 @@ pub fn part(survey: &Survey, reached: &[&Value], part: Row) -> Vec<Row> {
     rows.extend(named.filter_map(|cost| {
         let name = survey::name_of(cost.machine);
         let id = format!("{}:machine:{name}", PLACE[1]);
-        let said = survey.called(name);
-        Some(figure(footprint::PLACE, &id, said, &cost.over_said(spoken)?).under(&key))
+        let (said, found) = (survey.called(name), survey.found_by(name));
+        let row = figure(footprint::PLACE, &id, said, &cost.over_said(spoken)?).under(&key);
+        Some(row.with_some("keywords", found.map(Value::from)))
     }));
     rows
 }

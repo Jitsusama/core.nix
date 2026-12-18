@@ -140,8 +140,18 @@ impl<'a> Realm<'a> {
     /// What the machine going by `name` is said as: the name its node
     /// says a person can say, where that names it alone (called.rs).
     pub fn called<'n>(&'n self, name: &'n str) -> &'n str {
-        let called = self.called.get_or_init(|| self.inputs.called());
-        called.said(name)
+        self.names().said(name)
+    }
+
+    /// What the machine going by `name` is called, said so or not,
+    /// which a cell on it is found by: "" where it is called nothing
+    /// but its whole name.
+    pub fn goes_by(&self, name: &str) -> &str {
+        self.names().goes_by(name).unwrap_or_default()
+    }
+
+    fn names(&self) -> &Called {
+        self.called.get_or_init(|| self.inputs.called())
     }
 
     /// What the cell at `address` answered of his newest talk to it,
