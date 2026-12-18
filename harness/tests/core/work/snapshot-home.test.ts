@@ -242,6 +242,30 @@ describe("a snapshot's commit fetched by the machine that made this one", () => 
 		},
 	);
 
+	it.each([
+		["a hook (hooks/reference-transaction)", "hooks/reference-transaction"],
+		["a setting (alternateRefsCommand = /bin/true)", "config"],
+	])(
+		"asks nothing where the store holds %s the work tool never wrote",
+		async (strange, file) => {
+			const { made, asked } = road();
+			const store = join(stores, "github.com", "harbour", "quay.git");
+			await asking(made)(REMOTE, second);
+			writeFileSync(
+				join(store, file),
+				`${readFileSync(join(store, "config"), "utf8")}\talternateRefsCommand = /bin/true\n`,
+			);
+
+			const went = await asking(made)(REMOTE, first);
+
+			expect(why(went)).toContain(`${store}, the store this machine keeps`);
+			expect(why(went)).toContain(
+				`holds ${strange} that the work tool never wrote`,
+			);
+			expect(asked).toHaveLength(1);
+		},
+	);
+
 	it("asks nothing for a commit the store holds already, and lays another beside it", async () => {
 		const { made, asked } = road();
 		await asking(made)(REMOTE, second);

@@ -26,6 +26,7 @@ import {
 	KEPT_OUT,
 	unknownFolders,
 } from "../../../../lib/core/work/set-aside/folders.ts";
+import { FROM_HOME } from "../../../../lib/core/work/snapshot-home.ts";
 import {
 	setAsideWhole,
 	strandedDir,
@@ -137,6 +138,7 @@ it("lists exactly the names the harness's writers give their folders", () => {
 			KEPT_OUT,
 			ASIDE_CHECKOUTS,
 			UNTOLD,
+			FROM_HOME,
 		].sort(),
 	);
 });
@@ -174,6 +176,8 @@ it("finds no folder unknown once each writer has written its own", async () => {
 	setAsideWhole(tree, strandedDir(trees));
 	mkdirSync(join(root, KEPT_OUT));
 	mkdirSync(join(root, UNTOLD));
+	// The stores of commits another machine fetched for a snapshot.
+	mkdirSync(join(root, FROM_HOME));
 
 	expect(readdirSync(root).sort()).toEqual(
 		[...WORK_FOLDERS, "sweep-kept.json"].sort(),

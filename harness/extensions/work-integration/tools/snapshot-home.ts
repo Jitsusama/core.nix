@@ -10,23 +10,29 @@
  * (`lib/core/work/snapshot-home.ts`).
  */
 
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { Exec } from "../../../lib/core/exec/index.ts";
 import { saidMachineRefused } from "../../../lib/core/exec/machine-refused.ts";
 import type { HomeRoad } from "../../../lib/core/web/at-home.ts";
 import { remoteSpelledBy } from "../../../lib/core/work/kept-checkout.ts";
 import {
 	type CameHome,
+	FROM_HOME,
 	snapshotFromHome,
 } from "../../../lib/core/work/snapshot-home.ts";
 import type { TreeRequest } from "../../../lib/core/work/tree.ts";
+import { stateDir } from "../../../lib/internal/paths.ts";
 import { questScratch } from "../../../lib/internal/sandbox/quest-folders.ts";
 import { SANDBOX_VARIABLE } from "../../../lib/internal/sandbox/sandbox.ts";
 import { homeRoad } from "../../../lib/internal/web/home.ts";
-import { treeDir } from "../broker.ts";
 
-/** Where the stores of commits fetched by another machine are kept. */
-const storesDir = () => join(dirname(treeDir()), "from-home");
+/**
+ * Where the stores of commits fetched by another machine are kept: the
+ * work state folder, which this account can always write, and not
+ * beside the trees, which on a room lie in a folder it can't make
+ * another in.
+ */
+const storesDir = () => join(stateDir("work"), FROM_HOME);
 
 /**
  * How the commit `request` pins came by the person's own machine, or

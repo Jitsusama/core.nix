@@ -24,6 +24,7 @@ import {
 	appendFile,
 	lstat,
 	mkdir,
+	readdir,
 	readFile,
 	rm,
 	stat,
@@ -50,6 +51,9 @@ import {
 	sumOf,
 	WHOLE_COMMIT,
 } from "./snapshot-at-home.ts";
+
+/** The folder, in the work state folder, that the stores are kept in. */
+export const FROM_HOME = "from-home";
 
 /** How long a look for the file waits before the next. */
 const LOOK_MS = 2_000;
@@ -88,6 +92,33 @@ const refused = (reason: string): CameHome => ({
 const waited = (ms: number) =>
 	new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Git runs no hook of a store's, whatever lies in its hooks folder. */
+const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+
+/** The settings `git init --bare` and this file write in a store, and no others. */
+const STORE_SETTING =
+	/^(\[core\]|\[remote "origin"\]|(repositoryformatversion|filemode|bare|ignorecase|precomposeunicode) = \w+|url = \S+)$/;
+
+/**
+ * What the store at `store` holds that the work tool never wrote, or
+ * nothing: a hook, or a setting. Git here runs outside every fence,
+ * so a store made ahead by a command that may write the folder would
+ * otherwise choose a program this session's account runs.
+ */
+async function strangeIn(store: string): Promise<string | undefined> {
+	const hooks = await readdir(join(store, "hooks")).catch(() => []);
+	const hook = hooks.find((name) => !name.endsWith(".sample"));
+	if (hook !== undefined) return `a hook (hooks/${hook})`;
+	const settings = await readFile(join(store, "config"), "utf8").catch(
+		() => "",
+	);
+	const line = settings
+		.split("\n")
+		.map((one) => one.trim())
+		.find((one) => one !== "" && !STORE_SETTING.test(one));
+	return line === undefined ? undefined : `a setting (${line})`;
+}
+
 /** Whether the bare store at `store` holds `commit`. */
 async function holds(
 	exec: Exec,
@@ -97,6 +128,7 @@ async function holds(
 	const ran = await exec("git", [
 		"-C",
 		store,
+		...NO_HOOKS,
 		"cat-file",
 		"-e",
 		`${commit}^{commit}`,
@@ -156,7 +188,8 @@ async function laid(
 	if (made !== undefined && made.code !== 0) {
 		return `git made no store for it: ${made.stderr.trim()}`;
 	}
-	const git = (...args: string[]) => exec("git", ["-C", store, ...args]);
+	const git = (...args: string[]) =>
+		exec("git", ["-C", store, ...NO_HOOKS, ...args]);
 	await git("config", "remote.origin.url", remote);
 	// The commit's parents are not in the bundle, so the store is told
 	// the history stops at it, as a shallow fetch would tell it.
@@ -204,6 +237,13 @@ export function snapshotFromHome(
 		}
 		const [host = "", owner = "", name = ""] = page.slice(8).split("/");
 		const store = join(deps.stores, host, owner, `${name}.git`);
+		const strange = await strangeIn(store);
+		if (strange !== undefined) {
+			return {
+				kind: "refused",
+				reason: `${store}, the store this machine keeps of commits fetched for it, holds ${strange} that the work tool never wrote, and git would read it outside every fence. Remove that folder, then ask again: its commits are fetched anew.`,
+			};
+		}
 		if (await holds(deps.exec, store, commit)) return { kind: "laid", store };
 		const of: HomeAct = {
 			act: CARRY_ACT,

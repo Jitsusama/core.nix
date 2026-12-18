@@ -572,10 +572,13 @@ asked. A session that extends no hypha is told to extend one.
 
 What lands is checked against the bytes and the SHA-256 the act
 answered, then laid in a bare store of the work tool's own, under
-`from-home/` beside its trees, and the snapshot is cut from that
+`from-home/` in the work state folder, and the snapshot is cut from that
 store. The store is shallow at each commit laid: it holds trees to
 read and no history, so a worktree to work in is not cut from it. A
-commit the store holds already asks nothing. Where the file does not
+commit the store holds already asks nothing. Git runs in that store
+outside every fence, so it runs none of the store's hooks, and a
+store that holds a hook or a setting the work tool never wrote is
+refused, with the folder to remove. Where the file does not
 land in its time, or is not what was said, nothing is laid and the
 refusal says to ask again, which is safe: one commit is one file
 name. A strict session asks no act and is told whom to tell.

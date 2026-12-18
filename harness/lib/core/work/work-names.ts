@@ -52,6 +52,10 @@ export const WORK_NAMES = {
 		in: "state",
 		what: "What a sweep took and couldn't tell its holders of, kept for the next sweep to say (extensions/work-integration/sweep-untold.ts).",
 	},
+	"from-home": {
+		in: "state",
+		what: "The bare stores of commits the machine that made this one fetched for a snapshot, where the repository's host refuses this machine (snapshot-home.ts).",
+	},
 	".writing": {
 		in: "state",
 		what: "Where a file written whole is staged before it is renamed in (lib/internal/write-whole.ts).",
