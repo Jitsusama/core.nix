@@ -133,8 +133,9 @@ function writeMove(
  * Move the quest `id` under `newParent` by the reparent verb's own
  * plan and writes, journalling nothing: its caller records what was
  * written with the rest of its act, so one undo takes the whole back.
- * A move the plan refuses writes nothing and answers why in `refused`;
- * one already made writes nothing either.
+ * A move whose new parent the plan refuses writes nothing and answers
+ * why in `refused`; one already made writes nothing either. A quest
+ * this machine's files don't hold is a move that `failed`.
  */
 export function movedUnder(
 	state: QuestState,
@@ -142,14 +143,14 @@ export function movedUnder(
 	newParent: string,
 ): { written: JournalChange[]; refused?: string; failed?: string } {
 	const { index } = discoverQuests(state.questsRoot);
+	const entry = index.quests.get(id);
+	if (!entry) return { written: [], failed: `Hypha ${id} not found.` };
 	const plan = planReparent(index, [id], newParent);
 	if (plan.errors.length > 0) {
 		return { written: [], refused: plan.errors.join(" ") };
 	}
 	const [change] = plan.changes;
-	const entry = index.quests.get(id);
-	if (!change || !entry) return { written: [] };
-	return writeMove(entry, change, freeRanks(index));
+	return change ? writeMove(entry, change, freeRanks(index)) : { written: [] };
 }
 
 /**

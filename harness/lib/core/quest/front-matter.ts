@@ -176,16 +176,22 @@ export function removeAliasesFromQuest(
  * Change the loaded quest's kind. A subquest needs a parent to rank
  * within, so refuse the move to subquest when the quest has none,
  * ending on the way the reclassify verb gives a session: the parent
- * named in the same call. Returns whether the kind actually changed.
+ * named in the same call. Returns whether the kind actually changed,
+ * and the kind the record held before, read under the write's own
+ * lock: what a session remembers of it is a turn old.
  */
 export function setLoadedKind(
 	state: QuestState,
 	kind: QuestFrontMatter["kind"],
-): { ok: true; changed: boolean } | { ok: false; guidance: string } {
+):
+	| { ok: true; changed: boolean; from: QuestFrontMatter["kind"] }
+	| { ok: false; guidance: string } {
 	if (!state.questDir) return { ok: false, guidance: "Extend a hypha first." };
 	let changed = false;
+	let from = kind;
 	let refusal: string | undefined;
 	const result = writeQuestFrontMatter(state.questDir, (fm) => {
+		from = fm.kind;
 		if (fm.kind === kind) return undefined;
 		if (kind === "subquest" && (fm.parent ?? null) === null) {
 			refusal =
@@ -197,7 +203,7 @@ export function setLoadedKind(
 	});
 	if (refusal) return { ok: false, guidance: refusal };
 	if (!result.ok) return result;
-	return { ok: true, changed };
+	return { ok: true, changed, from };
 }
 
 /** Set the loaded quest's coarse status enum. */

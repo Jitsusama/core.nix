@@ -29,6 +29,43 @@ function parentNamed(said: string | undefined): string | undefined {
 	return named && named !== "null" ? named : undefined;
 }
 
+/** What an answer adds where a call named a parent its kind doesn't take. */
+const PARENT_UNREAD =
+	" Its `leading` was not read: only a ramus takes one in this call, and `hypha rebranch` moves a hypha of any kind.";
+
+/**
+ * Set the loaded quest's kind once its move is made, and journal the
+ * two as one operation, answering what the kind's write came to. The
+ * kind goes first in the journal: undo walks an operation's changes in
+ * order, and a subquest put back to its old kind before its parent
+ * goes is never left a subquest with none. What was written is
+ * journalled even where the kind's write throws, so a move already on
+ * disk is never one undo can't reach.
+ */
+function kindSetAfter(
+	state: QuestState,
+	id: string,
+	kind: QuestKind,
+	move: ReturnType<typeof movedUnder>,
+): { set: ReturnType<typeof setLoadedKind>; written: JournalChange[] } {
+	const written: JournalChange[] = [...move.written];
+	try {
+		const set =
+			move.failed === undefined
+				? setLoadedKind(state, kind)
+				: { ok: false as const, guidance: move.failed };
+		if (set.ok && set.changed) {
+			state.questKind = kind;
+			written.unshift({ id, field: "kind", old: set.from, new: kind });
+		}
+		return { set, written };
+	} finally {
+		if (written.length > 0) {
+			recordStructuralOp(state.questsRoot, "reclassify", written);
+		}
+	}
+}
+
 /**
  * Change the loaded quest's kind (quest, subquest or sidequest). A
  * call for a subquest that names a parent moves the quest under it
@@ -36,7 +73,8 @@ function parentNamed(said: string | undefined): string | undefined {
  * quest becomes a subquest in one call: on 18 December 2026 five
  * sprouted sessions on one machine named both, and each was refused
  * for having no parent. The move and the kind are journalled as one
- * operation, which undo takes back whole.
+ * operation, which undo takes back whole. A parent named for another
+ * kind is not read, and the answer says so.
  */
 export function reclassify(
 	state: QuestState,
@@ -51,30 +89,16 @@ export function reclassify(
 	}
 	const id = state.questId;
 	const tag = saidId(id);
-	const from = state.questKind;
-	const parent = kind === "subquest" ? parentNamed(params.parent) : undefined;
+	const named = parentNamed(params.parent);
+	const parent = kind === "subquest" ? named : undefined;
+	const unread = named && !parent ? PARENT_UNREAD : "";
 	const move = parent ? movedUnder(state, id, parent) : { written: [] };
 	if (move.refused !== undefined) {
 		return refuse(
 			`Nothing was changed: ${move.refused} Name as \`leading\` a hypha this machine holds that is neither ${tag} nor under it.`,
 		);
 	}
-	const written: JournalChange[] = [...move.written];
-	const set =
-		move.failed === undefined
-			? setLoadedKind(state, kind)
-			: { ok: false as const, guidance: move.failed };
-	const changed = set.ok && set.changed;
-	if (changed) {
-		state.questKind = kind;
-		if (from) written.push({ id, field: "kind", old: from, new: kind });
-	}
-	// Journalled as one operation, so undo reverses a misclassification
-	// and the move made for it together, the same way it reverses a
-	// status or priority change.
-	if (written.length > 0) {
-		recordStructuralOp(state.questsRoot, "reclassify", written);
-	}
+	const { set, written } = kindSetAfter(state, id, kind, move);
 	if (!set.ok) {
 		return refuse(
 			written.length > 0
@@ -83,19 +107,23 @@ export function reclassify(
 		);
 	}
 	const under = move.written.length > 0 && parent ? saidId(parent) : undefined;
-	const details = { from, to: kind, ...(under ? { leading: parent } : {}) };
-	if (!changed) {
+	const details = {
+		from: set.from,
+		to: kind,
+		...(under ? { leading: parent } : {}),
+	};
+	if (!set.changed) {
 		return ok(
 			under
 				? `${tag} is already ${aKind(kind)}, and now branches from ${under}.`
-				: `${tag} is already ${aKind(kind)}.`,
+				: `${tag} is already ${aKind(kind)}.${unread}`,
 			details,
 		);
 	}
-	const was = from ? saidKind(from) : "?";
+	const was = saidKind(set.from);
 	appendJourneyEntry(state, `Reclassified from ${was} to ${saidKind(kind)}.`);
 	return ok(
-		`${tag} is now ${aKind(kind)} (was ${was})${under ? `, branching from ${under}` : ""}.`,
+		`${tag} is now ${aKind(kind)} (was ${was})${under ? `, branching from ${under}` : ""}.${unread}`,
 		details,
 	);
 }

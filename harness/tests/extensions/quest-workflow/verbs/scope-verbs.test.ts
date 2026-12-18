@@ -212,6 +212,14 @@ describe("reclassify to a ramus naming its leading hypha", () => {
 		const rank = fieldAt(path, "rank");
 		succeeded(await asRamusOf(state, leader.id));
 		expect(fieldAt(path, "rank")).not.toBe(rank);
+		// One operation, the kind first: undo walks it in order, so the
+		// ramus is a hypha again before its leading hypha goes.
+		const journal = join(tmpRoot, "quests", ".structural-journal.jsonl");
+		const last = readFileSync(journal, "utf8").trim().split("\n").at(-1);
+		const fields = JSON.parse(last ?? "{}").changes.map(
+			(change: { field: string }) => change.field,
+		);
+		expect(fields).toEqual(["kind", "parent", "rank"]);
 
 		succeeded(await act(state, { action: "undo", id }));
 
@@ -224,13 +232,46 @@ describe("reclassify to a ramus naming its leading hypha", () => {
 		const state = buildState();
 		const leader = await createQuest(state, "Leader");
 		const other = await createQuest(state, "Other");
-		const { path } = await loadedAsQuest(state);
+		const { id, path } = await loadedAsQuest(state);
 		succeeded(await asRamusOf(state, leader.id));
 
 		const result = await asRamusOf(state, other.id);
 
 		expect(succeeded(result).message).toContain("already a ramus");
 		expect(fieldAt(path, "parent")).toBe(other.id);
+		// The move alone is journalled, and undone to where it came from.
+		succeeded(await act(state, { action: "undo", id }));
+		expect(fieldAt(path, "parent")).toBe(leader.id);
+		expect(fieldAt(path, "kind")).toBe("subquest");
+	});
+
+	it("reads no leading hypha for another kind, and says so", async () => {
+		const state = buildState();
+		const leader = await createQuest(state, "Leader");
+		const { path } = await loadedAsQuest(state);
+
+		const result = await act(
+			state,
+			keptCall({
+				action: "reclassify",
+				kind: "anastomosis",
+				leading: leader.id,
+			}),
+		);
+
+		expect(succeeded(result).message).toContain("`leading` was not read");
+		expect(fieldAt(path, "kind")).toBe("sidequest");
+		expect(fieldAt(path, "parent")).toBe("null");
+	});
+
+	it("takes `null` for no leading hypha named", async () => {
+		const state = buildState();
+		const { path } = await loadedAsQuest(state);
+
+		const refusal = refused(await asRamusOf(state, "null")).guidance;
+
+		expect(refusal).toMatch(/`leading`[^.]*same call\.$/);
+		expect(fieldAt(path, "kind")).toBe("quest");
 	});
 
 	it("refuses as rebranch does, changing nothing", async () => {

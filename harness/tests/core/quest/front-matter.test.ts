@@ -122,8 +122,17 @@ describe("on the loaded quest", () => {
 		const parent = questOnDisk(seedQuest(s, "Parent")).id;
 		const dir = seedQuest(s, "Child", { parent });
 		loadIntoState(s, dir);
-		expect(setLoadedKind(s, "subquest")).toEqual({ ok: true, changed: true });
-		expect(setLoadedKind(s, "subquest")).toEqual({ ok: true, changed: false });
+		const from = questOnDisk(dir).kind;
+		expect(setLoadedKind(s, "subquest")).toEqual({
+			ok: true,
+			changed: true,
+			from,
+		});
+		expect(setLoadedKind(s, "subquest")).toEqual({
+			ok: true,
+			changed: false,
+			from: "subquest",
+		});
 		expect(questOnDisk(dir).kind).toBe("subquest");
 	});
 
