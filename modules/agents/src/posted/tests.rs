@@ -7,7 +7,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::*;
 use crate::carried::Carried;
-use crate::landed::{Reading, drawn, landed};
+use crate::landed::tests::landed;
+use crate::landed::{Reading, drawn};
 use crate::row::Words;
 use crate::session::Session;
 

@@ -9,7 +9,8 @@ use crate::acts;
 use crate::carried::Carried;
 use crate::feedback::Landings;
 use crate::feedback::tests::{hearing, held, running};
-use crate::landed::{APPROVAL_FACTS, Reading, drawn, landed};
+use crate::landed::tests::landed;
+use crate::landed::{APPROVAL_FACTS, Reading, drawn};
 use crate::row::Words;
 use crate::said::{LAUNCHERS, Said};
 use crate::session::Session;
@@ -314,7 +315,7 @@ fn the_ask_a_listed_record_carries_steers_the_session_that_said_its_landing() {
         let sessions = [Session(&session)];
         let (records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
         let landings = Landings::default();
-        landings.hold(records.iter());
+        landings.hold(records.iter().cloned());
         let routes = hearing(&[running("SKIFF", "QEST-1-KELP", "The Kelp Quest")]);
         let ask = listed(&records)[0]["approval"]["withdraw"].clone();
         let steer = steer_of(&ask, &landings, &routes, 1_797_225_600_000);

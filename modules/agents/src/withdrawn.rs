@@ -63,7 +63,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::landed::{Reading, TRY, landed};
+    use crate::landed::tests::landed;
+    use crate::landed::{Reading, TRY};
 
     const TRY_IT: &str = "After the next switch, open Agents.";
 

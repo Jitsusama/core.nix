@@ -51,6 +51,10 @@
 //!   History, are served as `TRY` records naming their landings, so For
 //!   You reads the few rather than sifting all of them at each change.
 //!
+//! - They are made apart by who landed them, and made again only for
+//!   those whose own sayings moved (`apart.rs`), each record shared by
+//!   count with whoever holds the last set.
+//!
 //! Times go out as the harness wrote them, and the shell words them
 //! (clock.rs).
 //!
@@ -75,6 +79,10 @@ use crate::posted;
 use crate::row::Words;
 use crate::served::PLACE;
 use crate::session::Session;
+
+mod apart;
+
+pub use apart::{Apart, From};
 
 /// The kind of a landing's drawer, served apart from it.
 pub const DRAWER: &str = "landed-drawer";
@@ -255,9 +263,9 @@ impl Reading {
 }
 
 /// The key of each landing among `records`, as it is served and read by.
-pub fn served(records: &[Value]) -> HashSet<&str> {
+pub fn served<'a>(records: impl IntoIterator<Item = &'a Value>) -> HashSet<&'a str> {
     records
-        .iter()
+        .into_iter()
         .filter(|one| one["kind"] == "landed")
         .filter_map(|one| one["landed"]["key"].as_str())
         .collect()
@@ -713,10 +721,15 @@ type Listed = (String, Option<i64>, Value);
 type Placed = HashMap<String, (Option<usize>, (u8, i64))>;
 
 /// The landings listed so far: each as it's served, where each is
-/// placed, and the keys they are served by, which no two share.
+/// placed, and the keys they are served by, which no two share. Beside
+/// each, which saying heard first listed it, counted from the first
+/// (`first`, of `heard` so far): two that landed at one time are
+/// served in that order.
 #[derive(Default)]
 struct Listing {
     all: Vec<Listed>,
+    first: Vec<usize>,
+    heard: usize,
     placed: Placed,
     taken: HashSet<String>,
 }
@@ -732,6 +745,8 @@ impl Listing {
     /// an approval of one ref said at one time fold apart and would
     /// else be two rows of one key, of which every reader keeps one.
     fn list(&mut self, lander: &Lander, one: &Value, (now, heard): (i64, Heard)) {
+        let nth = self.heard;
+        self.heard += 1;
         let fold = lander.folds_as(one);
         let stands = stood(one, now, heard);
         let before = self.placed.get(&fold).copied();
@@ -764,18 +779,20 @@ impl Listing {
             at
         } else {
             self.all.push(said);
+            self.first.push(nth);
             self.all.len() - 1
         };
         self.placed.insert(fold, (Some(at), stands));
     }
 
-    /// The landings listed, and the keys what he read stays kept by:
-    /// the key each is served by, and what one not listed folds by.
-    fn held(self) -> (Vec<Listed>, HashSet<String>) {
+    /// The landings listed, each with which saying first listed it, and
+    /// the keys what he read stays kept by: the key each is served by,
+    /// and what one not listed folds by.
+    fn held(self) -> (Vec<(usize, Listed)>, HashSet<String>) {
         let unlisted = self.placed.into_iter().filter(|(_, (at, _))| at.is_none());
         let mut held: HashSet<String> = unlisted.map(|(fold, _)| fold).collect();
         held.extend(self.all.iter().map(|(key, ..)| key.clone()));
-        (self.all, held)
+        (self.first.into_iter().zip(self.all).collect(), held)
     }
 }
 
@@ -795,29 +812,35 @@ fn tried(record: &Value) -> Option<Value> {
     })
 }
 
+/// Journals what Landed's rows hold off To Try once each landing the
+/// running system doesn't carry yet is held back (`held_for_switch`):
+/// how many are kept `quiet` by their kind and how many are `untold`
+/// for what couldn't be read, as either count changes; and each one
+/// that comes back to To Try once held off it though the system
+/// carried it (`back_to_try.rs`), those now `lacking` held against
+/// the `tries` that wait. Said where the counts are whole, of every
+/// landing and not only those a making made again (`apart.rs`).
+pub(crate) fn held_off_said<'a>(
+    (quiet, untold): (usize, usize),
+    lacking: Option<BTreeMap<String, Lacks>>,
+    tries: impl Iterator<Item = &'a Value>,
+) {
+    HeldOff::journal(quiet, untold);
+    if let Some(lacking) = lacking {
+        Returns::journal(lacking, tries);
+    }
+}
+
 /// Holds back from To Try each landing in `records` that the running
 /// system doesn't carry yet (carried.rs): it stays in Landed, named as
 /// it will be, but waits for the switch that brings it, since a line
 /// tried before then fails (WCJQSG, 2026-11-13). Its `try` record goes
-/// too, so it isn't shown as coming either. What these rows then hold
-/// off To Try, by kind and for what couldn't be read, is journalled
-/// from here, where both counts are whole, as it changes; and so is
-/// each one that comes back to To Try once held off it though the
-/// system carried it (`back_to_try.rs`).
-pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) {
-    let (untold, lacking) = held_for_switch(records, carried);
-    HeldOff::journal(kept_quiet(records), untold);
-    if let Some(lacking) = lacking {
-        Returns::journal(lacking, records);
-    }
-}
-
-/// Holds those landings back, and gives how many of them wait for what
-/// the daemon couldn't read rather than for a switch it can name, and
+/// too, so it isn't shown as coming either. Gives how many of them wait for
+/// what the daemon couldn't read rather than for a switch it can name, and
 /// what each lacks that is held though the system carries it, by its
 /// key: none where nothing is told of the system's core, so what was
 /// held before is held to have stayed so.
-fn held_for_switch(
+pub(crate) fn held_for_switch(
     records: &mut Vec<Value>,
     carried: &Carried,
 ) -> (usize, Option<BTreeMap<String, Lacks>>) {
@@ -1092,12 +1115,17 @@ fn told(approval: &Value, person: String, words: &Words) -> String {
 /// milliseconds since 1970, each with a `try` record naming it: `read`
 /// null while it waits, and when he read it once he has, for History.
 /// One read before when was kept has no time to say, so it's neither's.
-pub fn landed<'a>(
+///
+/// Given here before they are one list: each landing's record, their
+/// `try` records to be made of them (`tried`) and the days' record of
+/// the counts (`days`), since Landed makes them apart by who landed
+/// them and puts the parts together (`apart.rs`).
+pub(crate) fn made<'a>(
     kept: impl Iterator<Item = &'a Value>,
     sessions: &[Session<'a>],
     read: &Reading,
     now: i64,
-) -> (Vec<Value>, HashSet<String>) {
+) -> Made {
     let by_id: HashMap<&str, &Session> = sessions
         .iter()
         .filter(|one| !one.id().is_empty())
@@ -1111,12 +1139,10 @@ pub fn landed<'a>(
         listing.list(&lander, one, (now, Heard::Kept));
     }
     for session in sessions {
-        let Some(landings) = session
-            .presence()
-            .and_then(|presence| presence["landings"].as_array())
-        else {
+        let landings = carried_by(*session);
+        if landings.is_empty() {
             continue;
-        };
+        }
         let lander = Lander::of(*session);
         for one in landings {
             listing.list(&lander, one, (now, Heard::Now));
@@ -1125,9 +1151,9 @@ pub fn landed<'a>(
     let (all, held) = listing.held();
     let mut days: BTreeMap<String, u64> = BTreeMap::new();
     let mut past: BTreeMap<String, u64> = BTreeMap::new();
-    let mut records: Vec<Value> = all
+    let mut records: Vec<(usize, Value)> = all
         .into_iter()
-        .map(|(key, at, mut said)| {
+        .map(|(first, (key, at, mut said))| {
             let day = at.map(clock::date_of).unwrap_or_default();
             if !day.is_empty() {
                 *days.entry(day.clone()).or_default() += 1;
@@ -1161,16 +1187,46 @@ pub fn landed<'a>(
                 said["quiet"] = json!(true);
             }
             let read_by = format!("landed:{place}:{key}");
-            json!({"key": read_by, "kind": "landed", "order": -at.unwrap_or(0), "landed": said})
+            let order = -at.unwrap_or(0);
+            let record = json!({"key": read_by, "kind": "landed", "order": order, "landed": said});
+            (first, record)
         })
         .collect();
-    records.sort_by_key(|record| record["order"].as_i64());
-    let tries: Vec<Value> = records.iter().filter_map(tried).collect();
-    records.extend(tries);
-    let earlier = earlier(&past);
-    records
-        .push(json!({"key": days_key(), "kind": "landed-days", "days": days, "earlier": earlier}));
-    (records, held)
+    records.sort_by_key(|(_, record)| record["order"].as_i64());
+    Made {
+        landed: records,
+        held,
+        days,
+        past,
+    }
+}
+
+/// The landings a session's presence says it carries, none where it
+/// says none.
+pub(crate) fn carried_by(session: Session<'_>) -> &[Value] {
+    let presence = session.presence();
+    let landings = presence.and_then(|presence| presence["landings"].as_array());
+    landings.map_or(&[], Vec::as_slice)
+}
+
+/// What [`made`] makes of the sayings it is given.
+pub(crate) struct Made {
+    /// Each landing's record, newest first, with which saying heard
+    /// first listed it, counted from the first: those that landed at
+    /// one time stand in that order.
+    pub landed: Vec<(usize, Value)>,
+    /// The keys held, which Joel's reading is kept of.
+    pub held: HashSet<String>,
+    /// How many landed each day, by its date.
+    pub days: BTreeMap<String, u64>,
+    /// How many each place of a day before today holds, by its date.
+    pub past: BTreeMap<String, u64>,
+}
+
+/// The record of how many landed each day (`days`), and of the days
+/// before today whose places hold landings (`past`).
+pub(crate) fn days(days: &BTreeMap<String, u64>, past: &BTreeMap<String, u64>) -> Value {
+    json!({"key": days_key(), "kind": "landed-days", "days": days, "earlier": earlier(past)})
 }
 
 /// The place a landing's record is in: Agents' own while it landed within
@@ -1201,8 +1257,26 @@ fn earlier(past: &BTreeMap<String, u64>) -> Vec<Value> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Landed's records made of all the sayings at once, one list: each
+    /// landing's, their `try` records and the days' record, with the
+    /// keys held. What a making of every landing by one lander is, and
+    /// what the parts put together are held against (`apart.rs`).
+    pub(crate) fn landed<'a>(
+        kept: impl Iterator<Item = &'a Value>,
+        sessions: &[Session<'a>],
+        read: &Reading,
+        now: i64,
+    ) -> (Vec<Value>, HashSet<String>) {
+        let made = made(kept, sessions, read, now);
+        let mut records: Vec<Value> = made.landed.into_iter().map(|(_, one)| one).collect();
+        let tries: Vec<Value> = records.iter().filter_map(tried).collect();
+        records.extend(tries);
+        records.push(days(&made.days, &made.past));
+        (records, made.held)
+    }
 
     fn session(id: &str, address: &str, landings: &Value) -> Value {
         json!({"standing": "running", "presence": {"session": id, "addresses": [address],
@@ -2442,7 +2516,7 @@ mod tests {
             core("core.nix#4177", "2026-11-11T10:00:00Z"),
         ];
         let (mut records, _) = landed(landings.iter(), &[], &Reading::default(), now());
-        waiting_for_switch(&mut records, &Carried::of(&[4177]));
+        let _ = held_for_switch(&mut records, &Carried::of(&[4177]));
         let tries: Vec<(&Value, &Value)> = records[..2]
             .iter()
             .map(|one| (&one["landed"]["ref"], &one["landed"]["tries"]))
@@ -2480,7 +2554,7 @@ mod tests {
             json!(true),
             "it asks to be tried until what runs is weighed"
         );
-        waiting_for_switch(&mut records, &Carried::of(&[4177]));
+        let _ = held_for_switch(&mut records, &Carried::of(&[4177]));
         assert_eq!(
             records[0]["landed"]["tries"],
             json!(false),

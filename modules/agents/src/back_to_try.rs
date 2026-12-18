@@ -104,14 +104,18 @@ impl Returns {
     /// The journal's line for each landing held before that `held`
     /// holds no more and that waits in To Try among `records`, and
     /// takes `held` as what is held now, keeping it where it changed.
-    pub fn lines(&mut self, held: BTreeMap<String, Lacks>, records: &[Value]) -> Vec<String> {
+    pub fn lines<'a>(
+        &mut self,
+        held: BTreeMap<String, Lacks>,
+        records: impl IntoIterator<Item = &'a Value>,
+    ) -> Vec<String> {
         if self.held == held {
             return Vec::new();
         }
         // A `try` record with no reading is one waiting in To Try; a
         // record of another kind names no landing, so it is passed over.
         let waiting: HashSet<&str> = records
-            .iter()
+            .into_iter()
             .filter(|record| record["try"]["read"].is_null())
             .filter_map(|record| record["try"]["landing"].as_str())
             .collect();
@@ -159,7 +163,10 @@ impl Returns {
 
     /// Journals those lines for the daemon's own rows, against what it
     /// last held off.
-    pub fn journal(held: BTreeMap<String, Lacks>, records: &[Value]) {
+    pub fn journal<'a>(
+        held: BTreeMap<String, Lacks>,
+        records: impl IntoIterator<Item = &'a Value>,
+    ) {
         let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
         for line in kept.lines(held, records) {
             eprintln!("{line}");
