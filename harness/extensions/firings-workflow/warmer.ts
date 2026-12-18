@@ -14,7 +14,8 @@
  *
  * A rest that holds is kept once, as it ends, with the warms the
  * session's log holds since that request. A session killed while it
- * rests is not counted. A reload ends no rest: idle warming carries on
+ * rests is not counted; one its node freezes at a park is, before the
+ * freeze, since it may be ended frozen. A reload ends no rest: idle warming carries on
  * across one, so the rest is carried in memory, in a cell of the
  * session's own, to the reloaded extension.
  *
@@ -52,6 +53,7 @@ import {
 	WARMER,
 	warmsSince,
 } from "../../lib/internal/firings/rest.ts";
+import { acrossFreeze } from "../../lib/internal/session/freeze.ts";
 import { countAndTell } from "./notice.ts";
 
 /** Modes whose sessions sit idle between runs; a subagent ends with its run. */
@@ -255,6 +257,9 @@ export function registerWarmerCount(pi: ExtensionAPI): WarmerCount {
 		}
 		asked = null;
 	});
+	// Frozen at a park, its node may end it: the rest is counted as its
+	// quit counts it, since idle warming stops there too.
+	acrossFreeze(pi, { end: ends });
 	pi.on("session_start", async (event, ctx) => {
 		left();
 		asked = null;

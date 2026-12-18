@@ -57,6 +57,9 @@ const { registerWarmerCount } = await import(
 );
 const { firingsFolder } = await import("../../../lib/internal/firings/kept.ts");
 const { HARNESS_WARM } = await import("../../../lib/internal/firings/rest.ts");
+const { SESSION_FREEZING } = await import(
+	"../../../lib/internal/session/freeze.ts"
+);
 const { silentMark } = await import("../../../lib/internal/firings/silence.ts");
 const { COMPACTION_STATUS } = await import("../../../lib/compaction/status.ts");
 
@@ -372,6 +375,20 @@ describe("counting a rest", () => {
 		await fire("session_shutdown", { reason: "quit" }, ctx);
 
 		expect(kept().map((row) => row.session)).toEqual(["quit"]);
+	});
+
+	it("has kept a rest by the time its node is asked to freeze it at a park", async () => {
+		const { pi, fire, ctx } = session("frozen");
+		registerWarmerCount(pi);
+		await fire("session_start", { reason: "startup" }, ctx);
+		await turn(fire, ctx, request());
+		await wait(6 * MINUTE);
+
+		const before: Promise<unknown>[] = [];
+		pi.events.emit(SESSION_FREEZING, { session: "frozen", ctx, before });
+		await Promise.all(before);
+
+		expect(kept().map((row) => row.session)).toEqual(["frozen"]);
 	});
 
 	it("counts nothing for a rest that only began after its warm's time had passed", async () => {

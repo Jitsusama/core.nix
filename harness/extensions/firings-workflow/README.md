@@ -167,7 +167,7 @@ on the bus `/compaction-status` asks on. A rest that held costs one
 append of at most 300 bytes, under a millisecond, and one that did
 not fire, until its silence has been raised, a read of the file
 besides, 11 milliseconds with the file near its bound, both off the
-turn's path; only a shutdown waits for them. A compaction that held
+turn's path; only a shutdown, or a freeze at a park, waits for them. A compaction that held
 costs the same append and read, begun as pi says the compaction was
 applied and waited on by nothing but a shutdown. The lines one
 session keeps are kept one after another, so a rest and a compaction
