@@ -264,26 +264,11 @@ impl<S: Store> Shared<S> {
         let emptiers = self.asks_as_its_emptier(from).map_err(none)?;
         let sessions = self.lock().state.sessions();
         let (all, shares, recorded) = self.quests_all_here(&sessions, quest).map_err(none)?;
-        let mut going = Vec::new();
-        for (target, address) in all {
-            let judged = self.fence_of_hold(target, &address).and_then(|started| {
-                let id = easing::id(target);
-                self.none_on_way(id, &address).map_err(OnWay::said)?;
-                let on_its_word = given(self, &shares, (to, quest, emptiers), (&address, id))?;
-                self.lands_and_is_paced(&shares, (quest, to), (id, &address))?;
-                Ok((started, on_its_word))
-            });
-            let (started, on_its_word) = judged.map_err(none)?;
-            if on_its_word {
-                first.goes_on_its_word(to);
-            }
-            let started = Some(started);
-            going.push(Going {
-                target,
-                address,
-                started,
-            });
-        }
+        let word =
+            |address: &str, id: &str| given(self, &shares, (to, quest, emptiers), (address, id));
+        let going = self
+            .each_going(all, &shares, (quest, to), first, word)
+            .map_err(none)?;
         let ids: Vec<&str> = going.iter().map(|one| easing::id(one.target)).collect();
         let whole = carries_whole(recorded, (quest, &ids, &self.machine), &sessions);
         self.told_and_carried_on(
@@ -295,6 +280,43 @@ impl<S: Store> Shared<S> {
         )
         .await?;
         Ok(going.into_iter().map(|one| one.address).collect())
+    }
+
+    /// The sessions of `all`, one hypha's standing here, as a carry
+    /// to `to` takes them, each with the fence its hold began in;
+    /// one refused refuses them all. Each is judged in one order:
+    /// its hold's fence ([`Self::fence_of_hold`]), none of it on its
+    /// way ([`Self::none_on_way`]), `on_its_word`, which is asked
+    /// its address and id and says whether it goes on this
+    /// machine's own word, and that it lands and isn't paced
+    /// ([`Self::lands_and_is_paced`]). `first` is told `to` for one
+    /// that goes on that word.
+    fn each_going<'a>(
+        &self,
+        all: Vec<(&'a Session, String)>,
+        shares: &Places,
+        (quest, to): (&str, &str),
+        first: &mut Owing,
+        on_its_word: impl Fn(&str, &str) -> Result<bool, String>,
+    ) -> Result<Vec<Going<'a>>, String> {
+        let mut going = Vec::new();
+        for (target, address) in all {
+            let started = self.fence_of_hold(target, &address)?;
+            let id = easing::id(target);
+            self.none_on_way(id, &address).map_err(OnWay::said)?;
+            let its_own = on_its_word(&address, id)?;
+            self.lands_and_is_paced(shares, (quest, to), (id, &address))?;
+            if its_own {
+                first.goes_on_its_word(to);
+            }
+            let started = Some(started);
+            going.push(Going {
+                target,
+                address,
+                started,
+            });
+        }
+        Ok(going)
     }
 
     /// Refuses the carry a program asks of the session `id`,
