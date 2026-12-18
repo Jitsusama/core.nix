@@ -93,7 +93,6 @@ mod let_words;
 mod owed;
 #[cfg(test)]
 mod pains;
-mod passed;
 mod seen;
 mod turned;
 mod unborne;
@@ -105,6 +104,10 @@ pub use ended::Listed;
 pub use let_go::listed_near;
 pub(crate) use let_go::said_why;
 pub use passed::KIND as PASSED;
+
+// Declared apart from the list above, which several heads add a
+// line to at once: beside them it would clash with each by git.
+mod passed;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
