@@ -18,6 +18,8 @@
 //! goes by no address offered its put-off alone, his done handed
 //! to its session through the node, sent again by itself once refused,
 //! and one that session turns back waiting on him again, saying why;
+//! his done on one of the folder's handed to its session the same way
+//! and standing through a raising until a session took it;
 //! and the stand-in node itself answering a steer asked of it before
 //! its watches.
 //!
@@ -1359,5 +1361,70 @@ fn his_done_its_session_turns_back_waits_on_him_again_saying_why_until_it_is_tak
             json!("done")
         ),
         "one its session takes is told taken, and stays his word"
+    );
+}
+
+// His done on a to-do of this machine's folder was kept in a file no
+// harness reads, so the session that said the to-do never heard it.
+// It is handed to that session as a far one's is, and until a session
+// took it the to-do raised again asking the same stays done.
+#[test]
+fn his_done_on_one_of_the_folders_is_steered_to_its_session_and_stands_through_a_raising() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let home = elsewhere(&json!([]))[1].clone();
+    says.send(json!([home])).expect("the stand-in node runs");
+    let near = |count: u64, raised: &str| {
+        let owner = json!({"address": "HOME01", "session": "s-home", "sandbox": "none"});
+        let more = json!({"done": "person", "ready": true, "said": count, "raisedAt": raised,
+            "owner": owner});
+        json!([said("near", &more)])
+    };
+    let daemon = following(dir.clone(), &near(3, "2026-12-18T09:00:00.000Z"));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let key = "to-do:QEST-F:near";
+    told(&mut client, &mut held, |held| held.contains_key(key));
+    let done = json!({"id": 2, "ask": "act", "act": "done", "item": "QEST-F:near"});
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(answer["done"], true, "his done on it is taken: {answer}");
+    told(&mut client, &mut held, |held| held[key]["state"] == "done");
+    // The waits only bound how long a daemon that never sends is
+    // waited on.
+    let patience = Duration::from_secs(30);
+    let sent = |steer: &Value| {
+        let answer = &steer["steer"];
+        let (to, want) = (steer["address"].clone(), answer["want"].clone());
+        (to, want, answer["value"].clone(), answer["raised"].clone())
+    };
+    let its = |raised: u64| (json!("HOME01"), json!(key), json!("done"), json!(raised));
+    let first = steers.recv_timeout(patience).unwrap_or_default();
+    assert_eq!(
+        (sent(&first), &first["steer"]["from"]),
+        (its(3), &json!("joel")),
+        "his done on the folder's is sent to the session that said it, by its address \
+         and for the saying it says: {first}"
+    );
+    // The stand-in node refused that first send, so no session took
+    // his done as the to-do is raised again.
+    folder_says(&dir, &near(4, "2026-12-18T10:00:00.000Z"));
+    let again = steers.recv_timeout(patience).unwrap_or_default();
+    assert_eq!(
+        sent(&again),
+        its(4),
+        "raised again asking the same, it is sent for the saying said now: {again}"
+    );
+    told(&mut client, &mut held, |held| {
+        held[key]["item"]["said"] == 4
+    });
+    assert_eq!(
+        (
+            &held[key]["state"],
+            &held[key]["joel"]["said"],
+            held[key]["joel"].get("anew")
+        ),
+        (&json!("done"), &json!("done"), None),
+        "and stays done for him: a done no session took is not undone by a raising"
     );
 }
