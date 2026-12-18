@@ -1,0 +1,95 @@
+A pi switched to another session in its own process, as a rollover with work
+still running switches it, keeps the session it left for as long as that work
+runs, whenever the work holds what its extension was given: a background
+command keeps its call's context, and the extension's bus with it. Each use of
+a stale context or bus throws, yet both keep what was bound to the session
+they served: the context's runner its manager and the session's own
+functions, the context two of those it copied when it was made, the
+extension's runtime the session's actions, and its servers' registry the
+listener the runner gave it. On a log of 20 MB with the harness loaded, a
+command still running across a switch kept that log held after a full
+collection until the command ended.
+
+So, as a session lets its extensions' context and runtime go stale, the runner
+drops its manager, puts back the do-nothing functions it starts with and takes
+its listener off the servers' registry; the context reads those two functions
+through the runner when used, as it reads every other; and the runtime's
+actions throw as its staleness check does, which every use of them already
+runs first. Nothing an extension can still do with a stale context or bus
+changes: each use threw before and throws the same now.
+
+Apply only to the pi a windowed session runs, as its first sessions are
+switched in process; a host's pi takes its own patches.
+
+--- a/packages/coding-agent/src/core/extensions/loader.ts
++++ b/packages/coding-agent/src/core/extensions/loader.ts
+@@ -712,6 +712,16 @@ export function createExtensionRuntime(): ExtensionRuntime {
+ 				"This extension ctx is stale after session replacement or reload. Do not use a captured pi or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().";
+ 			for (const unsubscribe of eventBusUnsubscribers) unsubscribe();
+ 			eventBusUnsubscribers.clear();
++			// The runner bound the actions here to the session it served, and
++			// work still running may keep this runtime, as a job keeps its
++			// extension's bus, and through them that session, with every entry
++			// of its log. Every use of a stale runtime checks first, so each
++			// action now throws as that check does.
++			const kept = new Set(["assertActive", "invalidate", "trackEventBusSubscription"]);
++			const actions = runtime as unknown as Record<string, unknown>;
++			for (const [name, action] of Object.entries(actions)) {
++				if (typeof action === "function" && !kept.has(name)) actions[name] = assertActive;
++			}
+ 		},
+ 		trackEventBusSubscription: (unsubscribe) => {
+ 			let active = true;
+--- a/packages/coding-agent/src/core/extensions/runner.ts
++++ b/packages/coding-agent/src/core/extensions/runner.ts
+@@ -732,6 +732,27 @@ export class ExtensionRunner {
+ 		if (!this.staleMessage) {
+ 			this.staleMessage = message;
+ 			this.runtime.invalidate(message);
++			// Work still running may keep a stale context, as a job keeps the
++			// call's, and through what was bound for the session it would keep
++			// that session, with every entry of its log. Each use of a stale
++			// context throws before it reaches them, so the runner lets them go.
++			this.sessionManager = undefined as never;
++			this.getModel = () => undefined;
++			this.getScopedModels = () => [];
++			this.isIdleFn = () => true;
++			this.isProjectTrustedFn = () => true;
++			this.getSignalFn = () => undefined;
++			this.abortFn = () => {};
++			this.hasPendingMessagesFn = () => false;
++			this.shutdownHandler = () => {};
++			this.getContextUsageFn = () => undefined;
++			this.compactFn = () => {};
++			this.getSystemPromptFn = () => "";
++			this.getSystemPromptOptionsFn = () => normalizeBuildSystemPromptOptions({ cwd: this.cwd });
++			this.executeToolFn = undefined;
++			this.getCallableToolsFn = () => [];
++			this.bindCommandContext();
++			this.runtime.mcpServers.setChangeListener(undefined);
+ 		}
+ 	}
+ 
+@@ -890,8 +911,6 @@ export class ExtensionRunner {
+ 	 */
+ 	createContext(): ExtensionContext {
+ 		const runner = this;
+-		const getModel = this.getModel;
+-		const getScopedModels = this.getScopedModels;
+ 		return {
+ 			get ui() {
+ 				runner.assertActive();
+@@ -919,11 +938,11 @@ export class ExtensionRunner {
+ 			},
+ 			get model() {
+ 				runner.assertActive();
+-				return getModel();
++				return runner.getModel();
+ 			},
+ 			get scopedModels() {
+ 				runner.assertActive();
+-				return getScopedModels();
++				return runner.getScopedModels();
+ 			},
+ 			get thinkingLevel() {
+ 				runner.assertActive();

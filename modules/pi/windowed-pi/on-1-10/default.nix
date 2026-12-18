@@ -1,4 +1,4 @@
-# pi 1.10.0 with the two windowed patches as this folder keeps them, applied
+# pi 1.10.0 with the windowed patches as this folder keeps them, applied
 # exactly and never fuzzed. A repository built on core whose pi has moved
 # to 1.10 while core's own is older names the patches here by their paths,
 # over whatever patches of its own it lays first; this build is how core
@@ -10,7 +10,7 @@
 #
 # nixpkgs' way of building pi moves with its own pi, so a lock that moves
 # it may stop this building with the patches untouched. Where nixpkgs' pi
-# is then 1.10 or later, this folder has done its work: its two patches
+# is then 1.10 or later, this folder has done its work: its patches
 # become ../'s, ported on to that pi, and it goes. Where it is still
 # older, say here what 1.10.0 needs that the newer way dropped.
 { pkgs }:
@@ -35,6 +35,8 @@ pkgs.pi-coding-agent.overrideAttrs (
     patches = [
       ./pi-windowed-forks-nothing-unattended.patch
       ./pi-windowed-reads-left-out-entries-light.patch
+      ./pi-windowed-lets-go-of-its-first-session.patch
+      ./pi-windowed-stale-context-holds-no-session.patch
     ];
     patchFlags = [
       "-p1"

@@ -8,6 +8,8 @@ let
   windowedPatches = [
     ./pi-windowed-forks-nothing-unattended.patch
     ./pi-windowed-reads-left-out-entries-light.patch
+    ./pi-windowed-lets-go-of-its-first-session.patch
+    ./pi-windowed-stale-context-holds-no-session.patch
   ];
   # The host's patches of pi's extension loader, which a windowed pi takes
   # as they stand rather than keeping a copy of its own: a package that
