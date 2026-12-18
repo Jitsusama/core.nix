@@ -118,13 +118,18 @@ impl Machine {
     /// shell asks it, with `set` in its environment, started: what it
     /// says goes to the home's `said`.
     fn started(&self, words: &[&str], set: &[(&str, &str)]) -> Child {
+        self.started_in(&self.tree(), words, set)
+    }
+
+    /// [`Self::started`], asked in `folder`.
+    fn started_in(&self, folder: &Path, words: &[&str], set: &[(&str, &str)]) -> Child {
         let said = fs::File::create(self.at("said")).expect("a file for what it says");
         Command::new(env!("CARGO_BIN_EXE_nix-offload"))
             .args(["cargo", "--cargo"])
             .arg(self.at("cargo"))
             .arg("--")
             .args(words)
-            .current_dir(self.tree())
+            .current_dir(folder)
             .env_clear()
             .env("PATH", std::env::var("PATH").expect("a path"))
             .env("HOME", self.home.path())
@@ -348,11 +353,64 @@ fn a_pushed_commit_is_handed_to_the_machines_program_and_ends_as_it_did() {
     );
     fs::write(machine.at("status"), "0").expect("the program's status");
     machine.cargo(&["test", "-p", "a", "--offline"], &[]);
+    let (_, said) = machine.cargo(&["test", "-p", "a", "--offline"], &[]);
     assert_eq!(
         machine.handed().expect("the program ran")[8..],
         ["test", "-p", "a", "--locked"],
         "a run asked offline wasn't handed over held to its lockfile"
     );
+    // Unsaid, a run asked offline that fetched its crates elsewhere read
+    // as one that had ignored the word.
+    says(
+        &said,
+        &["asked offline, it goes online where it runs, held to the lockfile"],
+    );
+}
+
+#[test]
+fn the_program_is_handed_the_folder_asked_in_and_an_origin_with_no_token() {
+    let machine = Machine::handing();
+    let below = machine.tree().join("crates/a");
+    fs::create_dir_all(&below).expect("a folder below the tree's top");
+    fs::write(below.join("b"), "b\n").expect("a file");
+    machine.git(&["add", "crates"]);
+    machine.git(&["commit", "--quiet", "--message", "b"]);
+    let head = machine.pushed();
+    // A token in the origin, as a checkout cloned with one keeps it: the
+    // program's words are read by every process of the machine.
+    machine.git(&[
+        "remote",
+        "set-url",
+        "origin",
+        "https://x-access-token:a-secret@github.com/o/r",
+    ]);
+    let (ran, said) = machine.ended(machine.started_in(&below, &["check"], &[]));
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(
+        machine.handed().expect("the program ran")[..5],
+        ["run", "https://github.com/o/r", &head, "crates/a", "nix"],
+        "the program wasn't given the folder asked in, or was given the origin's token"
+    );
+    assert!(!said.contains("a-secret"), "the token was said: {said}");
+}
+
+#[test]
+fn with_nowhere_to_go_a_tree_isnt_told_to_commit_or_push_first() {
+    // Told to commit, then to push, a run was refused a third time for
+    // having nowhere to go, which no commit changes.
+    let machine = Machine::sending("{}");
+    fs::write(machine.tree().join("a"), "changed\n").expect("a change");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &["cargo test wasn't run, since no lent builder stands, and this machine names no program"],
+    );
+    assert!(
+        !said.contains("commit them") && !said.contains("push it"),
+        "a run with nowhere to go was told what wouldn't send it: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
 
 // The lent road was run by no case: with the line that stops asking a
@@ -441,6 +499,114 @@ fn a_program_that_finds_no_machine_or_cant_start_is_a_refusal() {
         &["cargo test wasn't run, since", "hand-over couldn't start"],
     );
     assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+}
+
+// Until 18 December a program had one code for a run nothing took, one
+// it wouldn't take and one whose end it never heard: each read here as
+// «ask again once one has room», of a run that might still be going.
+#[test]
+fn a_program_that_wont_take_the_ask_isnt_told_to_ask_again() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(machine.at("status"), "77").expect("the program's status");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test wasn't run, since",
+            "hand-over won't take it as it was asked, as it said above",
+        ],
+    );
+    assert!(
+        !said.contains("ask again"),
+        "an ask refused as it stands was told to ask again: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+}
+
+#[test]
+fn a_run_whose_end_never_came_home_isnt_said_as_not_run() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(machine.at("status"), "69").expect("the program's status");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(69), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test was handed over by",
+            "and its end never came home",
+            "it may still be running where it went",
+        ],
+    );
+    assert!(
+        !said.contains("wasn't run") && !said.contains("ask again"),
+        "a run that may still be going was said as one that never ran: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+}
+
+/// A machine whose program writes its process's number to the home's
+/// `program-is` and goes on until it is told to stop, which it writes
+/// to `program-stopped` before it ends 69.
+fn handing_one_that_goes_on() -> Machine {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(
+        machine.at("hand-over"),
+        "#!/bin/sh\nhere=$(dirname \"$0\")\n\
+         trap 'kill $!; echo stopped > \"$here/program-stopped\"; exit 69' TERM\n\
+         sleep 300 &\necho $$ > \"$here/program-is\"\nwait\n",
+    )
+    .expect("a program that goes on");
+    machine
+}
+
+#[test]
+fn a_program_that_outlasts_its_time_is_told_to_stop() {
+    let machine = handing_one_that_goes_on();
+    let (ran, said) = machine.cargo(&["test"], &[("NIX_OFFLOAD_HANDED_LONGEST", "1")]);
+    assert_eq!(ran.status.code(), Some(69), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test was handed to",
+            "which hadn't ended after 1 s",
+            "was told to stop, and the run it started is its to stop too",
+        ],
+    );
+    assert!(
+        exists(&machine.at("program-stopped")),
+        "a program that outlasted its time was never told to stop: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+}
+
+#[test]
+fn a_stop_sent_here_reaches_the_machines_program() {
+    let machine = handing_one_that_goes_on();
+    let run = machine.started(&["test"], &[]);
+    let since = test_pace::Timed::start();
+    while !exists(&machine.at("program-is")) {
+        assert!(
+            since.within(LONGEST),
+            "the program never started, and {}",
+            since.said(LONGEST)
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // The stop goes to nix-offload alone: waited for with no more, the
+    // program went on, and so did the run it had started elsewhere.
+    let asked = i32::try_from(run.id()).expect("a process's number");
+    // SAFETY: kill reads nothing of this process but its arguments.
+    assert_eq!(unsafe { libc::kill(asked, libc::SIGTERM) }, 0, "the stop");
+    let (ran, said) = machine.ended(run);
+    assert_eq!(ran.status.code(), Some(69), "{said}");
+    assert!(
+        exists(&machine.at("program-stopped")),
+        "the program was never told of the stop sent to nix-offload: {said}"
+    );
 }
 
 #[test]
@@ -595,6 +761,11 @@ fn a_typed_build_is_counted_only_where_builds_are_sent_away() {
         !exists(&machine.at("state/nix-offload/typed-here.jsonl")),
         "a machine that sends no build away journalled one typed for here"
     );
+    // And a named test, asked with no word more, compiles where it was
+    // asked, as it did before any machine sent its builds away.
+    let (ran, said) = machine.cargo(&["test", "reads_the_lease"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(machine.cargo_ran().as_deref(), Some("test reads_the_lease"));
 }
 
 #[test]

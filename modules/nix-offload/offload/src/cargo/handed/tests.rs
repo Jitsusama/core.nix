@@ -134,7 +134,7 @@ fn a_tree_with_changes_goes_nowhere() {
         commit: None,
         ..pushed()
     };
-    for (lent, through) in [(true, true), (true, false), (false, true), (false, false)] {
+    for (lent, through) in [(true, true), (true, false), (false, true)] {
         assert_eq!(
             road(lent, true, through, &changed),
             Road::Refused(
@@ -144,6 +144,90 @@ fn a_tree_with_changes_goes_nowhere() {
             "a tree with changes went somewhere, lent {lent}, through {through}"
         );
     }
+}
+
+#[test]
+fn with_nowhere_to_go_nothing_is_told_to_commit_or_push_first() {
+    // Told to commit, then to push, a run on a machine with neither a
+    // lent builder nor a program did both and was refused all the same.
+    let unpushed = Tree {
+        pushed: false,
+        ..pushed()
+    };
+    for tree in [
+        Tree {
+            commit: None,
+            ..pushed()
+        },
+        unpushed,
+    ] {
+        assert_eq!(
+            road(false, true, false, &tree),
+            Road::Refused(
+                "no lent builder stands, and this machine names no program to hand it to",
+                None,
+            ),
+            "a run with nowhere to go was told what to put right first: {tree:?}"
+        );
+        assert_eq!(
+            road(true, false, false, &tree),
+            Road::Refused(
+                "its words would read differently in a lent builder's shell, and this machine \
+                 names no program to hand it to",
+                None,
+            ),
+            "a run no road takes was told what to put right first: {tree:?}"
+        );
+    }
+}
+
+#[test]
+fn an_origin_is_handed_over_without_what_signs_in() {
+    for (origin, handed) in [
+        ("https://github.com/o/r", "https://github.com/o/r"),
+        (
+            "https://token@github.com/o/r.git",
+            "https://github.com/o/r.git",
+        ),
+        (
+            "https://one:secret@github.com/o/r",
+            "https://github.com/o/r",
+        ),
+        ("http://one:se@cret@host:8080/o/r", "http://host:8080/o/r"),
+        // Without its user nothing answers an ssh URL, so it stays.
+        ("ssh://git@github.com/o/r", "ssh://git@github.com/o/r"),
+        (
+            "ssh://git:secret@github.com/o/r",
+            "ssh://git@github.com/o/r",
+        ),
+        ("ssh://:secret@github.com/o/r", "ssh://github.com/o/r"),
+        // An at in the path is the path's own.
+        ("https://github.com/o/r@v1", "https://github.com/o/r@v1"),
+        ("git@github.com:o/r", "git@github.com:o/r"),
+        ("/srv/git/r.git", "/srv/git/r.git"),
+    ] {
+        assert_eq!(
+            named(origin).as_deref(),
+            Some(handed),
+            "{origin} wasn't handed over as {handed}"
+        );
+    }
+}
+
+#[test]
+fn an_origin_a_program_would_read_as_an_option_is_refused() {
+    assert_eq!(named("--upload-pack=touch /tmp/owned"), None);
+    let dashed = Tree {
+        origin: Some("-oProxyCommand=x".to_owned()),
+        ..pushed()
+    };
+    assert_eq!(
+        road(false, true, true, &dashed),
+        Road::Refused(
+            "the tree's origin opens with a dash, which a program would read as an option",
+            None,
+        )
+    );
 }
 
 #[test]
@@ -262,6 +346,11 @@ fn the_program_is_given_the_origin_the_commit_the_folder_and_the_dev_shells_carg
         handed("git@host:o/r", "0123", "", &words("build")),
         words("run git@host:o/r 0123 . nix develop -c cargo build"),
         "a run at the tree's top named no folder"
+    );
+    assert_eq!(
+        handed("git@host:o/r", "0123", "-e/a", &words("build")),
+        words("run git@host:o/r 0123 ./-e/a nix develop -c cargo build"),
+        "a folder that opens with a dash was handed over as an option reads"
     );
 }
 

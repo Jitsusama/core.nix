@@ -601,11 +601,19 @@ in
                 takes it (`run ORIGIN COMMIT FOLDER WORD...`): it runs the words,
                 the dev shell's cargo and what it was asked, in FOLDER of a
                 checkout of COMMIT fetched from ORIGIN on a machine elsewhere,
-                with `WORK_RUNS_ELSEWHERE=1` set, what they print coming back as
-                they print it, says where the run went, and ends as they did, or
-                75 where no machine took them. It's handed only a commit a branch
-                of the tree's remote holds. Without one, what no lent builder
-                takes is refused.
+                with `WORK_RUNS_ELSEWHERE=1` set, what they print coming back on
+                the stream they printed it to, says where the run went, and ends
+                as they did. Where they never ran it ends 75 if nothing took the
+                run and asking again may, 77 if it won't take the run as asked,
+                having said why, and 69 if it handed the run over and its end
+                never came home, each said apart to whoever asked. It's waited
+                for 90 minutes at most, and a stop sent to `nix-offload` is
+                passed on to it, since the run it started is its to stop. It's
+                handed only a commit a branch of the tree's origin holds, and
+                both are the tree's own word, read from its git folder: the
+                program holds the origin to a list of its own, and is handed it
+                with no password. Without one, what no lent builder takes is
+                refused.
               '';
             };
             says = lib.mkOption {

@@ -18,12 +18,27 @@
 //! runs, as `fix` and `install` do, or runs again as they change, as
 //! `watch` does, can't go at all. A subcommand asked only for its help
 //! or its version compiles nothing and runs here.
+//!
+//! The machine's program is told only what git says of the tree, which
+//! is the tree's own word: an origin its config names and a commit its
+//! refs say a branch of that origin holds. So the program holds both to
+//! what it knows itself, and is handed the origin with no password in
+//! it, since its words can be read by every process of the machine. It
+//! ends as cargo did where cargo ran, and otherwise with one of three
+//! codes ([`NOT_TAKEN`], [`REFUSES`], [`UNHEARD`]), each said apart
+//! here: until 18 December one code stood both for a run no machine
+//! took and for one whose hour had passed, so a run that might still be
+//! going was told to ask again. It is waited for [`HANDED_LONGEST`] at
+//! the most, and a stop sent here is passed on to it (`waited.rs`),
+//! since the run it started elsewhere is its to stop.
 
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
-use terminal_kit::Failure;
+use terminal_kit::{Exit, Failure};
 
+use super::waited::{self, Ended};
 use super::{VALUED, for_a_lender, loose, plain, subcommand};
 use crate::archived::Files;
 use crate::away::Away;
@@ -185,6 +200,31 @@ pub struct Tree {
     pub folder: String,
 }
 
+/// What the machine's program ends with where it won't take the run as
+/// it was asked, having said why: the kit's refusal, apart from
+/// [`NOT_TAKEN`], since asking again changes nothing.
+pub const REFUSES: i32 = 77;
+
+/// What the machine's program ends with where it handed the run over
+/// and its end never came home: sysexits.h's unavailable service. The
+/// run may still be going, which the program says.
+pub const UNHEARD: i32 = 69;
+
+/// How long the machine's program is waited for, unless
+/// `NIX_OFFLOAD_HANDED_LONGEST` says how many seconds: past the hour
+/// such a program gives a run of its own, so its own word of a run that
+/// outlasts it is heard first.
+pub const HANDED_LONGEST: Duration = Duration::from_mins(90);
+
+/// How long the machine's program is waited for, from the environment
+/// or [`HANDED_LONGEST`].
+fn handed_longest() -> Duration {
+    std::env::var("NIX_OFFLOAD_HANDED_LONGEST")
+        .ok()
+        .and_then(|seconds| seconds.parse().ok())
+        .map_or(HANDED_LONGEST, Duration::from_secs)
+}
+
 /// Where a run that compiles goes.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Road {
@@ -199,8 +239,21 @@ pub enum Road {
 /// Where a run that compiles goes: to a lent builder while one is `lent`
 /// and its words are `plain`, as a shell there reads them, else through
 /// the machine's program where it names one (`through`), for a commit
-/// its remote holds.
+/// its remote holds. With neither road it's refused for that first: told
+/// to commit or to push, a run that had then nowhere to go was refused
+/// again once it had.
 pub fn road(lent: bool, plain: bool, through: bool, tree: &Tree) -> Road {
+    if !(through || lent && plain) {
+        return Road::Refused(
+            if lent {
+                "its words would read differently in a lent builder's shell, and this machine \
+                 names no program to hand it to"
+            } else {
+                "no lent builder stands, and this machine names no program to hand it to"
+            },
+            None,
+        );
+    }
     let Some(commit) = &tree.commit else {
         // Each is said apart: told to commit, a run whose folder is in no
         // tree, or whose changes couldn't be read, was refused again with
@@ -223,17 +276,6 @@ pub fn road(lent: bool, plain: bool, through: bool, tree: &Tree) -> Road {
     if lent && plain {
         return Road::Lent;
     }
-    if !through {
-        return Road::Refused(
-            if lent {
-                "its words would read differently in a lent builder's shell, and this machine \
-                 names no program to hand it to"
-            } else {
-                "no lent builder stands, and this machine names no program to hand it to"
-            },
-            None,
-        );
-    }
     let Some(origin) = &tree.origin else {
         return Road::Refused(
             "the tree names no origin for a machine elsewhere to fetch its commit from",
@@ -246,19 +288,59 @@ pub fn road(lent: bool, plain: bool, through: bool, tree: &Tree) -> Road {
             Some("push it and ask again"),
         );
     }
+    let Some(origin) = named(origin) else {
+        return Road::Refused(
+            "the tree's origin opens with a dash, which a program would read as an option",
+            None,
+        );
+    };
     Road::Through {
-        origin: origin.clone(),
+        origin,
         commit: commit.clone(),
     }
 }
 
+/// `origin` as the machine's program is handed it, or nothing where it
+/// opens with a dash, which a program reads as an option. A URL goes
+/// without its password, and one fetched over HTTP without its user
+/// too, where a token most often stands: the program's words can be
+/// read by every process of the machine, and the machine elsewhere
+/// fetches as itself. The user of any other URL stays, as the `git` of
+/// an ssh one, without which nothing answers.
+pub fn named(origin: &str) -> Option<String> {
+    if origin.starts_with('-') {
+        return None;
+    }
+    let Some((scheme, rest)) = origin.split_once("://") else {
+        return Some(origin.to_owned());
+    };
+    let (host, path) = match rest.find('/') {
+        Some(at) => rest.split_at(at),
+        None => (rest, ""),
+    };
+    let Some((user, host)) = host.rsplit_once('@') else {
+        return Some(origin.to_owned());
+    };
+    let user = user.split_once(':').map_or(user, |(user, _)| user);
+    Some(if scheme.starts_with("http") || user.is_empty() {
+        format!("{scheme}://{host}{path}")
+    } else {
+        format!("{scheme}://{user}@{host}{path}")
+    })
+}
+
 /// The words the machine's program is given for cargo's `sent`, in
 /// `folder` of `commit` from `origin`: the copy's own dev shell gives the
-/// cargo it runs, as on a lent builder.
+/// cargo it runs, as on a lent builder. A folder that opens with a dash
+/// is named from the tree's top, so no program reads it as an option.
 pub fn handed(origin: &str, commit: &str, folder: &str, sent: &[String]) -> Vec<String> {
-    let folder = if folder.is_empty() { "." } else { folder };
+    let folder = match folder {
+        "" => ".".to_owned(),
+        dashed if dashed.starts_with('-') => format!("./{dashed}"),
+        plain => plain.to_owned(),
+    };
     [
-        "run", origin, commit, folder, "nix", "develop", "-c", "cargo",
+        "run", origin, commit, &folder, "nix", "develop", "-c", "cargo",
     ]
     .into_iter()
     .map(str::to_owned)
@@ -386,25 +468,81 @@ pub fn cargo(
                     program.display()
                 );
                 let offline_here = std::env::var("CARGO_NET_OFFLINE").ok();
-                let (sent, _) = for_a_lender(words, offline_here.as_deref());
-                let status = Command::new(program)
-                    .args(handed(&origin, &commit, &tree.folder, &sent))
-                    .status();
-                return match status.map(|status| status.code()) {
-                    Err(error) => Err(away.refuses(
-                        &run,
-                        &format!("{} couldn't start: {error}", program.display()),
-                        None,
-                    )),
-                    Ok(Some(code)) if code == i32::from(NOT_TAKEN) => Err(away.refuses(
-                        &run,
-                        &format!("{} found no machine to run it", program.display()),
-                        Some("ask again once one has room"),
-                    )),
-                    Ok(code) => ended_as(code, &run, "where it was handed"),
-                };
+                let (sent, offline) = for_a_lender(words, offline_here.as_deref());
+                if offline {
+                    eprintln!(
+                        "nix-offload: asked offline, it goes online where it runs, held to \
+                         the lockfile, since a machine elsewhere has no crates until it \
+                         fetches them"
+                    );
+                }
+                let longest = handed_longest();
+                let ended = waited::waited(
+                    Command::new(program).args(handed(&origin, &commit, &tree.folder, &sent)),
+                    Some(longest),
+                );
+                return through(ended, &run, &program.display().to_string(), longest, away);
             }
         }
+    }
+}
+
+/// How a run handed to the machine's `program` ends here, by how the
+/// program `ended`, having been waited for `longest` at the most: as
+/// cargo did where it ran, refused where nothing ran, and as a run not
+/// heard of again where the program, or its time, gave up on it.
+fn through(
+    ended: std::io::Result<Ended>,
+    run: &str,
+    program: &str,
+    longest: Duration,
+    away: &Away,
+) -> Result<(), Failure> {
+    let code = match ended {
+        Err(error) => {
+            return Err(away.refuses(run, &format!("{program} couldn't start: {error}"), None));
+        }
+        Ok(Ended::Outlasted) => {
+            return Err(Failure::new(
+                Exit::Unavailable,
+                format!(
+                    "{run} was handed to {program}, which hadn't ended after {}",
+                    spell(longest)
+                ),
+            )
+            .because(format!(
+                "{program} was told to stop, and the run it started is its to stop too"
+            )));
+        }
+        Ok(Ended::As(status)) => status.code(),
+    };
+    match code {
+        Some(code) if code == i32::from(NOT_TAKEN) => Err(away.refuses(
+            run,
+            &format!("{program} found no machine to run it"),
+            Some("ask again once one has room"),
+        )),
+        Some(REFUSES) => Err(away.refuses(
+            run,
+            &format!("{program} won't take it as it was asked, as it said above"),
+            None,
+        )),
+        Some(UNHEARD) => Err(Failure::new(
+            Exit::Unavailable,
+            format!("{run} was handed over by {program}, and its end never came home"),
+        )
+        .because(format!(
+            "it may still be running where it went, as {program} said above"
+        ))),
+        code => ended_as(code, run, "where it was handed"),
+    }
+}
+
+/// How long `time` is, in whole minutes where it is some, else seconds.
+fn spell(time: Duration) -> String {
+    match time.as_secs() {
+        seconds if seconds >= 60 && seconds % 60 == 0 => format!("{} minutes", seconds / 60),
+        seconds => format!("{seconds} s"),
     }
 }
 
