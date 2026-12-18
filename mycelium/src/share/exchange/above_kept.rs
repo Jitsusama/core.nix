@@ -18,14 +18,28 @@
 //! served no longer from that look on, and again as the worker
 //! asks for its README, which is sent to no ask heard once the
 //! quest says it no longer.
+//!
+//! A look asks it of each hypha above, and reading each README
+//! for it at every look of every link to a worker was a twelfth of
+//! what a node's whole looks cost. So that a README said it is the
+//! realm's is kept by the stamp the system gives it, as the store
+//! keeps a machine's row, with which folder its hypha's was, each
+//! asked of the path itself and no link followed, as the reading
+//! opens them. It is read again where either is another, where the
+//! realm asked of is, and where it was read too soon after its last
+//! change to be sure of. One that didn't say so is read at each
+//! look, since a README that couldn't be read says the same.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use super::{Exchange, Places, README, is_quest, may_be_machine};
 use crate::node::document::says_it_is_of;
 use crate::place::recorded_realm;
+use crate::store::folders::rows::{Stamp, now};
 
 /// The name, beside what else stands between this machine and a
 /// worker of a quest ([`Places::carry_from`]), of what keeps the
@@ -46,14 +60,82 @@ thread_local! {
     pub(super) static READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// Which folder stands at a path, itself and no link followed: its
+/// device, its inode, and its kind with who may read it. Its times
+/// say nothing here, since they move as anything is laid in it.
+type Which = (i128, u64, u64);
+
+/// What is kept of a hypha's README that said it is a realm's as
+/// a look last read it.
+struct Said {
+    /// Which folder the hypha's was then.
+    folder: Which,
+    /// The README's stamp then.
+    readme: Stamp,
+    /// The realm it said it is of.
+    realm: String,
+}
+
+/// Each README that last said so, by where it is.
+static SAID: LazyLock<Mutex<HashMap<PathBuf, Said>>> = LazyLock::new(Mutex::default);
+
+/// What is kept of each README, held only while it is looked up
+/// or written, never while a README is read: the looks of several
+/// links ask beside each other.
+fn said() -> MutexGuard<'static, HashMap<PathBuf, Said>> {
+    SAID.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl Places {
     /// Whether hypha `quest` says now that it is `realm`'s
     /// ([`says_it_is_of`]), as a look asks it of each hypha kept
-    /// above one a worker writes.
+    /// above one a worker writes: answered without reading where
+    /// its README said so when a look last read it, and it and its
+    /// hypha's folder are the ones they were then. One read within
+    /// the time another write may bear its stamp is not kept, nor
+    /// is one that didn't say so.
     fn says_ours(&self, quest: &str, realm: &str) -> bool {
+        let folder = self.quests.join(quest);
+        let readme = folder.join("README.md");
+        // Asked before the stamps are taken, so a README written
+        // after them reads as no longer settled than it is.
+        let now = now();
+        let stamps = || {
+            let folder = rustix::fs::lstat(&folder).ok()?;
+            let file = rustix::fs::lstat(&readme).ok()?;
+            let which: Which = (
+                i128::from(folder.st_dev),
+                folder.st_ino,
+                u64::from(folder.st_mode),
+            );
+            Some((which, Stamp::of(&file)))
+        };
+        let stamps = stamps();
+        if let Some((folder, file)) = &stamps {
+            let stands =
+                |kept: &Said| kept.folder == *folder && kept.readme == *file && kept.realm == realm;
+            if said().get(&readme).is_some_and(stands) {
+                return true;
+            }
+        }
         #[cfg(test)]
         READ.set(READ.get() + 1);
-        says_it_is_of(&self.quests, quest, realm)
+        let says = says_it_is_of(&self.quests, quest, realm);
+        match stamps {
+            Some((folder, file)) if says && !file.fresh(now) => {
+                let realm = realm.to_owned();
+                let kept = Said {
+                    folder,
+                    readme: file,
+                    realm,
+                };
+                said().insert(readme, kept);
+            }
+            _ => {
+                said().remove(&readme);
+            }
+        }
+        says
     }
 
     /// Keeps which quests stand above quest `id` as worker `worker`
