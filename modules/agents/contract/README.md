@@ -2370,6 +2370,20 @@ finds itself doing one of those asks for the row instead.
   judges that record's `rings` by it, false where the asks kept show
   the panel reached here before the mark (`wants/unanswered.rs`). The
   shell reads the field nowhere yet.
+  What a rehearsal asks is served there too and is none of his: a
+  record of kind `rehearsal-want`, keyed `rehearsal-want:agents:ADDRESS`,
+  with every field a want's record bears and `rehearsal: true` beside
+  its kind. A rehearsal is a session its node's row says was started
+  as one (`rehearsal: true` beside its presence), each thing it asks
+  him saying so too and being a question or a run that ended blocked.
+  No watch of the shell's names that kind, so no list, count or bell
+  of his holds such a record, and no record of kind `want` ever bears
+  the field: where the two words disagree, all its session asks is
+  served as wants are. An `answer` to one is taken only from a program
+  that is no surface of his, and refused (`refused`) from the shell,
+  the sites' server and a portal. What rehearsals ask is kept in
+  `wants-rehearsed.json`, beside the file of his asks and never in it
+  (`wants/rehearsed.rs`).
   The older top level, `agents-top`, and its summary, `summary:agents`,
   are served no longer: Carried is a place of its own, a name a
   `mycelium:` link gives is asked by `named`, the stop on starts is
