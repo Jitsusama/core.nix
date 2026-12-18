@@ -27,6 +27,7 @@ import {
 } from "../../../../lib/internal/session/refused-wake.ts";
 import type { Wanted } from "../../../../lib/internal/write-whole.ts";
 import { createPresences, titleWork } from "../../../../lib/mesh/presence.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 import { presence, session } from "./support/presences.ts";
 
 let root: string;
@@ -693,11 +694,9 @@ describe("a presence's shares, read back", () => {
 		...over,
 	});
 
+	// Laid whole, as a presence's writers lay one: its folder's readers share a read.
 	const saying = (shares: unknown[]) => {
-		writeFileSync(
-			join(root, "s-1.json"),
-			JSON.stringify({ ...presence(), shares }),
-		);
+		lay(join(root, "s-1.json"), JSON.stringify({ ...presence(), shares }));
 		return createPresences(root).of("s-1")?.shares;
 	};
 

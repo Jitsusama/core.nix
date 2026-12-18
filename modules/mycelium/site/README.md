@@ -204,8 +204,12 @@ thing that has stopped.
   cells or more, no sender counted past twelve, and four times the
   median other living cell, harness/lib/mesh/strain.ts's bar. They are
   painted on the canvas over the lines, 16 and 20 px past the cell's
-  edge, clear of a question's ring; none where the two marks crowd. They
-  step back with their line while another cell is open. A husk has
+  edge, clear of a question's ring; none where the two marks crowd. Round
+  one cell the busiest senders' stand first, lit before stepped back, and
+  a tie's whose chevrons would stand within three arms of one already
+  there has none, so hundreds of senders read as many chevrons, never as
+  one ember band. They step back with their line while another cell is
+  open. A husk has
   none. To a screen reader, and opened, a cell says "overloaded by 75
   messages from 5 cells this hour". The canvas says how many chevrons
   it drew (`data-barbs`).

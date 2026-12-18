@@ -1,7 +1,8 @@
 //! What acts.rs holds of a done owed its session (sends.rs): owed as he
 //! gives it, his word no longer once it is late, said so on its record,
 //! owed anew by a done there, and ended by a put-off, by its session
-//! saying the to-do anew or in other words, resting while its session
+//! saying the to-do anew asking otherwise (one that asks the same is
+//! acts/borne.rs's) or in other words, resting while its session
 //! has ended, and his word no longer where it ends unsent, which the
 //! journal is told.
 
@@ -17,6 +18,15 @@ fn unsent(stood: &Stood) -> Vec<String> {
         .map(crate::sends::unsent)
         .into_iter()
         .collect()
+}
+
+/// SKIFF's second saying of the far to-do, asking something else of
+/// him than its first.
+fn asks_else() -> Sayer {
+    let mut item = both()[0].item.clone();
+    item["title"] = json!("Asks something else");
+    item["said"] = json!(2);
+    sayer(&item)
 }
 
 /// The acts told the three to-dos, with `stood` sending their dones.
@@ -115,7 +125,7 @@ fn a_done_unsent_whose_to_do_leaves_one_telling_is_his_word_no_longer_as_it_retu
 }
 
 #[test]
-fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_is_said_anew_or_otherwise() {
+fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_asks_or_says_otherwise() {
     let stood = Stood::refusing("harbour is out of reach");
     let acts = sending(&stood);
     let shown = shown();
@@ -149,17 +159,19 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_is_said_anew_or_otherwise(
     tell(&acts, &afar());
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
-    tell(&acts, &afar_as(saying(SKIFF, 2)));
+    acts.bear(&afar_as(asks_else()));
+    tell(&acts, &afar_as(asks_else()));
     assert_eq!(
         far(&acts, &Settled::default(), &afar()),
         Value::Null,
-        "nor once its session said the to-do anew, should the first saying come back"
+        "nor once its session said the to-do anew asking something else, should the \
+         first saying come back"
     );
     assert_eq!(
         (stood.turned_after(600), stood.counted().0),
         (unsent(&stood), 3),
-        "its session saying the to-do anew is owed nothing of the saying before, and \
-         the journal is told so once"
+        "its session saying the to-do anew, asking something else, is owed nothing of \
+         the saying before, and the journal is told so once"
     );
 }
 
@@ -230,12 +242,13 @@ fn a_done_at_rest_ends_as_any_does_and_is_never_called_back_or_sent_twice() {
         said: r#"["Said otherwise"]"#.to_owned(),
         ..saying(SKIFF, 1)
     };
-    for anew in [saying(SKIFF, 2), reworded] {
+    for anew in [asks_else(), reworded] {
         let stood = Stood::refusing("harbour is out of reach");
         let acts = sending(&stood);
         let shown = shown();
         tell(&acts, &afar_as(gone()));
         asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
+        acts.bear(&afar_as(anew.clone()));
         tell(&acts, &afar_as(anew.clone()));
         let told = stood.turned_after(600);
         tell(&acts, &afar());

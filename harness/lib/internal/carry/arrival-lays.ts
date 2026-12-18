@@ -15,6 +15,7 @@ import type { Arriving } from "./arrive.ts";
 import { absentSaid } from "./crossing.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
+import { aheadPlaced } from "./scratch-ahead-placed.ts";
 import { archiveNamedIn, noneToLay, withPacked } from "./scratch-laid.ts";
 import { partsArrived } from "./scratch-late-parts.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
@@ -66,7 +67,10 @@ export function layBeside(
  * session has started here. One an earlier arrival of the same
  * carry laid whole, taken away since (scratch-taken.ts), is told as
  * that arrival's record says it was laid, and what the record says
- * of the taking is carried on to the one written now.
+ * of the taking is carried on to the one written now. One whose
+ * done file says it follows a pass sent ahead is placed from the
+ * folder those passes stand in (scratch-ahead-placed.ts), with
+ * what its carry brought of the changes since.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
@@ -82,17 +86,21 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 		arriving.scratchLaid?.(withPacked(before.laid, handover), machine);
 		return;
 	}
+	const archive = name === undefined ? undefined : join(arriving.from, name);
+	const absent = name === undefined ? undefined : absentSaid(handover, name);
+	const came = { handover, scratch, from: machine, now, archive, absent };
 	const laid =
-		name === undefined
+		aheadPlaced(came) ??
+		(archive === undefined
 			? (partsArrived(parts, { machine, scratch, now, session, carry }) ??
 				noneToLay(handover))
 			: layCrossed({
-					archive: join(arriving.from, name),
+					archive,
 					scratch,
 					now,
-					absent: absentSaid(handover, name),
+					...(absent === undefined ? {} : { absent }),
 					unlaid: partsBeside(parts),
-				});
+				}));
 	if (laid === undefined) return;
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));
 }

@@ -349,3 +349,21 @@ function halts(to, beat, sets) {
     Mail.show(to, Mail.HELD.halts, beat,
         Object.assign({ puppy: Mail.posed(still, x, set, faces) }, sets));
 }
+
+// It stands with its bag on and watches her go, `frames` long, its tail
+// wagging now and then so it's never a dead hold (halts()), LOOKS frames
+// stood between the wags of a long wait.
+const LOOKS = 24;
+function watches(to, frames) {
+    let left = frames;
+    while (left > 0) {
+        const wag = 2 * Mail.HELD.halts;
+        const still = left >= LOOKS + wag ? LOOKS : left;
+        Mail.show(to, still, "follows", {});
+        left -= still;
+        if (left >= wag) {
+            halts(to, "follows", {});
+            left -= wag;
+        }
+    }
+}

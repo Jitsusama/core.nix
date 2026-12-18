@@ -19,7 +19,9 @@ use crate::hold::outcome::asked_by;
 use crate::store::Store;
 
 mod arriving;
+pub(super) mod first;
 mod launched;
+mod lay;
 pub(super) mod marks;
 pub(super) mod settle;
 mod started;
@@ -677,7 +679,7 @@ pub(super) async fn tell_named<S: Store>(
     mut writing: OwnedWriteHalf,
 ) {
     // A client that hung up already hears nothing either way.
-    let _ = write(&mut writing, &named(shared, client, asked)).await;
+    let _ = write(&mut writing, &first::follows(shared, client, asked)).await;
 }
 
 /// Answers `writing`, a connection whose first and only ask is an

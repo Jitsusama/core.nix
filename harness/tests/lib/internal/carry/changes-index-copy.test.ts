@@ -7,14 +7,16 @@
  */
 
 import {
+	copyFileSync,
 	mkdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { patchChanges } from "../../../../lib/internal/carry/changes.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -26,6 +28,16 @@ import {
 	folder,
 	removeAll,
 } from "./support/machines.ts";
+
+vi.mock("node:fs", async (original) => {
+	const fs = await original<typeof import("node:fs")>();
+	return {
+		...fs,
+		copyFileSync: vi.fn(fs.copyFileSync),
+		statSync: vi.fn(fs.statSync),
+		utimesSync: vi.fn(fs.utimesSync),
+	};
+});
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -82,6 +94,103 @@ function answering(
 }
 
 describe("the copy of its index a carry adds to", () => {
+	it.each([undefined, 0, 0.000001, 0.123456, 0.5, 0.765432, 0.999999])(
+		"keeps the index second's fraction %s without making the copy newer",
+		async (fraction) => {
+			const { tree, into } = await treeAndFolder();
+			const index = join(tree, ".git", "index");
+			// Also take the disk's own time, finer than utimes can set.
+			if (fraction !== undefined) {
+				const at = 1_700_000_000 + fraction;
+				utimesSync(index, at, at);
+			}
+			const written = statSync(index, { bigint: true }).mtimeNs;
+			let copied: bigint | undefined;
+			const watching = answering((args) => {
+				if (args.includes("--really-refresh")) {
+					const prefix = "GIT_INDEX_FILE=";
+					const file = args.find((arg) => arg.startsWith(prefix));
+					if (file) {
+						const path = file.slice(prefix.length);
+						copied = statSync(path, { bigint: true }).mtimeNs;
+					}
+				}
+				return undefined;
+			});
+
+			expect(await patchChanges(watching, tree, into, "app")).toEqual({
+				kind: "clean",
+			});
+			// Allow a microsecond each for truncation, the margin and utimes.
+			expect(copied).toBeLessThanOrEqual(written);
+			expect(copied).toBeGreaterThanOrEqual(written - 3_000n);
+			expect(statSync(index, { bigint: true }).mtimeNs).toBe(written);
+		},
+	);
+
+	it("keeps whole seconds where the tree and its index are on different disks", async () => {
+		const { tree, into } = await treeAndFolder();
+		const index = join(tree, ".git", "index");
+		const second = 1_700_000_000;
+		utimesSync(index, second + 0.5, second + 0.5);
+		const source = statSync(index, { bigint: true });
+		// A linked tree can keep only whole seconds even where the disk
+		// with its index keeps nanoseconds.
+		source.dev += 1n;
+		const watching = answering((args) => {
+			if (args.includes("--git-path")) {
+				vi.mocked(statSync).mockReturnValueOnce(source);
+			}
+			return undefined;
+		});
+		const times = vi.mocked(utimesSync).mockClear();
+
+		expect(await patchChanges(watching, tree, into, "app")).toEqual({
+			kind: "clean",
+		});
+		expect(times).toHaveBeenLastCalledWith(expect.any(String), second, second);
+	});
+
+	it("still takes the tree when the fractional stamp rounds up", async () => {
+		const { tree, into } = await treeAndFolder();
+		const index = join(tree, ".git", "index");
+		const second = 1_700_000_000;
+		utimesSync(index, second + 0.25, second + 0.25);
+		const { utimesSync: stamp } =
+			await vi.importActual<typeof import("node:fs")>("node:fs");
+		const times = vi.mocked(utimesSync).mockClear();
+		times.mockImplementationOnce((path) => {
+			stamp(path, second + 0.5, second + 0.5);
+			expect(statSync(path).mtimeMs).toBeGreaterThan(statSync(index).mtimeMs);
+		});
+
+		expect(await patchChanges(exec, tree, into, "app")).toEqual({
+			kind: "clean",
+		});
+		expect(times).toHaveBeenCalledTimes(2);
+		expect(times).toHaveBeenLastCalledWith(expect.any(String), second, second);
+	});
+
+	it("refuses a copy stamped later than the original twice", async () => {
+		const { tree, into } = await treeAndFolder();
+		const second = 1_700_000_000;
+		utimesSync(join(tree, ".git", "index"), second, second);
+		const { utimesSync: stamp } =
+			await vi.importActual<typeof import("node:fs")>("node:fs");
+		const late = (path: Parameters<typeof stamp>[0]) =>
+			stamp(path, second + 1, second + 1);
+		vi.mocked(utimesSync)
+			.mockImplementationOnce(late)
+			.mockImplementationOnce(late);
+
+		expect(await patchChanges(exec, tree, into, "app")).toEqual({
+			kind: "refused",
+			reason:
+				"the copy of its index couldn't be given the index's own time, " +
+				"nor the whole second below it: the copy still reads newer than the original",
+		});
+	});
+
 	// Git tells an edit that keeps a file's size and second only by the
 	// index file's own time: an entry no older than its index is read
 	// again. A copy made a second later made every entry look older, so
@@ -99,6 +208,40 @@ describe("the copy of its index a carry adds to", () => {
 		await pause(1100);
 
 		const patched = await patchChanges(exec, tree, into, "app");
+
+		expect(patched).toEqual({ kind: "patched", patch: "app.patch" });
+		expect(readFileSync(join(into, "app.patch"), "utf8")).toMatch(/^\+bbbb$/mu);
+	});
+
+	it("takes a same-size edit in the index millisecond even with minimal stat checks", async () => {
+		const { tree, into } = await treeAndFolder();
+		const file = join(tree, "work.txt");
+		const index = join(tree, ".git", "index");
+		// The entry, index and edit share a millisecond, in that order.
+		// Minimal checks ignore the finer file times even on a git that
+		// uses them to decide whether to read the file again.
+		await git(tree, "config", "core.checkStat", "minimal");
+		await git(tree, "config", "core.trustctime", "false");
+		const second = 1_700_000_000;
+		const added = second + 0.2501;
+		const written = second + 0.2505;
+		const edited = second + 0.2509;
+		utimesSync(file, added, added);
+		await git(tree, "add", "work.txt");
+		utimesSync(index, written, written);
+		writeFileSync(file, "bbbb\n");
+		utimesSync(file, edited, edited);
+
+		// A git that compares whole seconds would find the edit even
+		// without the settings needed on a worker comparing nanoseconds.
+		const watching = answering((args) => {
+			if (args.includes("--really-refresh") || args.includes("add")) {
+				expect(args).toContain("core.checkStat=default");
+				expect(args).toContain("core.trustctime=true");
+			}
+			return undefined;
+		});
+		const patched = await patchChanges(watching, tree, into, "app");
 
 		expect(patched).toEqual({ kind: "patched", patch: "app.patch" });
 		expect(readFileSync(join(into, "app.patch"), "utf8")).toMatch(/^\+bbbb$/mu);
@@ -142,6 +285,18 @@ describe("the copy of its index a carry adds to", () => {
 		expect(patched).toEqual({
 			kind: "refused",
 			reason: expect.stringMatching(/copy its index: /u),
+		});
+	});
+
+	it("refuses if the scratch copy disappears after the source was found", async () => {
+		const { tree, into } = await treeAndFolder();
+		vi.mocked(copyFileSync).mockImplementationOnce(() => {
+			// Leave no destination for the following timestamp change.
+		});
+
+		expect(await patchChanges(exec, tree, into, "app")).toEqual({
+			kind: "refused",
+			reason: expect.stringContaining("copy its index"),
 		});
 	});
 

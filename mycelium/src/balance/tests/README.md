@@ -7,3 +7,8 @@ their helpers.
 it is past: a machine pressed on its processors whose room says it
 is past nothing is not over and strands no processor, and one whose
 room says nothing of it is judged by its pressure as before.
+
+`prefers_not.rs` holds that a machine's row names each taint it
+declares that only prefers not, by its key and why, the cordon's
+under its own name and a bounded part of each, and that the
+sentences under the table say each.
