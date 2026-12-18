@@ -70,8 +70,7 @@
 # the rules alone (a README.md, a list under tests/package: the
 # result names each one passed so, `by-rules PATH`), and
 # scripts/both-moved-by-tests.txt gives one to the tests that reach
-# it (a file a test imports, among the tests or in the source's
-# two folders: `by-tests PATH`). Over the paths the
+# it (a file a test imports: `by-tests PATH`). Over the paths the
 # second names, once the rules have passed, the run runs in the
 # package
 #
@@ -752,10 +751,8 @@ if [[ -n $MERGED ]]; then
   { by_list "$T/listed" both-moved-by-rules.txt rules && alike "$T/both" "$T/listed" "$T/by-rules"; } || unread
   by_rules=("${paths[@]}")
   # A path both moved that main's second list names is its tests' to
-  # speak for: a file a test imports, among the tests or in the
-  # source, which the tests that load it judge (what a host's test
-  # or the browser's would find there is given up, as the list's
-  # header says), and the run runs each of those over the join once the
+  # speak for: a file a test imports, judged by the tests that load
+  # it (its header says what that gives up), each run over the join once the
   # rules have passed there. A path the rules' list names is the
   # rules' all the same, and tests/package is given to no test: a
   # rule both moved is a judge two changes wrote. Any other path

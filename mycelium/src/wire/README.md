@@ -40,10 +40,12 @@ What `../wire.rs` keeps apart from itself for its length:
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
-- `dial_turn.rs`: a node's answer to what asks its turn to dial a
-  machine.
+- `dial_turn.rs`: what asks a node its turn to dial a machine, and
+  the node's answer.
 - `draft.rs`: a message as a client writes it, for the node to give
   its id and time.
+- `end_orphan.rs`: what a client from before asks to end a held
+  session for the cell that led its ended starter, read and refused.
 - `entries.rs`: what is asked of a session's entries and of a recall,
   for this machine and for the machine at a link's other end, and
   what a node says of the entries as its reader says them.
@@ -54,9 +56,9 @@ What `../wire.rs` keeps apart from itself for its length:
   its sessions are stuck on.
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
-- `hypha.rs`: a quest as the node that holds it answers an ask for
-  it, and as a node's own socket says one a machine beside it
-  answered; one document of it as that answer says it, whole, kept
+- `hypha.rs`: a quest as a node is asked for it, as the node that
+  holds it answers, and as a node's own socket says one a machine
+  beside it answered; one document of it as that answer says it, whole, kept
   or a piece, the ask for a piece, and who asked over a link with
   how that is read; where a node keeps the quests it shares, as it
   says among the folders it was started with; and the hyphae a node
@@ -76,6 +78,11 @@ What `../wire.rs` keeps apart from itself for its length:
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
   that lays one, the word that asks of one laid before, and the one
   line each is answered.
+- `lend_beside.rs`: what a link's end asks to lend a model call to
+  the machine beside that dialled it.
+- `machine_senses.rs`: what a machine asks to be told of what its
+  cells sense: its source and units, and what tells one ask from the
+  next.
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
   kept of the word.
@@ -138,10 +145,19 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
+- `sensed_within.rs`: what a cell asks to be told once a record of
+  its own has moved, or once its wait has passed.
+
+- `secret.rs`: a secret's value on its way to the one command the
+  person approved for it, and the bounds it is held to.
+- `senseable.rs`: the ask for what may be sensed on a machine, and
+  the session that asks it, where one does.
 - `sessions_on.rs`: a machine's own sessions as its node says them
   to another machine's, each cut to who it is, how it stands, kinds
   and instants, the word said in place of what no reader takes, the
   shape an answer is held to, and the ask a node takes for them.
+- `spawned.rs`: what a pi host says of the spawner it started for a
+  session.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its
@@ -149,7 +165,8 @@ What `../wire.rs` keeps apart from itself for its length:
   said in a terminal, and the ask a node takes to ask it of another
   machine.
 - `start.rs`: a program to start held, and where, as a client or a
-  node asks it of a node, and the title a start may name.
+  node asks it of a node, the title a start may name, and a start
+  as the node that placed it relays it to the machine it starts on.
 - `started.rs`: a program started held, as a node answers the start
   that began it, the words a link's end opens with where a
   carried session's arrival started nothing, and what a node's book
@@ -159,6 +176,8 @@ What `../wire.rs` keeps apart from itself for its length:
   such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
+- `take.rs`: a signed build a machine is asked to take, as a client
+  or the end of a link asks it of a node.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.

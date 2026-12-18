@@ -100,7 +100,10 @@ export function startHeartbeat(
  * Put this session's record right when a reader got it wrong: closed
  * as died or vanished while this process runs it, or naming another
  * process. Only the running session can know either, and it says so
- * on its next heartbeat.
+ * on its next heartbeat. It says who runs the session, never which
+ * quest it is on: `input` names the quest the session had as its
+ * heartbeat began, which it may have put down since, and a record put
+ * back on that one would hold a tip its session let go.
  */
 export function keepRecordTrue(input: OnQuestInput): void {
 	let record: SessionRecord | undefined;
@@ -115,7 +118,9 @@ export function keepRecordTrue(input: OnQuestInput): void {
 	const wrong =
 		(record.closedAt !== undefined && wronglyEnded(record)) ||
 		namesAnotherProcess(record, input.process);
-	if (wrong) recordSession(input);
+	if (!wrong) return;
+	const { questId: _atItsStart, ...running } = input;
+	recordSession(running);
 }
 
 /**
@@ -224,6 +229,23 @@ export function recordSession(input: OnQuestInput, now = new Date()): void {
 	});
 	// The sweep holds the folders sessions work in by their records.
 	saveRecord(input.cwd === fresh.cwd ? fresh : { ...fresh, ranIn: input.cwd });
+}
+
+/**
+ * Note that a session put its quest down and is on none now: its
+ * record is moved off the quest it names, stamped with the moment it
+ * left. The mesh reads the quest a presence says from this record
+ * (`loadedQuest`), on this machine and, by its node, on every other, so
+ * until it is moved a session that retracted went on saying the hypha
+ * it had left, and read live at its tip (`sessions/at-the-tip.ts`). A
+ * session with no record, or on no quest, is left as it is.
+ */
+export function recordOffQuest(
+	sessionId: string | undefined,
+	now = new Date(),
+): void {
+	const record = sessionId ? readRecord(sessionId) : undefined;
+	if (record?.quest) saveRecord(switchQuest(record, undefined, now));
 }
 
 /**

@@ -1,3 +1,3 @@
 ''
-  the machine's guard counts a Btrfs disk by class, tree and quest
+  the machine's guard counts a Btrfs disk by class, tree and hypha
 ''

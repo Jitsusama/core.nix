@@ -142,14 +142,7 @@ import {
 import { FOLDED_ENTRY } from "./folded.ts";
 import { keptBeforeStart, takeUpAtStart } from "./forgotten-ask.ts";
 import { hearFromAway } from "./from-away.ts";
-import {
-	HELD_BACK_ENTRY,
-	HELD_LOOK_MS,
-	type HeldBack,
-	movedOn,
-	moveWaits,
-	sendOnHeldBack,
-} from "./held-back.ts";
+import { heldBacks, movedOn, moveWaits, sendOnHeldBack } from "./held-back.ts";
 import { hereWants } from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
@@ -161,7 +154,9 @@ import {
 	settledAborted,
 	summarize,
 } from "./keep-going.ts";
+import { keptRaisings } from "./kept-raised.ts";
 import { carriedKept, keptWants, WANTS_CARRY } from "./kept-wants.ts";
+import { landsResting } from "./lands-resting.ts";
 import { restoreAway, STATUS_KEY, saveAway, statusText } from "./lifecycle.ts";
 import { GOAL_LET_GO_ENTRY, machineVoice } from "./machine-word.ts";
 import {
@@ -200,6 +195,7 @@ import {
 	stopNotice,
 } from "./reach.ts";
 import { freshSettleFirst, SETTLE_FIRST_ENTRY } from "./settle-first.ts";
+import { jobStarter } from "./start-job.ts";
 import { stopJudge, stoppedWhole } from "./stopped-whole.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
@@ -225,11 +221,14 @@ const OPENINGS: ReadonlySet<string> = new Set(["startup", "resume"]);
 export default function awayWorkflow(pi: ExtensionAPI) {
 	learnsNoPerson(pi);
 	let latest: ExtensionContext | undefined;
+	// The session, where someone can read it: only such a one says a want.
+	const reader = () =>
+		latest && (latest.hasUI || hosted())
+			? latest.sessionManager.getSessionId()
+			: undefined;
 	let restoring = false;
 	let run = NOTHING_RUN;
 	let pendingNudge: Job | undefined;
-	// A send-back held back for a move, looking whether the move is off.
-	let heldLook: ReturnType<typeof setInterval> | undefined;
 	let stopWatching: () => void = () => {};
 	const memory = freshMemory();
 	const reached = freshReach();
@@ -242,18 +241,15 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	// ended asking. The same ones across a reload, which comes just when
 	// a session rests on one of these, and its question and `Blocked:`
 	// kept on disk for the start after a park (kept-wants.ts).
-	const wanting = keptWants(ownWants("away-workflow"), {
-		// Only a session someone can read says a want at all.
-		session: () =>
-			latest && (latest.hasUI || hosted())
-				? latest.sessionManager.getSessionId()
-				: undefined,
+	const raisings = keptRaisings(pi.events, reader);
+	const wanting = keptWants(raisings.own(ownWants("away-workflow")), {
+		session: () => reader(),
 		load: (session) =>
 			readKept(session) ??
 			(latest ? carriedKept(latest.sessionManager.getBranch()) : []),
 		taken: readTaken,
 		save: (session, wants, taken) =>
-			writeKept(session, wants, undefined, taken),
+			writeKept(session, raisings.onto(wants), undefined, taken),
 		// Said in the log, to explain a launcher that stayed quiet for an ask.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
 		// Said with their line, in the turn that answers it (written-to.ts).
@@ -266,6 +262,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (!isRecord(data) || !isRecord(data.carried)) return;
 		const standing = wanting.all();
 		if (standing.length > 0) data.carried[WANTS_CARRY] = standing;
+	});
+	const landing = landsResting(pi, wanting, (ctx) => {
+		latest = ctx;
 	});
 	const here = hereWants(wanting);
 	const unlistenWants = here.hears(pi.events);
@@ -508,10 +507,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		if (verdict.kind !== "nudge") return;
 		const session = latest?.sessionManager.getSessionId();
-		if (session !== undefined && moveWaits(session)) {
-			holdBack(session, verdict.text);
-			return;
-		}
+		if (session !== undefined && holding.back(session, verdict.text)) return;
 		sendBack(verdict.text);
 	};
 
@@ -526,49 +522,19 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		job.finish({ summary: text });
 	};
 
-	const stopHeldLook = () => {
-		if (heldLook !== undefined) clearInterval(heldLook);
-		heldLook = undefined;
-	};
-
 	/**
-	 * A move waits for this session: write the send-back into its log
-	 * rather than start a run, so the move finds it free, and whichever pi
-	 * opens it next sends it on (held-back.ts). A move called off instead
-	 * leaves the session here, which sends it on itself.
+	 * A send-back held back while a move waits for this session, or a
+	 * start it asked for with the reload tool waits (held-back.ts).
 	 */
-	const holdBack = (session: string, text: string) => {
-		const held: HeldBack = { text };
-		pi.appendEntry(HELD_BACK_ENTRY, held);
-		stopHeldLook();
-		heldLook = setInterval(() => {
-			if (movedOn(session)) {
-				stopHeldLook();
-				return;
-			}
-			if (moveWaits(session)) return;
-			stopHeldLook();
-			if (latest?.sessionManager.getSessionId() === session && isAway())
-				sendBack(text);
-		}, HELD_LOOK_MS);
-		heldLook.unref?.();
-	};
+	const holding = heldBacks(pi, {
+		moveWaits,
+		movedOn,
+		away: (session) =>
+			latest?.sessionManager.getSessionId() === session && isAway(),
+		send: sendBack,
+	});
 
-	/**
-	 * A job whose summary will start the next turn once it is finished,
-	 * or nothing, said, when no job host is loaded.
-	 */
-	const startJob = (kind: string, label: string): Job | undefined => {
-		const host = findJobHost(pi.events);
-		if (!host) {
-			latest?.ui.notify(
-				"Away mode cannot send the run back to work: job-workflow is not loaded.",
-				"warning",
-			);
-			return undefined;
-		}
-		return host.start({ kind, label });
-	};
+	const startJob = jobStarter(pi, () => latest);
 
 	/**
 	 * The quiet stretch after a run ran out with nobody answering: carry
@@ -778,13 +744,14 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		unlistenKeys?.();
 		unlistenKeys = undefined;
 		stopWaiting();
-		stopHeldLook();
+		holding.stop();
 		stopWatching();
 		stopWatching = () => {};
 		disposeListener();
 		unlistenTalk();
 		unlistenCarry();
 		unlistenWants();
+		raisings.stop();
 		pendingNudge?.withdraw();
 		pendingNudge = undefined;
 		pendingCarry?.withdraw();
@@ -855,6 +822,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		latest = ctx;
 		const ran = here.ran(run);
 		run = NOTHING_RUN;
+		// The landing's run, ended on the ask that stood: it stands as it did.
+		const again = landing.saidAgain(ran.lastText, ran.aborted);
 		const fromOutside = takeStoppedFromOutside();
 		// Stopped once its last reply was whole: judged by it (stopped-whole.ts).
 		const whole = stoppedWhole(event, ran);
@@ -893,7 +862,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			return;
 		}
 		const finished = answerJobWait(ctx, ran);
-		if (finished) keepGoing(finished, answers);
+		if (finished && !again) keepGoing(finished, answers);
 	});
 
 	pi.registerCommand("away", {

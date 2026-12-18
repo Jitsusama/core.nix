@@ -19,9 +19,12 @@
 .import "MarginCatWays.js" as Ways
 
 // How far a top's end may stop short of the row's and hold it yet, in
-// the screen's pixels, a quarter of the puppy's square on his laptop: a
-// column's row is a pixel or two narrower than the lone window was.
-const SHORT = 8;
+// the screen's pixels, half the puppy's square on his laptop: a
+// column's row is narrower than the lone window was, and at a quarter
+// the row fell alone from beside her, nine pixels of the puppy past the
+// end of the top that stood under it, she up there yet (a real niri,
+// 2026-12-18; E6N55C: "a fall is only for ground truly gone").
+const SHORT = 16;
 
 // Whether `one` is a tile among `tiles`, each a { left, top, width }.
 function among(tiles, one) {
@@ -111,6 +114,17 @@ function taken(lies, drawn, wide, puppy) {
 function stays(now) {
     return Boolean(now.place)
         && !(now.departing || now.moving || now.riding || now.held || now.landed);
+}
+
+// Whether the row lingers where it's `laid`: her seat is said elsewhere, her
+// `home`, as niri lays her window out anew under her, and she's neither there
+// nor on her walk to it, sat by the row yet or at play. The puppy packs as she
+// sets off for a seat and not as one is said (E6N55C, 2026-12-18): packed at
+// that word it sprang off over the screen's top beside a cat who played on,
+// and was seated again where she was.
+function lingers(home, laid, now) {
+    return Boolean(home && laid) && !now.walking && stays(now)
+        && !Letters.there(now.place, home) && !Letters.there(laid, home);
 }
 
 // Where a row that's `hers` (laid by her, or the puppy afoot on her

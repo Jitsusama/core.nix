@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use super::{Shared, refused};
 use crate::hold::start;
 use crate::store::Store;
-use crate::wire::By;
 
 /// Where the machine keeps its accounts, and its groups with their
 /// members.
@@ -367,9 +366,10 @@ impl Account {
 }
 
 impl<S: Store> Shared<S> {
-    /// The folder a run `by` asks begins in here, whose home is `home`:
+    /// The folder a run begins in here, whose home is `home`:
     /// the one it `named`, else the `temporary` one it is told, else
-    /// home. An agent's run its launcher runs as another account is
+    /// home. A run its launcher runs as another account, an agent's or
+    /// the person's ([`super::run_launcher`]), is
     /// held to the folder it names, refused before anything runs where
     /// this machine hasn't it, and the log keeps the refusal. The
     /// node's own home, which stood in for one that is gone, is closed
@@ -406,13 +406,12 @@ impl<S: Store> Shared<S> {
     /// agent's run meets would refuse it in the words that do.
     pub(super) fn run_begins_in(
         &self,
-        by: By,
         named: Option<&Path>,
         temporary: Option<&Path>,
         home: &Path,
         beside: bool,
     ) -> Result<PathBuf, String> {
-        let held = matches!(by, By::Agent(_)) && self.launches_as.is_some();
+        let held = self.launches_as.is_some();
         let home = self
             .launches_home
             .as_deref()
@@ -426,7 +425,7 @@ impl<S: Store> Shared<S> {
             if !beside {
                 return run_stands_in(&self.machine, folder);
             }
-            let theirs = self.launches_as.filter(|_| held).and_then(Account::of);
+            let theirs = self.launches_as.and_then(Account::of);
             match theirs.and_then(|theirs| Some((theirs.first_barred(&folder)?, theirs))) {
                 Some((barred, theirs)) => {
                     Err(theirs.handed_on_refusal(&self.machine, &folder, &barred))

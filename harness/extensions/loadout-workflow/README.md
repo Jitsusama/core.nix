@@ -51,13 +51,34 @@ declaration.
   config says where. A skill left out of the list can still be read by
   its path, and a tool left out of the index can still be found with
   `tool_search` or loaded by a skill that names it.
+- **Names the package's skills through the link a room's node lays
+  the harness under**, `/nix/var/nix/profiles/node-harness`, where
+  the session runs a build beside the one that link leads to
+  (`laid-names.ts`). pi says the whole skills section again when any
+  skill's file is named otherwise, and a room's launcher hands pi the
+  build itself, so each name held that build's folder: on 18
+  December, in one cloud room's logs up to 07:00Z, the section was
+  said again 112 times in 42 sessions with only that folder
+  differing, about 4,600 tokens each time and read on every call
+  after. Through the link a name reads the same on the next build,
+  so a seat that starts again is told the section only when a skill
+  is added, removed or described anew. A skill from outside the
+  package, one the laid build lacks, and every skill of a session on
+  a tree or a machine with no such link, is named as pi loaded it.
+  Between a lay and the seat's start on it, a skill read is the laid
+  build's text.
 - **Waits for the session's MCP servers after a reload.** The first
   run after a reload or a restart waits, for at most 10 seconds, until
   every MCP server the session had has registered its tools again.
   Without the wait, pi built that run's prompt before the servers
   connected: a server's summary, the tools loaded from it and its line
   in the index dropped out, and came back later, rewriting the cache
-  each time. A session that had no MCP server never waits.
+  each time. A session that had no MCP server never waits, and nor
+  does one whose servers this pi was never given: only a server an
+  extension registered here, or one `mcp.json` names in pi's folder or
+  in a project pi trusts, can come back. A session carried from a
+  machine that ran another server was held the whole 10 seconds on
+  every arrival until the wait was kept to those.
 
 ## Listing Skills and Tools Where They Apply
 

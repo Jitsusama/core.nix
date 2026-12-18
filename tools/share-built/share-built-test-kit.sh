@@ -1,14 +1,14 @@
 # shellcheck shell=bash
-# What share-built's two tests share, sourced by each from beside it: how
-# a case fails, whether a run said its one line, and the stand-in for
-# nix-store. Each test keeps what a run said in the files said and
-# errors, and its exit in status.
+# What share-built's two tests and built-again's share, sourced by each
+# from beside it: how a case fails, whether a run said its one line, and
+# the stand-in for nix-store. Each test keeps what a run said in the
+# files said and errors, and its exit in status.
 
 # A run's exit, which each test's run sets before says reads it.
 status=0
 
 fail() {
-  printf '%s\n' "$1" "share-built said:" >&2
+  printf '%s\n' "$1" "the run said:" >&2
   sed 's/^/  /' said errors >&2
   exit 1
 }
@@ -67,6 +67,18 @@ case "$1 ${2:-}" in
     [ -f "$path" ]
     printf '%s\n' "${path%.drv}-out"
     if [ -e "$at/makes/${path##*/}" ]; then cat "$at/makes/${path##*/}"; fi
+  done
+  ;;
+'--query --deriver')
+  # The derivation a file under derivers says made the path, and what
+  # the store says of a path nothing here built where none does.
+  shift 2
+  for path in "$@"; do
+    if [ -e "$at/derivers/${path##*/}" ]; then
+      cat "$at/derivers/${path##*/}"
+    else
+      printf 'unknown-deriver\n'
+    fi
   done
   ;;
 '--check-validity --print-invalid')

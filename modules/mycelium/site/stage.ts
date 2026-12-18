@@ -202,6 +202,12 @@ class Stage {
       this.#parts.canvas.dataset["strokes"] = String(strokes.length);
       this.#parts.canvas.dataset["rings"] = String(rings.length);
       this.#parts.canvas.dataset["barbs"] = String(barbs.length);
+      // Painted, a cap or a bud is no element to count, so the canvas says how many wear one.
+      const marks = [...shown.values()].map((each) => each.mark);
+      this.#parts.canvas.dataset["caps"] = String(
+        marks.filter((m) => m.landed !== undefined).length,
+      );
+      this.#parts.canvas.dataset["buds"] = String(marks.filter((m) => m.budded === true).length);
     }
     const began = performance.now();
     let whole = true;

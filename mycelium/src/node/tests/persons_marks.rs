@@ -20,11 +20,11 @@ mod passed;
 mod started;
 mod steered;
 mod typed;
-mod words;
+pub(super) mod words;
 
 /// What `node` answers `ask`, read as its own socket reads a line a
 /// client wrote, and as the line that client reads back.
-async fn said(node: &Shared<Memory>, ask: &Value) -> Value {
+pub(super) async fn said(node: &Shared<Memory>, ask: &Value) -> Value {
     let asked = super::super::secret::request_said(ask.to_string());
     let answer = tokio::time::timeout(PATIENCE, answered(node, asked))
         .await
@@ -34,7 +34,7 @@ async fn said(node: &Shared<Memory>, ask: &Value) -> Value {
 
 /// The sum a mark is named by: the SHA-256 of `bytes` in lowercase
 /// hex, worked out here and by nothing the node sums with.
-fn sum_of(bytes: &[u8]) -> String {
+pub(super) fn sum_of(bytes: &[u8]) -> String {
     use sha2::Digest as _;
     use std::fmt::Write as _;
     let mut sum = String::with_capacity(64);

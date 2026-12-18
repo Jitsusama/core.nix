@@ -14,7 +14,7 @@ import {
 	locateFar,
 	readFar,
 	showFar,
-} from "../../../../extensions/quest-workflow/verbs/far.ts";
+} from "../../../../extensions/quest-workflow/verbs/far/far.ts";
 import { ok, refuse } from "../../../../lib/core/quest/verbs/shared.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
 import type { Hypha, HyphaRecord } from "../../../../lib/mesh/hyphae.ts";

@@ -402,7 +402,7 @@ describe("reclaim", () => {
 	});
 
 	it("keeps it though something named .git stands in the claimed folder", async () => {
-		// A `git init` run in a World folder, the reflex answer to "not a
+		// A `git init` run in a Wharf folder, the reflex answer to "not a
 		// git repository", leaves one. Git's list says what is a tree.
 		const folder = join(scratchDir(), "quest-tree");
 		const inside = join(folder, "src");

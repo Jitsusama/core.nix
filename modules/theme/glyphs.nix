@@ -1957,29 +1957,22 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingAbout;
   };
-  # Taking his bag up and setting it down, between the bag laid on the ledge and the
-  # stride he stands in with it on (puppyPostingB). He stands over where it lies, his
-  # column 12 on its near edge, all of him before it: in A his head is low and the bag
-  # lies as it's laid, seen past his rump and between his legs; in B his head comes up and
-  # the bag is half way up his far side, five rows off the ledge. Setting it down is B,
-  # then A.
-  # And by way of his sit, so the bag is never hidden behind him and then on his back in
-  # one drawing (Joel, 2026-12-17 23:10Z: "way less care and attention than the kitty"):
-  # sat with it on, the bag lies where it's laid (puppyPostingSat), so he sits down
-  # against it and gets up wearing it. Squatting and Settling are his squat and his
-  # half-sit with nothing on him, over the bag where it lies: his squat's own drawing,
-  # and puppyPostingSittingDown's with the bag not yet come up off the ledge.
+  # Taking his bag up and setting it down, between the bag laid on the ledge and his sit
+  # with it on (puppyPostingSat). He stands over where it lies, his column 12 on its near
+  # edge, all of him before it: in A his head is low and the bag lies as it's laid, seen
+  # past his rump and between his legs. It goes on by way of his sit, so it's never hidden
+  # behind him and then on his back in one drawing (Joel, 2026-12-17 23:10Z: "way less
+  # care and attention than the kitty"; a drawing with it half way up his far side did
+  # that): sat with it on, the bag lies where it's laid, so he sits down against it and
+  # gets up wearing it. Setting it down is the same way back. Squatting and Settling are
+  # his squat and his half-sit with nothing on him, over the bag where it lies: his
+  # squat's own drawing, and puppyPostingSittingDown's with the bag not yet come up off
+  # the ledge.
   puppyShoulderingA = {
     glyph = nerd "f0a43";
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyShoulderingA;
-  };
-  puppyShoulderingB = {
-    glyph = nerd "f0a43";
-    console = "d";
-    means = "the margin's puppy, in one of its own poses";
-    pixels = animals.puppyShoulderingB;
   };
   puppyShoulderingSettling = {
     glyph = nerd "f0a43";
@@ -2047,19 +2040,12 @@ in
     pixels = animals.puppyBearingDOn;
   };
   # Getting his bag off with his mouth full: stood as he carries (puppyCarryingB's head
-  # and jaws, the letter at column 10, row 18), the bag comes down his far side: in A it's
-  # half way, five rows off the ledge; in B it lies as it's laid, at columns 12 to 31 of
-  # his square with all of him before it, so it takes its place behind him as he stands
-  # and is seen whole as he steps off. Taking it up with a letter held is B, then A.
-  # By way of his sit with the letter held, Settling is puppyBearingSittingDown's with
-  # the bag lying as it's laid, the letter's top edge on row 20 ending at column 9, and
-  # Squatting is this head and these jaws on his bare squat, the letter where B has it.
-  puppyUnslingingA = {
-    glyph = nerd "f0a43";
-    console = "d";
-    means = "the margin's puppy, in one of its own poses";
-    pixels = animals.puppyUnslingingA;
-  };
+  # and jaws, the letter at column 10, row 18), in B the bag lies as it's laid, at columns
+  # 12 to 31 of his square with all of him before it, so it's seen whole as he steps off.
+  # It comes off by way of his sit, as it goes on: with the letter held, Settling is
+  # puppyBearingSittingDown's with the bag lying as it's laid, the letter's top edge on
+  # row 20 ending at column 9, and Squatting is this head and these jaws on his bare
+  # squat, the letter where B has it.
   puppyUnslingingB = {
     glyph = nerd "f0a43";
     console = "d";

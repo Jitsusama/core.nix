@@ -49,8 +49,9 @@
  * place of starting a unit: its slot is written with what it starts as
  * once the take lands, and it is watched as any child is. Another spare
  * starts a moment after each take. A spare that leaves untaken is let
- * go and replaced, unless spares keep leaving soon after they start,
- * when the host keeps none until it restarts; a host taking up its last
+ * go and replaced, said with the why its left mark gives, unless spares
+ * keep leaving soon after they start, other than for growing, when the
+ * host keeps none until it restarts; a host taking up its last
  * one's slots stops any spare it finds, since its code may be old, so a
  * host about to restart starts none.
  *
@@ -105,7 +106,13 @@ import type { HeldChildren } from "./children.ts";
 import type { ControlReply } from "./dispatch.ts";
 import type { ControlRequest, SessionIdentity } from "./protocol.ts";
 import type { HostRoster } from "./roster.ts";
-import { spareMarks, takeSpare, warmVersion } from "./spare.ts";
+import {
+	type SpareLeave,
+	spareLeave,
+	spareMarks,
+	takeSpare,
+	warmVersion,
+} from "./spare.ts";
 import { startGate } from "./start-gate.ts";
 
 /** The shared roster, as far as the supervisor keeps it. */
@@ -230,7 +237,8 @@ interface KeptSpare {
 }
 /**
  * A spare that leaves untaken within this long of its start left for
- * a fault, its warm's or its size, rather than for its install moving.
+ * a fault, as its warm's, rather than for its hour untaken. One that
+ * says it left for growing is never counted: it warmed, and waited.
  */
 const SPARE_SHORT_MS = 300_000;
 /** How many spares in a row may leave soon before the host keeps none. */
@@ -834,8 +842,9 @@ export function childSupervisor(options: {
 			if (Date.now() - goneAskedAt >= SPARE_GONE_LOOK_MS) {
 				goneAskedAt = Date.now();
 				const gone = await units.gone(kept.slot.unit).catch(() => false);
+				const said = gone ? await spareLeave(marks) : undefined;
 				if (gone && spare === kept && !takingSpare) {
-					spareLeft(kept, "ended cold", false);
+					spareLeft(kept, "ended cold", false, said);
 					spareSoon();
 					return;
 				}
@@ -892,23 +901,31 @@ export function childSupervisor(options: {
 
 	/**
 	 * Let go a spare that left untaken, or is leaving, or never warmed:
-	 * say how long it ran, count it toward giving spares up, and free its
-	 * slot, stopping it first where it still runs and is let go `stopNow`.
+	 * say how long it ran, and why where its left mark says (`said`),
+	 * count it toward giving spares up unless it says it left for growing,
+	 * and free its slot, stopping it first where it still runs and is let
+	 * go `stopNow`. A spare that warmed and left before its warm mark, as
+	 * one whose install moved meanwhile, is said as warm.
 	 */
 	function spareLeft(
 		kept: KeptSpare,
 		why: "left untaken" | "never warmed" | "ended cold",
 		stopNow: boolean,
+		said?: SpareLeave,
 	): void {
 		spare = undefined;
 		const lived = Date.now() - kept.started;
-		const said = {
-			"left untaken": `a warm spare left untaken after ${inSeconds(lived)} s`,
-			"never warmed": `stopped a spare that never warmed within ${inSeconds(spareWarmWithinMs)} s`,
-			"ended cold": `a spare ended before it warmed, after ${inSeconds(lived)} s`,
-		}[why];
-		options.say?.(`${kept.slot.unit}: ${said}`);
-		spareLost(lived);
+		const line = said
+			? said.warmed
+				? `a warm spare left untaken after ${inSeconds(lived)} s, since ${said.why}`
+				: `a spare left before it warmed, after ${inSeconds(lived)} s, since ${said.why}`
+			: {
+					"left untaken": `a warm spare left untaken after ${inSeconds(lived)} s`,
+					"never warmed": `stopped a spare that never warmed within ${inSeconds(spareWarmWithinMs)} s`,
+					"ended cold": `a spare ended before it warmed, after ${inSeconds(lived)} s`,
+				}[why];
+		options.say?.(`${kept.slot.unit}: ${line}`);
+		if (!said?.grew) spareLost(lived);
 		void leave(kept.slot, stopNow);
 	}
 
@@ -935,6 +952,9 @@ export function childSupervisor(options: {
 					cold = Date.now() - kept.started > spareWarmWithinMs;
 				else if (version !== null) sawWarm(kept);
 			}
+			const said = gone
+				? await spareLeave(spareMarks(kept.slot.file))
+				: undefined;
 			// A take that began meanwhile settles it instead.
 			if (spare !== kept || takingSpare) return;
 			if (!wanted) {
@@ -943,7 +963,7 @@ export function childSupervisor(options: {
 					`${kept.slot.unit}: stopped the spare, since the policy keeps none`,
 				);
 				void leave(kept.slot, true);
-			} else if (gone) spareLeft(kept, "left untaken", false);
+			} else if (gone) spareLeft(kept, "left untaken", false, said);
 			else if (cold) spareLeft(kept, "never warmed", true);
 		}
 		keepSpare();
@@ -964,7 +984,8 @@ export function childSupervisor(options: {
 			const gone = await units.gone(kept.slot.unit).catch(() => undefined);
 			if (gone !== false) {
 				if (gone) {
-					spareLeft(kept, "left untaken", false);
+					const said = await spareLeave(spareMarks(kept.slot.file));
+					spareLeft(kept, "left untaken", false, said);
 					spareSoon();
 				}
 				return undefined;
@@ -986,7 +1007,7 @@ export function childSupervisor(options: {
 			}
 			// Its mark gone since it was read, the spare is leaving on its own.
 			if (!(await takeSpare(marks))) {
-				spareLeft(kept, "left untaken", false);
+				spareLeft(kept, "left untaken", false, await spareLeave(marks));
 				spareSoon();
 				return undefined;
 			}

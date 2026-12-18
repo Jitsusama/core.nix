@@ -15,6 +15,7 @@ import os from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	becameOf,
 	hyphaOfTag,
 	type KnownCell,
 	knownCellSaid,
@@ -49,8 +50,13 @@ function ran(started: string, machine?: string): string[] {
 	];
 }
 
-/** A hypha's README under the folder, with the sessions it lists. */
-function readme(id: string, sessions: string[] = [], status = "active") {
+/** A hypha's README under the folder, with the sessions and other lines it lists. */
+function readme(
+	id: string,
+	sessions: string[] = [],
+	status = "active",
+	more: string[] = [],
+) {
 	mkdirSync(join(hyphae, id), { recursive: true });
 	writeFileSync(
 		join(hyphae, id, "README.md"),
@@ -65,6 +71,7 @@ function readme(id: string, sessions: string[] = [], status = "active") {
 			"started: 2026-12-17",
 			"updated: 2026-12-17",
 			...(sessions.length > 0 ? ["sessions:", ...sessions] : []),
+			...more,
 			"---",
 			"# Count the Sends Refused",
 			"",
@@ -88,6 +95,19 @@ describe("the hypha a tag names", () => {
 			ranAt: Date.parse("2026-12-17T09:00:00.000Z"),
 		});
 	});
+
+	it.each([
+		["asker: XP2B6K", "XP2B6K"],
+		["split-from: xp2b6k", "XP2B6K"],
+		["asker: person", undefined],
+	])(
+		"reads the cell its record names as asking for it: %s",
+		async (line, asker) => {
+			readme("QEST-20261217-ZQ7K2M", [], "active", [line]);
+
+			expect((await hyphaOfTag(hyphae, "ZQ7K2M"))?.asker).toBe(asker);
+		},
+	);
 
 	// A node names a machine with no name of its own by its host's first
 	// label, and how a machine stands is asked by the node's name.
@@ -262,7 +282,7 @@ describe("what a sender is told of a known cell", () => {
 
 	it("says either where no node says how its machine stands", () => {
 		expect(knownCellSaid(known())).toBe(
-			`kestrel, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended, or kestrel is stopped or out of reach. ${WAY}`,
+			`kestrel, the machine ZQ7K2M was last on, tells of no session by that address here, and no record says why: its cell ended, or kestrel is stopped or out of reach. ${WAY}`,
 		);
 	});
 
@@ -373,6 +393,60 @@ describe("what a sender is told of a known cell", () => {
 			}),
 		).toBe(
 			"no session goes by ZQ7K2M, and no record here names the machine it was on. Its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused» is kept on osprey with no other live cell on it: hypha show with QEST-20261217-ZQ7K2M reads how it stands, and mesh_send to need, with about saying what the send is about, finds the live cell that works on it.",
+		);
+	});
+
+	// By 18 December an answer to a cell a node had let go was refused
+	// five times in four sessions in a day with no word of which it was.
+	it("says the end its session said, with its time, over how its machine stands", () => {
+		const endedAt = "2026-12-17T09:40:00.000Z";
+		const now = new Date("2026-12-17T10:00:00.000Z");
+
+		expect(knownCellSaid(known({ endedAt, stands: "stopped" }), now)).toBe(
+			`kestrel, the machine ZQ7K2M was last on, said at ${clock({ at: endedAt }, now)} that its session ended: its cell ended. ${WAY}`,
+		);
+	});
+
+	it("says a link that dropped with no end said, where no node says how its machine stands", () => {
+		const dropped = "2026-12-17T09:40:00.000Z";
+		const now = new Date("2026-12-17T10:00:00.000Z");
+
+		expect(knownCellSaid(known({ quietSince: Date.parse(dropped) }), now)).toBe(
+			`kestrel, the machine ZQ7K2M was last on, went out of reach at ${clock({ at: dropped }, now)}, and no session here goes by ZQ7K2M. ${WAY}`,
+		);
+	});
+
+	it("names the cell a record says asked for it, where no live cell is on its hypha", () => {
+		const asker = { address: "XP2B6K", by: "record" } as const;
+
+		expect(knownCellSaid(known({ stands: "ready", asker }))).toBe(
+			`kestrel, the machine ZQ7K2M was last on, tells of no session by that address: its cell ended. ${WAY} Its hypha's record names XP2B6K as the cell that asked for it: send it there where it is that cell's to have.`,
+		);
+		expect(
+			knownCellSaid(known({ stands: "ready", asker, on: ["P9R1KI"] })),
+		).not.toContain("XP2B6K");
+	});
+
+	it.each([
+		["ended", { endedAt: "2026-12-17T09:40:00.000Z", stands: "stopped" }],
+		["ended", { stands: "ready" }],
+		["ended", { hypha: { ...hypha, status: "retired" }, quietSince: 1 }],
+		["quiet", { stands: "stopped" }],
+		["quiet", { stands: "unreachable" }],
+		["quiet", { quietSince: 1 }],
+		["untold", {}],
+		// A record's newest session may be another cell's: no node says it went.
+		["untold", { went: false, stands: "stopped" }],
+	] as const)("reads what became of it: %s, of %j", (became, over) => {
+		expect(becameOf(known(over), new Date())).toBe(became);
+	});
+
+	it("reads a carry under way before anything else", () => {
+		const now = new Date("2026-12-17T10:00:00.000Z");
+		const carried = { to: "osprey", since: "2026-12-17T09:50:00.000Z" };
+
+		expect(becameOf(known({ carried, stands: "stopped" }), now)).toBe(
+			"carried",
 		);
 	});
 

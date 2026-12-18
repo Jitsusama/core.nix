@@ -2,7 +2,7 @@
 # its turn comes (queued-exec.ts), where the git folder is one a
 # sandboxed command writes. The guard read what the rebase kept when
 # the git was asked for (halted-git.ts), which may be hours before it
-# runs: a World rebase waits its turn in the machine's queue, and a
+# runs: a rebase in a heavy checkout waits its turn in the machine's queue, and a
 # command can write a step that runs a program, or a strategy, in
 # between (council 000016 on #2688, F19).
 #

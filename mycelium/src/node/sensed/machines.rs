@@ -107,10 +107,10 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::source::{Reads, shown};
-use super::staying::{Judging, leaves, opens_to_machine};
+use super::staying::{Judging, leaves, opens_to_machine, unsummed};
 use super::{Kept, Shared, Tray};
 use crate::declared::Kind;
-use crate::sense::Unit;
+use crate::sense::{Open, Unit};
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
@@ -477,12 +477,13 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
 /// which is the last line's where it was cut and `seq`, the node's own,
 /// where every one was told. A line says whether its unit ended only
 /// where `ends`, as a line of `changes` does and one of a source the
-/// table says doesn't.
+/// table says doesn't, and a line of a unit `table` says stays here
+/// goes with no sum ([`unsummed`]).
 fn answered(
     moved: BTreeMap<u64, (&Unit, &Kept)>,
     shut: Vec<String>,
     seq: u64,
-    ends: bool,
+    (ends, table): (bool, &Open),
 ) -> Response {
     // What the answer costs before any line, its count written as
     // long as one can be.
@@ -494,7 +495,7 @@ fn answered(
     let mut room = LONGEST.saturating_sub(written(&Ok(bare)));
     let (mut lines, mut count, all) = (Vec::new(), seq, moved.len());
     for (at, (unit, kept)) in moved {
-        let line = told(unit, kept, ends);
+        let line = unsummed(table, unit, told(unit, kept, ends));
         // With the comma that sets it apart from the line before.
         let long = line.to_string().len() + 1;
         // The first is told however long, since an answer cut to
@@ -582,7 +583,7 @@ impl Tray {
         let after = if after > held.seq { 0 } else { after };
         let mut moved = held.told_beneath(&open, after, &named);
         moved.retain(|_, (unit, _)| leaves(&table, unit, judged));
-        Ok(answered(moved, shut, held.seq, ends))
+        Ok(answered(moved, shut, held.seq, (ends, table.as_ref())))
     }
 
     /// Each unit some worker machine asks of, having let go of what

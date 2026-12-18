@@ -296,6 +296,9 @@ impl<S: Store> Shared<S> {
                 &timings,
                 heard.record(carry, (&here, Some(&to)), (now, took)),
             );
+            // Its line is kept, so what it took is told now, with the
+            // carry it tells of, and waits on no look of the minute.
+            telling.tell_carries();
         });
     }
 

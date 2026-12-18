@@ -46,6 +46,19 @@
 # host shows it (laid-run.sh says each step). This waits for the run's
 # end and prints what it left, ending 0 on a yes.
 #
+# While it waits it prints each step the run says, as the road
+# carries it: the run adds a line a step to its out/said.txt, and a
+# road that carries those as the run goes adds each to said/TAG in
+# its folder at the writer's seat, which this reads each two seconds.
+# On 18 December a run was weighed four times in 72 minutes, the
+# repository's gate refusing it each time for the same count, and
+# its writer's seat showed nothing between the lay and the end:
+# three cells read the refused run as a hung one. Now the line of a
+# refusal is printed as it is carried, with the gate's reason in it,
+# and whoever reads the lay's output, or said/TAG, reads the run as
+# it stands. On a road that carries nothing before a run's end the
+# lay waits as it did, and the result says each step.
+#
 # The writer then merges its own head: `review_offer merge` with the
 # head's whole id as expectedHead, which finds the yes standing and
 # merges. A yes another holder owes before the gate (docs/
@@ -129,8 +142,9 @@ refused() {
   exit "$1"
 }
 # What a file holds is another program's to write, so no return or
-# escape of its own reaches whoever reads this, and a line is bounded.
-plain() { tr -d '\000-\010\013-\037\177' | cut -c1-600; }
+# escape of its own reaches whoever reads this, and a line is bounded,
+# at `$1` characters where that is said.
+plain() { tr -d '\000-\010\013-\037\177' | cut -c1-"${1:-600}"; }
 
 # Reads origin, refuses a head that can't land, and lays the run
 # `$tag` for the head `$h` of the branch `$b`, asked by `$a`.
@@ -223,6 +237,25 @@ until [[ -s $1 ]]; do
 done
 WAITS
 
+# Prints each whole line the run has said since the last look, as
+# the road has carried them into `$said`, and counts them in `told`.
+# A line still being written, with no end yet, waits for the next
+# look: only what a newline ends is counted. A run says no line of
+# a thousand bytes, so none is cut short here. A road that has
+# carried nothing has laid no file, and that is asked before the
+# file is opened: the shell says a file it can't open for a
+# command's input in its own words, before the command's own `2>`
+# is read, so a count of no file said so at every look.
+heard() {
+  local lines
+  [[ -r $said ]] || return 0
+  lines=$(wc -l < "$said" 2> /dev/null) || return 0
+  lines=$((lines))
+  [[ $lines -gt $told ]] || return 0
+  sed -n "$((told + 1)),${lines}p" "$said" | plain 1000 | sed "s/^/head-lands: $tag says: /"
+  told=$lines
+}
+
 # Waits for the end of the run `$tag`, prints what it left and ends
 # as it ended.
 #
@@ -239,9 +272,14 @@ WAITS
 # one killed under the lay does, is started again and said anew: a
 # lay that went on waiting with none was told its end by the road
 # as well as reading it.
+#
+# What the run says as it goes is printed while the waiter lives,
+# and what is left of it once the end is laid: a lay run again for
+# the same run prints it from its first line.
 await() {
   local ended=$road/ended/$tag out came waits=$road/waits/$tag
-  local until=$((EPOCHSECONDS + secs)) first='' word=''
+  local until=$((EPOCHSECONDS + secs)) first='' word='' waiter
+  echo "head-lands: each step $tag says is printed here as the road carries it, and kept in $said"
   # However a waiter ended, the file below is what says the end.
   until [[ -s $ended ]]; do
     if [[ $EPOCHSECONDS -ge $until ]]; then
@@ -250,12 +288,18 @@ await() {
       exit 3
     fi
     bash -c "$WAITER" "head-lands-waits-$tag" "$ended" "$until" &
-    { mkdir -p "$road/waits" && echo "$!" > "$waits"; } 2> /dev/null || true
+    waiter=$!
+    { mkdir -p "$road/waits" && echo "$waiter" > "$waits"; } 2> /dev/null || true
+    while kill -0 "$waiter" 2> /dev/null; do
+      heard
+      sleep 2
+    done
     # The pause keeps a waiter that can't run from being started over
     # and over with nothing between.
-    wait "$!" || sleep 2
+    wait "$waiter" || sleep 2
   done
   rm -f "$waits"
+  heard
   echo "head-lands: $tag ended"
   plain < "$ended"
   out=$carried/$tag/out
@@ -318,6 +362,7 @@ main() {
     refused 69 "this machine has no run road at $road (no inbox there), so nothing was laid: run this from a session on a machine that has one"
 
   local tag=${a,,}-hl${n}-${h:0:8}
+  local said=$road/said/$tag told=0
   if [[ -e $road/inbox/$tag || -e $road/ended/$tag || (-n $carried && -e $carried/$tag) ]]; then
     echo "head-lands: the run $tag was laid before, so nothing is laid and this waits for it"
   else

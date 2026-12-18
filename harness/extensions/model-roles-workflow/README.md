@@ -72,15 +72,26 @@ row this machine's config names laid over it (`lib/roles/settled.ts`):
 
 ```json
 { "sections": { "roles": { "table": {
-  "watch": ["anthropic/claude-opus-5-5:medium"] } } } }
+  "watch": ["anthropic/claude-fable-5-2:high"] } } } }
 ```
 
-The shipped row for `watch` names no candidate, so a session started
-on `role/watch` runs on the machine's default model unless its
-machine's config gives the role a row. The one setting measured for
-watching rested without a message its watch owed more often than the
-default did, and the row is filled once a measure names a setting
-that misses no more than the default.
+The shipped row for `watch` names Opus 5.5 at high and no second
+candidate, so a session started on `role/watch` on a machine that
+can't ask it runs on the machine's default model, unless its
+machine's config gives the role a row. A machine whose default model
+is cheaper keeps watching on it by naming the role an empty row.
+
+The row was empty until a setting passed a bar set before any pass
+was read. A setting was replayed on real passes of sessions that wait
+and watch, beside Fable 5.2 at high, which those sessions ran on,
+asked the same passes again. The bar let it rest without a message
+both of two blind judges call needed in at most two more passes than
+Fable did, and in no more passes than Fable where either judge calls
+one needed. Over 1,175 passes of four sessions Opus 5.5 at high
+had 3 of the first against 1, and 8 of the second against 9. It
+passes at the bar's edge, and no cheaper setting measured passed it,
+so nothing follows it in the row. The change that filled the
+row, #15044, says where the measure's records are.
 
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort
@@ -102,7 +113,8 @@ its role named, as a parked, reloaded or resumed one is, holds answers
 already, so it is put back on the model that answered it last, at the
 effort it was asked at, whatever the table says by then; only where pi
 no longer has that model, or won't move to it, is it resolved as a
-fresh start is.
+fresh start is. The one move made after a start is the move up at a
+compaction, below.
 
 A session that takes a role from `/model` part way through is not
 moved. It stays on the virtual model, which goes on asking the model
@@ -142,7 +154,9 @@ the seed it hands the session, under `kind`, and the session's own
 harness reads it there (`lib/roles/handed.ts`): quest-workflow says
 it on the session's bus as it takes the seed, and waits, before the
 start's first words go, for this extension to move the session onto
-what the table names for the kind's role (`started.ts`). The session
+what the table names for the kind's role (`started.ts`). It listens
+until its runtime ends, since the bus outlives a reload and the seed's
+kind is said again at the start that follows. The session
 started on what its machine starts any session on, so a row that
 names nothing it can ask moves nothing and reads no settings, and
 neither does a move pi refuses or one that fails. A session that
@@ -195,8 +209,8 @@ does once this pi was given the roles, and can ask one of the models
 this machine's table names for it, the kind's
 role goes as the model, `--model role/find`; on another machine,
 from a pi that holds none, or for a role whose row names nothing it
-can ask, as `watch` ships, it names what it would have with no kind
-said, and its answer says why.
+can ask, it names what it would have with no kind said, and its
+answer says why.
 
 A session started with `--model role/find` carries those words into
 every restart of it. Rolling a machine's harness back past roles
@@ -205,6 +219,90 @@ model by name; its log's `started-on-role` entry says which it ran on.
 A session handed its kind in a seed names no model on its command
 line and is not held so.
 
+## A Move up at a Compaction
+
+Work turns. A session started to lead a piece of work ends up
+building it, on the model leading runs on. Over one week's real sessions the
+stretch before a compaction was mostly building at 178 of 210
+compaction moments, whatever each session was started for.
+
+So a session started on a role other than `build` is moved, once,
+onto what `build` runs on here, at a compaction whose summary names
+its work as building (`drift.ts`). The harness's own summariser names
+the kind as it writes the summary (`compaction-workflow`, The Kind of
+Work It Names), and the compaction's end says it on the session's
+bus. Where the kind is `build` or `study`, and the `build` row names
+a model this machine can ask that is not the one the session runs
+on, the session is put on it at the row's effort (the start's own,
+where its command line named one), once the summary is applied and
+before its next request. A compaction is when that costs least: the
+context is at its smallest and the new model writes it to its cache
+once, about $0.94 at the median of that week. A session with a
+window is told, in one line, where it was moved from and to.
+
+Its log keeps the move in an entry, `moved-on-drift`: the row it was
+started under, `build`, the kind named, the model and effort it was
+put on, and the compaction that named the kind. A session started
+again with its role named is put back on the later of that move and
+its last answer, so one stopped before the model it was moved to has
+answered comes back there, and the spend ledger books its work from
+the move on to `build` (`spend-workflow`). Where that model can't be
+asked any more, it is started as `build` resolves here and not as
+the role it names, since it is a session of building from its move
+on.
+
+The rule is narrow by measure:
+
+- **Only a session a start put on a role, on that start's model ever
+  since.** One the person put on a model, at its start or with
+  `/model` since, is never moved, and is not asked for the line; nor
+  is one they put on another model and then back. The log is what
+  says so, and a change to the start's own model is what a start
+  writes as it puts a session back: a person who picks the very
+  model the start left it on, or a role and then that model, reads
+  as having chosen nothing.
+- **Only up.** Nothing moves a session down: work alternates, and in
+  that week a rule that moved both ways changed one session's model
+  up to 40 times.
+- **Only once, and only at a compaction.** A session that never
+  compacts is never moved, and no second, cheaper model is asked for
+  the kind between compactions.
+- **No line, no move.** A summary with no such line or one naming no
+  kind, a summary pi's own summariser wrote, a `build` row that names
+  nothing this machine can ask or names the session's own model, and
+  a move pi refuses all leave the session where it is with nothing
+  written, and the next compaction asks again.
+- **In doubt, no move.** A machine whose own rows can't be read is
+  not moved onto the shipped row, which is not what building runs on
+  there. A move the log would not keep, or one pi fails part way, is
+  put back, since no start, no later compaction and no ledger would
+  know of it; and a session put back stays for good, its log no
+  longer telling it from one the person put on a model. A session
+  with a window is told, in one line, why it stays, for these, for a
+  move pi refuses or fails, and for a compaction that went on first:
+  never in an error's own words, which may be a credential tool's.
+  One with no window is told nothing, and its log keeps nothing of a
+  move not made. The kind is a model's word about text the session
+  read, which may be written to steer it; all it can reach is this
+  one move, onto this machine's own `build` row.
+- **A machine can turn it off.** `PI_MOVE_UP=off` in a session's
+  environment, or a line `off` in the file `move-up` of this
+  extension's state folder, which is read as each summary is asked
+  for and so reaches sessions already running. No summary is then
+  asked for its kind, and nothing moves.
+
+The compaction's end waits for the move for fifteen seconds at most,
+as a start waits for its kind's (`MOVE_WAIT_MS`). Who may be moved is
+read again just before pi is asked, the table and the credentials
+having been waited on, and a move not yet asked of pi by the time the
+compaction has gone on is not made. Only a move pi is already making
+then lands when pi answers, with the session's next request perhaps
+already out on the model it was on; where the person has put the
+session on a model meanwhile, it is put back on theirs, and where
+another compaction's move landed first, that one is kept. The listener is taken off the bus
+as its runtime ends, so a reload leaves no second one to move the
+session.
+
 ## Files
 
 - `index.ts`: registration and the command handler.
@@ -212,6 +310,8 @@ line and is not held so.
   the move at a session's start, for one started on a role and for
   one handed a kind of work, and the way back for a session started
   again.
+- `drift.ts`: the one move up, at a compaction whose summary names
+  the work of a session started on a lesser role as building.
 - `machine-default.ts`: the model pi's settings start a session on
   where its start names none.
 - `reading.ts`: what `/model-roles` reads of a session, the roles

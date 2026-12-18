@@ -11,6 +11,13 @@
  * so the reader keeps asking until GitHub says there is no
  * more; stopping at the first page silently loses the tail of
  * a long review.
+ *
+ * Every write goes through the exec its machine gives for the
+ * repository written to (`host-writes.ts`). A reply goes by REST and
+ * a thread is resolved by the plain mutation, its one variable the
+ * thread's id, since a machine may keep its host program to those;
+ * reopening a thread has no other form than a mutation, and is
+ * refused where the machine says its program refuses them.
  */
 
 import { unlink, writeFile } from "node:fs/promises";
@@ -32,6 +39,11 @@ import type {
 	WireReview,
 } from "../../conversation.ts";
 import type { ConversationFacet } from "../../provider.ts";
+import {
+	type HostWrites,
+	mutationRefused,
+	writesAnywhere,
+} from "../host-writes.ts";
 import { GHOST, ownerRepoFromKey } from "./claims.ts";
 
 /** Message id prefixes, naming which REST route owns the id. */
@@ -45,11 +57,15 @@ const THREADS_QUERY = graphqlFile(
 	new URL("./threads.graphql", import.meta.url),
 );
 
-const REPLY_MUTATION = graphqlFile(new URL("./reply.graphql", import.meta.url));
-
+/**
+ * Marks a review thread resolved. Its file holds the operation alone,
+ * with no comment line, and it is sent with its name taken off and
+ * the thread's id as its one variable: the one form of a mutation a
+ * machine that keeps its host program may still take.
+ */
 const RESOLVE_MUTATION = graphqlFile(
 	new URL("./resolve.graphql", import.meta.url),
-);
+).replace(/^mutation \w+/, "mutation");
 
 const UNRESOLVE_MUTATION = graphqlFile(
 	new URL("./unresolve.graphql", import.meta.url),
@@ -285,10 +301,21 @@ function reactionRoute(slug: string, message: Message): string {
 	);
 }
 
-/** Build the conversation facet. */
-export function githubConversation(exec: Exec): ConversationFacet {
-	async function api<T>(args: string[], what: string): Promise<T> {
-		const stdout = await run(exec, "gh", ["api", ...args], what);
+/**
+ * Build the conversation facet. `writes` is how its machine's writes
+ * to the host go; left out, they run as `exec` does.
+ */
+export function githubConversation(
+	exec: Exec,
+	writes: HostWrites = writesAnywhere(exec),
+): ConversationFacet {
+	/** One call of the API: a read through `exec`, a write through `through`. */
+	async function api<T>(
+		args: string[],
+		what: string,
+		through: Exec = exec,
+	): Promise<T> {
+		const stdout = await run(through, "gh", ["api", ...args], what);
 		return (stdout.trim() ? JSON.parse(stdout) : {}) as T;
 	}
 
@@ -311,17 +338,19 @@ export function githubConversation(exec: Exec): ConversationFacet {
 		query: string,
 		variables: Record<string, string | number>,
 		what: string,
+		through: Exec = exec,
 	): Promise<T> {
 		const args = ["graphql", "-f", `query=${query}`];
 		for (const [name, value] of Object.entries(variables)) {
 			// gh uses -F for numbers and -f for raw strings.
 			args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
 		}
-		return api<T>(args, what);
+		return api<T>(args, what, through);
 	}
 
-	/** Post a JSON payload through a temp file. */
+	/** Post a JSON payload to a route of `repo`'s through a temp file. */
 	async function postJson(
+		repo: RepoLocator,
 		route: string,
 		payload: unknown,
 		what: string,
@@ -336,6 +365,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 			const raw = await api<unknown>(
 				["--method", method, route, "--input", file],
 				what,
+				await writes.execFor(repo),
 			);
 			const answer = record(raw);
 			return {
@@ -418,6 +448,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 
 		async postReview(ref: ChangeRef, review: WireReview): Promise<Posted> {
 			return postJson(
+				ref.repo,
 				`repos/${slugOf(ref.repo)}/pulls/${ref.id}/reviews`,
 				{
 					event: REVIEW_EVENT[review.verdict],
@@ -436,6 +467,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 				throw new Error(`${review} is no review id of this host's`);
 			}
 			await postJson(
+				ref.repo,
 				`repos/${slugOf(ref.repo)}/pulls/${ref.id}/reviews/${review}/dismissals`,
 				{ message: why, event: "DISMISS" },
 				`dismissing review ${review} on pull request ${ref.id}`,
@@ -471,41 +503,56 @@ export function githubConversation(exec: Exec): ConversationFacet {
 				);
 			}
 			return postJson(
+				ref.repo,
 				`repos/${slugOf(ref.repo)}/pulls/${ref.id}/comments`,
 				{ ...wireComment(anchor, body), commit_id: head },
 				`posting a remark on ${anchor.subject === "file" ? anchor.path : "a line"} in pull request ${ref.id}`,
 			);
 		},
 
-		async reply(_ref, thread, body): Promise<Posted> {
-			const raw = await graphql<unknown>(
-				REPLY_MUTATION,
-				{ threadId: thread.id, body },
+		async reply(ref, thread, body): Promise<Posted> {
+			// REST hangs a reply from the comment a thread opens with, by
+			// the number the thread's read keyed it with.
+			const opened = thread.comments[0]?.id ?? "";
+			const comment = opened.startsWith(REVIEW_COMMENT)
+				? opened.slice(REVIEW_COMMENT.length)
+				: "";
+			if (!/^\d+$/.test(comment)) {
+				throw new Error(
+					`Thread ${thread.id} of ${ref.label} opens with a comment GitHub gave no number, and a reply hangs from that number, so no reply was posted. Say it as a comment on the change instead, naming the thread: \`review_say\` with \`comment\`.`,
+				);
+			}
+			return postJson(
+				ref.repo,
+				`repos/${slugOf(ref.repo)}/pulls/${ref.id}/comments/${comment}/replies`,
+				{ body },
 				`replying to thread ${thread.id}`,
 			);
-			const comment = record(
-				record(record(record(raw).data).addPullRequestReviewThreadReply)
-					.comment,
-			);
-			return {
-				...(str(comment.id) ? { id: str(comment.id) } : {}),
-				...(str(comment.url) ? { url: str(comment.url) } : {}),
-			};
 		},
 
-		async resolve(_ref, thread) {
+		async resolve(ref, thread) {
 			await graphql<unknown>(
 				RESOLVE_MUTATION,
 				{ threadId: thread.id },
 				`resolving thread ${thread.id}`,
+				await writes.execFor(ref.repo),
 			);
 		},
 
-		async unresolve(_ref, thread) {
+		async unresolve(ref, thread) {
+			if (await writes.refusesMutations()) {
+				throw new Error(
+					mutationRefused(
+						"GitHub reopens a resolved thread",
+						`thread ${thread.id} of ${ref.label} stays resolved`,
+					),
+				);
+			}
 			await graphql<unknown>(
 				UNRESOLVE_MUTATION,
 				{ threadId: thread.id },
 				`reopening thread ${thread.id}`,
+				await writes.execFor(ref.repo),
 			);
 		},
 
@@ -519,6 +566,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 					`body=${body}`,
 				],
 				`commenting on pull request ${ref.id}`,
+				await writes.execFor(ref.repo),
 			);
 			const answer = record(raw);
 			return {
@@ -537,6 +585,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 					`content=${reaction}`,
 				],
 				`reacting to ${subject.id}`,
+				await writes.execFor(ref.repo),
 			);
 		},
 

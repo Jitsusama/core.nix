@@ -41,6 +41,21 @@ onLinux {
   # them takes a newer one.
   the-harness-builds-whole = unnamed;
 
+  # The build above holds the harness's own extensions to their source
+  # by what they register, which says nothing of a module that asks
+  # where it is, since the harness's that do are run by no load, nor of
+  # what the bundler refuses, since the harness holds none of it. This
+  # has the bundler build a small harness that holds each, on the node
+  # and the rolldown the build uses, and runs what it built beside its
+  # source, in seconds and without building the harness.
+  the-harness-bundler-builds-a-module-as-its-source =
+    pkgs.runCommandLocal "the-harness-bundler-builds-a-module-as-its-source" { }
+      ''
+        ${lib.getExe unnamed.nodejs} --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+          ${./bundled-as-its-source.mjs} ${./bundled.mjs} ${unnamed.rolldown} "$PWD"
+        touch $out
+      '';
+
   # A session's carry reads each file never added for a credential with
   # gitleaks before the file goes, and believes its report only as
   # harness/lib/internal/carry/credential-files.ts tells. The harness's

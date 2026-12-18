@@ -1,0 +1,7 @@
+{
+	"name": "STORES_WITHIN_MS",
+	"where": "extensions/work-integration/sweep-passes.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How long the sweeper's count of what the engine, sandbox and host engine folders hold may take after a sweep. A count not done by then is cut short and its line says so, so the passes that follow it still run."
+}

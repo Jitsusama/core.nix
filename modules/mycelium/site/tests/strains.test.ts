@@ -6,7 +6,7 @@
 // to a screen reader and opened, and wears two ember chevrons on each tie
 // that put it something, pointing at it, clear of the ring of a question
 // waiting, none on a tie too short to hold them, faint where its tie
-// stepped back.
+// stepped back, and none crowding a busier or lit sender's round the cell.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -146,4 +146,47 @@ it("draws chevrons smaller on a phone, and faint where their tie stepped back", 
   assert.deepEqual([phone?.tip, phone?.arm, phone?.width], [[18, 0], 2.4, 1]);
   const [back] = barbsOf(ties, overloaded, shown, { phone: false, recedes: () => true });
   assert.equal(back?.alpha, 0.22);
+});
+
+/** SKIFF1 in the middle, three senders side by side on its right, and one above. */
+const crowded = new Map([
+  ["SKIFF1", { x: 0, y: 0, r: 6 }],
+  ["WREN01", { x: 100, y: -2, r: 3 }],
+  ["WREN02", { x: 100, y: 0, r: 3 }],
+  ["WREN03", { x: 100, y: 2, r: 3 }],
+  ["TERN02", { x: 0, y: -80, r: 3 }],
+]);
+
+it("leaves out a tie's chevrons that would crowd a busier sender's round the cell", () => {
+  const ties = [
+    tie(["WREN01", "SKIFF1"], [3, 0]),
+    tie(["WREN02", "SKIFF1"], [12, 0]),
+    tie(["WREN03", "SKIFF1"], [5, 0]),
+    tie(["TERN02", "SKIFF1"], [1, 0]),
+  ];
+  const tips = barbsOf(ties, overloaded, crowded, none).map(({ tip }) => tip.map(Math.round));
+  assert.deepEqual(
+    tips,
+    [
+      [22, 0],
+      [26, 0],
+      [0, -22],
+      [0, -26],
+    ],
+    "the busiest of three side by side stands, and the one above, however quiet",
+  );
+});
+
+it("keeps a lit tie's chevrons before a busier one's that stepped back", () => {
+  const ties = [tie(["WREN02", "SKIFF1"], [12, 0]), tie(["WREN03", "SKIFF1"], [2, 0])];
+  const recedes = (a: string): boolean => a === "WREN02";
+  const barbs = barbsOf(ties, overloaded, crowded, { phone: false, recedes });
+  assert.deepEqual(
+    barbs.map(({ tip, alpha }) => [tip.map(Math.round), alpha]),
+    [
+      [[22, 0], 1],
+      [[26, 1], 1],
+    ],
+    "WREN03's two, a little below its middle,, lit, and none of WREN02's faint ones over them",
+  );
 });

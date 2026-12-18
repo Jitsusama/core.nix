@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use tokio::sync::mpsc;
 
-use super::{Dial as _, Discovery as _, Filed, Found, Named, Way};
+use super::{Dial as _, Discovery as _, Filed, Found, Named, SshFile, Way};
 
 /// How long a case waits on what it needs before failing: a watch's
 /// word of a change and the read it wakes come by the machine's own
@@ -82,6 +82,114 @@ async fn a_machine_the_changed_file_still_names_is_named_afresh_ahead_of_the_clo
         afresh.is_ok(),
         "tern's line stands in a file whose text changed, and no read in {PATIENCE:?} named \
          it afresh: a machine its provider said is stopped waits on the clock to be dialled"
+    );
+}
+
+// A note laid under a line, or taken from under it, is a change of
+// that line's own note: a machine said started by one is dialled
+// as it is laid.
+#[tokio::test]
+async fn a_note_laid_under_a_line_or_taken_from_under_it_names_the_line_afresh() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    written(dir.path(), "moorage-link:tern\n");
+    let mut found = followed(dir.path());
+    let (_, tern) = next(&mut found, "the file's one line, as it is first read").await;
+    let bare = tern.write();
+
+    written(dir.path(), "moorage-link:tern\n# tern started 1\n");
+    let under = tokio::time::timeout(PATIENCE, tern.afresh(bare)).await;
+    let noted = tern.write();
+    written(dir.path(), "moorage-link:tern\n");
+    let gone = tokio::time::timeout(PATIENCE, tern.afresh(noted)).await;
+
+    assert!(
+        under.is_ok() && gone.is_ok(),
+        "a note laid under tern's line names tern afresh, and so does that note taken \
+         away: {under:?} {gone:?}"
+    );
+}
+
+// Two lines that say one way under two notes are no word of which
+// note is that way's, so it has none.
+#[tokio::test]
+async fn a_line_said_twice_under_two_notes_is_named_afresh_as_one_with_no_note() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let twice = "moorage-link:tern\n# tern stopped\nmoorage-link:tern\n# tern started 1\n";
+    written(dir.path(), twice);
+    let mut found = followed(dir.path());
+    let (_, tern) = next(&mut found, "tern, which two lines of the file say").await;
+    let was = tern.write();
+
+    written(dir.path(), &format!("{twice}moorage-link:osprey\n"));
+    let afresh = tokio::time::timeout(PATIENCE, tern.afresh(was)).await;
+
+    assert!(
+        afresh.is_ok(),
+        "neither note under tern's two lines changed, and no read in {PATIENCE:?} named \
+         tern afresh as a line was added: a way two notes speak for has no note"
+    );
+}
+
+// A file of SSH links may name a line's machine on the line under
+// it. That line is the machine's name, read once as its line is
+// dialled, and says nothing of whether it runs.
+#[tokio::test]
+async fn a_naming_line_under_a_line_of_an_ssh_file_is_no_note() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tern = "mycelium@192.0.2.5\n# mycelium@192.0.2.5 is named tern\n";
+    written(dir.path(), tern);
+    let filed = Filed {
+        listed: Vec::new(),
+        file: Vec::new(),
+        ssh_file: Some(SshFile {
+            files: vec![dir.path().join("vias")],
+            options: Vec::new(),
+            command: "mycelium".to_owned(),
+        }),
+        every: AN_HOUR,
+    };
+    let mut found = filed.found();
+    let (_, named) = next(&mut found, "the file's one destination").await;
+    let was = named.write();
+
+    written(dir.path(), &format!("{tern}mycelium@192.0.2.6\n"));
+    let afresh = tokio::time::timeout(PATIENCE, named.afresh(was)).await;
+
+    assert!(
+        afresh.is_ok(),
+        "a destination was added to a file of SSH links, and no read in {PATIENCE:?} \
+         named afresh the line whose naming line stood under it"
+    );
+}
+
+// A node's own file of the machines it started says each machine's
+// name and when on a comment above its way, so the comment straight
+// under a way is the next machine's. It says neither started nor
+// stopped, and is no note of the way above it.
+#[tokio::test]
+async fn a_comment_under_a_line_that_says_neither_started_nor_stopped_is_no_note() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (tern, skiff) = (
+        "# tern 100\nmoorage-link:tern\n",
+        "# skiff 200\nmoorage-link:skiff\n",
+    );
+    written(dir.path(), &format!("{tern}{skiff}"));
+    let mut found = followed(dir.path());
+    let (_, named) = next(&mut found, "tern, the file's first way").await;
+    let _skiff = next(&mut found, "skiff, the file's second way").await;
+    let was = named.write();
+
+    written(
+        dir.path(),
+        &format!("# tern 300\nmoorage-link:tern\n{skiff}"),
+    );
+    let afresh = tokio::time::timeout(PATIENCE, named.afresh(was)).await;
+
+    assert!(
+        afresh.is_ok(),
+        "the comment above tern's way changed and the one under it stood, and no read in \
+         {PATIENCE:?} named tern afresh: a comment that says neither `started` nor \
+         `stopped` is no note of the way above it"
     );
 }
 

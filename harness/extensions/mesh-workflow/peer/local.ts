@@ -18,7 +18,7 @@ import { bearingsIn } from "../../../lib/mesh/bearing.ts";
 import { askChemosense } from "../../../lib/mesh/chemosense.ts";
 import { cross } from "../../../lib/mesh/crossing.ts";
 import { crossAt } from "../../../lib/mesh/flow.ts";
-import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
+import { goneAsLastSaid } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
@@ -46,6 +46,7 @@ import { needSentOn } from "../tools/need-sent-on.ts";
 import { hasADoorToStartAt, startCellFor } from "../tools/need-start.ts";
 import { overloadPassed, strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
+import { openAddressRoad } from "./address-road.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
 import { openNeedRoad } from "./need-road.ts";
@@ -139,7 +140,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					nodeWordServed: nodeWordServed(m),
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;
-						return claims ? goneElsewhere(address, claims) : undefined;
+						return claims ? goneAsLastSaid(address, claims) : undefined;
 					},
 					machineStands: (machine, withinMs) =>
 						machineStandsAt(
@@ -287,4 +288,5 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 		(end) => m.atLoadEnd.push(end),
 	);
 	openNeedRoad(m.pi, local);
+	openAddressRoad(m.pi, local);
 }

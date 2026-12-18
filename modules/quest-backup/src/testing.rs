@@ -32,6 +32,25 @@ pub const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0";
 /// Shaped like a GitHub token so gitleaks' github-pat rule fires on it.
 pub const TOKEN: &str = "ghp_R8x2Lq7Vt0Nw4Kz9Pb3Hj6Mc1Yd5Fs8Ga2Ue"; // not a real token # gitleaks:allow
 
+/// A text gitleaks takes for an image, and reads nothing of the file
+/// holding it, where the file holds it `lead` bytes in: the letters DICM
+/// 128 bytes into the file. Behind a line of the run's own, as a scan
+/// lays out what gitleaks passed over (secrets.rs), it reads as text.
+pub fn taken_for_an_image(lead: usize) -> String {
+    format!("{}DICM", "x".repeat(128 - lead))
+}
+
+/// A text gitleaks reads nothing of the file holding it, `lead` bytes in,
+/// at either look a scan takes: DICM 128 bytes into the file at the
+/// first, and at the second, behind the line the scan lays it out with,
+/// ustar 257 bytes in, which gitleaks takes for an archive.
+pub fn hidden_at_both_looks(lead: usize) -> String {
+    let opening = crate::secrets::OPENING.len();
+    let image = taken_for_an_image(lead);
+    let between = "x".repeat(257 - opening - lead - image.len());
+    format!("{image}{between}ustar")
+}
+
 /// The fixed P-256 tag recipient age's tagtest plugin answers for, the same
 /// kind of recipient a laptop's TPM and a Mac's Secure Enclave give.
 pub const TAG_RECIPIENT: &str =
@@ -147,7 +166,9 @@ pub fn gits(runs: &Runs, subcommand: &str) -> usize {
 }
 
 /// What each scan a stand-in for gitleaks kept was given, oldest first:
-/// each record's text by its backup path.
+/// each record's text by its backup path, its pieces one after another
+/// (secrets/pieces.rs), or by its number where a second look laid it out
+/// under one.
 pub fn scans(kept: &Path) -> Vec<BTreeMap<String, String>> {
     fn records(folder: &Path, within: &str, found: &mut BTreeMap<String, String>) {
         for entry in fs::read_dir(folder).unwrap() {
@@ -161,10 +182,12 @@ pub fn scans(kept: &Path) -> Vec<BTreeMap<String, String>> {
             if path.is_dir() {
                 records(&path, &inside, found);
             } else {
-                found.insert(
-                    inside,
-                    String::from_utf8_lossy(&fs::read(&path).unwrap()).into(),
-                );
+                // A first look lays each piece in a folder of its number.
+                let record = inside
+                    .split_once('/')
+                    .map_or(inside.as_str(), |(_, path)| path);
+                let text: &mut String = found.entry(record.to_owned()).or_default();
+                text.push_str(&String::from_utf8_lossy(&fs::read(&path).unwrap()));
             }
         }
     }
@@ -337,16 +360,30 @@ impl Scene {
         (counted, runs)
     }
 
+    /// The scene's tools with `lines` as their gitleaks: a script in a
+    /// folder of the scene's own, named `folder`, first on their PATH.
+    pub fn gitleaks_stood_in(&self, folder: &str, lines: &str) -> Tools {
+        let stand_in = self.root().join(folder);
+        fs::create_dir_all(&stand_in).unwrap();
+        script_written_by_a_shell(&stand_in.join("gitleaks"), lines);
+        let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
+        let mut places = vec![stand_in];
+        places.extend(std::env::split_paths(&path));
+        self.tools.with(
+            "PATH",
+            std::env::join_paths(places).unwrap().to_str().unwrap(),
+        )
+    }
+
     /// The scene's tools with a stand-in for gitleaks that keeps a copy of
     /// what each scan is given, a numbered folder a scan in the folder
     /// returned, and the threads it was told to take in `threads` beside
     /// them, then runs gitleaks' own.
     pub fn scans_kept(&self) -> (Tools, PathBuf) {
-        let stand_in = self.root().join("gitleaks-kept");
-        let kept = stand_in.join("scans");
+        let kept = self.root().join("gitleaks-kept/scans");
         fs::create_dir_all(&kept).unwrap();
-        script_written_by_a_shell(
-            &stand_in.join("gitleaks"),
+        let tools = self.gitleaks_stood_in(
+            "gitleaks-kept",
             &format!(
                 "kept='{kept}'\nif [ \"$1\" = dir ]; then\n  number=$(ls \"$kept\" | wc -l)\n  \
                  cp -R \"$2\" \"$kept/$((number + 0))\"\n  \
@@ -355,13 +392,6 @@ impl Scene {
                 kept = kept.display(),
                 gitleaks = on_the_path("gitleaks").display(),
             ),
-        );
-        let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
-        let mut places = vec![stand_in];
-        places.extend(std::env::split_paths(&path));
-        let tools = self.tools.with(
-            "PATH",
-            std::env::join_paths(places).unwrap().to_str().unwrap(),
         );
         (tools, kept)
     }

@@ -7,6 +7,11 @@ import { spawnExec } from "../../../lib/core/exec/index.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { roomRefusesOrdered } from "../../../lib/internal/carry/room-takes.ts";
+import {
+	packedInOrder,
+	packsTogether,
+} from "../../../lib/internal/carry/trees-packed.ts";
+import { roomShared } from "../../../lib/internal/room/place.ts";
 import { treesHeldByNow } from "../../../lib/internal/work-records.ts";
 import {
 	type Board,
@@ -71,15 +76,25 @@ export async function treesHolding(
 	];
 }
 
-/** The first of `trees` with a rebase halted part-way, said. */
+/**
+ * The first of `trees` with a rebase halted part-way, said. They are
+ * looked at as a carry then packs them: on a room several at a time,
+ * where twenty looked at one after another took 0.14 s of each look at
+ * a session asked to begin packing within one (18 December 2026), and
+ * anywhere else each alone.
+ */
 async function rebaseHalted(
 	trees: readonly string[],
 ): Promise<string | undefined> {
 	const rebaser = createGitRebaser({ exec: spawnExec() });
-	for (const tree of trees) {
-		if (await rebaser.halted(tree).catch(() => false)) {
-			return `a rebase is halted part-way in ${tree}`;
-		}
-	}
-	return undefined;
+	const together = packsTogether(roomShared());
+	// Up to and with the first halted, in the order given.
+	const looked = await packedInOrder(
+		trees,
+		() => together,
+		(tree) => rebaser.halted(tree).catch(() => false),
+		(halted) => halted,
+	);
+	if (looked.at(-1) !== true) return undefined;
+	return `a rebase is halted part-way in ${trees[looked.length - 1]}`;
 }

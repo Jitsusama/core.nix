@@ -6,7 +6,7 @@ live from the machine's mycelium node through the local sites'
 which leaves this note behind.
 
 Every cell sits where its talk puts it: talk pulls two cells together and
-every cell pushes every other away. No group, quest, machine or hub is
+every cell pushes every other away. No group, hypha, machine or hub is
 drawn. It was redrawn so on 12 December 2026, to a drawing Joel said yes to
 that day, in the look he took for Code (the web-design skill's
 `interface.md`, The Look He Accepted).
@@ -187,7 +187,8 @@ thing that has stopped.
   never what or where. It is drawn in the mark's own strong ink, told
   from the rings by its shape. A husk and a receptor have none. To a
   screen reader a cell says "landed 3 changes today"; opened, its facts
-  say how many and when the last landed.
+  say how many and when the last landed. The canvas says how many marks
+  wear a cap (`data-caps`), painted or not.
 - A bud, a short curved hypha out of a mark's lower right edge ending in
   a round tip past every ring it may wear, on each cell the map can see
   that began less than ten minutes before the reading (`buds.ts`), by
@@ -195,15 +196,20 @@ thing that has stopped.
   of reach. It is drawn in the mark's strong ink, told from a tie by its
   curl and its round end, and the page draws again as the first falls.
   To a screen reader a cell says "just made"; opened, where no line
-  names its maker and when, its facts say how long ago it was made.
+  names its maker and when, its facts say how long ago it was made. The
+  canvas says how many marks wear a bud (`data-buds`), painted or not.
 - Two small ember chevrons on each tie into a living cell overloaded
   (`strains.ts`), pointing at it, from each cell that sent it something
   this hour, as the ties' `hour` counts tell it: sixty or more from five
   cells or more, no sender counted past twelve, and four times the
   median other living cell, harness/lib/mesh/strain.ts's bar. They are
   painted on the canvas over the lines, 16 and 20 px past the cell's
-  edge, clear of a question's ring; none where the two marks crowd. They
-  step back with their line while another cell is open. A husk has
+  edge, clear of a question's ring; none where the two marks crowd. Round
+  one cell the busiest senders' stand first, lit before stepped back, and
+  a tie's whose chevrons would stand within three arms of one already
+  there has none, so hundreds of senders read as many chevrons, never as
+  one ember band. They step back with their line while another cell is
+  open. A husk has
   none. To a screen reader, and opened, a cell says "overloaded by 75
   messages from 5 cells this hour". The canvas says how many chevrons
   it drew (`data-barbs`).
@@ -697,12 +703,12 @@ room scrolls inside itself.
 
 What a cell is for, and its plans, are its forage's (the node's `forage`
 kind, read in `forage.ts`), which the node serves only for the cells of
-the machine at hand that work on a quest, so a cell of another machine, or
-one on no quest, says neither and leaves no room for them. They came here
+the machine at hand that work on a hypha, so a cell of another machine, or
+one on no hypha, says neither and leaves no room for them. They came here
 on 12 December 2026 from a page of their own at `/forage/`, which went.
 
-- Its purpose is the first sentence of its quest's Summary, after its
-  ways out. A quest may write a paragraph there, so the page cuts it at two
+- Its purpose is the first sentence of its hypha's Summary, after its
+  ways out. A hypha may write a paragraph there, so the page cuts it at two
   lines, as `mycelium forage` cuts it in a terminal; its whole text stays
   in the page, up to the node's own 280 characters.
 - Each document it keeps is a row, plans first, then research, briefs and
@@ -714,7 +720,7 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   strip draws twenty bars at the most: a plan of more draws twenty, filled
   in its share, with one ticked step still a bar and one left still a gap.
   Past seven documents, six are rows and the rest are counted.
-- Both are its quest's own words, a stranger's: written as text, never as
+- Both are its hypha's own words, a stranger's: written as text, never as
   markup, and marked `data-said-by`, so the page's checks read them as
   quoted and not as its own; the purpose is a `blockquote`, since a
   paragraph of the page's own standing there would be the page explaining

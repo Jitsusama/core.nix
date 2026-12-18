@@ -17,6 +17,10 @@ files['modules/neovim/plugins/snacks.lua'] = { ignore = { '613' } }
 -- open-now sends these whole to a running Neovim, whatever its config.
 files['modules/open-with'] = { std = 'luajit', read_globals = { 'vim' } }
 
+-- Neovim shows a file the desktop was asked to open on this alone, with no
+-- config, and it writes into the `vim` table as a config does.
+files['modules/desktop-acts'] = { std = 'luajit', globals = { 'vim' } }
+
 -- Neovim runs the key language's lookup of its commands with no config.
 files['modules/keys'] = { std = 'luajit', read_globals = { 'vim' } }
 

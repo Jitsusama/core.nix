@@ -58,11 +58,13 @@ fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
 
 #[test]
 fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
-    let start = |proven| Request::Relayed {
-        from: "tern".to_owned(),
-        start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
-        proven,
-        made: false,
+    let start = |proven| {
+        Request::Relayed(crate::wire::RelayedStart {
+            from: "tern".to_owned(),
+            start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
+            proven,
+            made: false,
+        })
     };
     let unproven = serde_json::to_value(start(false)).expect("a relay writes");
     assert_eq!(
