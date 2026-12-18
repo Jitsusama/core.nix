@@ -2609,21 +2609,21 @@ A change found while hearing the other end is said at the next look:
   yet is looked at under no lock. KNOWN WRONG: the node and a session
   are held apart only where the session takes this lock. From the
   harness's commit f682842d on, a session takes it where another
-  account can write the quest's
-  folder, as on a worker machine, whose node runs under another account than its
-  sessions. Elsewhere, as where the node and the sessions are one
-  account, a session locks a quest by a file of its own, which this
-  node does not take, and only waits for this one to be let go, so
-  there the node waits on no session and its write can land between a
-  session's read and its write. A session waits on the node's lock for
-  five seconds and then gives up, so on a worker machine, whose sessions run
-  among processes of their own, a lock a node left by dying holds a
-  session's writes of that quest off for up to thirty seconds. A node
-  from before this names no namespace, and a session on a worker
-  machine, which can't see its process, moves its lock aside at once;
-  and it flushes no file, so a machine reset seconds after files were
-  laid there holds them under their names with no bytes, which its
-  node, started again, says as the worker machine's own change.
+  account can write the quest's folder, as on a worker machine, whose
+  node runs under another account than its sessions. Elsewhere, as
+  where the node and the sessions are one account, a session locks a
+  quest by a file of its own, which this node does not take, and only
+  waits for this one to be let go, so there the node waits on no
+  session and its write can land between a session's read and its
+  write. A session waits on the node's lock for five seconds and then
+  gives up, so on a worker machine, whose sessions run among processes
+  of their own, a lock a node left by dying holds a session's writes
+  of that quest off for up to thirty seconds. A node from before this
+  names no namespace, and a session on a worker machine, which can't
+  see its process, moves its lock aside at once; and it flushes no
+  file, so a machine reset seconds after files were laid there holds
+  them under their names with no bytes, which its node, started again,
+  says as the worker machine's own change.
 
 A node started with `--pace-shares FILE` sends the bytes of the files
 it shares, a `Piece` or a `File` with a body, only as one allowance
