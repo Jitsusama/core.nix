@@ -45,7 +45,7 @@ pub(super) mod tests {
     use super::wire::bytes;
     use super::*;
     use crate::record::Page;
-    use crate::record::talk::{Before, Came, Entry, Gained, Part, Said, Stretch, Talk};
+    use crate::record::talk::{Before, Came, Entry, Gained, Part, Said, Stretch, Talk, Writing};
     use crate::record::tests::said;
     use crate::wrote::{Folder, replied, typed};
 
@@ -330,6 +330,46 @@ pub(super) mod tests {
             assert_eq!(far, near, "a line read afar, and the line read here");
         }
         assert_eq!(afar.len(), here.len(), "as many lines");
+    }
+
+    #[test]
+    fn what_a_session_writes_is_said_of_a_far_talk_after_the_entry_that_came_with_it() {
+        let line = |said: Value| format!("{said}\n");
+        let at = "2026-12-18T19:02:37Z";
+        let so_far = line(json!({"type": "writing", "at": at, "text": "It pas"}));
+        let gone = line(json!({"type": "writing", "at": at, "gone": true}));
+        let one = entry(&typed("e1", "Run the gate"));
+        let two = entry(&replied("e2", "It passed."));
+        let followed = vec![
+            entering(),
+            out(&so_far),
+            out(&format!("{gone}{two}")),
+            PAUSE.to_owned(),
+        ];
+        let node = Node::of("talk-afar-writing", vec![answer(&[one]), followed]);
+        let (tell, said) = mpsc::channel();
+        // A case that has ended hears nothing more.
+        let heard = move |said| drop(tell.send(said));
+        let _talk = Talk::afar(node.socket(), "s1".to_owned(), heard);
+        let mut told = Vec::new();
+        while told.last() != Some(&Said::Writing(Writing::Gone)) {
+            let next = said.recv_timeout(WAITS.0);
+            told.push(next.expect("the talk says that it is written no more"));
+        }
+        told.retain(|said| matches!(said, Said::Writing(_) | Said::Gained(_)));
+        // However the node's lines came, its entry is said before
+        // that the message is written no more, and what was said
+        // written before it is the message so far.
+        let entry = told.iter().position(|said| matches!(said, Said::Gained(_)));
+        assert_eq!(
+            entry,
+            Some(told.len() - 2),
+            "its entry, then gone: {told:?}"
+        );
+        let so_far = Said::Writing(Writing::SoFar("It pas".to_owned()));
+        for before in &told[..told.len() - 2] {
+            assert_eq!(before, &so_far, "what it writes: {told:?}");
+        }
     }
 
     #[test]

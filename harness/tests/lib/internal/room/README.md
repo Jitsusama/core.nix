@@ -80,16 +80,18 @@ machine reads it, and where its sessions keep the work tool's trees.
   once past its thirty days, over real keeps of real repositories:
   by the day its folder went, the day it was kept where the folder
   was given back, or the latest day a keep beside it goes by; named
-  at one pass and taken by a later one; never taken while a folder
-  of its name lies aside or where a note fails; a removal that
-  fails said and tried no further; and what is no keep's own folder
+  at one pass and taken by a later one, two of one name at one
+  pass; never taken while a folder of its name lies aside or where
+  a note fails; a removal that fails said, with what lies there
+  still, and tried no further; and what is no keep's own folder
   never removed.
 - **`lane-aside-keep-named.test.ts`**: the day such a keep stands
   named before it goes: never taken with no mark a day old, nor
-  before twenty-four hours of its machine's running are counted;
-  the mark that names it; and its hypha's Journey, without whose
-  line, or where its record can't be told to be kept here, the keep
-  stays.
+  before twenty-four passes an hour or more apart are counted;
+  the mark that names it, which earns no more passes than its own
+  times allow; and its hypha's Journey, without whose line, or
+  where its record can't be told to be kept here or is kept here
+  no more, the keep stays.
 - **`lane-asked-back.test.ts`**: the file of who asked for which
   folder back: a row added for a session that asks, and dropped
   only once its folder lies nowhere a pass keeps one.

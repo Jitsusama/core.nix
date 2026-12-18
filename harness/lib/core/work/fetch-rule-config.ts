@@ -46,6 +46,25 @@ export async function configuredFetchRule(
 }
 
 /**
+ * Whether the checkout whose git folder is `gitDir` has its fetches
+ * ruled, or may have: a config that can't be read, or whose fetch
+ * rules hold an entry written wrong, answers that it may, for a
+ * caller that would fetch unasked and must never do so where a rule
+ * could stand. A config that isn't there names no rule.
+ */
+export async function fetchesMayBeRuled(
+	gitDir: string,
+	configPath: string = packageConfigPath(),
+): Promise<boolean> {
+	const loaded = await loadPackageConfig(configPath);
+	if (!loaded.ok) return true;
+	const { fetches, problems } = parseWorkFetches(
+		loaded.config.sections[WORK_SLUG],
+	);
+	return problems.length > 0 || byGitFolder(fetches, gitDir) !== undefined;
+}
+
+/**
  * What `keyed` holds for the git folder `gitDir`, as the `work`
  * section's entries are keyed: by its real path, with no trailing
  * slash. A checkout's push check (`push-checks.ts`) is found the same

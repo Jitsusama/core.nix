@@ -354,6 +354,32 @@ Known and kept:
   none: its log is leaving. A talk the steer opened says `failed`
   with why.
 
+## A Room's Wake
+
+A cloud machine's watcher, `room-wake`, lays a steer of words from
+the machine, `by` `room-wake`, for each mesh question or answer sent
+to a lane: "A mesh message waits for you: ID from FROM (INTENT)." It
+was laid to wake a lane whose harness passed such a message by as its
+own, which this harness no longer does, so it only points at a
+message the mesh hands the session itself and keeps until it is read
+([`peer/room-wake.ts`](../peer/room-wake.ts)). Taken as a talk, it
+went into pi's queue while a run was under way, mostly after the
+message was read, and held the session's own carry as "messages wait
+for it". So:
+
+- **A message read**, taken in this runtime or below the read marker
+  a start catches up from: the wake is passed by, starting nothing,
+  and the log notes it (`mesh-wake-passed`, with the steer's `file`
+  and the message's `id`).
+- **A message not read, in a run under way**: the words are handed
+  over with no turn, as words that ask none are, so pi queues
+  nothing.
+- **A message not read, the session idle**: the words are a talk and
+  start a turn, as before.
+
+Only words of exactly that opening, from the machine, by `room-wake`
+and with no act, are such a wake; any other is taken as it was.
+
 ## Whose a Steer Is
 
 A steer's file says whom it claims, never who wrote it: anything

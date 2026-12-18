@@ -381,6 +381,39 @@ describe("a session ending itself over the mesh", () => {
 		expect(journey()).toContain("took back the row");
 	});
 
+	// 18 December: a cell sprouted three days before was held twice by
+	// «the person wrote in this session», of its own sprout's opening.
+	it("takes back its row on that cell's yes where the one line its log holds under no header is its sprout's opening", async () => {
+		const { end, log, tools } = await heldThenSplit();
+		log.push({
+			type: "message",
+			timestamp: new Date().toISOString(),
+			message: {
+				role: "user",
+				content:
+					'The cell HARBR1 sprouted this session from its words: "check the east route".',
+			},
+		});
+		cellIn("session-h", "HARBR1", ["#quest/harbr1"]);
+		await send(tools, "HARBR1", "question", "Did you ask for this work?");
+		const put = sentOut().find((one) => one.text.startsWith("Did you ask"));
+		fromElsewhere({
+			from: "HARBR1",
+			to: ["@7M6JKG"],
+			intent: "fyi",
+			text: "Yes: the east route was my ask.",
+			re: put?.id ?? "",
+		});
+
+		const said = await end({ undone: ["The east route is unchecked."] });
+
+		expect(said).not.toContain("the person wrote in this session");
+		expect(said).toMatch(
+			/^The row laid for the person's say at \d\d:\d\dZ is taken back: /u,
+		);
+		expect(rows(), "its row stood on").toEqual([]);
+	});
+
 	it("holds on its row where the person wrote in it, or its log can't be read, whatever its record has come to say", async () => {
 		const { end, quits, log, words } = await heldThenSplit();
 

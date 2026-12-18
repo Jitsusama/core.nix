@@ -32,6 +32,7 @@ import {
 	onCores as judged,
 	LANED_CHECK,
 	lanedRoom,
+	scriptsNamingUnit,
 } from "./support/lane-rooms.ts";
 import {
 	change,
@@ -46,6 +47,19 @@ import {
 const SCRIPTS = scriptsAtTop();
 const LENT_GATE = join(SCRIPTS, "lent-check-gate.sh");
 const HOST_GATE = join(SCRIPTS, "host-gate.sh");
+/**
+ * The gate whose word lets it name the unit lane a count of its own,
+ * and the gate whose word keeps that lane at four: one of them is the
+ * scripts as they stand, whichever way the word is.
+ */
+const WIDER_GATE = join(
+	scriptsNamingUnit("wider", SCRIPTS),
+	"lent-check-gate.sh",
+);
+const FOUR_GATE = join(
+	scriptsNamingUnit("four", SCRIPTS),
+	"lent-check-gate.sh",
+);
 /** A file a host runs, so a change that holds it owes test:host. */
 const HOSTED = "host/engine/engine.ts";
 
@@ -134,14 +148,16 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		const answered = await judged(on, LENT_GATE, sha);
 
 		expect(answered.code, answered.said).toBe(0);
-		for (const [lane, count] of [
-			["unit", 4],
-			["rest", 4],
-			["host", 8],
+		// The rest's line says too what it left to a test:host that
+		// started beside it (gate-lanes-left.test.ts).
+		for (const [lane, count, more] of [
+			["unit", 4, ""],
+			["rest", 4, ", \\d+ files left to test:host: .+"],
+			["host", 8, ""],
 		])
 			expect(answered.said).toMatch(
 				new RegExp(
-					`^lent-check-gate: lane ${lane}, ${count} at once: ended 0 in \\d+ s, load \\S+$`,
+					`^lent-check-gate: lane ${lane}, ${count} at once: ended 0 in \\d+ s, load [^\\s,]+${more}$`,
 					"m",
 				),
 			);
@@ -249,12 +265,12 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		[192, undefined, [32, 4, 16]],
 		[32, "3", [16, 3, 3]],
 	])(
-		"names the unit lane what the others leave, where the head's config reads it: on %i, its shell naming %s",
+		"names the unit lane what the others leave, where its word is wider and the head's config reads it: on %i, its shell naming %s",
 		async (cores, named, [unit = 0, rest = 0, host = 0]) => {
 			const on = await machine();
 			const sha = await laned(on, HOSTED, CONFIG);
 
-			const answered = await judged(on, LENT_GATE, sha, cores, {
+			const answered = await judged(on, WIDER_GATE, sha, cores, {
 				PI_UNIT_WORKERS: "64",
 				...(named === undefined ? {} : { PI_HOST_WORKERS: named }),
 			});
@@ -281,6 +297,28 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		},
 	);
 
+	// One line of gate-lanes.sh puts the lane back: twelve at once
+	// reached main on 18 December 2026, and within the hour one host
+	// case had timed out in test:host on four heads' gates.
+	it("keeps the unit lane at four where its word isn't wider, whatever the room and the head's config", async () => {
+		const on = await machine();
+		const sha = await laned(on, HOSTED, CONFIG);
+
+		const answered = await judged(on, FOUR_GATE, sha, 32, {
+			FAKE_MACHINE_CORES: "96",
+			PI_UNIT_WORKERS: "64",
+		});
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(
+			"on 32 cores: the unit tests it reaches 4 files at once, the rest of the check 4, and test:host 16 where it is owed",
+		);
+		expect(
+			given(kept(on, sha, "lent-check"), "lane unit at", "PI_UNIT_WORKERS"),
+			"the unit lane was named a count",
+		).toBe("unset");
+	});
+
 	// vitest.config.ts counts the machine's cores, so a run given a
 	// share of a large machine ran sixteen files of test:host in turn.
 	it.each([
@@ -293,7 +331,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 			const on = await machine();
 			const sha = await laned(on, HOSTED, CONFIG);
 
-			const answered = await judged(on, LENT_GATE, sha, cores, {
+			const answered = await judged(on, WIDER_GATE, sha, cores, {
 				FAKE_MACHINE_CORES: "96",
 			});
 
@@ -430,7 +468,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		).toBeLessThan(40_000);
 		expect(answered.said).toContain("tsc: lib/broken-rest.ts is wrong");
 		expect(answered.said).toMatch(
-			/^lent-check-gate: lane rest, 4 at once: ended 3 in \d+ s, load \S+$/m,
+			/^lent-check-gate: lane rest, 4 at once: ended 3 in \d+ s, load [^\s,]+, \d+ files left to test:host: .+$/m,
 		);
 		expect(answered.said).toMatch(
 			/^lent-check-gate: lane unit, 4 at once: stopped after \d+ s, since lane rest had failed$/m,

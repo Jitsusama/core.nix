@@ -56,7 +56,7 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     let side = machines_place::side_of(survey, page.machine);
     Some(Made {
         rows: rows.into_iter().map(Row::made).collect(),
-        beside: vec![page::named_head(&page.place, page.name, &side)],
+        beside: vec![page::named_head(&page.place, page.said(), &side)],
     })
 }
 
@@ -72,7 +72,9 @@ pub fn drawer(survey: &Survey, name: &str, realm: &str) -> Option<Value> {
     };
     let key = format!("{DRAWER}{}", page.name);
     let made = place(survey, name)?;
-    Some(page::drawer(&key, page.name, &eyebrow, &made))
+    // Titled as its row is named; its whole name is the fact Name,
+    // folded with what names it, as on its page.
+    Some(page::drawer(&key, page.said(), &eyebrow, &made))
 }
 
 /// The networks a machine's cells are in (`machine/<name>/networks`).
@@ -119,6 +121,12 @@ impl<'s, 'a> Page<'s, 'a> {
             place: ready::named(&["machine", name]),
             cells: survey.held_by(name),
         })
+    }
+
+    /// What the machine is said as: the name its node says a person
+    /// can say, where that names it alone, else its whole name.
+    fn said(&self) -> &'s str {
+        self.survey.called(self.name)
     }
 
     fn part(&self, id: &str) -> Row {
@@ -843,7 +851,11 @@ mod tests {
             json!("row:machine/heron/networks:network:ties.reef02")
         );
         let links = machines(&survey, "heron").expect("heron is listed");
-        assert_eq!(names(&links), ["harbour", "osprey", "tern", "skiff"]);
+        assert_eq!(
+            names(&links),
+            ["harbour", "osprey", "petrel", "skiff"],
+            "each link by the name its node calls it, tern as petrel"
+        );
         assert_eq!(
             links.rows[3]["side"][0],
             json!({"said": "out of reach", "hue": "muted", "keep": 3}),

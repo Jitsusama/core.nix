@@ -24,13 +24,17 @@
 //! is asked of no other. Only the word that it is held is that
 //! machine's alone: no other end keeps this one as holding a file
 //! by its word.
+//!
+//! A file is held only with its bytes: another machine's that the
+//! ledger holds under the hash named while what stands on the disk
+//! is other ([`Ledger::lacks`]) takes its turn and is asked for.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::Arc;
 
 use super::asked_apart::{Waits, place_of, said_in_order};
-use super::{Exchange, Ledger, Made, Pieces, Places, Say, State, holds_of};
+use super::{Exchange, Ledger, Made, Pieces, Places, Say, State, holds_of, shared_of};
 
 /// What a link keeps of the files it hasn't asked for yet.
 #[derive(Debug, Default)]
@@ -68,19 +72,20 @@ impl Left {
 
     /// The turns of quest `id`'s files as one call of
     /// [`Exchange::ask_more`] gives them out, read off these and
-    /// the quest's ledger among `places`, on a link to a machine
-    /// that made this one or didn't, as `maker` says.
+    /// the quest's ledger among `places`, on `machine`'s link to a
+    /// machine that made this one or didn't, as `maker` says.
     pub(super) fn turns<'a>(
         &'a mut self,
         places: &'a Places,
         id: &'a str,
-        maker: bool,
+        (machine, maker): (&'a str, bool),
     ) -> Turns<'a> {
         Turns {
             staged: &mut self.staged,
             waits: self.waits.entry(id.to_owned()).or_default(),
             places,
             id,
+            machine,
             maker,
             ledger: None,
             held: BTreeMap::new(),
@@ -109,6 +114,8 @@ pub(super) struct Turns<'a> {
     waits: &'a mut Waits,
     places: &'a Places,
     id: &'a str,
+    /// This machine's name.
+    machine: &'a str,
     /// Whether the other end's machine made this one.
     maker: bool,
     /// The quest's ledger, looked at once, as the first file whose
@@ -149,12 +156,19 @@ impl Turns<'_> {
     }
 
     /// What this end holds of file `key` where its ledger holds it
-    /// under the hash `named`.
+    /// under the hash `named` and its bytes are here: one of the
+    /// record whose bytes this end lacks ([`Ledger::lacks`]) is not
+    /// held, and takes its turn.
     fn held_under(&mut self, key: &str, named: &str) -> Option<State> {
         let look = || self.places.ledgers().look(self.id);
         let ledger = self.ledger.get_or_insert_with(look).as_ref().ok()?;
         let state = ledger.state_of(key);
-        (state.hash.as_deref() == Some(named)).then_some(state)
+        // Its record alone is read: no file of a scratch is lacked.
+        let lacked = || {
+            let quest = self.places.quest_as(self.id, ledger, true);
+            shared_of(key).is_some_and(|shared| ledger.lacks((&quest, &shared), self.machine))
+        };
+        (state.hash.as_deref() == Some(named) && !lacked()).then_some(state)
     }
 
     /// `wants`, the asks these turns gave out, in the order asks are

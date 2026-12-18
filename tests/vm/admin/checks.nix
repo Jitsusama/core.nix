@@ -142,7 +142,9 @@ onLinux {
   vm-niri-is-traced-by-its-own = import ./niri-off-cpu.nix { inherit self pkgs; };
   # Whether root is given only the builders nix-offload's lines trust,
   # in files the lender's account can't write, shows only with systemd
-  # running the service as its own account.
+  # running the service as its own account; and whether root's unit, shut
+  # in as it is, still brings back what a lent builder holds, only with
+  # a real ssh, a real daemon and the unit's own fence.
   vm-root-builds-only-where-it-trusts = import ./offload-lines.nix { inherit self pkgs; };
   # Whether a pi host's unit restarts a wedged host, and leaves one that
   # keeps crashing down, shows only with the account's own systemd running it.

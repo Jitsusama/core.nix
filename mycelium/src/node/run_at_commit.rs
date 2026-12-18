@@ -199,21 +199,31 @@ fn gone(scratch: &Path, clears: Option<Vec<String>>) {
 }
 
 /// Has `scratch` cleared by `words` ([`cleared`]) and removes it
-/// after, saying once where it still stands, then lets it out of
-/// this process's hand.
+/// after, saying once where it still stands, and where it is gone
+/// though what cleared it didn't end well, as what began anywhere
+/// else ends; then lets it out of this process's hand.
 async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
     let cleared = cleared(&scratch, words).await;
     let how = match &cleared {
         Ok(()) => "ended well".to_owned(),
         Err(how) => how.clone(),
     };
-    match tokio::fs::remove_dir_all(&scratch).await {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => untaken(
+    let stands = match tokio::fs::remove_dir_all(&scratch).await {
+        Ok(()) => None,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => Some(error),
+    };
+    match (stands, cleared) {
+        (Some(error), _) => untaken(
             &scratch,
             &format!("{error}, and what clears it as the account that wrote there {how}"),
         ),
+        (None, Err(how)) => said!(
+            "a stranger's scratch at {} is gone, but what clears it as the account that \
+             wrote there {how}",
+            scratch.display().to_string().escape_debug()
+        ),
+        (None, Ok(())) => {}
     }
     let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
     going.remove(&scratch);
@@ -225,17 +235,22 @@ async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
 /// [`run::stranger::CLEARED_WITHIN`], which stops them. The folder is
 /// opened here, following no link, and entered as it is opened, so
 /// what is cleared is a folder that stands at its name and nothing
-/// a link there points at.
+/// a link there points at; and the words are told its whole path
+/// ([`run::stranger::clears_in`]), so begun anywhere else they
+/// delete nothing.
 ///
 /// # Errors
 ///
 /// With how they ended where they didn't end well, to follow "what
 /// clears it".
-async fn cleared(scratch: &Path, words: Vec<String>) -> Result<(), String> {
+async fn cleared(scratch: &Path, mut words: Vec<String>) -> Result<(), String> {
     use rustix::fs::{Mode, OFlags};
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
-    let begins = rustix::fs::open(scratch, flags, Mode::empty())
-        .map_err(|error| format!("couldn't begin there: {error}"))?;
+    let unbegun = |error: &dyn std::fmt::Display| format!("couldn't begin there: {error}");
+    let begins =
+        rustix::fs::open(scratch, flags, Mode::empty()).map_err(|error| unbegun(&error))?;
+    let whole = std::fs::canonicalize(scratch).map_err(|error| unbegun(&error))?;
+    words.extend(run::stranger::clears_in(&whole));
     let (ran, said) = mpsc::channel(run::BACKLOG);
     let told = (None, Some(scratch.join("tmp")));
     let (begins, by) = (run::Folder::Opened(begins), By::Agent(Kind::Strict));

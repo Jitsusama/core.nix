@@ -10,8 +10,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LISTED_FIRST_MS } from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
 import { unregisterTreeProvider } from "../../../../lib/core/tree/index.ts";
+import { LISTED_FIRST_MS } from "../../../../lib/core/work/listed-first.ts";
 import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
 import {
 	A_WEEK_ON,

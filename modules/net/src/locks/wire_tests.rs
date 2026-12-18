@@ -30,7 +30,7 @@ fn a_frame_carries_the_owner_and_the_code_only_where_the_lock_wants_them() {
     ];
     for (ask, written) in frames {
         assert_eq!(
-            frame(ask, &code),
+            frame_carrying(ask, &code, &[]),
             hex(written),
             "{ask:?}, as the lock's app writes it"
         );
@@ -40,7 +40,7 @@ fn a_frame_carries_the_owner_and_the_code_only_where_the_lock_wants_them() {
 #[test]
 fn a_code_goes_with_how_many_digits_it_has_so_a_leading_zero_counts() {
     assert_eq!(
-        frame(Ask::Login, &code("0123")),
+        frame_carrying(Ask::Login, &code("0123"), &[]),
         hex("7f0a0020000000f07b000040b1"),
         "0123 goes as 123 with four digits"
     );
@@ -78,7 +78,7 @@ fn each_block_is_sealed_on_its_own_padded_with_zeros() {
         hex("75d44222dd44e929ca9da75dde3d978b"),
         "a status ask, as the lock's app seals it"
     );
-    let login = seal(&KEY, &frame(Ask::Login, &code("123456")));
+    let login = seal(&KEY, &frame_carrying(Ask::Login, &code("123456"), &[]));
     assert_eq!(login, hex("7a25c651b18e0c1fbb642ecea514491f"), "one block");
 }
 
@@ -160,6 +160,42 @@ fn a_short_status_says_only_the_bolt() {
         "some firmware stops after the door"
     );
     assert_eq!(status(&[]), Err(Unread::Short), "nothing to read");
+}
+
+#[test]
+fn a_setting_or_a_log_read_carries_its_value_after_the_ask() {
+    let code = code("123456");
+    let frames = [
+        (Ask::SetMuted, vec![1], "7f0300540112"),
+        (
+            Ask::SetAutoLock,
+            auto_lock_set(Some(30)).to_vec(),
+            "7f0500591e0001ab",
+        ),
+        (
+            Ask::History,
+            super::super::history::asking(20),
+            "7f0c004fffffffffff001400000098",
+        ),
+    ];
+    for (ask, carried, written) in frames {
+        assert_eq!(
+            frame_carrying(ask, &code, &carried),
+            hex(written),
+            "{ask:?} carries its value, with no code"
+        );
+    }
+}
+
+#[test]
+fn an_auto_lock_set_is_its_seconds_from_the_bolt_or_all_nought() {
+    assert_eq!(
+        auto_lock_set(Some(300)),
+        [0x2c, 0x01, 1],
+        "five minutes, from the bolt"
+    );
+    assert_eq!(auto_lock_set(None), [0; 3], "it doesn't lock by itself");
+    assert_eq!(auto_lock_set(Some(0)), [0; 3], "nought seconds is off");
 }
 
 #[test]

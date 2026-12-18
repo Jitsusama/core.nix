@@ -29,6 +29,7 @@ mod following;
 mod levels;
 mod outside;
 mod paging;
+mod picks;
 mod pointing;
 mod rejoined;
 mod rows;
