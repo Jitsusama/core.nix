@@ -283,24 +283,8 @@ async fn a_node_asked_at_its_socket_takes_a_send_and_says_how_its_parts_fared() 
 
     // Skiff keeps no way to tern, so the send is given up as its
     // first stream is dialled, which the next ask says once it is.
-    let given_up = json!({"Ok": {"BulkFared": {"parts": [{
-        "file": format!("{SESSION}.scratch.1.tar"),
-        "bytes": 300,
-        "sent": 0,
-        "refused": unsent::no_way("tern"),
-    }]}}});
-    let said = async {
-        while answers(&socket, ask("BulkFared", "tern")).await != given_up {
-            tokio::task::yield_now().await;
-        }
-    };
-    if tokio::time::timeout(PATIENCE, said).await.is_err() {
-        assert_eq!(
-            answers(&socket, ask("BulkFared", "tern")).await,
-            given_up,
-            "a minute on, a send to a machine no way reaches isn't said given up in words"
-        );
-    }
+    let carrys = format!("{SESSION}.scratch.1.tar");
+    given_up(&socket, &ask("BulkFared", "tern"), &carrys).await;
 }
 
 #[tokio::test]
