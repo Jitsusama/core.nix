@@ -251,6 +251,45 @@ describe("groups", () => {
 		expect(await sentTo("#osprey")).not.toContain("waiting on");
 	});
 
+	// On 18 December 2026 a peer whose person had answered its ask was
+	// still listed as asking them, since when the ask began.
+	it("says a peer whose person wrote to its ask as answered then, waiting on them no longer", async () => {
+		const since = new Date(Date.now() - 20 * 60_000).toISOString();
+		const writtenTo = new Date(Date.now() - 5 * 60_000).toISOString();
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		presences.publish({
+			session: "session-a",
+			addresses: ["WCJQSG"],
+			groups: ["#osprey"],
+			worksOn: "",
+			owns: [],
+			busy: false,
+			wants: {
+				id: `question@${since}`,
+				kind: "question",
+				since,
+				said: "merge it now, or hold it?",
+				writtenTo,
+			},
+			at: new Date().toISOString(),
+		});
+		const { tools } = await startSession();
+
+		const listed = await tools.get("mesh_groups")?.execute("call-1", {});
+		const sent = await tools.get("mesh_send")?.execute("call-s", {
+			to: "WCJQSG",
+			intent: "question",
+			text: "which qemu?",
+		});
+
+		const text = listed?.content[0]?.text ?? "";
+		expect(text).toContain(
+			`Answered by their person:\nWCJQSG: answered at ${clock({ at: writtenTo })}, its reply still to come: merge it now, or hold it?`,
+		);
+		expect(text).not.toContain("Waiting on their person");
+		expect(sent?.content[0]?.text).not.toContain("waiting on its person");
+	});
+
 	it("says a parked peer's host refused its last wake, and why, wherever it is named", async () => {
 		// A day gone by, so each says its date and time whenever this runs.
 		const refusedAt = "2026-11-01T12:00:00.000Z";

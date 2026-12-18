@@ -9,8 +9,8 @@ What the tests of a room's session folders share.
   `lane-aside-work-unseen.test.ts` both keep through it.
 - `keeps-go.ts`: what the tests of a keep's going share: such a
   folder kept beside its hypha's record, its going as a pass tells
-  its keep, a pass over the keeps at a time, a day of a machine's
-  running after one names them, and the mark a pass left.
+  its keep, a pass over the keeps at a time, a day of hourly
+  passes after one names them, and the mark a pass left.
   `lane-aside-keep-goes.test.ts` and `lane-aside-keep-named.test.ts`
   both pass through it.
 - `pass.ts`: a room with a session folder of each kind (an ended

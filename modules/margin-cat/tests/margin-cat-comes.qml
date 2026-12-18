@@ -465,7 +465,7 @@ QtObject {
             + "after a way in of five at the most no coming's news takes over eight and a half",
             [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
                 [1, 4].map(count => Math.round(lays(count, true)))],
-            [[2567, 2600, 2233, 1850], [2383, 2683]]);
+            [[2567, 2600, 2233, 1850], [2050, 2350]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

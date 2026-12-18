@@ -22,6 +22,7 @@ export {
 	type JobHold,
 	type JobHost,
 	type JobOutcome,
+	type JobSaid,
 	type JobShown,
 	type JobSpec,
 	type JobStop,
