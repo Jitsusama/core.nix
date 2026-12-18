@@ -63,12 +63,34 @@ pub fn worded(word: &str) -> bool {
 }
 
 /// What an act takes, as its row says it: the hosts an https address
-/// may be on. None where the row's `takes` was in any other shape,
-/// which runs for no ask ([`refuses_all`]).
+/// may be on, the most input it is fed ([`super::input`]), or both.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Takes {
-    /// The hosts, each a name as [`hosted`] takes one.
-    pub https: Vec<String>,
+    /// The hosts its one word may be on, each a name as [`hosted`]
+    /// takes one; nothing where the row says no `https`, so the act
+    /// takes no word. No host at all where the row named them, or
+    /// its `takes` whole, in any other shape, which runs for no ask
+    /// ([`refuses_all`]).
+    pub https: Option<Vec<String>>,
+    /// The most bytes of input it is fed; nothing where the row
+    /// says no `input`, so the act is fed none. None of them
+    /// ([`super::input::UNNAMED`]) where the row named them in any
+    /// other shape, which runs for no ask too.
+    pub input: Option<u64>,
+}
+
+impl Takes {
+    /// What refuses every ask for the act `name` on `machine`,
+    /// where its row says what it takes in no shape: the hosts of
+    /// its word ([`refuses_all`]), then the most input it is fed
+    /// ([`super::input::refuses_all`]).
+    pub(super) fn unread(&self, machine: &str, name: &str) -> Option<String> {
+        if self.https.as_ref().is_some_and(Vec::is_empty) {
+            return Some(refuses_all(machine, name));
+        }
+        (self.input == Some(super::input::UNNAMED))
+            .then(|| super::input::refuses_all(machine, name))
+    }
 }
 
 /// Whether `name` is a host's: one to [`HOST_MOST`] small letters,
@@ -86,16 +108,33 @@ fn hosted(name: &str) -> bool {
         && !name.contains("..")
 }
 
-/// The hosts `said` names, where it is `{"https": [hosts]}` and
-/// nothing else and each is a host's name ([`hosted`]); none in any
-/// other shape.
+/// The hosts `said` names, where it is a list and each is a host's
+/// name ([`hosted`]); none in any other shape.
 fn hosts(said: &serde_json::Value) -> Option<Vec<String>> {
-    let said = said.as_object().filter(|said| said.len() == 1)?;
-    let named = said.get("https")?.as_array()?;
-    let named: Option<Vec<String>> = (named.iter())
+    let named: Option<Vec<String>> = (said.as_array()?.iter())
         .map(|one| one.as_str().filter(|one| hosted(one)).map(str::to_owned))
         .collect();
     named
+}
+
+/// What `said`, a row's `takes`, names: `{"https": [hosts]}`,
+/// `{"input": bytes}` or both, and nothing else. Said in any other
+/// shape it names no host, as a row whose hosts are none does.
+fn named(said: &serde_json::Value) -> Takes {
+    let keys = ["https", "input"];
+    let said = (said.as_object())
+        .filter(|said| !said.is_empty() && said.keys().all(|key| keys.contains(&key.as_str())));
+    let Some(said) = said else {
+        return Takes {
+            https: Some(Vec::new()),
+            input: None,
+        };
+    };
+    let most = |said| super::input::most(said).unwrap_or(super::input::UNNAMED);
+    Takes {
+        https: (said.get("https")).map(|said| hosts(said).unwrap_or_default()),
+        input: said.get("input").map(most),
+    }
 }
 
 /// A row's `takes` as a row reads it: what it names, or none where
@@ -110,15 +149,13 @@ fn hosts(said: &serde_json::Value) -> Option<Vec<String>> {
 /// Only where the row itself can't be read.
 pub(super) fn declared<'de, D: Deserializer<'de>>(row: D) -> Result<Option<Takes>, D::Error> {
     let said = crate::heard::word(row)?;
-    Ok(Some(Takes {
-        https: hosts(&said).unwrap_or_default(),
-    }))
+    Ok(Some(named(&said)))
 }
 
 /// What refuses the act `name` on `machine` whose row says it takes
 /// a word and names no host, or what is no host's name: what would
 /// mend it, whose that is and who is told.
-pub(super) fn refuses_all(machine: &str, name: &str) -> String {
+fn refuses_all(machine: &str, name: &str) -> String {
     format!(
         "{machine}'s act {name} names the hosts its word may be on, and what it names is \
          none or no host's name, so it is run for no ask. What mends it is its \
@@ -152,8 +189,9 @@ fn on_one(word: &str, hosts: &[String]) -> bool {
 }
 
 /// Holds the `word` an ask hands the act `name` on `machine` to what
-/// its row `takes`: none for an act that takes none, and for one
-/// that takes a word, an https address on a host the row names.
+/// its row `takes`: none for an act that takes none, one that is
+/// only fed among them, and for one that takes a word, an https
+/// address on a host the row names.
 ///
 /// # Errors
 ///
@@ -168,7 +206,7 @@ pub fn held(
 ) -> Result<(), String> {
     let alone = format!("`mycelium act {name} --on {machine}`");
     let worded = format!("`mycelium act {name} --on {machine} -- https://HOST/PAGE`");
-    match (takes, word) {
+    match (takes.and_then(|takes| takes.https.as_deref()), word) {
         (None, None) => Ok(()),
         (None, Some(_)) => Err(format!(
             "{machine}'s act {name} takes no word, and this ask hands it one, so nothing \
@@ -178,11 +216,11 @@ pub fn held(
             "{machine}'s act {name} takes one word, an https address, and this ask hands \
              it none, so nothing is run: ask it as {worded}"
         )),
-        (Some(takes), Some(word)) if on_one(word, &takes.https) => Ok(()),
-        (Some(takes), Some(_)) => Err(format!(
+        (Some(hosts), Some(word)) if on_one(word, hosts) => Ok(()),
+        (Some(hosts), Some(_)) => Err(format!(
             "{machine}'s act {name} takes one https address whose host is one of: {}. \
              This ask's word is no such address, so nothing is run: ask it as {worded}",
-            listed(&takes.https)
+            listed(hosts)
         )),
     }
 }

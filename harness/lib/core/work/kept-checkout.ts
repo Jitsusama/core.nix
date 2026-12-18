@@ -232,6 +232,30 @@ function cloneFolder(
 }
 
 /**
+ * Which checkout the call's `FOLDER` may be, for a key that spells no
+ * remote: one under a home of repositories that stands, since a tree
+ * cut from a checkout anywhere else may be one pi's git won't run in.
+ * Told only «a checkout of it on this machine», a session named a
+ * large repository's bare store, and the whole tree checked out from
+ * it was one its commit was refused in. The cut now asks before it
+ * checks anything out, which the words say of any other checkout.
+ */
+function whichCheckout(homes: readonly RepositoryHome[]): string {
+	const tops = homes
+		.map(({ top }) => top)
+		.filter((top) => kindOf(top) === "folder");
+	const last = tops.at(-1);
+	if (last === undefined) {
+		return "on this machine, whose settings name no home of repositories that stands: the work tool cuts a tree from it only where pi's git would run in that tree, and says which before anything is checked out.";
+	}
+	const named =
+		tops.length === 1
+			? `${last}, which this machine's settings name as a home of repositories`
+			: `${tops.slice(0, -1).join(", ")} or ${last}, which this machine's settings name as homes of repositories`;
+	return `under ${named}. From a checkout kept anywhere else the work tool cuts a tree only where pi's git would run in it, and says which before anything is checked out.`;
+}
+
+/**
  * Why no tree can be cut for `request`, whose repository has no
  * checkout named or kept in `homes`, ending on what a session can do:
  * the clone and the call that then works where a remote is named or
@@ -246,7 +270,7 @@ export function unplacedRefusal(
 	// a person reads the line below: a named remote may hold a token.
 	const remoteUrl = request.repo.remoteUrl ?? remoteSpelledBy(key);
 	if (remoteUrl === undefined) {
-		return `This machine can't tell where ${key} is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask ${callFrom(request, FOLDER)}, ${FOLDER} being a checkout of it on this machine.`;
+		return `This machine can't tell where ${key} is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask ${callFrom(request, FOLDER)}, ${FOLDER} being a checkout of it ${whichCheckout(homes)}`;
 	}
 	const into = cloneFolder(remoteUrl, homes);
 	const clone = `\`git clone ${withoutCredentials(remoteUrl)} ${into ?? FOLDER}\``;

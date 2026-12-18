@@ -44,11 +44,17 @@
 # An act the account does may take one word from whoever asks, an
 # https address on a host the act names (`takes.https`): the node
 # refuses any other before anything runs and hands the word to the
-# command as its one last word, through no shell. And one that must
+# command as its one last word, through no shell. One may be fed
+# its asker's input too, as its command's standard input, to the most
+# bytes the act names (`takes.input`). And one that must
 # reach the network names the hosts it reaches (`reaches`) and what
 # of the account's home it sees (`sees`): on NixOS its command then
 # runs with no network but a way out to those hosts alone (reach.py
-# beside this) and with the rest of that home hidden.
+# beside this) and with the rest of that home hidden. Such an act
+# names the folders of that home it writes too (`writes`), which keep
+# what it wrote, and what it is told (`told`): each a command the
+# account runs outside the fence before the act's own, taking nothing
+# of whoever asked, whose words the act reads in a file.
 {
   config,
   lib,
@@ -78,6 +84,18 @@ let
   under =
     path:
     path != "" && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" path);
+  # Whether a path is a folder or something in it.
+  within = folder: path: path == folder || lib.hasPrefix "${folder}/" path;
+  # A name an act is told something under: a variable's, in capitals,
+  # digits and underscores, and none the fence's own programs or the
+  # node name anything in.
+  variable =
+    name:
+    builtins.match "[A-Z][A-Z0-9_]*" name != null
+    && name != "HTTPS_PROXY"
+    && !lib.hasPrefix "MYCELIUM_" name;
+  # Where an act reads what it was told, within its fence.
+  laid = "/run/mycelium-act";
   # The home of the node's account, which an act that reaches the
   # network sees only what it names of.
   home = if cfg.account == null then "/var/empty" else config.users.users.${cfg.account}.home;
@@ -225,6 +243,23 @@ in
                   it for no one.
                 '';
               };
+              takes.input = lib.mkOption {
+                type = lib.types.nullOr (lib.types.ints.between 1 16777216);
+                default = null;
+                example = 262144;
+                description = ''
+                  The most bytes of its asker's input the act is fed,
+                  for an act the account does itself: what whoever
+                  asks it with `mycelium act NAME --on MACHINE --input`
+                  hands that command as its standard input reaches
+                  the act's command as its own, and its node refuses
+                  an ask that says more bytes follow before anything
+                  runs. Left null, the act is fed nothing, its
+                  command reads an empty input and its node refuses
+                  an ask that says input follows. A node from before
+                  the word runs the act for no one.
+                '';
+              };
               reaches = lib.mkOption {
                 type = lib.types.listOf lib.types.str;
                 default = [ ];
@@ -253,6 +288,39 @@ in
                   folder with all it holds, read-only, where it is
                   there when the act runs. Everything else of that
                   home is hidden from the act.
+                '';
+              };
+              writes = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ ".local/state/some-tool" ];
+                description = ''
+                  What an act that reaches the network writes of the
+                  account's home, each a folder under it: made where
+                  it is not there, and the act reads and changes all
+                  it holds, which stays as the act left it. Nothing
+                  the act sees is at or under one. Whatever else the
+                  act writes is gone once it ends.
+                '';
+              };
+              told = lib.mkOption {
+                type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);
+                default = { };
+                example = lib.literalExpression ''{ WHAT_IS_OPEN = [ "''${pkgs.some-tool}/bin/some-tool" "--list" ]; }'';
+                description = ''
+                  What an act that reaches the network is told before
+                  it runs, each under a variable's name by a command:
+                  a program in the store, then each word it is given.
+                  The account runs it outside the fence, with no
+                  environment, nothing on its input and no word of
+                  whoever asked, ended once it outlasts `lasts`. What
+                  it wrote is laid within the fence as a file the act
+                  can't change, `/run/mycelium-act/NAME`, ending in
+                  one line break, and the act's command finds that
+                  path in its environment as NAME. Where a command
+                  fails, the act ends as it did and its own command
+                  never runs. It is for what the act must know of a
+                  socket or a folder its fence hides.
                 '';
               };
               typedWithin = lib.mkOption {
@@ -391,10 +459,40 @@ in
                     in
                     " --ro-bind-try ${whole} ${whole}"
                   ) config.sees;
+                  # What the act writes of that home, made before the
+                  # fence, which binds only what is there, and bound
+                  # after what it sees, so a folder written within one
+                  # seen is written.
+                  written = map (path: lib.escapeShellArg "${home}/${path}") config.writes;
+                  made = lib.concatMapStrings (whole: "${tool "mkdir"} -p -- ${whole} || exit\n") written;
+                  kept = lib.concatMapStrings (whole: " --bind ${whole} ${whole}") written;
+                  # What the act is told, in name order: each command
+                  # run as the act's own is but for the fence, what it
+                  # wrote held open from the third descriptor on, and
+                  # bubblewrap handed each to lay where the act reads
+                  # it, by way of reach.py, which hands on only those
+                  # it is named.
+                  tellers = lib.imap0 (at: name: {
+                    inherit name;
+                    held = toString (at + 3);
+                    command = lib.escapeShellArgs config.told.${name};
+                  }) (lib.attrNames config.told);
+                  heard = lib.concatMapStrings (
+                    teller:
+                    "told=$(${tool "env"} -i ${ended} ${teller.command} </dev/null) || exit\n"
+                    + "exec ${teller.held}<<<\"$told\"\n"
+                  ) tellers;
+                  named = lib.concatMapStrings (teller: "${teller.name}=${laid}/${teller.name} ") tellers;
+                  holding = lib.concatMapStrings (teller: " --holding ${teller.held}") tellers;
+                  handed = lib.concatMapStrings (
+                    teller: " --ro-bind-data ${teller.held} ${laid}/${teller.name}"
+                  ) tellers;
                   out = "${pkgs.python3.interpreter} ${./reach.py}";
                   reaching =
-                    "${out}${lib.concatMapStrings (name: " --host ${lib.escapeShellArg name}") config.reaches} -- "
-                    + "${bwrap} --ro-bind / / --dev /dev --proc /proc${hidden}${seen} "
+                    "${out}${
+                      lib.concatMapStrings (name: " --host ${lib.escapeShellArg name}") config.reaches
+                    }${holding} -- "
+                    + "${bwrap} --ro-bind / / --dev /dev --proc /proc${hidden}${seen}${kept}${handed} "
                     + "--unshare-all --die-with-parent --new-session ${out} --within -- ";
                   fenced =
                     if config.reaches != [ ] then reaching else lib.optionalString config.reads "${bwrap} ${fence} ";
@@ -402,8 +500,11 @@ in
                   # The one word an act takes, as the node hands it:
                   # the program's own first, passed on whole.
                   word = lib.optionalString (config.takes.https != [ ]) " \"$1\"";
+                  # An act that is fed reads what the node feeds it;
+                  # any other reads nothing.
+                  input = lib.optionalString (config.takes.input == null) " </dev/null";
                 in
-                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\nexec ${tool "env"} -i ${ended} ${fenced}${command}${word} </dev/null";
+                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\n${heard}${made}exec ${tool "env"} -i ${named}${ended} ${fenced}${command}${word}${input}";
             };
           }
         )
@@ -452,6 +553,10 @@ in
         message = "Each act in jitsusama.mycelium.acts that takes a word is one the account does itself: as = \"account\".";
       }
       {
+        assertion = lib.all (act: act.takes.input == null || act.as == "account") (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that is fed input is one the account does itself: as = \"account\".";
+      }
+      {
         assertion = lib.all (act: lib.all host (act.takes.https ++ act.reaches)) (lib.attrValues cfg.acts);
         message = "Each host in jitsusama.mycelium.acts is named in a-z, 0-9, . and -, at most 253 of them, opening and ending with a letter or digit.";
       }
@@ -468,6 +573,37 @@ in
       {
         assertion = lib.all (act: lib.all under act.sees) (lib.attrValues cfg.acts);
         message = "Each path an act in jitsusama.mycelium.acts sees is one under the account's home, opening with no slash and with no . or .. in it.";
+      }
+      {
+        assertion = lib.all (act: act.writes == [ ] || act.reaches != [ ]) (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that names what it writes of the account's home names the hosts it reaches too: only that fence keeps it from the rest.";
+      }
+      {
+        assertion = lib.all (act: lib.all under act.writes) (lib.attrValues cfg.acts);
+        message = "Each folder an act in jitsusama.mycelium.acts writes is one under the account's home, opening with no slash and with no part that is . or ..";
+      }
+      {
+        assertion = lib.all (
+          act: lib.all (seen: !lib.any (folder: within folder seen) act.writes) act.sees
+        ) (lib.attrValues cfg.acts);
+        message = "No act in jitsusama.mycelium.acts sees a path at or under a folder it writes, which it sees whole as it is.";
+      }
+      {
+        assertion = lib.all (act: act.told == { } || act.reaches != [ ]) (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that is told something names the hosts it reaches too: one with no such fence reads it for itself.";
+      }
+      {
+        assertion = lib.all (act: lib.all variable (lib.attrNames act.told)) (lib.attrValues cfg.acts);
+        message = "Each name an act in jitsusama.mycelium.acts is told something under is a variable's, in A-Z, 0-9 and _, opening with a letter, and neither HTTPS_PROXY nor one opening MYCELIUM_.";
+      }
+      {
+        assertion = lib.all (
+          act:
+          lib.all (command: lib.hasPrefix "${builtins.storeDir}/" (lib.head command)) (
+            lib.attrValues act.told
+          )
+        ) (lib.attrValues cfg.acts);
+        message = "Each command an act in jitsusama.mycelium.acts is told by opens with a program in the store, by its whole path.";
       }
       {
         assertion = lib.all named (lib.attrNames cfg.acts);
@@ -497,10 +633,11 @@ in
     # act runs for go the same way: left out, the node runs it for any
     # session, and an empty list would run it for none. The hosts a
     # word may be on go so too: left out, the node takes no word for
-    # the act, and an empty list would run it for no ask. The seconds
-    # since the person's line go as the seconds between runs do: left
-    # out, the node holds the act to no line. The most runs such a line
-    # lets go so too: left out, the node counts none.
+    # the act, and an empty list would run it for no ask. And the most
+    # input it is fed: left out, the node feeds the act nothing. The
+    # seconds since the person's line go as the seconds between runs
+    # do: left out, the node holds the act to no line. The most runs
+    # such a line lets go so too: left out, the node counts none.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -509,7 +646,11 @@ in
       }
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
       // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
-      // lib.optionalAttrs (act.takes.https != [ ]) { inherit (act) takes; }
+      // lib.optionalAttrs (act.takes.https != [ ] || act.takes.input != null) {
+        takes =
+          lib.optionalAttrs (act.takes.https != [ ]) { inherit (act.takes) https; }
+          // lib.optionalAttrs (act.takes.input != null) { inherit (act.takes) input; };
+      }
       // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
       // lib.optionalAttrs (act.mostALine != null) { most_a_line = act.mostALine; }
     ) cfg.acts;

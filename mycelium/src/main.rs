@@ -140,6 +140,9 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/below.rs"]
+mod below;
+use below::run_below;
 #[path = "main/running.rs"]
 mod running;
 use running::Running;
@@ -613,7 +616,8 @@ enum Action {
     Senseable(SenseableAsked),
     /// Prints how the realm's network stands, for a daily read.
     ///
-    /// One JSON line says each link, `up` or `unreachable`, with how many
+    /// At a terminal, a table; anywhere else, one line of JSON, which
+    /// says each link, `up` or `unreachable`, with how many
     /// times it dropped in the last day and, while down, for how many
     /// seconds since it last stood (`downFor`, null if it never did);
     /// each machine's sessions by how they stand; how many presences
@@ -2364,13 +2368,13 @@ impl Output {
     }
 }
 
-/// The words that ask for JSON lines, taken by a read that prints nothing
-/// else: `-o json`, `--output json` and `--json`, as it was spelt before,
-/// change nothing of what it prints, so a line written for a read that
-/// draws text unasked, as `cells` does, runs on this one too. It keeps
-/// nothing, there being nothing to choose. `-o text` is refused naming
-/// the one value there is, since such a read has no text to draw and
-/// JSON in its place would be what nobody asked for.
+/// The words that ask for JSON lines, taken by a read whose answer is
+/// one: `-o json`, `--output json` and `--json`, as it was spelt
+/// before, print it whoever reads it, so a line written for `cells`,
+/// which draws text unasked, runs on this one too. Most such reads
+/// print nothing else; one drawn at a terminal ([`tabled`]) prints it
+/// there only by these. It keeps nothing, there being nothing to
+/// choose. `-o text` is refused naming the one value there is.
 struct Lines;
 
 impl clap::FromArgMatches for Lines {
@@ -2393,7 +2397,7 @@ impl clap::Args for Lines {
                     .long("output")
                     .value_name("FORMAT")
                     .value_parser(["json"])
-                    .help("How to print it: JSON lines, as it does unasked"),
+                    .help("How to print it: JSON lines, whoever reads it"),
             )
             .arg(
                 clap::Arg::new("json")
@@ -3707,8 +3711,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // so nothing is served there and nothing looked for.
     let node = matches!(action, Action::Node(_));
     if let Some(why) = place::unplaced(&realm, node, named.as_deref()) {
-        tell!("mycelium: {why}");
-        return Ok(ExitCode::from(Exit::Refused.code()));
+        return Ok(refused::ended(&why, Exit::Refused));
     }
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a worker machine has no node socket, so what it reads of the
@@ -5589,19 +5592,13 @@ fn same_folder(one: &Path, other: &Path) -> bool {
 /// is 21, where a link watches a path for each folder it shares.
 fn raise_open_files() {
     match mycelium::open_files::raise() {
-        Ok(Some(raised)) => tell!(
-            "open files: the soft limit rose from {} to {}",
-            limit_said(raised.from),
-            limit_said(raised.to)
-        ),
+        Ok(Some(raised)) => {
+            let open = mycelium::open_files::open();
+            mycelium::lines::tell(&mycelium::open_files::rose(&raised, open));
+        }
         Ok(None) => {}
         Err(error) => tell!("open files: the soft limit stays, as {error}"),
     }
-}
-
-/// A limit as said: its number, or `unlimited` where it has none.
-fn limit_said(limit: Option<u64>) -> String {
-    limit.map_or_else(|| "unlimited".to_owned(), |limit| limit.to_string())
 }
 
 /// Serves this end of a link over this process's input and output, as
@@ -7446,7 +7443,7 @@ fn shared_within(
             });
         let left = wait.left_after(began.elapsed());
         let reached = given.and_then(|()| {
-            let mut node = reached::Node::new(socket);
+            let mut node = reached::Node::woken_by(socket, &shares, &quest, &to);
             reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
         });
         // Nobody hears it once the wait for it ended.
@@ -8548,55 +8545,6 @@ fn entries_answered(
                      entry printed",
                 ));
             }
-        }
-    }
-}
-
-/// Asks the worker socket at `worker` the run `asked`, a machine and
-/// a command or an act's name, as a machine's session does of the
-/// machine beside its own: the node names the quest itself, as it
-/// lists the session that asks. It writes
-/// what the run writes as it comes and ends as it ended, or with
-/// [`DIDNT_RUN`], saying why, where the node asked that machine nothing,
-/// the machine ran nothing, or the node hung up before the run ended.
-/// A refusal opens with the command's name as `says` it, and a node
-/// from before it `took` the ask is said as that.
-fn run_below(
-    worker: &Path,
-    asked: &serde_json::Value,
-    (says, took): (&str, &str),
-) -> io::Result<ExitCode> {
-    use std::io::BufRead as _;
-    let ask = serde_json::json!({"Run": asked});
-    let mut stream = std::os::unix::net::UnixStream::connect(worker).map_err(|error| {
-        let why = format!("no node answers at {}: {error}", worker.display());
-        io::Error::new(error.kind(), why)
-    })?;
-    let mut line = ask.to_string();
-    line.push('\n');
-    stream.write_all(line.as_bytes())?;
-    let mut said = io::BufReader::new(&stream).lines();
-    let unread = |error: serde_json::Error| io::Error::new(io::ErrorKind::InvalidData, error);
-    let first = (said.next().transpose()?)
-        .ok_or_else(|| io::Error::other("the node hung up with no answer"))?;
-    match serde_json::from_str::<Reply>(&first).map_err(unread)? {
-        Ok(Response::Running { .. }) => {}
-        Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Err(why) if why.starts_with(NO_SUCH_ASK) => {
-            tell!("{says}: {}", from_before::told(took, Some(&why)));
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-        Err(why) => {
-            tell!("{says}: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    }
-    loop {
-        let ran = (said.next().transpose()?)
-            .map(|line| serde_json::from_str::<Ran>(&line).map_err(unread))
-            .transpose()?;
-        if let Some(code) = run_said(ran)? {
-            return Ok(ExitCode::from(code));
         }
     }
 }
@@ -10177,8 +10125,8 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
-/// as it does of one from before `--give`, `--unattended` or
-/// `--tolerate`, each word going only where it is said
+/// as it does of one from before `--give`, `--stays`, `--unattended`
+/// or `--tolerate`, each word going only where it is said
 /// ([`sprouting::below_before`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;

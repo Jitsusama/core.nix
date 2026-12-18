@@ -94,6 +94,7 @@ pub fn text(path: impl AsRef<Path>) -> Option<String> {
 }
 
 /// The files kept open, each under the key its reader knows it by.
+#[derive(Debug)]
 pub struct Kept<K> {
     open: HashMap<K, File>,
     /// What a file is read into.

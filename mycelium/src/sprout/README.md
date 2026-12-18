@@ -42,4 +42,8 @@ What `../sprout.rs` keeps apart from itself for its length:
   host whole and every letter small, within the most bytes one may
   be, so no asker's letters reach the program that cuts but as
   plain parts behind a host.
+- `stays.rs`: why a sprout's session stays on the machine it starts
+  on. How it is laid in the seed of a start, of either shape, and
+  nowhere else, whatever else the sprout names; and what is said
+  where the seed that would carry it is left out.
 - `tests/`: its tests kept out of that file, one file to an area.

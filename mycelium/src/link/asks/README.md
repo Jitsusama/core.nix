@@ -71,6 +71,12 @@ folder for each thing asked.
   that dialled hands the other end's ask to its own node, naming
   that end as the window's machine, for no worker and only by words
   shaped as a machine's name, a hold's id and a window's token.
+- `lay_ahead.rs`: a pass ahead asked laid over a link, both
+  halves. The frame, the asking of the machine a session will land
+  on with no bound on the wait, the handing of the other end's ask
+  to this machine's node only over a link something proved and of
+  names within their bounds, and what an asker is told of an end or
+  a link from before the ask.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
@@ -94,7 +100,9 @@ folder for each thing asked.
   that word and hands it on.
 - `passed_on.rs`: a steer for a session that lives on another
   machine than the one its link reaches, which the far end's node
-  is to pass on. Why only a pick goes this way, and what the end
+  is to pass on. Why only a pick goes this way, or a clearing of
+  an ask, which is held to all a pick is and said by its own word,
+  and what the end
   that hears one does: nothing of it is written on its own
   machine, one for a session it told no stub of from that machine
   is refused, and any other is handed to its machine's node with
@@ -181,10 +189,11 @@ folder for each thing asked.
 - `sworn.rs`: the carries a worker swears to, as a link says them:
   the key the machine that made a worker says it, the lines a worker
   swears to the worker beside it, and those that worker tells the
-  machine that made it, each said once and again as it changes. A
-  key is said, and a telling kept, only for a worker that machine
-  held to its name before its hello, by a make's booking or by a
-  dial at a place that is the name.
+  machine that made it, each said once and again as it changes,
+  those with how each carry landed, which that machine keeps apart
+  (`src/moves/landed.rs`). A key is said, and a telling kept, only
+  for a worker that machine held to its name before its hello, by a
+  make's booking or by a dial at a place that is the name.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:

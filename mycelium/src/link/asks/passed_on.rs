@@ -2,7 +2,10 @@
 //! one its link reaches, which the node at the link's far end is to
 //! pass on: a pick the person makes where a stub that node told
 //! shows them the session. Its frame names the machine the session
-//! lives on. Only a pick goes this way, and what the end that
+//! lives on. Only a pick goes this way, or a clearing, an answer
+//! that says its ask is cleared and gives nothing, which is held
+//! to all a pick is here and said by its own word ([`Passed`]);
+//! and what the end that
 //! hears one does: it writes none of it into an inbox of its own
 //! machine, refuses one for a session it told no stub of from that
 //! machine, and hands any other to its machine's node
@@ -26,7 +29,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
 
 use crate::link::{End, cut, stubs};
-use crate::steer::{self, Steer};
+use crate::steer::{self, Passed, Steer};
 use crate::store::Store;
 use crate::wire::marked::Said;
 use crate::wire::passed::{PASSED_NOWHERE, SteerPassed};
@@ -45,6 +48,7 @@ fn with_why(refusal: String, opens: &str, why: &io::Error) -> String {
 }
 
 /// Asks the node on `node` to pass on the pick `passed` names,
+/// or the clearing, as `what` says which,
 /// and answers as it does: its own words where it refused, which
 /// say where the person answers instead. A node that wasn't
 /// reached, or was written less than the ask's whole line, read
@@ -57,8 +61,9 @@ fn with_why(refusal: String, opens: &str, why: &io::Error) -> String {
 /// machine the pick is for takes to answer, the node is waited on:
 /// it bounds its own asking, and the link's loop hears on
 /// meanwhile.
-async fn passed_by(node: &Path, passed: SteerPassed, here: &str) -> Reply {
+async fn passed_by(node: &Path, passed: SteerPassed, what: Passed, here: &str) -> Reply {
     let (address, on) = (cut(&passed.address), cut(&passed.on));
+    let (named, making) = (what.named(), what.making());
     let unreached = |error: io::Error| {
         let nowhere =
             format!("{PASSED_NOWHERE}{here}'s node wasn't reached, so {address} can't be told now");
@@ -66,8 +71,8 @@ async fn passed_by(node: &Path, passed: SteerPassed, here: &str) -> Reply {
     };
     let unanswered = |error: io::Error| {
         let refusal = format!(
-            "{here}'s node gave no answer that reads of this pick, so {address} may have \
-             been told: look at its row before picking again, or answer on {on}"
+            "{here}'s node gave no answer that reads of this {named}, so {address} may have \
+             been told: look at its row before {making} again, or answer on {on}"
         );
         with_why(refusal, ". It said: ", &error)
     };
@@ -84,27 +89,29 @@ async fn passed_by(node: &Path, passed: SteerPassed, here: &str) -> Reply {
     answered.map_err(|error| unanswered(error.into()))?
 }
 
-/// Why `steer`, said for a session living on the machine `on`, is
-/// passed on by nobody, as the end of the machine `here` says it,
-/// where it is no pick ([`Steer::picks`]): what the person types
+/// What `steer`, said for a session living on the machine `on`, is
+/// that a node passes on for another ([`Steer::passes`]), or why it
+/// is passed on by nobody, as the end of the machine `here` says
+/// it, where it is neither: what the person types
 /// stays on the machine they typed it on, and a node passes on for
-/// another only a choice they picked of those shown.
-fn no_pick(here: &str, steer: &Steer, on: &str) -> Option<String> {
+/// another only a choice they picked of those shown, or that they
+/// cleared an ask.
+fn passed_as(here: &str, steer: &Steer, on: &str) -> Result<Passed, String> {
     let (address, on) = (cut(&steer.address), cut(on));
-    (!steer.picks()).then(|| {
+    steer.passes().ok_or_else(|| {
         format!(
-            "{here} passes on only a pick, a choice an ask or a look shows, and this steer \
-             for {address} on {on} is none: say it on that machine"
+            "{here} passes on only a pick of a shown choice or a clearing of an ask, and \
+             this steer for {address} on {on} is neither: say it on that machine"
         )
     })
 }
 
 /// Why `steer` stays on the machine `here`, where it does: one its
 /// node laid a machine on, for the other end to pass it on to
-/// ([`Steer::passes_to`]), crosses only where it is a pick. Every
-/// other steer is none of this file's to hold.
+/// ([`Steer::passes_to`]), crosses only where it is a pick or a
+/// clearing. Every other steer is none of this file's to hold.
 pub(in crate::link) fn stays_because(steer: &Steer, here: &str) -> Option<String> {
-    no_pick(here, steer, steer.passes_to()?)
+    passed_as(here, steer, steer.passes_to()?).err()
 }
 
 impl<S: Store> End<S> {
@@ -114,8 +121,8 @@ impl<S: Store> End<S> {
     /// link's loop once the node gives it; or says why this end
     /// hands it to nobody. Nothing of such a steer is written
     /// here, since its session has no inbox on this machine. One
-    /// that is no pick is refused as such ([`no_pick`]), and so is
-    /// one for a session this end told the other no stub of from
+    /// that is no pick and no clearing is refused as such
+    /// ([`passed_as`]), and so is one for a session this end told the other no stub of from
     /// that machine ([`Self::told_living_on`]): the machine is
     /// that end's word, and an end reaches through this one only
     /// to a session this one showed it. A word in any other shape
@@ -137,23 +144,22 @@ impl<S: Store> End<S> {
         (checked, surface): (bool, Option<String>),
     ) -> Result<(), String> {
         let here = &self.here;
-        let named = on.as_str();
-        let lives_on = named.map_or_else(|| on.to_string(), str::to_owned);
-        if let Some(why) = no_pick(here, steer, &lives_on) {
-            return Err(why);
-        }
-        let told = named.is_some_and(|on| self.told_living_on(&steer.address, on));
+        let machine = on.as_str();
+        let lives_on = machine.map_or_else(|| on.to_string(), str::to_owned);
+        let what = passed_as(here, steer, &lives_on)?;
+        let named = what.named();
+        let told = machine.is_some_and(|on| self.told_living_on(&steer.address, on));
         let (address, on) = (cut(&steer.address), cut(&lives_on));
         if !told {
             return Err(format!(
                 "{here} told {} of no session {address} living on {on}, so it passes no \
-                 steer there and writes none here: make the pick on that machine",
+                 steer there and writes none here: make the {named} on that machine",
                 self.other
             ));
         }
         let Some(node) = self.node.clone() else {
             return Err(format!(
-                "{here} passes no steer on over this link, so this pick for {address} is \
+                "{here} passes no steer on over this link, so this {named} for {address} is \
                  said to no session: answer on {on}"
             ));
         };
@@ -169,7 +175,7 @@ impl<S: Store> End<S> {
         };
         let (answering, here) = (self.answering.clone(), here.clone());
         tokio::spawn(async move {
-            let reply = passed_by(&node, passed, &here).await;
+            let reply = passed_by(&node, passed, what, &here).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

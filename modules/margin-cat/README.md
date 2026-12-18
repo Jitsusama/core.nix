@@ -284,7 +284,13 @@ out it blinks and breathes the same, the letter a row up with its
 mouth on the breath, and wags about once a minute and never within 25
 seconds of its last, since a letter held out must not nag. All of it
 clocks about 165 frames a minute at ease and 136 with a letter out,
-where its idles before clocked 504 and 226.
+where its idles before clocked 504 and 226. She sets off as one
+plays, and it's cut at the next drawing it may stop at (`Posts.cut`,
+`Rests.leaves`): its look up at her is left that frame for its sit,
+its scratch at its next leg raised, its two blinks, twitches or wags
+at the sit between them, so none holds its pack over 20 frames, a
+third of a second, where its look held it 80 and it packed 0.8
+seconds late one time in four (E6N55C, 2026-12-18).
 
 Its head goes after her as she plays in sight of it, sat at ease: up at
 her once her square is 20 pixels over her ground and down under 8; and
@@ -693,6 +699,15 @@ top of its own doesn't ride hers. A puppy afoot that rode with her
 runs on along her top to the bag's place and lays out there (a real
 niri, 2026-12-18): set down a hair off her seat it found no way along
 it, and sprang off by the screen's top.
+
+Walking along her window's top as it is put out of its stack she
+rides it too, on her window whatever her beat (E6N55C, 2026-12-18),
+and a step short of her seat is set down at her seat:
+`MarginCatFalls.js`'s `rides` finds her window by the row she stood
+on. Put out to the right with every tile heard, as on a walk, it took
+the column she left for hers and she rode nothing: she fell to the
+floor a pixel short of her seat, the puppy afoot after her (a real
+niri, 2026-12-18). Known wrong: no real niri has played the mend.
 
 Her window made another size where it stands, she sat at her seat,
 she rides its middle and the row rides with her, nothing packed (a

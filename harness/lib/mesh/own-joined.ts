@@ -20,6 +20,7 @@
 
 import { isRecord } from "../internal/record.ts";
 import { byName, type Runs } from "../internal/reload/begins-asked.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 
 /** What keeps a session a window is joined to awake. */
 export const WINDOW_JOINED =
@@ -39,7 +40,7 @@ const OWN_UNREAD = "wasn't read of its node";
  */
 export function ownJoined(runs: Runs = byName): string | undefined {
 	try {
-		const ran = runs("mycelium", ["holds", "-o", "json"]);
+		const ran = runs(nodesMycelium(), ["holds", "-o", "json"]);
 		if (ran.failed !== undefined) return JOINS_UNSAID;
 		if ((ran.stderr ?? "").includes(OWN_UNREAD)) return JOINS_UNSAID;
 		const own = ran.stdout.split("\n").find((line) => line.trim() !== "");

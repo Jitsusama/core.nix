@@ -25,7 +25,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import type { FenceDeclaration } from "../internal/fence/fence-declaration.ts";
+import type {
+	FenceDeclaration,
+	FenceKind,
+} from "../internal/fence/fence-declaration.ts";
 import { isMachineName } from "../internal/machine/machine.ts";
 import { isRealmName } from "../internal/machine/realm.ts";
 import { formerRuntimeDir, runtimeDir } from "../internal/paths.ts";
@@ -242,6 +245,20 @@ export interface NodeStarted {
 	readonly folder: string;
 	/** The words that join it from a terminal here, to be run as given. */
 	readonly attach: readonly string[];
+	/**
+	 * The fence its hold began in, as the node that began it says
+	 * beside the hold. Left out it is not said, and never means none: a
+	 * node from before the word leaves it out, so does an answer handed
+	 * on by one, and a word unknown here reads as not said.
+	 */
+	readonly fence?: FenceKind;
+}
+
+/** The fence a start's answer says, where it is a word known here. */
+function fenceSaid(word: unknown): FenceKind | undefined {
+	return word === "none" || word === "fence" || word === "strict"
+		? word
+		: undefined;
 }
 
 /** What a start comes to: started, or why not, as the node says it. */
@@ -389,6 +406,7 @@ export function startedFrom(line: string): StartAnswer {
 		Array.isArray(started.attach) &&
 		started.attach.every((word) => typeof word === "string")
 	) {
+		const fence = fenceSaid(started.fence);
 		return {
 			ok: true,
 			started: {
@@ -396,6 +414,7 @@ export function startedFrom(line: string): StartAnswer {
 				held: started.held,
 				folder: typeof started.folder === "string" ? started.folder : "",
 				attach: started.attach,
+				...(fence !== undefined ? { fence } : {}),
 			},
 		};
 	}
@@ -611,7 +630,7 @@ export function nodeSessionsFrom(line: string): NodeSession[] | undefined {
 }
 
 /** Whether a row's field is words to run: a list of strings, not empty. */
-function isWords(value: unknown): value is string[] {
+export function isWords(value: unknown): value is string[] {
 	return (
 		Array.isArray(value) &&
 		value.length > 0 &&

@@ -18,7 +18,10 @@
   cell's name, counted at home until he reads it, his words back in the field after the
   shell restarts and the caret where he left it, and words given for a cell come to live
   on another machine sent nowhere and left whole in their field, the foot saying they're
-  kept and where it lives, its page holding no Talk after; a cell asking him is gone to on one
+  kept and where it lives, its page holding no Talk after, and words the node refuses for
+  one whose row then says it lives there stood in their field again, its row saying words
+  are kept, its page reading them and letting them go only once asked; a cell asking him
+  is gone to on one
   Return with its question in sight, says all of a long ask in its drawer, and a Talk to
   it shows its ask and answers it from Return; Cells' Ended holds the sessions to reopen,
   one whose folder is gone saying so and forgotten unasked by the command its Return

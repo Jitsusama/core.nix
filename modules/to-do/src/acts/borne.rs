@@ -46,8 +46,8 @@
 use std::collections::BTreeSet;
 use std::sync::PoisonError;
 
-use super::{Acts, Afar, Far, Sayer, owe, steady};
-use crate::owed::Done;
+use super::{Acts, Afar, Far, Sayer, home, owe, steady};
+use crate::owed::{Done, MOST};
 use crate::sends;
 use crate::stream::asks_apart;
 
@@ -79,10 +79,16 @@ impl Acts {
     /// with a name and an address that hasn't ended. His answer was to
     /// those words, and the session they were first said by takes
     /// nothing any more. No other done changes hands so: one handed
-    /// over, or owed a session that runs, is that session's alone.
-    pub fn inherit(&self, afar: &Afar) {
+    /// over, or owed a session that runs, is that session's alone, and
+    /// a done on the folder's goes only to a session that says the
+    /// folder's, a far one's only to one that says it elsewhere. One
+    /// on the folder's is moved to the heir's raising in the file
+    /// first (acts/home.rs), and left where the file can't hold it so;
+    /// says whether the file was written.
+    pub fn inherit(&self, afar: &Afar) -> bool {
+        let mut filed = false;
         let Some(sends) = self.sends.get() else {
-            return;
+            return filed;
         };
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for (done, _) in sends.owed().into_iter().filter(|(_, rests)| *rests) {
@@ -93,11 +99,17 @@ impl Acts {
                 continue;
             };
             let at = (done.key.clone(), done.of.clone());
-            let same =
-                |word: &Far| word.field == "done" && steady(&word.said) == steady(&heir.said);
-            if far.get(&at).is_none_or(|word| !same(word)) {
+            let same = |word: &&Far| {
+                let words = steady(&word.said) == steady(&heir.said);
+                word.field == "done" && word.home == heir.home && words
+            };
+            let Some(word) = far.get(&at).filter(same) else {
+                continue;
+            };
+            if word.home && !self.rehomed(&done.key, heir, word.at) {
                 continue;
             }
+            filed |= word.home;
             let Some(word) = far.remove(&at) else {
                 continue;
             };
@@ -107,6 +119,7 @@ impl Acts {
             far.insert((done.key.clone(), heir.of.clone()), word);
             owe(&mut far, sends, owed, false);
         }
+        filed
     }
 
     /// Bears each done no session is known to have taken on to the
@@ -117,9 +130,14 @@ impl Acts {
     /// otherwise or is said by a session that could be told nothing is
     /// left to end as it did (acts.rs's `told`), and so is one handed
     /// over whose to-do says another time it waits since, or none.
-    pub fn bear(&self, afar: &Afar) {
+    /// One on a to-do of the folder's is moved to that raising in the
+    /// file first (acts/home.rs), and left where the file can't hold
+    /// it so; says whether the file was written, so his word is read
+    /// again before it is told.
+    pub fn bear(&self, afar: &Afar) -> bool {
+        let mut filed = false;
         let Some(sends) = self.sends.get() else {
-            return;
+            return filed;
         };
         let named = |done: Done| (done.key, done.of);
         let owed = sends.owed().into_iter().map(|(done, _)| named(done));
@@ -135,9 +153,18 @@ impl Acts {
             let Some(word) = far.get(&at).filter(|word| word.field == "done") else {
                 continue;
             };
+            // A done is for a to-do of its own kind alone: where a key
+            // changes hands between the folder and a session elsewhere,
+            // neither's done stands for the other's to-do.
+            if word.home != says.home {
+                continue;
+            }
             let own = &says.of == of;
             let next = (key.clone(), says.of.clone());
-            if own && says.raised == word.raised {
+            // The folder's row goes by when its to-do was raised, which
+            // a session that numbers no saying moves under one count.
+            let anew = word.home && word.since.as_ref() != Some(&says.since);
+            if own && says.raised == word.raised && !anew {
                 continue;
             }
             if !own && (!says.named || far.contains_key(&next)) {
@@ -154,6 +181,10 @@ impl Acts {
             if !apart.is_some_and(|changed| changed.is_empty()) {
                 continue;
             }
+            if word.home && !self.rehomed(key, says, word.at) {
+                continue;
+            }
+            filed |= word.home;
             let Some(mut word) = far.remove(&at) else {
                 continue;
             };
@@ -165,9 +196,17 @@ impl Acts {
             word.borne = true;
             let now = word.done(key, &says.of);
             sends.keep(|done| (&done.key, &done.of) != (key, of));
+            // The book full, the folder's done the file keeps is owed
+            // as fewer wait (acts/home.rs), and a far one takes the
+            // place of a folder's before one of its own kind.
+            if word.home && sends.owed().len() >= MOST {
+                continue;
+            }
+            home::room(&mut far, sends);
             sends.say(&stands(&was, &now));
             far.insert(next, word);
             owe(&mut far, sends, now, says.gone);
         }
+        filed
     }
 }

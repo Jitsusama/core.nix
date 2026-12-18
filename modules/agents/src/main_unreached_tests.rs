@@ -5,6 +5,12 @@
 
 use super::*;
 
+/// Cases of the word a kept answer's steer says its giving by, in a
+/// file of their own and named from here, since
+/// `main_pressed_tests.rs` is at its length.
+#[path = "main_given_tests.rs"]
+mod given;
+
 /// What the node said of a machine it lost, as its `steered_to` words
 /// it.
 const OUT: &str = "skiff is out of reach, so ABCDEF can't be told now";
@@ -218,6 +224,7 @@ fn words_kept_for_an_earlier_raising_are_steered_naming_it_dated_when_he_wrote()
         record: json!({"address": "SKIFF", "answers": {"want": want, "choices": [],
             "own": true, "ownRaised": 3}}),
         surface: None,
+        kept: Value::Null,
     };
     assert_eq!(
         kept_steer(&give, 7).map(|ask| ask["steer"].clone()),

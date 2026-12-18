@@ -17,6 +17,11 @@ What `../since.rs` keeps in files of their own:
   between two keeps, and how a read makes it in the map again.
 - `number.rs`: the number a whole names itself by: read from a
   whole, made for one written now, and written as its first key.
+- `older.rs`: the journal's lines joined to a whole that names
+  no number, as a mycelium from before the lines writes one, so
+  no count this machine held of a file falls: which value stands
+  where a line and the whole hold one key, and what the log is
+  told.
 - `passed.rs`: what is said and kept of lines a read passes over.
   The log is told once a whole of those an older mycelium's whole
   orphaned; and where a line doesn't read, the file it and those
@@ -24,4 +29,6 @@ What `../since.rs` keeps in files of their own:
   lines the journal keeps that are passed over are kept so too
   as the whole is written, and the log told of them.
 - `turn.rs`: the journal written anew, holding the lines that
-  still follow a whole, once it is past its bound.
+  are read still, once it is past its bound: those that follow
+  the whole that stands, and those of a whole that names no
+  number, which are joined to it.

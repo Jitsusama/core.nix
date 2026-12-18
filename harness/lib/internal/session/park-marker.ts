@@ -69,6 +69,8 @@ export interface Parked {
 	readonly cwd: string;
 	/** The mesh addresses it answers to, its signature first. */
 	readonly addresses: readonly string[];
+	/** A pause a sender must respect even if the presence goes missing. */
+	readonly paused?: true;
 	/** The quest it had loaded, when one. */
 	readonly quest?: string;
 	/** When it parked, as an ISO time. */

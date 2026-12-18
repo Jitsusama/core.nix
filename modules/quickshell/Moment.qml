@@ -30,6 +30,16 @@ Item {
             last.restart();
     }
 
+    // Begins it anew, as another took the place of what it times while
+    // it showed (CopySignLine.qml): no frame of the new one has been shown,
+    // however many of the old were, so it waits for one as at first.
+    function afresh() {
+        seen = false;
+        last.stop();
+        if (showing)
+            cap.restart();
+    }
+
     // A frame of it was shown.
     function shown() {
         if (showing)

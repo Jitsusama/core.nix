@@ -16,7 +16,7 @@
  * `.writing` and renamed into place, so it is there whole or not at all.
  *
  * The add is told `--sparse`. In a tree standing in a sparse checkout,
- * as World's do, git's add otherwise passes over an edit to a tracked
+ * as a heavy checkout's do, git's add otherwise passes over an edit to a tracked
  * file the checkout leaves out and ends well, and refuses a file never
  * added there: the patch lacked the edit, the tree was said carried,
  * and letting it go deleted the file (run on git 2.56.1, 9 December,
@@ -88,7 +88,9 @@ export type Patched =
  * patch names and can't carry, and a file never added that is older
  * than its session stays the person's (older-files.ts). They are
  * given to git in a file, since thousands of names pass no command
- * line.
+ * line. The changes are told against `against`, the tree's head
+ * unless said: a repository with no commit has none, and its files
+ * are told against the empty tree.
  */
 export async function patchChanges(
 	exec: Exec,
@@ -96,6 +98,7 @@ export async function patchChanges(
 	into: string,
 	name: string,
 	leftOut: readonly string[] = [],
+	against = "HEAD",
 ): Promise<Patched> {
 	const scratch = mkdtempSync(join(tmpdir(), "pi-carry-index-"));
 	// Named by chance rather than by pid: a host runs every conversation
@@ -164,7 +167,7 @@ export async function patchChanges(
 			"--no-color",
 			"--no-ext-diff",
 			`--output=${staged}`,
-			"HEAD",
+			against,
 		]);
 		if (diffed.code !== 0) return refused("write its changes", diffed.stderr);
 		if (statSync(staged).size === 0) return { kind: "clean" };
@@ -244,7 +247,7 @@ const LOOKS_FROM = [2, 36] as const;
  * set", skipping the listing.
  *
  * What it gives: a sparse checkout of a large repository lists nearly
- * every file as skipped, and World's listing ran to 284,626,480
+ * every file as skipped, and a heavy checkout's listing ran to 284,626,480
  * characters on a cloud room, past the 134,217,728 one command may
  * say, so every such tree was kept at every settle.
  */

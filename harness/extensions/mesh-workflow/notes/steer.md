@@ -4,11 +4,13 @@ The person can speak to a session from outside its window, as
 the launcher's Steer box does, through a folder per address
 under `$XDG_STATE_HOME/pi/agentic-harness.pi/steer/`, or under
 the folder `MYCELIUM_STEER_INBOXES` names where it is an absolute
-path. A cloud room names one: its node runs as an account of its
-own and writes steers there, in a folder its lanes' account
-shares, since they can't read the node's home. No session sweeps
-that folder's idle inboxes, which are the node's to tidy, and
-there any lane on the room can write a steer too, as every lane
+path. A cloud room's node runs as an account of its own and
+writes steers in a folder its lanes' account shares, since they
+can't read the node's home. Where the variable names it no session
+sweeps it. Where the default path links to it instead, a session
+sweeps it as its own, keeping the inboxes of parked peers even
+where their presence is missing. Any lane on the room can write
+a steer too, as every lane
 runs as the same account: a file
 renamed into `steer/<ADDRESS>/` as `<unix-ms>-<random>.json`,
 holding `{"text": "...", "at": "<ISO time>", "from": "joel"}`

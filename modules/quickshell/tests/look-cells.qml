@@ -12,7 +12,11 @@
 // session raised as its want, as a cloud room's does, read back as a look
 // (LookWants.js), with the drawer's words for a room's file held to those
 // shipped, For You's own copied beside this file as on.json and read by
-// tests/lib/Beside.js. How For You weighs a look is for-you.qml's.
+// tests/lib/Beside.js; and a want's page naming a place of the launcher's
+// read as a look of that place (LookPlaces.js), its places held to the
+// handler's own, copied beside this file as places.txt, with what such a
+// look's session is told where its place couldn't be shown. How For You
+// weighs a look is for-you.qml's.
 // Long because a want's look is read from the records the cell cases
 // build, in the one run of the files its check copies; a want's cases are
 // the first to go to a file of their own if it grows past this.
@@ -20,6 +24,7 @@ import QtQuick
 import "Beside.js" as Beside
 import "ForYou.js" as ForYou
 import "LookCopies.js" as LookCopies
+import "LookPlaces.js" as LookPlaces
 import "LookStands.js" as LookStands
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
@@ -664,6 +669,151 @@ QtObject {
         expect("a want calling a page of this machine's own sites a pull request is that page",
             carrying({ kind: "pr", title: "Hull", target: "http://sites.localhost:8484/disk/" })
                 ?.kind, "page");
+        // A page that is a place of the launcher's own, as a look laid on this machine
+        // may name one, is a look of that place, which its row goes to (Now.qml's
+        // openLook): each line of the list the launcher opens by a link
+        // (mycelium-link's places.txt, copied beside this file), filled as a link
+        // fills it. A cloud room's look naming Footprint was refused where it was
+        // laid, since no row here opened one (V668RG, 2026-12-18).
+        const placed = (target, kind) => {
+            const one = carrying(Object.assign({ title: "Hull", target: target },
+                kind === null ? {} : { kind: kind ?? "page" }));
+            return one === null ? null : [one.kind, one.target, one.place];
+        };
+        const steps = { ADDRESS: "TIDE01", ID: "QEST-20261218-ABCDEF", NAME: "claude.fable_5" };
+        const links = Beside.text(Qt.resolvedUrl("places.txt")).split("\n")
+            .filter(line => line !== "")
+            .map(line => line.split("/").map(step => steps[step] ?? step).join("/"));
+        expect("the launcher's list of the places a look may name is read, seven of them",
+            links.length, 7);
+        expect("a want's page naming a place of the launcher's is a look of that place, said "
+            + "as what follows the link's scheme, for each place a look may name",
+            links.map(link => placed(link)),
+            links.map(link => ["page", link, link.slice("mycelium:".length)]));
+        expect("the longest address and name a link takes are places still",
+            [placed(`mycelium:cell/${"A".repeat(12)}/page`)?.[2],
+                placed(`mycelium:budget/${"n".repeat(64)}`)?.[2]],
+            [`cell/${"A".repeat(12)}/page`, `budget/${"n".repeat(64)}`]);
+        // Only a page is, named whole and untrimmed in its plainest writing, as the
+        // harness lets one through where it is laid: a link that talks to a cell,
+        // goes to it or starts work acts for him, and a look only shows.
+        expect("never one of another kind or of none, nor one said in a want's words",
+            [placed("mycelium:health", "pr"), placed("mycelium:health", null),
+                placed("mycelium:health", "file"), placed("mycelium:health", "terminal"),
+                LookWants.look(asking("approval", "Look: Hull", "Open: mycelium:health"))],
+            [null, null, null, null, null]);
+        expect("never a place written any way but its plainest: spaced, slashed after its "
+            + "scheme or at its end, with a query or a fragment, or in capitals",
+            [" mycelium:health", "mycelium:health ", "mycelium:health\n", "mycelium:/health",
+                "mycelium://health", "mycelium:health/", "mycelium:health?x=1",
+                "mycelium:health#x", "MYCELIUM:health", "mycelium:Health", "mycelium"]
+                .map(link => placed(link)).filter(one => one !== null), []);
+        expect("never a link that acts for him or names a place no look may: a cell to talk "
+            + "to or go to, work to start, a look, a network, a machine or another part",
+            ["mycelium:cell/TIDE01", "mycelium:cell/TIDE01/go", "mycelium:cell/TIDE01/carry",
+                "mycelium:sprout", "mycelium:sprout?words=x", "mycelium:look/l-1",
+                "mycelium:network/repo.kelp", "mycelium:machine/heron", "mycelium:cells",
+                "mycelium:footprint/disk", "mycelium:footprint/node/x", "mycelium:quest",
+                "mycelium:budget/", "mycelium:quest/a/b"]
+                .map(link => placed(link)).filter(one => one !== null), []);
+        expect("never a cell's address in small letters or past twelve, nor a name past "
+            + "sixty-four letters or opening on a hyphen or a dot",
+            ["mycelium:cell/tide01/page", `mycelium:cell/${"A".repeat(13)}/page`,
+                "mycelium:cell//page", `mycelium:quest/${"q".repeat(65)}`,
+                "mycelium:quest/-rf", "mycelium:budget/.hidden", "mycelium:budget/a b",
+                "mycelium:budget/a%2Fb"]
+                .map(link => placed(link)).filter(one => one !== null), []);
+        // It is its session's want still: told from another by what it names, answered
+        // as seen once he has gone there where it asks nothing, and never the row of
+        // choices a want that opens nothing here is.
+        const toPlace = target => {
+            const one = raised("2026-11-08T13:20:00.000Z");
+            one.presence.wants.ask = { look: { kind: "page", title: "Hull", target: target },
+                choices: [{ value: "seen", label: "Just See" }] };
+            return one;
+        };
+        const toHealth = toPlace("mycelium:health");
+        const [health, footprint] = [LookWants.look(toHealth),
+            LookWants.look(toPlace("mycelium:footprint"))];
+        expect("a place's look that asks nothing is a look to read and no ask, answered as "
+            + "seen once opened",
+            [health?.place, LookWants.looks([toHealth]).reading.length,
+                LookWants.asking([toHealth]).length,
+                health === null ? null : LookWants.openAnswers(health)],
+            ["health", 1, 0, "seen"]);
+        expect("and reads as another than one naming another place under its id",
+            [health?.id === footprint?.id, footprint?.place,
+                health === null || footprint === null ? null
+                    : LookWants.saysOf(health) === LookWants.saysOf(footprint)],
+            [true, "footprint", false]);
+        // The places the launcher reads are the handler's own list, line for line, so a
+        // place added to one and not the other fails here; only a want's look goes to
+        // its place inside the launcher; and a place is said by its steps, in the
+        // vocabulary's words but for the address, id or name its link gave.
+        expect("the places a want's look may name are those the handler lists, in its order",
+            LookPlaces.PLACES, Beside.text(Qt.resolvedUrl("places.txt")).split("\n")
+                .filter(line => line !== ""));
+        expect("a want's look of a place goes to it inside the launcher: never a "
+            + "file's of the same link, nor a want's page off the web",
+            [LookPlaces.goesTo(health), LookPlaces.goesTo({ kind: "page", place: "health",
+                target: "mycelium:health", file: "h.json" }),
+                LookPlaces.goesTo(carrying({ kind: "page", title: "Hull",
+                    target: "https://example.com" })), LookPlaces.goesTo(null)],
+            [true, false, false, false]);
+        const vocabulary = { agents: "Agents", cells: "Cells", health: "Health",
+            footprint: "Footprint", node: "The Node Itself", quests: "Hyphae",
+            spend: "AI Spend" };
+        const places = ["", "health", "footprint", "footprint/node", "cell/TIDE01/page",
+            "quest/QEST-1-ABCDEF", "budget/claude"];
+        expect("a place is said by its steps, outermost first, a cell's, a hypha's and a "
+            + "budget's ending on what its link named, and never on the link's own words",
+            places.map(place => LookPlaces.saidOf(place, vocabulary)),
+            ["Agents", "Agents \u203a Health", "Agents \u203a Footprint",
+                "Agents \u203a Footprint \u203a The Node Itself",
+                "Agents \u203a Cells \u203a TIDE01", "Hyphae \u203a QEST-1-ABCDEF",
+                "AI Spend \u203a claude"]);
+        expect("and which kind of thing it names by a step says whose words his foot uses",
+            places.map(place => LookPlaces.namingOf(place)),
+            ["", "", "", "", "cell", "quest", "budget"]);
+        // What a look's session is told where its place couldn't be shown: what
+        // happened at his press, why, and what mends it, each kind its own, with a
+        // title quoted so a title's words are never read as the line's.
+        const away = (place, how) => LookPlaces.awayTold("Say \"Hull\"", place, how,
+            vocabulary);
+        const opening = "The launcher couldn't show the place of your look "
+            + "\"Say \\\"Hull\\\"\" when the person pressed it: ";
+        const stood = " He was shown nothing at that press, and the look stayed on his list "
+            + "unseen; a later press of his tries it again. ";
+        const his = "his machine's to mend and nothing of your look's: put it to the "
+            + "network as a need, with what this line says.";
+        expect("Agents' top not read yet is said as its top, and is the machine's to mend "
+            + "where no later press shows it", away("", "unlisted"),
+            `${opening}its Agents hasn't read its top from the agents daemon yet.${stood}It `
+                + "reads it by itself, and then a press shows it with nothing done; if none "
+                + `does, that is ${his}`);
+        expect("a part inside one is said by its steps under Agents",
+            away("footprint/node", "unlisted").slice(opening.length).split(" from ")[0],
+            "its Agents hasn't read Footprint \u203a The Node Itself");
+        expect("a walk that stopped short is the machine's to mend, whatever it named",
+            ["health", "cell/TIDE01/page", "quest/QEST-1-ABCDEF", "budget/claude"]
+                .map(place => away(place, "short")),
+            ["Agents \u203a Health", "Agents \u203a Cells \u203a TIDE01",
+                "Hyphae \u203a QEST-1-ABCDEF", "AI Spend \u203a claude"].map(place =>
+                `${opening}it stopped on the way to ${place}.${stood}That is ${his}`));
+        expect("a cell, a hypha and a budget not listed each say what of the look mends it",
+            ["cell/TIDE01/page", "quest/QEST-1-ABCDEF", "budget/claude"].map(place =>
+                away(place, "unlisted")),
+            [`${opening}no session his machine lists goes by TIDE01.${stood}Where that cell `
+                + "has ended, no press shows it: lay the look at something that stands, its "
+                + "hypha or a page on the web, or say it in your reply. Where it runs still, "
+                + "his machine lists it again by itself, and a later press shows it.",
+                `${opening}its Hyphae lists no hypha QEST-1-ABCDEF, and one that has ended is `
+                + `listed only once searched for.${stood}Where the hypha has ended or its id `
+                + "is another, no press shows it: lay the look at a hypha that grows or a "
+                + "page on the web, or say it in your reply.",
+                `${opening}its AI Spend lists no budget claude just now.${stood}Where claude `
+                + "isn't a budget's name as AI Spend says it, no press shows it: lay the look "
+                + "again with the budget's own name, or say it in your reply."]);
         // A room's file whose want carries its words is a look here, which a copy of them
         // written on this machine opens: it was a row of choices with nothing to read them
         // against (WCJQSG, 2026-12-10).
@@ -1117,6 +1267,39 @@ QtObject {
         expect("nor does one taking his words settle by being seen",
             LookStands.seenSettles(listed([seat("ROOM01", [said({ choices: [],
                 words: true })])]).waiting[0]), false);
+        // A page naming a place of the launcher's own stays a page of that place, as its
+        // session's want read (LookPlaces.js), so its row goes to the place inside the
+        // launcher: before, only a page on the web stayed one, so once its want was
+        // gone, as when its session started again, the look led to its session's window
+        // or, asking nothing, was no row at all (V668RG, 2026-12-18).
+        const placed = more => {
+            const split = listed([seat("ROOM01", [said(Object.assign({ kind: "page", asks: false,
+                choices: [], copy: undefined, target: "mycelium:footprint" }, more))])]);
+            return split.waiting.concat(split.reading).map(each => [each.kind, each.target,
+                each.place ?? null, LookPlaces.goesTo(each, LookStands.stood(each))]);
+        };
+        const links = ["mycelium:", "mycelium:health", "mycelium:footprint",
+            "mycelium:footprint/node", "mycelium:cell/TIDE01/page",
+            "mycelium:quest/QEST-20261218-ABCDEF", "mycelium:budget/claude.fable_5"];
+        expect("a page a presence says that names a place of the launcher's is a look of that "
+            + "place, its row going to it inside the launcher, each of the seven",
+            links.map(link => placed({ target: link })),
+            links.map(link => [["page", link, link.slice("mycelium:".length), true]]));
+        const toItsSession = [["terminal", "ROOM01", null, false]];
+        expect("never one of another kind, nor a place written any way but its plainest, nor "
+            + "a link that names no place a look may: each leads to its session as before",
+            [placed({ kind: "pr" }), placed({ kind: "diff" }), placed({ kind: "terminal" }),
+                placed({ target: "mycelium:footprint " }), placed({ target: " mycelium:health" }),
+                placed({ target: "mycelium:Health" }), placed({ target: "mycelium:cell/TIDE01" }),
+                placed({ target: "mycelium:sprout" })],
+            [toItsSession, toItsSession, toItsSession, toItsSession, toItsSession, toItsSession,
+                toItsSession, toItsSession]);
+        expect("nor does a file of the looks folder that says a place go inside by saying "
+            + "so: only a want's and a presence's do",
+            [LookPlaces.goesTo({ kind: "page", place: "health", target: "mycelium:health",
+                file: "h.json" }, LookStands.stood({ file: "h.json" })),
+                LookPlaces.goesTo({ kind: "terminal", place: "health", target: "ROOM01",
+                    file: "presence:ROOM01:p" }, true)], [false, false]);
         const led = target => listed([seat("ROOM01", [said({ kind: "page", target: target })])])
             .waiting.map(each => [each.kind, each.target]);
         expect("a page not on the web, or at an address that reads as another host than it "

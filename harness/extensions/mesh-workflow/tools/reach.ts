@@ -3,12 +3,14 @@
  * the sender is told of each.
  */
 
+import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { isAddress } from "../../../lib/mesh/address.ts";
 import { toRepositoriesAlone } from "../../../lib/mesh/attention.ts";
 import { MACHINE_SENDER } from "../../../lib/mesh/crossing.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import { overNow, roomLeft } from "../../../lib/mesh/load.ts";
+import { markedPeers } from "../../../lib/mesh/marked-peers.ts";
 import {
 	clock,
 	isHomeTo,
@@ -21,7 +23,9 @@ import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import type { Reader } from "../../../lib/mesh/thread.ts";
 import { type Refusal, refusedNotes } from "../refusals.ts";
+import type { Local } from "./local.ts";
 import { wantingOf } from "./said.ts";
+import { knownCell } from "./unheard.ts";
 
 /**
  * The peers' home groups among `groups` that no session in this mesh
@@ -44,6 +48,43 @@ export function unheardOf(
 		),
 	]);
 	return groups.filter((group) => group.startsWith("@") && !homes.has(group));
+}
+
+/** A direct send counts a park here before an old record of a carry away. */
+export async function withParks(
+	at: Local,
+	standing: Census,
+	addressed: readonly string[],
+) {
+	const missing = new Set(unheardOf(addressed, standing));
+	if (missing.size === 0) return { ...standing, marked: [] };
+	const listed = new Set(
+		[...standing.present, ...standing.gone].map((one) => one.session),
+	);
+	const candidates = (markedPeers() ?? []).filter(
+		(one) =>
+			!listed.has(one.session) &&
+			one.addresses.some((address) => missing.has(homeOf(address))),
+	);
+	// A marker may outlive its session. Check all its names: the record
+	// of a sealed hypha is under its tag, even on a send to the alias.
+	const checked = await Promise.all(
+		candidates.map(async (one) => {
+			const parked = Date.parse(one.at);
+			for (const address of one.addresses) {
+				const cell = await knownCell(at, address, standing.present);
+				if (
+					isSealedStatus(cell?.hypha?.status) ||
+					(cell?.endedAt && Date.parse(cell.endedAt) >= parked) ||
+					(cell?.carried && Date.parse(cell.carried.since) >= parked)
+				)
+					return undefined;
+			}
+			return one;
+		}),
+	);
+	const marked = checked.filter((one) => one !== undefined);
+	return { ...standing, marked, present: [...standing.present, ...marked] };
 }
 
 /**

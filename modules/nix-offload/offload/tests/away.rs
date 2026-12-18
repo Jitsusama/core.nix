@@ -123,8 +123,17 @@ impl Machine {
 
     /// [`Self::started`], asked in `folder`.
     fn started_in(&self, folder: &Path, words: &[&str], set: &[(&str, &str)]) -> Child {
+        self.asked_in(folder, words, set)
+            .spawn()
+            .expect("nix-offload runs")
+    }
+
+    /// What [`Self::started_in`] starts, for a case that starts it its
+    /// own way.
+    fn asked_in(&self, folder: &Path, words: &[&str], set: &[(&str, &str)]) -> Command {
         let said = fs::File::create(self.at("said")).expect("a file for what it says");
-        Command::new(env!("CARGO_BIN_EXE_nix-offload"))
+        let mut asked = Command::new(env!("CARGO_BIN_EXE_nix-offload"));
+        asked
             .args(["cargo", "--cargo"])
             .arg(self.at("cargo"))
             .arg("--")
@@ -144,9 +153,8 @@ impl Machine {
             .envs(set.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(said)
-            .spawn()
-            .expect("nix-offload runs")
+            .stderr(said);
+        asked
     }
 
     /// How a run `started` ended, within [`LONGEST`], and what it said,
@@ -611,6 +619,9 @@ fn a_build_its_caller_typed_for_here_runs_here_and_says_so() {
     assert_eq!(ran.status.code(), Some(101), "{said}");
     says(&said, &["nix-offload: cargo test took "]);
 }
+
+#[path = "away/typed.rs"]
+mod typed;
 
 #[test]
 fn a_typed_build_is_counted_only_where_builds_are_sent_away() {

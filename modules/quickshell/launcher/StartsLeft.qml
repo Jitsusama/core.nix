@@ -1,7 +1,7 @@
 // The starts Joel gave Start New Work, each kept from his Return until it's
 // seen through (StartsLeft.js says why, and what each is), and what For You
-// holds of them: the cells he left until he's been to each, and the starts
-// that failed until he starts one again or clears it. Kept in the shell's
+// holds of them: the cells he left until a key of his reads each, and the
+// starts that failed until he starts one again or clears it. Kept in the shell's
 // state folder so a shell started again, as every update starts it, still
 // holds them: a cell started a minute before an update is as left after it
 // as before, and one still coming up then is watched on.
@@ -15,8 +15,11 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "../Kept.js" as Kept
+import "../When.js" as When
+import "ForYou.js" as ForYou
 import "ForYouKeys.js" as ForYouKeys
 import "Openings.js" as Openings
+import "Presented.js" as Presented
 import "Sprouting.js" as Sprouting
 import "StartSaid.js" as StartSaid
 import "StartsLeft.js" as StartsLeft
@@ -128,7 +131,8 @@ Scope {
         keep(StartsLeft.left(StartsLeft.standing(held, sessions()), one));
     }
 
-    // He's been to the cell at `address`, by whichever road.
+    // A key of his read the cell at `address`: he went to it from here, said
+    // or answered something to it, typed a line in its own window or cleared it.
     function visited(address) {
         keep(StartsLeft.without(held, address));
     }
@@ -140,16 +144,23 @@ Scope {
     // Judged as he opens the launcher, where he'd meet them, and only once
     // the sessions are heard, since before that none is here and each would
     // go: a cell left that has ended is held no more, and one whose machine
-    // can't be reached stays, said out of reach.
+    // can't be reached stays, said out of reach. One he went to and typed
+    // nothing in is drawn unread, which the journal says each opening, by its
+    // row and when he was there, so an hour counts those he met so.
     function judged() {
         if (!Sessions.heard)
             return;
+        typed();
         if (cells && Date.now() - keysSince >= ForYouKeys.STAYED)
             seen();
         keep(StartsLeft.standing(held, sessions()));
         const out = StartsLeft.away(held, sessions());
         if (JSON.stringify(out) !== JSON.stringify(away))
             away = out;
+        StartsLeft.held(held).filter(each => Number.isFinite(each.one.there)).forEach(each => {
+            console.info("Now: went to, typed nothing, still unread: "
+                + `${Presented.quoted(each.key)} there ${When.clock(each.one.there)}`);
+        });
     }
 
     // Agents, the place these are of: it makes their rows (its thing and
@@ -170,26 +181,46 @@ Scope {
         return shown.map(each => {
             const cell = each.one.address !== undefined;
             const out = cell && away.includes(each.one.address);
-            const side = cell ? "" : StartsLeft.sideSaid(each.one, said, others);
+            const side = cell ? StartsLeft.thereSaid(each.one, said, momentSaid(each.one.there))
+                : StartsLeft.sideSaid(each.one, said, others);
             return {
                 row: kept(each.key, JSON.stringify([each.one, out, side]),
-                    () => cell ? root.leftRow(each.one, out) : root.failedRow(each.one, side)),
+                    () => cell ? root.leftRow(each.one, out, side)
+                        : root.failedRow(each.one, side)),
                 thing: { kind: "look", since: each.at }
             };
         });
     }
+    // When he was at a cell left, as For You says every moment (ForYou.js's
+    // moment, with When's day and clock, as Now.qml's forYouSaid hands them).
+    function momentSaid(at) {
+        const said = Words.of("on:waiting").said ?? {};
+        return ForYou.moment(at, Date.now(), {
+            moment: said.moment,
+            day: (time, today) => When.day(time, today, {
+                yesterday: said.yesterday,
+                tomorrow: said.tomorrow,
+                date: (date, format) => Qt.formatDate(date, format)
+            }),
+            time: time => When.clock(time)
+        });
+    }
     // A cell he left as For You lists it: by its address and what it's for, as
     // its notice said it, where it runs at its side, and Return goes to its cell
-    // as its own row's Go To does, which is his visit, so it leaves as he goes.
+    // as its own row's Go To does, which reads it, so it leaves as he goes: the
+    // foot says so whole (Launcher.qml's returnSaid), since no other road there
+    // reads it but a line he types. One he went to and typed nothing in says
+    // `there` at its side instead, when he was and that it's still unread.
     // What it was named as it came up is kept: read live, every session's move
     // would make For You's rows again while one stood. One `out` of reach says
     // so at its side, in the muted ink a cell out of reach wears. d clears it
     // from what's kept too, so one that can never be told ended goes at his word.
-    function leftRow(one, out) {
+    function leftRow(one, out, there) {
         const clear = clears(`started:${one.address}`, () => root.visited(one.address), one);
         const goes = agents.thing({
             key: "verb:agent:switch",
             verb: Words.verb("verb:agent:switch"),
+            verbSaid: (Words.of("agents:start-new-work").said ?? {}).leftGoes ?? "",
             name: Words.name("verb:agent:switch"),
             glyph: Words.glyph("verb:agent:switch"),
             hue: "action",
@@ -202,7 +233,7 @@ Scope {
             name: Openings.cellSaid(one.address, one.title),
             glyph: Theme.glyph.agent,
             hue: out ? "muted" : "action",
-            side: out ? machineSaid("away", one) : one.machine,
+            side: out ? machineSaid("away", one) : there || one.machine,
             forYou: { kind: "look", source: "sessions" },
             returns: goes,
             verbs: () => [goes, clear]
@@ -301,13 +332,14 @@ Scope {
 
     // A cell he reached by a road that isn't the launcher's, as its own
     // window walked to or a portal typed in a terminal, is one he's been
-    // to once the window with the keys has shown it for a stay
+    // at once the window with the keys has shown it for a stay
     // (ForYouKeys.STAYED): the pointer crossing a window gives it the keys
-    // for less. Nothing says a portal changed what it shows (Sessions.qml's
+    // for less. Being at it reads nothing: its row then says he was there
+    // and is still unread (seen), and a line he types there is what reads it
+    // (typed). Nothing says a portal changed what it shows (Sessions.qml's
     // focusShows), so it's asked a stay after the keys move, a stay after a
     // cell is first left, and as he opens the launcher, where he'd meet the
-    // row: a portal typed where the keys already were is seen by then. A
-    // line typed to it from another machine is seen by nothing here.
+    // row: a portal typed where the keys already were is seen by then.
     readonly property bool cells: shown.some(each => each.one.address !== undefined)
     // When the keys last came to a window, or a cell was first left.
     property real keysSince: 0
@@ -337,13 +369,41 @@ Scope {
         }
     }
     // Those the window the keys are in, or were as a layer took them, shows
-    // are ones he's been to.
+    // are ones he's been at, which each keeps the time of (StartsLeft.wentTo).
     function seen() {
         const cell = Sessions.focusCell();
         const all = sessions();
-        StartsLeft.shown(held, address => all.some(session =>
+        keep(StartsLeft.wentTo(held, StartsLeft.shown(held, address => all.some(session =>
             StartsLeft.capitals(session.address) === StartsLeft.capitals(address)
-            && Sessions.focusShows(session, cell))).forEach(address => visited(address));
+            && Sessions.focusShows(session, cell))), Date.now()));
+    }
+    // A line he typed in a cell's own window since it was left reads its row,
+    // by when its session says he last wrote in it (StartsLeft.typedIn), on
+    // whichever machine it runs; the journal says each row read so. Asked as
+    // the launcher opens and as the sessions move, so the row has gone by
+    // when he'd meet it. A session whose harness says no such time reads
+    // none, and its row stays until his Return or his d.
+    function typed() {
+        const all = sessions();
+        const spoke = address => StartsLeft.spokeAt(all.find(session =>
+            StartsLeft.capitals(session.address) === StartsLeft.capitals(address))?.presence);
+        const those = StartsLeft.typedIn(held, spoke);
+        StartsLeft.held(held).filter(each => those.includes(each.one.address)).forEach(each => {
+            console.info("Now: read by a line he typed in its own window: "
+                + `${Presented.quoted(each.key)} typed ${When.clock(spoke(each.one.address))}`);
+            visited(each.one.address);
+        });
+    }
+    Connections {
+        target: Sessions
+        enabled: root.cells
+
+        function onRunningChanged() {
+            root.typed();
+        }
+        function onParkedChanged() {
+            root.typed();
+        }
     }
 
     function keep(next) {
@@ -372,7 +432,9 @@ Scope {
     // Another shell wrote the file, as the one a switch hands over from does
     // while this one stands held beside it, and this one to it: what it says
     // is taken, unless a write of this shell's is going or owed, which is the
-    // later word, or it says no list, as a file caught half made would.
+    // later word, or it says no list, as a file caught half made would. The
+    // file is read again and waited for (its blockAllReads), so what's taken
+    // is what this change left and not the text from before it.
     function followed() {
         if (Kept.owedAtStop(keeping))
             return;
@@ -389,6 +451,10 @@ Scope {
         id: file
         path: Quickshell.statePath("agents-starts-left.json")
         blockLoading: true
+        // Every read waits for a load asked before it: blockLoading alone
+        // waits only for the first, and a read after a reload would give the
+        // text from before the change it follows.
+        blockAllReads: true
         blockWrites: false
         printErrors: false
         watchChanges: true

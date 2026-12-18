@@ -15,9 +15,16 @@
 //! one that can't be opened or read is not kept, and is tried at
 //! each ask. The week is cut off at each ask, of what is kept, and
 //! each presence is handed out as it is kept, never copied. A node
-//! so holds in memory every session each such file says, one past
-//! its week among them until its machine next lets one go and the
-//! file is written anew.
+//! so holds in memory every session each such file said within its
+//! week as the file was read, one that has passed its week since
+//! among them until the file next moves.
+//!
+//! A session let go is laid at the end of its machine's file, and
+//! the file is written whole only now and then ([`written`]): so a
+//! file may say a session twice, hold one past its week, and be
+//! found torn, and its reader there takes the later word, passes
+//! over what is past its week and keeps each session whole before a
+//! tear.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -27,8 +34,10 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::rows::Rows;
-use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, gone_told, now, read, safe, write_whole};
+use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, gone_told, now, safe};
 use crate::store::{LetGo, Presence};
+
+mod written;
 
 /// A session another machine ran, as kept once let go here.
 #[derive(Debug, Deserialize, serde::Serialize)]
@@ -57,15 +66,17 @@ impl Folders {
     /// Each session kept among those gone and let go in the last
     /// [`GONE_KEPT`], with the time its file keeps of that, by the file
     /// of each machine that ran one, in the order of the files' names.
-    /// A file that can't be read, or whose entries aren't as
-    /// [`Self::keep_gone`] writes them, says none; a presence in one
-    /// that can't be read is answered as null, and costs its file no
-    /// other session. Each file is opened only where it moved since
-    /// it was last read ([`Kept`]).
+    /// A file that can't be read, or that opens no object, says none;
+    /// one cut short, ending in no words or holding an entry that
+    /// isn't as [`Self::keep_gone`] writes them says each session
+    /// whole before that; a presence in one that can't be read is
+    /// answered as null, and costs its file no other session. Each
+    /// file is opened only where it moved since it was last read
+    /// ([`Kept`]).
     pub(super) fn let_go(&self) -> Vec<LetGo> {
         let since = now() - GONE_KEPT;
         let mut gone = Vec::new();
-        let parse = |bytes: &[u8]| serde_json::from_slice::<Said>(bytes).ok();
+        let parse = |bytes: &[u8]| written::said(bytes, since);
         self.gone.each((&self.claims, GONE), parse, |name, said| {
             let machine = name.strip_suffix(GONE).unwrap_or(name);
             let lately = said.iter().filter(|(_, one)| one.at > since);
@@ -84,25 +95,31 @@ impl Folders {
     }
 
     /// Keeps `body`, the presence of `session` that `machine` ran, among
-    /// those gone, letting go of any kept past [`GONE_KEPT`]. Written
-    /// whole: a machine ending a few hundred sessions a week keeps the
-    /// file to a few hundred presences. Written so to the folder the
-    /// claims name too ([`gone_told`]); one that can't be is said, and
-    /// in the way of nothing. It reads the file itself and holds
-    /// nothing kept between asks, so no ask waits on its write.
-    /// Nothing orders two writers of one machine's file, in this
-    /// process or another: where two let go at once the file may
-    /// keep one of the two, as it could before.
+    /// those gone: laid at the end of the machine's file, or the file
+    /// written whole without any kept past [`GONE_KEPT`]
+    /// ([`written`] says which, and why), so what it writes is the
+    /// session's own words however many the file keeps. Written to
+    /// the folder the claims name too ([`gone_told`]), the same way:
+    /// the copies behind are mended before the session is laid, which
+    /// proves that folder this account's alone and leaves this
+    /// machine's copy level, so it takes the same words at its end;
+    /// one that can't is written whole, and one that can't be written
+    /// is said, and in the way of nothing. It reads the file itself
+    /// and holds nothing kept between asks, so no ask waits on its
+    /// write. The writers of one machine's file, in this process or
+    /// another, take turns on it.
     pub(super) fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
         let file = format!("{}{GONE}", safe(machine)?);
-        let at = now();
-        let mut gone: Said = read(&self.claims.join(&file)).unwrap_or_default();
-        gone.retain(|_, one| one.at > at - GONE_KEPT);
-        let presence = Arc::new(body);
-        gone.insert(session.to_owned(), Gone { at, presence });
-        let body = serde_json::to_value(gone).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)?;
-        if let Err(error) = gone_told(&self.claims, &file) {
+        let level = gone_told(&self.claims, "").is_ok();
+        let (at, presence) = (now(), Arc::new(body));
+        let laid = written::keep(&self.claims, &file, session, Gone { at, presence })?;
+        let told = match laid {
+            Some(end) if level => end
+                .copied(&self.claims, &file)
+                .or_else(|_| gone_told(&self.claims, &file)),
+            _ => gone_told(&self.claims, &file),
+        };
+        if let Err(error) = told {
             said!(
                 "couldn't write sessions gone to the folder {GONE_TOLD} names beside the \
                  claims as well: {error}"
@@ -124,4 +141,6 @@ impl Folders {
 #[cfg(test)]
 mod tests {
     mod kept;
+    mod stands;
+    mod written;
 }

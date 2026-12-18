@@ -15,9 +15,10 @@ What `../stops_starts.rs` keeps in files of their own:
   say nothing is there.
 - `carried_unwhole.rs`: how many sessions this machine carried off
   that no settling says whole elsewhere, as its node says it in its
-  machine's record: which session left, that the count is made from
-  the kept lines and how seldom, and that a node that can't count
-  says none.
+  machine's record: which session left, that a carry counted is
+  written down and stays counted however old, that the count holds
+  no clock and is made anew as the files it reads move, and that a
+  node that can't count says none.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
   that it moves nothing then, that one machine is cordoned to be
@@ -31,7 +32,9 @@ What `../stops_starts.rs` keeps in files of their own:
   the second file of root's that says which program moves a
   machine's sessions, where they land, and how a machine emptied
   is stopped at a later look, or left up, cordoned still, to be
-  emptied again.
+  emptied again. Its `empties/again.rs` holds how it asks
+  another landing in the same emptying for the sessions a landing
+  took no more of, and what it keeps of an emptying that left some.
 - `emptied_by.rs`: how one node alone empties a machine: which
   machines a node asks to empty in its own record, which of the
   nodes that ask a machine's own node takes and how long it keeps
@@ -75,8 +78,9 @@ What `../stops_starts.rs` keeps in files of their own:
   and the one to act reads it; and what a file not taken costs.
 - `needs.rs`: how an armed node starts machines between its
   looks, the second need rises: how often it reads the realm's
-  balance, how many readings together have it ask, how many
-  machines at once, how long a start it asked counts against
+  balance, how many readings together have it ask, that a
+  placer's word counts once toward them, how many machines at
+  once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
 - `marked.rs`: how an armed node starts, at need, stopped

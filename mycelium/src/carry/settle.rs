@@ -37,7 +37,7 @@ use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
 
 mod asked;
-mod asks;
+pub(crate) mod asks;
 mod seen;
 
 /// How long the node waits on one settling before it says in its log that
@@ -680,7 +680,8 @@ pub(super) fn locked(lock: &Path, waited: Duration) -> io::Result<File> {
 /// `.jsonl` files, for a keeping that holds the file's lock, or for
 /// another of the node's writers that lets one write at a time (what
 /// it told of idle lanes): written
-/// beside it, synced and moved in, so a reader or a node stopped part
+/// beside it, synced, moved in and synced once more under its name
+/// ([`crate::lasting`]), so a reader or a node stopped part
 /// way sees the old lines or the new, never half. What stands where
 /// it is set aside, left by a keeping stopped part way or put there,
 /// is taken away first and the file aside made anew, so nothing is
@@ -725,11 +726,9 @@ pub(crate) fn put_whole(file: &Path, whole: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&aside);
         return Err(error);
     }
-    if let Some(folder) = file.parent() {
-        // The lines are in place; a folder that won't sync only leaves
-        // the rename to the system's own time.
-        let _ = File::open(folder).and_then(|folder| folder.sync_all());
-    }
+    // The lines are in place; a file that won't sync there only
+    // leaves the rename to the system's own time.
+    let _ = crate::lasting::named(file);
     Ok(())
 }
 
@@ -906,7 +905,7 @@ mod tests {
     }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
-    fn carried(hours: i64) -> Kept {
+    pub(super) fn carried(hours: i64) -> Kept {
         let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
         Kept {
             id: format!("s-harbour:{at}"),

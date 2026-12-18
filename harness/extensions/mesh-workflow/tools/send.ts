@@ -64,7 +64,7 @@ import {
 import { needRead } from "./need.ts";
 import { sayNotMine } from "./need-sent-on.ts";
 import * as noAnswer from "./no-answer.ts";
-import { peersNamed, reach, unheardOf } from "./reach.ts";
+import { peersNamed, reach, unheardOf, withParks } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { askerWent, writtenAs } from "./send-gone-asker.ts";
 import { knownLately } from "./send-known-lately.ts";
@@ -548,14 +548,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				]
 			: []),
 	];
-	// Read once, and afresh for an address it may be written to that
-	// no presence names: everything below decides by this one list.
-	const standing = await censusFor(at, [
+	const addressed = [
 		...named,
 		...(ownReplaced?.to ?? []),
 		...(ended.hold?.to ?? []),
 		...(asker && toNowhere ? [homeOf(asker.from)] : []),
-	]);
+	];
+	const census = await censusFor(at, addressed);
+	const standing = await withParks(at, census, addressed);
 	const everyone = standing.present;
 	// A question for the person's hands, put to the steward that takes
 	// it to him, by the word or by its address, counts his acts first
@@ -614,16 +614,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			: [];
 	// Who asked what a proposal answered, when this reply goes to them too.
 	let proposalAsker: string | undefined;
-	// An answer that names nowhere goes back to whoever asked: routed by
-	// what it says, a live check's PONG went to #all on 2026-10-25 and
-	// never reached the peer waiting on it. One whose every name could
-	// be no group names nowhere too.
+	// An answer naming nowhere, or only what can be no group, goes back to
+	// whoever asked: routed by what it says, a live check's PONG went to
+	// #all on 2026-10-25 and never reached the peer waiting on it.
 	if (chosen.length === 0 && asker && !sentBy(asker, self) && toNowhere) {
-		chosen.push(noAnswer.answerHome(asker, at.peer.signature, notes));
-		// A reply under a proposal answers the question it was proposed for
-		// when this peer was asked it, so it goes to that asker too, who
-		// would otherwise never hear it; never across a realm, where an
-		// answer is refused.
+		chosen.push(homeOf(asker.from));
+		// A reply under a proposal goes to whoever put this peer the question
+		// it was proposed for too, who would otherwise never hear it; never
+		// across a realm, where an answer is refused.
 		const proposedFor =
 			asker.proposes && asker.re ? at.transport.read(asker.re) : undefined;
 		if (
@@ -699,6 +697,8 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				: `Not written to ${MACHINE}: ${machineText}`,
 		);
 	}
+	const toOwn = noAnswer.ownAnswerRefused(asker, wanted, at.peer.addresses);
+	if (toOwn) return toOwn;
 	// A question starts a turn in each peer it asks, and a member of a
 	// named group is asked whoever else it names: put to a group of
 	// seven on 11 December, one woke each of them to say it was not
@@ -899,7 +899,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(supersedes ? { supersedes } : {}),
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),
 	});
-	at.sent(message);
+	at.sent(message, standing.marked);
 	// A peer reads what it writes to: overnight Skynet listened to one
 	// channel while it spoke in others, so an objection there went unheard.
 	const notHeard = to.filter(

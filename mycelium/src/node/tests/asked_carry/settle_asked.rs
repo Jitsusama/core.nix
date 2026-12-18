@@ -9,9 +9,6 @@ use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::super::starter_said::ends_link_with;
 use super::*;
 
-/// The quest HARBOR's session works on.
-pub(super) const HARBOUR: &str = "QEST-20261115-HARBOR";
-
 /// Why skiff refuses an asker that says no machine asks.
 const NO_MACHINE: &str = "skiff lets a carried session's trees go only as the end of its link \
                           with the machine that session runs on asks it: ask it of the node \
@@ -85,19 +82,9 @@ pub(super) fn of_harbour() -> Value {
 /// Puts in `dir` a `pi-carry` that writes down what it was given, a
 /// line each time, in `dir`'s `given`, and then runs `answer`.
 pub(super) fn stands_in(dir: &Path, answer: &str) {
-    let text = dir.join("pi-carry.sh");
     let given = dir.join("given").display().to_string();
     let script = format!("#!/bin/sh\necho \"$*\" >> {given}\n{answer}\n");
-    fs::write(&text, script).expect("the stand-in is written");
-    // Put in place by a child process: a fork of another test's that
-    // held the file open for writing would keep it from running.
-    let put = std::process::Command::new("install")
-        .args(["-m", "755"])
-        .arg(&text)
-        .arg(dir.join("pi-carry"))
-        .status()
-        .expect("install runs");
-    assert!(put.success(), "the stand-in is put in place");
+    stands_in_as(dir, &script);
 }
 
 /// Skiff, asked by the end of its link with tern, keeping its carries
@@ -132,19 +119,6 @@ pub(super) fn carried(
     ordered::keep(&machine.carries, &carry).expect("the carry is kept");
 }
 
-/// Has `machine` see `session` running on `on`, idle.
-pub(super) fn seen_on(machine: &Shared<Memory>, session: &str, on: &str) {
-    let at = jiff::Timestamp::now().to_string();
-    let presence = json!({"session": session, "addresses": ["HARBOR"], "groups": [],
-                          "busy": false, "state": "idle", "quest": HARBOUR, "at": at});
-    if on == machine.machine {
-        machine.store.start_here(session, presence, true);
-    } else {
-        machine.store.start_elsewhere(session, on, presence);
-    }
-    machine.read_sessions();
-}
-
 /// Skiff as [`skiff_settling`] makes it, having carried HARBOR's
 /// session to tern a minute ago and seeing it run there.
 pub(super) fn skiff_left_by_harbour(dir: &Path, answer: &str) -> Shared<Memory> {
@@ -157,13 +131,6 @@ pub(super) fn skiff_left_by_harbour(dir: &Path, answer: &str) -> Shared<Memory> 
     );
     seen_on(&machine, "s-harbour", MAKER);
     machine
-}
-
-/// What the stand-in in `dir` was given, a line each time it ran.
-fn given(dir: &Path) -> Vec<String> {
-    // One that never ran wrote nothing, which reads as no line.
-    let given = fs::read_to_string(dir.join("given")).unwrap_or_default();
-    given.lines().map(str::to_owned).collect()
 }
 
 /// What skiff keeps in `dir` of what settling came to, a line each,

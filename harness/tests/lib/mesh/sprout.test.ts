@@ -145,6 +145,56 @@ describe("sprouting", () => {
 		});
 	});
 
+	// A refused sprout ends 1, or 64 where its words asked wrongly, and
+	// prints what the judging or a flow refused as {"Refused"}, its
+	// sentence the last line of stderr too. Read from stderr alone,
+	// the lines before that one were quoted with it.
+	it.each([1, 64, 0])(
+		"says what the judging refused in its own why, whatever stderr holds beside, at exit %s",
+		async (code) => {
+			const why =
+				"nowhere: skiff takes only work that tolerates stepping, since not yet keyed and at main: ask again with --tolerate stepping";
+			const { run } = answering({
+				code,
+				stdout: `${JSON.stringify({ Refused: { code: "no_machine", why } })}\n`,
+				stderr: `warning: the store answered slowly\nmycelium: ${why}\n`,
+			});
+			expect(await sprout({ words: "tea", on: "skiff" }, "/", run)).toEqual({
+				ok: false,
+				reason: why,
+				nothingStarted: true,
+			});
+		},
+	);
+
+	it("gives back the name a refused sprout was asked under", async () => {
+		const { run } = answering({
+			code: 1,
+			stdout: `${JSON.stringify({ Refused: { code: "not_here", why: "/data/tea isn't a folder here" } })}\n`,
+			stderr: "mycelium: /data/tea isn't a folder here\n",
+		});
+		expect(
+			await sprout({ words: "tea", worker: true, once: "sprout-1" }, "/", run),
+		).toEqual({
+			ok: false,
+			reason: "/data/tea isn't a folder here",
+			nothingStarted: true,
+			under: "sprout-1",
+		});
+	});
+
+	it("reads a refusal that says no why in words by what stderr says, as before", async () => {
+		const { run } = answering({
+			code: 1,
+			stdout: `${JSON.stringify({ Refused: { code: "no_machine" } })}\n`,
+			stderr: "mycelium: no machine takes it\n",
+		});
+		expect(await sprout({ words: "tea" }, "/", run)).toEqual({
+			ok: false,
+			reason: "mycelium: no machine takes it",
+		});
+	});
+
 	it("says what mycelium refused before asking the node", async () => {
 		const { run } = answering({
 			code: 1,

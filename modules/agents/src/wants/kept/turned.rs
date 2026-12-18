@@ -30,8 +30,10 @@
 //!
 //! An answer steered at once is kept by nobody, so its ask is
 //! served all the while and the mark is all there is to say of a
-//! turning back; until its session says how it went, the ask is
-//! said held beside its want (`answer_held.rs`). One
+//! turning back; until its session says how it went, and then
+//! until a presence of its written after it took the answer is
+//! heard, the ask is said held beside its want (`answer_held.rs`).
+//! One
 //! kept, which the node took, hides its ask while its session says
 //! that raising: turned back, it reached nobody, and hidden the ask
 //! would be a request of his standing unanswered that he cannot
@@ -83,10 +85,25 @@ pub(super) struct Tie {
     /// in memory alone, for the record of one turned back after
     /// its ask left (`parted.rs`).
     gave: Option<Value>,
-    /// That its session said it took the answer handed last, in
-    /// memory alone: the node's talks drop a receipt in time, and
-    /// an answer read is read for good (`answer_held.rs`).
-    was_read: bool,
+    /// How far its session is known to be with the answer handed
+    /// last, in memory alone: the node's talks drop a receipt in
+    /// time, and an answer read is read for good.
+    reading: Reading,
+}
+
+/// How far a session is known to be with an answer handed it
+/// (`answer_held.rs`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Reading {
+    /// It has said nothing of the answer.
+    #[default]
+    Unread,
+    /// It said it took the answer, at this moment by its own clock
+    /// where its word bore one, and no presence of its written
+    /// after that has been heard.
+    Taken(Option<i64>),
+    /// It took the answer, and what its presence asks is of after.
+    Read,
 }
 
 /// That a session turned back an answer to an ask.
@@ -106,8 +123,9 @@ struct Mark {
 enum Read {
     /// Nothing that moves its mark.
     Nothing,
-    /// It took the answer.
-    Took,
+    /// It took the answer, and when it said so where its word bore
+    /// a time.
+    Took(Option<i64>),
     /// It took nothing of it, and why.
     Back(String),
 }
@@ -121,13 +139,39 @@ impl Tie {
         self.handed = talk.map(str::to_owned).into_iter().collect();
         self.of = None;
         self.gave = None;
-        self.was_read = false;
+        self.reading = Reading::Unread;
     }
 
-    /// Whether the answer handed last named a talk of which its
-    /// session has yet to say that it took it.
+    /// Whether the answer handed last named a talk, and its session
+    /// is not yet known to ask what it asks having read that answer.
     pub(super) fn awaits_reading(&self) -> bool {
-        !self.handed.is_empty() && !self.was_read
+        !self.handed.is_empty() && self.reading != Reading::Read
+    }
+
+    /// Takes that its session said it took the answer handed last,
+    /// at `at` by its own clock: the first such word stands, the
+    /// node saying a receipt again at each making.
+    fn took(&mut self, at: Option<i64>) {
+        if self.reading == Reading::Unread {
+            self.reading = Reading::Taken(at);
+        }
+    }
+
+    /// Ends the wait on a presence written after its session took
+    /// the answer, its presence last `written` then: where that is
+    /// later than the taking, or where either bears no time, so
+    /// that nothing tells the later and the taking ends the wait.
+    /// Gives whether a time told it, and none where no wait ended.
+    pub(super) fn reads_past(&mut self, written: Option<i64>) -> Option<bool> {
+        let Reading::Taken(took) = self.reading else {
+            return None;
+        };
+        let timed = took.zip(written);
+        if timed.is_some_and(|(took, written)| written <= took) {
+            return None;
+        }
+        self.reading = Reading::Read;
+        Some(timed.is_some())
     }
 
     /// Takes that the node took the answer he gave at `gave_at`,
@@ -139,7 +183,7 @@ impl Tie {
         }
         self.of = gave_at;
         self.gave = None;
-        self.was_read = false;
+        self.reading = Reading::Unread;
         self.handed.push(talk);
         let over = self.handed.len().saturating_sub(HANDED_AT_MOST);
         drop(self.handed.drain(..over));
@@ -191,7 +235,7 @@ impl Tie {
             of: said["talkOf"].as_i64(),
             mark: mark(),
             gave: None,
-            was_read: false,
+            reading: Reading::Unread,
         }
     }
 
@@ -212,15 +256,14 @@ impl Tie {
         let Some((talk, earlier)) = self.handed.split_last() else {
             return Read::Nothing;
         };
-        let how = |talk: &String| {
-            let one = went
-                .iter()
-                .find(|one| one.address == address && one.id == *talk);
-            one.map(|one| one.why.as_ref())
+        let said = |talk: &String| {
+            went.iter()
+                .find(|one| one.address == address && one.id == *talk)
         };
+        let how = |talk: &String| said(talk).map(|one| one.why.as_ref());
         match how(talk) {
             None => Read::Nothing,
-            Some(None) => Read::Took,
+            Some(None) => Read::Took(said(talk).and_then(|one| one.at)),
             Some(Some(why)) => {
                 let counted = |mark: &Mark| mark.last == *talk;
                 let before = earlier.iter().any(|talk| how(talk) == Some(None));
@@ -279,6 +322,17 @@ fn letters(why: &str) -> String {
 }
 
 impl Stood {
+    /// The ask as the journal's lines open on it: whose it is, its
+    /// kind and when it was asked.
+    pub(super) fn named(&self) -> String {
+        format!(
+            "agents: {}'s {} at {}",
+            self.address,
+            quoted(left::kind(&self.record)),
+            quoted(self.record["since"].as_str().unwrap_or(""))
+        )
+    }
+
     /// Takes that the node took his answer, handed at `tried_ms` as
     /// `out` says: handed as an answer, it went under the talk
     /// minted for that moment (`Kept::to_give`), which is tied to
@@ -368,9 +422,9 @@ impl Kept {
             }
             let why = match one.turned.read_of(&one.address, &went) {
                 Read::Nothing => continue,
-                Read::Took => {
+                Read::Took(at) => {
                     self.unsaid.2.took(one);
-                    one.turned.was_read = true;
+                    one.turned.took(at);
                     if one.turned.mark.take().is_some() {
                         self.unsaid.1.extend(one.taken_after());
                         self.unwritten = true;
@@ -380,12 +434,7 @@ impl Kept {
                 Read::Back(why) => why,
             };
             let times = one.turned.counted(&why, now_ms);
-            let whose = format!(
-                "agents: {}'s {} at {}",
-                one.address,
-                quoted(left::kind(&one.record)),
-                quoted(one.record["since"].as_str().unwrap_or(""))
-            );
+            let whose = one.named();
             let again = if times > 1 {
                 format!(" again, {times} times")
             } else {

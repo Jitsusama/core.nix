@@ -21,6 +21,9 @@ For `sprout` one more:
   the runner the sprout tests answer through, a stand-in node that
   keeps the marks of typed lines it is told and says which it holds,
   and the parked peer and the message to it the parked-peer tests share.
+- `fixtures/`: a program a test runs as a process of its own: the
+  stand-in node the `nodes-program` process test asks which build it
+  runs, which a node in the test's own process could not answer.
 
 Many entries because they mirror `lib/mesh` file for file, so a split
 here would have to split the library first.

@@ -119,6 +119,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-rounds-here.ts": () =>
 		import("../../../scripts/pi-rounds-here.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
+	"scripts/pi-sweep-hypha-trees.ts": () =>
+		import("../../../scripts/pi-sweep-hypha-trees.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
 	"scripts/readings-day.ts": () => import("../../../scripts/readings-day.ts"),
@@ -173,6 +175,8 @@ const STARTED_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../lib/internal/quest/discovery/tree-read.mjs"),
 	"lib/internal/stripped-source-start.mjs": () =>
 		import("../../../lib/internal/stripped-source-start.mjs"),
+	"lib/mesh/nodes-program-asks.mjs": () =>
+		import("../../../lib/mesh/nodes-program-asks.mjs"),
 	"lib/subagent/runpi/supervisor.mjs": () =>
 		import("../../../lib/subagent/runpi/supervisor.mjs"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),

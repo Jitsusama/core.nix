@@ -6,7 +6,9 @@
  * for that pass alone, and which runs keep apart from the room's
  * folders for keeping their state apart from their account's. What
  * keeps a folder from a take whoever's it is: a mount lying in it,
- * and tree records that can't be read. And a pass that may take, made
+ * and tree records that can't be read. What keeps the git work of a
+ * folder set aside from being kept: a disk without the room. And a
+ * pass that may take, made
  * alone under the room's lock. And a folder set aside given back to
  * a living session that asks: under that lock, who asked kept and
  * read from then on as a session of the folder.

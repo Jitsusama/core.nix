@@ -3,13 +3,16 @@
 // folded by how they stand, each fold holding a mark for every cell it
 // stands for, and, last, two closed rows the map never draws: the realm's
 // balance and what was spent today, each opening in place in the words the
-// page has always said them in.
+// page has always said them in. Of an earlier moment of the day it lists
+// who was there then, and nothing the node keeps of now alone.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import type { Now } from "../model.ts";
 import { cellsOf } from "../cells.ts";
 import { BALANCE, flat, found, type Line, outlineOf, type Shown, SPEND } from "../outline.ts";
+import { pastOf } from "../past.ts";
+import { SPAN_MS, spansOf } from "../talked.ts";
 import { webOf } from "../web.ts";
 import { cell } from "./cell.ts";
 import { realm } from "./realm.ts";
@@ -404,4 +407,49 @@ it("says which fold lists a cell, and whether past the rows it lists", async () 
   assert.deepEqual(foldOf(web, far), { fold: "f:moving", rest: true }, "past the rows it lists");
   assert.deepEqual(foldOf(web, marks[0]?.cell ?? ""), { fold: "f:moving", rest: false });
   assert.equal(foldOf(web, drawn.asks[0] ?? ""), undefined, "a cell that needs him is in no fold");
+});
+
+// An earlier moment of the day (past.ts) is listed as the map draws it: the cells that
+// were there, at work where they talked in its ten minutes. Who needs him, a machine in
+// trouble, the balance and what was spent the node keeps of now alone.
+it("lists an earlier moment by who was there then, and nothing that is of now alone", () => {
+  const then = Date.parse(drawn.now.at) - 6 * SPAN_MS;
+  const [asks = "", stuck = ""] = [drawn.asks[0], drawn.stuck[0]];
+  const spans = spansOf([
+    {
+      at: new Date(Math.floor(then / SPAN_MS) * SPAN_MS).toISOString(),
+      pairs: [
+        [asks, stuck, 2, 0, 3],
+        ["ENDED9", asks, 1, 1, 2],
+      ],
+      waits: [],
+    },
+  ]);
+  const troubled = { ...drawn.now, machines: [{ name: "osprey", state: "off" }] };
+  const past = pastOf(troubled, { spans, landed: () => null }, then);
+  const read = webOf(past);
+  assert.ok(read);
+  const lines = outlineOf(past, read, shown({ unfolded: new Set(["f:moving"]) }));
+  const top = lines.filter((each) => !each.small);
+  assert.deepEqual(
+    ids(top),
+    ["f:moving", "f:quiet", "f:receptor"],
+    "it lists more than who was there then, as they stood: something of now",
+  );
+  const [moving, quiet] = top;
+  assert.deepEqual(
+    [moving?.says, new Set(moving?.marks.map((mark) => mark.cell))],
+    ["2 cells", new Set(["ENDED9", asks])],
+    "at work are those that said something in its ten minutes, one ended since among them",
+  );
+  assert.ok(
+    quiet?.marks.some((mark) => mark.cell === stuck),
+    "a cell stuck now that only heard then is listed with those that waited",
+  );
+  const ended = lines.find((each) => each.id === "c:ENDED9");
+  assert.deepEqual(
+    [ended?.name, ended?.tone, ended?.small],
+    ["ENDED9", "", true],
+    "a cell ended since is listed by its address, the one word left of it",
+  );
 });

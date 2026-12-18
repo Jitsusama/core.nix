@@ -311,7 +311,7 @@ pub fn answered(value: Value) -> Value {
     }
 }
 
-/// `net --json`: the whole record, as `net.network/1`.
+/// `net status --json`: the whole record, as `net.network/1`.
 pub fn home_json(network: &Network) -> Value {
     answered(json!(network))
 }
@@ -663,6 +663,38 @@ mod tests {
         );
         let failure = find(&network, "garage").expect_err("garage isn't a device");
         assert_eq!(failure.then.as_deref(), Some("net devices"), "{failure:?}");
+    }
+
+    #[test]
+    fn an_unknown_device_says_how_many_were_looked_among() {
+        // A failure is read in three parts (docs/commands.md, Errors), and
+        // until 18 December 2026 this one had no middle: what there is.
+        let mut network = network();
+        let on = network.devices.len();
+        let failure = find(&network, "garage").expect_err("garage isn't a device");
+        assert_eq!(failure.what, "no device is called garage", "{failure:?}");
+        assert_eq!(
+            failure.why.as_deref(),
+            Some(
+                format!("{on} devices are on now, and none is called garage or has that address")
+                    .as_str()
+            ),
+            "{failure:?}"
+        );
+        network.devices.truncate(1);
+        let failure = find(&network, "garage").expect_err("garage isn't a device");
+        assert_eq!(
+            failure.why.as_deref(),
+            Some("1 device is on now, and it isn't called garage"),
+            "{failure:?}"
+        );
+        network.devices.clear();
+        let failure = find(&network, "garage").expect_err("garage isn't a device");
+        assert_eq!(
+            failure.why.as_deref(),
+            Some("no device is on now"),
+            "{failure:?}"
+        );
     }
 
     #[test]

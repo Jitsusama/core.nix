@@ -13,9 +13,10 @@ use super::*;
 // Kept apart for this file's length: an act a worker this machine
 // dialled asks, an act refused, one whose machine declares how far
 // apart its runs are held, one it declares for named hyphae, one it
-// declares as taking a word, one it declares for a session the
-// person wrote to, the portal's word that their keys went to one,
-// and one it declares as run so often for each line of theirs.
+// declares as taking a word, one it declares as fed, one it
+// declares for a session the person wrote to, the portal's word
+// that their keys went to one, and one it declares as run so often
+// for each line of theirs.
 mod dialled;
 mod handed;
 mod held_apart;
@@ -23,6 +24,7 @@ mod hyphae;
 mod keyed;
 mod most_a_line;
 mod refused;
+mod takes_input;
 mod takes_word;
 mod typed_within;
 
@@ -638,6 +640,7 @@ fn act_as_a_run(name: &str, machine: &str) -> Run {
         name: name.to_owned(),
         on: machine.to_owned(),
         with: None,
+        fed: None,
     };
     act.run()
 }

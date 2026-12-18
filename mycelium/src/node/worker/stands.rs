@@ -10,7 +10,7 @@
 //! hold runs no program to start again. No timer lets it go, and a
 //! session in no hold is let go as its connection closes. Nor does
 //! one stand whose hold was asked to end, which starts nothing again,
-//! nor one this node's carries say was carried from here, whose hold
+//! nor one this node's carries say was carried from that hold, which
 //! lives on to keep its window ([`Present::goes_carried`]).
 //!
 //! A park is no end where the session said so: one whose last word
@@ -504,45 +504,19 @@ impl<S: Store> Present<'_, S> {
     /// Lets go what this connection holds, its leases before its
     /// presence, and closes it; the session it held, if any. A
     /// presence that says its session ended stands on a while for
-    /// its last word ([`Self::lets_presence_go`]).
+    /// its last word ([`Self::lets_presence_go`]), judged by the
+    /// hold it ran in, which is read before the connection goes.
     pub(super) fn let_go(&self) -> Option<String> {
         if let Some(holding) = self.holdings.of(self.id) {
             self.unlease(&holding.session);
         }
         let wake = (self.holdings.lock().connections.get(&self.id))
             .and_then(|connection| connection.wake.clone());
+        let began = self.began_in();
         let holding = self.holdings.close(self.id)?;
-        self.lets_presence_go(&holding.session);
+        self.lets_presence_go(&holding.session, began);
         unmark(wake.as_deref(), &holding.session);
         Some(holding.session)
-    }
-
-    /// Lets go what this connection holds where the hold it ran in
-    /// lives and this node's carries say its session's end here is a
-    /// carry ([`Shared::carried_past_close`]), read once a look into
-    /// `away`; whether it did. A pi its holder runs itself hands its
-    /// window to the join of its carried session and leaves by a
-    /// park woken at once, so its hold lives on running no session,
-    /// and the presence that stood for it refused the living word of
-    /// the machine the session went to. A session whose program starts
-    /// again in place while its carry is in flight goes so too, and
-    /// is present again as it presents. What it gives: a carried
-    /// session is read where it runs.
-    fn goes_carried(&self, away: &mut Option<HashSet<String>>) -> bool {
-        let Some(session) = self.holdings.of(self.id).map(|holding| holding.session) else {
-            return false;
-        };
-        let away = away.get_or_insert_with(|| self.shared.carried_past_close());
-        if !away.contains(&session) {
-            return false;
-        }
-        self.let_go();
-        let line = format!(
-            "a worker's presence of {session} is let go as its connection closes, though \
-             the hold it ran in lives: this node's carries say it was carried from here"
-        );
-        self.holdings.say_paced(Paced::Carried, &session, &line);
-        true
     }
 
     /// Whether what this connection holds is kept though the hold
@@ -711,12 +685,10 @@ impl<S: Store> Present<'_, S> {
         if let Some(wake) = wake {
             self.holdings.take_up_kept(self.shared, Some(wake));
         }
+        self.presents_in(wake);
         let ended = {
             let mut held = self.holdings.lock();
             let connections = &mut held.connections;
-            if let Some(ours) = connections.get_mut(&self.id) {
-                ours.wake = wake.map(str::to_owned);
-            }
             let free = (connections.get(&self.id)).is_some_and(|ours| ours.holding.is_none());
             let stood: Vec<(u64, i32, bool)> = (connections.iter())
                 .filter(|(_, other)| {

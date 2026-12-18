@@ -17,6 +17,7 @@
 //! is served its carry's parts alone.
 
 use super::done::{Named, Naming, said_in};
+use super::going::{self, Bound};
 use super::ground::Folder;
 use super::lines::{AHEAD, PARTS_MOST};
 
@@ -60,11 +61,22 @@ pub fn parts_of(quest: &Folder, machine: &str, session: &str, pass: u64) -> Opti
 }
 
 /// Whether `session`'s ahead file, as it stands in the handover of
-/// `machine` under the scratch `quest`, is bound to `to`: the mark
-/// beside it names, a line each, the session, `to` and the hash of
-/// the ahead file as it stands, and is no older than it, read as a
-/// carry's mark is.
+/// `machine` under the scratch `quest`, reads as one and stands at
+/// a pass after `pass`: the session was sent ahead again since.
 #[must_use]
-pub fn bound_to(quest: &Folder, machine: &str, session: &str, to: &str) -> bool {
-    super::going::marked(quest, machine, session, to, (NAMING, BOUND)).unwrap_or(false)
+pub fn stands_past(quest: &Folder, machine: &str, session: &str, pass: u64) -> bool {
+    said_in(quest, machine, session, NAMING)
+        .and_then(|(said, _)| said.get("ahead")?.get("pass")?.as_u64())
+        .is_some_and(|stands| stands > pass)
+}
+
+/// What the mark of `session`'s ahead file binds to `to`, where
+/// that file, as it stands in the handover of `machine` under the
+/// scratch `quest`, is bound there: the mark beside it names, a line
+/// each, the session, `to` and the hash of the ahead file as it
+/// stands, and is no older than it, read as a carry's mark is. None
+/// where it isn't bound so.
+#[must_use]
+pub fn bound_on(quest: &Folder, machine: &str, session: &str, to: &str) -> Option<Bound> {
+    going::bound(quest, machine, session, to, (NAMING, BOUND))
 }

@@ -35,7 +35,7 @@ const run = promisify(execFile);
 /** Where the work tool cuts trees, under a home. */
 export const TREES = join(".local", "state", "pi", "work", "trees");
 
-/** A carried tree's place as World lays one: the `src` of a folder in the trees. */
+/** A carried tree's place as Wharf lays one: the `src` of a folder in the trees. */
 export const PLACE = ["wharf", "trees", "app", "src"];
 
 /** A room's folders, and the origin its store is a store of. */

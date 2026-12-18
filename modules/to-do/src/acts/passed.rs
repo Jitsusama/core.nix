@@ -31,7 +31,7 @@ use std::sync::PoisonError;
 
 use serde_json::{Value, json};
 
-use super::{Acts, Afar, owe};
+use super::{Acts, Afar, home, owe};
 use crate::looked::iso;
 use crate::owed::Done;
 use crate::sends;
@@ -105,7 +105,11 @@ impl Acts {
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for (done, rests) in sends.owed() {
             let says = afar.get(&done.key).filter(|says| says.of == done.of);
-            if !says.is_some_and(|says| says.gone) {
+            // His done on the folder's is for a session that says the
+            // folder's, a far one's for one elsewhere (acts/home.rs).
+            let word = far.get(&(done.key.clone(), done.of.clone()));
+            let home = word.is_some_and(|word| word.home);
+            if !says.is_some_and(|says| says.gone && says.home == home) {
                 continue;
             }
             let holder = holder(holds, &done).filter(|holder| rests || **holder != done.address);
@@ -122,7 +126,9 @@ impl Acts {
     /// (`resting`), since when he gave it: one given on the saying its
     /// session (`afar`) ended under, while no session has its hypha
     /// loaded. It is weighed here as [`Acts::told`] lays one to rest,
-    /// not read from the book, which that telling hasn't laid yet.
+    /// not read from the book, which that telling hasn't laid yet. The
+    /// folder's to-do says it as a far one does, for a done on the
+    /// folder's alone (acts/home.rs).
     pub(super) fn rested(&self, records: &mut [Value], afar: &Afar) {
         let Some(sends) = self.sends.get() else {
             return;
@@ -131,18 +137,20 @@ impl Acts {
         if owed.is_empty() {
             return;
         }
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
-            let key = record["key"]
-                .as_str()
-                .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
+            let Some((key, of)) = home::place(record) else {
                 continue;
             };
             let says = afar.get(key).filter(|says| says.of == of && says.gone);
             let Some(says) = says.filter(|_| unheld(&holds, key)) else {
                 continue;
             };
+            let word = far.get(&(key.to_owned(), of.clone()));
+            if word.is_none_or(|word| word.home != says.home) {
+                continue;
+            }
             let its = |done: &&Done| done.key == key && done.of == of && done.raised == says.raised;
             if let Some(done) = owed.iter().map(|(done, _)| done).rfind(its) {
                 record["resting"] = json!({"since": iso(i64::try_from(done.at).unwrap_or(0))});

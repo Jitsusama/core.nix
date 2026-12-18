@@ -4,6 +4,7 @@
 //! settling makes of that.
 
 use std::io::{self, Read};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
@@ -12,6 +13,7 @@ use super::{Outcome, Settler, judged, said_beside};
 use crate::carry::PI_CARRY;
 use crate::carry::kept::Kept;
 
+pub(crate) mod left_unwhole;
 mod recorded;
 
 /// How asking `pi-carry` to settle a carry ended.
@@ -28,6 +30,13 @@ pub(super) enum Ran {
 }
 
 impl Settler {
+    /// The program asked, `pi-carry` as this node names it, for
+    /// whatever else of the node's asks it a word.
+    #[must_use]
+    pub fn program(&self) -> &Path {
+        &self.settles.program
+    }
+
     /// Asks `pi-carry` to settle `carry`, in the node's own environment
     /// and its realm,
     /// saying in the node's log when it takes longer than it may and

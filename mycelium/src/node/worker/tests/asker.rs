@@ -7,6 +7,8 @@
 //! message is. And the hold a process runs in is found by one
 //! reading of its forebears, however many holds are kept.
 
+mod proved;
+
 use std::fs;
 use std::sync::Arc;
 

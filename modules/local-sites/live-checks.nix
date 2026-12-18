@@ -327,8 +327,13 @@ onLinux {
   # ring, a bud and a cap as they stood; the moment said in the title
   # and the foot; no mark moved as the day plays or once it is now
   # again; the scale of the day one slider a drag and its keys move,
-  # gone while a cell is open, in the outline and on a phone; a cell
-  # opened at now alone; and a node that tells no day's talk said so.
+  # gone while a cell is open and in the outline; a cell opened at now
+  # alone; a node that tells no day's talk said so; the outline listing
+  # the moment shown, the cells that were there and nothing of now
+  # alone, the brackets playing the day in it and Escape, minus and the
+  # key to who needs him coming back to now; and a phone's scale lying
+  # across its window over the foot, a finger's target tall in a band
+  # no mark stands in, a press along it going to the moment under it.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents

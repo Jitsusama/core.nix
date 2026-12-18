@@ -1,5 +1,6 @@
 /**
- * A start a cloud machine can't take is sent to the person's own
+ * A start a cloud machine can't take, as a strict one where the
+ * machine declares that it starts none so, is sent to the person's own
  * machine instead, and the package holds no machine's name: the name is
  * the one its machine's config tells it. Told one, each of the three
  * lines that send work there names it. Told nothing, which is every
@@ -19,6 +20,7 @@ import {
 	type DeclaredFence,
 	FENCE_TESTS,
 } from "../../../../lib/internal/fence/fence-declaration.ts";
+import type { StrictRoom } from "../../../../lib/internal/room/strict-fence.ts";
 import {
 	type SettledWorkplace,
 	whyUntold,
@@ -76,6 +78,15 @@ const starts: StartOnNode = async (one) => ({
 	},
 });
 
+/** A cloud machine that declares it starts no session strict. */
+const STARTS_NONE_STRICT: StrictRoom = {
+	declared: async () => ({
+		kind: "starts none",
+		why: "it declares that no agent's session starts in its strict fence",
+	}),
+	end: async () => ({ ok: true }),
+};
+
 /**
  * What a start of `command` on a cloud machine is told, handed
  * `sandbox` and the place as `workplace` tells it: its refusal, or
@@ -109,6 +120,7 @@ async function told(
 		async () => ({ ok: true }),
 		startNames(),
 		async () => ({ ok: true }),
+		STARTS_NONE_STRICT,
 	);
 	return outcome.ok ? outcome.message : outcome.refusal;
 }

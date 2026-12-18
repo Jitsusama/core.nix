@@ -132,6 +132,18 @@ pub struct Weights {
     failed: bool,
     /// The tiers each quest's slice sits in, when the machine has them.
     tiers: Option<Tiers>,
+    /// Whether the last look found nothing left to weigh, and no file
+    /// and no slice's weight has changed since.
+    settled: bool,
+}
+
+/// What a look at the weights found to do.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    /// Each quest that changed tier, as [`Weights::moves`] says them.
+    pub moves: Vec<(String, String, String)>,
+    /// Each quest slice to weigh, with the weight to set.
+    pub unweighed: Vec<(String, u64)>,
 }
 
 impl Weights {
@@ -143,12 +155,36 @@ impl Weights {
             weighed: HashMap::new(),
             failed: false,
             tiers: None,
+            settled: false,
         }
     }
 
     /// Puts each quest's slice inside its tier's.
     pub fn rank_by(&mut self, tiers: Tiers) {
         self.tiers = Some(tiers);
+        self.settled = false;
+    }
+
+    /// What there is to say and to weigh under each of the `bases`, the
+    /// files read again first where they changed: or none where the last
+    /// look found nothing left to weigh and no file and no slice's weight
+    /// has changed since. Every quest is ranked and its slice named to
+    /// find them, a thousand of each on the laptop on 18 December, for
+    /// weights that change a few times an hour, so a look that nothing
+    /// reached costs the files' dates alone. A slice that couldn't be
+    /// weighed is found again at the next look.
+    pub fn look(&mut self, bases: &[String]) -> Option<Look> {
+        self.refresh_all();
+        if self.settled {
+            return None;
+        }
+        let moves = self.moves();
+        let unweighed: Vec<(String, u64)> = bases
+            .iter()
+            .flat_map(|base| self.unweighed(&self.current(base)))
+            .collect();
+        self.settled = unweighed.is_empty();
+        Some(Look { moves, unweighed })
     }
 
     /// The tier `quest` is in, when ranking by tiers.
@@ -199,6 +235,7 @@ impl Weights {
         if let Some(by_quest) = parse(text) {
             self.by_quest = by_quest;
         }
+        self.settled = false;
     }
 
     /// Reads the file again if it changed since it was last read.
@@ -218,8 +255,8 @@ impl Weights {
     /// Reads the weights and the tiers' files again, each if it changed.
     pub fn refresh_all(&mut self) {
         self.refresh();
-        if let Some(ranks) = self.tiers.as_mut() {
-            ranks.refresh();
+        if self.tiers.as_mut().is_some_and(Tiers::refresh) {
+            self.settled = false;
         }
     }
 
@@ -257,7 +294,9 @@ impl Weights {
 
     /// Notes a slice as weighed at `weight`.
     pub fn weighed(&mut self, slice: &str, weight: u64) {
-        self.weighed.insert(slice.to_string(), weight);
+        if self.weighed.insert(slice.to_string(), weight) != Some(weight) {
+            self.settled = false;
+        }
     }
 
     /// Whether this is the first failure to weigh, and so worth saying.
@@ -504,5 +543,84 @@ mod tests {
         );
         let raised = vec![("jobs-work-qesta.slice".to_string(), 400)];
         assert_eq!(weights.unweighed(&raised), raised);
+    }
+
+    /// Writes `text` at `path`, dated `ahead` seconds past now, so it
+    /// reads as changed whatever the clock's grain.
+    fn write(path: &std::path::Path, text: &str, ahead: u64) {
+        std::fs::write(path, text).unwrap();
+        let dated = SystemTime::now() + std::time::Duration::from_secs(ahead);
+        let file = std::fs::File::options().write(true).open(path).unwrap();
+        file.set_modified(dated).unwrap();
+    }
+
+    #[test]
+    fn a_look_that_found_nothing_left_finds_nothing_until_a_weight_or_the_file_changes() {
+        let dir = crate::tests::own_dir("jobs-sorter-quests-look");
+        let path = dir.0.join("quests.json");
+        write(&path, FILE, 0);
+        let mut weights = Weights::new(path.clone());
+        let bases = ["jobs-work.slice".to_owned()];
+        assert_eq!(weights.look(&bases), Some(Look::default()));
+        assert_eq!(weights.look(&bases), None);
+        // A slice weighed as work was placed in it is looked at once.
+        let (slice, weight) = weights
+            .place("jobs-work.slice", b"PI_QUEST=QEST-20261023-R82FBP\0")
+            .unwrap();
+        weights.weighed(&slice, weight);
+        assert_eq!(weights.look(&bases), Some(Look::default()));
+        assert_eq!(weights.look(&bases), None);
+        weights.weighed(&slice, weight);
+        assert_eq!(weights.look(&bases), None);
+        // Its quest's weight changed in the file: it is found at every
+        // look until it is weighed, as when a weigh fails.
+        write(&path, &FILE.replace("200", "300"), 5);
+        let changed = Look {
+            moves: Vec::new(),
+            unweighed: vec![(slice.clone(), 300)],
+        };
+        assert_eq!(weights.look(&bases), Some(changed.clone()));
+        assert_eq!(weights.look(&bases), Some(changed));
+        weights.weighed(&slice, 300);
+        assert_eq!(weights.look(&bases), Some(Look::default()));
+        assert_eq!(weights.look(&bases), None);
+    }
+
+    #[test]
+    fn a_look_says_a_quest_that_moved_tier_once_a_tiers_file_changes() {
+        let dir = crate::tests::own_dir("jobs-sorter-quests-look-tiers");
+        let (quests, heads, parents) = (
+            dir.0.join("quests.json"),
+            dir.0.join("tiers.json"),
+            dir.0.join("parents.json"),
+        );
+        write(&quests, FILE, 0);
+        write(&heads, r#"{"QEST-20261024-ABC123": "builds"}"#, 0);
+        write(&parents, "{}", 0);
+        let mut weights = Weights::new(quests);
+        weights.rank_by(Tiers::new(heads.clone(), parents.clone()));
+        let bases = ["jobs-work.slice".to_owned()];
+        assert_eq!(weights.look(&bases), Some(Look::default()));
+        assert_eq!(weights.look(&bases), None);
+        write(&heads, r#"{"QEST-20261024-ABC123": "reviews"}"#, 5);
+        let moved = |quest: &str, before: &str, now: &str| Look {
+            moves: vec![(quest.to_owned(), before.to_owned(), now.to_owned())],
+            unweighed: Vec::new(),
+        };
+        assert_eq!(
+            weights.look(&bases),
+            Some(moved("QEST-20261024-ABC123", "builds", "reviews"))
+        );
+        assert_eq!(weights.look(&bases), None);
+        write(
+            &parents,
+            r#"{"QEST-20261023-R82FBP": "QEST-20261024-ABC123"}"#,
+            5,
+        );
+        assert_eq!(
+            weights.look(&bases),
+            Some(moved("QEST-20261023-R82FBP", "unranked", "reviews"))
+        );
+        assert_eq!(weights.look(&bases), None);
     }
 }

@@ -34,6 +34,7 @@ use crate::far::{self, Ask, Told};
 use crate::looks::{self, Look};
 use crate::node::{self, Node, Watched};
 use crate::places::{Kept, Places};
+use crate::record::unscreened;
 use crate::shell::{self, Back};
 use crate::sprout::{self, Sprout, Started};
 use crate::wrote::{Logs, Written};
@@ -90,7 +91,17 @@ impl Reach {
     /// The node isn't answering, or the cell has nothing to join
     /// (`cells::joining`).
     pub fn words(&self, cell: &Cell) -> Result<Vec<String>, Failure> {
-        looks::elsewhere::joining(&self.session(cell)?, self.asks(), cell)
+        self.opened_by(&self.session(cell)?, cell)
+    }
+
+    /// The words that open `cell`, whose session is `session`: its
+    /// record's where it says it has no screen of pi's to join
+    /// (record/unscreened.rs), and for any other those that join it.
+    fn opened_by(&self, session: &Value, cell: &Cell) -> Result<Vec<String>, Failure> {
+        match unscreened::opens(session, &self.node.socket, &cell.session) {
+            Some(record) => Ok(record),
+            None => looks::elsewhere::joining(session, self.asks(), cell),
+        }
     }
 
     /// Closes a cell as Joel, and gives its session as the node held
@@ -127,7 +138,7 @@ impl Reach {
     /// in time, or hangs up, or says what can't be read.
     pub fn joins(&self, cell: &Cell) -> Result<Result<Vec<String>, Failure>, Failure> {
         let answered = told_apart(self.session(cell))?;
-        Ok(answered.and_then(|session| looks::elsewhere::joining(&session, self.asks(), cell)))
+        Ok(answered.and_then(|session| self.opened_by(&session, cell)))
     }
 }
 

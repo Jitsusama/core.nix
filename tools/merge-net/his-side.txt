@@ -63,6 +63,7 @@ modules/quickshell/launcher/TalkReceipts.js
 modules/quickshell/launcher/TalkAnswers.js
 modules/quickshell/launcher/TalkSentOn.js
 modules/quickshell/launcher/AnswersUngiven.js
+modules/quickshell/launcher/LookPlaces.js
 modules/quickshell/launcher/LookStands.js
 modules/quickshell/launcher/LookWants.js
 modules/quickshell/launcher/Looks.js
@@ -90,6 +91,7 @@ modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingOnYou.qml
 modules/quickshell/WaitingRises.js
+modules/quickshell/WaitingTurned.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?

@@ -82,6 +82,27 @@ fn a_file_stamped_after_a_later_carry_was_asked_is_not_an_earlier_carrys() {
     );
 }
 
+// An order refused while the session is on its way carried nothing
+// to tern, so the file there is not its, however near it is stamped.
+#[test]
+fn a_file_is_not_an_orders_that_failed_at_find() {
+    let dir = tempfile::tempdir().expect("a folder");
+    arrived(dir.path(), "2026-11-28T20:00:40Z");
+    let mut on_its_way = leg(ASKED, "2026-11-28T20:00:09Z");
+    on_its_way["steps"].as_array_mut().expect("its steps").pop();
+    let again = json!({"session": "01b2", "asked": "2026-11-28T20:00:30Z"});
+    let mut order = refused(&[again]);
+    order["at"] = json!("2026-11-28T20:00:30.04Z");
+
+    let read = read_of(dir.path(), &[on_its_way, order]);
+
+    assert_eq!(
+        read,
+        [(Landed::Whole, "close".to_owned())],
+        "the file is the carry's that began, the one move read"
+    );
+}
+
 // Until the later carry's own file comes home, the file there is
 // still the earlier landing's, stamped less than a minute before the
 // later carry was asked.

@@ -13,10 +13,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readKept } from "../../../lib/internal/session/kept-wants.ts";
-import { forgetWants } from "../../../lib/internal/session/wants.ts";
-import { wantFrom } from "../../../lib/mesh/want.ts";
-import { askingIn } from "./support/asking.ts";
+import { readKept } from "../../../../lib/internal/session/kept-wants.ts";
+import { forgetWants } from "../../../../lib/internal/session/wants.ts";
+import { wantFrom } from "../../../../lib/mesh/want.ts";
+import { askingIn } from "../support/asking.ts";
 
 const T0 = Date.parse("2026-03-02T10:00:00.000Z");
 const MINUTE = 60_000;

@@ -73,10 +73,9 @@ use std::time::{Duration, Instant};
 use terminal_kit::Failure;
 use terminal_kit::layout::cut;
 
-use super::super::{Ended, Window, hears};
+use super::super::{Ended, Window};
 use super::NAMED;
 use super::buffers::{ESC, Looked, Stood};
-use crate::cell::Joined;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
 use crate::reach::Asked;
@@ -683,7 +682,8 @@ impl<Out: Write> Window<Out> {
         let asked = waited.asked;
         let join = self.join + 1;
         let start = |words: Vec<String>| {
-            let joined = Joined::start(&words, self.joined.size(), hears(&self.tell, join));
+            let size = self.joined.size();
+            let joined = self.recorded.joins(join, &words, size, &self.tell);
             joined.map_err(|why| vec![why.to_string()])
         };
         let joined = match words.map_err(|refused| told(&refused)).and_then(start) {

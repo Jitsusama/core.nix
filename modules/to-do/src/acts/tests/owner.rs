@@ -3,7 +3,8 @@
 //! the word that he took the clear back, only where the clear was
 //! told, and then owed as the clear is; the session that has the
 //! hypha loaded in an ended owner's place; what is still owed through
-//! a start; and the counts of those owed.
+//! a start; the counts of those owed; and what is let go for room,
+//! never one whose to-do is still told, and never uncounted.
 
 use super::*;
 use crate::tells::tests::Stood;
@@ -50,11 +51,12 @@ fn word(address: &str, raised: u64, back: bool) -> (String, String, u64, bool) {
 }
 
 /// The hourly lines where `clears` clears and `backs` clears taken
-/// back are owed their owner.
+/// back are owed their owner, and none was let go for room.
 fn counted(clears: u32, backs: u32) -> Vec<String> {
     vec![
         format!("<6>todo: clears owed their owner: {clears}"),
         format!("<6>todo: clears taken back owed their owner: {backs}"),
+        "<6>todo: clears owed their owner let go for room: 0".to_owned(),
     ]
 }
 
@@ -305,6 +307,68 @@ fn a_clear_still_owed_its_owner_is_owed_again_by_a_daemon_started_after() {
         (stood.turned_after(0), sent(&stood)),
         (Vec::new(), Vec::new()),
         "and one handed over is told no more by a daemon started after that"
+    );
+}
+
+#[test]
+fn what_an_owner_is_owed_is_let_go_for_room_last_and_counted_and_never_of_a_to_do_still_told() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("cleared.json");
+    let stood = Stood::handing();
+    let acts = owning(folder.path(), &stood);
+    acted(&acts, "clear", &afar());
+    stood.turned_after(0);
+    told_of(&acts, &both(), &none(), &afar());
+    drop(acts);
+    // After the far to-do's, the longest kept: 258 of to-dos told no
+    // longer, the first told its clear, the second owed it, the third
+    // owed its taking back, and the rest owed theirs.
+    let mut file = kept(&path);
+    let owners = file["owners"]
+        .as_array_mut()
+        .expect("the owners are listed");
+    for count in 0..258_u64 {
+        owners.push(
+            json!({"key": format!("Q:old{count}"), "of": SKIFF, "saying": "1",
+            "at": count + 2, "back": count == 2, "told": count == 0}),
+        );
+    }
+    fs::write(&path, file.to_string()).unwrap();
+
+    let stood = Stood::handing();
+    let after = owning(folder.path(), &stood);
+    told_of(&after, &both(), &none(), &afar());
+    let file = kept(&path);
+    let owners = file["owners"].as_array().expect("the owners are listed");
+    let stands = |key: &str| owners.iter().any(|one| one["key"] == key);
+    assert_eq!(
+        (
+            owners.len(),
+            ["Q:far", "Q:old0", "Q:old1", "Q:old2", "Q:old3"].map(stands)
+        ),
+        (256, [true, false, false, false, true]),
+        "past 256, one whose to-do is still told is never let go, one that owes \
+         nothing goes first, and then the longest owed"
+    );
+    assert_eq!(
+        stood.turned_after(0),
+        [
+            "<4>todo: his clear on \"Q:old1\" was let go for room before its owner, the \
+             session SKIFF1, was told",
+            "<4>todo: his taking back of his clear on \"Q:old2\" was let go for room \
+             before its owner, the session SKIFF1, was told"
+        ],
+        "the journal is told one line of each word of his let go undelivered, and \
+         none of the one that owed nothing"
+    );
+    let let_go = |lines: Vec<String>| lines.last().cloned();
+    assert_eq!(
+        [let_go(after.owed_owners()), let_go(after.owed_owners())],
+        [
+            Some("<4>todo: clears owed their owner let go for room: 2".to_owned()),
+            Some("<6>todo: clears owed their owner let go for room: 0".to_owned())
+        ],
+        "and they are counted in the hour they were let go, and not in the next"
     );
 }
 
