@@ -160,7 +160,7 @@ fn judged(stands: &str, commit: &str, files: &[String], asks: &Asks) -> Judged {
 /// sent to that weighing and isn't told to make the run again here.
 /// Without one, the head is told how a run is made or brought.
 fn ungated_as(root: &Path, commit: &str, stood: &Stood) -> String {
-    if matches!(stood, Stood::Yes(_)) {
+    if stood.yes() {
         super::passes::yes_unrun_here(commit)
     } else {
         super::passes::ungated(root, commit)

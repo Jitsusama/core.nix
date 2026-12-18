@@ -50,9 +50,15 @@
 //!   Mac's does, is written in the same words.
 //! - Anything past the hundred newest statuses of the commit: a yes
 //!   under that many others is read as none.
+//!
+//! Long because its cases sit beside it: they hold the very words
+//! GitHub and the harness's door are sent, through functions kept to
+//! this file, and its folder holds as many entries as one may, so a
+//! file of their own has nowhere to go.
 
 use crate::pulls;
 use crate::state::short;
+use crate::watch::vouched;
 
 /// The name the status is written under.
 pub const CONTEXT: &str = "merge-net/ready";
@@ -130,10 +136,23 @@ pub enum Stood {
     /// A yes, as the newest status under that name, with the main
     /// its words say it was said at, where they name one.
     Yes(Option<String>),
+    /// The net's own yes, as the newest status under that name, on
+    /// a head it landed (`watch/vouched.rs`): no `ready` weighed
+    /// that head, and its words name no main as `ready`'s do.
+    Own,
     /// No yes: another answer, or none.
     Nothing,
     /// It couldn't be read, as this says why.
     Unread(String),
+}
+
+impl Stood {
+    /// Whether GitHub was read to hold a yes, `ready`'s or the
+    /// net's own: a rule on main takes either, so a refusal writes
+    /// its no over either.
+    pub fn yes(&self) -> bool {
+        matches!(self, Self::Yes(_) | Self::Own)
+    }
 }
 
 /// The main the newest status under [`CONTEXT`] in `listed` says its
@@ -176,11 +195,14 @@ pub fn forewarned(head: &str, stood: &Stood) -> Option<String> {
     let head = short(head);
     match stood {
         Stood::Unsent | Stood::Nothing => None,
-        Stood::Yes(_) => Some(format!(
-            "GitHub holds ready's yes on {head}, as the commit status {CONTEXT}: where \
-             this ask refuses the head a no is written over it, and an ask that learns \
-             nothing of the head leaves it"
-        )),
+        Stood::Yes(_) | Stood::Own => {
+            let whose = "ready's yes";
+            Some(format!(
+                "GitHub holds {whose} on {head}, as the commit status {CONTEXT}: where \
+                 this ask refuses the head a no is written over it, and an ask that \
+                 learns nothing of the head leaves it"
+            ))
+        }
         Stood::Unread(why) => Some(format!(
             "whether GitHub holds ready's yes on {head}, as the commit status {CONTEXT}, \
              couldn't be read: {why}; one that stands there is left standing whatever \
@@ -252,9 +274,10 @@ fn stands_by(
     }
     let asked = standing(&slug, head);
     let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
-    match gh(&asked).and_then(|listed| Ok((stands(&listed)?, mained(&listed)))) {
-        Ok((true, main)) => Stood::Yes(main),
-        Ok((false, _)) => Stood::Nothing,
+    let read = |listed: String| Ok((stands(&listed)?, mained(&listed), vouched::own(&listed)));
+    match gh(&asked).and_then(read) {
+        Ok((true, main, _)) => Stood::Yes(main),
+        Ok((false, ..)) => Stood::Nothing,
         Err(why) => Stood::Unread(why),
     }
 }
@@ -612,6 +635,25 @@ mod tests {
             "a yes GitHub holds wasn't read by one call for the head's statuses, or \
              lost the main its words name"
         );
+        let own = worded(
+            "success",
+            "the net's own: merge-net/quarantine-a, made on main fedcba987654",
+        );
+        let ours = worded(
+            "success",
+            "ready said yes to a head, the net's own: it isn't",
+        );
+        assert_eq!(
+            [&own, &ours].map(|held| called(&read(WATCHED), Ok("owner/name"), Ok(held)).0),
+            [Stood::Own, Stood::Yes(None)],
+            "a yes that opens with the net's own words wasn't read as the net's, or one \
+             that only holds them was"
+        );
+        assert!(
+            Stood::Own.yes() && Stood::Yes(None).yes() && !Stood::Nothing.yes(),
+            "the net's own yes, or ready's, wasn't a yes a no is written over, or no \
+             yes at all was"
+        );
         let (stood, asked) = called(&read(WATCHED), Ok("owner/name"), Err("gh api: HTTP 502"));
         assert_eq!(
             (stood, asked.len()),
@@ -650,10 +692,18 @@ mod tests {
                 && yes.ends_with("learns nothing of the head leaves it"),
             "a yes GitHub holds wasn't said by its head with what a no does to it: {yes}"
         );
+        let own = forewarned(HEAD, &Stood::Own).unwrap_or_default();
+        assert!(
+            own.starts_with(
+                "GitHub holds the net's own yes, written on a head it landed that no ready \
+                 weighed, on 0123456789ab"
+            ) && own.contains("a no is written over it"),
+            "the net's own yes was said as ready's, or without what a no does to it: {own}"
+        );
         let unread =
             forewarned(HEAD, &Stood::Unread("gh api: HTTP 502".to_owned())).unwrap_or_default();
         assert!(
-            unread.contains("0123456789ab")
+            unread.starts_with("whether GitHub holds a yes on 0123456789ab, ready's or the")
                 && unread.contains("couldn't be read: gh api: HTTP 502; one that stands")
                 && unread.ends_with("whatever this ask answers"),
             "a status that couldn't be read wasn't said with why and that a yes there \

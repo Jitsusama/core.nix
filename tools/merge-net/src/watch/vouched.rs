@@ -39,6 +39,24 @@ const DESCRIBED: usize = 140;
 /// How the words of the net's own yes open, as no yes of `ready`'s does.
 const WHOSE: &str = "the net's own: ";
 
+/// Whether the newest status under [`CONTEXT`] in `listed`, GitHub's
+/// list of a commit's statuses, newest first, is a yes in the net's
+/// own words, so a `ready` asked of that head says whose yes it found
+/// (`ready/stamped.rs`). A list that doesn't read holds none.
+pub fn own(listed: &str) -> bool {
+    let Ok(statuses) = serde_json::from_str::<serde_json::Value>(listed) else {
+        return false;
+    };
+    let named = |status: &&serde_json::Value| status["context"] == CONTEXT;
+    statuses
+        .as_array()
+        .and_then(|all| all.iter().find(named))
+        .is_some_and(|newest| {
+            let words = newest["description"].as_str().unwrap_or_default();
+            newest["state"] == "success" && words.starts_with(WHOSE)
+        })
+}
+
 /// What `gh` is asked, to write the net's own yes on the commit `made`
 /// names, in the repository `slug`: a pass under the name `ready`
 /// writes, saying it is the net's, for which branch and on which main.

@@ -246,6 +246,8 @@ fn no_yes_is_kept_where_github_holds_none_or_one_that_names_no_main() {
         Stood::Nothing,
         Stood::Unread("gh api: HTTP 502".to_owned()),
         Stood::Yes(None),
+        // The net's own, on a head it landed: no ready weighed it.
+        Stood::Own,
     ] {
         assert_eq!(
             stands(
