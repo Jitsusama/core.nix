@@ -477,6 +477,55 @@ def a_hypha_whose_own_record_seats_a_live_cell_is_held_while_that_cell_lives(kep
     assert figures["open_work_cell_dormant"]["count"] == 1
 
 
+def a_hypha_tied_to_one_a_live_cell_is_on_is_held_while_that_cell_lives(kept: Kept) -> None:
+    def tie(cause: str, to: str) -> Json:
+        return {"cause": cause, "to": f"QEST-20260101-{to}"}
+
+    kept.lists(
+        [
+            # A carrier says what it carries in its own record, and the carried says nothing.
+            quest("CARRIR", ties=[tie("nourishes", "AAAAAA"), tie("nourishes", "UNSEEN")]),
+            quest("AAAAAA", 2),
+            quest("BBBBBB", 1, ties=[tie("draws", "FEEDER")]),
+            quest("CCCCCC", 1, ties=[tie("fuses", "SLEEPR")]),
+            # To nourish a hypha is not to be carried by it, and a tie to one no cell is on,
+            # or whose cell runs no longer, holds nothing.
+            quest("DDDDDD", 1, ties=[tie("nourishes", "CARRIR")]),
+            quest("EEEEEE", 1, ties=[tie("draws", "NOCELL")]),
+            quest("FFFFFF", 1),
+            quest("GONERS", ties=[tie("nourishes", "FFFFFF")]),
+            quest("HHHHHH", 1, ties=[7, {"cause": "draws"}, {"cause": "draws", "to": "FEEDER"}]),
+            quest("IIIIII", 1, ties="none"),
+            quest("JJJJJJ", 1, ties=[tie("admires", "FEEDER")]),
+        ]
+    )
+    kept.node_says(
+        [
+            session("HOLDER", "CARRIR"),
+            session("FEEDS", "FEEDER"),
+            session("ASLEEP", "SLEEPR", "dormant"),
+            {**session("PARKED", "GONERS"), "parked": True},
+        ]
+    )
+    record = kept.written()
+    assert counted(record) == ((6, 6), (6, 6))
+    assert record.split("\n")[4] == "OPEN WORK WHOSE CELL IS DORMANT: 1 item in 1 hypha"
+    for shown in ("[DDDDDD]", "[EEEEEE]", "[FFFFFF]", "[HHHHHH]", "[IIIIII]", "[JJJJJJ]"):
+        assert shown in record, shown
+    assert "[CCCCCC]" in record
+    assert "[AAAAAA]" not in record
+    assert "[BBBBBB]" not in record
+    by_tie = (
+        "3 items in 2 hyphae are held by no cell on them, only by a live cell kept as carrying "
+        "them: AAAAAA (CARRIR nourishes it), BBBBBB (it draws from FEEDER)."
+    )
+    assert by_tie in prose(record)
+    figures = json.loads(kept.figures.read_text())
+    assert figures["held_by_word"] == {"items": 3, "quests": 2}
+    assert figures["held_by_tie"] == {"items": 3, "quests": 2}
+    assert figures["open_work_cell_dormant"]["count"] == 1
+
+
 def a_quest_its_owner_put_down_is_listed_apart_and_not_counted(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 4), quest("BBBBBB", 1)])
     kept.said({"AAAAAA": {"as": "rests", "said": "Its owner put it down until the spring."}})
@@ -746,6 +795,7 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
         "quests_unread": 0,
         "held": {"items": 5, "quests": 1},
         "held_by_word": {"items": 0, "quests": 0},
+        "held_by_tie": {"items": 0, "quests": 0},
         "apart": {"put_down": {"items": 6, "quests": 1}, "kept_home": {"items": 0, "quests": 0}},
         "ended_with_lines_left": {
             "no_owner": {"items": 1, "quests": 1},
@@ -1074,6 +1124,7 @@ def main() -> None:
         a_quest_a_live_cell_is_kept_as_carrying_is_held_while_that_cell_lives,
         a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives,
         a_hypha_whose_own_record_seats_a_live_cell_is_held_while_that_cell_lives,
+        a_hypha_tied_to_one_a_live_cell_is_on_is_held_while_that_cell_lives,
         a_quest_its_owner_put_down_is_listed_apart_and_not_counted,
         a_quest_whose_documents_stay_home_is_counted_by_its_id_alone,
         an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them,

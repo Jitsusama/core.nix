@@ -121,13 +121,27 @@ export const LOOK_COPY_ATTACHMENT =
 	/^attachments\/looks\/[0-9a-f]{12}-[A-Za-z0-9._-]{1,80}$/;
 
 /**
+ * A file of a lane's capture, by its quest-relative path
+ * (`lib/internal/room/lane-kept.ts`): the note of what a folder a
+ * spawn made for a session held when it was taken, or a file of it:
+ * as it was where it is text, a part of it as base64 text where not. The harness writes them as that folder
+ * goes, and no document need cite one.
+ */
+export const LANE_CAPTURE_ATTACHMENT =
+	/^attachments\/lanes\/[a-z0-9]+-\d{10}-[0-9a-f]{8}(\.\d+)?\/(capture\.json|\d{4}\.txt|\d{4}-\d{3}\.b64)$/;
+
+/**
  * Whether an attachment is one no document need cite: the harness's
- * own beside the record, or a look's copy. A copy keeps the type of
+ * own beside the record, a look's copy or a file of a lane's capture. A copy keeps the type of
  * the file it copies, which the harness did not choose, so it is not
  * among the harness's own and one of raw data is never kept.
  */
 export function needsNoCitation(rel: string): boolean {
-	return isOwnAttachment(rel) || LOOK_COPY_ATTACHMENT.test(rel);
+	return (
+		isOwnAttachment(rel) ||
+		LOOK_COPY_ATTACHMENT.test(rel) ||
+		LANE_CAPTURE_ATTACHMENT.test(rel)
+	);
 }
 
 /** The file a quest's Journey lived in whole, beside its README. */

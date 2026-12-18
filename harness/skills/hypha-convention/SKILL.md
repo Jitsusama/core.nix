@@ -300,7 +300,14 @@ judge it as any tree nothing holds, taking it only when it
 is clean and trunk holds its branch. Name the tree to
 release or expand with `cwd`, a path inside it: a hypha
 with several trees refuses where it would have to guess,
-and a path that names none of them is refused too. The
+and a path that names none of them is refused too. A tree
+on another machine is that machine's to release, and a
+`tree-release` of one is refused. The one exception is the
+machine this session was carried from: `tree-release` with
+`machine` naming it asks that machine to let go the trees
+the carry left there, or the one `cwd` names by its whole
+path there, and the answer says what became of each in
+that machine's words. Nothing on this machine changes. The
 `tree-list` inventory flags any recorded tree whose
 directory has gone missing on disk, so a stale entry is
 seen and not trusted.

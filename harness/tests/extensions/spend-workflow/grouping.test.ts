@@ -14,10 +14,7 @@ import {
 	saidGrouping,
 	withGroupingSaid,
 } from "../../../extensions/spend-workflow/grouping.ts";
-import spendWorkflow from "../../../extensions/spend-workflow/index.ts";
-import { cleanupSessionResults } from "../../../lib/core/result/location.ts";
-import { type FakePi, fakePi } from "../../support/fake-pi.ts";
-import { resultSession } from "../../support/result-session.ts";
+import { loadedSpendTool } from "./loaded-tool.ts";
 
 describe("a grouping as the tool says it", () => {
 	it("says hypha where the ledger keeps quest, and every other as kept", () => {
@@ -36,6 +33,7 @@ describe("a grouping as the tool says it", () => {
 			"session",
 			"kind",
 			"thinking",
+			"role",
 			"budget",
 		]);
 	});
@@ -70,61 +68,18 @@ describe("a call that groups by the older word", () => {
 });
 
 describe("the spend tool", () => {
-	const ctx = resultSession();
-	const saved = {
-		agent: process.env.PI_CODING_AGENT_DIR,
-		state: process.env.XDG_STATE_HOME,
-	};
 	let dir: string;
-	let pi: FakePi;
-
-	function restore(
-		name: "PI_CODING_AGENT_DIR" | "XDG_STATE_HOME",
-		value?: string,
-	) {
-		if (value === undefined) delete process.env[name];
-		else process.env[name] = value;
-	}
-
-	/** The spend tool as this load registered it. */
-	function spend() {
-		const tool = pi.recorded.tools.find((one) => one.name === "spend");
-		if (!tool) throw new Error("the spend tool was not registered");
-		return tool;
-	}
-
-	/** What the tool answers a call, its arguments prepared as pi does. */
-	async function answer(call: Record<string, unknown>): Promise<string> {
-		const tool = spend();
-		const prepared = tool.prepareArguments?.(call) ?? call;
-		const answered = await tool.execute(
-			"a",
-			prepared as never,
-			undefined,
-			undefined,
-			ctx as never,
-		);
-		const said = answered.content[0];
-		return said?.type === "text" ? said.text : "";
-	}
 
 	beforeEach(() => {
 		dir = mkdtempSync(join(tmpdir(), "spend-grouping-"));
-		process.env.PI_CODING_AGENT_DIR = join(dir, "agent");
-		process.env.XDG_STATE_HOME = join(dir, "state");
 		mkdirSync(join(dir, "agent", "sessions"), { recursive: true });
-		pi = fakePi();
-		spendWorkflow(pi);
 	});
 
-	afterEach(async () => {
-		const ending = pi.recorded.handlers.get("session_shutdown") ?? [];
-		for (const handler of ending) await handler({}, {});
-		cleanupSessionResults(ctx);
-		restore("PI_CODING_AGENT_DIR", saved.agent);
-		restore("XDG_STATE_HOME", saved.state);
+	afterEach(() => {
 		rmSync(dir, { recursive: true, force: true });
 	});
+
+	const { tool: spend, answer } = loadedSpendTool(() => dir);
 
 	it("declares hypha among what it groups by, and quest nowhere in its words", () => {
 		const tool = spend();
