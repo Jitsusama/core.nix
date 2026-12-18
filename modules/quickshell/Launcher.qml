@@ -4430,9 +4430,10 @@ Scope {
     // drawn furthest, then the operators' d and y, which Space ? lists,
     // so - up and : outlast them: in a step such as a filter of For You,
     // - is the one way back (VKCF3Z, 2026-11-08, on a look's foot at 2
-    // saying only "Space ? keys \u00b7 \u21b5 open"). A d marked as lasting
-    // gives way after the colon instead (Standing.restYielding). Other
-    // modes give way furthest from Return first.
+    // saying only "Space ? keys \u00b7 \u21b5 open"). The s that saves a row
+    // for later and then a d marked as lasting give way after the colon
+    // instead (Standing.restYielding). Other modes give way furthest from
+    // Return first.
     readonly property var footYielding: {
         const hints = Words.field.hints ?? {};
         if (prompt.mode === "find")
@@ -4532,8 +4533,11 @@ Scope {
                 ending));
         // s says what it saves by, "ss later", or "ss bring back" on one he
         // saved, after d's own, where the row has a save its Return isn't.
+        // Marked as the save, which a foot short of room keeps past the
+        // colon (Standing.savingKey).
         if (save !== null && save !== choice)
-            keys.push([keyOf("snooze"), ForYouLater.savesSaid(save, verbOf(save))]);
+            keys.push(Standing.savingKey(keyOf("snooze"),
+                ForYouLater.savesSaid(save, verbOf(save))));
         // A row whose own act is the copy says y only where Return goes in
         // instead, as an answer holding parts does, since there y is the one
         // way to copy it.
