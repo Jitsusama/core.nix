@@ -19,23 +19,20 @@ import type {
 	TakenBack,
 } from "../../../lib/internal/quest/sessions/ramus-ask.ts";
 import type { Ran, RunProgram } from "../../../lib/mesh/sprout.ts";
-import { AT_ITS_NODE, inTurn, SPROUTED, said, seat } from "./support/sprout.ts";
+import {
+	AT_ITS_NODE,
+	BEGAN,
+	inTurn,
+	refusing,
+	said,
+	seat,
+} from "./support/sprout.ts";
 
 const RAMUS = "QEST-20261218-R4MU5A";
 const LEAD = "QEST-20261217-L34D0A";
 
 /** A ramus germinated for the call under the session's hypha. */
 const MADE: Ramus = { ramus: RAMUS, under: LEAD, made: true };
-
-/** A worker's start that began. */
-const BEGAN: Ran = { code: 0, stdout: SPROUTED, stderr: "" };
-
-/** A node's refusal, as `mycelium sprout -o json` prints it. */
-const refusing = (why: string): Ran => ({
-	code: 0,
-	stdout: `${JSON.stringify({ Err: why })}\n`,
-	stderr: "",
-});
 
 const CANT_GIVE = `skiff can't give tern hypha ${RAMUS} to write, so nothing was started: a sprout that names no hypha starts a session that makes a hypha of its own`;
 

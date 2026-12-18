@@ -58,6 +58,10 @@ Scope {
     // beyond those acts, said without making any; else null: a closed orchestrator's
     // talks are the shell's to list, as Talk's field is.
     property var under: null
+    // The rows of Agents' own a place lists after those the daemon serves of it, `(place)`
+    // to them, none for most: what only the shell holds of a thing, as his words kept
+    // for a cell no words reach are, read and let go on its page.
+    property var also: null
     // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
     // for an act's own row whose act it can't; its `unreturned` says the act left out was
     // Return's (SessionRow.js's worded).
@@ -666,6 +670,10 @@ Scope {
     // this place, whatever it lists now.
     function rowsOf(place) {
         let rows = watched[place]?.rows() ?? [];
+        // What Agents itself holds of the place stands after what the daemon serves of
+        // it, as words of his kept in the shell for a cell do on its page (`also`).
+        if (rows.length > 0 && typeof also === "function")
+            rows = rows.concat(also(place) ?? []);
         for (const page of [doors[place], heldFrom(place)]) {
             if (page && !rows.some(row => row.key === page.key))
                 rows = rows.concat([page]);

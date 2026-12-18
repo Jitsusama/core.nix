@@ -47,6 +47,7 @@ import {
 	screenOff,
 	windowVerdict,
 } from "../lib/internal/session/park-window.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 
 const desk = machineDesk();
 
@@ -65,7 +66,7 @@ const MOST_ANSWER = 64 * 1024 * 1024;
 
 function mycelium(verb: string): unknown[] {
 	return jsonLines(
-		execFileSync("mycelium", [verb], {
+		execFileSync(nodesMycelium(), [verb], {
 			encoding: "utf8",
 			timeout: 10_000,
 			maxBuffer: MOST_ANSWER,

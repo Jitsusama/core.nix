@@ -6,6 +6,7 @@
  */
 
 import { Type } from "@sinclair/typebox";
+import { BLOCK_STANDS_RULE } from "./block-stands.ts";
 
 /** What `/away` says it does, in the command list. */
 export const AWAY_COMMAND_DESCRIPTION =
@@ -18,13 +19,14 @@ export const AWAY_COMMAND_DESCRIPTION =
  */
 export const AWAY_TOOL = {
 	description:
-		"Switch on away mode when the user says they are leaving or asks you to work unattended. Until they are back, blocking approvals are held instead of waiting on them (nothing is sent), ask takes your recommendation, and a run that does not end with a `Done:`, `Blocked:` or `Waiting:` line is sent back to work. It covers interactive pi sessions and hosted conversations on the machine, so call it once. A line the user types ends it in that session alone; when they say they are back, call it with back set to end it everywhere.",
+		"Switch on away mode when the user says they are leaving or asks you to work unattended. Until they are back, blocking approvals are held instead of waiting on them (nothing is sent), ask takes your recommendation, and a run that does not end with a `Done:`, `Blocked:` or `Waiting:` line is sent back to work, but for a reply to a peer or to background work while a `Blocked:` of yours stands. It covers interactive pi sessions and hosted conversations on the machine, so call it once. A line the user types ends it in that session alone; when they say they are back, call it with back set to end it everywhere.",
 	promptSnippet:
 		"Switch on away mode when the user says they are leaving now or wants unattended work.",
 	promptGuidelines: [
 		"Call away when the user says, of themselves and now, that they are leaving, going to sleep or want you to work unattended; pass their goal in their words. Not when a pasted or quoted text mentions being away.",
 		"While away, a held call is not a blocker: carry on with other work, and do not look for another way round the gate.",
 		"While away, end a run only with a last line starting `Done:` (goal met), `Blocked:` (everything left needs the user) or `Waiting:` (everything left waits on a named peer, job, merge or machine, and nothing on the user; on a time only as the bound of such a wait, or one the user passed in).",
+		BLOCK_STANDS_RULE,
 		"When the user is not away and work of yours can't go on without their go, choice or answer, whether or not other work goes on meanwhile, end the reply with a line starting `Needs you:` that says only what is being decided and, directly under it and ending the reply, what makes the ask whole, each on a line of its own that opens with its label: `Led to it:`, `Holds up:` and, where there is a choice, `Options:`, with where each leads, and `I'd choose:`. Those lines are part of the `Needs you:` line: a rule that speaks of a last line starting `Needs you:` means the mark with them under it. In a session of theirs only that line lists it as needing them. A closing question without it is listed nowhere and rings nothing: they read it only when they next come to the session, so close on one only where nothing waits on its answer.",
 		"Before a `Needs you:` line, settle what is yours to settle: look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need), and where a rule, a skill or an earlier word of theirs answers it, choose and tell them after. An ask's first `Needs you:` line is sent back to you once to be weighed so; said again, it reaches them as you write it.",
 		"With the user not away, an ask so listed stands until they answer it, through every reply to a peer or to background work that ends unmarked: a reply to a peer while it stands ends unmarked. A reply to a line of theirs that left the ask unanswered ends on its `Needs you:` line again, word for word, with the lines under it: ended unmarked, that reply is read as the ask answered. Only once that ask no longer needs them, as when a peer answered it, end a reply with the last line `Needs you: nothing`, which takes it back; its reason may follow a comma on that line. A reply with no ask standing needs no such line, and never write it while an ask of yours still waits on them. It ends no `Blocked:`, which stands until they write or a run ends `Done:` or `Waiting:`.",

@@ -104,6 +104,11 @@ export interface AsideAsk {
 	path: string;
 	/** Why it was kept until now, which the record says. */
 	why: string;
+	/**
+	 * Set where a session's own release, no sweep, takes the tree: the
+	 * record then says so, with `why` as what the tree held.
+	 */
+	released?: true;
 	/** The time nothing of its work may have changed after. */
 	stillSince: number;
 	now: number;
@@ -625,11 +630,16 @@ function recordOf(
 	head: string,
 	restore: readonly string[][],
 ): string {
+	const on = new Date(ask.now).toISOString();
 	return [
 		`the work of ${ask.path}, put aside`,
 		"",
-		`pi's sweep removed this ended worktree on ${new Date(ask.now).toISOString()}.`,
-		`It was kept until then because ${ask.why}.`,
+		...(ask.released
+			? [`A session released this worktree on ${on}, while ${ask.why}.`]
+			: [
+					`pi's sweep removed this ended worktree on ${on}.`,
+					`It was kept until then because ${ask.why}.`,
+				]),
 		...(ask.claim === undefined ? [] : [claimSaid(ask.claim)]),
 		`It stood ${branch === undefined ? "on no branch" : `on ${branch}`}, at ${head}.`,
 		"",

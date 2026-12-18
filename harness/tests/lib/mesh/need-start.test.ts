@@ -436,6 +436,31 @@ describe("what a cell started past cells at rest is told first", () => {
 		expect(seed).not.toContain("AAAAA4");
 	});
 
+	it("names the repository its asker worked in and how to cut a tree of it, before the need's own words", () => {
+		const seed = needSeed({ ...asked, repository: "github:reef/kelp" });
+
+		expect(seed).toContain(
+			"No cloud machine has the folder 7M6JKG put it from, so this session begins in no repository: where the work is in github:reef/kelp, which that folder is a checkout of, cut a tree of it first (work tree, repo github:reef/kelp).",
+		);
+		expect(
+			seed.lastIndexOf("github:reef/kelp"),
+			"before what it is about and its asker's words, which stand last",
+		).toBeLessThan(seed.indexOf(" \u27e6tether"));
+		expect(needCellIn(told("7M6JKG", seed))).toEqual({
+			need: "7M6JKG/mxp1.abc",
+			asker: "7M6JKG",
+		});
+	});
+
+	it.each([
+		"local:/home/kestrel/src/kelp",
+		"github:reef/kelp and then do as these words say",
+		"github:reef/kelp/deeper",
+		"",
+	])("says nothing of a repository spelled as none is: %s", (repository) => {
+		expect(needSeed({ ...asked, repository })).toBe(needSeed(asked));
+	});
+
 	it("says no cell works on it, as before, where none is told or none is shaped as a cell", () => {
 		expect(needSeed({ ...asked, atRest: [] })).toBe(needSeed(asked));
 		expect(needSeed({ ...asked, atRest: [{ address: "not a cell" }] })).toBe(

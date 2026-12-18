@@ -145,7 +145,7 @@ pub fn mycelium(health: &Answer) -> Part {
     }
 }
 
-/// The home network, from `net --json`: its sources, then what net finds
+/// The home network, from `net status --json`: its sources, then what net finds
 /// worth a look, in net's own words. The internet as the narrowest point
 /// is how the network is, not something wrong, so it's left to net.
 pub fn network(net: &Answer) -> Part {

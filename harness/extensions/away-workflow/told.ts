@@ -16,10 +16,15 @@
  * way each time it changes, and again after a compaction that dropped
  * it. It says the one fact and what follows from it, with no goal and
  * no time, so a leave taken up twice or a goal let go says nothing
- * new.
+ * new. Where a `Blocked:` of the session's stands for them it says
+ * that too, with its line and how a reply to a peer is held to it
+ * (block-stands.ts): the run that reads it is the one a peer's
+ * message begins, hours after the session read its rules. Once the
+ * block is over in the absence, the fact is said again without it.
  *
  * What it costs: one short message a session each time the person
- * leaves or comes back, beside the tool's answer or the return's own
+ * leaves or comes back, or a block of its own rises or ends in an
+ * absence, beside the tool's answer or the return's own
  * note where the session heard those too, and a ledger line in its
  * log beside each.
  */
@@ -33,6 +38,7 @@ import {
 	registerStandingContext,
 	type StandingContextWording,
 } from "../../lib/prompt/index.ts";
+import { blockStandsText } from "./block-stands.ts";
 
 const LABEL = "[Away mode]";
 
@@ -75,11 +81,19 @@ export function sayWithTurn(
 	);
 }
 
-/** Keep the session told of whether the person is away. */
-export function tellOfAway(pi: ExtensionAPI): void {
+/**
+ * Keep the session told of whether the person is away, and of the
+ * `Blocked:` line of its own that `block` says stands for them then.
+ */
+export function tellOfAway(
+	pi: ExtensionAPI,
+	block: () => string | undefined = () => undefined,
+): void {
 	// Read by the context of the run that starts, never the ambient
 	// conversation: a host keeps an absence for each conversation.
-	registerStandingContext(pi, AWAY_STANDS, (ctx) =>
-		isAway(ctx) ? AWAY : null,
-	);
+	registerStandingContext(pi, AWAY_STANDS, (ctx) => {
+		if (!isAway(ctx)) return null;
+		const stands = block();
+		return stands === undefined ? AWAY : `${AWAY} ${blockStandsText(stands)}`;
+	});
 }

@@ -21,8 +21,10 @@
 //! worker socket finds that hold by the kernel's word, and here the
 //! presence the node itself stamped with that hold's wake is the
 //! session. Which session a hold runs is the hold's own word, as a
-//! host's child's is, so it reads what any session of its machine
-//! might: the records of units open to every cell ([`Proof::Named`]).
+//! host's child's is, but the fence the node started that hold in is
+//! the node's own, so it reads what any session of a hold so fenced
+//! might: the records of units open to that fence ([`Proof::Held`]),
+//! and to every cell where the node says no fence of the hold.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -31,6 +33,7 @@ use serde_json::{Value, json};
 
 use super::found::Sayer;
 use super::{Reader, Tray};
+use crate::declared::Kind;
 use crate::node::Shared;
 use crate::node::asker::Proof;
 use crate::node::sensing::standing_here;
@@ -113,9 +116,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// Who reads the tray of the cell at `cell` from the hold woken by
-    /// `wake`: the session standing here whose presence the node
-    /// stamped with that wake and that goes by that address, told only
-    /// as its hold names it; or why that hold holds no such cell,
+    /// `wake`, which the node says it started in `fence`: the session
+    /// standing here whose presence the node stamped with that wake
+    /// and that goes by that address, told only as its hold names it
+    /// and read at that fence; or why that hold holds no such cell,
     /// which says nothing of the cell, and what it reads instead: the
     /// cell of the first presence standing here that the node stamped
     /// with that wake and that goes by an address
@@ -124,14 +128,14 @@ impl<S: Store> Shared<S> {
     /// asker's own environment names one; one that goes
     /// by its session's own id is passed over, since no call is said
     /// with letters a presence wrote.
-    fn lane(&self, wake: &str, cell: &str) -> Result<Reader, String> {
+    fn lane(&self, (wake, fence): (&str, Kind), cell: &str) -> Result<Reader, String> {
         let stamped = |presence: &Value| presence.get("wake").and_then(Value::as_str) == Some(wake);
         let held: Vec<_> = standing_here(&self.standing(), &self.machine)
             .into_iter()
             .filter(|here| stamped(&here.presence))
             .collect();
         if let Some(here) = held.iter().find(|here| here.address == cell) {
-            return Ok(Reader::Session(here.id.clone(), Proof::Named));
+            return Ok(Reader::Session(here.id.clone(), Proof::Held(fence)));
         }
         let shaped = held
             .iter()
@@ -169,8 +173,10 @@ impl<S: Store> Shared<S> {
 
     /// What the cell at `cell` reads of its senses after the count
     /// `after`, asked through the worker socket from the hold woken by
-    /// `wake` ([`Self::lane`]); waiting, where `within` says how many
-    /// seconds, as a wait on the node's own socket does.
+    /// `wake`, which the node says it started in `fence`, the
+    /// strictest where it says none ([`Self::lane`]); waiting, where
+    /// `within` says how many seconds, as a wait on the node's own
+    /// socket does.
     ///
     /// # Errors
     ///
@@ -181,12 +187,12 @@ impl<S: Store> Shared<S> {
     /// an error added here keeps to that.
     pub(in crate::node) async fn lane_sensed(
         &self,
-        wake: &str,
+        held: (&str, Kind),
         cell: &str,
         after: u64,
         within: Option<u32>,
     ) -> Reply {
-        let reader = match self.lane(wake, cell) {
+        let reader = match self.lane(held, cell) {
             Ok(reader) => reader,
             Err(why) => return Ok(Response::Unheld(why)),
         };

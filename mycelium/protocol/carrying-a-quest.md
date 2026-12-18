@@ -1492,7 +1492,9 @@ line is sent on, so it names that machine only where it is the one
 that reads, or one its book (`made.jsonl`) says its realm's node made,
 let go since or not; any other is said as `a machine it doesn't know`.
 A line of its own timings names where its own node carried to. A line
-stamped more than a minute ahead is of no hour yet.
+stamped more than a minute ahead is of no hour yet. A carry that
+failed at `find` is an order refused before a session was told of it:
+it carried nothing, and is no move.
 
 A carry a machine told of is that machine's claim as well. It is
 taken as from the machine its file is named for and only where its
@@ -1534,6 +1536,39 @@ nothing needed left; `short` where it says otherwise or says
 `scratchLate`, a scratch laid only after; and `unknown` where it says
 `arriving` or no file of this carry is there. Software began a move
 whose line's `by` opens `node@`; any other was asked.
+
+No file of an arrival comes home of a carry between two machines
+this one made, of a quest one of them began. Such a carry, one a
+machine told of, lands as the machine it went to said beside the
+sworn line it tells this machine's node of it (`Sworn`, A Link):
+`"landed": {"at", "whole"}`, the same reading of the same record,
+which that node keeps in `landed-told/<machine>` of its state. A
+file of an arrival names no carry, and whose it is goes by its
+stamp alone; the word names its own carry, and is how the move
+landed wherever it was said, whatever a file says. It is read only
+from the file named for the machine the carry went to, of the carry
+whose `from`, `to`, `quest`, `session` and `at` its entry says, the
+first 200 entries of a file, and only one stamped from when the
+carry was ordered until a minute after it ended. It is that
+machine's bare claim, sworn by nobody, and nothing gives, lets go,
+settles, counts or stops a machine by it. A move another line says
+too lands by the word as well. Such a move reads `unknown` where
+nothing said the word and no file says how, which is no fault of
+the move:
+
+- the machine it went to runs a node from before the key, or was
+  gone before the catch-up after its record was written, a minute
+  at the most;
+- the machine it left kept no key to swear by, or no link to the
+  machine it went to that a pinned key proved, so it swore no line;
+- the machine it went to let the sworn line go for another: it keeps
+  one line a quest of one machine, 32 of one machine and 64 of all,
+  so of two carries of one quest between the same two machines the
+  later one's line stands, and the earlier says how it landed only
+  where its word was told first;
+- the clock of the machine it left ran ahead of the other's by more
+  than the carry took, so the record of its arrival reads as one
+  written before it was ordered, an earlier carry's.
 
 It prints one line, then a line a move, the oldest first, and nothing
 where there were none:
@@ -3228,6 +3263,186 @@ refusal is handed on in the words of the machine or the link that
 refused, with no control character as itself and cut to 480
 characters. A node from before this word answers `Settle` and
 `SettleAsked` as it answers any line it can't read.
+
+### A Node Asks the Landing Machine to Lay a Pass Ahead
+
+A session's scratch is sent ahead of its carry to the machine it
+will land on, in passes, while the session runs, so the carry
+brings only what changed since. The parts of a pass lie on the
+landing machine until `pi-carry ahead` lays them into a folder of
+the harness's own beside the scratch, and no session of that id
+runs there to run it. So what sent the pass asks its own
+machine's node, which asks the landing machine's node over their
+link, and that node runs it. The same road, saying `drop`, takes
+away a pass no carry will follow.
+
+The ask is `{"LayAhead": {"quest", "session", "to", "drop"}}` at
+the node's own socket, the first ask of a connection of its own;
+the worker socket serves none. `quest` is the hypha by its id,
+`session` the session the pass was sent ahead of, `to` the landing
+machine, and `drop`, left out where it isn't asked, has the
+pass laid there dropped and none laid. An ask that leaves one of
+the three names unsaid is refused as a line the node can't read.
+The node asks only for a session its own record holds as standing
+on this machine, else `HERE doesn't hold that session as standing
+here, so it asks no pass laid ahead of it; ask it of the node where
+that session runs`. It asks for any such session where its asker is
+judged the person's, as the end of a link their login runs is, and,
+on a machine no person works on whose sessions run as an account of
+their own, a process of the node's account that nothing marks as a
+session's, as the end of a link is read; a session it proves the
+asker to be is asked for alone, so one session has no other's pass
+laid or dropped:
+`HERE asks a pass laid ahead for the person, its node's own
+programs, or a session of its own scratch, and this asker is none
+of them; ask it as the session whose scratch went ahead`. It asks
+no machine by a name that is empty, past 253 bytes or holds a space
+or a control character, nor of a hypha or a session that isn't a
+folder's name of 128 bytes at the most, `HERE asks no machine to
+lay a pass ahead by a name that is none or past 253 bytes, or of a
+hypha or session past 128 or by no folder's name; name the machine
+the pass went to, its hypha and its session`; nor of itself, `HERE
+is the machine that session runs on, so no pass lies here ahead of
+it; name the machine the pass went to`. A hypha's name is letters,
+digits, dashes and underscores, and a session's those and dots,
+neither opening with a dash or a dot, so neither reads as an option
+nor leads out of the folder it is joined to.
+
+The node hands the ask to the link that reaches `to`, which
+carries it as `LayAhead` (A Link, frame 49) with the `fence` this
+node reads the session running in, never one the asker says, to an
+end that hands its own node `{"LayAheadAsked": {"quest", "session",
+"fence", "drop", "from"}}`, `from` the machine its link proved. A
+laying takes seconds to minutes, so the answer is waited on with no
+bound of its own: what ends the wait is the run's end on the
+landing machine, or the link's. An ask no link took is answered at
+once,
+`HERE asked nothing, so no pass was laid; ask again once a link
+reaches that machine: WHY`. One a link took and dropped is asked
+again as a link takes that machine's asks, which joins the run the
+first began there and starts none; the log says `an ask to lay a
+pass ahead lost its link to MACHINE unanswered and a link reaches
+it again, so it is asked again, which joins what runs there`. No
+clock asks it again. Where no link takes that machine's asks within
+150 seconds of the drop, the time a machine whose link went goes on
+counting as linked, or three asks each lost their link, the asker is
+told `HERE heard no answer to its ask and no link held to MACHINE
+for it, so the lay may be running there; ask again once a link
+reaches it, which lays nothing twice: WHY`, so a link that drops
+under a run answers an `Err` and never silence. An end from before
+this word is asked nothing, `OTHER runs a node from before this
+ask, so it was asked nothing and laid no pass; send nothing ahead
+and carry without a pass`, and a link here from before it is handed
+nothing, `OTHER's link here is from before this ask, so OTHER was asked
+nothing and laid no pass; send nothing ahead and carry without a
+pass`.
+
+The landing machine's node honours the ask by what it reads itself,
+and by no word of the asker's but the hypha, the session and the
+fence. The asker is the end of its link with `from`, proved as an asker
+that relays a start is, else `HERE lays a pass ahead only as the
+end of its link with the machine that asks, and this asker isn't
+proved that end: ask it of the node where that session runs`; a
+client, which says no `from`, is refused in like words. The hypha
+and the session are named within their bounds, else `HERE takes no
+ask to lay a pass ahead that names no hypha or session, or one past
+128 bytes or by a word a folder can't be named by: name both, each
+a folder's name of 128 bytes at most`. No hold whose holder runs
+names the session, no start of it is in hand or waits its turn,
+and it neither runs nor is parked here, else `HERE reads that
+session as standing here, or a start of it in hand, so it has
+arrived and no pass is laid ahead of it: send nothing ahead`, which
+refuses a drop too: a session that arrived holds its scratch as its
+own. That a session of that id ran here once and left refuses
+nothing, since it may land here again. And the hypha is shared here
+with `from`, else `HERE lays no pass ahead for FROM, whose hypha it
+doesn't hold as shared with it; send nothing ahead until it is
+shared: WHY`. The log says nothing of a refusal by who asks, by a
+name or by a session that stands, since whoever reaches the socket
+chooses how often it asks; it says each run it begins, `FROM's node
+asks that a pass ahead of its session be laid here` or `FROM's node asks
+that its session's landing here be dropped`.
+
+An ask it honours has the node run `pi-carry ahead <quest> --session
+<session> --from <from>`, with `--dropped` where the ask says `drop`,
+and never as its own account: through the words this machine
+declares for a run in the session's fence, the login shell inside
+it, as a run asked of this machine goes, told the `tmp` of the hypha's
+scratch as its temporary folder and no session. The fence is the one
+the ask says, raised to what this node's own book of starts says that
+session ran in here, and to the agent fence on a machine whose
+sessions run as an account of their own, where only a fence's
+launcher drops a run to that account; a session in no fence on a
+machine whose sessions are the node's account has it run in no
+fence. A
+machine that declares no words for that fence runs nothing, `HERE
+lays no pass ahead, having no way to run its pi-carry in that
+session's fence; send nothing ahead: WHY`. One run goes for a
+session at a time. A second ask of the same thing joins the run in
+hand and is answered what it answers, and an ask of another thing,
+a drop beside a lay, waits for that run's end and runs after it;
+the log says `FROM's node asks of its session's landing here while a
+run for that session is in hand, so this ask waits on that run's
+end`. Nothing bounds the run. What `pi-carry` writes to its
+standard error goes to the log a line each, `pi-carry ahead of
+SESSION says: LINE`, cut to 480 characters.
+
+The answer is `{"LaidAhead": {"pass", "no_scratch", "whole_next",
+"dropped", "files", "bytes", "why", "trees"}}`, each key left out
+where it says nothing, read from the first line `pi-carry` wrote
+that is JSON of a `kind` it knows. `pass` is the pass that stands
+laid whole, with the `files` and `bytes` it held: an `ahead-laid`
+line that exited 0. Where that line says `bare`, `pass` is a pass
+with no scratch, which names trees and holds nothing of the
+scratch: `no_scratch` is true, no files or bytes are said, and
+whichever pass stood there stands unchanged, so nothing of the
+scratch stands laid by it. A line is read for `bare` before
+`whole`, since such a pass says it isn't whole. `trees` is what the
+line says under `trees`, what cutting the session's trees ahead
+came to, handed on as the JSON it is on a pass laid, one with no
+scratch and a drop alike; one past 2048 bytes as written is
+`{"not": "what came of its trees is past the 2048 bytes handed
+on"}`, so a cut that came to something never reads as none.
+`dropped` is true where an `ahead-dropped` line exited 0. `why`
+says why no pass was laid, in `pi-carry`'s words of a `failed` line
+that exited 1, with no control character as itself and cut to 240
+bytes on a character, and `whole_next` is true where that line says
+`wholeNext`: only a pass that holds the scratch whole can be laid
+next. A pass laid but for files it left out is no pass that stands:
+`why` says `pass N was laid but for files it left out, so it
+doesn't stand whole`, with `whole_next`. A `pi-carry` that exits 2
+or 64 is `HERE's pi-carry refused the ask as put, exiting CODE, so
+no pass was laid: send nothing ahead until its pi-carry is a build
+that holds this ask`; one that says nothing an answer is made of,
+`HERE's pi-carry laid no pass and didn't say why, ending CODE: ask
+again`, CODE being 128 and the signal's number where a signal ended
+it; and one that couldn't start, `HERE's pi-carry didn't run, so no
+pass was laid; ask again once it does: WHY`.
+
+The asking node hands on an answer only where it is a `LaidAhead`
+whose `why` is within 240 bytes and whose `trees`, as written, are
+within 2048. One that says more is `MACHINE answered more than a
+lay says, a why past 240 bytes or trees past 2048, so HERE hands
+none of it on; ask again, which lays nothing twice`, and any other
+answer `MACHINE answered what is no lay's answer, so HERE can't say
+what it laid; ask again, which lays nothing twice`. A refusal is
+handed on in the words of the machine or the link that refused,
+with no control character as itself and cut to 480 characters. A
+node from before this word answers `LayAhead` and `LayAheadAsked`
+as it answers any line it can't read.
+
+KNOWN WRONG: a pass laid stands on the landing machine as a second
+copy of its scratch until its session arrives or the pass is
+dropped, and nothing takes away one that no carry followed and no
+node asked dropped.
+
+KNOWN WRONG: the node reads that the session neither stands nor
+starts here once, before the run, and holds no start of it behind
+that run. A carry of that session that arrives while the run is in
+hand starts beside it, so a drop asked as the carry was ordered can
+take the pass ahead away under the session that lands on it. What
+keeps the two apart is whoever asks: it asks no drop of a pass ahead
+it has ordered a carry to follow.
 
 ### A Machine Easing Itself
 

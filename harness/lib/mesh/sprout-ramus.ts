@@ -35,6 +35,7 @@
  * is in work.
  */
 
+import { nodesMycelium } from "./nodes-program.ts";
 import type { RunProgram } from "./run-program.ts";
 
 /** The flag mycelium takes the hypha a sprout's session extends by. */
@@ -95,7 +96,7 @@ export async function givesOnASprout(
 	run: RunProgram,
 	cwd: string,
 ): Promise<boolean> {
-	const ran = await run("mycelium", ["sprout", "--help"], {
+	const ran = await run(nodesMycelium(), ["sprout", "--help"], {
 		cwd,
 		timeoutMs: HELP_WAIT_MS,
 	});

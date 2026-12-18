@@ -35,7 +35,7 @@ fn answered_far(stood: &Stood) -> Arc<Acts> {
 /// to-dos are told as `afar` marks them, and a turn of the sender
 /// `seconds` on gives its lines.
 fn ticked(acts: &Acts, stood: &Stood, afar: &Afar, seconds: u64) -> Vec<String> {
-    acts.bear(afar);
+    let _ = acts.bear(afar);
     tell(acts, afar);
     stood.turned_after(seconds)
 }

@@ -76,6 +76,9 @@ enum Runs {
     /// Says the words after it to the session he reads, as a line
     /// he typed in it: named by a capital, as `:Answer` is.
     Says,
+    /// Asks for the session he reads, shown as its record for
+    /// having no screen of pi's, to be given one (screens.rs).
+    Screens,
     /// Shows what the row under the bar has told him, the oldest
     /// first, as `:messages` shows what his editor has.
     Messages,
@@ -130,7 +133,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 24] = [
+const COMMANDS: [Known; 25] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -153,6 +156,7 @@ const COMMANDS: [Known; 24] = [
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Answer", "An", "answers what it asks", Runs::Answers),
     known("Say", "Sa", "says it to its session", Runs::Says),
+    known("Pi", "Pi", "gives it pi's screen", Runs::Screens),
     known("Record", "Rec", "shows history", Runs::Records),
     known("Looks", "Lo", "lists looks", Runs::Looks),
 ];
@@ -746,7 +750,7 @@ impl Modes {
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
             // takes none. Vim's own words for it.
-            Some(Runs::Records | Runs::Messages | Runs::Answers | Runs::Says)
+            Some(Runs::Records | Runs::Messages | Runs::Answers | Runs::Says | Runs::Screens)
                 if rest.starts_with('!') =>
             {
                 self.note = Some(parts(&["E477: No ! allowed"]));
@@ -794,6 +798,7 @@ impl Modes {
                 vec![Does::Record(None)]
             }
             Some(Runs::Unlights) => vec![Does::Seek(Seek::Unlights)],
+            Some(Runs::Screens) => self.screens(),
             // Over a list too, which goes with the window.
             Some(Runs::Restarts) => vec![Does::Restart],
             // Over a list too, which the one named takes the place
@@ -815,6 +820,7 @@ impl Modes {
 #[cfg(test)]
 mod floats;
 mod says;
+mod screens;
 
 #[cfg(test)]
 mod tests {
@@ -864,7 +870,7 @@ mod tests {
     }
 
     /// The finder's list, the keys its own.
-    fn listing() -> Modes {
+    pub(super) fn listing() -> Modes {
         let mut modes = normal();
         pressed(
             &mut modes,
@@ -1039,51 +1045,6 @@ mod tests {
         pressed(&mut modes, &[letter(':'), letter('s')]);
         let menu = modes.suggested().expect("a menu over the line");
         assert_eq!(menu.rows[0].word, "sprout", "what :s could be");
-    }
-
-    #[test]
-    fn record_asks_for_the_record_of_the_session_shown_or_of_a_buffer_by_its_number() {
-        for line in ["Rec", "Reco", "Record"] {
-            let mut modes = normal();
-            assert_eq!(ran(&mut modes, line), [Does::Record(None)], ":{line}");
-            assert_eq!(modes.mode, Mode::Normal, ":{line}");
-            assert_eq!(modes.note, None, "what :{line} says");
-        }
-        // Over the finder's list it takes the finder away: the
-        // record is of the cell shown under it.
-        let mut modes = listing();
-        assert_eq!(ran(&mut modes, "Rec"), [Does::Record(None)]);
-        assert_eq!(modes.mode, Mode::Normal);
-        // A number after it is a buffer's, as `:b` takes one, and
-        // the record is of that buffer's session.
-        for (line, number) in [("Record 3", 3), ("Rec 12", 12), ("Record  0", 0)] {
-            let mut modes = listing();
-            assert_eq!(ran(&mut modes, line), [Does::Record(Some(number))]);
-            assert_eq!(modes.mode, Mode::Normal, ":{line}");
-            assert_eq!(modes.note, None, "what :{line} says");
-        }
-        // Nothing is forced by it, so it takes no `!`, with words
-        // after it or none.
-        for line in ["Record!", "Rec!", "Record! GATE01", "Record! 3"] {
-            let mut modes = normal();
-            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            assert_eq!(noted(&modes), ["E477: No ! allowed"], "what :{line} says");
-        }
-        // A buffer is named by its number alone, so words after it
-        // that are none are refused, as are words after a number.
-        for after in ["GATE01", "3 4", "-3", "+3", "3rd", "99999999999"] {
-            let mut modes = normal();
-            assert_eq!(ran(&mut modes, &format!("Record {after}")), []);
-            let trailing = format!("E488: Trailing characters: {after}");
-            assert_eq!(noted(&modes), [trailing.as_str()]);
-        }
-        // Short of its short form, or in small letters, it's none.
-        for line in ["R", "Re", "rec", "record", "Records"] {
-            let mut modes = normal();
-            assert_eq!(ran(&mut modes, line), [], "what :{line} does");
-            let unknown = format!("E492: Not an editor command: {line}");
-            assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
-        }
     }
 
     #[test]

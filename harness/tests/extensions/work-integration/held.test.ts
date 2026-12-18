@@ -169,7 +169,7 @@ describe("giving a tree back", () => {
 		writeFileSync(join(path, "notes.txt"), "work\n");
 		const released = await work({ action: "release", tree: key });
 		expect(released.text).toBe(
-			`${GLYPH.refused} This tree is holding uncommitted work (notes.txt), so re-pointing it would throw that away. Commit it, stash it, or ask for a different tree.`,
+			`${GLYPH.refused} A release was asked of ${key}, and it holds uncommitted work (notes.txt), which its release would throw away: copying cut it, and only a tree the work tool's own git cut has its work put aside at a release. It stands as it was at ${displayPath(path)}, still held. \`work record\` commits that work and \`work push\` keeps the commit on the remote; then release it again.`,
 		);
 		expect(released.details.ok).not.toBe(true);
 		expect(existsSync(join(path, "notes.txt")), "the work is kept").toBe(true);

@@ -5,13 +5,16 @@
 use crate::wire::Request;
 use crate::wire::join_back::{JoinBack, from_before};
 
+/// The token a window waits by, as these tests say one.
+const TOKEN: &str = "0123456789abcdef";
+
 /// An ask as a window says one, of the session held as `ab12` on
 /// tern, with nothing said of the machine the window waits on.
 fn asked() -> JoinBack {
     JoinBack {
         machine: "tern".to_owned(),
         held: "ab12".to_owned(),
-        token: "0000aaaa1111bbbb".to_owned(),
+        token: TOKEN.to_owned(),
         from: None,
     }
 }
@@ -49,11 +52,11 @@ fn an_ask_is_shaped_only_where_each_word_is_what_it_names() {
             ..asked()
         },
         JoinBack {
-            token: "0000AAAA1111BBBB".to_owned(),
+            token: TOKEN.to_uppercase(),
             ..asked()
         },
         JoinBack {
-            token: "0000aaaa1111bbb".to_owned(),
+            token: TOKEN[..15].to_owned(),
             ..asked()
         },
         JoinBack {
@@ -72,7 +75,7 @@ fn an_ask_is_shaped_only_where_each_word_is_what_it_names() {
 // one that says it is read with it.
 #[test]
 fn a_window_writes_no_machine_it_waits_on_and_a_links_end_is_read_with_one() {
-    let said = r#"{"JoinBack":{"machine":"tern","held":"ab12","token":"0000aaaa1111bbbb"}}"#;
+    let said = format!(r#"{{"JoinBack":{{"machine":"tern","held":"ab12","token":"{TOKEN}"}}}}"#);
     let written = serde_json::to_string(&Request::JoinBack(asked())).expect("it writes");
     assert_eq!(written, said, "a window's ask");
     let handed = said.replace(r#""}}"#, r#"","from":"kestrel"}}"#);

@@ -6,9 +6,14 @@
    is as tall as that one at a day's end (day.ts holds its pitch, and
    zoom.ts clears the ground under it once the view is closer). No box, no
    fill and no button: each tick is a hair in the quiet ink, the moment
-   shown longer and in the page's ink. Loaded after scale.css. */
+   shown longer and in the page's ink. A phone's lies across the window
+   over its foot, the same hairs on their side (the last rule here).
+   Loaded after scale.css. */
 
 .day {
+  /* How far apart two hours stand, which day.ts says: 8 px at a desk. */
+  --pitch: 8px;
+
   position: absolute;
   z-index: 1;
   inset-block-end: 64px;
@@ -37,8 +42,17 @@
    painted beside the hair, so no part of it is inked twice. */
 .day::before {
   --hair: color-mix(in oklab, currentcolor 60%, transparent);
-  --hours: repeating-linear-gradient(to top, var(--hair) 0 1px, transparent 1px 8px);
-  --sixes: repeating-linear-gradient(to top, var(--hair) 0 1px, transparent 1px 48px);
+  --to: to top;
+  --hours: repeating-linear-gradient(
+    var(--to),
+    var(--hair) 0 1px,
+    transparent 1px var(--pitch)
+  );
+  --sixes: repeating-linear-gradient(
+    var(--to),
+    var(--hair) 0 1px,
+    transparent 1px calc(6 * var(--pitch))
+  );
 
   content: "";
   position: absolute;
@@ -90,9 +104,60 @@
   visibility: visible;
 }
 
-/* A phone's edge has no room for a press, as for the other scale. */
+/* A phone's edge has no room for a press, and the system takes a swipe
+   from it, so its scale lies across the window over the foot's line,
+   where a thumb reaches it and covers nothing of the map: midnight at its
+   left and now its right end, a whole day as wide as the window's ground
+   (day.ts says the pitch). It is a target tall under a finger, in a band
+   the ground keeps clear of marks (layout.ts's groundOf). The hairs lie
+   low in the band and the moment's time is said over its stroke, inside
+   the band too, held off the window's edges at the day's two ends. */
 @media (max-width: 40rem) {
   .day {
-    display: none;
+    inset-block-end: 56px;
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: calc(24 * var(--pitch));
+    block-size: 44px;
+    cursor: ew-resize;
+  }
+
+  .day::before {
+    --to: to right;
+
+    inset-inline: 0 auto;
+    inset-block-end: 8px;
+    inline-size: var(--tall, 0);
+    block-size: 13px;
+    background:
+      var(--hours) 0 50% / 100% 9px no-repeat,
+      var(--sixes) 0 0 / 100% 2px no-repeat,
+      var(--sixes) 0 100% / 100% 2px no-repeat;
+  }
+
+  .day > .at {
+    inset-inline: var(--up, 0) auto;
+    inset-block-end: 8px;
+    inline-size: 0;
+    block-size: 13px;
+  }
+
+  .day > .at::before {
+    inline-size: 0;
+    block-size: 15px;
+    border-block-start: 0;
+    border-inline-start: 1.5px solid var(--text);
+    translate: -50% 0;
+  }
+
+  /* Over its stroke, its middle on it, and no further out than the day's own ends. */
+  .day .when {
+    inset-block: auto calc(100% + 5px);
+    inset-inline-start: clamp(
+      0px - var(--up, 0px),
+      -2.5ch,
+      24 * var(--pitch) - var(--up, 0px) - 5ch
+    );
+    translate: none;
   }
 }

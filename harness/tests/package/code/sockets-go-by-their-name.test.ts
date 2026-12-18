@@ -17,7 +17,9 @@
  *
  * Only a file that imports `node:net` is read, and only code: a program
  * written in a string, as the fence's pre-flight sends two to run
- * elsewhere, is named below with what its path is.
+ * elsewhere, is named below with what its path is. So is a program node
+ * runs as it stands, which can import no TypeScript and is handed the
+ * short name by the code that runs it.
  *
  * It runs under `pnpm check`, a full `pnpm test` and the merge gate,
  * which run tests/package whole. The name's own file is imported so
@@ -56,6 +58,14 @@ const IN_STRINGS: ReadonlyMap<string, string> = new Map([
 	[
 		"lib/internal/fence/fence-preflight-sockets.ts",
 		"the path it is given, by the file's name from inside its folder",
+	],
+]);
+
+/** The programs handed a short name by their runner, and who hands it. */
+const NAMED_BY_ITS_RUNNER: ReadonlyMap<string, string> = new Map([
+	[
+		"lib/mesh/nodes-program-asks.mjs",
+		"lib/mesh/nodes-program.ts, which runs it with socketName's answer",
 	],
 ]);
 
@@ -137,13 +147,22 @@ describe("the package's binds and connects", () => {
 			10,
 		);
 
-		const found = files.flatMap(({ file, text }) =>
-			bare(text).map((line) => `${file}:${line}`),
-		);
+		const found = files
+			.filter(({ file }) => !NAMED_BY_ITS_RUNNER.has(file))
+			.flatMap(({ file, text }) => bare(text).map((line) => `${file}:${line}`));
 		expect(
 			found,
 			"each binds or connects by a bare path: wrap it in socketName (lib/internal/socket-name.ts)",
 		).toEqual([]);
+
+		const named = files
+			.filter(({ text }) => bare(text).length > 0)
+			.map(({ file }) => file)
+			.filter((file) => NAMED_BY_ITS_RUNNER.has(file));
+		expect(
+			named.sort(),
+			"a program named as handed a short name still connects by what it is handed",
+		).toEqual([...NAMED_BY_ITS_RUNNER.keys()].sort());
 
 		const strings = files
 			.filter(({ text }) => inStrings(text).length > 0)

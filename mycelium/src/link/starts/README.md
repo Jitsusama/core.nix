@@ -14,3 +14,5 @@ What `../starts.rs` keeps apart from itself for its length:
 - `settle.rs`: the asking of another machine that it let go the
   trees a carry left there, through the link reaching it, and how
   long its answer is waited on.
+- `unsent.rs`: why a machine asked through its link answered
+  nothing, and whether the ask went to the link first.

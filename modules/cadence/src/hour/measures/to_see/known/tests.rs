@@ -87,7 +87,7 @@ fn each_merge_of_cores_main_is_read_with_the_files_it_moved() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let dir = mirror(root.path());
     let now = crate::now_ms() / 1000;
-    let main = main_read(&dir, now).expect("the mirror read");
+    let main = main_read(root.path(), &dir, now).expect("the mirror read");
     assert_eq!(
         moved(&main),
         [
@@ -118,15 +118,59 @@ fn each_merge_of_cores_main_is_read_with_the_files_it_moved() {
     );
     // Read from two days and an hour on, the merges are before the days read.
     assert_eq!(
-        main_read(&dir, now + READ + SLACK + 120),
+        main_read(root.path(), &dir, now + READ + SLACK + 120),
         Ok(Main::default()),
         "a merge from before the days the landings are read from was read"
     );
-    let none = main_read(&root.path().join("none.git"), now);
+    let none = main_read(root.path(), &root.path().join("none.git"), now);
     assert!(
         none.as_ref()
             .is_err_and(|why| why.contains("none.git weren't read, so each landing is a piece")),
         "a mirror that isn't there didn't say so with what that leaves unknown: {none:?}"
+    );
+}
+
+/// The hour before's read is told from git's by a file only the line kept
+/// of it names: merges walked again from the days read wouldn't name it.
+#[test]
+fn cores_merges_are_read_on_from_the_tip_the_hour_before_read_to() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let dir = mirror(root.path());
+    let now = crate::now_ms() / 1000;
+    main_read(root.path(), &dir, now).expect("the mirror read");
+    let kept_at = root.path().join("mains/core.moved.json");
+    let kept = fs::read_to_string(&kept_at).expect("core's merges kept");
+    let mut kept: Value = serde_json::from_str(&kept).expect("kept as JSON");
+    kept["commits"][0]["said"] = "Merge pull request #3 from J/b3\n\nonly/the-kept-line.rs".into();
+    fs::write(&kept_at, kept.to_string()).expect("kept");
+    git(&dir, &["checkout", "-q", "-b", "b4", "main"]);
+    fs::write(dir.join("since.rs"), "added").expect("a file written");
+    git(&dir, &["add", "since.rs"]);
+    git(&dir, &["commit", "-q", "-m", "merged since"]);
+    git(&dir, &["checkout", "-q", "main"]);
+    let merging = [
+        "merge",
+        "-q",
+        "--no-ff",
+        "-m",
+        "Merge pull request #4 from J/b4",
+        "b4",
+    ];
+    git_dated(&dir, Some(now - 50), &merging);
+    let main = main_read(root.path(), &dir, now).expect("the mirror read on");
+    assert_eq!(
+        moved(&main)[2..],
+        [
+            ("core.nix#3", vec!["only/the-kept-line.rs"]),
+            ("core.nix#4", vec!["since.rs"]),
+        ],
+        "core's merges were walked again from the days read, or one merged since the tip \
+         kept wasn't read with the files it moved"
+    );
+    assert_eq!(
+        main.commits.first(),
+        Some(&git(&dir, &["rev-parse", "main"])),
+        "the merge since the tip kept wasn't read as main's newest commit"
     );
 }
 

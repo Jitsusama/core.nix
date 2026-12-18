@@ -4,7 +4,7 @@
 // it in a narrow window, and says where the ground clears under that
 // outline. Decided from the window's shape alone, apart from the drawing.
 
-import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
+import { type Box, type Frame, groundOf, keepOf, type Place } from "./layout.ts";
 
 /** How a place on the map falls on screen: scaled by `z`, then moved by `dx` and `dy`. */
 interface View {
@@ -175,17 +175,19 @@ function clearings(frame: Frame, hang: Hung): Box[] {
   }));
 }
 
-/** How far up from the window's foot the ground has thinned out to nothing, in px (site.css). */
-const THINNED = 34;
+/** How far under the ground's foot the map has thinned out to nothing, in px (site.css). */
+const THINNED = 22;
 
 /**
  * Whether a mark whose middle falls at `at` on screen can be seen: inside
  * the window, above where the ground thins out to nothing at its foot, and
  * under none of `cleared`, the boxes the ground clears under while a cell
- * is open.
+ * is open. The foot is the ground's own, so on a phone the map thins out
+ * over the band its scale of the day lies in.
  */
 function seen(at: Place, frame: Frame, cleared: readonly Box[]): boolean {
-  const inside = at.x >= 0 && at.x <= frame.width && at.y >= 0 && at.y <= frame.height - THINNED;
+  const foot = groundOf(frame).y1 + THINNED;
+  const inside = at.x >= 0 && at.x <= frame.width && at.y >= 0 && at.y <= foot;
   return (
     inside &&
     !cleared.some((box) => at.x > box.x0 && at.x < box.x1 && at.y > box.y0 && at.y < box.y1)

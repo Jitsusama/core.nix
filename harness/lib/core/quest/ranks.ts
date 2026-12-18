@@ -4,6 +4,7 @@
  * back, and setting one quest's rank for undo.
  */
 
+import { sameLeading } from "../../internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestEntry,
@@ -68,7 +69,10 @@ export function reorderSiblings(
 	const siblings: QuestEntry[] = [];
 	for (const entry of index.quests.values()) {
 		if (
-			entry.doc.frontMatter.parent === pivot.doc.frontMatter.parent &&
+			sameLeading(
+				entry.doc.frontMatter.parent ?? null,
+				pivot.doc.frontMatter.parent ?? null,
+			) &&
 			entry.doc.frontMatter.priority === pivot.doc.frontMatter.priority &&
 			!isSealedStatus(entry.doc.frontMatter.status)
 		) {

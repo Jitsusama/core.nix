@@ -12,5 +12,5 @@
   the data holds.
 - The data: net's records of the network, which the page watches live
   over the sites' server at /feed/net. An agent on the machine runs
-  `net --json` itself.
+  `net status --json` itself.
 - [All his sites](../llms.txt): the home this page sits in.

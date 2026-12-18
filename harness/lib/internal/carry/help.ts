@@ -102,11 +102,13 @@ Forms:
            tree at is asked wrongly. Asked of the whole carry it
            writes this machine's record of how the session left
            and says it last, a line of kind record: whole, or
-           what it lacks. With --landed it touches no tree and
-           writes no record: it lets go of what the session's
-           scratch still holds here, by what its landing said,
-           handed on standard input as {"on", "arrival"}; a
-           machine's first ask lists it and takes nothing
+           what it lacks. With --landed it touches no
+           tree: it lets go of what the session's scratch still
+           holds here, by what its landing said, handed on
+           standard input as {"on", "arrival"}; a machine's first
+           ask lists it and takes nothing. Where it ran it
+           writes that record too, by the word handed, and
+           says it last
   lands    say what this machine's arrival would refuse of a
            session's trees by what stands here now, before the
            session quits where it runs: handed the trees as one

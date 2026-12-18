@@ -42,6 +42,7 @@ import {
 	needsFrom,
 	unreadNeeds,
 } from "../../../lib/mesh/needs.ts";
+import { nodesMycelium } from "../../../lib/mesh/nodes-program.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import {
 	type PersonToDo,
@@ -238,7 +239,7 @@ async function myceliumSays(
 	try {
 		// Run from the root, as lib/mesh runs it, since a session's folder
 		// may be a tree a sweep has taken.
-		const ran = await exec("mycelium", [...args], {
+		const ran = await exec(nodesMycelium(), [...args], {
 			timeout: NEEDS_TIMEOUT_MS,
 			cwd: "/",
 			...(signal ? { signal } : {}),

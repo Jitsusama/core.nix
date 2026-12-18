@@ -2,7 +2,7 @@
 //! end to have said in its hello.
 
 use crate::hold::end::Asker;
-use crate::link::asks::{regrows, roads};
+use crate::link::asks::{lay_ahead, regrows, roads};
 use crate::link::membership::Hello;
 use crate::link::stands::sessions_here;
 use crate::link::starts::Asked;
@@ -87,6 +87,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
     if cannot == settle::CANNOT {
         return settle::from_before(other);
     }
+    if cannot == lay_ahead::CANNOT {
+        return lay_ahead::from_before(other);
+    }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
         return why;
@@ -140,6 +143,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::JoinBack(_) => (said.joins_back, crate::wire::join_back::AN_OLDER_END_CANNOT),
         Asked::Sessions => (said.sessions, sessions_here::CANNOT),
         Asked::Settle { .. } => (said.settles, settle::CANNOT),
+        Asked::LayAhead(_) => (said.lays_ahead, lay_ahead::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -252,6 +256,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Sessions
         // Its refusal ends on what its asker does, in its own words.
         | Asked::Settle { .. }
+        | Asked::LayAhead(_)
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. }

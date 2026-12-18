@@ -117,9 +117,10 @@ The harness mesh's messages and presence, carried between machines:
   speaks, and watches the realm's sessions, machines, messages, teams
   and networks change, each network made as `mycelium networks` makes
   it.
-- `mycelium health` prints how the realm's network stands as one JSON
-  line for a daily read: each link and how often it dropped in the last
-  day, for how long a link not up has been down, why a link was refused
+- `mycelium health` prints how the realm's network stands for a daily
+  read, a table at a terminal and one JSON line anywhere else: each
+  link and how often it dropped in the last day, for how long a link
+  not up has been down, why a link was refused
   (such as a machine on another link version, saying which to update)
   while none reaches it, each machine's sessions (busy, idle, parked,
   ended or unreachable), the presences
@@ -945,7 +946,15 @@ The harness mesh's messages and presence, carried between machines:
   machines started at once, not waiting for its watch to hold
   that: as many as the reading says the realm is short, one
   where it says no count, less the starts it asked so that are
-  out. The machines are those a look would start, the last
+  out. A placer's word counts once toward the two: a reading
+  that sums a word the last counted reading held, said at the
+  same time, adds nothing, so one pass of a placer's figures,
+  read each five seconds, starts no machine, and the second
+  reading is the first to sum that placer's next word. The
+  words are those of the machines that made the sum which hold
+  a run unplaced or whose list is short of a machine. A reading
+  that sums none is counted each time. The machines are those a
+  look would start, the last
   stopped first, and one it stopped a second ago is among them:
   only a stop still under way holds a start of its machine
   back. Such a start is out from its asking until the machine
@@ -989,11 +998,14 @@ The harness mesh's messages and presence, carried between machines:
   started again holds nothing of what it filled, and fills each
   machine once more as its links are let in anew, so the
   program is to end at once where a boot was filled already.
-  Known of the start at need: two readings five seconds apart
-  may say one more of a moment a third would take back, and the
-  machine so started is paid for until a stop's twenty quiet
-  minutes pass; a machine whose node says nothing of what a
-  session there would lack is out the whole ten minutes; and
+  Known of the start at need: two readings, five seconds apart
+  where no placer's word is summed, may say one more of a
+  moment a third would take back, and the machine so started is
+  paid for until a stop's twenty quiet minutes pass; a start
+  for a placer's word waits for that placer's next word, and a
+  placer that says one pass under two times is counted twice;
+  a machine whose node says nothing of what a session there
+  would lack is out the whole ten minutes; and
   a machine is filled only where root laid the third
   file. Known of the fourth file: a name in it hands what the
   program lays, sign-ins among it, to whatever proves that name
@@ -1446,7 +1458,10 @@ The harness mesh's messages and presence, carried between machines:
   the node holds, each row opening with the machine it was last read
   from, `show ID` says `read from` and the machine on its first
   line, and a document read so is said on stderr to be that
-  machine's copy. Those lines are for a person; a program asks for
+  machine's copy. One read of what the worker machine's own node
+  kept, the machine it hangs from giving no answer, says in both
+  that it is this machine's copy, how new, and which machine gave
+  no answer. Those lines are for a person; a program asks for
   JSON. `-o json`
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a

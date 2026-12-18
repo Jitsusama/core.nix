@@ -78,7 +78,25 @@ purpose, that then cuts the tree; a key that spells no remote is
 refused with that call and a checkout to name. On 17 December five
 such asks on one cloud machine were each told nothing was known of
 where the repository lived, with a checkout of it one folder down
-(`lib/core/work/kept-checkout.ts`).
+(`lib/core/work/kept-checkout.ts`). The checkout that refusal asks
+for is one under a home of repositories that stands, each named.
+
+Before a `tree` or `snapshot` checks anything out it asks what
+pi's git asks of a tree (`lib/internal/sandbox/cut-asked.ts`,
+given to the git provider in `broker.ts`): whether that git would
+run in the tree once cut, from the checkout named and the folder
+the tree would lie in. Where it would not, nothing is cut, and the
+refusal says the machine, why, and the way that works there. For
+a session in no sandbox that is `hypha tree-add` with the checkout
+as its cwd, which cuts outside the work tool's folder; for a
+sandboxed one it is a checkout under a home of repositories, since
+`hypha tree-add`'s git is refused there too. On 18 December a
+session told to name a checkout named a room's bare store, and a
+whole worktree of 50 GB was cut from it in which `record` was then
+refused; its release could only set the tree aside whole. One cut
+is let by: a snapshot from the store of commits another machine
+fetched, which is read as files and which nothing else gives the
+machine. Pi's git still reads no such snapshot.
 
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
@@ -249,6 +267,27 @@ up to 16 KB are said whole, as pi would have put them in the
 system prompt; past that, as one repo's 422 KB file is, the answer
 names the file and asks for it read. The answer adds to what the
 model was sent and edits none of it.
+
+The rules are said as rules to follow only where two things are
+shown, since a session obeys such a file and holds the person's
+sign-ins. The repository is the person's own: its origin is on
+GitHub under the account `gh` is signed in to on the machine, read
+from gh's settings with no ask of a host, or under one
+`review.posting.own` lists, or `review.own` lists the whole
+repository. And the tree holds the file as trunk does: its copy is
+the one at the tip of origin's default branch, or at the commit
+where the tree's head left it, hashed as its bytes stand with no
+filter of the tree's settings run. Any other file is another's text: a
+stranger's repository, a branch that added or changed the file, a
+checkout with no origin or no trunk to hold it against, a machine
+where gh is signed in as nobody. It is quoted in a fence, as a
+review round quotes a repository's conventions to its readers,
+with why, and the answer says to keep to what it says of how the
+repository's code is written, tested and committed and to do
+nothing else it asks. A session told one way is told again by a
+later tree of the repo that stands the other way. What pi itself
+loads where a session starts inside such a tree is pi's, and not
+changed by this.
 
 ## Why a Provider Registry
 
@@ -1992,6 +2031,25 @@ in its details, while the folder stands. Left as they are: the
 sweep's own releases, which take a provider's answer as the tree
 gone.
 
+A release asked of a tree that holds uncommitted work was refused
+in the words that guard a repoint, which offered a commit, a stash
+or another tree and no way to give the tree back: on 18 December
+five sessions in a day were each refused so. The work is now put
+aside whole first, as a sweep puts an ended tree's
+(`tools/release-aside.ts`): one commit under `refs/pi-aside/` in
+the tree's repository, noted for the sweep that takes it when its
+days are up, and then the tree goes. The answer says the ref, the
+repository, the days it is kept and the git command that says how
+the tree is brought back; its details carry `aside` and `asideIn`.
+Only a worktree the tool's own git cut goes so, under the record's
+lock, which is held while git stages the work. Another provider's
+tree stands, as does one whose work can't be put aside (a rebase
+part way, a submodule, too many untracked bytes): the refusal says
+a release was asked, why the tree stands, and `record` then `push`
+then the release again. Where the work is kept and git then can't
+take the folder away, the tree stands held with that work staged,
+and the refusal says the commit and the removal to run.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -2333,7 +2391,48 @@ The hourly run ends with the stores it doesn't sweep as trees
 disk; `sweep-passes.ts` makes those passes in their order, each
 under a look for a call of its own, and the runner then makes the
 pass over the folders a start made sessions under a cloud machine's
-trees (`extensions/quest-workflow/sessions/lanes-swept.ts`). First the host engine's folders: it marks each one no roster
+trees (`extensions/quest-workflow/sessions/lanes-swept.ts`) and,
+last, the pass over the trees of hyphae nobody will come back to
+(`scripts/pi-sweep-hypha-trees.ts`,
+`extensions/quest-workflow/sessions/ended-trees-swept.ts`). The tree
+sweep passes a tree a hypha cut by, since the work tool keeps no
+record of it, so that pass reads the hyphae's own records: for a
+tree a hypha scaffolded on this machine whose hypha is sealed, or
+is live and has had no live cell on any machine for seven days, it
+asks the release the hypha's own sealing would, of the provider the
+tree's record names and no other, never with force. It lists before
+it takes: each tree it would release is said in the run's journal
+and written to `hypha-trees-listed.json` beside `sweep.log`, and
+released only by a pass a day or more after the one that first
+listed it, judged afresh then. A tree whose provider couldn't be
+told its work has ended stays, where a sealing would ask a plain
+release of it, and so does one its provider refuses, asked again a
+day on and
+said with the provider's own words, as
+`pi-sweep: hypha tree PATH (512 MB), of ID, which is sealed: stays,
+since its provider refused it: WHY`. It takes nothing where this
+machine's node doesn't answer, since the node alone says which cells
+live on other machines, or where a hypha, the cells present on its
+mesh or the list can't be read or written. A cell present in any
+realm that says it extends the hypha, or stands at the hypha's own
+address, keeps its trees, the hypha sealed or not. Each take waits as an idle take does, none is begun
+under an armed act or a call the person is on, and `sweep.log` gets
+a line as each is asked (`hyphaTreeAsked`, with its hypha, why and
+size) and as it ends (`hyphaTreeReleased` or `hyphaTreeKept`, with
+why). `node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
+alone and only lists: each tree, its hypha, why the hypha is
+nobody's, its size walked whole, and what a pass would do; it
+changes nothing and writes no file, and anything else after the
+flag's equals sign lists too. `--hypha-trees` makes the taking
+pass alone. A provider of hyphae's trees from outside the harness
+reaches the sweeper by a module the machine already names for it:
+beside its default export, the working layer's providers, a module
+may export `hyphaTreeProviders`, a function giving the providers a
+hypha cuts and releases by (`sweep-provider-modules.ts`). A tree
+whose record names a provider no module gives stays, and is said so
+at every pass with the way a session releases it.
+
+First of those stores, the host engine's folders: it marks each one no roster
 holds with the moment it was first seen so, and removes the ones
 long let go, a bounded pass at a time
 (`lib/core/session/engine-pass.ts`). A pass frees two gibibytes at

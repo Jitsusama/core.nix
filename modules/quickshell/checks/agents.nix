@@ -410,8 +410,8 @@ in
   # modules/agents/contract/places.json and one for the programs daemon's
   # repositories, with the launcher and Agents stood in and Code itself
   # (modules/quickshell/tests/doors.qml): Machine's Cells, a repository's
-  # Cells as Code lists it, Its Cell, and the watches each host holds only
-  # while it shows.
+  # Cells as Code lists it, Its Cell, the watches each host holds only
+  # while it shows, and a look's place gone to from its row in For You.
   a-door-into-agents-says-what-it-opens =
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs them with.

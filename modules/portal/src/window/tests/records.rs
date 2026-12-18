@@ -2,7 +2,9 @@
 
 use super::*;
 
+mod own;
 mod said;
+mod screened;
 
 #[test]
 fn record_shows_the_session_s_record_in_its_cell_s_place_and_goes_back_to_the_cell() {

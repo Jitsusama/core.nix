@@ -2452,19 +2452,22 @@ fn a_mac_nearby_at(folder: &Path, address: std::net::SocketAddr) -> PathBuf {
     offload
 }
 
+/// Where a Mac that is away is named: a port no listener is ever handed
+/// and nothing listens on, so a knock there is refused at once. A port
+/// that was listening and was let go may be handed to another case's
+/// listener a moment later, and then the Mac away answers.
+fn a_mac_away() -> std::net::SocketAddr {
+    std::net::SocketAddr::from(([127, 0, 0, 1], 1))
+}
+
 /// A zone under `folder`, its flake's lock empty, and a Mac named nearby
-/// at a port that was listening and no longer is, which answers nothing:
-/// the zone, and the folder's `offload`.
+/// where nothing answers: the zone, and the folder's `offload`.
 fn a_zone_beside_a_mac_away(folder: &Path) -> (PathBuf, PathBuf) {
     let zone = folder.join("zone");
     fs::create_dir(&zone).unwrap();
     fs::write(zone.join("flake.nix"), "{ }").unwrap();
     fs::write(zone.join("flake.lock"), r#"{"nodes": {}}"#).unwrap();
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    (zone, a_mac_nearby_at(folder, away))
+    (zone, a_mac_nearby_at(folder, a_mac_away()))
 }
 
 /// `there` asked for a check of `zone`'s that only a Mac builds, its
@@ -5840,7 +5843,7 @@ fn a_change_a_macs_checks_read_waits_while_the_mac_has_no_room_kept_as_skipped()
     let sent = fs::read_to_string(changed.bin.join("ssh-sent")).unwrap();
     assert!(
         !sent.contains("aarch64-darwin"),
-        "nothing went for a Mac: {sent}"
+        "something went for a Mac with no room: {sent}"
     );
     let because =
         "mac has no room, at load 121.0 over a minute and 88.3 over five on 12 processors";
@@ -6345,7 +6348,7 @@ fn a_change_no_macs_check_reads_is_never_sent_to_the_mac() {
     let sent = fs::read_to_string(changed.bin.join("ssh-sent")).unwrap();
     assert!(
         !sent.contains("aarch64-darwin"),
-        "nothing went for a Mac: {sent}"
+        "something went for a Mac, for a change none of its checks read: {sent}"
     );
 }
 
@@ -6354,12 +6357,7 @@ fn a_change_a_macs_checks_read_passes_while_the_mac_is_away_kept_as_skipped() {
     // The Mac goes to sleep and leaves the network, on 15 November for
     // 45 minutes at a time, and a gate held for it would hold every merge.
     let changed = Changed::new();
-    // A port that was listening and no longer is answers nothing.
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    changed.mac_at(away);
+    changed.mac_at(a_mac_away());
     let head = changed.touching("flake.lock");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
 
@@ -6368,7 +6366,7 @@ fn a_change_a_macs_checks_read_passes_while_the_mac_is_away_kept_as_skipped() {
     let sent = fs::read_to_string(changed.bin.join("ssh-sent")).unwrap();
     assert!(
         !sent.contains("aarch64-darwin"),
-        "nothing went for a Mac: {sent}"
+        "something went for a Mac that is away: {sent}"
     );
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains(
@@ -6497,11 +6495,7 @@ fn a_mac_ssh_alone_reaches_is_asked_again_after_its_comparison_runs_past_its_tim
     // forgotten, and the next run asks afresh rather than believing it
     // for the rest of the minute.
     let changed = Changed::new();
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    changed.mac_at(away);
+    changed.mac_at(a_mac_away());
     fs::write(changed.bin.join("ssh-reaches"), "").unwrap();
     changed.touching("modules/zsh/home.nix");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();
@@ -6557,11 +6551,7 @@ fn a_mac_ssh_alone_reaches_is_asked_again_once_it_stops_answering_as_it_compares
     // believed for the minute what ssh said is kept, so its failure is
     // kept as skipped rather than said of the change.
     let changed = Changed::new();
-    let away = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    changed.mac_at(away);
+    changed.mac_at(a_mac_away());
     fs::write(changed.bin.join("ssh-reaches"), "").unwrap();
     let head = changed.touching("modules/zsh/home.nix");
     fs::write(changed.bin.join("says"), "changed  a\n").unwrap();

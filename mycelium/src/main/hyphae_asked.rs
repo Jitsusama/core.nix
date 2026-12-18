@@ -78,8 +78,9 @@ pub(super) enum HyphaeAct {
 /// table at a terminal ([`for_a_person`]) and every row into a pipe.
 /// A document goes whole into a pipe, and to a terminal with what
 /// would steer it escaped; one a worker machine's node read from
-/// another machine is said on stderr to be that machine's copy, where
-/// no pipe of it takes the line.
+/// another machine is said on stderr to be that machine's, and one
+/// read of a copy to be a copy and as of when, where no pipe of it
+/// takes the line.
 pub(super) fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
     let through = worker.map_or(Through::Node(socket), Through::Worker);
     match act {
@@ -117,8 +118,10 @@ pub(super) fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io
                 return print_line(&answer);
             }
             let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
-            if let (Some(name), Some(from)) = (&document, hyphae::read_from(&answer)) {
-                tell!("{name} of {id} was read from {from}");
+            let beside = (document.as_deref())
+                .and_then(|name| hyphae::document_read_from(&answer, name, &id));
+            if let Some(beside) = beside {
+                tell!("{beside}");
             }
             if document.is_some() && io::stdout().is_terminal() {
                 return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));

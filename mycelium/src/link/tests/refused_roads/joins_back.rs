@@ -20,7 +20,7 @@ async fn a_window_kestrel_asks_joined_back(linked: Linked) -> (String, Vec<crate
         ask: 1,
         machine: "skiff".to_owned(),
         held: "ab12".to_owned(),
-        token: "0000aaaa1111bbbb".to_owned(),
+        token: ["01234567", "89abcdef"].concat(),
     });
     let asked = serde_json::to_string(&asked).expect("a frame") + "\n";
     let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 1, .. });

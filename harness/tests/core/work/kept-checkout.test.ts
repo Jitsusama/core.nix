@@ -271,12 +271,40 @@ describe("what is said where no tree can be cut", () => {
 		expect(said).not.toContain("secret");
 	});
 
-	it("asks for a checkout by name, for a key that spells no remote", () => {
+	// A session told only «a checkout of it on this machine» named a
+	// large repository's bare store, and the tree cut from it was one
+	// its commit was then refused in.
+	it("asks for a checkout in a home of repositories, for a key that spells no remote", () => {
 		const said = unplacedRefusal(worktree("ferry:quay/tide"), homes);
 
 		expect(said).toBe(
 			"This machine can't tell where ferry:quay/tide is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. " +
-				"Ask `work tree` with repo `ferry:quay/tide`, branch `fix/thing`, purpose `fix-the-thing` and checkout `FOLDER`, FOLDER being a checkout of it on this machine.",
+				`Ask \`work tree\` with repo \`ferry:quay/tide\`, branch \`fix/thing\`, purpose \`fix-the-thing\` and checkout \`FOLDER\`, FOLDER being a checkout of it under ${top}, which this machine's settings name as a home of repositories. ` +
+				"From a checkout kept anywhere else the work tool cuts a tree only where pi's git would run in it, and says which before anything is checked out.",
+		);
+	});
+
+	it("names each home that stands, and none that doesn't", () => {
+		const other = join(top, "..", "other");
+		mkdirSync(other);
+		const gone = join(top, "..", "gone");
+
+		const said = unplacedRefusal(worktree("ferry:quay/tide"), [
+			...homes,
+			{ top: gone, depth: 1 },
+			{ top: other, depth: 1 },
+		]);
+
+		expect(said).toContain(
+			`FOLDER being a checkout of it under ${top} or ${other}, which this machine's settings name as homes of repositories. From a checkout`,
+		);
+	});
+
+	it("asks for any checkout where no home of repositories stands", () => {
+		const said = unplacedRefusal(worktree("ferry:quay/tide"), []);
+
+		expect(said).toMatch(
+			/and checkout `FOLDER`, FOLDER being a checkout of it on this machine, whose settings name no home of repositories that stands: the work tool cuts a tree from it only where pi's git would run in that tree, and says which before anything is checked out\.$/,
 		);
 	});
 
@@ -292,7 +320,7 @@ describe("what is said where no tree can be cut", () => {
 		);
 
 		expect(said).toMatch(
-			/Ask `work snapshot` with repo `ferry:quay\/tide`, commit `abc123`, purpose `read-it` and checkout `FOLDER`, FOLDER being a checkout of it on this machine\.$/,
+			/Ask `work snapshot` with repo `ferry:quay\/tide`, commit `abc123`, purpose `read-it` and checkout `FOLDER`, FOLDER being a checkout of it under /,
 		);
 	});
 });

@@ -33,7 +33,11 @@
  * A folder that holds more than a capture keeps is set aside whole
  * in the room's work folder, beside where folders are moved before
  * their capture, with its note, and goes by that note once its quiet
- * days have passed (`lib/internal/room/lane-aside.ts`). A living
+ * days have passed (`lib/internal/room/lane-aside.ts`). The work its
+ * repositories hold that no remote has is kept first, in a third
+ * folder beside those two, while the disk has room (`lane-aside-disk.ts`
+ * there), each repository held to the door before any git reads it
+ * (`lane-aside-door.ts`), its own settings put aside. A living
  * session gets one back by running the sweeper with
  * `--session-folders-back=NAME` in a command that can write the
  * room's work folder: its `PI_SESSION_ID` says who asks,
@@ -42,11 +46,12 @@
  * pass's lock. Who asked is kept in a file beside the list and read
  * as a session of the folder from then on, so the folder stays while
  * the asker lives and goes the same road once it has ended. On a
- * cloud room a fenced command of the account writes that folder, as
- * a run on one showed on 18 December 2026, so a fenced session there
- * asks by itself, and the note and the mark are proof against
- * accident only, never against a session of that account; where a
- * fence keeps the folder read-only, the ask is made outside it.
+ * cloud room a session's commands run with no fence at all unless
+ * the session is a strict one, as a run on one showed on 18 December
+ * 2026, so a session there asks by itself, and the note and the mark
+ * are proof against accident only, never against a session of that
+ * account; a strict session, and one on a machine whose fence keeps
+ * the folder read-only, has the ask made outside its fence.
  *
  * A pass that takes holds a lock in the room's work folder, so a
  * second run at once does nothing; one asked only to list holds none
@@ -95,12 +100,15 @@ import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { laneShaped } from "../../../lib/internal/room/lane.ts";
 import {
+	type AsideKeeping,
 	asideGoes,
+	asideKept,
 	GOES_MARK,
 	givenBack,
 	QUIET_FOR_MS,
 } from "../../../lib/internal/room/lane-aside.ts";
-import { looseOnly } from "../../../lib/internal/room/lane-aside-work.ts";
+import { noRoomAt } from "../../../lib/internal/room/lane-aside-disk.ts";
+import { workKept } from "../../../lib/internal/room/lane-aside-work.ts";
 import { laneGoes } from "../../../lib/internal/room/lane-goes.ts";
 import type {
 	HarnessSaid,
@@ -141,6 +149,9 @@ const BACK_FLAG = `${LANES_FLAG}-back=`;
 /** The folder, beside that one, that a folder holding more than a capture keeps is set aside in. */
 const OVER_ASIDE = ".lanes-aside";
 
+/** The folder, beside those two, that the git work of a folder set aside is kept in. */
+const KEPT = ".lanes-kept";
+
 /** The file that keeps which sessions asked for which folders back, beside the list. */
 const ASKED_BACK = "sweep-lanes-back.json";
 
@@ -150,7 +161,7 @@ const LIST = "sweep-lanes.txt";
 /** The file that keeps which sessions were told of which folders, beside the list. */
 const TOLD = "sweep-lanes-told.json";
 
-/** How long one git of a capture may take. */
+/** How long one git of a capture may take, and one git of a keep may read and write nothing. */
 const GIT_PATIENCE_MS = 120_000;
 
 /** How long one folder's bytes are counted for, and all of them together. */
@@ -427,29 +438,54 @@ function removeMarked(aside: string, name: string): void {
 }
 
 /** When a folder set aside goes, as the line that it was set aside says it. */
-const GOES_ONCE = `once this machine's sweep has counted ${QUIET_FOR_MS / (24 * 60 * 60 * 1000)} days, one a calendar day at most and none while the machine doesn't run, in which a pass of its found nothing standing in it and no living session asked for it back; it stays aside past them where a repository in it holds a commit no remote's branch it views holds, a stash or an uncommitted change`;
+const GOES_ONCE = `once this machine's sweep has counted ${QUIET_FOR_MS / (24 * 60 * 60 * 1000)} days, one a calendar day at most and none while the machine doesn't run, in which a pass of its found nothing standing in it and no living session asked for it back, and has kept whole, on the same disk, what each repository in it holds that no remote has (its commits and stash as a bundle, its uncommitted changes as a patch); it stays aside past them where that can't be kept or read back`;
 
 /** How a living session asks for the folder `name` back, in a sentence. */
 const backSaid = (name: string): string =>
 	`A living session gets it back whole where it stood by running the sweeper of the harness that machine runs, \`scripts/pi-sweep.ts ${BACK_FLAG}${name}\`, on that machine in a command that can write the room's work folder, its own PI_SESSION_ID saying who asks; the folder then stays while that session lives.`;
 
-/** A pass over `trees` as this machine reads itself. */
+/** A pass over `trees` as this machine reads itself, its folders in the room's `work` folder. */
 function askHere(
 	room: NonNullable<ReturnType<typeof roomShared>>,
-	aside: string,
-	over: string,
+	work: string,
 	asking: LanesSweptAsking,
 ): LanesPassAsk {
 	const { env } = asking;
 	const machine = thisMachine();
+	const aside = join(work, ASIDE);
+	const over = join(work, OVER_ASIDE);
 	let named: Named | undefined;
+	const english = { env: { LC_ALL: "C" }, timeoutMs: GIT_PATIENCE_MS };
 	const exec = ownSettingsAsideOnRoom(
-		gitInEnglish(
-			spawnExec({ env: { LC_ALL: "C" }, timeoutMs: GIT_PATIENCE_MS }),
-			spawnExec({ timeoutMs: GIT_PATIENCE_MS }),
-		),
+		gitInEnglish(spawnExec(english), spawnExec({ timeoutMs: GIT_PATIENCE_MS })),
 		room,
 	);
+	// A keep has no bound on its commits, where a capture's bundle has
+	// one, so the clock of a keep's git bounds a stall and not the run.
+	const working = { ...english, whileWorking: true };
+	const keeping: AsideKeeping = {
+		place: over,
+		work: (folder, note) =>
+			workKept(
+				{
+					exec: ownSettingsAsideOnRoom(
+						gitInEnglish(
+							spawnExec(working),
+							spawnExec({ timeoutMs: GIT_PATIENCE_MS, whileWorking: true }),
+						),
+						room,
+					),
+					// The door's git reads a settings file by its path, in no repository.
+					inNone: spawnExec({ ...working, cwd: "/" }),
+					kept: join(work, KEPT),
+					room: (more) => noRoomAt(join(work, KEPT), more),
+				},
+				folder,
+				note,
+			),
+		journal: appendJourneyByPath,
+		now: Date.now,
+	};
 	/** The record a folder's capture is kept in: its own hypha's, else one of its sessions'. */
 	const recordFor = (lane: LaneJudged): string | undefined => {
 		const [tag] = basename(lane.folder).split("-");
@@ -487,18 +523,9 @@ function askHere(
 		measured: sizing(),
 		asides: {
 			place: over,
+			keeps: (row) => asideKept(keeping, row),
 			goes: (row) =>
-				asideGoes(
-					{
-						place: over,
-						standsIn: stoodIn,
-						work: (folder) => looseOnly(exec, folder),
-						journal: appendJourneyByPath,
-						remove: removeMarked,
-						now: Date.now,
-					},
-					row,
-				),
+				asideGoes({ ...keeping, standsIn: stoodIn, remove: removeMarked }, row),
 		},
 		take: async (lane) => {
 			const unread = heldUnread();
@@ -598,13 +625,12 @@ export async function lanesPassLines(
 			];
 		}
 		const work = roomWork(roomLayout());
-		const aside = join(work, ASIDE);
-		const ask = askHere(room, aside, join(work, OVER_ASIDE), asking);
+		const ask = askHere(room, work, asking);
 		if (asking.listOnly) {
 			lines.push(lanesLine(await lanesPass(ask)));
 			return lines;
 		}
-		lines.push(...(await passAlone(work, aside, ask)));
+		lines.push(...(await passAlone(work, join(work, ASIDE), ask)));
 	} catch (error) {
 		lines.push(
 			`${LANES_FAILED}, and took nothing more (${oneLine(messageOf(error))}); a pass after this one asks afresh`,

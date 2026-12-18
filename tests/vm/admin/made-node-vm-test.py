@@ -260,6 +260,12 @@ def test_the_machine_says_its_key_and_its_node_to_its_maker(
     made.succeed("systemctl start node-down-said.service")
     word = made.succeed(f"cat {guest}/room/node")
     assert word == "up", f"the machine says its node is {word!r}"
+    # Its boot says it answers, by the boot's id, which a start waits for
+    # before it tells the node the machine is started.
+    made.wait_for_unit("boot-answers-said.service")
+    boot = made.succeed("cat /proc/sys/kernel/random/boot_id").strip()
+    said = made.succeed(f"cat {guest}/room/boot")
+    assert said == boot, f"the machine said its boot is {said!r}, not {boot!r}"
 
 
 def test_only_root_reaches_the_metadata_server(made: BaseMachine, values: dict[str, Any]) -> None:

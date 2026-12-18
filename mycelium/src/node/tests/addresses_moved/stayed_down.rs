@@ -7,7 +7,10 @@
 //! time with no other link standing counts for nothing. Nor does
 //! time a way is left undialled on purpose: while another way
 //! carries its machine, while it rests on a link that machine
-//! dialled, and while it waits on what its way in said. Time stands
+//! dialled, and while it waits on what its way in said. And of how
+//! long a dial took: no line says when one begins, so the line of one
+//! that failed and of a hello that came are each followed by how long
+//! after its dial that was, where it was a second or more. Time stands
 //! still in each but for what the test waits on.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,6 +29,8 @@ struct Dropped {
     way: Placed,
     dialled: AtomicBool,
     drops: Arc<Notify>,
+    /// How long after that first dial wren's end says its hello.
+    greets_after: Duration,
 }
 
 impl Dial for Dropped {
@@ -49,8 +54,11 @@ impl Dial for Dropped {
             )));
         }
         let (near, far) = tokio::io::duplex(1 << 16);
-        let drops = Arc::clone(&self.drops);
+        let (drops, greets_after) = (Arc::clone(&self.drops), self.greets_after);
         tokio::spawn(async move {
+            // Nothing is said over the link meanwhile: its hello comes
+            // this long after its dial, on the case's own clock.
+            tokio::time::sleep(greets_after).await;
             tokio::select! {
                 () = wrens_end(far, true) => {}
                 () = drops.notified() => {}
@@ -149,32 +157,9 @@ async fn a_way_no_link_stood_over_says_once_that_it_has_stayed_down_five_minutes
 #[tokio::test(start_paused = true)]
 async fn a_way_whose_link_dropped_says_it_has_stayed_down_since_that_link_stood() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let membership = Realm {
-        name: "work".to_owned(),
-        machine: "skiff".to_owned(),
-    };
-    let drops = Arc::new(Notify::new());
-    let way = Dropped {
-        way: Placed {
-            dialled: mpsc::unbounded_channel().0,
-            named: Arc::default(),
-            answering: true,
-        },
-        dialled: AtomicBool::new(false),
-        drops: Arc::clone(&drops),
-    };
-    let (starting, _asks) = asking_in(dir.path());
     let store = Memory::default();
     let _heron = heron_linked(&store);
-    let (_naming, named) = link::discovery::naming(1);
-    let keeping = tokio::spawn(keep_linked(
-        Arc::new(way),
-        store.clone(),
-        membership,
-        (None, starting, Refusals::default()),
-        Whose::Given(named),
-        || false,
-    ));
+    let ((keeping, _naming), (drops, _asks)) = greeted(Duration::ZERO, &store, dir.path());
     tokio::time::timeout(PATIENCE, async {
         while store.admitted_at("wren").is_none() {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -319,6 +304,7 @@ fn unreached_wren() -> Dropped {
         },
         dialled: AtomicBool::new(true),
         drops: Arc::default(),
+        greets_after: Duration::ZERO,
     }
 }
 
@@ -544,5 +530,115 @@ async fn a_way_that_said_it_stayed_down_says_so_again_of_the_time_since_it_gave_
         [stayed, stayed],
         "wanted the way to say again that it has stayed down five minutes, counted from \
          its first dial since it gave way"
+    );
+}
+
+/// Skiff's node keeping wren linked over `store` from now, by a way
+/// whose first dial wren's end greets `greets_after` on, what it
+/// starts through kept in `dir`. Answers what keeps it, which gives it
+/// up as the test ends, with what names its machine afresh, and what
+/// drops the link once it stands.
+fn greeted(
+    greets_after: Duration,
+    store: &Memory,
+    dir: &Path,
+) -> (
+    (tokio::task::JoinHandle<Linked>, link::discovery::Naming),
+    (Arc<Notify>, Asks),
+) {
+    let drops = Arc::new(Notify::new());
+    let way = Dropped {
+        way: Placed {
+            dialled: mpsc::unbounded_channel().0,
+            named: Arc::default(),
+            answering: true,
+        },
+        dialled: AtomicBool::new(false),
+        drops: Arc::clone(&drops),
+        greets_after,
+    };
+    let (starting, asks) = asking_in(dir);
+    let carries = (None, starting, Refusals::default());
+    (kept_from_now(way, store, "skiff", carries), (drops, asks))
+}
+
+// A machine started at need is dialled while it boots: one dial may
+// be dead in fifteen seconds and the next in seventy-four, and with
+// no line saying when either began, how long each took can't be read
+// from the journal. A dial that never stood says how long it lasted,
+// after the line that says it failed.
+#[tokio::test(start_paused = true)]
+async fn a_dial_that_never_stood_says_how_long_before_it_failed_it_was_dialled() {
+    let _way = kept(Fails::Dialling(Duration::from_secs(74)));
+    // The first dial hangs and fails meanwhile.
+    tokio::time::sleep(Duration::from_secs(75)).await;
+
+    assert_eq!(
+        crate::lines::said_holding(" before it failed"),
+        ["the link over a provider's way in to wren was dialled 74.0 s before it failed"],
+        "wanted the dial that hung seventy-four seconds to say so as it failed"
+    );
+}
+
+// And a link whose hello came says how long after its dial that was.
+#[tokio::test(start_paused = true)]
+async fn a_hello_that_came_late_says_how_long_after_its_dial_it_came() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let _kept = greeted(Duration::from_secs(12), &store, dir.path());
+    // Wren's end says its hello meanwhile, twelve seconds on.
+    tokio::time::sleep(Duration::from_secs(13)).await;
+
+    assert_eq!(
+        crate::lines::said_holding(" said hello "),
+        ["wren said hello 12.0 s after its link was dialled"],
+        "wanted the hello that came twelve seconds after the dial to say so"
+    );
+}
+
+/// The lines the log holds of how long a dial took, each whole.
+fn said_how_long() -> Vec<String> {
+    let said = crate::lines::said().into_iter();
+    said.filter(|line| line.contains(" before it failed") || line.contains(" said hello "))
+        .collect()
+}
+
+// A dial that fails as it is made says no such thing, so a line
+// unsaid reads as under a second.
+#[tokio::test(start_paused = true)]
+async fn a_dial_that_failed_as_it_was_made_says_nothing_of_how_long_it_took() {
+    let _way = failing(Memory::default());
+    // Four dials fail meanwhile, each as it is made.
+    tokio::time::sleep(Duration::from_secs(20)).await;
+
+    assert_eq!(
+        said_how_long(),
+        Vec::<String>::new(),
+        "wanted no dial that failed as it was made to say how long that took"
+    );
+}
+
+// Nor does a hello that came as its link was dialled, nor a link
+// that stood and then failed, whose hello was its dial's one line.
+#[tokio::test(start_paused = true)]
+async fn a_link_greeted_at_once_that_stood_and_dropped_says_nothing_of_how_long() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (_kept, (drops, _asks)) = greeted(Duration::ZERO, &store, dir.path());
+    // The link comes up and stands meanwhile.
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    assert!(
+        store.admitted_at("wren").is_some(),
+        "wanted wren's link up before it drops"
+    );
+
+    drops.notify_one();
+    // It drops, and the next dial of its way fails, meanwhile.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+
+    assert_eq!(
+        said_how_long(),
+        Vec::<String>::new(),
+        "wanted neither the hello that came at once nor the link that stood to say how long"
     );
 }

@@ -13,6 +13,11 @@ turn (as it starts, and as a run ends), lets go of:
   week after when it stopped another peer, so a session
   restored within the week comes back with its stops;
 - a peer's lease file once none of its leases stands;
+- steer inboxes no present peer or standing park marker names,
+  an hour after the last change if empty and a week after it
+  otherwise. Where the marker folder cannot be listed or a
+  passing fault keeps a marker from being read, the sweep leaves
+  every inbox alone. A folder the node names is its own to tidy;
 - files a writer staged and never renamed into place.
 
 On a machine whose node names a worker socket, the node keeps the

@@ -12,6 +12,10 @@
  * node once more without the key itself, saying so on stderr. Either
  * way the start begins as it would have before the word, so its
  * asker is told which word went nowhere and never acts as if it went.
+ *
+ * The keys of the taints a start's work tolerates are none of these:
+ * asked without them it is another start, so it is never asked so
+ * (sprout-tolerates.ts).
  */
 
 /** What a start that began says was left out of its ask. */
