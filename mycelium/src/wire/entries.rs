@@ -40,7 +40,16 @@ pub struct RecallFor {
 }
 
 /// The entries the end of a link asks its node for the machine at
-/// the link's other end, for [`super::Request::EntriesFor`].
+/// the link's other end, for [`super::Request::EntriesFor`]: say
+/// the entries of the log a session on this machine writes, as the
+/// node of the linked machine `from` asks for the person, answered
+/// as [`super::Request::Entries`] is, by this machine's reader
+/// alone: a node asks no other machine on. Only the end of the
+/// link to `from` is to ask it. The request proves nothing of who
+/// asks, so a node answers it only where it would answer a recall
+/// asked in these words ([`super::Request::Recall`]): the machine
+/// it reads as its maker, and no other. A variant of its own: a
+/// node too old to know it refuses it whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntriesFor {
     /// The machine whose node asks.

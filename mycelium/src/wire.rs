@@ -587,15 +587,7 @@ pub enum Request {
     Recall(RecallFor),
     /// A session's entries, as [`Entries`]'s note says them.
     Entries(Entries),
-    /// Say the entries of the log a session on this machine writes,
-    /// as the node of the linked machine `from` asks for the person,
-    /// answered as [`Request::Entries`] is, by this machine's reader
-    /// alone: a node asks no other machine on. Only the end of the
-    /// link to `from` is to ask it. The request proves nothing of
-    /// who asks, so a node answers it only where it would answer a
-    /// recall asked in these words ([`Request::Recall`]): the
-    /// machine it reads as its maker, and no other. A variant of its
-    /// own: a node too old to know it refuses it whole.
+    /// A session's entries asked for the person by a linked machine.
     EntriesFor(EntriesFor),
     /// Say the entries of the log a session on this machine writes,
     /// as the node of the linked machine `from` asks for the session
