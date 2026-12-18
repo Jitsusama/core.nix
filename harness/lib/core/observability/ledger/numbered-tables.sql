@@ -6,7 +6,9 @@
 -- from the columns the ledger's own turns hold (numbered.ts).
 --
 -- `id` is the table's own key, which nothing renumbers: the table is
--- made anew with it, not given it where it stood.
+-- made anew with it, not given it where it stood. A column a session
+-- has gained since is not here: shape.ts names it, and it is added as
+-- these are made and where a numbered ledger is opened without it.
 CREATE TABLE sessions (
 	id INTEGER PRIMARY KEY,
 	session_id TEXT NOT NULL UNIQUE,
