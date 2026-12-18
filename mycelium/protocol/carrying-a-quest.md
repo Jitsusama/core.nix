@@ -1235,9 +1235,9 @@ it at its next look: a `failed` line kept after the `told` line of
 an earlier one is untold. What it doesn't cure: a session that was
 present where it went, however briefly, or that the machine it
 went to carried on from there within the day, is never run again
-here by it. And a node asked whose build reads no start in hand
-(The Socket) may say none began of a start it took 65 seconds
-before and more, where no hold stands of it yet: the session then
+here by it. And an asked node from before a start in hand was read
+(The Socket) may say none began of a start it took 65 seconds or
+more before, where no hold stands of it yet: the session then
 runs on both machines.
 
 A failed step's own words, and why a session doesn't run again, end

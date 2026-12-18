@@ -591,8 +591,8 @@ in `src/node/unbegun.rs`.
    left and no more. A failure whose line says no time is asked
    after by none. The asked node says no while a start of the
    session is in hand there, for as long as it holds one so: 11
-   minutes at the most. WHERE IT DOES NOT HOLD: an asked node of a
-   build that reads no start in hand answers by its holds and
+   minutes at the most. WHERE IT DOES NOT HOLD: an asked node from
+   before a start in hand was read answers by its holds and
    records alone, so where it took such a start and no hold stood
    of it 65 s on (the 90 s less the 25 s an end of a link holds a
    start at the most) it may say none began, and the session then
