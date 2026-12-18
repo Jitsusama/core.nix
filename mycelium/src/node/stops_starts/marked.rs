@@ -179,6 +179,24 @@ impl Marking {
         held.dialled.iter().chain(since).cloned().collect()
     }
 
+    /// Whether the node keeps a way on no answer of its provider: a
+    /// stand-in that never says so, until the look asks for one.
+    pub(super) fn unanswered(&self) -> bool {
+        false
+    }
+
+    /// The ask under way, to be held by whoever makes it: a
+    /// stand-in that ends nothing as it is let go.
+    pub(super) fn listing(&self) -> Listing {
+        Listing
+    }
+
+    /// What the log is told of the machines the provider passed
+    /// over: a stand-in that is told nothing.
+    pub(super) fn passed(&self, _mark: &str, _said: &str) -> Option<String> {
+        None
+    }
+
     /// What the node's log is told of why no machine that bears
     /// `mark` is started, `why`, none where its provider said the
     /// places that bear it: said where that differs from what was
@@ -194,6 +212,19 @@ impl Marking {
             |why| format!("starts no machine that bears the mark {mark}: {why}"),
         ))
     }
+}
+
+/// An ask of the provider under way: a stand-in that holds nothing.
+pub(super) struct Listing;
+
+impl Listing {
+    /// Keeps how many starts the ask began: a stand-in that keeps
+    /// none.
+    pub(super) fn began(&mut self, _begun: usize) {}
+
+    /// Keeps that the ask took its answer and was to start nothing:
+    /// a stand-in that keeps nothing.
+    pub(super) fn answered(&mut self) {}
 }
 
 /// How many more machines may be started by a mark that lets `most`
@@ -316,7 +347,7 @@ impl<S: Store> Shared<S> {
                 self.providers.len()
             ));
         };
-        let listed = unlisted::marked(provider, word, asker).await?;
+        let (listed, _passed) = unlisted::marked(provider, word, asker).await?;
         if let Some(one) = listed.iter().find(|one| !a_place(&one.place)) {
             return Err(format!(
                 "its provider said a place of {} that could be none",

@@ -64,7 +64,11 @@ struct Said {
 /// something that isn't a list of such places, saying which: none
 /// is taken from an answer that failed, since one cut short would
 /// count fewer machines standing started than there are.
-pub async fn marked(program: &str, mark: &str, asker: &str) -> Result<Vec<Marked>, String> {
+pub async fn marked(
+    program: &str,
+    mark: &str,
+    asker: &str,
+) -> Result<(Vec<Marked>, String), String> {
     let more = ["--mark", mark];
     let answer = written(program, &more, Some(asker));
     let listed = tokio::time::timeout(MARKED_WITHIN, answer)
@@ -75,7 +79,8 @@ pub async fn marked(program: &str, mark: &str, asker: &str) -> Result<Vec<Marked
                 MARKED_WITHIN.as_secs()
             )
         })??;
-    read(program, &String::from_utf8_lossy(&listed))
+    // A stand-in for what it wrote beside its places: nothing.
+    read(program, &String::from_utf8_lossy(&listed)).map(|places| (places, String::new()))
 }
 
 /// The places `program` wrote as `text`, a JSON line each, in the

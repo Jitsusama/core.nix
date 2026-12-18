@@ -89,9 +89,9 @@ async fn the_program_is_asked_its_list_by_the_mark_and_told_who_asks() {
     let provider = program(dir.path(), good);
     let listed = marked(&provider, "stock", "TERN02").await;
     assert_eq!(
-        listed.map(|all| all.len()),
-        Ok(1),
-        "the place it says is read"
+        listed.map(|(all, passed)| (all.len(), passed)),
+        Ok((1, String::new())),
+        "the place it says is read, and it passed none over"
     );
     assert_eq!(
         std::fs::read_to_string(dir.path().join("asked"))
@@ -106,4 +106,27 @@ async fn the_program_is_asked_its_list_by_the_mark_and_told_who_asks() {
         failed.as_ref().is_err_and(|why| why.contains("no")),
         "a program that fails says no place, and why: {failed:?}"
     );
+}
+
+// A program that passes over a machine bearing the mark names it
+// on its error output and ends well: its places are read as ever,
+// and what it wrote beside them is answered with them, for whoever
+// asked to show.
+#[tokio::test]
+async fn what_a_program_says_beside_a_good_answer_is_answered_with_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let over = "wren bears the mark stock and is no place made here, so it is passed over";
+    let good = r#"echo '{"place":"kestrel-vm","machine":"kestrel","state":"stopped"}'"#;
+    let provider = program(dir.path(), &format!("{good}\necho '{over}' >&2"));
+    let listed = marked(&provider, "stock", "TERN02").await;
+    assert_eq!(
+        listed.map(|(all, passed)| (machines(&all), passed)),
+        Ok((vec!["kestrel".to_owned()], over.to_owned())),
+        "the place that holds, and the line of the one passed over"
+    );
+}
+
+/// The machines of `places`, by name.
+fn machines(places: &[Marked]) -> Vec<String> {
+    places.iter().map(|one| one.machine.clone()).collect()
 }
