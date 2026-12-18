@@ -554,17 +554,6 @@ each act held, and they are told what it took ("Your yes takes:
 ..."). Any other line ends the wait: the act, tried again, is
 held and said again.
 
-A word of assent is read through one slip of the fingers. On
-18 December Joel typed "yees" to a merge held for his word; it
-was read as any other line, the wait ended, and the plain
-yeses he typed after it took nothing. So a word of assent with
-a letter typed more than once ("yees", "yesss"), one left out
-("definitly") or two neighbours changed round ("yse") is that
-word. A slip that is a word of its own is none ("approve" is
-an order, "up" is no "yup"), nor is a word two slips away,
-and no slip of one says no. Only the words that assent alone
-are read so: a saying ("go ahead") is read as it is spelled.
-
 Our council and our security desk read the first cut the same
 day. Its yes answered all that had been held in twelve hours,
 whatever they had typed since, and a word of thanks was a yes:
@@ -587,6 +576,17 @@ yes covers names each as past it. A refusal on
 their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
+
+A word of assent is read through one slip of the fingers. On
+18 December Joel typed "yees" to a merge held for his word; it
+was read as any other line, the wait ended, and the plain
+yeses he typed after it took nothing. So a word of assent with
+a letter typed more than once ("yees", "yesss"), one left out
+("definitly") or two neighbours changed round ("yse") is that
+word. A slip that is a word of its own is none ("approve" is
+an order, "up" is no "yup"), nor is a word two slips away,
+and no slip of one says no. Only the words that assent alone
+are read so: a saying ("go ahead") is read as it is spelled.
 
 A session that no longer wants an act it holds takes it back
 itself. On 16 December six sessions held rows asking for a yes
