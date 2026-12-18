@@ -7,15 +7,21 @@
  * without its notes. The laying is a program of its own, asked off
  * the pi's thread, which under a host is every conversation's.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { arrivalRecordOf } from "../../../lib/internal/carry/arrival-record.ts";
+import { PI_CARRY } from "../../../lib/internal/carry/ordered.ts";
 import {
 	LAID_LATE_TOLD,
 	laysLate,
 } from "../../../lib/internal/carry/scratch-late.ts";
 import { takesLaid } from "../../../lib/internal/carry/scratch-taken.ts";
+import { scratchLacksSaid } from "../../../lib/internal/carry/scratch-told.ts";
 import { turnAway } from "../../../lib/internal/session/turned-away.ts";
+import { sessionAddress } from "../../../lib/mesh/address.ts";
+import { giveSteer, inboxOf, readyOf } from "../../../lib/mesh/steer.ts";
+import { FROM_MACHINE } from "../../../lib/mesh/steer-who.ts";
 import { cameWithout } from "../../lib/internal/carry/support/came-without.ts";
 import {
 	context,
@@ -319,5 +325,88 @@ describe("a session that came on without its scratch's archive", () => {
 
 		expect(await begins(unlooked, ctx)).toBeUndefined();
 		expect(await begins(unlaid, ctx)).toBeUndefined();
+	});
+});
+
+/**
+ * What the arrival of the session that came on at `scratch` steered
+ * it of the archive still on its way, as it then wrote it into an
+ * inbox under a folder of its own; answers that folder and the
+ * steers that wait in the session's inbox by now.
+ */
+function steeredOfIt(scratch: string) {
+	const steers = folder("steers");
+	const record = arrivalRecordOf(scratch, SESSION);
+	const { scratch: laid } = JSON.parse(readFileSync(record, "utf8"));
+	giveSteer(steers, sessionAddress(SESSION), {
+		text: scratchLacksSaid(SESSION, laid, "kestrel", record),
+		from: FROM_MACHINE,
+		by: PI_CARRY,
+		at: new Date(NOW - 60_000).toISOString(),
+	});
+	const inbox = inboxOf(steers, sessionAddress(SESSION));
+	const waits = () => readyOf(readdirSync(inbox));
+	return { steers, waits };
+}
+
+describe("what its arrival steered such a session of the archive still on its way", () => {
+	it("waits in its inbox while a run is told nothing, and is taken back as a run is told the archive was laid", async () => {
+		const one = await cameOnWithout();
+		const { steers, waits } = steeredOfIt(one.scratch);
+		const { lays } = laying(one.workspaces);
+		const handlers = loaded({ workspaces: one.workspaces, lays, steers });
+		const { ctx } = context("tui");
+
+		expect(await begins(handlers, ctx), "before it landed").toBeUndefined();
+		expect(waits(), "what waits before it landed").toHaveLength(1);
+
+		one.lands();
+		const given = await begins(handlers, ctx);
+
+		expect(given?.message.customType).toBe(LAID_LATE_TOLD);
+		expect(waits(), "what waits once the run is told").toEqual([]);
+	});
+
+	it("waits on while a run is only told the laying is under way", async () => {
+		const one = await cameOnWithout();
+		const { steers, waits } = steeredOfIt(one.scratch);
+		let ends: () => void = () => undefined;
+		const ended = new Promise<void>((done) => {
+			ends = done;
+		});
+		const { lays } = laying(one.workspaces, ended);
+		const handlers = loaded({
+			workspaces: one.workspaces,
+			lays,
+			steers,
+			lookMs: 5,
+		});
+		const { ctx } = context("tui");
+		one.lands();
+
+		const during = await begins(handlers, ctx);
+
+		expect(during?.message.customType).toBe("carry-scratch-laying");
+		expect(waits(), "what waits while it is laid").toHaveLength(1);
+
+		ends();
+		await ended;
+		await begins(handlers, ctx);
+
+		expect(waits(), "what waits once the run is told").toEqual([]);
+	});
+
+	it("is taken back as a turn of a run under way is steered that it was laid", async () => {
+		const one = await cameOnWithout();
+		const { steers, waits } = steeredOfIt(one.scratch);
+		const { lays } = laying(one.workspaces);
+		const handlers = loaded({ workspaces: one.workspaces, lays, steers });
+		const { ctx } = context("tui");
+		one.lands();
+
+		await goesOn(handlers, ctx);
+
+		expect(steered().at(-1)?.type).toBe(LAID_LATE_TOLD);
+		expect(waits()).toEqual([]);
 	});
 });
