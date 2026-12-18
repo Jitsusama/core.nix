@@ -489,8 +489,7 @@ export function answerSteered(
 	const words = handed ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	const untaken = typeof took === "string" && !taken ? took : undefined;
-	const said = untaken && untakenAs(given, UNTAKEN)[untaken];
+	const said = untakenAs(given, UNTAKEN, !taken && took);
 	const anew =
 		asks && took === false && given !== undefined && !("other" in given);
 	if (said) tell(...said);
@@ -616,7 +615,6 @@ export function answerLookSteered(
 	tell: (text: string, onHisList?: string) => void,
 ): boolean {
 	const { look: id, raised } = steer;
-	// A clearing answers no look: read as nothing given, it is taken by none.
 	const given = answerIn(steer.given);
 	const look = looksIn(looks).find((one) => one.id === id);
 	const ours =

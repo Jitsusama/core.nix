@@ -79,17 +79,20 @@ export function lookUntaken(
 
 /**
  * What is said of what came from away and was not taken, by what its
- * ask said became of it: `untaken` for an answer, and for a clearing
- * the same but where it lacked a vouch or its ask takes none.
+ * ask said became of it as `took`: what `untaken` says of that for an
+ * answer, and for a clearing the same but where it lacked a vouch or
+ * its ask takes none. Nothing where `took` names nothing that became
+ * of it, as one taken does.
  */
 export function untakenAs(
 	given: FromAway | undefined,
 	untaken: Partial<Record<string, Said>>,
-): Partial<Record<string, Said>> {
-	if (given === undefined || !("cleared" in given)) return untaken;
-	return {
-		...untaken,
-		[UNVOUCHED]: [CLEARING_UNVOUCHED, ANSWER_CLEARING_UNVOUCHED],
-		[UNREAD]: [CLEARING_UNREAD, ANSWER_CLEARING_UNREAD],
-	};
+	took: unknown,
+): Said | undefined {
+	if (typeof took !== "string") return undefined;
+	if (given === undefined || !("cleared" in given)) return untaken[took];
+	if (took === UNVOUCHED)
+		return [CLEARING_UNVOUCHED, ANSWER_CLEARING_UNVOUCHED];
+	if (took === UNREAD) return [CLEARING_UNREAD, ANSWER_CLEARING_UNREAD];
+	return untaken[took];
 }
