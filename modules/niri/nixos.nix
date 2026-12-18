@@ -345,6 +345,34 @@
     # says the figure asked for where it cut one to a day. Buffers are
     # stamped and frames rendered as before. Its action is IPC's alone,
     # so it adds no setting.
+    #
+    # A shell was told the seat had resumed with nobody at the machine
+    # for nine hours, and wrote that Joel was back (15:13:30Z, 18
+    # December). What a program did counted as his: a virtual keyboard's
+    # keys since virtual-keys-are-activity.patch, and as niri ships a
+    # virtual pointer's events, the lock let go by its client and the
+    # session made active again after a sleep or a console switch.
+    # smithay's idle notifier keeps its listeners to itself and can only
+    # tell every one the seat resumed, so smithay-keeps-awake.patch,
+    # applied below to the smithay niri builds on, adds the call that
+    # begins again the wait of each listener not yet told the seat is
+    # idle, and tells none it resumed. The patch
+    # (programs-wake-no-idle-seat.patch, made on the rest) takes all
+    # four through it: they keep awake whoever is, as dictation needs,
+    # tell nobody he came back, and a virtual pointer's no longer lights
+    # a screen that's off. Only a device's event wakes the seat now, so
+    # after an unlock by a fingerprint alone it stays idle until his
+    # first key, touch or move of the pointer. It adds no setting.
+    #
+    # Nothing in any journal said what had woken that seat. The patch
+    # (says-what-woke-a-seat.patch, made on the rest) says at info the
+    # first input after a minute with none of his, and what made it:
+    # which device's key, move or switch, by its name and its place
+    # under /sys; never which key. It says the first thing a program
+    # did on a seat idle that long too, a virtual key or pointer with
+    # the program's name and pid, the lock let go or the session made
+    # active again, and how many came before the seat woke. A pause past
+    # a minute is a few dozen lines a day. It adds no setting.
     package = pkgs.niri.overrideAttrs (old: {
       patches = (old.patches or [ ]) ++ [
         ./touchscreen-gestures.patch
@@ -393,7 +421,16 @@
         ./says-a-dragged-view.patch
         ./says-a-dragged-switch.patch
         ./says-frames-by-the-minute.patch
+        ./programs-wake-no-idle-seat.patch
+        ./says-what-woke-a-seat.patch
       ];
+      # The one patch to a crate niri builds on: the build copies its
+      # crates' sources beside niri's, and this goes on smithay's there.
+      # A niri that takes a smithay of another version finds no such
+      # folder and fails here, rather than building without it.
+      postPatch = (old.postPatch or "") + ''
+        patch -d "$cargoDepsCopy/source-git-0/smithay-0.7.0" -p1 < ${./smithay-keeps-awake.patch}
+      '';
     });
     # The GTK file chooser, rather than installing Nautilus to provide one.
     useNautilus = false;

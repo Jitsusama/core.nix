@@ -90,6 +90,10 @@ SETTLED = 0.5
 # filled forty of its log's last sixty lines with it, so its end said little of the launcher.
 UNSERVED = "QLocalSocket::ServerNotFoundError"
 
+# How long wtype waits on sway's display before its key, in milliseconds, for niri to have
+# taken the keyboard sway's seat gained with it.
+SEAT_SETTLES_MS = 500
+
 # QEMU's names for the keys the desktop's tests press, as wtype's arguments.
 KEYS = {
     "ret": ["-k", "Return"],
@@ -599,6 +603,22 @@ class Shell:
     def send_key(self, key: str) -> None:
         """Press a key by QEMU's name for it, as the desktop's tests do; a letter is itself."""
         self.as_account(" ".join(["wtype", *KEYS.get(key, ["-k", key])]))
+
+    def press_as_him(self, key: str) -> None:
+        """Press a key as Joel's own keyboard does, for what must hear that he typed.
+
+        niri takes a key typed on its own display as a program's, which keeps the seat awake
+        and wakes nobody (programs-wake-no-idle-seat.patch), so the shell never hears it once
+        the seat is idle. This one is typed on the display of the sway niri is nested in,
+        whose window niri is, and reaches niri as its own keyboard's.
+
+        sway's seat has a keyboard only while wtype is there, and niri asks for it once sway
+        says so, so wtype waits before the key for niri to have it: pressed at once, the key
+        went to nobody and a cat asleep stayed so (2026-12-18).
+        """
+        under = os.environ["NESTED_UNDER"]
+        pressed = " ".join(["wtype", "-s", str(SEAT_SETTLES_MS), *KEYS.get(key, ["-k", key])])
+        self.as_account(f"WAYLAND_DISPLAY={under} {pressed}")
 
     def send_chars(self, text: str) -> None:
         """Type the text, a key at a time, at the desktop test's pace."""
