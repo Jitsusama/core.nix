@@ -227,6 +227,42 @@ export class Transcript {
 	}
 
 	/**
+	 * pi's messages after the newest one durable holds, matched as
+	 * `lastShown` matches them: what pi committed that durable never heard,
+	 * as a word a boundary's handler had pi commit after the run's answer.
+	 * None where durable holds none of pi's messages, since nothing then
+	 * says where durable stands.
+	 */
+	async unheard(): Promise<AgentMessage[]> {
+		const messages = this.side.state.messages;
+		const at = new Map(
+			messages.map((message, index) => [messageKey(message), index]),
+		);
+		const { conversation, context } = this.side.durable;
+		let cursor: unknown;
+		do {
+			const page = await conversation.entries(
+				{ order: "descending" },
+				ENTRY_PAGE,
+				cursor,
+				context,
+			);
+			for (const entry of page.items) {
+				const held = (
+					inputData(entry)?.messages ??
+					(entry.kind === "pi.system" ? [] : (entry.model ?? []))
+				).flatMap((message) => {
+					const index = at.get(messageKey(message));
+					return index === undefined ? [] : [index];
+				});
+				if (held.length > 0) return messages.slice(Math.max(...held) + 1);
+			}
+			cursor = page.next;
+		} while (cursor !== undefined);
+		return [];
+	}
+
+	/**
 	 * The answer durable committed as `entryId`, as the session already
 	 * holds it: a restart came after pi showed it, before durable heard
 	 * what follows it. On 13 November a helper resumed with its tool's

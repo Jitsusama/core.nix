@@ -59,6 +59,7 @@ import "Keeping.js" as Keeping
 import "PlaceRow.js" as PlaceRow
 import "ActsSaid.js" as ActsSaid
 import "Presented.js" as Presented
+import "RowsCounted.js" as RowsCounted
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
@@ -6275,6 +6276,51 @@ Provider {
     readonly property var menusSaid: ForYou.menusRun({ needs: toDoCount,
         important: forYouBands.due.length, interest: forYouBands.interest.length },
         Words.of("on:waiting").said ?? {})
+    // The rows each of those three figures counts, as words (RowsCounted.js's stood): each
+    // figure by the words the journal says it in, its menu's name since the head counts by
+    // menu, its count, and the rows it counts, read from the same bands the count is, so
+    // whoever changes what a figure counts changes its rows here. A critical notice is
+    // counted with no item, so it is named by its id. Words, so they move only as a
+    // counted row does.
+    readonly property string headRows: RowsCounted.stood([
+        { says: "in Needs You", count: toDoCount, rows: forYouBands.all.filter(needsHim)
+            .concat(criticalShown.map(notice => ({ is: `critical-notice:${notice.id}` }))) },
+        { says: "in Important", count: forYouBands.due.length, rows: forYouBands.due },
+        { says: "in Might Interest You", count: forYouBands.interest.length,
+            rows: forYouBands.interest }])
+    // The sources those rows come from that aren't heard yet, as the journal says them.
+    readonly property string headUnheard: RowsCounted.unheard(Sessions.heard,
+        WaitingOnYou.heardNow, looksWhole)
+    // How long the rows stand still, every source heard, before the journal's first line
+    // of them, and how long a source is waited for before it is said regardless, naming
+    // it unheard, in milliseconds. A case sets them, to wait on neither.
+    property int headQuiet: 3000
+    property int headBound: 60000
+    // The journal says which rows the head counts (RowsCounted.js's weighed): every one
+    // once as a shell's sources were first heard, then at each change of them what each
+    // figure gained and let go, one line for all that moved in a pass, and none while
+    // they stand. `headKept` is what the last weighing kept.
+    property var headKept: ({})
+    onHeadRowsChanged: Qt.callLater(provider.headWeighed)
+    onHeadUnheardChanged: Qt.callLater(provider.headWeighed)
+    function headWeighed() {
+        const weighed = RowsCounted.weighed(headKept, headRows, headUnheard,
+            { now: Date.now(), quiet: headQuiet, bound: headBound });
+        headKept = weighed.kept;
+        if (weighed.said !== null)
+            console.info(weighed.said);
+        if (weighed.due === null) {
+            headSettles.stop();
+            return;
+        }
+        headSettles.interval = Math.max(0, weighed.due);
+        headSettles.restart();
+    }
+    Timer {
+        id: headSettles
+
+        onTriggered: provider.headWeighed()
+    }
 
     // The rows of a band, made now, as they're stepped into, each with
     // its save for later (savedBy).

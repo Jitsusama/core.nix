@@ -26,6 +26,8 @@
  * made by a session on a hypha, in a run no line of theirs began or
  * came into, it is that hypha's work.
  *
+ * A ramus whose leading hypha stands is not read here at all: it is
+ * that hypha's whatever its making (../fields/ramus-leading.ts).
  * Everything else is held as it was: a making on their line, by a
  * session on no hypha, or in a log that rolled with nothing in it
  * that says where its run began; and a maker's log that is not on

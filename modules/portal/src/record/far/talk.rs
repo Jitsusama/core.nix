@@ -47,7 +47,7 @@ use super::follows::Follows;
 use super::newest::{NEWEST, Wants};
 use super::whole::{ROOM, Whole};
 use super::wire::{FIRST, QUIET, Wire};
-use crate::record::talk::{Before, Branch, Entry, Gained, Reads, Stretch};
+use crate::record::talk::{Before, Branch, Entry, Gained, Reads, Stretch, Writing};
 use crate::wrote;
 
 /// How often a node that follows nothing is asked what the record
@@ -232,6 +232,13 @@ impl Afar {
             (false, false) => Some(false),
             (false, true) => None,
         }
+    }
+
+    /// What a follow said the session writes now, or that it
+    /// writes that no more, where one said either since this was
+    /// last asked.
+    pub fn writing(&mut self) -> Option<Writing> {
+        self.follows.writing.take()
     }
 
     /// Asks the node once what the record gained, and gives the

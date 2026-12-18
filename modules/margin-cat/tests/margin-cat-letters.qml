@@ -14,6 +14,7 @@ import QtQuick
 import "Cases.js" as Cases
 import "Ledge.js" as Ledge
 import "MarginCatDrawings.js" as Drawings
+import "MarginCatHolds.js" as Holds
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
@@ -346,9 +347,10 @@ QtObject {
                     : stepped === 0 && still < 250 ? backed : 0;
                 furthest = Math.max(furthest, backed);
                 const turned = square.includes(was.puppy?.pose) || square.includes(now.puppy?.pose);
-                // In his jaws it goes as far as he does, far off too.
+                // In his jaws it goes as far as he does, far off too, as
+                // it's drawn (margin-cat-holds.qml).
                 if (was.held && now.held && !turned
-                    && (Math.abs(now.held.x - was.held.x) > (far ? 4 : 2)
+                    && (Math.abs(Holds.drawn(now).x - Holds.drawn(was).x) > (far ? 4 : 2)
                         || Math.abs(now.held.y - was.held.y) > 2))
                     broken.push(`${told}: the letter in his jaws jumps`);
                 if (now.held && !now.held.over)

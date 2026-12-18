@@ -317,6 +317,19 @@ by a manifest no check built them by; its yes is kept under
 the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).
 
+Each read of main is a fetch, and a fetch that fails by a cause that passes
+is made again before the ask says no yes for it. One cause is a fetch beside
+it in the same repository that held the lock of main's name, made again up
+to three fetches. The other is a remote that never served the fetch: git
+says the connect was refused, or that the remote answered 5xx. Such a fetch
+is made again after three seconds, up to five fetches, each said with git's
+own words, and the last failure says how many were made. On 18 December 2026
+GitHub refused about four connects in ten for a time, and an ask that had
+weighed a head for 26 minutes said no yes on its last fetch of main. The
+fetch of what a partial clone lacks is made again the same way. Anything
+else a fetch fails by, a 4xx among it, is said at once: asked again, the
+remote answers the same (`tools/merge-net/src/ready/partial.rs`).
+
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
 fails. Since 12 December 2026 a rule on main lets GitHub merge only a head

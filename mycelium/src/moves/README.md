@@ -2,6 +2,10 @@
 
 What `../moves.rs` keeps apart from itself:
 
+- `asked.rs`: the moves a machine holds as its node is asked for
+  them and answers them, in the lines the command prints, the
+  bounds of the ask and of the answer, and the one read of a
+  machine's folders that the command and a node both make.
 - `landed.rs`: how a move landed, as the machine it landed on says
   it of a carry whose arrival's file comes home by no road: the word
   that machine says beside the sworn line it tells the machine that

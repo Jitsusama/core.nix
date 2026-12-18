@@ -20,6 +20,39 @@ fn a_stamp_reads_the_local_time_as_date_does() {
     );
 }
 
+// A profile's young generations keep the last made in each local day,
+// so a day is the machine's own date and nothing finer: read to the
+// hour, each generation would be its own day's last, and a filling disk
+// would free none of them.
+#[test]
+fn a_day_is_the_local_date_whatever_the_hour() {
+    let wall = 1_794_242_000.75;
+    let said = crate::date_at(1_794_242_000, "%Y %m %d %H");
+    let mut parts = said.split(' ').map(|part| part.parse::<u32>().unwrap());
+    let (year, month, day) = (parts.next(), parts.next(), parts.next());
+    let hour = parts.next().unwrap();
+    let read = disk_guard::clock::day(wall)
+        .map(|(year, month, day)| (u32::try_from(year).ok(), Some(month), Some(day)));
+    assert_eq!(read, Some((year, month, day)), "the day `date` says");
+    // An hour on within that day, or an hour back where it ends the day.
+    let beside = if hour < 23 {
+        wall + 3600.0
+    } else {
+        wall - 3600.0
+    };
+    assert_eq!(
+        disk_guard::clock::day(beside),
+        disk_guard::clock::day(wall),
+        "two times an hour apart in one local day read as two days"
+    );
+    let midnight = wall - f64::from(hour * 3600) - 3600.0;
+    assert_ne!(
+        disk_guard::clock::day(midnight),
+        disk_guard::clock::day(wall),
+        "a time before that day's midnight read as within it"
+    );
+}
+
 #[test]
 fn with_no_history_wall_time_counts() {
     crate::assert_exactly(Awake::default().since(0.0, 100.0), 100.0);

@@ -12,17 +12,23 @@
  * scratch by their own rules, whatever a seal left.
  */
 
+import { readdirSync } from "node:fs";
 import { hostname } from "node:os";
 import {
 	questWorkspace,
 	removeQuestWorkspace,
 	type WorkspaceUsers,
+	workspaceStands,
 } from "../../../lib/core/internal/quest/workspace.ts";
 import {
 	type LeftRead,
 	leftUnsettled,
 	unsettledSaid,
 } from "../../../lib/internal/carry/left-unsettled.ts";
+import type {
+	FolderAtClose,
+	ScratchAtClose,
+} from "../../../lib/internal/quest/workspace/close-previewed.ts";
 import {
 	duMeasure,
 	formatSize,
@@ -151,6 +157,47 @@ export async function scratchRemoved(
 		return `Could not remove all of its scratch folder${held}${why}; the disk guard takes what is left.`;
 	}
 	return undefined;
+}
+
+/** What a seal would leave a scratch standing for where something works in it. */
+const STILL_WORKED_IN =
+	"A process or a hosted conversation still works in it, so it would stay for the disk guard, which takes it once nothing does.";
+
+/** The folder at `path` and how many entries it holds, where it stands. */
+function folderRead(path: string): FolderAtClose {
+	try {
+		return { path, holds: readdirSync(path).length };
+	} catch {
+		// No folder stands there, or it can't be listed: said as none.
+		return { path };
+	}
+}
+
+/**
+ * What {@link scratchRemoved} would find and do of a quest's scratch
+ * here, removing nothing: its scratch folder and its temporary folder,
+ * each with what it holds, and why both would stay, by the reads the
+ * removal makes in the order it makes them. Nothing for an id that
+ * names no scratch folder.
+ */
+export function scratchAtSeal(
+	questId: string | null,
+	users?: WorkspaceUsers,
+	root: string = defaultWorkspaceRoot(),
+	temps: string | undefined = questTempsRoot(),
+	owed: Owed = owedHere,
+): ScratchAtClose | undefined {
+	if (!questId || !workspaceDirOf(root, questId)) return undefined;
+	const { dir, tmp } = questWorkspace(root, questId, temps);
+	const stands = workspaceStands(root, questId, users, temps);
+	const stays =
+		scratchKeptFor(questId, root, owed) ??
+		(stands.inUse ? STILL_WORKED_IN : undefined);
+	return {
+		scratch: folderRead(dir),
+		temp: folderRead(tmp),
+		...(stays === undefined ? {} : { stays }),
+	};
 }
 
 /** What two folders hold together, where either was measured. */

@@ -485,6 +485,14 @@ pub enum Frame {
     LayAhead(crate::link::asks::lay_ahead::LayAhead),
     /// Ask the other end's node to take the scratch a carry left; [`Frame::Started`] answers.
     SettleLanded(crate::link::settle::landed::Landed),
+    /// Ask the other end's node for the moves it holds over the last `hours`
+    /// ([`crate::moves::asked`]), as only this end's maker does; [`Frame::Started`] answers.
+    Moves {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// How many hours back it reads.
+        hours: u16,
+    },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by

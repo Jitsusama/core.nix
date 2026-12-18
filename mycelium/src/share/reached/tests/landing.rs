@@ -211,3 +211,54 @@ fn whoever_waits_on_a_share_told_no_time_gives_it_two_minutes_past_the_last_file
         "and the 120 s it began with where no look found fewer"
     );
 }
+
+// Whoever waits on a share's wait reads its bound again each time
+// it runs out, since a look may have moved it while they waited:
+// read once, a share whose files went on landing would be said to
+// have never ended at two minutes, its wait going on behind it.
+#[test]
+fn whoever_waits_on_a_wait_hears_it_past_a_bound_its_looks_moved_while_they_waited() {
+    let share = Bound::of(None);
+    let mut wait = share.left_after(Duration::ZERO);
+    let (tell, told) = std::sync::mpsc::channel();
+    // Half a second short of the two minutes the share began with.
+    let spent = WITHIN.saturating_sub(Duration::from_millis(500));
+    let began = Instant::now()
+        .checked_sub(spent)
+        .expect("a clock two minutes old");
+    let looks = std::thread::spawn(move || {
+        wait.looked(2, spent);
+        wait.looked(1, spent);
+        // The half second the share's first bound had left runs
+        // out while this sleeps, so whoever waits reads it again.
+        std::thread::sleep(Duration::from_millis(900));
+        let _ = tell.send("held");
+    });
+    let heard = share.heard(&told, began, Duration::ZERO);
+    looks.join().expect("the wait's looks ended");
+    assert_eq!(
+        heard,
+        Ok("held"),
+        "what the wait said past the bound the share began with is heard"
+    );
+}
+
+// A wait told how long is given that and what whoever waits adds
+// past it, whole, and nothing more where nothing is said.
+#[test]
+fn whoever_waits_on_a_wait_told_how_long_gives_up_once_that_and_what_is_past_it_are_gone() {
+    let bound = Bound::told(Duration::from_millis(40));
+    let (_tell, told) = std::sync::mpsc::channel::<()>();
+    let began = Instant::now();
+    let heard = bound.heard(&told, began, Duration::from_millis(40));
+    assert_eq!(
+        heard,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout),
+        "the control: nothing was said"
+    );
+    assert!(
+        began.elapsed() >= Duration::from_millis(80),
+        "it gave up {:?} in, short of the bound and what is past it",
+        began.elapsed()
+    );
+}

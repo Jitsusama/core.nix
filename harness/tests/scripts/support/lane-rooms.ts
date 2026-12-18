@@ -6,25 +6,15 @@
  * check a commit carries where it knows its lanes.
  */
 
-import {
-	chmodSync,
-	copyFileSync,
-	cpSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll } from "vitest";
-import {
-	folder,
-	removeAll,
-} from "../../lib/internal/carry/support/machines.ts";
 // Imported only to be named, so `--changed` runs the files that use
 // these when one changes alone: the script that runs the lanes, and
 // the stand-ins for the check and for pnpm.
 import "../../../scripts/gate-lanes.sh";
 import "../gate-lanes-check.sh";
 import "../gate-lanes-pnpm.sh";
+import { scriptsHolding } from "./gate-folder.ts";
 import {
 	answer,
 	type Machine,
@@ -57,17 +47,8 @@ const UNIT_WORD = /^GATE_UNIT_WORKERS=.*$/m;
  * word stands, and a head that moves the word moves no case.
  */
 export function scriptsNamingUnit(word: string, from: string): string {
-	const lanes = readFileSync(join(from, "gate-lanes.sh"), "utf8");
 	const line = `GATE_UNIT_WORKERS=${word}`;
-	if (UNIT_WORD.exec(lanes)?.[0] === line) return from;
-	const kept: string[] = [];
-	afterAll(() => {
-		removeAll(kept);
-	});
-	const copy = folder(kept, "scripts");
-	cpSync(from, copy, { recursive: true });
-	writeFileSync(join(copy, "gate-lanes.sh"), lanes.replace(UNIT_WORD, line));
-	return copy;
+	return scriptsHolding("gate-lanes.sh", UNIT_WORD, line, from);
 }
 
 /** pnpm's stand-in, which runs test:host's. */

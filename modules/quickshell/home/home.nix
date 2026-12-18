@@ -29,4 +29,5 @@
   "launcher/Looks.js"
   "launcher/MeshAddress.js"
   "launcher/NotPresenting.js"
+  "launcher/RowsCounted.js"
 ]
