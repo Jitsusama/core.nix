@@ -441,7 +441,11 @@ and fell as far the same (a real niri, 2026-12-17; Joel, 2026-12-16
 19:24Z: "the puppy is not racing across the screen"). Where its own
 top and hers both reach the same edge of the screen, each over its own
 end, along level tops or in its one bound (`Comes.edged`), it waits
-130 pixels short of that end, its run-up, turned out; once she's whole
+130 pixels short of that end, its run-up, turned out, and never past
+her: she on its own ground yet before that place, as on the floor
+where they fell together, it stops the bag's place short of her on
+its side and takes the run-up it has (under her top it may pass, she
+up on it); once she's whole
 on her new top it gallops out over the edge at its level and in at
 hers, straight on to the bag's place, and the pile is laid on that
 side of her. It's off the glass for as long as its bolt would take

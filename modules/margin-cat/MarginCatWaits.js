@@ -380,7 +380,14 @@ function waits(to, chase) {
                 : { lets: after, hurries: trails });
             faced(end.way);
         } else if (leaves) {
-            goes(rim, { lets: () => 0 });
+            // Never past her: she on its own ground yet, before the place
+            // it waits at, it stops the bag's place short of her on its
+            // side, and takes the run-up it has from there.
+            const level = chase.over !== undefined
+                && Math.abs(chase.over - up) < Letters.SQUARE;
+            const before = level && chase.her > to.now.puppy.x + Letters.SQUARE / 2;
+            goes(before ? Math.min(rim, chase.her - Mail.OVER - Letters.SQUARE) : rim,
+                { lets: () => 0 });
             faced(1);
         } else {
             // To a column's end it trots into its turn to the window.

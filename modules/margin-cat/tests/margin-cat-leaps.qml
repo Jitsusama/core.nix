@@ -409,6 +409,21 @@ QtObject {
         expect("he waits there sat, turned out the way he'll go, and never past his run-up",
             [wait[wait.length - 1].pose, wait[wait.length - 1].faces, wait[wait.length - 1].x,
                 Math.max(...wait.map(on => on.x))], ["Sat", 1, 62, 62]);
+        // On the floor with her, as where they fell together, his way to
+        // the edge may lie through her.
+        const floored = (her, over) => frames(Posts.shows(Waits.raised(Mail.relaid(
+            grounded.packs.done, low.side, low.puppy), low.puppy.lifted),
+        Object.assign({ along: "there waits" }, off, { side: low.side }),
+        paced(Letters.laid(laidOn("loneOver", 650, { side: low.side })), { chase: {
+            legs: low.legs, her, over, left: 9000, pace: 2, waits: true, faces: -1 } })))
+            .map(on => on.x);
+        expect("waiting on the floor to go round he's never past her while she's on the "
+            + "floor before him: the bag's place short of her on his side, and only "
+            + "turned about where he's nearer; she up on her top or behind him, he goes "
+            + "his run-up short of the edge, under her",
+            [[300, -868], [100, -868], [300, 0], [0, -868]].map(([her, over]) =>
+                [Math.min(...floored(her, over)), Math.max(...floored(her, over))]),
+            [[43, 224], [40, 43], [43, 612], [43, 612]]);
     }
 
     // To the next column's lower window and back up: forward all the way.

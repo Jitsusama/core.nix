@@ -1307,17 +1307,27 @@ ShellRoot {
                     [ledge.beat, ledge.pose, ledge.perch],
                     ["falls", "puppyPostingDroppingA", null]);
                 until("landed on the floor under her old row", () => ledge.showing === null
-                    && ledge.beat === "" && ledge.drawnAt.y === 536, () => {
-                    doing = does({ tiles: [loft, out] });
-                    until("laid out by her seat on the window put out", () => rests(2)
-                        && ledge.perch === null, () => {
-                        expect("from the floor he runs under her column to the screen's edge "
-                            + "her top's end is by, and in at her level: never gone, and "
-                            + "never by the screen's top",
-                            [blank, flew(), ledge.drawnOn], [0, false, out]);
-                        ends();
-                    });
-                });
+                    && ledge.beat === "" && ledge.drawnAt.y === 536, () => floored(out));
+            });
+        });
+    }
+
+    // She's down on the floor too, between him and the edge he'll go
+    // round by, her middle 112 of his pixels short of her seat to be.
+    function floored(out: var): void {
+        doing = does({ place: { x: 250, y: 536 }, sitting: false, tiles: [loft, out] });
+        until("his wait on the floor planned", () => ledge.showing === null
+            && ledge.stands.puppy?.waits === true, () => {
+            expect("she on the floor before him, where he'd wait his run-up short of the "
+                + "edge: he's never past her, stood the bag's place short of her on his side",
+                [ledge.side, ledge.puppyAt + 32 + 44, ledge.lifted], [1, -112, -200]);
+            doing = does({ tiles: [loft, out] });
+            until("laid out by her seat on the window put out", () => rests(2)
+                && ledge.perch === null, () => {
+                expect("from the floor he runs under her column to the screen's edge her "
+                    + "top's end is by, and in at her level: never gone, and never by the "
+                    + "screen's top", [blank, flew(), ledge.drawnOn], [0, false, out]);
+                ends();
             });
         });
     }

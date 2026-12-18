@@ -606,7 +606,8 @@ Item {
         }, behind !== null ? { trails: true, side: behind.side, gaps: [],
             waited: waited && lies.ends >= Letters.REACH }
             : hops === null ? { gaps: heads.gaps }
-            : { legs: hops.legs, waits: !lands, faces: trail.way * lies.side > 0 ? 1 : -1 });
+            : { legs: hops.legs, waits: !lands, faces: trail.way * lies.side > 0 ? 1 : -1,
+                over: now.place ? (drawnAt.y - now.place.y) / lies.pixel : undefined });
         wentBy = set.here || !up || onward !== null || heads !== null || hops !== null ? null
             : Letters.went(wentBy, lies, now, { wide, way: trail.way });
         // The puppy at play with her comes with the mail once its visit ends.
