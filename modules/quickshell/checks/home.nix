@@ -432,6 +432,25 @@ in
       touch $out
     '';
 
+  # The journal names the rows For You's head counts, whole once a shell
+  # and then at each change of them, by what each row is and where it came
+  # from and never by its words, as modules/quickshell/tests/rows-counted.qml
+  # holds launcher/RowsCounted.js to it in Qt's own engine.
+  the-journal-names-the-rows-for-you-counts =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-journal-names-the-rows-for-you-counts" { } ''
+      cp ${../tests/rows-counted.qml} rows-counted.qml
+      cp ${../launcher/RowsCounted.js} RowsCounted.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml rows-counted.qml
+      touch $out
+    '';
+
   # Explain It asks the realm's node only what one session is, by its address
   # alone, and tells the quick model only what Joel knows the work by, as
   # modules/quickshell/tests/explain-it.qml holds launcher/Explaining.js to it
