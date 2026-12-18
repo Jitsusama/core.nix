@@ -1,11 +1,11 @@
-//! The tray on a room, where no login of the person's stands: a
+//! The tray on an agents' machine, where no login of the person's stands: a
 //! reader that runs as the lanes' account says what it found through
 //! the worker socket, and a lane reads what its own cell was told
 //! there, since neither opens the node's own socket.
 //!
-//! Every lane of a room runs as that one account, so what is said
-//! this way is any lane's word and never the source's own. It is
-//! taken only by a node whose start line opens it
+//! Every lane of an agents' machine runs as that one account, so what is
+//! said this way is any lane's word and never the source's own. It is taken
+//! only by a node whose start line opens it
 //! ([`Worker::senses`](crate::node::Worker)), which no home node's
 //! does; only of the one source and the units the cover holds, as any
 //! saying is ([`Tray::found`]); and the tray is marked as one lanes
@@ -75,7 +75,7 @@ impl Tray {
 }
 
 impl<S: Store> Shared<S> {
-    /// Takes the `lines` a room's reader found of `source`, as
+    /// Takes the `lines` an agents' machine's reader found of `source`, as
     /// [`Tray::found`] does, said through the worker socket by the
     /// lanes' account. The tray is marked as the lanes' before a line
     /// is read, so nothing so said is ever told unmarked, and no move
