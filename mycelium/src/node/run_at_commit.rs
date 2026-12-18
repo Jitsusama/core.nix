@@ -22,7 +22,17 @@
 //! wrote there, so a later run of the person's own code began
 //! beside what it left. Nothing of that scratch is kept: it goes as
 //! the run ends, and one a node that stopped left goes as the next
-//! stranger's run begins.
+//! stranger's run begins and as a node starts ([`at_start`]). Where
+//! the words a stranger's run goes through run it as another
+//! account, what it wrote is that account's and this node's own
+//! hand is refused it: the scratch is then cleared through those
+//! same words, as the account that wrote there, and removed after
+//! ([`gone`]). One that still can't be taken away is said once and
+//! tried again by no run, only by the node's next start. A laid run
+//! goes on past this node's wait on it and past this node, so the
+//! scratch it began in is kept beside its record for as long as
+//! it runs ([`run::laid::scratch`]), and none so kept is let go
+//! here.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -55,13 +65,21 @@ const STRANGERS: &str = "stranger.";
 /// a refusal says after them.
 const LAST_SAID: usize = 240;
 
-/// The scratches of the runs at a commit going in this process: none
-/// of them is let go, however long its run has gone.
+/// The scratches this process has in hand, of the runs going in it
+/// and of those being cleared behind their end: none of them is let
+/// go, however long its run has gone, and none is cleared twice at
+/// once.
 static GOING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// The strangers' scratches this process couldn't take away, each
+/// said once and tried no more for as long as it runs.
+static UNTAKEN: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
 /// A commit laid here for a run, held until that run ends. Dropping
 /// it marks the scratch as its run's end, which is what its keeping
-/// is counted from, and lets a later run let it go.
+/// is counted from, and lets a later run let it go. One made for a
+/// stranger's run that names no commit is taken away as it is
+/// dropped ([`gone`]), unless a laid run that runs began in it.
 pub(super) struct Laid {
     /// This machine, as the run's last line names it.
     machine: String,
@@ -71,6 +89,27 @@ pub(super) struct Laid {
     /// made for a stranger's run that names no commit, of which
     /// nothing is kept.
     folder: Option<PathBuf>,
+    /// What taking it away goes by, where it is a stranger's own.
+    takes: Takes,
+}
+
+/// What taking a stranger's scratch away on this machine goes by
+/// ([`Shared::scratch_takes`]).
+#[derive(Clone, Default)]
+struct Takes {
+    /// The words that clear it as the account its run wrote as,
+    /// where this machine declares them.
+    clears: Option<Vec<String>>,
+    /// Where this node keeps its laid runs: the scratch one that
+    /// runs began in is spared ([`run::laid::scratch::held`]).
+    kept: PathBuf,
+}
+
+impl Takes {
+    /// Whether `scratch` is a laid run's that runs, so it stays.
+    fn spares(&self, scratch: &Path) -> bool {
+        run::laid::scratch::held(&self.kept, scratch)
+    }
 }
 
 impl Laid {
@@ -82,53 +121,162 @@ impl Laid {
             machine,
             scratch,
             folder,
+            takes: Takes::default(),
         }
+    }
+
+    /// The scratch this holds, where it was made for a stranger's
+    /// run that names no commit: what a laid run's holder is told.
+    pub(super) fn strangers_own(&self) -> Option<&Path> {
+        (self.folder.is_none()).then_some(self.scratch.as_path())
     }
 }
 
 impl Drop for Laid {
     fn drop(&mut self) {
+        let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
+        going.remove(&self.scratch);
+        drop(going);
         if self.folder.is_some() {
             // Its end, where the scratch is still there to keep one.
             let ended = std::fs::File::open(&self.scratch);
             let _ = ended.and_then(|scratch| scratch.set_modified(SystemTime::now()));
-        } else {
-            gone(&self.scratch);
+        } else if !self.takes.spares(&self.scratch) {
+            gone(&self.scratch, self.takes.clears.take());
         }
-        let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
-        going.remove(&self.scratch);
+    }
+}
+
+/// Lets go what `laid` holds, where it holds anything, off the
+/// thread that asks: taking a scratch away reads a disk.
+pub(super) async fn released(laid: Option<Laid>) {
+    if let Some(laid) = laid {
+        let _ = tokio::task::spawn_blocking(move || drop(laid)).await;
+    }
+}
+
+/// Says once, on the node's log, that `scratch`, one made for a
+/// stranger's run, couldn't be taken away, and `why`: this process
+/// tries it no more.
+fn untaken(scratch: &Path, why: &str) {
+    let mut untaken = UNTAKEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if untaken.insert(scratch.to_owned()) {
+        said!(
+            "a stranger's run has ended, but its scratch at {} couldn't be taken away: {why}",
+            scratch.display().to_string().escape_debug()
+        );
     }
 }
 
 /// Takes away `scratch`, one made for a stranger's run that names
-/// no commit, whole; one that can't be is said on the node's log,
-/// and goes as a later stranger's run begins.
-fn gone(scratch: &Path) {
-    match std::fs::remove_dir_all(scratch) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => said!(
-            "a stranger's run has ended, but its scratch at {} couldn't be taken away: {error}",
-            scratch.display().to_string().escape_debug()
-        ),
+/// no commit, whole, by this node's own hand. Where that is refused
+/// for want of permission, what the run wrote being another
+/// account's, and this machine declares the words `clears`, it is
+/// cleared through them and removed after, behind this
+/// ([`cleared_behind`]), by the runtime this is called in, and kept
+/// in hand until then. One that can't be taken away is said once
+/// ([`untaken`]), and one said so is tried no more.
+fn gone(scratch: &Path, clears: Option<Vec<String>>) {
+    let tried = UNTAKEN.lock().unwrap_or_else(PoisonError::into_inner);
+    if tried.contains(scratch) {
+        return;
+    }
+    drop(tried);
+    let refused = match std::fs::remove_dir_all(scratch) {
+        Ok(()) => return,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+        Err(error) => error,
+    };
+    let denied = refused.kind() == std::io::ErrorKind::PermissionDenied;
+    let runtime = tokio::runtime::Handle::try_current().ok();
+    let Some((words, runtime)) = clears.filter(|_| denied).zip(runtime) else {
+        return untaken(scratch, &refused.to_string());
+    };
+    let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
+    if going.insert(scratch.to_owned()) {
+        runtime.spawn(cleared_behind(scratch.to_owned(), words));
     }
 }
 
+/// Has `scratch` cleared by `words` ([`cleared`]) and removes it
+/// after, saying once where it still stands, then lets it out of
+/// this process's hand.
+async fn cleared_behind(scratch: PathBuf, words: Vec<String>) {
+    let cleared = cleared(&scratch, words).await;
+    let how = match &cleared {
+        Ok(()) => "ended well".to_owned(),
+        Err(how) => how.clone(),
+    };
+    match tokio::fs::remove_dir_all(&scratch).await {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => untaken(
+            &scratch,
+            &format!("{error}, and what clears it as the account that wrote there {how}"),
+        ),
+    }
+    let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
+    going.remove(&scratch);
+}
+
+/// Runs `words`, those that clear a stranger's scratch through the
+/// words this machine declares for a stranger's run
+/// ([`Shared::scratch_takes`]), in `scratch` itself, to their end or for
+/// [`run::stranger::CLEARED_WITHIN`], which stops them. The folder is
+/// opened here, following no link, and entered as it is opened, so
+/// what is cleared is a folder that stands at its name and nothing
+/// a link there points at.
+///
+/// # Errors
+///
+/// With how they ended where they didn't end well, to follow "what
+/// clears it".
+async fn cleared(scratch: &Path, words: Vec<String>) -> Result<(), String> {
+    use rustix::fs::{Mode, OFlags};
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
+    let begins = rustix::fs::open(scratch, flags, Mode::empty())
+        .map_err(|error| format!("couldn't begin there: {error}"))?;
+    let (ran, said) = mpsc::channel(run::BACKLOG);
+    let told = (None, Some(scratch.join("tmp")));
+    let (begins, by) = (run::Folder::Opened(begins), By::Agent(Kind::Strict));
+    tokio::spawn(run::here_without(words, begins, told, by, &[], true, ran));
+    ended(said, run::stranger::CLEARED_WITHIN).await
+}
+
 /// Lets go every scratch under `scratch` made for a stranger's run
-/// that goes in this process no more, whatever its age: what a node
-/// that stopped while one ran left, which no run reads after.
-fn strangers_let_go(scratch: &Path) {
+/// that this process has in no hand, whatever its age ([`gone`],
+/// as `takes` says): what a node that stopped while one ran left,
+/// which no run reads after. One a laid run that runs began in is
+/// that run's for as long as its holder lives, and stays. Each is
+/// weighed as it is come to, never by a list read before: a run
+/// that begins while this goes counts its scratch as going before
+/// it makes it.
+fn strangers_let_go(scratch: &Path, takes: &Takes) {
     let Ok(held) = std::fs::read_dir(scratch) else {
         return;
     };
-    let going = GOING.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let left = |entry: std::fs::DirEntry| {
         let strangers = entry.file_name().to_str()?.starts_with(STRANGERS);
         let path = entry.path();
-        (strangers && !going.contains(&path)).then_some(path)
+        let going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
+        let goes = going.contains(&path);
+        drop(going);
+        (strangers && !goes && !takes.spares(&path)).then_some(path)
     };
     for path in held.filter_map(|entry| left(entry.ok()?)) {
-        gone(&path);
+        gone(&path, takes.clears.clone());
+    }
+}
+
+/// Lets go, as `shared`'s node starts, every scratch a node stopped
+/// while a stranger's run went left on this machine
+/// ([`strangers_let_go`]), off the node's thread: left until a later
+/// stranger's run began, they stood for as long as none did. Nothing
+/// where this machine keeps no scratch.
+pub(super) fn at_start<S: Store>(shared: &Shared<S>) {
+    if let Some(scratch) = shared.scratch.clone() {
+        let takes = shared.scratch_takes();
+        tokio::task::spawn_blocking(move || strangers_let_go(&scratch, &takes));
     }
 }
 
@@ -196,8 +344,19 @@ fn last_line(said: &[u8]) -> String {
 /// With how they ended where they didn't end well, as
 /// [`at_commit::unlaid`] says it after "what it declares to lay one".
 async fn lay(words: Vec<String>) -> Result<(), String> {
-    let (ran, mut said) = mpsc::channel(run::BACKLOG);
+    let (ran, said) = mpsc::channel(run::BACKLOG);
     tokio::spawn(run::declared(words, None, ran));
+    ended(said, LAID_WITHIN).await
+}
+
+/// Hears `said`, what words this node runs for itself say, to their
+/// end or for `within`, which stops them by letting go of it.
+///
+/// # Errors
+///
+/// With how they ended where they didn't end well, and the last
+/// line they said.
+async fn ended(mut said: mpsc::Receiver<Ran>, within: std::time::Duration) -> Result<(), String> {
     let mut last = Vec::new();
     let ending = async {
         loop {
@@ -214,14 +373,14 @@ async fn lay(words: Vec<String>) -> Result<(), String> {
             }
         }
     };
-    match tokio::time::timeout(LAID_WITHIN, ending).await {
+    match tokio::time::timeout(within, ending).await {
         Ok(Ok(0)) => Ok(()),
         Ok(Ok(code)) => Err(format!("ended {code}, saying last: {}", last_line(&last))),
         Ok(Err(why)) => Err(format!("didn't run: {why}")),
         // Letting go of what they say stops them.
         Err(_) => Err(format!(
-            "hadn't ended after {} seconds, so it was stopped, saying last: {}",
-            LAID_WITHIN.as_secs(),
+            "hadn't ended after {} s, so it was stopped, saying last: {}",
+            within.as_secs(),
             last_line(&last)
         )),
     }
@@ -434,12 +593,13 @@ impl<S: Store> Shared<S> {
         let scratch = self.scratch.clone();
         let scratch = scratch.ok_or_else(|| run::stranger::no_scratch(&machine))?;
         let own = format!("{STRANGERS}{}", jiff::Timestamp::now().as_nanosecond());
-        let whose = machine.clone();
+        let (whose, takes) = (machine.clone(), self.scratch_takes());
         let made = tokio::task::spawn_blocking(move || {
-            strangers_let_go(&scratch);
+            strangers_let_go(&scratch, &takes);
             // Counted as going before it is there, so no other run
             // beginning lets it go; dropped where it can't be made.
-            let held = Laid::going(whose, scratch.join(&own), None);
+            let mut held = Laid::going(whose, scratch.join(&own), None);
+            held.takes = takes;
             temporary_of(&scratch, &own).map(|temporary| (temporary, held))
         });
         // Why is kept to what a laying's last line is.
@@ -449,6 +609,24 @@ impl<S: Store> Shared<S> {
         (made.await)
             .map_err(|error| unmade(&error))?
             .map_err(|why| unmade(&why))
+    }
+
+    /// What taking a stranger's scratch away here goes by: where
+    /// this node keeps its laid runs, and the words that clear one
+    /// as the account its run wrote as ([`run::stranger::CLEARS`]),
+    /// through the words this machine declares for a stranger's run
+    /// and the shell such a run goes through, as a run of that
+    /// command would go. No words where this machine declares none
+    /// for one, so a scratch left here is taken away by this node's
+    /// own hand or not at all.
+    fn scratch_takes(&self) -> Takes {
+        let clears = self.strangers_launcher(&self.machine).ok().map(|launcher| {
+            let command = run::stranger::CLEARS.map(str::to_owned).into();
+            let (realm, kit) = (&self.realm, self.kit());
+            run::words(launcher, realm, kit, command, run::Shell::Login)
+        });
+        let kept = run::laid::kept_in(&self.runs.journal);
+        Takes { clears, kept }
     }
 
     /// Lays `commit` here in a scratch made for its run, answering

@@ -2597,8 +2597,7 @@ where
     }
     let (to_dial, mut made) = mpsc::unbounded_channel();
     let sent = redial_standing(&given.book, &given.providers, &store, &to_dial);
-    let eases = given.eases.clone();
-    let eases_onto = given.eases_onto.clone();
+    let (eases, eases_onto) = (given.eases.clone(), given.eases_onto.clone());
     let looking = given.state.join("stops-and-starts");
     let rests = given.rests;
     // Asked before any task is spawned, so a store that can't tell its
@@ -2611,6 +2610,7 @@ where
         to_dial,
     );
     carried::counted::at_start(&shared.carries, &shared.machine);
+    run_at_commit::at_start(&shared);
     let sockets = [
         Some(&socket.path),
         serving.as_ref().map(|worker| &worker.socket),
@@ -21695,8 +21695,8 @@ impl<S: Store> Shared<S> {
             // gone, not once it is asked to stop: one that goes on past
             // that word keeps its place until it is killed.
             let run = (words, folder, (session, temporary));
-            let (how, to) = ((by, unset, bounds), (ran, beside));
-            self.begins(asked.laid.take(), run, how, input, to, &mut started);
+            let (how, to) = ((by, unset, bounds), (ran, beside, laid));
+            let laid = self.begins(asked.laid.take(), run, how, input, to, &mut started);
             run_at_commit::ends(laid, said)
         } else if bounds {
             // Its needs pin it here ([`run_beside::misses`]), where it
