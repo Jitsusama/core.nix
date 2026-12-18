@@ -1,7 +1,7 @@
 //! The cases of an answer whose ask left before its session said
 //! how it took it: what is read of it after, and for how long.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::super::super::tests::{AT, NOON, answered_unheard, asks, served};
 use super::super::super::{Gave, Heard, Kept};
@@ -122,7 +122,11 @@ fn a_kept_answer_handed_later_is_read_after_its_ask_left_too() {
     let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3);
     let _ = kept.given("SKIFF", &Gave::Took);
     let (rows, _) = making(&mut kept, &[], &[], NOON + 4);
-    assert_eq!(rows, Vec::new(), "its ask stands though its session asks it no more");
+    assert_eq!(
+        rows,
+        Vec::<Value>::new(),
+        "its ask stands though its session asks it no more"
+    );
     let talks = [went(&receipts::minted(NOON + 3), "failed", WHY)];
     let (_, lines) = making(&mut kept, &[], &talks, NOON + 5);
     assert_eq!(lines, [lowered()], "a handing turned back after its ask left");
