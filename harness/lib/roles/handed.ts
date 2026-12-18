@@ -1,0 +1,86 @@
+/**
+ * The kind of work a start hands its session, read where the session
+ * starts: the machine it landed on chooses what it runs on.
+ *
+ * A sprout says the kind of work it hands over, and its node lays the
+ * word in the seed it hands the session it starts, under `kind`
+ * (mycelium's sprout.rs). That is the kind of work and no hypha's
+ * kind, nor a document's. The session's own harness reads it here
+ * and says it on the session's bus before the start's first words
+ * go, and whoever knows this machine's roles table moves the session
+ * onto what the kind's role runs on (extensions/model-roles-workflow/
+ * started.ts). Whoever asked for the start said no model and knew
+ * nothing of this machine.
+ *
+ * A seed that says no kind, or a word that is none here, hands none
+ * and the session stays on what it was started on: a harness from
+ * before a kind, or one that knows fewer of them, starts the session
+ * all the same.
+ */
+
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { isRecord } from "../internal/record.ts";
+import { isWorkKind, roleOfKind, type WorkKind } from "./kinds.ts";
+import type { WorkRole } from "./work.ts";
+
+/** The shapes of a seed a node hands a session: one it makes a hypha from, and one that names the hypha it works. */
+const SEED_SHAPES: readonly unknown[] = [1, 2];
+
+/**
+ * The kind of work the seed in `raw` hands its session: its `kind`,
+ * where the seed is one a node makes and the word is a kind here.
+ */
+export function seedKind(raw: string | undefined): WorkKind | undefined {
+	if (!raw?.trim()) return undefined;
+	let seed: unknown;
+	try {
+		seed = JSON.parse(raw);
+	} catch {
+		// No seed at all, which hands no kind.
+		return undefined;
+	}
+	if (!isRecord(seed) || !SEED_SHAPES.includes(seed.v)) return undefined;
+	return isWorkKind(seed.kind) ? seed.kind : undefined;
+}
+
+/** The channel of a session's bus a start's kind of work is said on. */
+export const KIND_HANDED = "roles:kind-handed:v1";
+
+/** A start's kind of work, as it is said on its session's bus. */
+export interface KindHanded {
+	/** The kind the start handed over. */
+	readonly kind: WorkKind;
+	/** The role it folds to. */
+	readonly role: WorkRole;
+	/** The session that was started. */
+	readonly ctx: ExtensionContext;
+	/**
+	 * What each listener does of it, added as it hears: the start waits
+	 * each out before its first words go, so a session is moved before
+	 * its first request and never under an answer.
+	 */
+	readonly moves: Promise<unknown>[];
+}
+
+/** Whether `said` on {@link KIND_HANDED} is a start's kind of work. */
+export function isKindHanded(said: unknown): said is KindHanded {
+	return isRecord(said) && isWorkKind(said.kind) && Array.isArray(said.moves);
+}
+
+/**
+ * Say the kind of work the seed `raw` hands the session of `ctx` on
+ * `events`, and wait out what its listeners do of it. Nothing is
+ * said of a seed that hands none, and a listener that fails leaves
+ * the session on what it was started on.
+ */
+export async function handKind(
+	events: { emit(channel: string, data: unknown): void },
+	ctx: ExtensionContext,
+	raw: string | undefined,
+): Promise<void> {
+	const kind = seedKind(raw);
+	if (kind === undefined) return;
+	const handed: KindHanded = { kind, role: roleOfKind(kind), ctx, moves: [] };
+	events.emit(KIND_HANDED, handed);
+	await Promise.allSettled(handed.moves);
+}

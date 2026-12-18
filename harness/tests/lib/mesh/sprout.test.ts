@@ -66,23 +66,6 @@ describe("a sprout's arguments", () => {
 		]);
 	});
 
-	it("names the model its session runs on, a kind's role, joined to its flag", () => {
-		expect(sproutArguments({ words: "tea", model: "role/find" })).toEqual([
-			"sprout",
-			"-o",
-			"json",
-			"--model=role/find",
-			"--",
-			"tea",
-		]);
-		expect(
-			sproutArguments({ words: "tea" }).filter((arg) =>
-				arg.startsWith("--model"),
-			),
-			"a start that names none",
-		).toEqual([]);
-	});
-
 	it("names the cell that asks where one does, never beside the person's word, and never from a worker's session", () => {
 		expect(
 			sproutArguments({ words: "tea", asker: "42P0R4", behind: true }),

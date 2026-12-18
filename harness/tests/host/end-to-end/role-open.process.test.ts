@@ -1,10 +1,13 @@
 /**
- * A conversation a host opens on a role runs on the model its machine's
- * roles table names for that kind of work. A start hands a kind's role
- * on as the session's model (lib/mesh/sprout-kind.ts), and on a machine
- * whose sessions live in a shared host that start is an open naming
- * `role/find`, with no command line of the conversation's own: the
- * role is moved onto its model there as in a pi started alone
+ * A conversation a host opens for a kind of work runs on the model its
+ * machine's roles table names for that kind. A start hands the kind on
+ * by one of two roads, and on a machine whose sessions live in a
+ * shared host either is an open, with no command line of the
+ * conversation's own. A spawn names the kind's role as the session's
+ * model, `role/find`. A sprout names no model: its node lays the kind
+ * in the seed the open carries (lib/roles/handed.ts), and the session
+ * starts on its machine's default. Either is moved onto the role's
+ * model there as in a pi started alone
  * (extensions/model-roles-workflow/started.ts).
  *
  * The table's row names the scripted provider's second model, and the
@@ -20,6 +23,7 @@ import { ROLE_ENTRY } from "../../../extensions/model-roles-workflow/started.ts"
 import { ROLE_PROVIDER } from "../../../lib/roles/index.ts";
 import {
 	type HostProcess,
+	type Opening,
 	PI_ENGINE,
 	startHost,
 } from "./support/host-process.ts";
@@ -66,9 +70,26 @@ async function tableNamesFind(): Promise<void> {
 	);
 }
 
-it(
-	"a conversation opened on a role answers on the model its table names",
-	async ({ skip }) => {
+/** A way a start hands its kind on, the open it makes, and what its log then keeps beside the role. */
+type Road = readonly [string, Opening, Record<string, string>];
+
+const ROADS: readonly Road[] = [
+	[
+		"opened on a role",
+		{ model: { provider: ROLE_PROVIDER, id: "find" }, first: WHOAMI },
+		{},
+	],
+	[
+		"whose seed hands it a kind of work, naming no model",
+		{ sprout: JSON.stringify({ v: 1, words: WHOAMI, kind: "find" }) },
+		{ kind: "find" },
+	],
+];
+
+it.for(ROADS)(
+	"a conversation %s answers on the model its table names",
+	{ timeout: ROUND_TRIP_MS },
+	async ([_how, opening, logged], { skip }) => {
 		await onHostPi(skip, said, async (pi) => {
 			await tableNamesFind();
 			host = await startHost({
@@ -79,10 +100,7 @@ it(
 			const folder = join(sealed.home, "work");
 			await mkdir(folder, { recursive: true });
 
-			const opened = await host.open(folder, {
-				model: { provider: ROLE_PROVIDER, id: "find" },
-				first: WHOAMI,
-			});
+			const opened = await host.open(folder, opening);
 			await untilAnswered("the first words are answered", async () =>
 				answeredLast(opened.file),
 			);
@@ -92,7 +110,12 @@ it(
 				entries.find((entry) => entry.customType === ROLE_ENTRY)?.data,
 				"the log keeps what the role was moved onto",
 				// The scripted model reasons at no effort, which the entry says.
-			).toMatchObject({ role: "find", model: `${NAMED}:off`, passed: [] });
+			).toMatchObject({
+				role: "find",
+				model: `${NAMED}:off`,
+				passed: [],
+				...logged,
+			});
 			const answers = entries
 				.map((entry) => entry.message)
 				.filter(
@@ -108,5 +131,4 @@ it(
 			expect(answers.length, "it answered").toBeGreaterThan(0);
 		});
 	},
-	ROUND_TRIP_MS,
 );

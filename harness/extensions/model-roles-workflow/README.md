@@ -31,12 +31,11 @@ Everything else built for the wider spend plan that changes what a
 model actually sees, or which one runs, ships behind a flag until there
 is a way to measure the tradeoff. The derivation does neither: it
 derives a reading and shows it. The roles choose a model only for a
-session whose start names one, `role/find` where a model's name goes:
-a session started on a plain model, or on none, runs as it did
-before. A start names one where somebody writes it, or where a
-session hands work on and says its kind (A Kind Said at a Hand-Over,
-below), and then only on a machine whose own sessions say a start
-there takes a role. That is why both are on by default.
+session whose start asks for one: by naming a role, `role/find` where
+a model's name goes, or by handing over a kind of work in its seed (A
+Kind Said at a Hand-Over, below). A session started on a plain model,
+or on none with no kind handed, runs as it did before. That is why
+both are on by default.
 
 ## Roles as Models
 
@@ -75,6 +74,13 @@ row this machine's config names laid over it (`lib/roles/settled.ts`):
 { "sections": { "roles": { "table": {
   "watch": ["anthropic/claude-opus-5-5:medium"] } } } }
 ```
+
+The shipped row for `watch` names no candidate, so a session started
+on `role/watch` runs on the machine's default model unless its
+machine's config gives the role a row. The one setting measured for
+watching rested without a message its watch owed more often than the
+default did, and the row is filled once a measure names a setting
+that misses no more than the default.
 
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort
@@ -125,22 +131,46 @@ it names no model. Eight kinds are said where seven roles resolve,
 since a session tells research from building more surely than either
 from the role they share.
 
-The role goes as the start's model only where the machine the session
-lands on takes one (`lib/mesh/sprout-kind.ts`). A pi whose harness is
-from before roles ends at once on `role/find`, and each machine takes
-up a new harness in its own time. So every session says in its
-presence what a start on its code takes (`code.takes`, holding
-`role`), and the starter reads the session on the landing machine
-whose code was loaded last. Where that one doesn't say it, where no
-session there says what it runs, or where a node places the start on
-a machine the starter can't know, the start names no model and runs
-as it would have before a kind was said; its answer says which.
+The machine the new session lands on chooses what the kind runs on,
+and whoever asked for the start knows nothing of that machine. A pi
+whose harness is from before roles ends at once on `role/find`, each
+machine takes up a new harness in its own time, and a node may place
+a start on a machine its asker never learns of. So a sprout's kind
+goes as a word of its own (`mycelium sprout --kind=find`,
+`lib/mesh/sprout-kind.ts`) and never as a model. The node lays it in
+the seed it hands the session, under `kind`, and the session's own
+harness reads it there (`lib/roles/handed.ts`): quest-workflow says
+it on the session's bus as it takes the seed, and waits, before the
+start's first words go, for this extension to move the session onto
+what the table names for the kind's role (`started.ts`). The session
+started on what its machine starts any session on, so a row that
+names nothing it can ask moves nothing, and its log keeps the role
+and the kind either way. A harness from before kinds passes the
+seed's key over, and a mycelium or a node from before a sprout said a
+kind refuses the word, so the start is asked again without it: either
+way the session runs as it would have before a kind was said, and no
+start is lost to its kind. A start that names a model keeps it.
+
+`hypha inoculate` starts its pi itself, on this machine or by another
+machine's command, and hands it no seed. Where it lands here and this
+process's pi holds the roles (`lib/roles/registered.ts`), the kind's
+role goes as the model, `--model role/find`; on another machine, or
+from a pi that holds none, it names what it would have with no kind
+said, and its answer says why.
+
+A session started with `--model role/find` carries those words into
+every restart of it. Rolling a machine's harness back past roles
+leaves such a session unable to start again until it is started on a
+model by name; its log's `started-on-role` entry says which it ran on.
+A session handed its kind in a seed names no model on its command
+line and is not held so.
 
 ## Files
 
 - `index.ts`: registration and the command handler.
 - `started.ts`: the roles as models, what each runs on in a session,
-  the move at a session's start and the way back for a session started
+  the move at a session's start, for one started on a role and for
+  one handed a kind of work, and the way back for a session started
   again.
 - `machine-default.ts`: the model pi's settings start a session on
   where its start names none.

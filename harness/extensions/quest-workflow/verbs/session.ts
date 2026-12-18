@@ -754,14 +754,20 @@ async function spawnNaming(
 		sessionResumedBy(spawned.command);
 	// A kind of work the spawn names chooses what a fresh pi runs on, now
 	// that where it lands is settled (spawn-model.ts).
-	const kinded = await spawnOnKind(params, runsOn, {
+	const kinded = spawnOnKind(params, runsOn, {
 		fresh: restartAsked === undefined,
 		...(landsHere || machine === undefined ? {} : { machine }),
 		swapped: swappedAgents(realmAgents, here),
 	});
 	const runs = kinded.runs;
 	if (kinded.said) {
-		said.model = [said.model, kinded.said].filter(Boolean).join(" ");
+		// A role the kind chose stands in place of the model the spawn's own
+		// words came to, so the answer names one model and not two.
+		const stood =
+			kinded.runs === runsOn || !runsOn.said
+				? said.model
+				: said.model?.replace(runsOn.said, "").trim();
+		said.model = [stood, kinded.said].filter(Boolean).join(" ");
 	}
 	// The host the call names, or for a plain spawn the one spawnHost says;
 	// asked again, not held here, when a held start falls back (council

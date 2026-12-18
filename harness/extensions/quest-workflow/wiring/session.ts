@@ -35,6 +35,7 @@ import {
 	PARK_UNDONE,
 	PARKING,
 } from "../../../lib/internal/session/park.ts";
+import { handKind } from "../../../lib/roles/index.ts";
 import { count } from "../../../lib/ui/count.ts";
 import type { BudgetKeeper } from "../budget.ts";
 import {
@@ -190,6 +191,9 @@ export function followSessionLife(
 	pi.on("session_start", async (event, ctx) => {
 		// Taken once, here, so the quest a spawn asks for is read first.
 		const hints = launchHints(ctx);
+		// The kind of work its seed hands over chooses what it runs on,
+		// settled here so no first words go before it (lib/roles/handed.ts).
+		await handKind(pi.events, ctx, hints.sprout);
 		const behind = !(await readyForStart(
 			state,
 			questsAStartKnows(state, ctx, hints),

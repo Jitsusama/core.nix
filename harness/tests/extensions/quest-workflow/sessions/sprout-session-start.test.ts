@@ -30,6 +30,7 @@ import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
+import { isKindHanded, KIND_HANDED } from "../../../../lib/roles/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard } from "../_helpers.ts";
 
@@ -142,6 +143,46 @@ it("says the sprout's words once, never the node's prose, and leaves the session
 	if (!dir) throw new Error(`no folder for ${made}`);
 	const readme = readFileSync(join(dir, "README.md"), "utf8");
 	expect(readme, "the session is on the quest it made").toContain(SESSION);
+});
+
+// The kind chooses what the session runs on, and a model changed under
+// an answer writes the whole context anew, so whoever moves the session
+// is waited out before its first words go.
+it("says the kind of work its seed hands over, and waits out the move before the sprout's words go", async () => {
+	process.env[SEED] = JSON.stringify({
+		v: 1,
+		words: "the work",
+		id: "S92",
+		kind: "find",
+	});
+	const pi = fakePi();
+	const handed: unknown[] = [];
+	const sentAtMove: number[] = [];
+	pi.events.on(KIND_HANDED, (said) => {
+		if (!isKindHanded(said)) return;
+		handed.push({ kind: said.kind, role: said.role });
+		said.moves.push(
+			new Promise((moved) => setTimeout(moved, 30)).then(() => {
+				sentAtMove.push(pi.recorded.sentAsUser.length);
+			}),
+		);
+	});
+	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	const budgets = { keep: async () => undefined, forget: () => undefined };
+	followSessionLife(pi, state, budgets as unknown as BudgetKeeper, undefined);
+	const [start] = pi.recorded.handlers.get("session_start") ?? [];
+	const [discover] = pi.recorded.handlers.get("resources_discover") ?? [];
+	const ctx = startIn(tmpRoot);
+	await withSession(SESSION, async () => {
+		await start?.({ type: "session_start", reason: "startup" }, ctx);
+		await discover?.({ type: "resources_discover" }, ctx);
+	});
+
+	await vi.waitFor(() => expect(pi.recorded.sentAsUser).toHaveLength(1));
+	expect(handed, "what was said on the bus").toEqual([
+		{ kind: "find", role: "find" },
+	]);
+	expect(sentAtMove, "the words sent by the time it was moved").toEqual([0]);
 });
 
 it("keeps the person's ask its node says, taken by the very words it sends", async () => {

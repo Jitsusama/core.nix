@@ -8,16 +8,15 @@
  * start is asked under a name, the call's own where it brings none,
  * so that asking again joins it.
  *
- * A call says the kind of work it hands over, and the kind chooses
- * what the new session runs on, where the machine it lands on takes
- * one (lib/mesh/sprout-kind.ts).
+ * A call says the kind of work it hands over, which goes with the
+ * start: the machine it lands on reads what the new session runs on
+ * from it (lib/mesh/sprout-kind.ts).
  */
 
 import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { FENCED_AT_HOME } from "../../../lib/internal/fence/fence-begun.ts";
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	modelsNamedIn,
@@ -47,11 +46,10 @@ import {
 	tookNoNeed,
 } from "../../../lib/mesh/sprout-cloud.ts";
 import {
-	kindChose,
 	kindRefused,
-	type TakesRole,
-	takesRoleHere,
-	tookNoModel,
+	kindUnsaid,
+	kindWent,
+	nodeTookNoKind,
 } from "../../../lib/mesh/sprout-kind.ts";
 import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
@@ -122,14 +120,6 @@ export interface Seat {
 	 * address follows.
 	 */
 	readonly mints?: () => string;
-	/**
-	 * Whether a session started on a machine now takes a kind's role
-	 * as its model, as that machine's own sessions say. A seat that
-	 * can't say names no model with any start.
-	 */
-	readonly takes?: TakesRole;
-	/** The machine it sits at, as its node names it; read where left out. */
-	readonly here?: string;
 }
 
 /** What of a session a seat is read from: its log, and its models where it has them. */
@@ -169,9 +159,8 @@ export async function seatOf(session: Sitting, call: string): Promise<Seat> {
 	const name = (again = "") =>
 		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
 	const mints = () => mintedAt(Date.now());
-	const takes = takesRoleHere;
 	if (sandboxName() === STRICT) {
-		return { worker, name, mints, takes, strict: true };
+		return { worker, name, mints, strict: true };
 	}
 	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
@@ -179,7 +168,7 @@ export async function seatOf(session: Sitting, call: string): Promise<Seat> {
 	const said = handsOn(behind) ? { behind: true as const } : {};
 	const models = namedTo(session);
 	const named = models.length > 0 ? { personsModel: models } : {};
-	return { worker, name, mints, takes, ...said, ...named };
+	return { worker, name, mints, ...said, ...named };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */
@@ -284,13 +273,10 @@ export async function sproutFrom(
 	// its node takes the ask, so it is said only to be asked.
 	const waited = seat.worker && Boolean(params.machine?.trim());
 	const madeAs = mintedFor(params, seat);
-	const chose =
-		params.kind === undefined
-			? undefined
-			: await kindChose(params.kind, landingOf(params, seat), seat.takes);
+	const { kind } = params;
 	const sprouting: Sprouting = {
 		words: params.words,
-		...(chose?.model ? { model: chose.model } : {}),
+		...(kind === undefined ? {} : { kind }),
 		...(params.folder !== undefined ? { folder: params.folder } : {}),
 		...(params.machine !== undefined ? { on: params.machine } : {}),
 		...(address ? { from: address } : {}),
@@ -310,26 +296,33 @@ export async function sproutFrom(
 	// the start is asked under none, as it was before a call named one.
 	// One the call brought is an earlier answer's, and its start may
 	// stand, so that refusal is the answer.
-	// A model it refused the same way began nothing either: the start is
-	// asked naming none, as it was before a kind chose one.
-	let modelUnsaid = false;
+	// A node from before a sprout said a kind refuses the ask for
+	// saying one, so nothing began either: the start is asked saying
+	// none, as it was before a call said one. A kind this machine's
+	// mycelium refused is left out by the sprout itself, which says so.
+	let nodeTookNone = false;
 	const asks = async (asked: Sprouting): Promise<SproutAnswer> => {
 		let plain = asked;
 		let named = await sprout(plain, cwd, run, signal);
-		if (plain.model !== undefined && tookNoModel(named)) {
-			const { model: _refused, ...unmodelled } = plain;
-			plain = unmodelled;
-			modelUnsaid = true;
+		if (plain.kind !== undefined && nodeTookNoKind(named)) {
+			const { kind: _refused, ...unkinded } = plain;
+			plain = unkinded;
+			nodeTookNone = true;
 			named = await sprout(plain, cwd, run, signal);
 		}
 		if (named.ok || !named.unnamed || given) return named;
 		const { once: _refused, ...unnamed } = plain;
 		return sprout(unnamed, cwd, run, signal);
 	};
-	// What its kind chose, said of every start that began or may have.
-	const kindSaid = (said: Answer): Answer => {
-		if (chose === undefined) return said;
-		return saying(said, modelUnsaid ? MODEL_UNSAID : chose.said);
+	// What became of its kind, said of every start that began. One that
+	// only may have is told only of a kind that never left, since no
+	// answer of its says whether a kind it said went with it.
+	const kindSaid = (said: Answer, went: SproutAnswer): Answer => {
+		if (kind === undefined) return said;
+		if (nodeTookNone || (went.ok && went.kindUnsaid)) {
+			return saying(said, kindUnsaid(kind));
+		}
+		return went.ok ? saying(said, kindWent(kind)) : said;
 	};
 	const first = await asks(placed ?? sprouting);
 	// Where no cloud machine takes it, it is asked again as plain work:
@@ -358,17 +351,18 @@ export async function sproutFrom(
 		);
 		if (!answered.mayLand) return said;
 		// A start that may have begun began as a strict one's does.
-		return kindSaid(seat.strict ? saying(said, STRICT_UNSAID) : said);
+		return kindSaid(seat.strict ? saying(said, STRICT_UNSAID) : said, answered);
 	}
 	// Said where a word of the person never left, or nobody knows what
 	// holds the session it started.
 	const whole = (said: Answer): Answer => {
-		if (seat.strict) return kindSaid(saying(said, STRICT_UNSAID));
+		if (seat.strict) return kindSaid(saying(said, STRICT_UNSAID), answered);
 		const behind = answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
 		return kindSaid(
 			answered.personsModelUnsaid
 				? saying(behind, PERSONS_MODEL_UNSAID)
 				: behind,
+			answered,
 		);
 	};
 	const asked = params.fence === "strict";
@@ -410,26 +404,6 @@ export function kindOwed(params: {
 	const refused = kindRefused(params.kind, "mesh_sprout");
 	return refused ? answer(`⊘ Nothing was sprouted: ${refused}`, {}) : undefined;
 }
-
-/**
- * Where the start `params` asks from `seat` lands, as far as its
- * asker knows: on the machine it names, or on a worker's own, whose
- * start nothing else places. A start a node places lands where
- * nobody here knows.
- */
-function landingOf(
-	params: SproutParams,
-	seat: Seat,
-): { machine?: string; here: string } {
-	const here = seat.here ?? thisMachine();
-	const named = params.machine?.trim();
-	if (named) return { machine: named, here };
-	return seat.worker ? { machine: here, here } : { here };
-}
-
-/** What a start says whose kind chose a model this machine's mycelium took none of. */
-const MODEL_UNSAID =
-	"Its kind chose no model: this machine's mycelium is from before a sprout named one, so it was asked naming none and runs on what its machine starts a session on.";
 
 /** How an answer names each fence a node declares. */
 const FENCE_NAMED = {

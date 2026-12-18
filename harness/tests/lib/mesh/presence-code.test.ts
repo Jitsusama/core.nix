@@ -14,15 +14,11 @@ import {
 const noon = Date.parse("2026-12-07T17:00:00.000Z");
 const since = "2026-12-07T17:00:00.000Z";
 
-/** What a start on the code under test takes, as every presence it writes says. */
-const takes = ["role"];
-
 describe("what code a session runs, as its presence says it", () => {
 	it("says what it runs, whether it follows, why and since when", () => {
 		expect(codeToSay({ runs: "aaaa", at: noon })).toEqual({
 			runs: "aaaa",
 			since,
-			takes,
 		});
 		expect(
 			codeToSay({
@@ -36,7 +32,6 @@ describe("what code a session runs, as its presence says it", () => {
 			follow: "cannot",
 			why: "its extension links moved (the-proxy)",
 			since,
-			takes,
 		});
 	});
 
@@ -53,7 +48,6 @@ describe("what code a session runs, as its presence says it", () => {
 			follow: "following",
 			since,
 			loaded: "2026-12-07T16:58:51.200Z",
-			takes,
 		});
 	});
 
@@ -66,7 +60,6 @@ describe("what code a session runs, as its presence says it", () => {
 		expect(codeToSay({ runs: "aaaa", at: noon, loaded })).toEqual({
 			runs: "aaaa",
 			since,
-			takes,
 		});
 	});
 
@@ -119,43 +112,7 @@ describe("what code a session runs, as its presence says it", () => {
 		expect(codeToSay({ runs: "aaaa", at: 9e15 })).toBeUndefined();
 		expect(
 			codeToSay({ runs: "aaaa", follow: "waiting", why: " ", at: noon }),
-		).toEqual({ runs: "aaaa", follow: "waiting", since, takes });
-	});
-
-	// Whoever starts a session on a machine goes by what its sessions
-	// say a start there takes (sprout-kind.ts): a role named as a model
-	// ends a pi from before roles at once.
-	it("says a start on it takes a role, and reads that back from disk", () => {
-		const said = codeToSay({ runs: "aaaa", at: noon });
-
-		expect(said?.takes, "what it says").toEqual(["role"]);
-		expect(
-			codeSaid(JSON.parse(JSON.stringify(said))).code?.takes,
-			"read back",
-		).toEqual(["role"]);
-	});
-
-	it("reads what a start takes as short words, each once, and none from an older session", () => {
-		const read = (takes: unknown) =>
-			codeSaid({ runs: "aaaa", since, takes }).code;
-
-		expect(read(undefined), "a session from before the word").toEqual({
-			runs: "aaaa",
-			since,
-		});
-		expect(
-			read(["role", 7, "role", "Two Words", "x".repeat(40), "kind-2"])?.takes,
-			"words alone, each once",
-		).toEqual(["role", "kind-2"]);
-		expect(read([]), "an empty list").toEqual({ runs: "aaaa", since });
-		expect(read("role"), "a word that is no list").toEqual({
-			runs: "aaaa",
-			since,
-		});
-		expect(
-			read(Array.from({ length: 40 }, (_, at) => `w${at}`))?.takes,
-			"a long list",
-		).toHaveLength(16);
+		).toEqual({ runs: "aaaa", follow: "waiting", since });
 	});
 
 	it("is read back from disk as it was said", () => {

@@ -22,6 +22,15 @@
  * A session that takes a role from `/model` part way through is not
  * moved: it stays on the virtual model, which goes on asking the model
  * that answered it last.
+ *
+ * A session whose start handed it a kind of work in its seed
+ * (lib/roles/handed.ts) names no model at all: it starts on what its
+ * machine starts any session on and is moved from there, the same
+ * once and before its first request, onto what the table names for
+ * the kind's role. Where the table names nothing it can ask, it stays
+ * where it started, and its log says the role all the same. Such a
+ * start needs no role registered as a model, so it is moved on a pi
+ * from before virtual models too.
  */
 
 import type { Api, Model } from "@earendil-works/pi-ai";
@@ -33,15 +42,21 @@ import { commandLine } from "../../lib/internal/session/person-behind.ts";
 import {
 	candidateFrom,
 	candidateWord,
+	isKindHanded,
 	isWorkRole,
+	KIND_HANDED,
+	type KindHanded,
 	levelAsked,
+	modelAsked,
 	ROLE_PROVIDER,
 	type RolesTable,
 	resolveRole,
+	rolesRegistered,
 	type SettledRoles,
 	settledRoles,
 	WORK_ROLE_NAMES,
 	WORK_ROLES,
+	type WorkKind,
 	type WorkRole,
 } from "../../lib/roles/index.ts";
 import {
@@ -225,12 +240,20 @@ function answeredLast(
 	return { model, ...(level === undefined ? {} : { level }) };
 }
 
-/** Register every role as a model, and move a session started on one. */
-export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
-	// A pi from before virtual models has nothing to register a role
-	// with: the rest of the extension still loads there.
-	if (typeof pi.registerVirtualModel !== "function") return;
+/** Whether the session's log says it was started on a role already. */
+function startedOnRole(ctx: ExtensionContext): boolean {
+	return ctx.sessionManager
+		.getBranch()
+		.some(
+			(entry) => entry.type === "custom" && entry.customType === ROLE_ENTRY,
+		);
+}
 
+/**
+ * Register every role as a model, and move a session started on one
+ * or handed a kind of work.
+ */
+export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 	/** The model `runs` names, as pi's registry holds it. */
 	const modelOf = (runs: RunsOn, ctx: ExtensionContext) =>
 		runs.model === undefined
@@ -254,13 +277,15 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 
 	/**
 	 * Move the session, started at the level `startedAt`, onto what
-	 * `runs` names, keeping `warning` beside it.
+	 * `runs` names, keeping `warning` beside it, and the `kind` of work
+	 * that chose the role where its start handed one.
 	 */
 	const move = async (
 		runs: RunsOn,
 		startedAt: ThinkingLevel,
 		warning: string | undefined,
 		ctx: ExtensionContext,
+		kind?: WorkKind,
 	) => {
 		const model = modelOf(runs, ctx);
 		if (model === undefined || !(await pi.setModel(model))) return;
@@ -276,9 +301,69 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			model: candidateWord({ provider: model.provider, id: model.id, level }),
 			rank: runs.rank,
 			passed: runs.passed,
+			...(kind === undefined ? {} : { kind }),
 			...(warning === undefined ? {} : { warning }),
 		});
 	};
+
+	/** Tell a session with a screen that its role runs as shipped, and why. */
+	const shipped = (
+		role: WorkRole,
+		warning: string | undefined,
+		ctx: ExtensionContext,
+	) => {
+		if (warning === undefined || !ctx.hasUI) return;
+		ctx.ui.notify(
+			`${ROLE_PROVIDER}/${role} runs as the package ships it, since this machine's own rows are not read: ${warning}`,
+			"warning",
+		);
+	};
+
+	/**
+	 * Move a session whose start handed it a kind of work onto what the
+	 * kind's role runs on here. The start's own model is its caller's
+	 * and wins, a session started on a role is moved by its own start,
+	 * and one that holds an answer or was moved already keeps its model.
+	 * Where the table names nothing the session can ask, it stays on
+	 * what it was started on, and its log keeps the role.
+	 */
+	const onKind = async ({ kind, role, ctx }: KindHanded) => {
+		const started = ctx.model;
+		if (started === undefined || started.provider === ROLE_PROVIDER) return;
+		if (modelAsked(deps.argv())) return;
+		if (answeredLast(ctx) !== undefined || startedOnRole(ctx)) return;
+		const startedAt = pi.getThinkingLevel();
+		const { table, warning } = await deps.settled();
+		const runs = await chosen(role, table, ctx);
+		if (runs.rank >= 0) {
+			await move(runs, startedAt, warning, ctx, kind);
+		} else {
+			pi.appendEntry(ROLE_ENTRY, {
+				role,
+				model: candidateWord({
+					provider: started.provider,
+					id: started.id,
+					level: startedAt,
+				}),
+				rank: -1,
+				passed: runs.passed,
+				kind,
+				...(warning === undefined ? {} : { warning }),
+			});
+		}
+		shipped(role, warning, ctx);
+	};
+	pi.events.on(KIND_HANDED, (said) => {
+		if (isKindHanded(said)) said.moves.push(onKind(said));
+	});
+
+	// A pi from before virtual models has nothing to register a role
+	// with: the rest of the extension still loads there, and no session
+	// in it starts another on a role.
+	if (typeof pi.registerVirtualModel !== "function") {
+		rolesRegistered(false);
+		return;
+	}
 
 	/**
 	 * Put a session that holds answers back on the model that gave the
@@ -337,6 +422,9 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			},
 		});
 	}
+	// Said once pi holds every role, for whoever starts a pi beside this
+	// one on a role (lib/roles/registered.ts).
+	rolesRegistered();
 
 	pi.on("session_start", async (_event, ctx) => {
 		const selected = ctx.model;
@@ -349,11 +437,6 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 		const { table, warning } = await deps.settled();
 		const runs = await chosen(selected.id, table, ctx);
 		await move(runs, startedAt, warning, ctx);
-		if (warning !== undefined && ctx.hasUI) {
-			ctx.ui.notify(
-				`${ROLE_PROVIDER}/${selected.id} runs as the package ships it, since this machine's own rows are not read: ${warning}`,
-				"warning",
-			);
-		}
+		shipped(selected.id, warning, ctx);
 	});
 }

@@ -437,7 +437,7 @@ describe("mesh_sprout", () => {
 				answers: () => false,
 			}),
 		).toEqual({ use: under });
-		expect(args.slice(7)).toEqual(["--", "build the reef"]);
+		expect(args.slice(7)).toEqual(["--kind=build", "--", "build the reef"]);
 		expect(text).toMatch(/^Sprouted on skiff, held there as 221afaaf: /u);
 		expect(text).toContain(`Its address will be ${under.slice(-6)}, unless`);
 	});

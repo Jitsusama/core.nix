@@ -2,7 +2,9 @@
  * A session started on a role: the models registered for the roles,
  * the one move onto what the role runs on here, the machine's default
  * where the table names nothing it can ask, and the way back onto the
- * model that answered a session started again.
+ * model that answered a session started again. And a session whose
+ * start handed it a kind of work and named no model: the same one
+ * move, from what its machine started it on.
  */
 
 import { describe, expect, it } from "vitest";
@@ -13,6 +15,7 @@ import {
 	resolvedHere,
 } from "../../../extensions/model-roles-workflow/started.ts";
 import {
+	handKind,
 	parseRolesTable,
 	type SettledRoles,
 	WORK_ROLE_NAMES,
@@ -75,6 +78,8 @@ interface Given {
 	readonly holdsTo?: string;
 	/** Whether the session has no window to say a warning in. */
 	readonly headless?: boolean;
+	/** Whether its pi is from before virtual models. */
+	readonly noVirtual?: boolean;
 }
 
 /** The level pi's own move leaves a session at: its settings' default. */
@@ -91,9 +96,11 @@ function session(has: readonly Model[], given: Given = {}) {
 	let asks = [...has];
 	let level = given.startedAt ?? "xhigh";
 	const pi = fakePi({
-		registerVirtualModel: ((model: Virtual) => {
-			virtual.push(model);
-		}) as never,
+		registerVirtualModel: (given.noVirtual
+			? undefined
+			: (model: Virtual) => {
+					virtual.push(model);
+				}) as never,
 		// As pi's own: a move is refused onto a model it can't ask, and sets
 		// the level its settings name over the session's.
 		setModel: (async (model: Model) => {
@@ -164,6 +171,13 @@ function session(has: readonly Model[], given: Given = {}) {
 				await handler({}, ctx(on));
 			}
 		},
+		/** Hand the session, started on `on`, the kind its seed says, as its start does. */
+		hand: (kind: string, on: Model | undefined) =>
+			handKind(
+				pi.events,
+				ctx(on) as never,
+				JSON.stringify({ v: 1, words: "tea", kind }),
+			),
 		/** What the role `id` routes a request to, made as `request` says. */
 		route: (id: string, request: object = {}) => {
 			const model = virtual.find((one) => one.id === id);
@@ -429,6 +443,173 @@ describe("a session started again on its role", () => {
 		await start(FIND);
 		expect(moved, "resolved by the table").toEqual([ASTRA]);
 		expect(levels).toEqual(["high"]);
+	});
+});
+
+/** The log's word that a session was started on a role, as a branch keeps it. */
+const logged = { type: "custom", customType: ROLE_ENTRY, data: {} };
+
+describe("a session whose start handed it a kind of work", () => {
+	it("is moved from what its machine started it on onto the kind's role, at the table's effort, and its log says the kind", async () => {
+		const { pi, moved, levels, notices, hand } = session([ASTRA, OPUS, FABLE], {
+			machine: FABLE,
+		});
+
+		await hand("find", FABLE);
+
+		expect(moved).toEqual([ASTRA]);
+		expect(levels).toEqual(["high"]);
+		expect(pi.recorded.entries).toEqual([
+			{
+				customType: ROLE_ENTRY,
+				data: {
+					role: "find",
+					model: "openai/astra:high",
+					rank: 0,
+					passed: [],
+					kind: "find",
+				},
+			},
+		]);
+		expect(notices, "nothing to warn of").toEqual([]);
+	});
+
+	it("passes over a candidate this machine can't ask, as a start on the role does", async () => {
+		const { pi, moved, hand } = session([OPUS, FABLE], { machine: FABLE });
+
+		await hand("find", FABLE);
+
+		expect(moved).toEqual([OPUS]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({
+			rank: 1,
+			passed: ["openai/astra:high"],
+		});
+	});
+
+	// It already runs on what its machine starts a session on, so a row
+	// that names nothing it can ask moves nothing and fails nothing.
+	it("stays where it started for a role whose row names nothing it can ask, and its log keeps the role", async () => {
+		const { pi, moved, levels, hand } = session([ASTRA, OPUS, FABLE], {
+			machine: FABLE,
+		});
+
+		await hand("study", FABLE);
+
+		expect(moved).toEqual([]);
+		expect(levels).toEqual([]);
+		expect(pi.recorded.entries).toEqual([
+			{
+				customType: ROLE_ENTRY,
+				data: {
+					role: "build",
+					model: "anthropic/fable:xhigh",
+					rank: -1,
+					passed: [],
+					kind: "study",
+				},
+			},
+		]);
+	});
+
+	it("stays where it started on a machine whose settings can't be read", async () => {
+		const { moved, hand } = session([ASTRA, NEON], {
+			machine: () => {
+				throw new Error("locked");
+			},
+		});
+
+		await hand("study", NEON);
+
+		expect(moved).toEqual([]);
+	});
+
+	it("keeps the model its start named, which is its caller's", async () => {
+		const { pi, moved, hand } = session([ASTRA, OPUS, FABLE], {
+			argv: ["--model", "anthropic/opus"],
+		});
+
+		await hand("find", OPUS);
+
+		expect(moved).toEqual([]);
+		expect(pi.recorded.entries).toEqual([]);
+	});
+
+	it("takes the effort its start named over the table's", async () => {
+		const { levels, hand } = session([ASTRA, FABLE], {
+			argv: ["--thinking", "low"],
+		});
+
+		await hand("find", FABLE);
+
+		expect(levels).toEqual(["low"]);
+	});
+
+	it.each([
+		["holds an answer", [answer(FABLE)]],
+		["was moved already", [logged]],
+	])("keeps its model where it %s", async (_which, branch) => {
+		const { pi, moved, hand } = session([ASTRA, FABLE], { branch });
+
+		await hand("find", FABLE);
+
+		expect(moved).toEqual([]);
+		expect(pi.recorded.entries).toEqual([]);
+	});
+
+	it("is moved once where its start named the role too", async () => {
+		const { pi, moved, hand, start } = session([ASTRA, FABLE]);
+
+		await hand("find", FIND);
+		await start(FIND);
+
+		expect(moved).toEqual([ASTRA]);
+		expect(pi.recorded.entries).toHaveLength(1);
+	});
+
+	it("is left alone where it runs on no model at all", async () => {
+		const { pi, moved, hand } = session([ASTRA, FABLE]);
+
+		await hand("find", undefined);
+
+		expect(moved).toEqual([]);
+		expect(pi.recorded.entries).toEqual([]);
+	});
+
+	// The move needs no role registered as a model, so a pi that takes
+	// none still starts its session on what the kind's role runs on.
+	it("is moved on a pi from before virtual models too", async () => {
+		const { moved, levels, hand } = session([ASTRA, FABLE], {
+			noVirtual: true,
+		});
+
+		await hand("find", FABLE);
+
+		expect(moved).toEqual([ASTRA]);
+		expect(levels).toEqual(["high"]);
+	});
+
+	it("is told, and its log keeps, why the machine's own rows aren't read", async () => {
+		const { pi, notices, hand } = session([ASTRA, FABLE], {
+			warning: "config.json: bad JSON",
+		});
+
+		await hand("find", FABLE);
+
+		expect(pi.recorded.entries[0]?.data).toMatchObject({
+			warning: "config.json: bad JSON",
+		});
+		expect(notices).toEqual([
+			"role/find runs as the package ships it, since this machine's own rows are not read: config.json: bad JSON",
+		]);
+	});
+
+	it("is left alone by a word that is no kind here", async () => {
+		const { pi, moved, hand } = session([ASTRA, FABLE]);
+
+		await hand("ponder", FABLE);
+
+		expect(moved).toEqual([]);
+		expect(pi.recorded.entries).toEqual([]);
 	});
 });
 

@@ -1,18 +1,17 @@
 /**
  * What mesh_sprout does with the kind of work a call hands over: the
- * kind goes to mycelium as its role named as a model, only where the
- * machine the start lands on says a start there takes one, and the
- * answer says what the kind chose.
+ * kind goes to mycelium as a word and never as a model, since the
+ * machine the start lands on chooses what it runs on, and the answer
+ * says what became of the kind.
  *
- * A pi from before roles ends at once on `role/find`, so a start that
- * named one where the same start naming none began would be a start
- * lost to its kind.
+ * A mycelium or a node from before a sprout said a kind refuses the
+ * word and begins nothing, so the same start is asked again without
+ * it: no start is lost to its kind.
  */
 
 import { describe, expect, it } from "vitest";
 import {
 	kindOwed,
-	type Seat,
 	sproutFrom,
 	sproutTool,
 } from "../../../extensions/mesh-workflow/tools/sprout.ts";
@@ -27,115 +26,62 @@ import {
 	seat,
 } from "./support/sprout.ts";
 
-/** A seat on kestrel whose machines each say whether a start there takes a role. */
-function seated(
-	takes: Readonly<Record<string, boolean>>,
-	from: Seat = seat(),
-): Seat & { readonly asked: string[] } {
-	const asked: string[] = [];
-	return {
-		...from,
-		here: "kestrel",
-		asked,
-		takes: async (machine) => {
-			asked.push(machine);
-			return takes[machine] === true;
-		},
-	};
-}
+/** The words of a run of mycelium that say a kind. */
+const kinds = (args: readonly string[] | undefined): string[] =>
+	(args ?? []).filter((arg) => arg.startsWith("--kind"));
 
-/** The models the arguments of a run of mycelium name. */
+/** The words of a run of mycelium that name a model. */
 const models = (args: readonly string[] | undefined): string[] =>
 	(args ?? []).filter((arg) => arg.startsWith("--model"));
 
-describe("the model mesh_sprout asks for", () => {
-	it("asks for the kind's role where a worker's own machine takes one", async () => {
+const WENT =
+	"Its kind, find, went with it: the machine it lands on starts it on what its own table names for that kind of work, or on what it starts any session on where its harness is from before kinds.";
+
+const UNSAID =
+	"Its kind, find, went unsaid: this machine's mycelium or its node is from before a sprout said one, so it was asked saying none and runs on what its machine starts a session on.";
+
+describe("the kind mesh_sprout hands on", () => {
+	it.each([
+		["a worker's session that names nothing", {}, seat(), SPROUTED],
+		[
+			"a worker's session that names a folder",
+			{ folder: "none" },
+			seat(),
+			SPROUTED,
+		],
+		[
+			"a worker's session that names a machine",
+			{ machine: "osprey" },
+			seat(),
+			SPROUTED,
+		],
+		["a session at its own node", {}, AT_ITS_NODE, STARTED],
+	])(
+		"goes as the word the call said from %s, naming no model",
+		async (_from, where, from, stdout) => {
+			const { run, args } = answering({ code: 0, stdout, stderr: "" });
+
+			const answer = await sproutFrom(
+				{ words: "tea", kind: "find", ...where },
+				"/work",
+				"42P0R4",
+				run,
+				undefined,
+				from,
+			);
+
+			expect(kinds(args[0]), "the kind said").toEqual(["--kind=find"]);
+			expect(models(args[0]), "the model named").toEqual([]);
+			expect(args[0]?.slice(-2), "the words stay last").toEqual(["--", "tea"]);
+			expect(said(answer), "what became of its kind").toContain(WENT);
+		},
+	);
+
+	it("goes as the kind said and not the role it folds to", async () => {
 		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
-		const from = seated({ kestrel: true });
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "study" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			from,
-		);
-
-		expect(models(args[0]), "the model asked for").toEqual([
-			"--model=role/build",
-		]);
-		expect(from.asked, "the machines asked of").toEqual(["kestrel"]);
-		expect(args[0]?.slice(-2), "the words stay last").toEqual(["--", "tea"]);
-		expect(said(answer), "what its kind chose").toContain(
-			"Its kind, study, went as role/build: it runs on what the table of this machine names for that kind of work.",
-		);
-	});
-
-	it("asks of the machine the call names, not the one it sits at", async () => {
-		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
-		const from = seated({ kestrel: true, osprey: false });
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "find", machine: " osprey ", folder: "none" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			from,
-		);
-
-		expect(from.asked, "the machines asked of").toEqual(["osprey"]);
-		expect(models(args[0]), "no model for a machine from before roles").toEqual(
-			[],
-		);
-		expect(said(answer), "why its kind chose nothing").toContain(
-			"Its kind, find, chose no model: no session on osprey says a start there takes a kind yet",
-		);
-	});
-
-	it("names no model where its node places the start, and says how to have one", async () => {
-		const { run, args } = answering({ code: 0, stdout: STARTED, stderr: "" });
-		const from = seated({ kestrel: true, skiff: true }, AT_ITS_NODE);
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			from,
-		);
-
-		expect(models(args[0]), "the model asked for").toEqual([]);
-		expect(from.asked, "the machines asked of").toEqual([]);
-		expect(said(answer), "how to have the kind choose").toContain(
-			"Name a machine to have the kind choose.",
-		);
-	});
-
-	it("asks for the role on a machine named from a person's own", async () => {
-		const { run, args } = answering({ code: 0, stdout: STARTED, stderr: "" });
 
 		await sproutFrom(
-			{ words: "tea", kind: "chore", machine: "skiff" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seated({ skiff: true }, AT_ITS_NODE),
-		);
-
-		expect(models(args[0]), "the model asked for").toEqual([
-			"--model=role/config",
-		]);
-	});
-
-	it("names no model from a seat that can't say what a machine takes", async () => {
-		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
-
-		const answer = await sproutFrom(
-			{ words: "tea", kind: "find" },
+			{ words: "tea", kind: "study" },
 			"/work",
 			"42P0R4",
 			run,
@@ -143,11 +89,10 @@ describe("the model mesh_sprout asks for", () => {
 			seat(),
 		);
 
-		expect(models(args[0]), "the model asked for").toEqual([]);
-		expect(said(answer), "why").toContain("Its kind, find, chose no model");
+		expect(kinds(args[0]), "the kind said").toEqual(["--kind=study"]);
 	});
 
-	it("names no model and says nothing of a kind where a start made in code names none", async () => {
+	it("says no kind and nothing of one where a start made in code names none", async () => {
 		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
 		const answer = await sproutFrom(
@@ -156,21 +101,60 @@ describe("the model mesh_sprout asks for", () => {
 			"42P0R4",
 			run,
 			undefined,
-			seated({ kestrel: true }),
+			seat(),
 		);
 
-		expect(models(args[0]), "the model asked for").toEqual([]);
+		expect(kinds(args[0]), "the kind said").toEqual([]);
 		expect(said(answer), "no word of a kind").not.toContain("kind");
 	});
 
 	// Its parser refuses before any node is asked, so nothing began: the
-	// start is asked naming none, as before a kind chose one.
-	it("asks once more naming no model where this machine's mycelium takes none", async () => {
+	// start is asked saying none, as before a call said a kind.
+	it.each([
+		[
+			"in its own mark",
+			64,
+			"\u2715 unexpected argument '--kind' found tip: a similar argument exists: '--in'\n  try  mycelium sprout --help\n",
+		],
+		["as clap says it", 2, "error: unexpected argument '--kind' found\n"],
+	])(
+		"asks once more saying no kind where this machine's mycelium refuses the flag %s",
+		async (_how, code, stderr) => {
+			const { run, args } = inTurn([
+				{ code, stdout: "", stderr },
+				{ code: 0, stdout: SPROUTED, stderr: "" },
+			]);
+
+			const answer = await sproutFrom(
+				{ words: "tea", kind: "find" },
+				"/work",
+				"42P0R4",
+				run,
+				undefined,
+				seat(),
+			);
+
+			expect(args.map(kinds), "the kind each ask said").toEqual([
+				["--kind=find"],
+				[],
+			]);
+			expect(said(answer), "it began").toMatch(/^Asked on skiff, /u);
+			expect(said(answer), "what became of its kind").toContain(UNSAID);
+			expect(said(answer), "no word that it went").not.toContain(
+				"went with it",
+			);
+		},
+	);
+
+	// A node reads no ask it knows no field of, so nothing began there
+	// either.
+	it("asks once more saying no kind where its node refuses the field", async () => {
 		const { run, args } = inTurn([
 			{
-				code: 2,
-				stdout: "",
-				stderr: "error: unexpected argument '--model' found\n",
+				code: 1,
+				stdout:
+					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
+				stderr: "",
 			},
 			{ code: 0, stdout: SPROUTED, stderr: "" },
 		]);
@@ -181,44 +165,71 @@ describe("the model mesh_sprout asks for", () => {
 			"42P0R4",
 			run,
 			undefined,
-			seated({ kestrel: true }),
+			seat(),
 		);
 
-		expect(args.map(models), "the model each ask named").toEqual([
-			["--model=role/find"],
+		expect(args.map(kinds), "the kind each ask said").toEqual([
+			["--kind=find"],
 			[],
 		]);
 		expect(said(answer), "it began").toMatch(/^Asked on skiff, /u);
-		expect(said(answer), "what became of its kind").toContain(
-			"Its kind chose no model: this machine's mycelium is from before a sprout named one",
-		);
+		expect(said(answer), "what became of its kind").toContain(UNSAID);
 	});
 
-	it("says what the kind chose of a start that may have begun, and nothing of one that didn't", async () => {
+	it("says a kind went unsaid where mycelium asked its node once more without it", async () => {
+		const { run, args } = answering({
+			code: 0,
+			stdout: SPROUTED,
+			stderr:
+				"mycelium sprout: the node here is from before a sprout said its kind of work, so it is asked once more without it\n",
+		});
+
+		const answer = await sproutFrom(
+			{ words: "tea", kind: "find" },
+			"/work",
+			"42P0R4",
+			run,
+			undefined,
+			seat(),
+		);
+
+		expect(args, "how often it was asked").toHaveLength(1);
+		expect(said(answer), "what became of its kind").toContain(UNSAID);
+	});
+
+	it("asks no second time where the start is refused for another reason, and says nothing of its kind", async () => {
+		const { run, args } = inTurn([
+			{ code: 1, stdout: "", stderr: "no room for it\n" },
+			{ code: 0, stdout: SPROUTED, stderr: "" },
+		]);
+
+		const refused = await sproutFrom(
+			{ words: "tea", kind: "find" },
+			"/work",
+			"42P0R4",
+			run,
+			undefined,
+			seat(),
+		);
+
+		expect(args, "how often it was asked").toHaveLength(1);
+		expect(said(refused), "one that began nothing").toMatch(
+			/^⊘ Nothing was sprouted: no room for it/u,
+		);
+		expect(said(refused), "no word of a kind").not.toContain("Its kind");
+	});
+
+	it("says nothing of the kind of a start that only may have begun", async () => {
 		const mayHave = await sproutFrom(
 			{ words: "tea", kind: "find" },
 			"/work",
 			"42P0R4",
 			answering({ code: null, stdout: "", stderr: "", timedOut: true }).run,
 			undefined,
-			seated({ kestrel: true }),
-		);
-		const refused = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			answering({ code: 1, stdout: "", stderr: "no room for it\n" }).run,
-			undefined,
-			seated({ kestrel: true }),
+			seat(),
 		);
 
-		expect(said(mayHave), "one that may have begun").toContain(
-			"Its kind, find, went as role/find",
-		);
-		expect(said(refused), "one that began nothing").toMatch(
-			/^⊘ Nothing was sprouted: no room for it/u,
-		);
-		expect(said(refused), "no word of a kind").not.toContain("Its kind");
+		expect(said(mayHave), "no word of a kind").not.toContain("Its kind");
 	});
 });
 

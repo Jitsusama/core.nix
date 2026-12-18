@@ -9,23 +9,20 @@
  *
  * A spawn may say the kind of work it hands over in a model's place,
  * and the kind's role is then named as the model (lib/roles/kinds.ts)
- * where the spawn names no model itself, starts a fresh pi, and the
- * machine it lands on takes a role (lib/mesh/sprout-kind.ts). Anywhere
+ * where the spawn names no model itself and starts a fresh pi on this
+ * machine, whose pi holds the roles as models (lib/roles/
+ * registered.ts). A pi that holds none ends at once on a role, and
+ * nothing here says what a pi on another machine holds, so anywhere
  * else the session runs on what the spawn would have started it on
  * with no kind said, and the answer says why the kind chose nothing.
  */
 
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import {
-	kindChose,
-	kindRefused,
-	type TakesRole,
-	takesRoleHere,
-} from "../../../lib/mesh/sprout-kind.ts";
+import { kindRefused } from "../../../lib/mesh/sprout-kind.ts";
 import {
 	isWorkKind,
 	ROLE_PROVIDER,
 	roleOfKind,
+	rolesHeld,
 } from "../../../lib/roles/index.ts";
 import {
 	isThinkingLevel,
@@ -145,10 +142,12 @@ interface KindAsked extends ModelAsked {
  * Why a spawn that says `asked.kind` opens nothing, if it does: a word
  * that is no kind of work, or a kind beside a command of the caller's
  * own, which starts what it says and so takes no model from a kind.
+ * A blank one is one left out, as a spawn's other blank words are.
  */
 export function spawnKindRefused(asked: KindAsked): string | undefined {
-	if (asked.kind === undefined) return undefined;
-	const refused = kindRefused(asked.kind.trim(), "hypha inoculate");
+	const kind = asked.kind?.trim();
+	if (!kind) return undefined;
+	const refused = kindRefused(kind, "hypha inoculate");
 	if (refused) return `Nothing was opened: ${refused}`;
 	if (!asked.command?.trim()) return undefined;
 	return "kind can't go with command, which starts what it says; name a model in it (pi --model provider/id:level), or leave command out. Nothing was opened.";
@@ -174,16 +173,16 @@ interface OnKind {
 /**
  * What the session of a spawn that asked `asked` runs on, given
  * `runsOn`, what it would run on with no kind said: the kind's role,
- * at the effort the spawn named and no other, where `lands` and
- * `takes` say a role can be started there.
+ * at the effort the spawn named and no other, where `lands` says a
+ * pi starts on this machine and `held` that this machine's pi holds
+ * the roles.
  */
-export async function spawnOnKind(
+export function spawnOnKind(
 	asked: KindAsked,
 	runsOn: Runs,
 	lands: Lands,
-	takes: TakesRole = takesRoleHere,
-	here: string = thisMachine(),
-): Promise<OnKind> {
+	held: boolean = rolesHeld(),
+): OnKind {
 	const kind = asked.kind?.trim();
 	if (!isWorkKind(kind)) return { runs: runsOn };
 	const nothing = (why: string): OnKind => ({
@@ -203,22 +202,27 @@ export async function spawnOnKind(
 			`${lands.swapped} is started there in pi's place, which keeps its own`,
 		);
 	}
-	const chose = await kindChose(
-		kind,
-		{ machine: lands.machine ?? here, here },
-		takes,
-	);
-	if (chose.model === undefined) return { runs: runsOn, said: chose.said };
+	const role = roleOfKind(kind);
+	const model = `${ROLE_PROVIDER}/${role}`;
+	if (lands.machine !== undefined) {
+		return nothing(
+			`nothing here says the pi on ${lands.machine} holds a role as a model, and one that holds none ends at once on ${model}, so it runs on what the spawn would have started it on`,
+		);
+	}
+	if (!held) {
+		return nothing(
+			`this machine's pi holds no role as a model and would end at once on ${model}, so it runs on what the spawn would have started it on`,
+		);
+	}
 	const level = asked.thinking?.trim() ? runsOn.thinkingLevel : undefined;
+	const said = `Its kind, ${kind}, went as ${model}: it runs on what this machine's table names for that kind of work.`;
 	return {
 		runs: {
 			ok: true,
-			model: { provider: ROLE_PROVIDER, id: roleOfKind(kind) },
+			model: { provider: ROLE_PROVIDER, id: role },
 			...(level ? { thinkingLevel: level } : {}),
 		},
-		said: level
-			? `${chose.said} It thinks at ${level}, as the spawn named.`
-			: chose.said,
+		said: level ? `${said} It thinks at ${level}, as the spawn named.` : said,
 	};
 }
 
