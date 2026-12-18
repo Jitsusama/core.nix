@@ -10142,6 +10142,32 @@ person, whether it says them to a node or lays them as an inbox file
 itself. A parked session's holder reads an inbox file as the harness
 does (A Held Session), and wakes its session for none that says
 `"no_turn": true` with no `act`, whoever the file says it is from.
+A steer that is an answer or words may say `kept`, where the person's
+lists kept the answer it holds and hand it later than the person
+gave it, so that its session reads it as given at that second and not
+as a line typed when it was handed. It is an object of three words and
+no other. `given` is when the person gave it, written as `at` is.
+`since` is the `since` of the ask it answered, letter for letter as
+that ask's session showed it (its `kind`, `since` and `said`), so it
+is the ask's own start and never since when the answer was kept: one
+line of at most 200 characters. `hash` is sixteen hex digits that sum
+what that ask said, as whatever kept the answer sums it. `since` and
+`hash` may each be left out. It is written with the rest where it is
+shaped so; of any other shape, or beside any other act, it is passed
+over as a field of no name is, and refuses no steer. It is one more
+field of a line the node writes anyway and goes with that line, so
+the node keeps nothing new between asks, and the node reads nothing
+by it: it wakes, parks and orders no session for it, and takes or
+turns back no answer by it. A steer that says `kept` at all, in that
+shape or any other, is never written as typed: `"typed": true`
+beside it is passed over, whoever asked, and the steer is refused for
+neither word, since words typed read in their session as a line typed
+as they arrive, which an answer kept was not. A node from before the
+word writes the steer without it, so its session reads the answer as
+given when it was handed.
+Known wrong: a pick passed on for a session another machine's node
+told of (`SteerPassed`, The Person's Marks) says only what a pick
+says, so one that was kept goes without the word.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
