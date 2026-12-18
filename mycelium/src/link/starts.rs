@@ -259,6 +259,8 @@ pub(super) enum Asked {
     SettleLanded(super::settle::landed::Arrival),
     /// Say the moves it holds a line of over the last `hours`.
     Moves { hours: u16 },
+    /// Say whether the carry it says, of a session here, would land there.
+    Lands(Box<crate::wire::LandsAsked>),
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

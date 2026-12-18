@@ -43,8 +43,9 @@ pub(super) fn request_said(line: String) -> Result<Request, String> {
 impl<S: Store> Shared<S> {
     /// Answers what the end of a link hands this node for the machine
     /// it links: an ask after an arrival ([`Self::unbegun`]), an ask
-    /// to settle a carry now ([`Self::settle_asked`]) or to lay a
-    /// pass ahead ([`Self::lay_ahead_asked`]), an ask to take the
+    /// to settle a carry now ([`Self::settle_asked`]), to lay a
+    /// pass ahead ([`Self::lay_ahead_asked`]) or to say whether a
+    /// carry would land ([`Self::lands_asked`]), an ask to take the
     /// scratch a carry left ([`Self::settle_landed`]), a
     /// secret's value ([`Self::secret`]), a stop's record to keep or
     /// drop ([`Self::stop_kept`]), its starts to stop, resume or
@@ -60,6 +61,7 @@ impl<S: Store> Shared<S> {
             Request::SettleAsked(asked) => self.settle_asked(asked).await,
             Request::LayAheadAsked(asked) => self.lay_ahead_asked(asked).await,
             Request::SettleLanded(asked) => self.settle_landed(asked).await,
+            Request::LandsAsked(asked) => self.lands_asked(asked).await,
             Request::Secret(given) => self.secret(given).await,
             Request::Stops(asked) => self.stop_kept(asked).await,
             Request::StartsOf(asked) => self.starts_of(asked).await,

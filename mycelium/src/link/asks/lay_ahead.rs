@@ -135,13 +135,15 @@ async fn handed(node: PathBuf, here: String, asked: LayAheadAsked) -> Reply {
 
 impl<S: Store> End<S> {
     /// Hands the other end's ask of this machine's node on: one to
-    /// settle a carry ([`Self::settle`]) or one to lay a pass ahead
-    /// ([`Self::lay_ahead`]). Any other frame is none of these, and
-    /// is passed over.
-    pub(in crate::link) fn settle_or_lay(&mut self, asked: Frame) {
+    /// settle a carry ([`Self::settle`]), one to lay a pass ahead
+    /// ([`Self::lay_ahead`]) or one whether a carry would land here
+    /// ([`Self::lands`]). Any other frame is none of these, and is
+    /// passed over.
+    pub(in crate::link) fn for_node(&mut self, asked: Frame) {
         match asked {
             Frame::Settle { ask, session, tree } => self.settle(ask, session, tree),
             Frame::LayAhead(asked) => self.lay_ahead(asked),
+            Frame::Lands(asked) => self.lands(asked),
             _ => {}
         }
     }

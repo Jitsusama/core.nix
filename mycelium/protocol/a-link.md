@@ -57,6 +57,7 @@ The lines are:
    "homes",
    "hyphae",
    "joins_back",
+   "lands",
    "lays_ahead",
    "lends",
    "lists",
@@ -313,6 +314,10 @@ The lines are:
    that waits on the other end's machine (`JoinBack`, frame 48), or
    refuses it saying why; an end from before it would skip the
    frame, so it is asked none.
+   `lands` says it hands its node an ask whether a carry would
+   land on its machine (`Lands`, frame 52), or says why it can't
+   say; an end from before it would skip the frame, so it is asked
+   none.
    `lays_ahead` says it hands its node an ask to lay a pass ahead of
    a session's carry on its machine, or to drop that landing
    (`LayAhead`, frame 49), or refuses it saying why; an end from
@@ -5379,6 +5384,48 @@ The lines are:
     dropped it, since its asker reads a silence as nothing read and
     says what its own machine holds. It crosses no link with the
     machine that keeps copies.
+
+52. `{"Lands": {"ask", "session", "quest", "fence", "trees"}}`:
+    say whether the carry of `session`, which runs on the sending
+    end's machine, would land on the other end's machine with these
+    `trees`, in the fence `fence`, left out for none: the fence the
+    sending end's node reads that session to run in, never a word
+    of the session's. Each tree is
+    `{"path", "origin", "branch", "head", "uncommitted", "own"}`,
+    the last two left out where false (The Socket, `LandsAsked`).
+    It is answered by `Started` with `{"WouldLand": {"refusals",
+    "unjudged"}}`, each thing that machine's node says would refuse
+    the carry and how many trees it could tell nothing of, left out
+    where none, or an error that opens `MACHINE
+    can't say whether this carry would land: ` and ends on why. A
+    session asks it through its own machine's node, before it
+    quits ([A Session Asks Whether Its Carry Would
+    Land](carrying-a-quest.md#a-session-asks-whether-its-carry-would-land)).
+    An end hands the ask to its node, naming as `from` the machine
+    its link proved and never a word of the frame, only where
+    something proved which machine the other end is, the key its
+    link came in by or its own dial of a line of its SSH file:
+    `HERE can't say whether this carry would land: it answers only
+    over a link something proved the other end of, which this one
+    isn't`. Nor does it hand on one that names more than its
+    bounds (The Socket), `... the ask names no session or hypha, or
+    names more than its bounds`. An end with no node beside it
+    says `... it runs beside no node to ask`, and one whose node
+    couldn't be asked, or went before it answered, `... its node
+    couldn't be asked, or went before it answered (WHY)`. Its log
+    says `OTHER asked whether a carry would land here, and wasn't
+    answered: WHY; said once a reason while this link stands`,
+    each of the three reasons once a link, and says nothing of an
+    ask it handed on. An end sends it only to one saying `lands`;
+    where the other end didn't say it, the ask is answered at the
+    asking end, `OTHER can't say whether this carry would land:
+    its node is from before this ask`, and nothing crosses. A link
+    the other machine dialled carries one where it said `lands` as
+    it connected. The answer is waited on fifteen seconds, since
+    the node asked ends its program at ten. The ask is made once:
+    it is put to no second link where the first dropped it, and
+    nothing asks it again, since nothing waits on it but a carry
+    that goes on without it.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

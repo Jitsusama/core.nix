@@ -8,6 +8,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
+use std::time::Duration;
 
 use super::{Outcome, Settler, judged, said_beside};
 use crate::carry::PI_CARRY;
@@ -35,6 +36,14 @@ impl Settler {
     #[must_use]
     pub fn program(&self) -> &Path {
         &self.settles.program
+    }
+
+    /// How long one settling may take before the log says it is
+    /// waited on, by which the node bounds an ask of the program
+    /// that changes nothing.
+    #[must_use]
+    pub fn answers_within(&self) -> Duration {
+        self.settles.answers_within
     }
 
     /// Asks `pi-carry` to settle `carry`, in the node's own environment

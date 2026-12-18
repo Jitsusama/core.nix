@@ -56,10 +56,12 @@ pub(in crate::node) struct Word<'a> {
     pub quest: &'a str,
     /// The machine whose node asks it, which that hypha is shared
     /// with; or none for a word whose hypha is held as one asked
-    /// here: one run for a session that stands on this machine, or
+    /// here: one run for a session that stands on this machine,
     /// one whose caller holds what it touches to this node's own
-    /// record. Either is its caller's to have read: nothing here
-    /// looks at a session.
+    /// record, or one for a session this node sees running on the
+    /// machine that asks and hears say there that it extends that
+    /// hypha. Each is its caller's to have read: nothing here looks
+    /// at a session.
     pub from: Option<&'a str>,
     /// The word's own name, as `ahead`, and the session it is run
     /// for, which the log names its lines by.

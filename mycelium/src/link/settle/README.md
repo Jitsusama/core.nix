@@ -10,3 +10,6 @@ What `../settle.rs` keeps apart from itself:
   own node, refused whole where nothing proved the other end, where
   the arrival is no object or past its bound, or where no node runs
   beside.
+- `lands.rs`: whether a carry would land on this machine, asked
+  before its session quits: the other end's ask, handed to this
+  machine's node, and which of the two asks of a carry a frame is.

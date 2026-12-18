@@ -125,6 +125,8 @@ keyed, and costs its ask that word alone.
 | `{"LayAhead": {"quest", "session", "to", "drop"?}}` | `{"LaidAhead": {"pass"?, "no_scratch"?, "whole_next"?, "dropped"?, "files"?, "bytes"?, "why"?, "trees"?}}`, what came of the pass ahead of `session`'s scratch of the hypha `quest` asked laid on the machine `to`, where that session will land, or with `drop` of that pass asked dropped, as that machine's node said it: `pass` the pass that stands laid whole, or with `no_scratch` a pass with no scratch, which names trees and holds nothing of it, or `why` none was, and `trees` what cutting that session's trees ahead came to there. This node asks only for a session that stands here, for the person, its own programs or that session itself, and waits with no bound of its own: the run's end there ends the wait, or the link's, said as an `Err` once no link holds for it, as is why nothing was asked ([A Node Asks the Landing Machine to Lay a Pass Ahead](carrying-a-quest.md#a-node-asks-the-landing-machine-to-lay-a-pass-ahead)) |
 | `{"LayAheadAsked": {"quest", "session", "fence", "drop"?, "from"?}}` | `{"LaidAhead": {"pass"?, "no_scratch"?, "whole_next"?, "dropped"?, "files"?, "bytes"?, "why"?, "trees"?}}`, what came of `pi-carry ahead` run here for `session`, as a session's account in `fence` or a stricter one, to the end of its link with `from` alone and only where `session` neither stands here nor has a start in hand and `quest` is shared here with `from`, or an `Err` saying why nothing ran (the same section) |
 | `{"MovesFor": {"hours", "from"?}}` | `{"Moves": {"by", "line"?, "moves", "left_out"?}}`, the moves this machine holds a line of over the last `hours`, 1 to 336, in the lines `mycelium timings --moves` prints, the newest 256 at most, read as it is asked, to the end of its link with `from` alone and only where this node's book says it made `from`, or an `Err` saying why none is said ([A Worker Machine Asks for the Hour's Moves](carrying-a-quest.md#a-worker-machine-asks-for-the-hours-moves)) |
+| `{"Lands": {"machine", "quest", "trees"}}` | `{"WouldLand": {"refusals", "unjudged"?}}`, each thing `machine` says would refuse the carry of the session asking, of `quest` with these `trees`, and how many of them it could tell nothing of, so only an empty list with no count says it would land: this node asks that machine for the session it proves asks and for no other, in the fence it reads that session to run in, or an `Err` that opens `MACHINE can't say whether this carry would land: ` and is no refusal ([A Session Asks Whether Its Carry Would Land](carrying-a-quest.md#a-session-asks-whether-its-carry-would-land)) |
+| `{"LandsAsked": {"session", "quest", "fence"?, "trees", "from"?}}` | `{"WouldLand": {"refusals", "unjudged"?}}`, each thing this machine's `pi-carry` says would refuse the carry of `session` here and how many trees it could tell nothing of, to the end of its link with `from` alone and only where this node sees `session` running on `from` and hears it say `quest` there, `fence` being the word of `from`'s node, or an `Err` that opens the same way (the same section) |
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
@@ -720,6 +722,7 @@ written after `machine` in alphabetical order and read by name:
 - `held`
 - `hyphae`
 - `joins_back`
+- `lands`
 - `lays_ahead`
 - `machine_moved`
 - `moves`
@@ -902,6 +905,10 @@ A link says `joins_back` as it connects too, since one from before
 it can't read a `JoinBack`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is too old to carry an ask
 to join a window back`.
+A link says `lands` as it connects too, since one from before it
+can't read a `Lands`, and to one that doesn't the node answers that
+ask itself as `<machine> can't say whether this carry would land:
+the link that reaches it is from before this ask`.
 A link says `lays_ahead` as it connects too, since one from before
 it can't read a `LayAhead`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is from before this ask,

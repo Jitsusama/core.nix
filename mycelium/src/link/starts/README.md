@@ -12,7 +12,8 @@ What `../starts.rs` keeps apart from itself for its length:
   to that link first, and the asking of the node that told a
   session's stub to pass a steer on to the machine it lives on.
 - `settle.rs`: the asking of another machine that it let go the
-  trees a carry left there, through the link reaching it, and how
-  long its answer is waited on.
+  trees a carry left there, and whether a carry would land there,
+  each through the link reaching it, and how long the answer of
+  each is waited on.
 - `unsent.rs`: why a machine asked through its link answered
   nothing, and whether the ask went to the link first.

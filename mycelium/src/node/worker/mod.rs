@@ -326,6 +326,7 @@ async fn serve_session<S: Store>(
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
         Ok(Asked::Settle(asked)) => holdings.settle_there(&shared, client, asked, writing).await,
+        Ok(Asked::Lands(asked)) => holdings.lands_there(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
@@ -390,6 +391,19 @@ async fn open_watch<S: Store>(
     };
     let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
     watch.keep(shared, holdings, recent, lines, writing).await;
+}
+
+/// What `asked`, a session's ask of its carry that is the first and
+/// only ask of a connection of its own, is answered on one that holds
+/// a presence: whether the carry would land, or else to settle one.
+fn opens_its_own(asked: &Asked) -> String {
+    let lands = matches!(asked, Asked::Lands(_));
+    if lands {
+        own::lands::OPENS
+    } else {
+        own::settle::OPENS
+    }
+    .to_owned()
 }
 
 /// A connection holding a presence.
@@ -478,7 +492,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
                     }
-                    Ok(Asked::Settle(_)) => Err(own::settle::OPENS.to_owned()),
+                    Ok(asked @ (Asked::Settle(_) | Asked::Lands(_))) => Err(opens_its_own(&asked)),
                     Ok(
                         Asked::Sprout(_)
                         | Asked::Regrow(_)

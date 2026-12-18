@@ -73,6 +73,11 @@
 //!   scratch taken by `pi-carry`, run as a session's account runs,
 //!   only for the machine this node's own record says the session
 //!   left for.
+//! - `lands/`: whether a carry would land, asked before its session
+//!   quits: a session that runs here asks the machine its carry is
+//!   bound for through this node, and this node answers the same
+//!   ask of another machine's by what its own `pi-carry` says of
+//!   the trees here.
 //! - `lays_ahead.rs`: a pass ahead of a session that runs here,
 //!   asked laid on the machine it will land on through this node,
 //!   or its landing there dropped.
@@ -118,6 +123,7 @@ mod fixed_word;
 mod gave_beside;
 pub(super) mod judged;
 mod kept;
+mod lands;
 mod lay_ahead_asked;
 mod lays_ahead;
 mod looked_at;
@@ -140,8 +146,20 @@ mod told_beside;
 mod unended;
 mod whys;
 
-/// What the node's one answer says of three asks answered elsewhere.
+/// What the node's one answer says of the asks answered elsewhere.
 pub(super) const ANSWERED_BY: &str = "an asked carry is answered by `carry_asked`, an ask to \
-    settle by `settle_for_asker`, one to lay a pass ahead by `lay_ahead_for_asker`";
+    settle by `settle_for_asker`, one to lay a pass ahead by `lay_ahead_for_asker`, one \
+    whether a carry would land by `lands_for_asker`";
+
+/// Whether `asked` is what a process here asks of another machine
+/// for a session that runs here, each answered by
+/// [`super::Shared::left_asked`].
+pub(super) fn is_asked_afar(asked: &crate::wire::Request) -> bool {
+    use crate::wire::Request;
+    matches!(
+        asked,
+        Request::Settle(_) | Request::LayAhead(_) | Request::Lands(_)
+    )
+}
 
 pub(super) use own_failed::OwnFailed;

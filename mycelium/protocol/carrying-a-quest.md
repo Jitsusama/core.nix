@@ -3866,6 +3866,140 @@ were cut, and said last. A node from before this word answers
 `SettleLanded` as it answers any line it can't read, and takes
 nothing.
 
+### A Session Asks Whether Its Carry Would Land
+
+A carry is refused where it lands, by what stands there: a tree of
+the same branch that holds commits the carried one lacks, for one.
+Before its carry is refused the session has quit where it ran, and
+until its node brings it back it runs on neither machine. Only the
+machine a carry is bound for reads its own trees, so the session asks
+it first, through its own machine's node, and quits only where that
+machine says nothing there would refuse it and counts no tree it
+could tell nothing of. Nothing is carried by the ask and nothing
+changes where it is asked.
+
+The session asks `{"Lands": {"machine", "quest", "trees"}}` at its
+node's socket, or on a worker machine at the worker socket, as the
+first ask of a connection of its own. `machine` is the machine the
+carry is bound for and `quest` the quest carried. Each of `trees`
+is `{"path", "origin", "branch", "head", "uncommitted", "own"}`:
+where the tree lies under home, opening `~/`, the same on both
+machines; the address of its origin; its branch; the commit that
+branch is at, as its whole hex; whether it holds changes no commit
+has; and whether the session made it, the last two left out where
+false. It names no session, and one it names is passed over: the
+node asks for the session it reads asking, as it does of a settling
+(above), so one session asks of no other's carry. It names no fence
+either, and one it names is passed over: the program that answers
+runs on the machine asked in the fence the asking node says, which
+is that node's own word and never the session's. The node says the
+fence it would have that session's arrival declare were its carry
+told at this ask, strict where what the session runs in can't be
+read, and at the worker socket no looser than the fence it said it
+started the session's hold in, strict where it can't say that. So no
+session has a program run for it outside the fence it runs in.
+
+Each word is held to a bound, and an ask past any is asked of no
+machine: a machine of some bytes, at most 253, with no space or
+control character; a quest of some bytes, at most 128, with none
+either and no `-` first; at most 64 trees, whose words come to at
+most 196608 bytes between them; a path that opens `~/`, names
+something under it, climbs by no `..` and is at most 4096 bytes; an
+origin of at most 2048; a branch of at most 255; a head of 40 to 64
+hex digits; and no path, origin or branch that opens with `-` or
+holds a control character, so the program handed them reads none as
+an option. Nor is the node's own machine asked.
+
+The node hands the ask to the link that reaches `machine`, which
+carries it as `Lands` (A Link, frame 52) to an end that hands its
+own node `{"LandsAsked": {"session", "quest", "fence", "trees",
+"from"}}`, `from` the machine its link proved. The ask is made once
+and waited on fifteen seconds; it is put to no second link where
+the first dropped it, and nothing asks it again.
+
+The node asked answers only the end of its link with `from`, proved as
+the end that relays a start is, an ask within the same bounds, with a
+session id held as a quest's is, and only where it sees `session`
+running on `from` and hears it say there that it extends `quest`.
+Where a line is said in an answer's place for want of any of those, no
+program is run and no folder is made. An ask it answers has it run
+`pi-carry lands QUEST --session SESSION` as that session would run
+once it arrived, and never as its own account: as a pass ahead is
+laid (A Node Asks the Landing Machine to Lay a Pass Ahead), through
+the words this machine declares for a run in the session's fence, the
+login shell inside it, the fence the one the ask says, raised as that
+run's is, and told the `tmp` of the quest's scratch as its temporary
+folder and no session. A run in a fence makes that folder where there
+is none and leaves it, empty, for the arrival. The node hands the
+program on its input one JSON object,
+`{"from", "fence", "trees"}`, of at most 262144 bytes, `fence` the fence
+it runs in, left out for none. The program writes one line, `{"kind":
+"lands", "refusals": [...], "unjudged": N}`, and ends 0 where the list
+is empty and 1 where it holds any; each refusal is some bytes and fewer
+than 240, there are at most 64, and `unjudged` counts the trees it could
+tell nothing of, at most 64. The node answers `{"WouldLand":
+{"refusals", "unjudged"}}`, the list as the program said it and its
+count, left out where it is 0. One such program runs at once for a
+machine that asks, and one that has not answered and ended in ten
+seconds is ended with all it started, since it changes nothing. What the
+program writes to its standard error goes to the node's log a line each,
+`pi-carry lands of SESSION says: LINE`, cut to 480 characters, as does
+`FROM's node asks whether a carry of its session SESSION would land
+here; trees named: N` for each ask handed to it.
+
+Only a list that holds a refusal refuses a carry, and only an empty list
+with no `unjudged` says it would land: a count is no yes for the trees
+counted, and names none of them. Everything else is an error of one line
+that opens `MACHINE can't say whether this carry would land: ` and ends
+on why, which the session reads as no word of its carry and carries on
+as it would have with no ask. The machine asked says so of: a client
+that names no `from`, `it answers only the end of its link with the
+machine the session runs on`; an asker not proved that end, `this asker
+isn't proved the end of its link with the machine that asks`; an ask
+past its bounds, `the ask names no session or hypha, or one past 128
+bytes, more than 64 trees, a tree past its bounds, or trees past 196608
+bytes between them`; a session it doesn't see there, `it doesn't see
+that session running on FROM now`; a session it hears say there that it
+extends another hypha, or none, `it doesn't hear that session on FROM
+say it extends the hypha named`; trees that say more than the program
+reads once written, `what it would bring is past 262144 bytes said
+whole, and pi-carry reads no more`; a second ask while one runs, `HERE
+is answering another such ask of FROM now, and answers one at once`; a
+machine that declares no words for that fence, `it has no way to run
+pi-carry in that session's fence: WHY`; one that can't have the quest's
+scratch, `it has no scratch of that hypha to run pi-carry in: WHY`, WHY
+in each cut to 240 characters with no control character as itself; a
+program that didn't run, `pi-carry didn't run on HERE (WHY)`; one ended
+at its time, `pi-carry on HERE gave no answer in 10 seconds and was
+ended`; one that ended 64, which is how a harness from before the ask
+ends, `pi-carry on HERE is from before this ask`; one that ended
+otherwise, a signal's end said as 128 and the signal's number, `pi-carry
+on HERE ended CODE, which is no answer`; and one that ended 0 or 1 with
+no such line, a line that says no `unjudged`, a list its end disagrees
+with or more than an answer holds, `pi-carry on HERE gave no answer its
+node can read`.
+
+The session's own node says so, of itself, of: an asker it proves no
+session, with why; an ask past its bounds, `the ask names no machine or
+hypha, more than 64 trees, a tree past its bounds, or trees past 196608
+bytes between them, so no machine was asked`; an ask that names its own
+machine, `it is the machine that session runs on, and a carry is bound
+elsewhere`; an ask no link took, `it asked nothing: WHY`; one that went
+and has no answer, `it heard no answer to its ask: WHY`; an answer that
+says more than one holds, `MACHINE answered more than such an answer
+says, past 64 refusals, one of 240 bytes or more, or more than 64 trees
+unjudged`; and any other answer, `MACHINE answered what is no answer to
+this ask`. At the worker socket it says so too where it `lists no
+session in HOLD, so it can't tell whose carry is asked of and asks no
+machine`, or `more than one`, and where it `can't prove the session
+listed in HOLD is that hold's own, so it asks no machine`. One on a
+connection holding a presence is refused, `an ask whether a carry would
+land opens a connection of its own`. A refusal the machine asked or the
+link said in other words is said as that machine's, after the same
+opening, with no control character as itself and cut to 480 characters.
+A node from before this word answers `Lands` and `LandsAsked` as it
+answers any line it can't read.
+
 ### A Machine Easing Itself
 
 A node run with `--eases` looks each minute at what its machine would

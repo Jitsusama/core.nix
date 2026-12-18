@@ -489,6 +489,12 @@ pub enum Frame {
         /// How many hours back it reads.
         hours: u16,
     },
+    /// Ask the other end's node whether a carry would land there
+    /// ([`Lands`]), answered by [`Frame::Started`] with what that
+    /// node said would refuse it.
+    ///
+    /// [`Lands`]: crate::link::settle::lands::Lands
+    Lands(crate::link::settle::lands::Lands),
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by

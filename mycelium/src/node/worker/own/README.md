@@ -13,6 +13,11 @@ What `../own.rs` keeps apart from itself:
   begun since, and as stopped where it didn't come back. A first
   that didn't come back is begun again on the harness laid before,
   and no session names a harness in the node's store for itself.
+- `lands.rs`: whether its carry would land, as the session of a
+  hold asks of the machine that carry is bound for before it
+  quits: asked for the one session the node lists in the hold the
+  asking process runs in, and only where the node took that
+  session's presence from a process in that hold.
 - `launched.rs`: what bounds a command a session names for its
   own hold: the fence its node said of the hold, and its holder's
   own words, read where the kernel shows them, which must tell it

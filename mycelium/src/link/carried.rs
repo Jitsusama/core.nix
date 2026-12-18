@@ -156,6 +156,7 @@ enum Carried {
     Moves {
         hours: u16,
     },
+    Lands(Box<crate::wire::LandsAsked>),
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -225,6 +226,7 @@ impl Carried {
             Asked::LayAhead(asked) => Self::LayAhead(asked),
             Asked::SettleLanded(of) => Self::SettleLanded(of),
             Asked::Moves { hours } => Self::Moves { hours },
+            Asked::Lands(asked) => Self::Lands(asked),
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -304,6 +306,7 @@ impl Carried {
             Self::LayAhead(asked) => Asked::LayAhead(asked),
             Self::SettleLanded(of) => Asked::SettleLanded(of),
             Self::Moves { hours } => Asked::Moves { hours },
+            Self::Lands(asked) => Asked::Lands(asked),
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

@@ -193,6 +193,11 @@ pub(super) enum Asked {
     /// ([`crate::wire::Request::Settle`]), as the first and only ask
     /// of a connection of its own ([`super::own::settle`]).
     Settle(crate::wire::Settle),
+    /// Whether the asker's own session's carry would land on the
+    /// machine it names, as the node's own socket takes it
+    /// ([`crate::wire::Request::Lands`]), as the first and only ask
+    /// of a connection of its own ([`super::own::lands`]).
+    Lands(crate::wire::Lands),
     /// A session of this machine begun again on its own conversation
     /// under a new hold, as the node's own socket takes it
     /// ([`crate::wire::Request::Regrow`]), as the first and only ask
@@ -371,6 +376,9 @@ pub(super) enum Said {
     /// What became of the trees its session left on the machine it
     /// asked, as that machine said it.
     Settled(crate::wire::Settled),
+    /// Each thing the machine its session's carry is bound for said
+    /// would refuse that carry, and none where it would land.
+    WouldLand(crate::wire::WouldLand),
     /// The session asked for, regrown, and present.
     Regrew(Box<crate::wire::Regrew>),
     /// What a glimpse read of a daemon, as it wrote it.

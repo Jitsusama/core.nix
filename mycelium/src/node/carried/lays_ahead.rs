@@ -43,12 +43,14 @@ const ASKS_MOST: usize = 3;
 impl<S: Store> Shared<S> {
     /// Answers what a process here asks of another machine for a
     /// session that runs here: to let go the trees its carry left
-    /// there ([`Self::settle_for_asker`]), or to lay a pass ahead of
-    /// it there ([`Self::lay_ahead_for_asker`]).
+    /// there ([`Self::settle_for_asker`]), to lay a pass ahead of it
+    /// there ([`Self::lay_ahead_for_asker`]), or to say whether its
+    /// carry would land there ([`Self::lands_for_asker`]).
     pub(in crate::node) async fn left_asked(&self, of: Request) -> Reply {
         match of {
             Request::Settle(asked) => self.settle_for_asker(asked).await,
             Request::LayAhead(asked) => self.lay_ahead_for_asker(asked).await,
+            Request::Lands(asked) => self.lands_for_asker(asked).await,
             _ => Err(super::ANSWERED_BY.to_owned()),
         }
     }
