@@ -4,13 +4,17 @@
 //! And the fence a start's answer says its hold began in: each word
 //! handed on as it was said, the key left out where none is said, and
 //! a word this build doesn't know read as not said, the rest of the
-//! answer whole.
+//! answer whole. And what a start and a sprout say of a rehearsal:
+//! `true` alone, written as no key where none, and no start or
+//! sprout at all in any other shape.
 
 use std::path::PathBuf;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::wire::{Start, Started, TITLE_LONGEST, title_refused};
+use crate::wire::{Sprout, Start, Started, TITLE_LONGEST, title_refused};
 
 #[test]
 fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
@@ -250,6 +254,80 @@ fn a_starts_answer_says_each_fence_on_as_it_read_it() {
             handed_on(&said),
             said,
             "wanted the fence `{word}` handed on as it was said"
+        );
+    }
+}
+
+/// What `said` is written as once it is read as a `T`, or why it is
+/// none.
+fn written_again<T: DeserializeOwned + Serialize>(said: &Value) -> Result<Value, String> {
+    let read = serde_json::from_value::<T>(said.clone()).map_err(|why| why.to_string())?;
+    Ok(serde_json::to_value(&read).expect("what was read writes"))
+}
+
+/// A start and a sprout that say nothing of a rehearsal.
+fn plain() -> (Value, Value) {
+    let start = json!({"work": {}, "command": ["pi"]});
+    (start, json!({"words": ["make", "tea"]}))
+}
+
+// A start and a sprout each say that the session they start is a
+// rehearsal by `true` under one key. Left out, it is written as no
+// key, so a node from before the word reads every start and sprout
+// that says none; `false` says none too, and is written as nothing.
+#[test]
+fn a_start_and_a_sprout_say_a_rehearsal_by_true_alone_and_write_no_key_of_none() {
+    let (start, sprout) = plain();
+    for (said, written) in [(None, None), (Some(false), None), (Some(true), Some(true))] {
+        let says = |plain: &Value| {
+            let mut one = plain.clone();
+            if let Some(said) = said {
+                one["rehearsal"] = said.into();
+            }
+            one
+        };
+        let word = |kind: &str, again: Result<Value, String>| {
+            let again = again.unwrap_or_else(|why| panic!("{kind} saying {said:?} reads: {why}"));
+            again.get("rehearsal").cloned()
+        };
+        let written = written.map(Value::from);
+        assert_eq!(
+            (
+                word("a start", written_again::<Start>(&says(&start))),
+                word("a sprout", written_again::<Sprout>(&says(&sprout)))
+            ),
+            (written.clone(), written),
+            "a start and a sprout that say the word as {said:?}"
+        );
+    }
+}
+
+// Read without the word, either would start a session whose asks
+// reach the person. So one that says it as anything but `true` or
+// `false`, null among them, is none at all, in words that name what
+// it said by its kind and end on what the word takes.
+#[test]
+fn a_start_or_a_sprout_that_says_a_rehearsal_as_no_true_or_false_is_none_at_all() {
+    let (start, sprout) = plain();
+    let shapes = [
+        (json!(null), "null"),
+        (json!(7), "a number"),
+        (json!("true"), "a string"),
+    ];
+    for (said, kind) in shapes {
+        let takes = format!(
+            "a start's rehearsal is true or false and this one says {kind}: say true where its \
+             session is a rehearsal, or leave the word out"
+        );
+        let (mut start, mut sprout) = (start.clone(), sprout.clone());
+        (start["rehearsal"], sprout["rehearsal"]) = (said.clone(), said);
+        assert_eq!(
+            (
+                written_again::<Start>(&start).err(),
+                written_again::<Sprout>(&sprout).err()
+            ),
+            (Some(takes.clone()), Some(takes)),
+            "a start and a sprout that say the word as {kind}"
         );
     }
 }
