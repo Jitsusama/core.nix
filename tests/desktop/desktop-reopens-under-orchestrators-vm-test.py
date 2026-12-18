@@ -1361,9 +1361,10 @@ def test_a_start_the_shell_restarted_under_is_told_by_the_shell_started_again(
     2026-11-18: "things I send in must be seen through"). Here the node falls silent, so the
     start ends after the old shell has gone, as the daemon's patience runs out, and the new
     shell tells it once its asker would surely have. For You then holds it, and Return on its
-    row, Start Again, asks it anew with the words he gave: the row leaves, the shell keeps his
-    words as a start asked, and the daemon keeps a start again, which the silent node ends
-    unanswered as it did the first, told once more and held again until he clears it.
+    row, Start Again, asks it anew with the words he gave: the row goes, the foot says the
+    start begun, the shell keeps his words as a start asked, and the daemon keeps a start
+    again, which the silent node ends unanswered as it did the first, told once more and held
+    again until he clears it.
     """
     machine = desktop.machine
     link = "https://github.com/harbour/nowhere/issues/9"
@@ -1627,17 +1628,24 @@ def cleared_from_for_you(desktop: Desktop, row: str) -> None:
 
 
 def started_again_from_for_you(desktop: Desktop, row: str) -> None:
-    """Start the failed start For You holds as `row` again: Return, and its row leaves.
+    """Start the failed start For You holds as `row` again: Return, and its row goes.
 
-    The shells' files then hold his words once, as a start asked with no end yet, and the
-    agents daemon keeps a start again: it was asked anew, and not only cleared.
+    A row gone stays where it stood, dimmed, until he leaves, so the rows under it don't
+    move, and the foot says Start New Work's own word for a start begun. The shells' files
+    then hold his words once, as a start asked with no end yet, and the agents daemon keeps a
+    start again: it was asked anew, and not only cleared.
     """
     for_you_holds(desktop, row)
     # Marked before his Return, so a row that stays prints what the shell said of the Return
     # itself: an act that threw says so there, and shows nothing.
     since = desktop.mark()
     desktop.machine.send_key("ret")
-    desktop.launcher_until(lambda shown: row not in shown["rows"], since=since)
+
+    def begun(shown: dict[str, Any]) -> bool:
+        gone = any(one["gone"] and one["reads"].startswith(row) for one in shown["things"])
+        return gone and any(said.startswith("Start New Work ") for said in shown["saying"])
+
+    desktop.launcher_until(begun, since=since)
     one = f"[.[][] | select(.words == {json.dumps(row)})]"
     asked = f'{one} | length == 1 and all(has("failed") | not)'
     desktop.machine.wait_until_succeeds(

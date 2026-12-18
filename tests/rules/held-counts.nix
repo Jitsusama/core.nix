@@ -608,7 +608,7 @@
 # any answer had no end. Each is shown only where a real shell is
 # started again under systemd beside a real agents daemon, its socket
 # and a node that has fallen silent, which is a desktop in a machine:
-# by the figure's reviewer VM tests' lines are held 93 higher, at 52040,
+# by the figure's reviewer VM tests' lines are held 99 higher, at 52046,
 # what jitsusama/start-again-is-pressed adds to the one file
 # tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
 # more, so the room main had stays what it was.
@@ -628,7 +628,7 @@
   held = {
     duplicated-lines = 36943;
     suppressions = 715;
-    vm-test-lines = 52040;
+    vm-test-lines = 52046;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

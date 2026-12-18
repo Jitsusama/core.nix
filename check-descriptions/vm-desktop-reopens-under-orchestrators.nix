@@ -12,7 +12,7 @@
   held To Look At under Might Interest You until Return on it there opens it holding the keys,
   and a start whose shell restarted before it ended is told once by the shell started again and
   held by For You until Return on its row, Start Again, asks it anew with the words he gave,
-  its row leaving, and one whose shell and daemon both went before any answer, the daemon back
-  keeping nothing of it, is ended unanswered by the shell started again, journalled and told
-  once and held by For You until he clears it
+  its row gone and the foot saying the start begun, and one whose shell and daemon both went
+  before any answer, the daemon back keeping nothing of it, is ended unanswered by the shell
+  started again, journalled and told once and held by For You until he clears it
 ''
