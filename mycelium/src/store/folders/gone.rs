@@ -35,7 +35,7 @@ use serde_json::Value;
 
 use super::rows::Rows;
 use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, gone_told, now, safe};
-use crate::store::{LetGo, Presence};
+use crate::store::{LetGo, Written};
 
 mod written;
 
@@ -81,14 +81,10 @@ impl Folders {
             let machine = name.strip_suffix(GONE).unwrap_or(name);
             let lately = said.iter().filter(|(_, one)| one.at > since);
             gone.extend(lately.map(|(session, one)| LetGo {
-                presence: Presence {
-                    session: session.clone(),
-                    body: Arc::clone(&one.presence),
-                    elsewhere: Some(machine.to_owned()),
-                    lives: false,
-                    unreachable_since: None,
-                },
+                session: session.clone(),
+                machine: machine.to_owned(),
                 at: one.at,
+                written: Written::of(&one.presence),
             }));
         });
         gone

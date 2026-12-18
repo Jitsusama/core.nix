@@ -29,15 +29,96 @@ pub struct Presence {
     pub unreachable_since: Option<i64>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many presences this thread read from what a store kept of
+    /// them ([`Written::read`]): for the cases that hold a reader to
+    /// the presences it asks for.
+    static READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// What a presence a store let go says, as the store keeps it
+/// between asks: its text, with the id its pi names its session by
+/// where it says one. Kept as the values it reads as, a presence
+/// took seven times its text: a node that kept 4,443 so, of 13.2 MB
+/// of text, held 92.5 MiB of them. So the values are made at an ask
+/// for them and are their asker's alone ([`Self::read`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// What it says under `session`, where that is a word.
+    named: Option<Arc<str>>,
+    /// What it says, as a value writes itself.
+    text: Arc<str>,
+}
+
+impl Written {
+    /// What `body` says, written.
+    #[must_use]
+    pub fn of(body: &Value) -> Self {
+        todo!("what {body} says, kept as its text")
+    }
+
+    /// What it says, read anew by the crate's reader of a heard word
+    /// (`crate::heard::read`), so as the value it was written from:
+    /// a number to its last digit, which the crate asks of its reader
+    /// of text in `Cargo.toml` (`float_roundtrip`). What
+    /// [`Self::of`] wrote always reads; a text that didn't would
+    /// read as null, as a presence its file can't say does.
+    #[must_use]
+    pub fn read(&self) -> Value {
+        todo!("what {} says, read anew", self.text)
+    }
+
+    /// How many presences this thread has read so.
+    #[cfg(test)]
+    #[must_use]
+    pub fn reads() -> usize {
+        READS.get()
+    }
+
+    /// Whether this is handed the very text `other` is, and no copy.
+    #[cfg(test)]
+    #[must_use]
+    pub fn kept_as(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.text, &other.text)
+    }
+}
+
 /// A session another machine ran whose presence a store let go, and
 /// when ([`super::Store::gone_when`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LetGo {
-    /// Its presence, as that machine last wrote it, living no more.
-    pub presence: Presence,
+    /// The session's id.
+    pub session: String,
+    /// The machine that ran it.
+    pub machine: String,
     /// When it was let go here, in milliseconds since the epoch, as
     /// the store kept it at the let-go.
     pub at: i64,
+    /// What its presence says, as that machine last wrote it.
+    pub written: Written,
+}
+
+impl LetGo {
+    /// Its presence, living no more, read anew: a reader of the many
+    /// a store let go asks this only of those it reads a presence of.
+    #[must_use]
+    pub fn presence(&self) -> Presence {
+        Presence {
+            session: self.session.clone(),
+            body: Arc::new(self.written.read()),
+            elsewhere: Some(self.machine.clone()),
+            lives: false,
+            unreachable_since: None,
+        }
+    }
+
+    /// The id its pi names it by, where its presence says one, else
+    /// its own.
+    #[must_use]
+    pub fn pi_id(&self) -> &str {
+        self.written.named.as_deref().unwrap_or(&self.session)
+    }
 }
 
 /// Every presence a store held at one reading of it, shared by whoever
