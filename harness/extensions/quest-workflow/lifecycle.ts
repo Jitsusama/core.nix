@@ -587,8 +587,7 @@ export function resolveStartup(
 	if (restore(state, pi, ctx, behind)) {
 		return { source: "persisted", questId: state.questId };
 	}
-	// A log that names a quest has said; the record answers only one
-	// that never did.
+	// A log naming a quest has said; the record answers only one that didn't.
 	if (!state.pendingQuest && restoreFromRecord(state, pi, ctx)) {
 		return { source: "record", questId: state.questId };
 	}
