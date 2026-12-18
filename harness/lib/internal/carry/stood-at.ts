@@ -14,7 +14,7 @@
  * (arrive-tree.ts).
  *
  * So the done file says both: the place, which the machine it
- * arrives on reads, and where the tree stood (`stoodAt`), which
+ * arrives on reads, and where the tree stood (`pathLeft`), which
  * only the machine that wrote it reads. A settle there judges the
  * tree where it stood while nothing stands at the place, says it by
  * that folder, and takes an ask for it by either name. Once a tree
@@ -47,7 +47,7 @@ import { type HandedTree, isPlace, underHome } from "./handover.ts";
 /** A tree as a done file names it, as far as its two names go. */
 interface Named {
 	readonly path: string;
-	readonly stoodAt?: unknown;
+	readonly pathLeft?: unknown;
 }
 
 /**
@@ -56,7 +56,7 @@ interface Named {
  * what it says is no place.
  */
 export function stoodOf(tree: Named): string | undefined {
-	return isPlace(tree.stoodAt) ? tree.stoodAt : undefined;
+	return isPlace(tree.pathLeft) ? tree.pathLeft : undefined;
 }
 
 /** Each name `tree`'s done file gives it: its path, and where it stood. */

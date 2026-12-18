@@ -42,8 +42,8 @@ function treesOf(done: string): Record<string, unknown>[] {
 function sayingStood(done: string, stood?: unknown): void {
 	const said = JSON.parse(readFileSync(done, "utf8"));
 	said.trees = said.trees.map(
-		({ stoodAt: _stood, ...tree }: Record<string, unknown>) =>
-			stood === undefined ? tree : { ...tree, stoodAt: stood },
+		({ pathLeft: _stood, ...tree }: Record<string, unknown>) =>
+			stood === undefined ? tree : { ...tree, pathLeft: stood },
 	);
 	writeFileSync(done, JSON.stringify(said));
 }
@@ -63,7 +63,7 @@ describe("a carry that names a hypha's tree at a place of its own", () => {
 		expect(more, "it carried the one tree").toEqual([]);
 		expect(tree?.path, "it is named at its place").toBe(at.place);
 		expect(tree?.own, "and marked the hypha's own").toBe(true);
-		expect(tree?.stoodAt, "and where it stood is said").toBe(at.stood);
+		expect(tree?.pathLeft, "and where it stood is said").toBe(at.stood);
 	});
 
 	it("says no such thing of the checkout its session was started in, which is no tree of its hypha's", async () => {
@@ -88,7 +88,7 @@ describe("a carry that names a hypha's tree at a place of its own", () => {
 		expect(tree?.path, "it is named at its place").toBe("~/trees/app-started");
 		expect(tree?.own, "and marked the session's own").toBe(true);
 		expect(tree, "with no word of where it stood").not.toHaveProperty(
-			"stoodAt",
+			"pathLeft",
 		);
 	});
 });

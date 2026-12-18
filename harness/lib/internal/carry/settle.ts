@@ -200,7 +200,7 @@ const OWN_CHECKOUT =
  * wherever a link leads now.
  */
 export function leftAt<
-	Tree extends { readonly path: string; readonly stoodAt?: unknown },
+	Tree extends { readonly path: string; readonly pathLeft?: unknown },
 >(trees: readonly Tree[], home: string, asked: string): Tree[] {
 	const at = wholeAt(asked, home);
 	if (!isAbsolute(at)) return [];

@@ -39,7 +39,7 @@
  * one is named the same way (along-placed.ts) and marked `own` too:
  * the tree it left stands on its branch, so an arrival beside a
  * checkout that has that branch checked out makes it apart. Its
- * done file says where it stood as well (`stoodAt`), since the
+ * done file says where it stood as well (`pathLeft`), since the
  * machine it leaves settles the tree there (stood-at.ts).
  */
 
@@ -185,7 +185,7 @@ export function handedAs(
 	if (placed === undefined) return tree;
 	const named = { ...tree, path: withinHome(placed.place, home) };
 	return along.includes(placed)
-		? { ...named, own: true, stoodAt: withinHome(placed.folder, home) }
+		? { ...named, own: true, pathLeft: withinHome(placed.folder, home) }
 		: { ...named, own: true };
 }
 

@@ -297,7 +297,7 @@ starts in and under, as two verbs say them and as an arrival asked
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
 `stood-at.ts` for where a hypha's tree its carry named at a place
-of its own stood, as its done file says it (`stoodAt`), and that
+of its own stood, as its done file says it (`pathLeft`), and that
 tree as the machine it left settles it,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file

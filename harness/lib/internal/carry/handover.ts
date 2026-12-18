@@ -92,7 +92,7 @@ export interface HandedTree {
 	 * the rest, so one that is no place never turns the done file
 	 * away: read it through stood-at.ts's `stoodOf`.
 	 */
-	readonly stoodAt?: unknown;
+	readonly pathLeft?: unknown;
 }
 
 /** A done file: a session's work, carried. */
