@@ -142,7 +142,14 @@ fn a_program_deaf_to_its_times_stop_is_ended_ten_seconds_on() {
         "#!/bin/sh\ntrap '' TERM\nexec sleep 300\n",
     )
     .expect("a program deaf to its stop");
+    let began = std::time::Instant::now();
     let (ran, said) = machine.cargo(&["test"], &[("NIX_OFFLOAD_HANDED_LONGEST", "1")]);
+    // A program the stop simply ended is said the same way, a second
+    // in: only the time tells this one was deaf and given its ten.
+    assert!(
+        began.elapsed() >= Duration::from_secs(11),
+        "a program deaf to its stop wasn't given ten seconds past its one: {said}"
+    );
     assert_eq!(ran.status.code(), Some(69), "{said}");
     says(
         &said,

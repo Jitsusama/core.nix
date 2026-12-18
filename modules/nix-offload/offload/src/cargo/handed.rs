@@ -32,6 +32,7 @@
 //! the most, and a stop sent here is passed on to it (`waited.rs`),
 //! since the run it started elsewhere is its to stop.
 
+use std::io::Write as _;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::process::Command;
@@ -568,10 +569,20 @@ fn through(
             )
             .because(format!("{program} was ended, so {STILL_GOING}")));
         }
-        Ok(Ended::Held) => {
+        // Said by what was to stop it: one sentence for both left a
+        // run whose time had passed unsaid as such.
+        Ok(Ended::Held { outlasted }) => {
             return Err(Failure::new(
                 Exit::Unavailable,
-                format!("{run} was handed to {program}, which couldn't be stopped from here"),
+                if outlasted {
+                    format!(
+                        "{run} was handed to {program}, which hadn't ended after {} and \
+                         couldn't be stopped from here",
+                        spell(longest)
+                    )
+                } else {
+                    format!("{run} was stopped here, and {program} couldn't be stopped from here")
+                },
             )
             .because(format!(
                 "{program} goes on, no longer waited for, so {STILL_GOING}"
@@ -585,8 +596,11 @@ fn through(
                 // Said too, though it ends done: silent, a run put down
                 // part way by a program that answers a stop with 0 read
                 // as one that passed.
+                // Written, not printed: a caller that stopped reading
+                // would end this process there, the 0 lost.
                 Some(0) => {
-                    eprintln!(
+                    let _ = writeln!(
+                        std::io::stderr(),
                         "nix-offload: {run} was stopped here, and {program}, told so, ended 0, \
                          its word that the run had ended done before the stop reached it"
                     );

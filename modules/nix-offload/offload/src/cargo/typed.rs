@@ -82,7 +82,8 @@ pub struct Noted<'a> {
     pub session: Option<&'a str>,
     /// What it took of the machine.
     pub took: Took,
-    /// How cargo ended; none where a signal ended it.
+    /// How cargo ended; none where a signal ended it, or where how it
+    /// ended is unknown here: unread, or a cargo that goes on.
     pub status: Option<i32>,
 }
 
@@ -191,7 +192,7 @@ fn ends(run: &str, how: Ended) -> Result<(), Failure> {
         .because(error.to_string())),
         // A stop that couldn't be sent on to cargo: said as a signal's
         // end, a cargo that goes on read as one that had ended.
-        (None, Ended::Held) => Err(Failure::new(
+        (None, Ended::Held { .. }) => Err(Failure::new(
             Exit::Unavailable,
             format!("{run} couldn't be stopped from here, and goes on"),
         )),
@@ -222,7 +223,8 @@ mod tests {
                 Some("no child")
             )
         );
-        let held = ends("cargo build", Ended::Held).expect_err("a cargo that goes on is no pass");
+        let held = ends("cargo build", Ended::Held { outlasted: false })
+            .expect_err("a cargo that goes on is no pass");
         assert_eq!(
             (held.code(), held.what.as_str()),
             (69, "cargo build couldn't be stopped from here, and goes on")

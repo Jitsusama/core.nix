@@ -485,14 +485,23 @@ fn a_program_ended_for_not_heeding_its_stop_is_said_as_a_run_still_going() {
         why, "hand-over was told to stop, and ended 3; the run it started is its to stop too",
         "a program that heeded its stop was said as one that hadn't, or without its code"
     );
-    let (code, what, why) = said_of(Ended::Held);
+    let (code, what, why) = said_of(Ended::Held { outlasted: true });
     assert_eq!(code, 69, "{what}");
     assert_eq!(
         (what.as_str(), why.as_str()),
         (
-            "cargo test was handed to hand-over, which couldn't be stopped from here",
+            "cargo test was handed to hand-over, which hadn't ended after 1 minute and \
+             couldn't be stopped from here",
             "hand-over goes on, no longer waited for, so the run it started may still be \
              going where it went"
+        )
+    );
+    let (code, what, _) = said_of(Ended::Held { outlasted: false });
+    assert_eq!(
+        (code, what.as_str()),
+        (
+            69,
+            "cargo test was stopped here, and hand-over couldn't be stopped from here"
         )
     );
 }

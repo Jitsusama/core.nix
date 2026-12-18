@@ -7,7 +7,6 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::Duration;
@@ -621,41 +620,8 @@ fn a_build_its_caller_typed_for_here_runs_here_and_says_so() {
     says(&said, &["nix-offload: cargo test took "]);
 }
 
-// Started to ignore its children's ends, as under a supervisor that
-// does, nix-offload can't read how cargo ended. That came back as the
-// error of a cargo that couldn't start, before the build was kept.
-#[test]
-fn a_typed_build_whose_end_cant_be_read_is_kept_and_not_said_as_unstarted() {
-    let machine = Machine::handing();
-    let mut asked = machine.asked_in(
-        &machine.tree(),
-        &["build"],
-        &[("NIX_OFFLOAD_CARGO", "here")],
-    );
-    // SAFETY: signal is safe between fork and exec, and what is ignored
-    // there stays ignored in the program.
-    unsafe {
-        asked.pre_exec(|| {
-            libc::signal(libc::SIGCHLD, libc::SIG_IGN);
-            Ok(())
-        });
-    }
-    let (ran, said) = machine.ended(asked.spawn().expect("nix-offload runs"));
-    assert_eq!(ran.status.code(), Some(69), "{said}");
-    says(
-        &said,
-        &["cargo build ran on this machine, and how it ended couldn't be read"],
-    );
-    assert!(
-        !said.contains("couldn't start"),
-        "a cargo that ran was said as one that couldn't start: {said}"
-    );
-    assert_eq!(machine.cargo_ran().as_deref(), Some("build"));
-    assert!(
-        exists(&machine.at("state/nix-offload/typed-here.jsonl")),
-        "a build that ran left no line, how it ended being unread: {said}"
-    );
-}
+#[path = "away/typed.rs"]
+mod typed;
 
 #[test]
 fn a_typed_build_is_counted_only_where_builds_are_sent_away() {

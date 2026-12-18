@@ -79,7 +79,9 @@ fn sent(process: i32, signal: libc::c_int) -> bool {
 /// one not started yet. It only reads and stores atomics and calls
 /// `kill`, each safe where a signal lands. A stop the program couldn't
 /// be sent is kept apart: counted as passed on, what the program ended
-/// with was read as its word on a stop it never heard.
+/// with was read as its word on a stop it never heard. Such a `kill`
+/// leaves its error in the number of the thread the stop landed on,
+/// which nothing here puts back.
 extern "C" fn pass_on(signal: libc::c_int) {
     let waited = WAITED.load(Ordering::SeqCst);
     if waited > 0 {
@@ -111,11 +113,11 @@ pub enum Ended {
     /// A stop was passed on to it, it hadn't ended [`GRACE`] later, and
     /// it was ended, having stopped nothing itself.
     Deaf,
-    /// It couldn't be told to stop, by its time or by a stop sent to
-    /// this process, or couldn't be ended [`GRACE`] after it was, as a
-    /// program that runs as another account can't: it goes on, no
-    /// longer waited for.
-    Held,
+    /// It couldn't be told to stop, by its time where it `outlasted`
+    /// that and else by a stop sent to this process, or couldn't be
+    /// ended [`GRACE`] after it was, as a program that runs as another
+    /// account can't: it goes on, no longer waited for.
+    Held { outlasted: bool },
     /// It started, and how it ended couldn't be read. It is kept apart
     /// from a program that couldn't start: read as that one, a run that
     /// happened was said as one that never did.
@@ -131,8 +133,9 @@ enum Wait {
     Outlasted { ended: bool },
     /// It was ended, deaf to a stop passed on.
     Deaf,
-    /// It couldn't be ended, and goes on.
-    Held,
+    /// It couldn't be stopped, its time having passed where it
+    /// `outlasted` that, and goes on.
+    Held { outlasted: bool },
     /// Nothing could watch it, so it hasn't ended yet.
     Unwatched,
 }
@@ -192,8 +195,8 @@ fn alone(
         // still its own: from here no stop goes to it, whoever is given
         // the number next.
         WAITED.store(0, Ordering::SeqCst);
-        if matches!(wait, Wait::Held) {
-            return Ended::Held;
+        if let Wait::Held { outlasted } = wait {
+            return Ended::Held { outlasted };
         }
         let status = match child.wait() {
             Ok(status) => status,
@@ -206,7 +209,7 @@ fn alone(
                 heeded: status.code().filter(|_| ended),
             },
             Wait::Deaf => Ended::Deaf,
-            Wait::Held => Ended::Held,
+            Wait::Held { outlasted } => Ended::Held { outlasted },
         }
     });
     unheard(&stood);
@@ -309,7 +312,9 @@ fn watched(process: i32, longest: Option<Duration>, grace: Option<Duration>) -> 
             // Never told, it has nothing to heed, and whoever sent the
             // stop is owed an end: waited for all the same, this
             // process could be stopped by nothing but a kill.
-            (None, _) if UNSENT.load(Ordering::SeqCst) != 0 => return Wait::Held,
+            (None, _) if UNSENT.load(Ordering::SeqCst) != 0 => {
+                return Wait::Held { outlasted: false };
+            }
             (None, _) if PASSED.load(Ordering::SeqCst) != 0 => {
                 stopped = Some((Instant::now(), false));
             }
@@ -317,7 +322,7 @@ fn watched(process: i32, longest: Option<Duration>, grace: Option<Duration>) -> 
                 if !sent(process, libc::SIGTERM) {
                     // Waited for its grace untold, one that then ended
                     // by itself was said as having put its run down.
-                    return Wait::Held;
+                    return Wait::Held { outlasted: true };
                 }
                 stopped = Some((Instant::now(), true));
             }
@@ -326,7 +331,7 @@ fn watched(process: i32, longest: Option<Duration>, grace: Option<Duration>) -> 
                     // Not this account's to end: waited for all the
                     // same, it would hold this process as a deaf one
                     // does.
-                    return Wait::Held;
+                    return Wait::Held { outlasted };
                 }
                 let _ = told.recv();
                 return if outlasted {
@@ -360,15 +365,7 @@ fn over(process: i32) {
             )
         };
         if waited == 0 {
-            // Asked only of a child that ended. A kernel that answers
-            // for one that was merely stopped would have this wait
-            // read it as over, and its stops go nowhere from then on,
-            // so such an answer is asked again. Any other is an end:
-            // asked again unless it named one, a kernel that leaves
-            // the code unsaid for a child that exited held this wait
-            // for ever, with nothing said.
-            if ![libc::CLD_STOPPED, libc::CLD_TRAPPED, libc::CLD_CONTINUED].contains(&ended.si_code)
-            {
+            if !goes_on(ended.si_code) {
                 return;
             }
             std::thread::sleep(LOOK);
@@ -382,13 +379,24 @@ fn over(process: i32) {
     }
 }
 
+/// Whether a child whose wait answered with `code` goes on. The wait
+/// asks only of a child that ended, but a kernel that answers for one
+/// that was merely stopped would have it read as over, and its stops go
+/// nowhere from then on, so such an answer is asked again. Any other is
+/// an end: asked again unless it named one, a kernel that leaves the
+/// code unsaid for a child that exited held the wait for ever, with
+/// nothing said.
+fn goes_on(code: libc::c_int) -> bool {
+    [libc::CLD_STOPPED, libc::CLD_TRAPPED, libc::CLD_CONTINUED].contains(&code)
+}
+
 impl Ended {
     /// The program's status, for a caller that waits with no time named:
     /// none where it was told to stop and ended for it.
     pub const fn status(&self) -> Option<ExitStatus> {
         match self {
             Self::As(status) | Self::Stopped(status) => Some(*status),
-            Self::Outlasted { .. } | Self::Deaf | Self::Held | Self::Unread(_) => None,
+            Self::Outlasted { .. } | Self::Deaf | Self::Held { .. } | Self::Unread(_) => None,
         }
     }
 }
@@ -397,6 +405,7 @@ impl Ended {
 mod tests {
     use super::*;
     use std::os::unix::process::{CommandExt, ExitStatusExt};
+    use std::process::Stdio;
     use std::sync::atomic::AtomicBool;
 
     /// Whether no signal goes to a program, as none does to one that
@@ -572,8 +581,15 @@ mod tests {
     fn a_program_that_cant_be_told_to_stop_is_no_longer_waited_for() {
         let _unstopped = unstopped();
         let one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
+        // It goes on long past any wait a busy host makes of the time
+        // below, and past this case, which can't end it either: so it
+        // is given none of this process's streams to hold open.
         let mut ends_done = Command::new("sh");
-        ends_done.args(["-c", "sleep 1; exit 0"]);
+        ends_done
+            .args(["-c", "sleep 30; exit 0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
         NONE_GOES.store(true, Ordering::SeqCst);
         pass_on(libc::SIGTERM);
         let stopped = alone(&mut ends_done, None, Some(GRACE));
@@ -581,11 +597,11 @@ mod tests {
         NONE_GOES.store(false, Ordering::SeqCst);
         drop(one);
         assert!(
-            matches!(stopped, Ok(Ended::Held)),
+            matches!(stopped, Ok(Ended::Held { outlasted: false })),
             "a program a stop couldn't be passed on to was read as {stopped:?}"
         );
         assert!(
-            matches!(outlasted, Ok(Ended::Held)),
+            matches!(outlasted, Ok(Ended::Held { outlasted: true })),
             "a program its time's stop couldn't be sent to was read as {outlasted:?}"
         );
     }
@@ -643,13 +659,17 @@ mod tests {
         let stood = STOPS.map(|stop| unsafe { libc::signal(stop, marked) });
         alone(Command::new("sh").args(["-c", "exit 0"]), None, None).expect("the shell starts");
         let after = STOPS.map(does);
+        // Each of the three is passed on while it is heard. Read once
+        // the hangup was ignored, as below, a hangup never heard at all
+        // failed nothing.
+        let hearing = heard();
+        let passing = STOPS.map(does);
+        unheard(&hearing);
         // An ignored stop is never caught, so it is ignored after too.
         // SAFETY: SIG_IGN is a disposition signal takes.
         unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
         let ignoring = heard();
         let ignored = does(libc::SIGHUP);
-        // The other two are passed on while they are heard.
-        let passing = [libc::SIGINT, libc::SIGTERM].map(does);
         unheard(&ignoring);
         let still = does(libc::SIGHUP);
         for (stop, stood) in STOPS.into_iter().zip(stood) {
@@ -666,9 +686,28 @@ mod tests {
             "a stop this process ignored was caught while a program was waited for, or after"
         );
         assert_eq!(
-            passing, [pass_on as *const () as libc::sighandler_t; 2],
-            "an interrupt or a termination wasn't passed on while a program was waited for"
+            passing, [pass_on as *const () as libc::sighandler_t; 3],
+            "a stop wasn't passed on while a program was waited for"
         );
+    }
+
+    // Only a child that exited, was killed or dumped counted as ended,
+    // and any other answer was asked again for ever: a kernel that
+    // leaves the code unsaid held the wait with nothing said.
+    #[test]
+    fn only_a_child_stopped_traced_or_continued_is_waited_for_again() {
+        for ended in [libc::CLD_EXITED, libc::CLD_KILLED, libc::CLD_DUMPED, 0] {
+            assert!(
+                !goes_on(ended),
+                "a wait that answered {ended} was asked again"
+            );
+        }
+        for stopped in [libc::CLD_STOPPED, libc::CLD_TRAPPED, libc::CLD_CONTINUED] {
+            assert!(
+                goes_on(stopped),
+                "a child that goes on ({stopped}) was read as ended"
+            );
+        }
     }
 
     #[test]
