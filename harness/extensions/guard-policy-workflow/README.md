@@ -70,7 +70,13 @@ off opens its row.
 Where pi draws the panel, its answer is counted and not said again,
 since the panel's own record stands in the transcript: one entry in
 the session's file says which gate asked, how long its panel stood
-and how it was answered, and `/guards` counts it.
+and how it was answered, and `/guards` counts it. The entry of a
+gate whose guard keeps it to its window says that too (`atWindow`),
+so the rows that offered no choice can be counted. A pick turned back
+for want of the node's vouch leaves an entry of its own,
+`mesh-gate-pick-unvouched`: which approval it was for and what the
+node proved of it (a `page`, your `login` at no window, or
+`nothing`), never what was picked.
 
 A session whose reply ended on a `Needs you:` line is told the second
 you answer an approval of its own, and which way, so a line that

@@ -97,6 +97,11 @@ export interface GateAnswered {
 	readonly choice?: string;
 	/** That a note came with the answer, whose words are kept nowhere. */
 	readonly noted?: true;
+	/**
+	 * That its guard keeps it to its session's window, so its row on
+	 * the person's list, where it raised one, offered no choice.
+	 */
+	readonly atWindow?: true;
 }
 
 /** One guard's report, as stored. */

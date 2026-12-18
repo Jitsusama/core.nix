@@ -386,13 +386,13 @@ describe("asking a worker's node whether it laid a steer", () => {
 				act: "answer",
 				from: "joel",
 				want: approval,
-				value: "approve",
+				value: "picked-so",
 				id: "answer-1-1",
 			},
 		});
 
 		expect(one.entries).toMatchObject([{ type: ANSWER_VOUCHED, approval }]);
-		expect(JSON.stringify(one.entries)).not.toContain("approve\"");
+		expect(JSON.stringify(one.entries)).not.toContain("picked-so");
 	});
 
 	it("reads an answer that names no talk by its name, logged under a read of its own", async () => {
