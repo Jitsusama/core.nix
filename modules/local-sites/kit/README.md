@@ -6,7 +6,8 @@ a site's compiled imports land.
 
 | File          | What it holds                                                 |
 | ------------- | ------------------------------------------------------------- |
-| `act.ts`      | what a page may ask done of a feed, and one act asked of it   |
+| `act.ts`      | what a page may ask done of a feed, one act asked of it, and one on the house |
+| `acting.ts`   | where a page may act: the acting name, a browser proven as his |
 | `ask.ts`      | a look read for its ask row, and the answers it may send      |
 | `borrowed.ts` | the closed alphabet a choice is trusted in, and its widths    |
 | `cell.ts`     | a cell's link to the launcher, and the cell a link names      |

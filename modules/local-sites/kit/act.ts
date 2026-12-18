@@ -5,7 +5,8 @@
 // where it was served, the origin that may (`acting`), or, for one barred
 // only by its browser not being proven as the person's, the link that
 // proves it (`prove`, ../src/proof.rs); an `act` it passes to the feed's
-// daemon as a steer it writes itself (../src/act.rs).
+// daemon as a steer it writes itself (../src/act.rs), and an act on the
+// house, `home`, as net's own ask (../src/house.rs).
 //
 // The page is always answered once: with what the server said, or, where
 // it said nothing in WAIT or the socket closed first, that it didn't. What
@@ -55,8 +56,32 @@ type Outcome =
   | { readonly acted: true; readonly machine: string | null; readonly kept?: true }
   | { readonly acted: false; readonly why: string };
 
+/**
+ * An act on a device of the house, by net's id for it, as the launcher's
+ * rows ask it: a control set to a value, a key pressed, or an app opened
+ * or closed. An unlock is marked `sure`, which a page says only once the
+ * person pressed it a second time; the server refuses one unmarked.
+ */
+type House =
+  | {
+      readonly do: "set";
+      readonly device: string;
+      readonly control: string;
+      readonly to: string;
+      readonly sure?: true;
+    }
+  | { readonly do: "press"; readonly device: string; readonly key: string }
+  | { readonly do: "open" | "close"; readonly device: string; readonly app: string };
+
 /** How long the server has to answer, twice what it gives the node (../src/act.rs). */
 const WAIT = 10_000;
+
+/**
+ * How long the server has to answer an act on the house: what it gives
+ * net (../src/house.rs), since a thermostat's write and a TV's standby
+ * take many seconds, and five more.
+ */
+const HOUSE_WAIT = 80_000;
 
 /** What a page is told of an act the server never answered, which may have gone. */
 const UNANSWERED = "the sites' server gave no answer";
@@ -84,7 +109,11 @@ function answerTo(id: number, data: unknown): Fields | null {
  */
 function once(
   feed: string,
-  { asks, id }: { readonly asks: readonly object[]; readonly id: number },
+  {
+    asks,
+    id,
+    wait = WAIT,
+  }: { readonly asks: readonly object[]; readonly id: number; readonly wait?: number },
   heard: (answer: Fields | null) => void,
   reaching: Reaching,
 ): void {
@@ -102,7 +131,7 @@ function once(
     socket.close();
     heard(answer);
   };
-  const cancel = clock.later(WAIT, () => end(null));
+  const cancel = clock.later(wait, () => end(null));
   socket.onopen = () => {
     for (const ask of asks) {
       socket.send(JSON.stringify(ask));
@@ -180,5 +209,19 @@ function act(
   once(feed, { asks, id: ACT }, (answer) => then(outcomeOf(answer)), reaching);
 }
 
-export type { Asked, Offered, Outcome, Picked };
-export { act, offered, UNANSWERED, WAIT };
+/** Asks `feed` to do `asked` to a device of the house, and tells `then` what became of it. */
+function actOnHouse(
+  feed: string,
+  asked: House,
+  then: (outcome: Outcome) => void,
+  reaching: Reaching = {},
+): void {
+  const asks = [
+    { id: HELLO, ask: "hello" },
+    { id: ACT, ask: "act", act: "home", ...asked },
+  ];
+  once(feed, { asks, id: ACT, wait: HOUSE_WAIT }, (answer) => then(outcomeOf(answer)), reaching);
+}
+
+export type { Asked, House, Offered, Outcome, Picked };
+export { act, actOnHouse, HOUSE_WAIT, offered, UNANSWERED, WAIT };

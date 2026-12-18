@@ -5,11 +5,14 @@ server, beside a stand-in daemon (stand_in_daemon.py) in place of the one its
 feed reads, and reads it in headless Chromium. The server, the browser, a tab
 keeping what the page logs and the web-design skill's page checks are the same
 for every page, so they live here once and each page's test says only what its
-page holds. A test loads this as a pytest plugin (`-p live_page`), which gives
-it the `browser` fixture. The server and the kit come from LOCAL_SITES and
-LOCAL_SITES_SHARED (what every site shares: the kit, and the theme's web kit
-as web/), the home's strip styles from STRIP and the skill from
-WEB_SKILL, as the check running the test sets them. Each page also keeps to
+page holds. So does how a page that acts is served: on the acting name, its
+browser proven by the server's own prover through a stand-in for his desktop's
+opener (proving_in, follows_the_proving_link, proves). A test loads this as a
+pytest plugin (`-p live_page`), which gives it the `browser` fixture. The
+server and the kit come from LOCAL_SITES and LOCAL_SITES_SHARED (what every
+site shares: the kit, and the theme's web kit as web/), the home's strip
+styles from STRIP and the skill from WEB_SKILL, as the check running the test
+sets them. Each page also keeps to
 a budget (Budget, Opened.keeps_to), so the cost Joel asked to be cut on 17
 November can't creep back unseen.
 
@@ -429,6 +432,70 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         terminalreporter.section("first visits", sep="-")
     for cost in MEASURED:
         terminalreporter.write_line(cost)
+
+
+# The name the sites' server answers its acting pages by, as home.nix names it.
+ACTING = "live.localhost"
+
+# Where the stand-in for the desktop's opener keeps the address it was handed, beside it.
+OPENED = "opened.txt"
+
+# Stands in for what opens an address in his browser: it keeps the address the prover hands
+# it, which a case then opens in the browser it drives.
+OPENER = f"""#!/bin/sh
+printf '%s' "$1" > "$(dirname "$0")/{OPENED}"
+"""
+
+# The link a page follows to have its browser proven, as the server names it.
+PROVE = "sites-prove:"
+
+# Keeps each proving link the page follows, in place of a desktop to hand it to.
+FOLLOWS = f"""(() => {{
+  const pressed = HTMLElement.prototype.click;
+  globalThis.followed = [];
+  HTMLAnchorElement.prototype.click = function () {{
+    if (this.protocol === "{PROVE}") {{
+      globalThis.followed.push(this.href);
+    }} else {{
+      pressed.call(this);
+    }}
+  }};
+}})();"""
+
+# How long a page has to follow the proving link, once it has loaded.
+FOLLOWING_MS = 20_000
+
+
+def proving_in(folder: Path) -> dict[str, str]:
+    """Give the server's proving config for a case's `folder`: its word's folder and opener.
+
+    The opener stands in for his desktop's, keeping the address the prover hands it beside
+    itself for `proves` to open.
+    """
+    opener = folder / "opener"
+    opener.write_text(OPENER)
+    opener.chmod(0o755)
+    return {"proof": str(folder / "proof"), "opener": str(opener)}
+
+
+def follows_the_proving_link(page: Page) -> None:
+    """Have `page` keep each proving link it follows, where no desktop is there to take it."""
+    page.add_init_script(FOLLOWS)
+
+
+def proves(folder: Path, page: Page) -> None:
+    """Prove `page`'s browser as his desktop does, once the page has followed the link.
+
+    The server's own prover lays a ticket and hands the stand-in opener its address, which
+    is opened in a tab beside the page, as his browser opens it, and closed once it says so.
+    """
+    page.wait_for_function("globalThis.followed?.length === 1", timeout=FOLLOWING_MS)
+    config = str(folder / "config.json")
+    subprocess.run([os.environ["LOCAL_SITES"], "--config", config, "prove", PROVE], check=True)
+    tab = page.context.new_page()
+    tab.goto((folder / OPENED).read_text())
+    expect(tab.locator("p"), "the ticket's page never said it proved").to_contain_text("proven")
+    tab.close()
 
 
 def a_free_port() -> int:

@@ -29,16 +29,8 @@ asks none at a key.
 from typing import TYPE_CHECKING
 
 import pytest
-from map_live import (
-    ACTING,
-    PROVE,
-    at_rest,
-    follows_the_proving_link,
-    foot,
-    home,
-    proves,
-    visiting,
-)
+from live_page import ACTING, PROVE, follows_the_proving_link, proves
+from map_live import at_rest, foot, home, visiting
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
