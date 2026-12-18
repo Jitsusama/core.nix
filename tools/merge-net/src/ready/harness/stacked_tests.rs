@@ -22,16 +22,47 @@ struct Stack {
     main: String,
 }
 
+/// The list of what decides a lane's run, as the tree keeps it.
+const LANES: &str = "harness/scripts/lanes-decided-by-main.txt";
+
+/// What the cases' list of judges holds.
+const JUDGED_BY: &str =
+    "# What the gate judges by main's own copy.\n\n  harness/gates/**\nharness/**/biome.json\n";
+
+/// What the cases' list of lanes holds: of the judges, the gate's
+/// own script alone.
+const DECIDED_BY: &str = "# What decides a lane's run.\n\n  harness/gates/gate.sh\n";
+
 /// Such a repository, named for `case`.
 fn stack(case: &str) -> Stack {
-    stack_listing(
-        case,
-        "# What the gate judges by main's own copy.\n\n  harness/gates/**\nharness/**/biome.json\n",
-    )
+    stack_listing(case, JUDGED_BY)
 }
 
 /// Such a repository, named for `case`, whose list holds `list`.
 fn stack_listing(case: &str, list: &str) -> Stack {
+    stack_keeping(case, &[(LIST, list)])
+}
+
+/// Such a repository, named for `case`, whose main has kept a list of
+/// lanes too, holding `lanes`, since before either head was cut.
+fn laned(case: &str, lanes: &str) -> Stack {
+    stack_keeping(case, &[(LIST, JUDGED_BY), (LANES, lanes)])
+}
+
+/// Main's copy of a judge that decides no lane, changed in `repo`.
+fn rejudge(repo: &Path) {
+    fs::write(repo.join("harness/lib/deep/biome.json"), "{ }\n").unwrap();
+}
+
+/// Main's copy of the gate's script, which decides a lane's run,
+/// changed in `repo`.
+fn regate(repo: &Path) {
+    fs::write(repo.join("harness/gates/gate.sh"), "false\n").unwrap();
+}
+
+/// Such a repository, named for `case`, which keeps each of `lists`,
+/// a list's path and what it holds.
+fn stack_keeping(case: &str, lists: &[(&str, &str)]) -> Stack {
     let repo = scratch(case);
     fs::write(repo.join("w"), "").unwrap();
     fs::create_dir_all(repo.join("harness/gates")).unwrap();
@@ -40,7 +71,9 @@ fn stack_listing(case: &str, list: &str) -> Stack {
     fs::write(repo.join("harness/a.ts"), "a\n").unwrap();
     fs::write(repo.join("harness/gates/gate.sh"), "true\n").unwrap();
     fs::write(repo.join("harness/lib/deep/biome.json"), "{}\n").unwrap();
-    fs::write(repo.join(LIST), list).unwrap();
+    for (list, holds) in lists {
+        fs::write(repo.join(list), holds).unwrap();
+    }
     fs::write(repo.join("rules"), "main's\n").unwrap();
     git_in(&repo, &["add", "w", "rules", "harness"]);
     let older = commit(&repo, "a");
@@ -503,5 +536,177 @@ fn a_judge_main_moved_is_named_by_its_list_and_a_list_that_cant_say_is_told_as_o
         "a judge main moved wasn't named, or a main that keeps no list, one whose list \
          names no path or one with a line that names no file wasn't told as a list \
          that can't say, so a judge main moved goes by unread"
+    );
+}
+
+/// How a pass or a merged run is refused for `such`, the one path of
+/// `list` that main moved since `base`, the gate's part in that list
+/// being what it `does` by it.
+fn one_moved(does: &str, list: &str, base: &str, such: &str) -> String {
+    format!(
+        "origin's main has moved 1 path(s) its gate {does} by main's own copy ({list}) \
+         since {}, such as {such}",
+        short(base)
+    )
+}
+
+// A judge off the list of lanes is judged again by the run over what
+// git makes of the newer main and the head, so its move leaves an
+// older pass short of nothing; a lane is run by nothing after it.
+// That run is the judging again, so one made before the judge moved
+// never did it: a merged run, and a yes past a move of main, which
+// may lean on one, stay held to the longer list.
+#[test]
+fn a_main_that_keeps_a_list_of_lanes_holds_a_pass_to_it_and_a_merged_run_to_the_longer_list() {
+    let stack = laned("lanes-asked", DECIDED_BY);
+    let rejudged = stack.moved(&rejudge);
+    let regated = stack.moved(&regate);
+    let relisted = stack.moved(&|repo| fs::write(repo.join(LANES), "harness/gates/**\n").unwrap());
+    let early = [&rejudged, &regated, &relisted].map(|main| stack.asked(&stack.older, true, main));
+    let merged = [&rejudged, &regated].map(|main| judged_alike(&stack.repo, &stack.older, main));
+    let meets = [&rejudged, &regated].map(|main| moved_a_judge(&stack.repo, &stack.main, main));
+    fs::remove_dir_all(&stack.repo).unwrap();
+    let (gate, judge) = ("harness/gates/gate.sh", "harness/lib/deep/biome.json");
+    let lane_moved = |such: &str| one_moved("decides a lane's run", LANES, &stack.older, such);
+    let judge_moved = |such: &str| one_moved("judges", LIST, &stack.older, such);
+    assert_eq!(
+        early,
+        [
+            Ok(format!(
+                "over {}, an older main, since which origin's main has moved nothing its \
+                 gate decides a lane's run by main's own copy ({LANES}), every move of \
+                 harness/ since being one the head holds; its run held nothing against \
+                 that base",
+                short(&stack.older)
+            )),
+            Err(Some(lane_moved(gate))),
+            Err(Some(lane_moved(LANES))),
+        ],
+        "an early pass was refused for a judge main moved that decides no lane's run, \
+         stood past one that decides one or past a move of the list of lanes itself, or \
+         a head wasn't told which of main's lists it was held to"
+    );
+    assert_eq!(
+        merged,
+        [Err(judge_moved(judge)), Err(judge_moved(gate))],
+        "a merged run stood past a judge main moved after the main it was made with, \
+         which no run then judged the head by, or wasn't told that it is held to the \
+         longer list"
+    );
+    assert_eq!(
+        meets,
+        [judge, gate].map(|moved| Ok(Ok(Some(moved.to_owned())))),
+        "a judge main moved went by unread where a yes past a move of main is asked \
+         of, which may stand by a merged run made before the move"
+    );
+}
+
+// A main from before the list of lanes, or one that took it back out,
+// holds a pass as it did before there was one: to the longer list,
+// and never as a main that keeps no list.
+#[test]
+fn a_main_that_keeps_no_list_of_lanes_holds_a_pass_to_its_longer_list_as_before() {
+    let stack = laned("lanes-unkept", DECIDED_BY);
+    let unlaned = stack.moved(&|repo| fs::remove_file(repo.join(LANES)).unwrap());
+    let stood = stack.asked(&stack.older, true, &unlaned);
+    let rejudged = stack.after(&unlaned, &rejudge);
+    let refused = stack.asked(&stack.older, true, &rejudged);
+    let neither = stack.after(&unlaned, &|repo| fs::remove_file(repo.join(LIST)).unwrap());
+    let unoffered = stack.asked(&stack.older, true, &neither);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    let judge = "harness/lib/deep/biome.json";
+    assert!(
+        stood.as_ref().is_ok_and(|how| how.contains(&format!(
+            "has moved nothing its gate judges by main's own copy ({LIST}), "
+        ))),
+        "a pass over a main that keeps the longer list alone didn't stand by that \
+         list, as it did before there was a list of lanes: {stood:?}"
+    );
+    assert_eq!(
+        refused,
+        Err(Some(one_moved("judges", LIST, &stack.older, judge))),
+        "a main that keeps the longer list alone let a pass stand past a judge it \
+         moved, or named another list for it"
+    );
+    assert_eq!(
+        unoffered,
+        Err(None),
+        "a main that keeps neither list offered an early pass a reading, or said why \
+         not"
+    );
+}
+
+// The longer list is asked only where main keeps no list of lanes: a
+// list of lanes that reads nothing would else pass each lane's
+// deciders by unread behind a longer list that names them.
+#[test]
+fn a_list_of_lanes_that_cant_say_is_named_and_the_longer_list_isnt_asked_in_its_place() {
+    let stack = laned("lanes-pathless", DECIDED_BY);
+    let bare = stack.moved(&|repo| fs::write(repo.join(LANES), "# none\n").unwrap());
+    let pathless = stack.asked(&stack.older, true, &bare);
+    // A yes past a move of main is asked of by the longer list, which
+    // can say, whatever the list of lanes holds.
+    let met = moved_a_judge(&stack.repo, &stack.main, &bare);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    let stack = laned("lanes-stale", "harness/gates/gate.sh\nharness/gone.sh\n");
+    let stale = stack.asked(&stack.older, true, &stack.main);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    assert_eq!(
+        (pathless, met),
+        (
+            Err(Some(format!("origin's main's {LANES} names no path"))),
+            Ok(Ok(None)),
+        ),
+        "a list of lanes that names no path let an early pass stand by the longer \
+         list, or a yes past a move of main was held to the list of lanes"
+    );
+    assert_eq!(
+        stale,
+        Err(Some(format!(
+            "origin's main's {LANES} holds the line harness/gone.sh, which names no file \
+             origin's main holds, so a judge may go unread"
+        ))),
+        "a list of lanes with a line that names no file main holds let an early pass \
+         stand, or its head wasn't told which list to mend"
+    );
+}
+
+// The harness's last gate writes «judge moved since: MAIN», MAIN the
+// base its pass names, in a pass it lets stand past a judge that
+// decides no lane's run: a line of its own, before the log's last.
+#[test]
+fn a_pass_whose_log_says_a_judge_moved_since_its_base_is_read_as_a_pass() {
+    let stack = laned("lanes-log", DECIDED_BY);
+    let lines = format!(
+        "held against the base: nothing\njudge moved since: {}\n",
+        stack.older
+    );
+    let folder = stack.laid("judge-moved", &stack.older, &lines);
+    let log = fs::read_to_string(folder.join(format!("gate-{}.log", &stack.head[..8])));
+    let named = |word: &str| (word == gate::FOLDER).then(|| folder.clone().into_os_string());
+    let files = ["harness/c.ts".to_owned()];
+    let said = gate::here(&stack.repo, &stack.head, &stack.main, &files, &named);
+    fs::remove_dir_all(&folder).unwrap();
+    fs::remove_dir_all(&stack.repo).unwrap();
+    let log = log.expect("the case's log wasn't read back");
+    let read: Vec<&str> = log.lines().collect();
+    assert!(
+        read.len() == 5 && read[0].starts_with("head ") && read[4] == "rc=0",
+        "the case's log isn't the five lines such a pass is, its first opening «head » \
+         and its last «rc=0»: {read:?}"
+    );
+    let told = said
+        .expect("a pass whose log says a judge moved since its base was refused")
+        .expect("a pass whose log says a judge moved since its base wasn't told");
+    assert!(
+        told.starts_with(&format!(
+            "the harness's gate passed at {}, over {}, an older main, since which origin's \
+             main has moved nothing its gate decides a lane's run by main's own copy \
+             ({LANES}), ",
+            short(&stack.head),
+            short(&stack.older)
+        )),
+        "a pass whose log says a judge moved since its base wasn't told as one that \
+         stands by main's list of lanes: {told}"
     );
 }
