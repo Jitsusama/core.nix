@@ -2927,13 +2927,9 @@ CARGO_HOME="../tmp-from-here/.cargo" TMPDIR="${work}/tmp-from-here" expect 2 mai
   "/tmp-from-here/.cargo/config.toml, which lies above the folder this check clones" \
   "a cargo home named from where this is asked has its config judged past by no run"
 
-# Nor does a program a writer's own settings name to watch a
-# repository's files run in the check's clone: git runs it as a
-# hook wherever it reads an index, whatever folder of hooks is named.
-# Where it ran is read as the folder leads, on both sides: git names
-# the repository as the shell came to it, and a program it starts
-# may read where it stands past a link, as one under a folder for
-# temporary files that is a link does.
+# Nor does a program a writer's own settings name to watch a repository's files run in the
+# check's clone: git runs it as a hook wherever it reads an index, whatever folder of hooks is
+# named. Where it ran is read past links on both sides: the program says it so, and git doesn't.
 asked_leads=$(cd "${asked_in}" && pwd -P)
 printf '#!%s\npwd -P >> %s\nexit 1\n' "${BASH}" "${work}/watch-ran" > "${work}/watch"
 chmod +x "${work}/watch"
@@ -2944,8 +2940,7 @@ if grep -q -v -x -F "${asked_leads}" "${work}/watch-ran" 2> /dev/null; then
   echo "FAIL nor does it run in the check's clone" >&2
   failed=1
 fi
-# That holds only where git runs such a program at all: asked
-# where the writer stands, with those settings, it does.
+# That holds only where git runs such a program at all: asked where the writer stands, it does.
 rm -f "${work}/watch-ran"
 GIT_CONFIG_GLOBAL="${work}/settings-watch" git status > /dev/null
 if ! grep -q -x -F "${asked_leads}" "${work}/watch-ran" 2> /dev/null; then
