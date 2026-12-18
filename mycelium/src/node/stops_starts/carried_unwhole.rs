@@ -17,15 +17,17 @@
 //! named, or where it wrote its done file here since the carry was
 //! ordered and is seen neither here nor refusing. One still here,
 //! one that refused and one seen back here left nothing behind that
-//! isn't in use. A session that left counts from then until a
-//! settling says it whole, so no time lies between its leaving and
-//! its settling in which the machine reads as holding nothing of
-//! it.
+//! isn't in use. A session that left is counted until a settling
+//! says it whole, or until its carry is older than the week
+//! settling looks back: the count then falls to none of it, unwhole
+//! or not, so a count of none says nothing of a carry older than
+//! that.
 //!
 //! The count is made from the kept lines at each reading, never
 //! from what a run of the node remembers, and at most once in
 //! [`COUNTED_EVERY`], since a record is measured many times a
-//! minute. A node that settles no carries says none, and so does
+//! minute: a session that left since the last count isn't in it
+//! yet. A node that settles no carries says none, and so does
 //! one that can't read its lines: neither is a count of none.
 
 use std::sync::PoisonError;

@@ -24,11 +24,9 @@ echo '{"kind":"record","session":"s-harbour","to":"tern","whole":true}'"#;
 /// A minute.
 const MINUTE: Duration = Duration::from_secs(60);
 
-// A machine whose sessions were all carried off was stopped only
-// once a hand had compared what each left with what landed, since
-// its node kept nothing of whether a session was whole elsewhere.
-// It counts each from the time it left, through a settling that
-// says it isn't whole, until one says it whole.
+// A machine's node counts each session it carried from the time it
+// left, through a settling that says it isn't whole, until one says
+// it whole, and a node that settles no carries says no count.
 #[tokio::test]
 async fn a_machine_counts_a_session_it_carried_until_a_settling_says_it_whole() {
     let dir = tempfile::tempdir().expect("a temporary folder");

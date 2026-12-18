@@ -2341,8 +2341,8 @@ none. Each carry's newest line stands, lines fade as those of
 `carried-whole.jsonl.lock` and moved into place whole. The node
 keeps the program's own line and reads no file of that record, which
 lies where a session's fenced command can write. A line that can't
-be kept is said in the log, and its carry then reads as unwhole
-until a later settling of it is kept. What the node makes of these
+be kept is said in the log, and its carry reads as unwhole until a
+later settling of it is kept. What the node makes of these
 lines it says in its machine's record (The Socket,
 `carried_unwhole`).
 

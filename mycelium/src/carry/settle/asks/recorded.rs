@@ -6,8 +6,8 @@
 //! carried, saying `whole` where nothing that session needs is only
 //! on this machine, and what it `lacks` where something is. A
 //! machine whose sessions were all carried off may be stopped only
-//! where each is whole elsewhere, which the node could say of none:
-//! it kept what became of each tree and nothing of the session.
+//! where each is whole elsewhere, and what became of each tree a
+//! settling looked at says nothing of that.
 //!
 //! So the node keeps the word as the program ends, a line of
 //! `carried-whole.jsonl` beside what each settling answered, and

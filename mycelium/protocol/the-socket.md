@@ -2912,19 +2912,21 @@ done file here since the carry was ordered and is seen neither
 here nor refusing. Such a carry is unwhole where the newest line
 the node kept of it (`carried-whole.jsonl`, Carrying a Quest) says
 other than `"whole": true`, and where the node keeps neither such
-a line nor an answer of its settling, so a session counts from
-when it left until a settling says it whole. A carry answered
+a line nor an answer of its settling. A carry ordered more than
+seven days ago is not counted, unwhole or not, so a count of 0
+says nothing of a session that left before that. A carry answered
 before the oldest such line the node holds was kept, with no line
 of its own, was settled by a node from before this word and isn't
 counted. The count is made from those files, never from what a run
-of the node remembers, once in 10 s at the most, so it changes as
-a session leaves and as a carry settles and at no other time. It
-is absent from a machine only measured, from a node from before
+of the node remembers, once in 10 s at the most, so a session that
+left inside the last 10 s may not be in it. It changes as a
+session leaves, as a carry settles and as a carry passes its seven
+days. It is absent from a machine only measured, from a node from before
 the key, from one that settles no carries and from one that can't
 read its carries or those lines: absent is no count of none, and
 no node writes 0 for it. A word that is no count from 0 to
 4294967295 reads as absent and costs a record only the word.
-Nothing acts on it yet: it stops and holds no machine.
+Nothing acts on it: it stops and holds no machine.
 
 Its `made_by` names the machine that made it, as its node reads that
 for itself: from the record laid as the machine was made, on a
