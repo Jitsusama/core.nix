@@ -138,3 +138,106 @@ describe("a folder's files whose parse scrubs", () => {
 		expect(said[4], "as before one was learnt").toBe(said[0]);
 	});
 });
+
+describe("the files one ask of a folder reads", () => {
+	let dir: string;
+	/** An environment of `vars` that counts each listing of its names. */
+	const counting = (vars: NodeJS.ProcessEnv) => {
+		let listings = 0;
+		const env = new Proxy(vars, {
+			ownKeys(target) {
+				listings += 1;
+				return Reflect.ownKeys(target);
+			},
+		});
+		return { env, listings: () => listings };
+	};
+	/** Files whose parse scrubs by whatever listing its work shares. */
+	const sharing = (env: NodeJS.ProcessEnv) =>
+		scrubbedFiles((text: string) => ({ line: scrubSecrets(text).text }), env);
+	const laid = (name: string, words: string) => {
+		const path = join(dir, name);
+		writeFileSync(path, words);
+		return path;
+	};
+
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), "scrubbed-ask-"));
+	});
+
+	afterEach(() => {
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("go by the one listing the ask took, handed what it said", async () => {
+		const token = fresh();
+		const { env, listings } = counting({ KESTREL_TOKEN: token });
+		const files = sharing(env);
+		const paths = ["a.txt", "b.txt", "c.txt"].map((name) =>
+			laid(name, `${name} sends ${token}`),
+		);
+
+		const by = files.by();
+		const first = files.read(paths[0] ?? "", undefined, by);
+		const read = [
+			files.read(paths[0] ?? "", first, by),
+			await files.readOff(paths[1] ?? "", undefined, by),
+			files.read(paths[2] ?? "", undefined, by),
+		];
+
+		expect(read).toEqual([
+			first,
+			{ line: `b.txt sends ${KESTRELS}` },
+			{ line: `c.txt sends ${KESTRELS}` },
+		]);
+		expect(listings(), "listings of the environment's names").toBe(1);
+	});
+
+	it("list for themselves where no ask's word is handed, so a credential learnt since is hidden", () => {
+		const token = fresh();
+		const { env, listings } = counting({});
+		const files = sharing(env);
+		const path = laid("a.txt", `sends ${token}`);
+		files.by();
+
+		env.KESTREL_TOKEN = token;
+
+		expect(files.read(path)).toEqual({ line: `sends ${KESTRELS}` });
+		expect(listings(), "the ask's, and the read's own").toBe(2);
+	});
+
+	it("list for themselves where the word handed is an ask's before the last", () => {
+		const token = fresh();
+		const { env } = counting({});
+		const files = sharing(env);
+		const path = laid("a.txt", `sends ${token}`);
+		const before = files.by();
+
+		env.KESTREL_TOKEN = token;
+		files.by();
+
+		expect(files.read(path, undefined, before)).toEqual({
+			line: `sends ${KESTRELS}`,
+		});
+	});
+
+	it("show a credential learnt while their ask is under way, which the next ask's word tells", () => {
+		const token = fresh();
+		const { env } = counting({});
+		const files = sharing(env);
+		const path = laid("a.txt", `sends ${token}`);
+		const by = files.by();
+
+		env.KESTREL_TOKEN = token;
+		const under = files.read(path, undefined, by);
+		const next = files.by();
+
+		expect(under, "read by the listing its ask took").toEqual({
+			line: `sends ${token}`,
+		});
+		expect(next, "so a folder lets go what it kept").not.toBe(by);
+		expect(files.read(path, under, next)).toEqual({
+			line: `sends ${KESTRELS}`,
+		});
+	});
+});

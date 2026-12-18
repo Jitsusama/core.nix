@@ -612,14 +612,18 @@ let shared: readonly KnownSecret[] | undefined;
  * stands. So `work` answers at once: one that answers with something to
  * wait for is refused, by its type and when it runs. Work begun inside
  * another's goes by that one's listing and ends none, and the listing
- * ends with the outermost, also when it throws.
+ * ends with the outermost, also when it throws. A caller that holds a
+ * listing of this environment hands it as `listed`, and none is taken:
+ * a folder's files parsed for one ask go by the listing that ask took
+ * (scrubbed-reread.ts).
  */
 export function withSecretsListedOnce<T>(
 	work: () => AtOnce<T>,
 	env: NodeJS.ProcessEnv = process.env,
+	listed?: readonly KnownSecret[],
 ): T {
 	if (shared !== undefined) return atOnce(work());
-	shared = knownSecrets(env);
+	shared = listed ?? knownSecrets(env);
 	try {
 		return atOnce(work());
 	} finally {
