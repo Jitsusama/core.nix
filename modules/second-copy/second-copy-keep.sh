@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2310,SC2312 # a command read for what it says gives an empty answer where it fails, which the comparison after it refuses.
 # second-copy-keep: keeps the sealed copies of another machine of its
 # person's, fetched over ssh by a key that machine pins to one command,
 # so neither end ever has a shell on the other. second-copy.sh says what
@@ -24,6 +23,7 @@
 # something is wrong: a copy unsigned or past the bound, or an answer in
 # words it doesn't take.
 
+set -euo pipefail
 shopt -s inherit_errexit
 
 say() { echo "second-copy-keep: $*" >&2; }
@@ -69,18 +69,21 @@ if [[ -z ${verb} || ! -r ${settings} ]]; then
   exit 64
 fi
 
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
 machine=$(setting .machine)
 from=$(setting .from)
 folder=$(setting .folder)
 key=$(setting .key)
-mapfile -t ssh < <(setting '.ssh[]')
+most=$(setting .most)
+signer=$(setting .signer)
+setting '.ssh[]' >"${work}/ssh"
+mapfile -t ssh <"${work}/ssh"
 kept=${folder}/kept.jsonl
 copy="${machine}-[A-Za-z0-9._-]+\\.tar\\.zst\\.age"
-umask 077
 mkdir -p "${folder}"
 [[ -e ${kept} ]] || : >"${kept}"
-work=$(mktemp -d)
-trap 'rm -rf "${work}"' EXIT
 
 # One ask of the other machine, which runs the one command its sshd pins
 # this key to and hands it the words; no agent's key is offered beside it.
@@ -103,23 +106,27 @@ fi
 # it was kept, or read anew where asked to read every byte.
 holds() {
   local how=$1 name sha bytes used
+  jq -r '[.name, .sha256] | @tsv' "${kept}" >"${work}/held"
   while read -r name sha; do
     [[ -f ${folder}/${name} ]] || continue
     bytes=$(wc -c <"${folder}/${name}" | tr -d ' ')
     [[ ${how} != sums ]] || sha=$(sha256sum <"${folder}/${name}" | cut -d' ' -f1)
     echo "have ${name} ${bytes} ${sha}"
-  done < <(jq -r '[.name, .sha256] | @tsv' "${kept}" | tr '\t' ' ')
+  done <"${work}/held"
   used=$(du -sk "${folder}" | cut -f1)
-  room=$(($(setting .most) - used * 1024))
+  room=$((most - used * 1024))
   echo "room $((room > 0 ? room : 0))"
 }
 
 # Asks what is owed, saying what is held, and leaves the answer in
 # ${work}/answer, every line of it one the other machine is known to say.
 asked() {
-  local ended=0
+  local ended words
   holds "$1" >"${work}/holds"
-  ask owed <"${work}/holds" >"${work}/answer" || ended=$?
+  set +e
+  ask owed <"${work}/holds" >"${work}/answer"
+  ended=$?
+  set -e
   if ((ended == 1)); then
     say "${machine} says what is held here is wrong, as above"
     exit 1
@@ -128,7 +135,8 @@ asked() {
     exit 75
   fi
   if grep -Evq "^(kept ${copy}|owed ${copy}|rest|wanted)$" "${work}/answer"; then
-    say "${machine} answered in words that aren't its: $(head -c 200 "${work}/answer" | tr '\n' ' ')"
+    words=$(head -c 200 "${work}/answer" | tr '\n' ' ')
+    say "${machine} answered in words that aren't its: ${words}"
     exit 1
   fi
 }
@@ -155,7 +163,7 @@ EOF
 # is within the bound and signed by the other machine over the sum read
 # here.
 fetch() {
-  local name=$1 part=${folder}/$1.part sha bytes kind=differential
+  local name=$1 part=${folder}/$1.part sha bytes at kind=differential
   local -a ended
   rm -f "${folder}"/*.part
   set +e
@@ -167,7 +175,7 @@ fetch() {
   bytes=$(wc -c <"${part}" | tr -d ' ')
   if ((bytes > room)); then
     rm -f "${part}"
-    say "${name} is past the ${room} bytes of room under this folder's bound of $(setting .most); nothing kept"
+    say "${name} is past the ${room} bytes of room under this folder's bound of ${most}; nothing kept"
     exit 1
   fi
   if ((ended[0] != 0)) || ((bytes == 0)); then
@@ -179,8 +187,11 @@ fetch() {
     exit 75
   fi
   sha=$(sha256sum <"${part}" | cut -d' ' -f1)
-  ask "signature ${name}" </dev/null | head -c 4096 >"${part}.sig" || true
-  echo "second-copy $(setting .signer)" >"${work}/signers"
+  # A signature that doesn't come leaves a file the check below refuses.
+  set +e
+  ask "signature ${name}" </dev/null | head -c 4096 >"${part}.sig"
+  set -e
+  echo "second-copy ${signer}" >"${work}/signers"
   if ! printf 'second-copy %s %s\n' "${name}" "${sha}" | ssh-keygen -q -Y verify \
     -f "${work}/signers" -I second-copy -n second-copy -s "${part}.sig" >&2; then
     rm -f "${part}" "${part}.sig"
@@ -190,8 +201,9 @@ fetch() {
   mv "${part}.sig" "${folder}/${name}.sig"
   mv "${part}" "${folder}/${name}"
   [[ ${name} != *-full.tar.zst.age ]] || kind=full
+  at=$(date +%s)
   jq -cn --arg name "${name}" --arg kind "${kind}" --arg sha "${sha}" \
-    --argjson bytes "${bytes}" --argjson at "$(date +%s)" \
+    --argjson bytes "${bytes}" --argjson at "${at}" \
     '{name: $name, kind: $kind, bytes: $bytes, sha256: $sha, at: $at}' >>"${kept}"
   how_to_open
   say "kept ${name} from ${machine}: a ${kind} copy of ${bytes} bytes, signed over the sum read here"
@@ -205,6 +217,7 @@ retire() {
     say "${machine} doesn't count ${new} yet, so nothing older is removed"
     exit 1
   fi
+  jq -r .name "${kept}" >"${work}/names"
   while read -r old; do
     grep -qxF "kept ${old}" "${work}/answer" && continue
     rm -f "${folder}/${old}" "${folder}/${old}.sig"
@@ -212,15 +225,21 @@ retire() {
     cp "${work}/kept" "${kept}.new"
     mv "${kept}.new" "${kept}"
     say "removed ${old}, which ${new} replaces"
-  done < <(jq -r .name "${kept}")
+  done <"${work}/names"
 }
 
 # Brings the other machine each kept copy, the newest first, until it
 # reads what its restore asked for out of one or has tried them all.
 bring() {
-  local name said
+  local name said ended
+  jq -rs 'reverse | .[].name' "${kept}" >"${work}/newest-first"
   while read -r name; do
-    said=$(ask "bring ${name}" <"${folder}/${name}") || said=
+    # An ask that fails says nothing, which is read below as no copy read.
+    set +e
+    said=$(ask "bring ${name}" <"${folder}/${name}")
+    ended=$?
+    set -e
+    ((ended == 0)) || said=
     case "${said}" in
       restored)
         say "${machine} read what its restore asked for out of ${name}"
@@ -232,11 +251,11 @@ bring() {
         return 0
         ;;
     esac
-  done < <(jq -rs 'reverse | .[].name' "${kept}")
+  done <"${work}/newest-first"
 }
 
 run() {
-  local name
+  local name host count
   exec 9>"${folder}/lock"
   if ! flock -n 9; then
     say "another run holds ${folder}/lock; nothing done"
@@ -244,7 +263,8 @@ run() {
   fi
   if [[ ! -s ${key} ]]; then
     mkdir -p "${key%/*}"
-    ssh-keygen -q -t ed25519 -N '' -C "$(uname -n) fetches ${machine}'s second copy" -f "${key}"
+    host=$(uname -n)
+    ssh-keygen -q -t ed25519 -N '' -C "${host} fetches ${machine}'s second copy" -f "${key}"
     say "made ${key}, which ${machine} lets in once its configuration names the public half: $(<"${key}.pub")"
   fi
   asked sizes
@@ -255,7 +275,8 @@ run() {
   fi
   name=$(sed -n 's/^owed //p' "${work}/answer" | head -n 1)
   if [[ -z ${name} ]]; then
-    say "${machine} owes no copy; $(jq -s length "${kept}") kept here as they were sent"
+    count=$(jq -s length "${kept}")
+    say "${machine} owes no copy; ${count} kept here as they were sent"
     exit 0
   fi
   # Every kept byte is read before a copy joins them, and the other
@@ -274,9 +295,10 @@ status() {
   if [[ ! -s ${kept} ]]; then
     echo "No copy of ${machine}'s is kept here yet."
   fi
+  jq -r '[.name, .kind, .bytes, .at] | @tsv' "${kept}" >"${work}/list"
   while read -r name kind bytes at; do
     echo "${kind} copy ${name}: ${bytes} bytes, fetched $(((now - at) / 3600)) hours ago"
-  done < <(jq -r '[.name, .kind, .bytes, .at] | @tsv' "${kept}" | tr '\t' ' ')
+  done <"${work}/list"
 }
 
 case "${verb}" in
