@@ -454,6 +454,22 @@ shipped and tested.
   session's model and thinking level, so it never falls to
   whatever pi's default says. A `command` the call gives, or an
   agent a realm starts in pi's place, keeps its own.
+- **On its kind's model**: an `inoculate` that says the `kind` of
+  work it hands over, one of `mesh_sprout`'s eight, and names no
+  model starts a fresh pi on the kind's role (`--model role/find`),
+  at its table's effort unless the call names `thinking`
+  (`verbs/spawn-model.ts`). It does so only where the pi starts on
+  this machine, this session's own pi holds the role as a model and
+  can ask a model this machine's table names for it;
+  on another machine, where the session is one taken up again, or
+  where a realm starts another agent in pi's place, it runs as the
+  line above says, and the answer says why the kind chose nothing.
+  A word that is no kind, or a kind beside `command`, opens nothing.
+- **Handed its kind**: a session a node sprouted reads the kind of
+  work its seed hands over as its start takes the seed, says it on
+  the session's bus and waits for whoever moves the session onto
+  the kind's model, before the sprout's words go
+  (`lib/roles/handed.ts`, `wiring/session.ts`).
   The same cases as reopen-sessions' leave it out, and so do
   another terminal or layout, any other command and another
   machine; a launcher that doesn't take it leaves the window to
