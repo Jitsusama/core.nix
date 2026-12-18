@@ -17,12 +17,18 @@
 //! machine's node and read by another's. One that serves none is
 //! answered in its session's window, where the node says how to open
 //! it. What a session asks beside its first is not served: the node
-//! passes a pick on only for the ask its presence leads with.
+//! passes a pick on only for the ask its presence leads with. And
+//! none is served where the node doesn't say of its own machine that
+//! a pick crosses from it (`picks_cross` on the stub's row): a node
+//! that can prove no surface of his passes none on, and one that
+//! says nothing of it is an older node, read as one that can't.
 //!
 //! The node answers a pick three ways, each under a code of its own
 //! on its interface alone, so a pick goes by that road whatever
-//! surface pressed it: `steered`, the machine it lives on has it;
-//! `unreached`, nothing of it was written anywhere, so it is kept
+//! surface pressed it, naming that surface as the interface's steer
+//! takes one ([`asked_on`]), since the node that told the stub passes
+//! on only a pick whose surface this machine's node proved:
+//! `steered`, the machine it lives on has it; `unreached`, nothing of it was written anywhere, so it is kept
 //! and handed again (the crate's `unreached.rs`); and `refused`, in
 //! one line that says where he answers instead, which is final and
 //! is said to him as it came, kept nowhere. Each press says which it
@@ -37,9 +43,16 @@ use super::kept::quoted;
 /// by, and the want's record after it.
 const FROM: &str = "relayedFrom";
 
+/// The word a stub's row says whether a pick crosses from this
+/// machine by: the node's own, of its own machine.
+const CROSSES: &str = "picks_cross";
+
 /// The most letters of a machine's name that are said: a name is
 /// another machine's word.
 const NAME_AT_MOST: usize = 64;
+
+/// The most letters of a surface's name the node's interface takes.
+const SURFACE_AT_MOST: usize = 32;
 
 /// The machine the session of `presence` lives on, where this one
 /// only hears of it: the word its presence says it was relayed from,
@@ -80,25 +93,55 @@ pub(crate) fn picks(wants: &Value) -> Value {
     offered
 }
 
-/// What `wants`, the ask the session of `presence` leads with, offers
-/// from here: its picks where this machine only hears of that session,
-/// and its answers as any ask serves them otherwise. It is what says
-/// whether such an ask is one he can act on from here (session.rs).
-pub(crate) fn offered(presence: Option<&Value>, wants: &Value) -> Value {
-    if on(presence).is_some() {
-        picks(wants)
-    } else {
-        super::answers(wants)
+/// Whether the node says a pick crosses from this machine to the
+/// session of `row`, a stub's row as the node lists it: only where
+/// the row says so outright.
+pub(crate) fn crosses(row: &Value) -> bool {
+    row[CROSSES] == true
+}
+
+/// What `wants`, the ask the session of `row` leads with, offers from
+/// here: where this machine only hears of that session its picks, or
+/// nothing where none crosses, and its answers as any ask serves them
+/// otherwise. It is what says whether such an ask is one he can act
+/// on from here (session.rs).
+pub(crate) fn offered(row: &Value, wants: &Value) -> Value {
+    match on(row.get("presence")) {
+        Some(_) if crosses(row) => picks(wants),
+        Some(_) => Value::Null,
+        None => super::answers(wants),
     }
+}
+
+/// The node's ask for `steer`, a pick for such a session, naming the
+/// `surface` a key of his pressed it on as the interface's steer takes
+/// one: a word of lowercase letters beside its address. Left as made
+/// where none pressed it, and for a word the interface would refuse
+/// the whole ask for, which then names none.
+#[must_use]
+pub fn asked_on(mut steer: Value, surface: Option<&str>) -> Value {
+    let word = |surface: &&str| {
+        (1..=SURFACE_AT_MOST).contains(&surface.len())
+            && surface.bytes().all(|one| one.is_ascii_lowercase())
+    };
+    if let Some(surface) = surface.filter(word) {
+        steer["surface"] = json!(surface);
+    }
+    steer
 }
 
 /// Makes `record`, the want record of a session that lives `on` a
 /// machine this one only hears of, serve what crosses of `wants`:
-/// its picks alone ([`picks`]), nothing beside its first, and the
-/// machine it lives on.
-pub(super) fn served(record: &mut Value, wants: &Value, on: &str) {
+/// its picks alone ([`picks`]) where the node's `row` of it says a
+/// pick crosses, nothing beside its first, and the machine it lives
+/// on.
+pub(super) fn served(record: &mut Value, row: &Value, wants: &Value, on: &str) {
     record[FROM] = json!(on);
-    record["answers"] = picks(wants);
+    record["answers"] = if crosses(row) {
+        picks(wants)
+    } else {
+        Value::Null
+    };
     record["also"] = json!([]);
 }
 
@@ -144,7 +187,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::{PutOff, answer_of, records};
-    use super::{met, picks};
+    use super::{asked_on, met, offered, picks};
     use crate::joels::JoelCan;
     use crate::session::Session;
 
@@ -162,7 +205,7 @@ mod tests {
     /// A session as the node lists the row of a stub: running, on
     /// kestrel, leading with `wants`.
     fn stub(wants: &Value) -> Value {
-        json!({"standing": "running", "here": false, "machine": "kestrel",
+        json!({"standing": "running", "here": false, "machine": "kestrel", "picks_cross": true,
             "presence": {"addresses": ["SKIFF"], "title": "Sounding the Bar",
                 "relayedFrom": "kestrel", "wants": wants}})
     }
@@ -214,6 +257,69 @@ mod tests {
             (&json!(true), None),
             "a session this machine links itself is served as one only heard of"
         );
+    }
+
+    /// Its choices are served only where the node says a pick crosses
+    /// from this machine: a node that proves no surface of his passes
+    /// no pick on, and one that says nothing of it is older, read the
+    /// same. Served anyway, each choice drawn was a press the node
+    /// refused. Such a row still says where its session lives, and is
+    /// no ask he can act on from here but by its window.
+    #[test]
+    fn a_row_no_pick_crosses_from_serves_no_choice() {
+        let said = [
+            (json!(false), "says none crosses"),
+            (Value::Null, "says nothing"),
+        ];
+        for (crosses, what) in said {
+            let mut session = stub(&question());
+            session["picks_cross"] = crosses;
+            let made = served(std::slice::from_ref(&session));
+            assert_eq!(
+                (&made[0]["answers"], &made[0]["relayedFrom"]),
+                (&Value::Null, &json!("kestrel")),
+                "a row whose node {what} serves a choice, or not where it lives"
+            );
+            assert_eq!(
+                offered(&session, &question()),
+                Value::Null,
+                "a row whose node {what} is offered an answer from here"
+            );
+        }
+        assert_eq!(
+            offered(&stub(&question()), &question())["own"],
+            json!(false),
+            "a row a pick crosses from isn't offered its picks"
+        );
+    }
+
+    /// The node's ask for such a pick names the surface that pressed
+    /// it as the interface takes one, a word of 1 to 32 lowercase
+    /// letters beside the address; a word of any other shape, for
+    /// which the node would refuse the whole ask, is left out, and so
+    /// is none.
+    #[test]
+    fn a_pick_for_another_machine_names_the_surface_that_pressed_it() {
+        let steer = json!({"ask": "steer", "address": "SKIFF", "steer": {"act": "answer"}});
+        assert_eq!(
+            asked_on(steer.clone(), Some("launcher"))["surface"],
+            json!("launcher"),
+            "the surface that pressed it isn't named beside the address"
+        );
+        let long = "a".repeat(33);
+        for surface in [
+            None,
+            Some(""),
+            Some("Launcher"),
+            Some("page 2"),
+            Some(long.as_str()),
+        ] {
+            assert_eq!(
+                asked_on(steer.clone(), surface),
+                steer,
+                "{surface:?} changed the ask, which the node refuses whole for such a word"
+            );
+        }
     }
 
     /// An ask of another machine's session that nothing picked from

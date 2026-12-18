@@ -15,8 +15,9 @@ const OUT: &str = "kestrel is out of reach, so ABCDEF can't be told now";
 /// What the daemon answers a pick of what ABCDEF asks, pressed on
 /// the launcher, ABCDEF living on kestrel where `afar`: a stand-in
 /// node answering the steer with `reply` on whichever road it came
-/// by. With it the first line the node was said, and each answer the
-/// loop was told to keep.
+/// by. With it what the node was said, its hello and the ask after it
+/// where it opened with one, and each answer the loop was told to
+/// keep.
 fn picked(name: &str, afar: bool, reply: &Value) -> (Value, String, Vec<(String, Value)>) {
     let folder = std::env::temp_dir().join(format!("agents-relayed-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -32,11 +33,13 @@ fn picked(name: &str, afar: bool, reply: &Value) -> (Value, String, Vec<(String,
         let Some(Ok(first)) = asks.next() else {
             return String::new();
         };
-        if first.contains("hello") {
-            let _ = asks.next();
-        }
+        let ask = first.contains("hello").then(|| asks.next()).flatten();
+        let asked = match ask {
+            Some(Ok(ask)) => format!("{first}\n{ask}"),
+            _ => first,
+        };
         writeln!(answering, "{reply}").expect("the steer answered");
-        first
+        asked
     });
     let mut want = json!({"kind": wants::KIND, "address": "ABCDEF",
         "answers": {"want": "which", "raised": 3, "own": false,
@@ -80,7 +83,9 @@ fn refused(code: &str, words: &str) -> Value {
 /// A pick for a session this machine only hears of goes by the
 /// node's interface, whatever surface pressed it: only there does
 /// the node say a pick handed nowhere apart from one another node
-/// turned back. A pick for a session linked from here, pressed on
+/// turned back. It names that surface on the interface's ask, since
+/// the node that told of the session passes on no pick that bears
+/// none. A pick for a session linked from here, pressed on
 /// the launcher, goes by the node's own socket as before, naming its
 /// surface.
 #[test]
@@ -91,6 +96,16 @@ fn a_pick_for_a_row_from_another_machine_goes_by_the_nodes_interface() {
         first.contains("hello"),
         "a pick for a row from another machine went by the node's own socket, where a \
          refusal has no code: {first}"
+    );
+    let ask: Value = first
+        .lines()
+        .nth(1)
+        .and_then(|ask| serde_json::from_str(ask).ok())
+        .unwrap_or(Value::Null);
+    assert_eq!(
+        (&ask["ask"], &ask["surface"], &ask["steer"]["value"]),
+        (&json!("steer"), &json!("launcher"), &json!("this")),
+        "the interface's ask for it doesn't name the surface that pressed it: {first}"
     );
     assert_eq!(
         (said, kept.len()),

@@ -410,7 +410,10 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let afar = wants::relayed::of(&give.record).is_some();
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
-                Ok(steer) if afar => unreached::gave_afar(&acts::done_by(Ok(steer), &node, None)),
+                Ok(steer) if afar => {
+                    let steer = wants::relayed::asked_on(steer, give.surface);
+                    unreached::gave_afar(&acts::done(Ok(steer), &node))
+                }
                 Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
             let _ = to.send(Heard::WantGiven(give.address, gave));

@@ -123,10 +123,11 @@ impl Wants {
             return Some(unkept);
         }
         // A pick for a session this machine only hears of goes by the
-        // node's interface, which alone says its three answers apart
-        // and reads no surface (relayed.rs).
-        let surface = surface.filter(|_| self.relayed_from(said).is_none());
+        // node's interface, which alone says its three answers apart,
+        // naming its surface as that road takes one (relayed.rs).
+        let afar = self.relayed_from(said).is_some();
         Some(match node {
+            Some(node) if afar => acts::done(Ok(relayed::asked_on(steer, surface)), node),
             Some(node) => acts::done_by(Ok(steer), node, surface),
             None => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
@@ -1020,7 +1021,7 @@ pub fn records(
             let far = relayed::on(one.presence());
             let also = if far.is_some() { Vec::new() } else { also };
             if let Some(on) = &far {
-                relayed::served(&mut record, wants, on);
+                relayed::served(&mut record, one.0, wants, on);
             }
             for (field, value) in [
                 ("key", json!(format!("{KIND}:{PLACE}:{}", one.address()))),
