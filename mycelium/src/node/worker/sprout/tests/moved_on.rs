@@ -109,3 +109,57 @@ async fn a_cell_is_told_as_its_own_what_the_machine_its_lane_moved_to_refuses() 
     assert_eq!(asked_of(&kestrels).len(), 1, "kestrel is asked once");
     assert_eq!(asked_of(&terns), Vec::new(), "and tern is asked nothing");
 }
+
+// A hold is its presence's own word, so where this node hears the
+// lane's session in a hold that is no id, or hears two sessions its
+// book keeps of the lane in two holds, it follows neither and asks
+// the machine the lane began on, as it did; a session of another
+// start's, heard anywhere, moves no end of this lane; and a lane
+// heard in another hold on the machine it began on was begun again
+// there, which that machine follows from the id asked.
+#[tokio::test]
+async fn a_lane_heard_in_no_one_hold_is_ended_where_its_book_says_it_began() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, terns) = sprouted_on_tern(dir.path()).await;
+    let kestrels = skiff.asks.ending_as("kestrel", "0b0b0b0b", None);
+    let ospreys = skiff.asks.ending_as("osprey", "0c0c0c0c", None);
+    heard_in(&skiff, "another-lane", "kestrel", "0b0b0b0b");
+    heard_in(&skiff, LANE, "kestrel", "../0b0b0b0b");
+
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "tern",
+        "a hold that is no id is followed nowhere: {ended}"
+    );
+    assert_eq!(asked_of(&terns).len(), 1, "tern is asked, where it began");
+
+    heard_in(&skiff, LANE, "tern", "0d0d0d0d");
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "tern",
+        "a lane begun again where it began is asked there: {ended}"
+    );
+    assert_eq!(
+        asked_of(&terns).last().map(|(held, _)| held.as_str()),
+        Some("7e7e7e7e"),
+        "by the id the cell asked, which tern follows itself"
+    );
+
+    // A second session comes to name the lane's hold on tern, so the
+    // book keeps two of it, and each is then heard in a hold apart.
+    heard_in(&skiff, "lane-twin", "tern", "7e7e7e7e");
+    heard_in(&skiff, LANE, "kestrel", "0b0b0b0b");
+    heard_in(&skiff, "lane-twin", "osprey", "0c0c0c0c");
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "tern",
+        "two sessions of the lane in two holds are followed to neither: {ended}"
+    );
+    assert_eq!(asked_of(&terns).len(), 3, "tern is asked again");
+    assert_eq!(asked_of(&kestrels), Vec::new(), "kestrel is asked nothing");
+    assert_eq!(
+        asked_of(&ospreys),
+        Vec::new(),
+        "and osprey is asked nothing"
+    );
+}

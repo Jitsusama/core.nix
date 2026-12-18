@@ -12,6 +12,8 @@ use super::*;
 
 // And the starter a carry keeps of a lane the book names none of.
 mod relayed_here;
+// And what the machine such a lane lands on makes of that starter.
+mod left_with;
 
 /// What `skiff`'s node answers a start of `pi` pinned to tern, asked
 /// as [`answer_to`] says one is.

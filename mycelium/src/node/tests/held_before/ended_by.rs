@@ -21,6 +21,8 @@ use super::{back, ended_here, kept_back, stands_in};
 
 // And one asked of a lane a carry brought here.
 mod arrived;
+// And of one brought back with the starter its carry's line named.
+mod left_with;
 
 /// The lane's session and the address it goes by.
 const LANE: (&str, &str) = ("s-lane", "LANE01");
