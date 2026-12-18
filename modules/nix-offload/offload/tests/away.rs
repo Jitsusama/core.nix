@@ -9,12 +9,13 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-/// The longest a run of the binary is waited for. One that never ends,
-/// as a builder asked again for ever, then fails its case rather than
-/// holding the whole suite.
-const LONGEST: Duration = Duration::from_secs(120);
+/// The longest a run of the binary is waited for on an idle host, and a
+/// busy one is allowed more (test-pace). One that never ends, as a
+/// builder asked again for ever, then fails its case rather than holding
+/// the whole suite.
+const LONGEST: Duration = Duration::from_secs(30);
 
 /// A machine in a folder of its own: its home, the tree cargo is asked
 /// in, and the stand-ins.
@@ -146,16 +147,16 @@ impl Machine {
     /// How a run `started` ended, within [`LONGEST`], and what it said,
     /// each run of space closed to one.
     fn ended(&self, mut run: Child) -> (Ran, String) {
-        let since = Instant::now();
+        let since = test_pace::Timed::start();
         let status = loop {
             if let Some(status) = run.try_wait().expect("the run is waited for") {
                 break status;
             }
-            if since.elapsed() > LONGEST {
+            if !since.within(LONGEST) {
                 run.kill().expect("the run is stopped");
                 panic!(
-                    "nix-offload hadn't ended after {} s, having said: {}",
-                    LONGEST.as_secs(),
+                    "nix-offload hadn't ended, and {}, having said: {}",
+                    since.said(LONGEST),
                     fs::read_to_string(self.at("said")).unwrap_or_default()
                 );
             }
@@ -633,7 +634,7 @@ fn a_typed_build_its_caller_stops_ends_cargo_and_is_counted() {
     )
     .expect("a cargo that goes on");
     let run = machine.started(&["build"], &[("NIX_OFFLOAD_CARGO", "here")]);
-    let since = Instant::now();
+    let since = test_pace::Timed::start();
     let cargo = loop {
         if let Some(cargo) = fs::read_to_string(machine.at("cargo-is"))
             .ok()
@@ -641,7 +642,11 @@ fn a_typed_build_its_caller_stops_ends_cargo_and_is_counted() {
         {
             break cargo;
         }
-        assert!(since.elapsed() < LONGEST, "cargo never started");
+        assert!(
+            since.within(LONGEST),
+            "cargo never started, and {}",
+            since.said(LONGEST)
+        );
         std::thread::sleep(Duration::from_millis(5));
     };
     // The stop goes to nix-offload alone, as a harness that knows only

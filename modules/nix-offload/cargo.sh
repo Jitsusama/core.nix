@@ -60,6 +60,7 @@ if [ -n "${PI_CODING_AGENT:-}${PI_SESSION_ID:-}" ]; then
 	*)
 		case ${HOME:-} in
 		/*) away=$HOME/.config/nix-offload/sends-away ;;
+		*) ;;
 		esac
 		;;
 	esac
