@@ -795,7 +795,21 @@
         "starterUnsaid": "its node's record doesn't say who started it",
         "starterUnread": "its node names who started it in a word that isn't read here",
         "startedUnread": "a live cell's record names who started it in a word that isn't read here, so it may be one of these",
-        "writtenTo": "written to {time} \u00b7 waiting for its reply"
+        "writtenTo": "written to {time} \u00b7 waiting for its reply",
+        "heldOf": "{held} of {all}",
+        "noneOf": "none of {all}",
+        "filterUnknown": "no standing, machine, repository or network is called {word}",
+        "sortSpend": "costliest first",
+        "sortSpendTurned": "cheapest first",
+        "sortContext": "fullest first",
+        "sortContextTurned": "emptiest first",
+        "sortAge": "newest first",
+        "sortAgeTurned": "oldest first",
+        "sortTurn": "latest turn first",
+        "sortTurnTurned": "longest since a turn first",
+        "begun": "begun {time} ago",
+        "lastTurn": "last turn {time} ago",
+        "sortUnread": "the lens isn't read yet, so the orders it takes aren't known"
       }
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },

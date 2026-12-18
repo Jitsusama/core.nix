@@ -553,6 +553,8 @@
       "setlocal": "Set an Option of This",
       "history": "List Earlier Lines",
       "filter": "Show Only a Kind or Source",
+      "filterCells": "Show Only Some Cells",
+      "sortCells": "Order the Cells",
       "row": "Go to a Row",
       "on": "on {things}",
       "onSome": "on {some} of {all}",

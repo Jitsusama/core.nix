@@ -277,6 +277,124 @@ fn a_lens_folds_at_twelve_and_its_fold_lists_fifty() {
     }
 }
 
+/// The addresses of the cells `lens` lists at `size` cells, in the order
+/// shown, and each one's machine.
+fn listed(size: usize, lens: &str) -> Vec<(String, String)> {
+    let (rows, _) = made(size, lens, &Desk::default());
+    let said = |row: &Value, field: &str| row["row"]["held"][field].as_str().map(str::to_owned);
+    let cells = rows.iter().filter(|row| row["row"]["kind"] == "cell");
+    cells
+        .filter_map(|row| said(row, "address").zip(said(row, "machine")))
+        .collect()
+}
+
+/// A lens asked for a filter or an order is bounded as any: the row
+/// that says what it was asked for, twelve and its fold, and fifty in
+/// its fold's place, of the cells it kept in the order asked; its
+/// headline offers fifty values at the most.
+#[test]
+fn a_lens_filtered_or_ordered_folds_at_twelve_too() {
+    let lenses = [
+        "lens/costliest/filter/m3",
+        "lens/costliest/filter/shoal moving",
+        "lens/machine/m3/sort/spend!",
+        "lens/network/repo.shoal/filter/m2/sort/age",
+    ];
+    for size in SIZES {
+        for lens in lenses {
+            let (shown, took) = rows(size, lens);
+            println!("{lens} at {size} cells: {shown} rows in {took:?}");
+            assert_eq!(
+                shown,
+                SHOWN_MOST + 2,
+                "{lens} at {size} cells shows what it was asked for, twelve and its fold"
+            );
+            let (rest, _) = rows(size, &format!("{lens}/rest"));
+            assert_eq!(rest, REST_MOST + 1, "{lens}'s fold at {size} cells");
+        }
+        // The fold's place is of the lens as asked: the cells the filter
+        // kept, going on in the order asked from where the lens stopped.
+        // Of the lens unasked, it listed the cells he had filtered away.
+        let fold = listed(size, "lens/costliest/filter/m3/rest");
+        assert!(
+            fold.len() == REST_MOST && fold.iter().all(|(_, machine)| machine == "m3"),
+            "a filtered lens's fold at {size} cells holds only what the filter kept"
+        );
+        let whole = |lens: &str| {
+            let mut cells = listed(size, lens);
+            cells.extend(listed(size, &format!("{lens}/rest")));
+            cells
+        };
+        let (asked, own) = (
+            whole("lens/machine/m3/sort/spend!"),
+            whole("lens/machine/m3"),
+        );
+        // What a made-up cell spent, as `held` books it for each fifth,
+        // in quarters of a dollar; one with no amount comes after all.
+        let spent = |(address, _): &(String, String)| {
+            let at = address[1..].parse::<usize>().unwrap_or(0);
+            let quarters = if at % 5 == 0 { at % 400 } else { 0 };
+            if quarters == 0 { usize::MAX } else { quarters }
+        };
+        let fold = &asked[SHOWN_MOST..];
+        assert!(
+            fold.len() == REST_MOST
+                && asked.is_sorted_by(|one, other| spent(one) <= spent(other))
+                && spent(&fold[0]) < usize::MAX
+                && fold != &own[SHOWN_MOST..],
+            "an ordered lens's fold at {size} cells goes on in the order asked, the \
+             cheapest first: {fold:?}"
+        );
+    }
+}
+
+/// What the headline of the costliest offers to filter by at `size`
+/// cells, with `groups` more networks each of a few of them.
+fn offered(size: usize, groups: usize) -> Vec<Value> {
+    let (mut inputs, now) = held(size);
+    let more: Vec<Value> = (0..groups)
+        .map(|group| {
+            let cells: Vec<String> = (group..size).step_by(groups).map(address).collect();
+            json!({"key": format!("network:group.g{group}"), "name": format!("group.g{group}"),
+                "shape": "group", "short": format!("g{group}"), "cells": cells})
+        })
+        .collect();
+    inputs.networks.took(&json!({ "records": more }));
+    let mut watched = Watched::default();
+    watched.add("lens/costliest".to_owned());
+    let moved = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
+        let desk = Desk::default();
+        let realm = Realm::of(&inputs, known, now).at(&desk).named("shoal");
+        Ready::default().take(&realm, &watched)
+    });
+    let head = moved.changed.iter().find(|record| record["kind"] == "head");
+    let filters = head.and_then(|head| head["head"]["filters"].as_array());
+    filters.cloned().unwrap_or_default()
+}
+
+/// A realm of more things to filter by than an answer holds of anything
+/// offers fifty of them, the standings and machines first; one past the
+/// fifty is filtered by all the same, typed.
+#[test]
+fn a_lenss_headline_offers_fifty_values_at_the_most() {
+    let most = crate::lens_asked::OFFERED_MOST;
+    for size in SIZES {
+        let few = offered(size, 0);
+        assert!(
+            !few.is_empty() && few.len() < most,
+            "the made-up realm at {size} cells offers some values, fewer than fifty"
+        );
+        let many = offered(size, 60);
+        let of = |field: &str| many.iter().filter(|one| one["field"] == field).count();
+        assert_eq!(
+            (many.len(), of("machine"), of("network")),
+            (most, 7, most - few.len()),
+            "with sixty networks more at {size} cells it offers fifty: what it offered \
+             before, then the networks there is room for"
+        );
+    }
+}
+
 /// Fifty rows is the most a search makes, whatever it finds, at home's
 /// size as at thousands: at 161 cells those fifty cost 3.2 ms, about 48
 /// µs a row, where one making of today's rows costs 6 to 8 and the top

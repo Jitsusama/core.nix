@@ -14,6 +14,7 @@ import QtQuick
 import Quickshell
 import qs
 import "Mycelium.js" as Mycelium
+import "MyceliumLens.js" as Lens
 import "Pressed.js" as Pressed
 import "ReadyRows.js" as Ready
 import "StartsStopped.js" as StartsStopped
@@ -626,8 +627,33 @@ Scope {
         // stepped past, and either way is watched ahead no more.
         if (wanted.join("\n") !== steppedNow.join("\n"))
             watchAhead("");
+        const before = steppedNow.slice();
         steppedNow.length = 0;
         wanted.forEach(place => steppedNow.push(place));
+        // A step put back as it was left, by Ctrl+O, Ctrl+T or an opening onto the steps he
+        // left, holds its lens as it was asked then, though the ask was forgotten as he
+        // left it: what the step watches is what he sees, so it is what is asked again,
+        // and the rows that step to the lens are made again to say so. Unheld, :filter
+        // alone judged the lens plain already and did nothing, and the lens turned whole
+        // under him at Agents' next change. Only a place the steps newly hold: one held
+        // already is the place before an ask, until its step is made again.
+        for (const place of wanted) {
+            const lens = before.includes(place) ? null : Lens.of(place);
+            const whole = lens === null ? "" : Lens.asked(lens.base, lens.filter, lens.order);
+            if (lens === null || whole === lens.base || askedOf[lens.base] === whole)
+                continue;
+            askedOf[lens.base] = whole;
+            lensRemade(lens.base);
+        }
+        // A lens no step holds any longer is asked nothing: stepped into again, it is the
+        // lens as served. Only while the launcher is open: shut, it holds no step to read
+        // and keeps those he left, which an opening onto them draws as they were asked.
+        for (const base of open ? Object.keys(askedOf) : []) {
+            if (wanted.some(place => Lens.of(place)?.base === base))
+                continue;
+            delete askedOf[base];
+            lensRemade(base);
+        }
         // Read of the steps as they stand, since this runs as they change, before a
         // binding to them is made again.
         const now = Mycelium.watchedWith(wanted, ahead);
@@ -642,6 +668,17 @@ Scope {
             heldLately.push(place);
             if (wanted.includes(place))
                 steppedInto[place] = true;
+        }
+        // A lens as it was asked before is let go once no step holds it, rather than kept
+        // among the places left of late: each ask names another place, so a lens narrowed
+        // in four asks pushed out the pages and lists he had come by, which then filled
+        // a round trip late as he stepped back. Come back to, it is asked for again. Only
+        // while the launcher is open: shut, the steps he left are kept, and an opening
+        // onto them draws the lens they hold as it was left.
+        for (const place of open ? Object.keys(watched) : []) {
+            const lens = now.includes(place) ? null : Lens.of(place);
+            if (lens !== null && Lens.asked(lens.base, lens.filter, lens.order) !== lens.base)
+                forget(place);
         }
         actsSoon();
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
@@ -703,6 +740,117 @@ Scope {
         const lists = Mycelium.catalogued(to);
         return Object.assign({ verbs: inside, targets: inside, watches: to, nested: true,
             empty: places.unread }, lists === "" ? {} : { [lists]: true });
+    }
+
+    // What each lens he stands in is asked to keep and to order by, by the lens as its row
+    // names it: the place the daemon serves it filtered and ordered at (the seam's A Lens
+    // Filtered and Ordered), which the row's step watches in the lens's stead. The daemon
+    // keeps, orders and counts; the shell only names the place and draws its rows. Held
+    // while a step holds the lens and forgotten as it's left (`follow`), so a lens stepped
+    // into is the lens as served, as a filter of For You is a step and never a state.
+    // Plain, so asking notifies nothing; the rows that step to the lens are made again.
+    readonly property var askedOf: ({})
+
+    // What a row stepping to `to` holds where `to` is a lens: the lens as he has asked it
+    // here, with :filter and :sort for the line while he stands in it; its fold is the
+    // place the daemon named, of the lens as asked already. Any other place as `stepping`.
+    function lensStep(to) {
+        const lens = Lens.of(to);
+        if (lens === null)
+            return stepping(to);
+        const at = to === lens.base ? askedOf[to] ?? to : to;
+        return Object.assign(stepping(at), { commands: () => places.lensCommands(at) });
+    }
+
+    // Asks the lens `base` to keep by `filter`'s words and to order by `order`, neither
+    // for the lens as served: each row made that steps to it is let go, so the step he
+    // holds is made again of a row that watches the place asked for (Held.js's remade),
+    // under the key it had. The launcher is told first that the place the step shows is
+    // another one, so it draws that place in its own order rather than holding the rows
+    // of the one before still under it (Launcher.qml's placeAsked). Says whether what is
+    // asked changed.
+    function lensAsk(base, filter, order) {
+        const to = Lens.asked(base, filter, order);
+        if (to === (askedOf[base] ?? base))
+            return false;
+        if (to === base)
+            delete askedOf[base];
+        else
+            askedOf[base] = to;
+        maker.launcher?.placeAsked(maker);
+        lensRemade(base);
+        return true;
+    }
+    function lensRemade(base) {
+        let gone = 0;
+        for (const ready of [top].concat(Object.values(watched))) {
+            gone += ready.letGo(ready.keys.filter(key =>
+                Mycelium.stepTo(ready.served(key)?.acts)?.to === base));
+        }
+        if (gone > 0)
+            moved += 1;
+    }
+
+    // The lines a lens gives the command line while he stands in `place`, the lens or its
+    // fold: `:filter` narrows it by a standing, a machine, a repository or a network, and
+    // `:sort` orders it by spend, context, age or turn, a ! turning the order round, as
+    // the file chooser's does. Either alone puts that half back as the lens serves it.
+    // Tab offers what the place's headline says would narrow it, each with how many cells
+    // it keeps, and the orders it takes: the values there are now, never a list kept here.
+    // From its fold the lens itself is asked, and he stands at its top; the headline
+    // read is the lens's, which its fold has none of. An order the headline doesn't offer
+    // is refused in Vim's words, since the daemon serves a lens named for one as no
+    // place at all; while no headline is held, the lens not yet answered, no order is
+    // known to be wrong, so the line says the lens is unread rather than blame the word.
+    // A line that asks what the lens is asked already does nothing, and from the fold
+    // leaves him in it.
+    function lensCommands(place) {
+        const lens = Lens.of(place);
+        const whole = Lens.asked(lens.base, lens.filter, lens.order);
+        const head = watched[whole]?.held?.[`head:${whole}`]?.head ?? null;
+        const said = Words.of("agents:cells").said ?? {};
+        // What each command does, named beside the line's own commands, as For You's is.
+        const titles = Words.field.command ?? {};
+        const launcher = maker.launcher;
+        const asks = (filter, order) => {
+            if (Lens.asked(lens.base, filter, order) === whole)
+                return;
+            if (lens.folds)
+                launcher?.back();
+            places.lensAsk(lens.base, filter, order);
+        };
+        const sorts = (head?.sorts ?? []).map(one => ({ value: String(one.value),
+            note: String(one.note ?? "") }));
+        return [{
+                command: "filter",
+                short: "filt",
+                title: String(titles.filterCells ?? ""),
+                bang: false,
+                args: arg => {
+                    const typed = Lens.keptBy(arg);
+                    return (head?.filters ?? []).filter(one => !typed.includes(one.value));
+                },
+                run: call => asks(call.arg.trim() === "" ? []
+                    : lens.filter.concat(Lens.keptBy(call.arg)), lens.order)
+            }, {
+                command: "sort",
+                short: "sor",
+                title: String(titles.sortCells ?? ""),
+                bang: true,
+                args: sorts,
+                run: call => {
+                    const order = Lens.ordered(lens.order, call.arg, call.bang);
+                    const word = call.arg.trim().toLowerCase();
+                    if (order === null)
+                        launcher?.commandSay("E471: Argument required", true);
+                    else if (word !== "" && head === null)
+                        launcher?.commandSay(String(said.sortUnread ?? ""), true);
+                    else if (word !== "" && !sorts.some(one => one.value === word))
+                        launcher?.commandSay(`E475: Invalid argument: ${call.arg.trim()}`, true);
+                    else
+                        asks(lens.filter, order);
+                }
+            }];
     }
 
     // A cell's acts as rows, made once they're first asked for and kept with its row: what
@@ -905,7 +1053,7 @@ Scope {
                 && row.unreturned !== true }
             : beneath(ready, row, key);
         if (how === "under")
-            return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
+            return stood(paged(ready.thing(row, key, Object.assign(lensStep(to), cell)),
                 ready, row), row);
         if (how !== "door")
             return stood(ready.thing(row, key,

@@ -90,6 +90,8 @@
   "launcher/WakeTurns.js"
   "launcher/Standing.js"
   "launcher/Steady.js"
+  # A place a step is asked to watch in another's stead, made by its source's next change.
+  "launcher/PlaceAsked.js"
   "launcher/Joined.js"
   "launcher/Held.js"
   "launcher/RowsKept.js"

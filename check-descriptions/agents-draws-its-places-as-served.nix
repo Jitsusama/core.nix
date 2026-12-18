@@ -56,5 +56,14 @@
   again once that collection holds its own no more; and a row gone unread long
   after a watch's answer that changed no row says its mark at once; and a cell found apart
   from its watch is held by its place, which serves none of it, and named by its key is let
-  go and made again as it's next found, where a place that watches nothing lets none go
+  go and made again as it's next found, where a place that watches nothing lets none go;
+  and a lens gives the command line :filter and :sort, Tab offering what its headline says,
+  the step held made again watching the lens so asked, which leads with what it was asked
+  for, a second :filter narrowing the first, either alone putting its half back, :sort!
+  turning the order round or refused where there is none, an order the headline doesn't
+  offer refused, one typed before any headline is held said to be unread and blamed on no
+  word, a filter keeping nothing one row that says so, a line from the fold that asks
+  nothing new leaving him in it, the place asked at before watched no longer, the ask kept
+  while the launcher is shut on the lens, forgotten once the lens is left, and held again
+  by a step put back as it was left
 ''

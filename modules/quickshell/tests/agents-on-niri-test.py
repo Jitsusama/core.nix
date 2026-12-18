@@ -2064,6 +2064,110 @@ def test_a_page_held_under_a_lens_follows_its_cell_out_of_the_lens(shell: Shell)
     held_page_follows_its_cell_to_work(shell, held)
 
 
+def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shell) -> None:
+    """A lens takes :filter and :sort, the daemon keeping and ordering, and says what it was asked.
+
+    A session among hundreds isn't found by reading a lens down, so each lens of cells takes
+    `:filter` with a standing, a machine, a repository or a network and `:sort` with spend,
+    context, age or turn, and then leads with a row saying what it is filtered and ordered by
+    (B3QV1X, 2026-12-18). The step he holds is made again watching the place the daemon serves
+    the lens so asked at, so he steps nowhere; either command alone puts its half back; a word
+    that names nothing says so in words, never an empty place; and an order the lens doesn't
+    take is refused on the line, as Vim refuses an argument, and asks nothing.
+
+    The lens asked for is another place than the one the step showed, and its answer comes a
+    round trip after the ask. The shell named that place itself, so it draws it as served
+    whenever the answer comes and whatever was pressed meanwhile, on no bound of time: the
+    making's bound stays off here, as for every other case, and one ask is followed at once
+    by a move down, as he types ahead. Bounded as a step's catching up is, a key before the
+    answer left the cells in the order before, under a row naming the new one (a council,
+    2026-12-18).
+    """
+    name = "Listening Quest"
+    held = ["agents", "Cells", "Quiet"]
+    # Two more of the quiet, each begun an hour before the last, so an order by age is one
+    # order and no other: the session the suite laid as it began is the newest of the three.
+    # Each says when it went quiet too, which the suite's own doesn't, so the lens's own
+    # order is one order as well, and neither of age's: the later quiet first, and last the
+    # one that says no time. Cells that say none stand as the node lists them, and three
+    # such stood in one order and then another under one filter (a run of 2026-12-18). The
+    # lens as first stepped into is read for its cells alone: its rows are held still from
+    # the step a case before made, so the two laid since stand after the one it knew.
+    hour = 3_600_000
+    aged = (("MIDDLE", "Middling Quest", 1), ("ELDEST", "Eldest Quest", 2))
+    for address, title, ago in aged:
+        at = int(time.time() * 1000) - ago * hour
+        quiet = {"busy": False, "state": "listening", "changed": at}
+        lay(address, title, {**quiet, "owner": {**owner(), "startedAt": at}})
+    newest = [name, "Middling Quest", "Eldest Quest"]
+    own = ["Middling Quest", "Eldest Quest", name]
+
+    def asked(line: str, leads: str, cells: int = 3, *, ahead: bool = False) -> list[str]:
+        """Run `line` on the : line and give the rows once `leads` leads `cells` cells.
+
+        With `ahead`, a move down follows the Return at once, ahead of the lens's answer.
+        """
+        shell.normal()
+        shell.send_chars(f":{line}")
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == line)
+        shell.send_key("ret")
+        if ahead:
+            shell.send_key("down")
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == held
+                and shown["command"] is None
+                and shown["rows"][:1] == [leads]
+                and len(shown["rows"]) == cells + 1
+            )
+        )
+        return cast("list[str]", shell.showing()["rows"])
+
+    try:
+        for address, _, _ in aged:
+            node_holds(f"session:s-{address.lower()}")
+        opened(shell)
+        shell.step_in()
+        shell.down_to("Quiet")
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: shown["held"] == held and sorted(shown["rows"]) == sorted(own)
+        )
+        ordered = asked("sort age", "newest first")
+        assert ordered[1:] == newest, f"the newest leads, under what was asked: {ordered}"
+        turned = asked("sort!", "oldest first", ahead=True)
+        assert turned[1:] == newest[::-1], f"turned, the oldest leads, a key since: {turned}"
+        unknown = "no standing, machine, repository or network is called nowhere-at-all"
+        asked("filter nowhere-at-all", f"{unknown} \u00b7 oldest first", 0)
+        asked("filter", "oldest first")
+        kept = asked("filter quiet", "quiet \u00b7 oldest first", ahead=True)
+        assert kept[1:] == newest[::-1], f"the quiet, filtered to the quiet, as ordered: {kept}"
+        unordered = asked("sort", "quiet")
+        assert unordered[1:] == own, f"its own order put back, the filter kept: {unordered}"
+        shell.normal()
+        shell.send_chars(":filter")
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == held and shown["command"] is None and shown["rows"] == own
+            )
+        )
+        shell.normal()
+        shell.send_chars(":sort weight")
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "sort weight")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["commandSaid"] == "E475: Invalid argument: weight"
+                and shown["held"] == held
+                and shown["rows"] == own
+            )
+        )
+    finally:
+        catching_up_ends(shell, tuple(address for address, _, _ in aged))
+
+
 def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -> None:
     """A cell's page come back to by Ctrl+O, past a door gone through from it, follows the cell.
 

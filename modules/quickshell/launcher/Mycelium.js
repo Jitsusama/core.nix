@@ -58,10 +58,11 @@ function byWord(held) {
 const PAGES = byWord({ cell: "cells", network: "networks", machine: "machines" });
 
 // How many parts the longest of each has: a lens, as
-// `lens/network/<name>/rest`; a fold of Networks, `networks/rest/<shape>`;
-// a page's list, `network/<name>/machines`; and a link to a cell's page,
+// `lens/network/<name>/filter/<words>/sort/<order>/rest`, whose parts
+// MyceliumLens.js reads; a fold of Networks, `networks/rest/<shape>`; a
+// page's list, `network/<name>/machines`; and a link to a cell's page,
 // `cell/<ADDRESS>/page`.
-const LENS_LONGEST = 4;
+const LENS_LONGEST = 8;
 const FOLD_PARTS = 3;
 const LIST_PARTS = 3;
 const PAGE_LINK_PARTS = 3;

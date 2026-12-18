@@ -104,6 +104,7 @@ leads its `side` with the same two items, its line as it last stood.
 | `cell/<ADDRESS>/started` | every live cell it started, past the twelve its page lists     | while stepped in      |
 | `lens/<holder>`         | one list of cells, by what holds them                           | while that list shows |
 | `lens/<holder>/rest`    | the cells a lens folded, at rest                                | while stepped in      |
+| `lens/<holder>/filter/<words>/sort/<order>` | a lens filtered, ordered or both, and its fold  | while that list shows |
 | `networks`              | every network under its shape's heading                         | while Networks shows  |
 | `networks/rest/<shape>` | a heading's networks with nothing moving                        | while stepped in      |
 | `network/<name>`        | one network's page                                              | while stepped in      |
@@ -151,6 +152,63 @@ each saying both as its page's Footprint does ("600% of a core",
 "3.00 GB"). A cell with no figure of both comes after: "…" where its
 figure can't be said yet, and "not counted" or "counted with others"
 where it has none (What a Cell Uses, below).
+
+**A lens filtered and ordered.** A session among hundreds isn't found
+by reading a lens down, so every lens takes a filter and an order,
+which ride its name after its holder, either alone or the filter
+first, and ahead of `rest` where the place is the fold's:
+`lens/standing/moving/filter/heron/sort/age`. A watch is asked for by
+its place's name alone, so nothing is kept of either, and the lens
+named without them is the lens as it was.
+
+- `filter` holds the words typed, in lower case, a space between them
+  and each once; the daemon reads a name written otherwise the same
+  way, a space alone parting the words. A word names one thing a cell
+  is on that exists now: a standing by its id (`quiet`), a machine by
+  its name, a repository as the mesh spells it, or a network by its
+  short name, or by its whole name where an earlier thing took the
+  short one. Each word names one thing, the first to take it in that
+  order, and a thing whose word an earlier one took goes by its kind
+  and that word (`network-harbour`, `repository-quiet`), so everything
+  offered has a word that keeps its own cells. A cell is kept that is
+  on every one. A part that holds a `/`, a `:` or a `%` spells it
+  `%2F`, `%3A` or `%25`, as a repository's place does.
+- `sort` is `spend`, `context`, `age` or `turn`: the cell that spent
+  the most today first, the one whose context is fullest, the one begun
+  last, the one whose last turn ended last. A `!` after it turns it
+  round (`sort/age!`). A cell with no such figure comes after those
+  with one either way, in the one order, and is never ordered as
+  nought: one that spent nothing is after the cheapest, not ahead of
+  it. Each row says the figure after its standing, as the costliest
+  lens says its own: "begun 3 h ago", "last turn 2 min ago", how
+  full where the row doesn't lead with it already. A lens so ordered
+  shows its first twelve whatever they do, as a lens of a figure does.
+- A filter of no word, an order that names no figure and a part
+  unknown name no place, never an empty one.
+
+Such a lens leads with one row of kind `heading`,
+`row:<place>:asked`, which its fold doesn't repeat. Its name says what
+the lens is filtered by, as each word's thing is called, and then what
+it is ordered by, a middle dot between: "heron · newest first". Its
+`side` says how many of its holder's cells it holds, "2 of 3". A word
+that names nothing keeps no cell and is said in its place, "no
+standing, machine, repository or network is called harbour", and a
+lens that holds none says "none of 3" there and "none" in its
+headline: one row, in words, never an empty place. A filter is of
+cells, so the sessions to reopen, which are none, are left out of the
+ended filtered, and its Reopen Them All with them.
+
+Every lens's headline, asked or not, holds what Tab offers after the
+two commands, so the shell keeps no list of its own. `filters` is the
+values there are now that its filter doesn't name yet and that would
+keep some of its cells and not all of them, fifty at the most, the
+standings first in their order and then the machines, repositories
+and networks, of each the one on the most cells first. Each is
+`{value, field, note, side}`: the word to type, which of `standing`,
+`machine`, `repository` and `network` it is, what the thing is
+called, and how many of the lens's cells it would keep. `sorts` is
+the four orders, each `{value, note}`, the note which way it orders:
+"costliest first". A value beyond the fifty is still taken typed.
 
 `lens/standing/ended` leads with the sessions there are to reopen, which
 no record of the node's holds any more: each a row of kind `cell` keyed
@@ -2416,6 +2474,35 @@ finds itself doing one of those asks for the row instead.
 - **Each part answers alone from home.** Typing a part's name at home
   answers that part, "mycelium" answers the top, and a cell is found from
   home by the `cells` place's search, fifty at the most.
+- **A lens takes `:filter` and `:sort`.** While a step holds a lens or
+  its fold the launcher's `:` line offers the two, Tab completing
+  their arguments from the lens's headline (`filters`, `sorts`), less
+  the words typed already. The shell passes the words and draws:
+  `:filter` with words asks the lens with those words added to the
+  ones it has, `:sort` with an order asks it so ordered, `:sort!` turns
+  the order it has round, and either alone puts its half back. From
+  its fold the lens itself is asked, and he stands at its top; a line
+  that asks what the lens is asked already does nothing, and leaves
+  him in the fold. It asks by watching the lens's asked place in the
+  step he holds, made again from the row he stepped from, so he steps
+  nowhere and `-` leaves the lens as it did. The ask is kept while a
+  step holds that lens, through the launcher shutting on it, and
+  forgotten once none does; a step put back as it was left, by
+  Ctrl+O, Ctrl+T or an opening onto the steps he left, holds its lens
+  as it was asked then. The place a lens was asked at before is
+  watched no longer once no step holds it. An order the headline
+  doesn't offer is refused on the line as Vim refuses an argument
+  ("E475: Invalid argument: weight"), and `:sort!` with no order to
+  turn as one missing ("E471: Argument required"); while no headline
+  is held, the lens not yet answered, the line says so and blames no
+  word. A filter's word is the daemon's to judge, which says one that
+  names nothing in the lens's first row. The lens asked for is drawn
+  as served, with no row of the lens before held still in it, so its
+  first row leads, its cells stand in the order asked and a cell it
+  dropped is gone, whenever its answer comes and whatever he pressed
+  meanwhile: the shell named that place itself, so no bound of time or
+  keys decides it. A cell's key and Return are as in any lens. A lens
+  come to through a door outside Agents takes neither yet.
 - **The Catalogue.** Cells is a whole; each lens is a list; the deepest
   step is not raised; a cell's row is in the check that every row has a
   Return.

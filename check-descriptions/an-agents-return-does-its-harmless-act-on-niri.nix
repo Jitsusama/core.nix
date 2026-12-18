@@ -57,7 +57,12 @@
   doesn't find and Return and Ctrl+] follow to this machine's page in Agents, Ctrl+O and
   Ctrl+T coming back to it; a landing holds Its Cell second, which opens its session's page
   and comes back to the landing; a door pressed inside Agents walks on from Agents' own
-  step, never from home again, and no source is shown again for its key; and no words,
+  step, never from home again, and no source is shown again for its key; a lens takes
+  :sort and :filter in the step held, leading with a row that says what it was asked for
+  over its cells in the order asked, the newest of three first and turned the oldest, a
+  key pressed ahead of its answer too and on no bound of time,
+  a word that names nothing said there in words with no cell kept, either command alone
+  putting its half back, and an order it doesn't take refused on the line; and no words,
   however long, leave their room or lie on
   another's
 ''

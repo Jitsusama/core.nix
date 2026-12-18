@@ -81,6 +81,7 @@
 //! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
+//! - `lens_asked`: the filter and the order a lens's name asks for.
 //! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
 //! - `cell_page`: one cell's page, its parts and figures, and its drawer.
 //! - `cells_search`: what's typed in Cells, the cells it finds out.
@@ -178,6 +179,7 @@ pub mod kinds;
 pub mod landed;
 pub mod last_spoke;
 pub mod lens;
+pub mod lens_asked;
 pub mod machine_page;
 pub mod machine_uses;
 pub mod machines_place;

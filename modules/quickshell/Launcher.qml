@@ -88,6 +88,7 @@ import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
 import "launcher/Standing.js" as Standing
 import "launcher/Steady.js" as Steady
+import "launcher/PlaceAsked.js" as PlaceAsked
 import "launcher/Found.js" as Found
 import "launcher/Held.js" as Held
 import "launcher/Doors.js" as Doors
@@ -7389,6 +7390,19 @@ Scope {
     function makingSet() {
         return makingWithin >= 0 ? makingWithin : undefined;
     }
+    // A place the step held is asked to watch in another's stead, as a lens
+    // of cells asked to keep or to order them otherwise (MyceliumPlaces'
+    // lensAsk): what `source` says next is its step turned to that place,
+    // so its rows are taken as that place has them, in its own order, with
+    // those of the place it stood for left out. Held still as a place
+    // changing is, the row saying what a lens was asked for stood last,
+    // under the cells, and the cells a filter dropped stood dimmed above
+    // those it kept. Made once and by nothing timed (PlaceAsked.js): a
+    // place not yet answered leaves the step empty, and its answer comes
+    // into that as served, whenever it comes.
+    function placeAsked(source) {
+        placeOpened = PlaceAsked.opening(source.settings.name);
+    }
     // A change told from a daemon's line is timed from it, on the
     // monotonic clock, to the frame niri presents with it (Hearing.js).
     // It's heard when the launcher takes the change its line is timed
@@ -7736,10 +7750,14 @@ Scope {
         // Those of them catching up with an opening, where the place
         // shown is theirs, are said in their own order, the place still
         // being made (Steady.making, which says how far that reaches).
+        // And one whose step was asked to watch another place is that
+        // place being made, by this one refresh (PlaceAsked.js).
         refreshMaking = !open ? [] : due.filter(source => Steady.shownPlace(held, source)
-            && Steady.making(placeOpened, source.settings.name, {
-                catches: source.catchesUp === true, now: KeyTimes.now(),
-                keys: prompt.keysTaken, within: makingSet() }));
+            && (PlaceAsked.makes(placeOpened, source.settings.name, source.catchesUp === true)
+                || Steady.making(placeOpened, source.settings.name, {
+                    catches: source.catchesUp === true, now: KeyTimes.now(),
+                    keys: prompt.keysTaken, within: makingSet() })));
+        placeOpened = PlaceAsked.spent(placeOpened, refreshMaking.map(one => one.settings.name));
         // When each began, by the shell's clock, which the pacing goes by:
         // a report said as one ends is moved by its own work.
         if (open)
