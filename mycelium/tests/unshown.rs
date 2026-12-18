@@ -32,7 +32,9 @@ const PATIENCE: Duration = Duration::from_secs(60);
 /// under it and this account's alone, holding the folder its hold
 /// begins in, which a sprout's guard holds to be another than home,
 /// and a `pi` that says the first words and the seed its environment
-/// holds, each in a file of the home, and then stays.
+/// holds, each in a file of the home, and then stays. The files are
+/// named by the home's own path: a holder starts its program in the
+/// person's environment as it stands, whose home is another.
 fn home() -> tempfile::TempDir {
     const SHORT: usize = 50;
     let within = Some(std::env::temp_dir())
@@ -45,10 +47,11 @@ fn home() -> tempfile::TempDir {
             .create(home.path().join(folder))
             .expect("a folder of the home");
     }
+    let at = home.path().display();
     let says = |name: &str, file: &str| {
         format!(
-            "printf '%s' \"${{{name}-unset}}\" > \"$HOME/{file}.new\" && \
-             mv \"$HOME/{file}.new\" \"$HOME/{file}\"\n"
+            "printf '%s' \"${{{name}-unset}}\" > '{at}/{file}.new' && \
+             mv '{at}/{file}.new' '{at}/{file}'\n"
         )
     };
     let seed = says("QUEST_WORKFLOW_SPROUT", "seed");
@@ -89,11 +92,15 @@ fn handed(home: &Path) -> (String, String) {
 }
 
 /// `mycelium` run with `args` in `home`, finding the home's `pi`
-/// first on its path.
+/// first on its path, and no service manager of the person the
+/// cases run as, whose environment a holder would lay over its own
+/// at each start.
 fn with_its_pi(home: &Path, args: &[&str]) -> std::process::Command {
     let mut command = mycelium(home, args);
     let path = std::env::var("PATH").unwrap_or_default();
-    command.env("PATH", format!("{}:{path}", home.join("bin").display()));
+    command
+        .env("PATH", format!("{}:{path}", home.join("bin").display()))
+        .env_remove("DBUS_SESSION_BUS_ADDRESS");
     command
 }
 
@@ -281,9 +288,12 @@ fn a_holder_handed_another_command_than_its_arguments_show_holds_nothing() {
 /// A launcher in `home` that says each word it was started with in
 /// the home's `launched` and then runs what follows its `--`.
 fn launcher_that_says_its_words(home: &Path) -> PathBuf {
-    let body = "printf '%s\\n' \"$@\" > \"$HOME/launched.new\" && \
-                mv \"$HOME/launched.new\" \"$HOME/launched\"\nshift\nexec \"$@\"\n";
-    program(&home.join("bin"), "launcher", body);
+    let at = home.display();
+    let body = format!(
+        "printf '%s\\n' \"$@\" > '{at}/launched.new' && \
+         mv '{at}/launched.new' '{at}/launched'\nshift\nexec \"$@\"\n"
+    );
+    program(&home.join("bin"), "launcher", &body);
     home.join("bin").join("launcher")
 }
 
