@@ -632,7 +632,9 @@ in
         and `nix-offload there --here-when-idle` builds nothing here. Only
         what a caller types still builds here, saying so: `there --here`, and
         cargo with `NIX_OFFLOAD_CARGO=here`, for a build that must touch this
-        machine's hardware. Null leaves the machine one that builds here what
+        machine's hardware, which ends saying the processor seconds it took
+        and leaves a line in the state folder's
+        `nix-offload/typed-here.jsonl`. Null leaves the machine one that builds here what
         no builder takes: on 18 December 2026 that was every agent's cargo on
         a machine whose lender had been taken away, 495 processor seconds in
         an hour beside the person's work. Never set beside `buildsItself`.

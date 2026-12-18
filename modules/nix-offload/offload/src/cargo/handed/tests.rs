@@ -7,6 +7,7 @@ fn words(line: &str) -> Vec<String> {
 fn pushed() -> Tree {
     Tree {
         commit: Some("0123456789abcdef0123456789abcdef01234567".to_owned()),
+        lacks: Lacks::default(),
         origin: Some("https://github.com/o/r".to_owned()),
         pushed: true,
         folder: "modules/a".to_owned(),
@@ -56,6 +57,14 @@ fn what_compiles_nothing_is_light() {
         "-V",
         "generate-lockfile",
         "clean",
+        // Asked only what it is, a subcommand that compiles builds
+        // nothing: one refused read as a tool that was missing.
+        "clippy --version",
+        "nextest -V",
+        "build --help",
+        "test -h",
+        "fix --help",
+        "watch --version",
     ] {
         assert_eq!(
             kind(&words(line)),
@@ -64,6 +73,11 @@ fn what_compiles_nothing_is_light() {
         );
     }
     assert_eq!(kind(&[]), Kind::Light, "cargo with no words wasn't light");
+    assert_eq!(
+        kind(&words("run --bin a -- --help")),
+        Kind::Compiles,
+        "help asked of the program a run builds was taken for cargo's own"
+    );
 }
 
 #[test]
@@ -73,6 +87,10 @@ fn what_changes_files_where_it_runs_is_told_apart() {
         "install --path .",
         "clippy --fix",
         "clippy --fix --allow-dirty -- -D warnings",
+        // Sent away, each ended 0 having written nothing here.
+        "insta accept",
+        "insta test --review",
+        "fuzz run a",
     ] {
         assert_eq!(
             kind(&words(line)),
@@ -80,6 +98,12 @@ fn what_changes_files_where_it_runs_is_told_apart() {
             "cargo {line} wasn't read as changing files where it runs"
         );
     }
+}
+
+#[test]
+fn what_runs_again_as_files_change_is_told_apart() {
+    // Sent away it would see no change made here, and never end.
+    assert_eq!(kind(&words("watch -x test")), Kind::Watches);
 }
 
 #[test]
@@ -108,6 +132,29 @@ fn a_tree_with_changes_goes_nowhere() {
             ),
             "a tree with changes went somewhere, lent {lent}, through {through}"
         );
+    }
+}
+
+#[test]
+fn a_tree_that_names_no_commit_for_another_reason_isnt_told_to_commit() {
+    // Told to commit, a run in no git tree, or one whose changes couldn't
+    // be read, committed and was refused again with the same words.
+    for (lacks, why) in [
+        (
+            Lacks::Tree,
+            "this folder is at no commit of a git tree, and only a commit is sent away",
+        ),
+        (
+            Lacks::Reading,
+            "whether the tree has changes couldn't be read, and only a commit is sent away",
+        ),
+    ] {
+        let tree = Tree {
+            commit: None,
+            lacks,
+            ..pushed()
+        };
+        assert_eq!(road(true, true, true, &tree), Road::Refused(why, None));
     }
 }
 
@@ -153,7 +200,7 @@ fn a_commit_no_remote_holds_is_refused_saying_to_push_it() {
     assert_eq!(
         road(false, true, true, &unpushed),
         Road::Refused(
-            "its commit is on no branch of its remote, where a machine elsewhere fetches it",
+            "its commit is on no branch of its origin, where a machine elsewhere fetches it",
             Some("push it and ask again"),
         )
     );
@@ -234,6 +281,12 @@ fn a_tree_says_its_commit_its_origin_and_whether_its_remote_holds_it() {
         "a commit no remote holds, at the tree's top, was misread"
     );
     git(&["remote", "add", "origin", "https://github.com/o/r"]);
+    git(&["update-ref", "refs/remotes/other/a", &head]);
+    assert!(
+        !tree(&top, &scratch).pushed,
+        "a commit only another remote's branch holds, which origin can't hand a machine \
+         elsewhere, was read as pushed"
+    );
     git(&["update-ref", "refs/remotes/origin/a", &head]);
     let read = tree(&top, &scratch);
     assert_eq!(
@@ -242,9 +295,18 @@ fn a_tree_says_its_commit_its_origin_and_whether_its_remote_holds_it() {
         "a commit a remote's branch holds wasn't read as pushed"
     );
     std::fs::write(top.join("new"), "y").expect("a file new to git");
+    let read = tree(&top, &scratch);
     assert_eq!(
-        tree(&top, &scratch).commit,
-        None,
+        (read.commit, read.lacks),
+        (None, Lacks::Changes),
         "a tree with a file new to git, which no copy elsewhere has, named a commit"
+    );
+    let apart = folder.path().join("apart");
+    std::fs::create_dir_all(&apart).expect("a folder in no tree");
+    let read = tree(&apart, &scratch);
+    assert_eq!(
+        (read.commit, read.lacks),
+        (None, Lacks::Tree),
+        "a folder in no git tree was read as a tree with changes"
     );
 }

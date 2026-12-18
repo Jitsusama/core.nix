@@ -24,6 +24,7 @@
 //! this machine's hardware.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -60,7 +61,11 @@ pub fn sends_away(config: &Path) -> Option<Away> {
         return None;
     }
     let file = config.join(NAMED);
-    if !file.exists() {
+    // The name is asked for, not what it leads to: the home module lays
+    // the file as a link into the store, and one whose end is gone, or
+    // that can't be followed, is still the machine having said so. Only a
+    // name that isn't there says nothing.
+    if fs::symlink_metadata(&file).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
         return None;
     }
     // A file that is there and can't be read names nothing, and the
@@ -160,6 +165,18 @@ mod tests {
                 "a file holding {text:?} didn't say the machine sends its builds away"
             );
         }
+    }
+
+    #[test]
+    fn a_link_whose_end_is_gone_still_says_so() {
+        // The home module lays the file as a link into the store, so the
+        // file gone wrong a machine is likeliest to meet is one whose
+        // store path is gone, which read as a machine that never said so.
+        let config = config(None);
+        let file = config.path().join(NAMED);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("its folder is made");
+        std::os::unix::fs::symlink(config.path().join("gone"), &file).expect("a link");
+        assert_eq!(sends_away(config.path()), Some(Away::default()));
     }
 
     #[test]

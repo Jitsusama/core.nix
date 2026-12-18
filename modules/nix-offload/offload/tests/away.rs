@@ -236,10 +236,17 @@ fn a_commit_its_remote_lacks_is_refused_saying_to_push_it() {
     says(
         &said,
         &[
-            "cargo test wasn't run, since its commit is on no branch of its remote",
+            "cargo test wasn't run, since its commit is on no branch of its origin",
             "push it and ask again",
         ],
     );
+    // A branch of another remote holds it, and origin, which the program
+    // is told to fetch from, still doesn't.
+    let head = machine.git(&["rev-parse", "HEAD"]);
+    machine.git(&["update-ref", "refs/remotes/fork/main", &head]);
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(&said, &["its commit is on no branch of its origin"]);
     assert_eq!(machine.cargo_ran(), None, "cargo ran here");
     assert_eq!(
         machine.handed(),
@@ -273,8 +280,11 @@ fn a_pushed_commit_is_handed_to_the_machines_program_and_ends_as_it_did() {
                 ),
                 "since this machine sends its builds away",
                 "what it builds stays where it runs",
-                "NIX_OFFLOAD_CARGO=here runs here a build that must touch this machine's hardware",
             ],
+        );
+        assert!(
+            !said.contains("NIX_OFFLOAD_CARGO"),
+            "a run that went away, with nothing to work round, was told the way round: {said}"
         );
         assert_eq!(machine.cargo_ran(), None, "cargo {words:?} ran here too");
     }
@@ -300,6 +310,65 @@ fn a_pushed_commit_is_handed_to_the_machines_program_and_ends_as_it_did() {
         ["test", "-p", "a", "--locked"],
         "a run asked offline wasn't handed over held to its lockfile"
     );
+}
+
+// The lent road was run by no case: with the line that stops asking a
+// builder that took nothing taken out, the run was sent again for ever.
+#[test]
+fn a_lent_builder_that_takes_nothing_leaves_the_run_to_the_machines_program() {
+    let machine = Machine::handing();
+    let head = machine.pushed();
+    // A builder stands, by its lender's word, and ssh can't reach it.
+    fs::create_dir_all(machine.at("lender")).expect("the lender's folder");
+    fs::write(
+        machine.at("lender/store"),
+        "ssh-ng://nix-offload?ssh-key=/key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==\n",
+    )
+    .expect("the builder's store");
+    let bin = machine.at("bin");
+    fs::create_dir_all(&bin).expect("a folder of stand-ins");
+    fs::write(bin.join("ssh"), "#!/bin/sh\nexit 255\n").expect("an ssh that reaches nothing");
+    fs::set_permissions(bin.join("ssh"), fs::Permissions::from_mode(0o755))
+        .expect("a stand-in that runs");
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").expect("a path")
+    );
+    let vouched = machine.at("no-lent");
+    let (ran, said) = machine.cargo(
+        &["test"],
+        &[
+            ("PATH", &path),
+            (
+                "NIX_OFFLOAD_KEEP_UNIT",
+                "/nonexistent/nix-offload-keep.socket",
+            ),
+            (
+                "NIX_OFFLOAD_VOUCHED",
+                vouched.to_str().expect("a path in UTF-8"),
+            ),
+        ],
+    );
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    let sent = said
+        .find("cargo test goes to a lent builder")
+        .unwrap_or_else(|| panic!("it wasn't sent to the builder that stands: {said}"));
+    let untaken = said
+        .find("no lent builder took cargo test")
+        .unwrap_or_else(|| panic!("it didn't say no builder took it: {said}"));
+    assert!(sent < untaken, "{said}");
+    assert_eq!(
+        said.matches("goes to a lent builder").count(),
+        1,
+        "a builder that took nothing was asked again: {said}"
+    );
+    assert_eq!(
+        machine.handed().expect("the program ran")[..3],
+        ["run", "https://github.com/o/r", &head],
+        "what no builder took wasn't handed to the machine's program"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
 
 #[test]
@@ -334,6 +403,12 @@ fn what_compiles_nothing_runs_here_as_asked() {
     assert_eq!(ran.status.code(), Some(0), "{said}");
     assert_eq!(machine.cargo_ran().as_deref(), Some("fmt --check"));
     assert_eq!(said, "", "a light command said more than cargo does");
+    // A subcommand that compiles, asked only its version, compiles
+    // nothing: refused, it read as a tool that was missing.
+    let (ran, said) = machine.cargo(&["clippy", "--version"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(machine.cargo_ran().as_deref(), Some("clippy --version"));
+    assert_eq!(said, "", "a version asked said more than cargo does");
     // The dev shell's cargo asks with no words, to learn whether this
     // nix-offload knows `cargo` at all.
     let (ran, said) = machine.cargo(&[], &[]);
@@ -366,19 +441,67 @@ fn what_changes_files_where_it_runs_is_refused_whatever_stands() {
         );
         assert_eq!(machine.cargo_ran(), None, "cargo {words:?} ran here");
     }
+    // Sent away, a watch would see no file change here and never end.
+    let (ran, said) = machine.cargo(&["watch", "-x", "test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &["cargo watch wasn't run, since it compiles again at each change of the files here"],
+    );
+    assert_eq!(machine.handed(), None, "a watch was handed over");
+    assert_eq!(machine.cargo_ran(), None, "a watch ran here");
+}
+
+#[test]
+fn a_folder_in_no_git_tree_isnt_told_to_commit() {
+    let machine = Machine::handing();
+    fs::remove_dir_all(machine.tree().join(".git")).expect("the tree's git folder goes");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &["cargo test wasn't run, since this folder is at no commit of a git tree"],
+    );
+    assert!(
+        !said.contains("commit them"),
+        "a folder with nothing to commit to was told to commit: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
 
 #[test]
 fn a_build_its_caller_typed_for_here_runs_here_and_says_so() {
     let machine = Machine::handing();
     machine.pushed();
-    let here = [("NIX_OFFLOAD_CARGO", "here")];
+    let here = [("NIX_OFFLOAD_CARGO", "here"), ("PI_SESSION_ID", "0198-a")];
     let (ran, said) = machine.cargo(&["build", "--release"], &here);
     assert_eq!(ran.status.code(), Some(0), "{said}");
     assert_eq!(machine.cargo_ran().as_deref(), Some("build --release"));
+    // From 04:30 to 05:30 UTC on 18 December a clippy typed for here said
+    // only that it ran here, to its session alone: what it cost the
+    // machine, and how often the way round was taken, nothing kept.
     assert_eq!(
         said,
-        "nix-offload: cargo build runs on this machine, as NIX_OFFLOAD_CARGO=here asked"
+        "nix-offload: cargo build runs on this machine, as NIX_OFFLOAD_CARGO=here asked \
+         nix-offload: cargo build took 0 processor seconds of this machine over 0 s, as \
+         NIX_OFFLOAD_CARGO=here asked"
+    );
+    let kept = fs::read_to_string(machine.at("state/nix-offload/typed-here.jsonl"))
+        .expect("the journal of builds typed for here");
+    let line: serde_json::Value = serde_json::from_str(kept.trim()).expect("one line of JSON");
+    assert_eq!(
+        (
+            line["subcommand"].as_str(),
+            line["session"].as_str(),
+            line["status"].as_i64(),
+            line["processor_seconds"].as_u64(),
+        ),
+        (Some("build"), Some("0198-a"), Some(0), Some(0)),
+        "the build typed for here wasn't kept as it ran: {kept}"
+    );
+    assert!(
+        !kept.contains("--release"),
+        "the journal kept cargo's words, which may hold what isn't ours to keep: {kept}"
     );
     assert_eq!(
         machine.handed(),
@@ -389,5 +512,13 @@ fn a_build_its_caller_typed_for_here_runs_here_and_says_so() {
     assert_eq!(
         said, "",
         "a light command typed for here said more than cargo does"
+    );
+    // It ends as cargo did, the cost said all the same.
+    fs::write(machine.at("cargo"), "#!/bin/sh\nexit 101\n").expect("a cargo that fails");
+    let (ran, said) = machine.cargo(&["test"], &here);
+    assert_eq!(ran.status.code(), Some(101), "{said}");
+    says(
+        &said,
+        &["cargo test took 0 processor seconds of this machine"],
     );
 }

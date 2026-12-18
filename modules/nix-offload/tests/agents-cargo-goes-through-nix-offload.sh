@@ -5,6 +5,8 @@
 # while a person's, one already running on a lent builder, one where
 # nix-offload isn't installed and one where it's too old to know `cargo`
 # run cargo itself. Each stand-in says the words it was given, one a line.
+# On a machine that says it sends its builds away, an agent's cargo that
+# is cargo itself after all says so and why, and a person's says nothing.
 # Over cargo itself, a subcommand the shell gives answers ahead of one in
 # cargo's home, as rustup's clippy is on a Mac.
 set -euo pipefail
@@ -74,6 +76,51 @@ expect "an agent's cargo without nix-offload didn't run cargo itself" \
 expect "an agent's cargo beside a nix-offload too old for it didn't run cargo itself" \
 	"$(printf '%s\n' cargo test)" \
 	env -i PATH="$older" PI_CODING_AGENT=1 "$shim" test
+
+# What the shim itself says, apart from what cargo does.
+aloud() {
+	local what=$1 wanted=$2
+	shift 2
+	local said
+	said=$("$@" 2>&1 >/dev/null)
+	if [ "$said" != "$wanted" ]; then
+		printf '%s, but it said:\n%s\nwhere it should have said:\n%s\n' \
+			"$what" "$said" "$wanted" >&2
+		exit 1
+	fi
+}
+
+# A machine that says it sends its builds away, by a file that is there,
+# and one that says so by a link whose end is gone, as its store path's
+# being collected leaves the home module's.
+away=$(mktemp -d)
+mkdir -p "$away/.config/nix-offload"
+echo '{}' >"$away/.config/nix-offload/sends-away"
+gone=$(mktemp -d)
+mkdir -p "$gone/nix-offload"
+ln -s "$gone/nowhere" "$gone/nix-offload/sends-away"
+said="nix-offload: cargo runs on this machine, which sends its builds away, since"
+
+aloud "a cargo marked as sent here compiled unsaid on a machine that sends its builds away" \
+	"$said WORK_RUNS_ELSEWHERE marks it as a run sent here" \
+	env -i PATH="$knowing" HOME="$away" PI_SESSION_ID=x WORK_RUNS_ELSEWHERE=1 "$shim" test
+
+aloud "a cargo without nix-offload compiled unsaid on a machine that sends its builds away" \
+	"$said no nix-offload on the path knows cargo" \
+	env -i PATH=/var/empty HOME="$away" PI_CODING_AGENT=1 "$shim" test
+
+aloud "a machine whose file is a link gone wrong didn't count as sending its builds away" \
+	"$said no nix-offload on the path knows cargo" \
+	env -i PATH=/var/empty HOME=/var/empty XDG_CONFIG_HOME="$gone" PI_CODING_AGENT=1 "$shim" test
+
+aloud "a person's cargo was said on a machine that sends its builds away" "" \
+	env -i PATH="$knowing" HOME="$away" "$shim" test
+
+aloud "an agent's cargo sent through nix-offload was said to run here" "" \
+	env -i PATH="$knowing" HOME="$away" PI_CODING_AGENT=1 "$shim" test
+
+aloud "an agent's cargo was said on a machine that never said it sends its builds away" "" \
+	env -i PATH=/var/empty HOME="$gone" PI_CODING_AGENT=1 WORK_RUNS_ELSEWHERE=1 "$shim" test
 
 # The shell's clippy and rustup's, each saying whose it is.
 shell=$(mktemp -d)
