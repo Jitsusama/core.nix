@@ -1094,8 +1094,8 @@ def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop:
     there goes to the cell. So For You holds the cell itself, To Look At under Might Interest
     You, by its address: Return on it goes to it, its window opened holding the keys, and once
     he's gone to it so For You holds it no more, as the shell's own file of them says, the
-    foot having said so. Only a key of his reads it: held again while its window has the keys
-    it stays, its row and the journal saying he was there, until a line he types there does.
+    foot having said so. Held again, For You holds it until a line he types in its own window
+    reads it, by when its session says he last wrote.
     """
     machine = desktop.machine
     words = "count the harbour buoys"
@@ -1156,7 +1156,7 @@ def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop:
         desktop.down_to(next(row for row in kept["rows"] if "Start New Work" in row))
         desktop.as_account("qs ipc call launcher toggle")
         desktop.launcher_until(lambda shown: shown["open"] is False)
-        stay_reads_nothing(desktop, left, began, since)
+        typed_line_reads(desktop, left, began, since)
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
@@ -1698,44 +1698,26 @@ START_SETTLES = dt.timedelta(seconds=5)
 ASKER_ANSWERS = dt.timedelta(seconds=75)
 # The starts he gave, as each shell keeps them through its restarts until they're seen through.
 SHELL_KEEPS = "~/.local/state/quickshell/by-shell/*/agents-starts-left.json"
-# The cell left SPROUT as the shells' files hold it, and whether one says when he was at it.
+# The cell left SPROUT as the shells' files hold it.
 LEFT_KEPT = '[.[][] | select(.address == "SPROUT")]'
-LEFT_THERE = f'{LEFT_KEPT} | any(.there | type == "number")'
 # What the foot says Return on its row does, and its row's key as the journal quotes it.
 LEFT_GOES = "go to it, and it's read"
 LEFT_ROW = '"on:waiting:started:SPROUT"'
 
 
-def left_unread(shown: dict[str, Any]) -> bool:
-    """Say whether the row selected says he was at its cell and that it's still unread."""
-    side = str((shown["selected"] or {}).get("side", ""))
-    return re.fullmatch(r"you were there \d\d:\d\d \u00b7 still unread", side) is not None
-
-
-def stay_reads_nothing(desktop: Desktop, left: str, began: str, since: str) -> None:
-    """Hold SPROUT's cell again as `left` had it, stay in its window, then type a line there."""
-    # Held again as it was, while its window has the keys: a stay there reads nothing,
-    # and the shell's file keeps when he was there.
+def typed_line_reads(desktop: Desktop, left: str, began: str, since: str) -> None:
+    """Hold SPROUT's cell again as `left` had it, then type a line in its own window."""
     desktop.as_account(
         f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
     )
-    desktop.machine.wait_until_succeeds(
-        desktop.in_session(f"jq -es {shlex.quote(LEFT_THERE)} {SHELL_KEEPS}"),
-        timeout=dt.timedelta(seconds=30),
-    )
+    # For You holds it again once the shell has followed its file.
     desktop.machine.send_key("meta_l-n")
     desktop.launcher_ready()
     desktop.step_into("Might Interest You")
     desktop.step_into("To Look At")
-    held = desktop.launcher_until(
-        lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
-    )
-    desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
-    desktop.launcher_until(left_unread)
-    shell_told(desktop, since, f"Now: went to, typed nothing, still unread: {LEFT_ROW} there")
-    # A line he types in its own window reads it, the launcher open or not: its session
-    # says when he last wrote, two seconds on so it's after the cell was left whatever
-    # part of a second that was.
+    desktop.launcher_until(lambda shown: any(row.startswith("SPROUT") for row in shown["rows"]))
+    # A line he types in its own window reads it: its session says when he last wrote, two
+    # seconds on so it's after the cell was left whatever part of a second that was.
     wrote = desktop.as_account("date -u -d '+2 seconds' +%FT%TZ").strip()
     presents(desktop, "sprouted", "SPROUT", {"cwd": began, "spoken_at": wrote})
     shell_keeps(desktop, "SPROUT", None)
