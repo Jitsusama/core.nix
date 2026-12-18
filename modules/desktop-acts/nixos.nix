@@ -1,6 +1,8 @@
 # The acts a NixOS desktop declares beside those every desktop does
 # (system.nix, which this imports): each moves what the session's niri
-# holds, which a Mac has no niri to be asked for. A machine declares none
+# holds, which a Mac has no niri to be asked for, and copy-text is among
+# them since it copies only once the desktop's shell shows a sign of the
+# copy, which a Mac has none to show. A machine declares none
 # it names nothing for, and none with no mycelium. It takes core's
 # mycelium for the program that asks the machine's nodes where a session's
 # window is. What a session sent is shown as one of three kinds, each an
@@ -17,6 +19,9 @@
 let
   cfg = config.jitsusama.desktop-acts;
   niri = config.programs.niri.package;
+  # It asks the shell with the machine's own build of Quickshell, the one
+  # its shell is.
+  copy = pkgs.callPackage ./copy-text.nix { inherit niri; };
   sent = pkgs.callPackage ./open-sent.nix { inherit niri; };
   # Each kind open-sent shows, by how its act says it.
   kinds = {
@@ -31,6 +36,27 @@ let
 in
 {
   imports = [ ./system.nix ];
+
+  options.jitsusama.desktop-acts.copy-text.bytes = lib.mkOption {
+    # The shell signs no copy of more bytes, and one it signs none of is
+    # never made.
+    type = lib.types.nullOr (lib.types.ints.between 1 65536);
+    default = null;
+    example = 65536;
+    description = ''
+      The most bytes of text a session of the realm may ask this
+      machine's node to put on the clipboard of the desktop its account
+      is signed in at: the `copy-text` act is fed that text as its
+      input, and its node hands it the address of the session that
+      asks. The copy is made only once the desktop's shell says it
+      showed a sign of it, a line naming that session and the bytes it
+      copies, and the shell signs none of more than 65536. The next
+      paste there is then text the asking session chose, and a paste
+      into a terminal runs as whoever pastes, so name a count only on a
+      machine whose node holds each ask to sessions its person is at.
+      Left null, the machine declares no such act.
+    '';
+  };
 
   options.jitsusama.desktop-acts.open-sent.bytes = lib.mkOption {
     type = lib.types.nullOr lib.types.ints.positive;
@@ -66,6 +92,21 @@ in
 
   config = lib.optionalAttrs (options ? jitsusama.mycelium.acts) {
     jitsusama.mycelium.acts = lib.mkMerge [
+      (lib.mkIf (cfg.copy-text.bytes != null) {
+        copy-text = {
+          as = "account";
+          command = [ (lib.getExe copy) ];
+          takes.input = cfg.copy-text.bytes;
+          # Its one word is its asker's own address, which the node proved
+          # and no asker says, so the sign names the session that copies
+          # and no other.
+          asker = true;
+          inherit (cfg) typedWithin;
+          says = "puts text on the clipboard of the desktop here, once its sign is shown there";
+          # The shell is asked for five seconds at the most, and then niri.
+          lasts = 30;
+        };
+      })
       (lib.mkIf (cfg.open-sent.bytes != null) (
         lib.mapAttrs' (
           kind: said:

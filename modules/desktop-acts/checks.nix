@@ -63,7 +63,9 @@ onLinux {
   # with the machine's own niri, said to the node with both, and refused
   # by none of the acts' own rules. It declares copy-text the same way
   # once it names the most bytes of text its clipboard may be handed,
-  # fed its asker's input to that count, and raise-window once it names
+  # fed its asker's input to that count and told its asker, whose
+  # address the sign of the copy is asked with, and it may name no more
+  # bytes than the shell signs a copy of. It declares raise-window once it names
   # the seconds for it: that one takes no word of its asker, whose own
   # address its node hands it, for a session written to within its own
   # seconds or the machine's, whichever are fewer, a few seconds after
@@ -103,6 +105,9 @@ onLinux {
       pages = declared { open-page.https = hosts; };
       own = naming.programs.niri.package;
       runs = file: [ (lib.getExe (pkgs.callPackage file { niri = own; })) ];
+      # copy-text asks the shell with the machine's own build of
+      # Quickshell, the one its shell is, which no other package set holds.
+      copies = [ (lib.getExe (exampleLaptop.pkgs.callPackage ./copy-text.nix { niri = own; })) ];
       raises = [
         (lib.getExe (
           pkgs.callPackage ./raise-window.nix {
@@ -120,6 +125,8 @@ onLinux {
         && act.writes == [ ]
         && act.told == { };
       alone = graphical.extendModules { modules = [ { jitsusama.desktop-acts = every; } ]; };
+      # One byte more than the shell signs a copy of.
+      unsigned = builtins.tryEval (declared { copy-text.bytes = 65537; }).copy-text.takes.input;
       rarer =
         (exampleLaptop.extendModules {
           modules = [
@@ -132,7 +139,7 @@ onLinux {
         }).config.jitsusama.mycelium.acts.raise-window.apart;
     in
     holds "a-desktop-declares-the-acts-it-sets-bounds-for"
-      "A desktop naming hosts, paths, bytes and seconds didn't declare open-page as its account's act on those pages alone, copy-text and the three that show what was sent as ones fed that many bytes and raise-window as one told its asker, held apart as the machine says, or declared one for what another names."
+      "A desktop naming hosts, paths, bytes and seconds didn't declare open-page as its account's act on those pages alone, copy-text as one fed that many bytes and told its asker, the three that show what was sent as ones fed that many bytes and raise-window as one told its asker, held apart as the machine says, or declared one for what another names, or took more bytes for copy-text than the shell signs a copy of."
       (
         unfenced acts.open-page
         && acts.open-page.typedWithin == 1800
@@ -151,10 +158,13 @@ onLinux {
         && !(pages ? raise-window)
         && unfenced acts.copy-text
         && acts.copy-text.typedWithin == 1800
-        && !acts.copy-text.asker
-        && acts.copy-text.command == runs ./copy-text.nix
+        && acts.copy-text.asker
+        && acts.copy-text.takes.https == [ ]
+        && acts.copy-text.command == copies
         && acts.copy-text.takes.input == 65536
         && actsDeclared.copy-text.takes == { input = 65536; }
+        && actsDeclared.copy-text.asker
+        && !unsigned.success
         && actsDeclared.copy-text.typed_within_s == 1800
         # What the node is told holds the word's hosts and the line's
         # seconds together, the two keys it judges an ask by.
@@ -207,9 +217,10 @@ onLinux {
   # asked for: its account's own act, on those hosts and in the shapes
   # of path it names, for a session the person wrote to within the half
   # hour, said to the node with both, and refused by none of the acts'
-  # own rules, and copy-text once it names the most bytes of text its
-  # clipboard may be handed. What differs is each program, the Mac's
-  # build, which asks no niri.
+  # own rules. What differs is the program, the Mac's build, which asks
+  # no niri. It declares no copy-text and has no bytes to name for one:
+  # a copy is made only once the desktop's shell shows a sign of it,
+  # and a Mac has no sign to show.
   a-mac-declares-the-acts-it-sets-bounds-for =
     let
       hosts = [ "pages.example" ];
@@ -223,14 +234,13 @@ onLinux {
               https = hosts;
               paths = [ "/notes/[0-9]+" ];
             };
-            copy-text.bytes = 65536;
           };
         }
       ];
       inherit (mac.config.jitsusama.mycelium) acts actsDeclared;
     in
     holds "a-mac-declares-the-acts-it-sets-bounds-for"
-      "A Mac naming hosts, paths and bytes didn't declare open-page as its account's act on those pages alone and copy-text as one fed that many bytes, each run by its own build of the program."
+      "A Mac naming hosts and paths didn't declare open-page as its account's act on those pages alone, run by its own build of the program, or it declares copy-text or takes bytes for one, with no sign to show of a copy."
       (
         acts.open-page.as == "account"
         && acts.open-page.typedWithin == 1800
@@ -243,51 +253,37 @@ onLinux {
           ]
         && actsDeclared.open-page.takes == { https = hosts; }
         && actsDeclared.open-page.typed_within_s == 1800
-        && acts.copy-text.as == "account"
-        && acts.copy-text.command == [ (lib.getExe (mac.pkgs.callPackage ./copy-text-mac.nix { })) ]
-        && actsDeclared.copy-text.takes == { input = 65536; }
-        && actsDeclared.copy-text.typed_within_s == 1800
+        && !(acts ? copy-text)
+        && !(mac.options.jitsusama.desktop-acts ? copy-text)
         && lib.all (
           refusal: refusal.assertion || !lib.hasInfix "jitsusama.mycelium.acts" refusal.message
         ) mac.config.assertions
       );
 
-  # copy-text puts the text on its standard input on the session's
-  # clipboard byte for byte, as plain text, running nothing in it and
-  # keeping it in no file; it refuses a word or no text; asked with no
-  # environment, as an act asks, it copies nothing through a niri no
-  # session started; and it takes away a file an earlier ask left behind
-  # (tests/copies-text-on-niri.sh).
+  # copy-text asks the shell to show a sign of the copy, with the one
+  # address it is given and the bytes it counted, and only where the
+  # shell answers that it is shown puts the text on its standard input
+  # on the session's clipboard byte for byte, as plain text, running
+  # nothing in it and keeping it in no file; on any other answer, none
+  # in time or a call that failed it copies nothing and says the same
+  # words, which tell none from another; it refuses any word but one
+  # address, and no text; asked with no environment, as an act asks, it
+  # asks only a niri a session started, and the shell by that niri's
+  # runtime folder, a home and a locale; and it takes away a file an
+  # earlier ask left behind (tests/copies-text-on-niri.sh). Quickshell
+  # is a stand-in that writes how it was asked and answers what a file
+  # says (tests/sign-said.sh): the shell itself is held to what it
+  # answers an act in modules/quickshell.
   an-act-copies-text-to-the-desktop =
     let
-      copy = pkgs.callPackage ./copy-text.nix { inherit niri; };
+      copy = pkgs.callPackage ./copy-text.nix {
+        inherit niri;
+        quickshell = pkgs.writeShellScriptBin "qs" (builtins.readFile ./tests/sign-said.sh);
+      };
     in
     onNiri "an-act-copies-text-to-the-desktop" [
       pkgs.wl-clipboard
     ] "${./tests/copies-text-on-niri.sh} ${lib.getExe copy}";
-
-  # A Mac's build of copy-text feeds the clipboard tool it names the text
-  # on its standard input byte for byte, as UTF-8, with no niri to find
-  # and no environment, keeping it in no file; it refuses a word, no
-  # text and text holding a NUL byte before the tool starts; and it says
-  # so where the tool fails (tests/copies-text-on-a-mac.sh). The tool is
-  # a stand-in, since only a Mac has macOS' own, so the build checked is
-  # this machine's, of the same text.
-  an-act-copies-text-on-a-mac =
-    let
-      clipboard = lib.getExe (
-        pkgs.writeShellApplication {
-          name = "pbcopy";
-          runtimeInputs = [ pkgs.coreutils ];
-          text = builtins.readFile ./tests/held.sh;
-        }
-      );
-      copy = pkgs.callPackage ./copy-text-mac.nix { inherit clipboard; };
-    in
-    pkgs.runCommandLocal "an-act-copies-text-on-a-mac" { } ''
-      ${lib.getExe pkgs.bash} ${./tests/copies-text-on-a-mac.sh} ${lib.getExe copy} "$PWD/held"
-      touch $out
-    '';
 
   # open-file has niri start a kitty window holding Neovim on the file its
   # one path leads to, only where that is a file under a folder its act

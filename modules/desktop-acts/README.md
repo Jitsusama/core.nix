@@ -16,10 +16,11 @@ itself.
 | `open-page.sh`        | opens one https address in the account's browser    |
 | `open-page.nix`       | that program, with the niri it asks                 |
 | `open-page-mac.nix`   | that program for a Mac, with macOS' opener          |
-| `copy-text.sh`        | puts the text it is fed on the session's clipboard  |
+| `copy-text.sh`        | puts the text it is fed on the session's clipboard, |
+|                       | once the shell shows a sign of the copy             |
 | `copy-held.sh`        | what niri starts to hold that text, from its file   |
-| `copy-text.nix`       | those two programs, with the niri they ask          |
-| `copy-text-mac.nix`   | copy-text for a Mac, with macOS' clipboard tool     |
+| `copy-text.nix`       | those two programs, with the niri and the shell     |
+|                       | they ask                                            |
 | `raise-window.sh`     | brings a session's own window to the front          |
 | `raise-window.nix`    | that program, with the niri and mycelium it asks    |
 | `open-file.sh`        | opens one file of this machine, to be read          |
@@ -49,11 +50,11 @@ or names beside them the shapes of path that only show
 an address whose whole path is of one, with no query, no escape and no
 part that is dots, each of which a browser or the host would make
 another page of. `copy-text` takes the most bytes of text the clipboard
-may be handed (`jitsusama.desktop-acts.copy-text.bytes`), and is fed the
-asking session's input to that count: the next paste is then text that
-session chose, and a paste into a terminal runs as whoever pastes, so a
-machine names a count only where its node holds each ask to a session
-its person is at. `raise-window` takes the seconds within which the
+may be handed (`jitsusama.desktop-acts.copy-text.bytes`), 65536 at the
+most, and is fed the asking session's input to that count: the next
+paste is then text that session chose, and a paste into a terminal runs
+as whoever pastes, so a machine names a count only where its node holds
+each ask to a session its person is at. `raise-window` takes the seconds within which the
 person wrote to the session that asks
 (`jitsusama.desktop-acts.raise-window.typedWithin`), and runs within
 those or the shared seconds, whichever are fewer. `open-sent` is three
@@ -68,12 +69,12 @@ none asked: its node is its account's own agent, started in the account's
 desktop session, so what the node starts is of that session already.
 There `open-page` is the same text built to start macOS' own `open` on
 the address, as a click on a link does, after holding it to the same
-shapes, and `copy-text` the same text built to feed macOS' own `pbcopy`,
-told the letters are UTF-8 since an act has no locale. A Mac's text
-waits in the program's memory and in no file, so text holding a NUL
-byte, which no variable holds, is refused there. The other programs ask
-niri, so a Mac declares none of them: `nixos.nix` declares those, beside
-what `system.nix` does for both.
+shapes. The other programs ask niri, so a Mac declares none of them:
+`nixos.nix` declares those, beside what `system.nix` does for both.
+`copy-text` is among them though macOS has a clipboard tool of its own:
+a copy is made only once a sign of it is shown, and a Mac has no sign
+to show. Until one has, a Mac declares no `copy-text`, has no bytes to
+name for it, and no program here sets a Mac's clipboard.
 
 An act's command is handed no environment, no folder and nothing to read,
 so a program here takes nothing of whoever asked but the one word its act
@@ -86,6 +87,32 @@ session's niri is the one whose process a session started (`--session`),
 found by its socket in the account's runtime folder (`desktop-session`); a
 niri nested in a window is never asked. Where no one is signed in, nothing
 is started and the asker is told so.
+
+A clipboard changed unseen is pasted where it can't be taken back, so a
+copy is signed: `copy-text` asks the desktop's shell to show one line for
+a moment, naming the session and how many bytes it copies and never the
+text (`../quickshell/CopySign.qml`), and makes the copy only where the
+shell answers `shown`. The sign names the session the node proved is
+asking: the act takes no word of whoever asks, and its node hands it
+that address, as it does `raise-window`. The shell is asked as
+`qs ipc --any-display call clipboard copied ADDRESS BYTES`, five seconds
+at the most, and found as the account's own programs find it: under the
+runtime folder the session's niri listens in, the home the account's
+record names, since an act is handed none, and a locale, without which
+Quickshell warns where its answer is read. So the shell asked is the one
+started as the account's default configuration, and a shell started any
+other way shows no sign and gets no copy. A sign the shell dropped,
+since the person couldn't have seen it, an ask it refused, as of more
+than 65536 bytes, an answer that is anything but that one word, none in
+time, and a call that failed all copy nothing and end 69. Each is told
+in the same words, that no sign could be shown and nothing was copied:
+why the shell showed none, that the person is away, the screen locked, a
+call on or the screen shared, is read from the desktop and told to no
+session. Every ask that copied nothing is told the way left to it, to
+say the text in its reply, which its person reads. The sign comes
+first, so where niri then fails to start what holds the text, a sign
+was shown for a copy never made, which the asker is told; never the
+other way round.
 
 Text for the clipboard is held as plain text whatever its bytes look like,
 and waits for niri in a file of the account's runtime folder, which is
@@ -149,4 +176,5 @@ read it.
 A program here only starts something on the desktop, or moves what is on
 it. None reads the desktop back to whoever asked: what a screen, a
 clipboard or a list of windows holds may be no work of the realm's, and
-stays on the machine.
+stays on the machine. A session whose copy was made knows its sign was
+shown, and one refused knows only that none was.

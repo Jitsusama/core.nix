@@ -2,9 +2,8 @@
 # at, for a session on any machine of the realm (README.md), on NixOS and
 # on a Mac alike: what a machine names and what its node is told are the
 # same on both, and only the program that reaches the desktop differs. A machine
-# names what each may take, as the hosts whose pages may be asked for, the
-# shapes their paths may take and the most bytes of text its clipboard may
-# be handed, and declares no act it names nothing
+# names what each may take, as the hosts whose pages may be asked for and
+# the shapes their paths may take, and declares no act it names nothing
 # for. Each does something before the person, so each is
 # held to a session they wrote to lately. One with no mycelium has no node
 # to do an act, so it declares none whatever it names.
@@ -19,19 +18,12 @@ let
   cfg = config.jitsusama.desktop-acts;
   # A NixOS desktop is asked through the niri its session started. A Mac's
   # node is its account's own agent, started in the account's desktop
-  # session, so its programs start macOS' own tools themselves.
-  onMac = pkgs.stdenv.hostPlatform.isDarwin;
-  niri = config.programs.niri.package;
-  copy =
-    if onMac then
-      pkgs.callPackage ./copy-text-mac.nix { }
-    else
-      pkgs.callPackage ./copy-text.nix { inherit niri; };
+  # session, so its program starts macOS' opener itself.
   open =
-    if onMac then
+    if pkgs.stdenv.hostPlatform.isDarwin then
       pkgs.callPackage ./open-page-mac.nix { }
     else
-      pkgs.callPackage ./open-page.nix { inherit niri; };
+      pkgs.callPackage ./open-page.nix { niri = config.programs.niri.package; };
 in
 {
   options.jitsusama.desktop-acts = {
@@ -76,24 +68,9 @@ in
         page on the hosts named opens.
       '';
     };
-    copy-text.bytes = lib.mkOption {
-      type = lib.types.nullOr lib.types.ints.positive;
-      default = null;
-      example = 65536;
-      description = ''
-        The most bytes of text a session of the realm may ask this
-        machine's node to put on the clipboard of the desktop its account
-        is signed in at: the `copy-text` act is fed that text as its
-        input. The next paste there is then text the asking session
-        chose, and a paste into a terminal runs as whoever pastes, so
-        name a count only on a machine whose node holds each ask to
-        sessions its person is at. Left null, the machine declares no
-        such act.
-      '';
-    };
   };
 
-  # No act here says `reads`, `reaches`, `sees`, `writes` or `told`: each runs the program
+  # No act here says `reads`, `reaches` or `sees`: each runs the program
   # behind a fence that hides the account's runtime folder, where the
   # session's niri listens, so nothing would happen, and a Mac has no such
   # fence. The desktop answers at once or not at all, so none lasts long:
@@ -113,16 +90,6 @@ in
           takes.https = cfg.open-page.https;
           inherit (cfg) typedWithin;
           says = "opens a page in the browser of the desktop here";
-          lasts = 30;
-        };
-      })
-      (lib.mkIf (cfg.copy-text.bytes != null) {
-        copy-text = {
-          as = "account";
-          command = [ (lib.getExe copy) ];
-          takes.input = cfg.copy-text.bytes;
-          inherit (cfg) typedWithin;
-          says = "puts text on the clipboard of the desktop here";
           lasts = 30;
         };
       })
