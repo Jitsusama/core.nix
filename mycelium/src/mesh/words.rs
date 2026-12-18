@@ -34,6 +34,13 @@ pub const HELD_AS: &str = "heldAs";
 /// names it.
 pub const STARTED_BY_AS: &str = "startedByAs";
 
+/// The field of a presence carried from another machine that a link
+/// writes `true` into where that machine's node says, by its book of
+/// starts, that the session is a rehearsal, and leaves out where it
+/// says nothing. No session says it of itself: a node strikes it
+/// from what a worker presents.
+pub const REHEARSAL_AS: &str = "rehearsalAs";
+
 /// The field of a presence carried from another machine that the link
 /// which sends it writes what the session's holder counts into: how many
 /// terminals are `joined` to it now and, while none is, the
@@ -61,12 +68,13 @@ pub const STARTED_ON_AS: &str = "startedOnAs";
 /// The words read of a presence beside those [`Said`] names: its
 /// mission, its owner's process and its wake file, and what a link
 /// writes.
-const BY_HAND: [&str; 8] = [
+const BY_HAND: [&str; 9] = [
     "mission",
     "owner",
     "wake",
     HELD_AS,
     STARTED_BY_AS,
+    REHEARSAL_AS,
     JOINED_AS,
     HELD_BEFORE_AS,
     RETURNING_AS,

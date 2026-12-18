@@ -90,6 +90,7 @@ impl<S: Store> End<S> {
         self.renamed.remove(&session);
         let before = Before::heard(held_before, returning, started_on);
         let before = before.of_its_own(&body, &self.other);
+        let before = before.keeping(self.said.rehearsal);
         let started_by = self.starter_kept(&session, held.as_deref(), started_by);
         let body = Self::stamped(body, held, started_by, before);
         // One held back for another reason owes no proof an earlier
@@ -128,6 +129,7 @@ impl<S: Store> End<S> {
             stood_in: held_before,
             returning,
             started_on,
+            ..
         } = Before::stamped_in(&body);
         self.stripped.insert(session.to_owned(), taken);
         self.renamed.insert(

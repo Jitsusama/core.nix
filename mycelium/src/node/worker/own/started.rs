@@ -20,9 +20,18 @@ pub(in crate::node::worker) struct Started {
     by: Starter,
     /// Whether the book keeps its start as one nobody attends
     /// ([`crate::node::starts::Kept::unattended`]): left out where
-    /// it doesn't, and said whatever marks the hold.
+    /// it doesn't, and said whatever marks the hold. Of a hold the
+    /// book keeps no line of yet it is the word the hold's id was
+    /// minted under ([`crate::node::starts::Starts::says`]), as
+    /// `rehearsal` is.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unattended: bool,
+    /// Whether the book keeps its start as a rehearsal's
+    /// ([`crate::node::starts::Kept::rehearsal`]): left out where
+    /// it doesn't, and said whatever marks the hold. A session
+    /// learns it is a rehearsal here and nowhere else.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    rehearsal: bool,
     /// When it was asked, in milliseconds since the epoch: none where
     /// the book holds no start of it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -159,11 +168,15 @@ pub(in crate::node::worker) fn started<S: Store>(
     // itself, and of the hold's first program alone.
     let fed = kept.as_ref().filter(|_| !marked);
     let fed = fed.and_then(|one| one.fed.clone());
+    // Both words from the moment the hold's id was minted, so a
+    // program that asks before its start's line is kept reads them.
+    let said = shared.starts.says(&held, &shared.machine);
     Ok(Said::StartedOwn(Box::new(Started {
         held,
         by,
         fed,
-        unattended: kept.as_ref().is_some_and(|one| one.unattended.said()),
+        unattended: said.unattended,
+        rehearsal: said.rehearsal,
         at: kept.as_ref().map(|one| one.at),
         asking: super::super::sprout::told(kept.as_ref().filter(|_| !marked)),
         relayed_from: kept.and_then(|one| one.relayed_from),

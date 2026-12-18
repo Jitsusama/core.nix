@@ -16,11 +16,13 @@
 
 use serde::{Deserialize, Serialize};
 
+mod from_a_way;
 mod held_off;
 mod keeps_copies;
 mod passers;
 mod withdrawn;
 
+pub use from_a_way::FromAWay;
 pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, Holding, held_off_until};
 pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
 pub use passers::{PassedOnBy, names_a_passer};
@@ -240,6 +242,15 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub regrows: bool,
+    /// Whether its node keeps a start that says its session is a
+    /// rehearsal as one ([`crate::wire::Start::rehearsal`]), and its
+    /// end lays that node's word of a held session in the presence
+    /// it says ([`crate::mesh::REHEARSAL_AS`]). An end older than
+    /// this is asked no start that says the word
+    /// ([`super::asks::older::cannot_carry`]), and lays no such word,
+    /// so one in a presence it sent is taken off as heard.
+    #[serde(default)]
+    pub rehearsal: bool,
     /// Whether its way to the other end's machine can release that machine
     /// once it hands over, as a provider's program can a machine it lent;
     /// only an end that dialled one says so, and an end older than this
@@ -556,6 +567,7 @@ impl Membership for Realm {
             plain_runs: true,
             proves_from: true,
             regrows: true,
+            rehearsal: true,
             releases: false,
             renames: true,
             reopens: true,
@@ -680,48 +692,6 @@ pub enum Pinned {
     ByAHand,
     /// A way another machine passed on, so that machine's word.
     FromAWay,
-}
-
-/// A membership whose far end a key proves ([`Proven`]), where that
-/// key was pinned to its machine's name from a way passed on to this
-/// one. Whatever lets keys in by the ways a machine keeps lets in the
-/// key each way says under the name it says, and a way is the word of
-/// whichever machine passed it on: a sibling may be the first to say
-/// one under a name no machine holds. Such a key holds its far end to
-/// that machine's word and no more, so what is rested on as one
-/// machine's own word is asked over none ([`Membership::pinned`]);
-/// all else it admits and proves as `by` does.
-#[derive(Debug, Clone)]
-pub struct FromAWay<M>(pub M);
-
-impl<M: Membership> Membership for FromAWay<M> {
-    fn hello(&self) -> Hello {
-        self.0.hello()
-    }
-
-    fn admit(&self, other: &Hello) -> Result<(), String> {
-        self.0.admit(other)
-    }
-
-    fn proves(&self) -> bool {
-        self.0.proves()
-    }
-
-    fn pinned(&self) -> Pinned {
-        Pinned::FromAWay
-    }
-
-    fn keyed_to(&self) -> Option<&str> {
-        self.0.keyed_to()
-    }
-
-    fn passed_on_by(&self) -> Option<&str> {
-        self.0.passed_on_by()
-    }
-
-    fn withdrawn(&self) -> Option<String> {
-        self.0.withdrawn()
-    }
 }
 
 #[cfg(test)]

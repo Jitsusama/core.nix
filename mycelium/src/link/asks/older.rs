@@ -22,6 +22,33 @@ pub(in crate::link) const KEEPS_NONE_UNATTENDED: &str = "\
     whoever keeps that machine to bring about; until then such a start is kept so where it \
     names";
 
+/// What an end that never said it keeps a start as a rehearsal
+/// ([`Hello::rehearsal`]) can't do, as the asker of such a start is
+/// told after that end's name, in the shape of
+/// [`KEEPS_NONE_UNATTENDED`] and ended by [`too_old_for`] as that
+/// is: what it would do with the word, what mends it and whose that
+/// is, and where a rehearsal is started meanwhile.
+pub(in crate::link) const KEEPS_NO_REHEARSAL: &str = "\
+    keep a start as a rehearsal: its node would read the start without the word and start a \
+    session whose asks reach the person, so it was asked nothing. What mends it is a build of \
+    mycelium there that keeps the word, this one or a later, which is for whoever keeps that \
+    machine to bring about; until then a rehearsal is started where it names";
+
+/// Whether an end that said `said` in its hello keeps each word
+/// `start` says of its session, and what it can't do where it
+/// doesn't: the word that nobody attends it is judged first, so a
+/// start that says both is refused by that one of an end that keeps
+/// neither, and the word that it is a rehearsal after.
+fn keeps_its_words(start: &crate::wire::Start, said: &Hello) -> (bool, &'static str) {
+    if start.unattended.said() && !said.unattended {
+        return (false, KEEPS_NONE_UNATTENDED);
+    }
+    (
+        start.rehearsal.unsaid() || said.rehearsal,
+        KEEPS_NO_REHEARSAL,
+    )
+}
+
 /// What an end from before a run's input crossed a link can't do
 /// ([`cannot_carry`]). Its asker is told in words of its own
 /// ([`crate::run::fed::from_an_older_end`]), which say that none of
@@ -70,7 +97,8 @@ pub(in crate::link) fn for_no_ended_starter(here: &str) -> String {
 /// its own ([`regrows::from_before`]), which end on the way that
 /// stands, and so is that of an end for an ended starter's
 /// orchestrator ([`for_no_ended_starter`]), which no end's age
-/// refuses. A start nobody attends is refused for
+/// refuses. A start nobody attends, and one that is a rehearsal,
+/// is refused for
 /// the far node's age, which no asker mends: its refusal goes on to
 /// name `here`, where such a start is kept so, and ends on who is
 /// told ([`crate::acts::TELLS`]).
@@ -97,7 +125,7 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
         return crate::moves::asked::from_before(other);
     }
     let why = format!("{other}'s mycelium is too old to {cannot}");
-    if cannot != KEEPS_NONE_UNATTENDED {
+    if ![KEEPS_NONE_UNATTENDED, KEEPS_NO_REHEARSAL].contains(&cannot) {
         return why;
     }
     let tells = crate::acts::TELLS;
@@ -114,7 +142,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
 /// any agent's, through the login shell, and a start or a reopening
 /// that says nobody attends its session only where it says its node
 /// keeps that word, since an older one starts the session as one
-/// somebody attends ([`KEEPS_NONE_UNATTENDED`]), and a run that is
+/// somebody attends ([`KEEPS_NONE_UNATTENDED`]), nor one that says
+/// its session is a rehearsal but where it says its node keeps that
+/// word too ([`KEEPS_NO_REHEARSAL`]), and a run that is
 /// fed only where it says it carries a run's input, since an older
 /// one would read no piece of it and end the link at the first, and
 /// a steer for another machine only where it says it passes one on,
@@ -125,10 +155,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
     let (carries, cannot) = match asked {
         Asked::Start(_) if !said.starts => (false, "start sessions"),
         Asked::Reopen(_) if !(said.starts && said.reopens) => (false, "judge a reopening"),
-        Asked::Start(start) | Asked::Reopen(start) => (
-            start.unattended.unsaid() || said.unattended,
-            KEEPS_NONE_UNATTENDED,
-        ),
+        Asked::Start(start) | Asked::Reopen(start) => keeps_its_words(start, said),
         Asked::Steer(steer) if said.steers && steer.passes_to().is_some() => {
             (said.steers_on, "pass a steer on")
         }

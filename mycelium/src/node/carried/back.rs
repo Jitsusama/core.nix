@@ -351,14 +351,14 @@ impl<S: Store> Shared<S> {
     /// 10 December 2026 it tolerated none, so a machine so marked,
     /// as a room about to be swapped is, refused it, and a carry
     /// from there that failed before any start left its session
-    /// closed and running nowhere. It says nobody attends the session
-    /// where its carry's line says so
-    /// ([`Self::back_unattended`]): its hold here is gone, and the
+    /// closed and running nowhere. It says nobody attends the session,
+    /// and that it is a rehearsal, where its carry's line says so
+    /// ([`Self::back_saying`]): its hold here is gone, and the
     /// book's line of it may be.
     pub(in crate::node) fn back_start(&self, id: &str) -> Start {
         let mut start = self.reopening(id, self.back_in(id), self.back_folder(id));
         start.work.tolerates = begins_again::marks(&self.measure());
-        start.unattended = self.back_unattended(id).into();
+        (start.unattended, start.rehearsal) = self.back_saying(id);
         start
     }
 

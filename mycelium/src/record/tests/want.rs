@@ -121,6 +121,43 @@ fn a_record_keeps_its_wants_id_its_ask_and_its_marks_as_its_session_says_them() 
     }
 }
 
+// A rehearsal's want says so by a mark of its own, which the lists
+// of the person's read beside its session's row, so a record keeps
+// it as it was said: after the marks a want had before it, and only
+// where it is true itself.
+#[test]
+fn a_record_keeps_the_mark_of_a_rehearsals_want_only_where_it_is_true() {
+    const MARK: &str = "rehearsal";
+    let marked = question(&format!(",\"{MARK}\":true"));
+    assert_eq!(
+        written(&marked),
+        record(&marked),
+        "a rehearsal's want is written with its mark"
+    );
+    let thrice = question(&format!(",\"held\":true,\"answer\":true,\"{MARK}\":true"));
+    assert_eq!(
+        written(&thrice),
+        record(&thrice),
+        "and after the marks a want had before it"
+    );
+    for unsaid in [
+        json!(false),
+        json!("true"),
+        json!(1),
+        json!([true]),
+        Value::Null,
+    ] {
+        let mut want = asking(&json!({"choices": choices(1)}));
+        want[MARK] = unsaid.clone();
+        let kept = kept(&want);
+        assert_eq!(
+            kept.get(MARK),
+            None,
+            "a mark said as {unsaid} is none, as its want is hidden only by true: {kept}"
+        );
+    }
+}
+
 // A presence is a stranger's words. What a want says past its bounds
 // must cost a record that part and no more: never the want, and never
 // the session, which a want that fails to read takes with it.

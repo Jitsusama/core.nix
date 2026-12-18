@@ -251,6 +251,45 @@ fn a_stub_says_no_want_that_is_an_answer_and_no_mark_of_one() {
 }
 
 #[test]
+fn a_stub_says_no_want_of_a_rehearsal_and_no_word_of_one() {
+    // Proves a want marked as a rehearsal's crosses by no stub, and
+    // one marked as no rehearsal's crosses without the mark; and
+    // that no stub says its session
+    // is a rehearsal, whatever the presence it is cut from says. A
+    // machine that hears a stub hides a want only where its row
+    // says the word too, and a stub's row says none.
+    let mut real = want("The near shore or the far?");
+    real["rehearsal"] = json!(false);
+    let mut rehearsed = want("The far shore, as a rehearsal.");
+    rehearsed["rehearsal"] = json!(true);
+    let lanes = [
+        saying("reh-w1", "wren", &[("wants", real)]),
+        saying(
+            "reh-w2",
+            "wren",
+            &[("wants", rehearsed), ("rehearsalAs", json!(true))],
+        ),
+    ];
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+    assert_eq!(
+        to_tern.stubs["reh-w1"]["wants"],
+        want("The near shore or the far?"),
+        "a want crosses as its presence says it but for the mark"
+    );
+    let stub = &to_tern.stubs["reh-w2"];
+    assert!(
+        stub.get("wants").is_none(),
+        "a rehearsal's want crossed by a stub: {stub}"
+    );
+    assert!(
+        stub.get("rehearsalAs").is_none(),
+        "a stub said its session is a rehearsal: {stub}"
+    );
+}
+
+#[test]
 fn what_a_session_asks_and_its_looks_are_each_told_whole_or_left_out() {
     // Proves each of the two is told whole up to its bound and left
     // out whole past it, never cut, alone: the other still crosses,

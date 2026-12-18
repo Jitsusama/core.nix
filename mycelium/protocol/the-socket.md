@@ -62,7 +62,7 @@ keyed, and costs its ask that word alone.
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
 | `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, or else the cell that book's line keeps as asking a start relayed here, as a held session's `started_by` says, the rest left out |
 | `{"StartedOn": [address]}` | `{"StartedOn": {address: [{"machine", "held"}]}}`, the holds on other machines that its book of starts names each address as the starter of. An ask names 1024 addresses at most, each of 1 to 255 letters and digits, and one that doesn't is refused whole. The holds are newest first and 64 an address at most, each only while exactly one session the node lists names that hold; an address it says none for is left out |
-| `{"Returns": [session]}` | `{"Returns": {session: {"held_before", "returning"}}}`, what its row says of each session of this machine named, 1024 at most: the holds it stood in before, left out where it says none, and its return after a boot without `said`, `begins` and `cause`, left out where it says none; a session whose row says neither, or it holds no row of, is left out |
+| `{"Returns": [session]}` | `{"Returns": {session: {"held_before", "returning", "rehearsal"}}}`, what its row says of each session of this machine named, 1024 at most: the holds it stood in before, left out where it says none, its return after a boot without `said`, `begins` and `cause`, left out where it says none, and `rehearsal`, `true` where its row says it is a rehearsal and left out where not; a session whose row says none of the three, or it holds no row of, is left out |
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"UsesOn": {"machine", "sessions"}}` | `{"Uses": {session: uses}}`, what each session named uses on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine from its own holds; a session its machine says no `uses` of is left out, and it is refused in words that open with the machine's name (the daemon interface, below) |
@@ -74,7 +74,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "give", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind", "stays"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "give", "unattended", "rehearsal", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind", "stays"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in", "relays"}}`, the folders the node was started with, the names it is told the machine that keeps copies says, and whether it relays |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -1074,7 +1074,7 @@ more, to 32,000 at most, and `cut`, how many lines its session left
 out past that, from 1 to 2^53 - 1, a body that is no such list or
 counts past it being left out whole, its title and its count with it,
 and never the want, and a node from before this word saying none;
-and `held` and `answer`, each `true`
+and `held`, `answer` and `rehearsal`, each `true`
 or left out) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
 and, when it means something to its person, `person`; one that is an
@@ -1438,6 +1438,33 @@ nobody while the row stands. KNOWN: it is counted among its
 machine's ended sessions wherever those are counted, as a presence
 left behind is; and until a line keeps its session's title, a
 window names such a session by its address.
+
+A session says `"rehearsal": true` where it was started as a
+rehearsal: a run of the true road that is no real work. The word is
+its node's and never the session's. Of a session on this machine it
+is said by the node's book of starts alone, of the hold its presence
+names, read as its starter is: where that line says the start was a
+rehearsal (a start's `rehearsal`, see `"Start"`), the row says so,
+whatever the presence says under any name. Of a session on another
+machine it is said only where the link that carried its presence
+kept that machine's node's word of it (A Link), and never of a stub.
+It is left out of every other row, so a row an older node made says
+none. What such a session puts to its person its harness marks: its
+`wants` says `"rehearsal": true`. A want is left out of what a node
+counts as needing the person only where both stand, the row's word
+and the want's, and its session is counted as one that wants
+nothing, in a team's `counts`, in a swarm's standing and in its
+cell's `standing` (The Daemon Interface), so a rehearsal that waits
+idle on such a want stands `quiet`. A fault of either word alone
+shows the want, since a real ask hidden costs the person more than a
+rehearsal's shown. The session is listed with its row's word
+wherever sessions are listed, its `wants` is said whole on its row,
+and the want is kept, written and answered as any want is. KNOWN: a
+session started as a rehearsal by mistake has its marked asks
+counted nowhere, and its row's `rehearsal` is what shows it; a hold
+two sessions' presences name says the word of neither; and a cell's
+record says what a rehearsal asks (`asks`) while it stands
+`quiet`.
 
 A session that stands in a hold says `held_before` where its own
 machine's node keeps that it stood in other holds before: a list of
@@ -6831,8 +6858,8 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "relayed_from", "relay_proven", "arrival_kept", "failed", "refused",
 "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked", "unattended", "fed",
-"session", "ended"}`:
+"sprouted_from", "made_by", "asked", "unattended", "rehearsal",
+"fed", "session", "ended"}`:
 `at` in milliseconds, `session` the ids of the sessions that named
 the hold it landed as, as the paragraph after this one says,
 `ended` how the hold it began ended where no session named it, as
@@ -6840,8 +6867,11 @@ the paragraph after that one says,
 `unattended` true where the start said nobody attends
 its session or this node said so of it itself (see `"Start"`), and
 left out of every other line, so one an older node wrote, or wrote
-again, says none, `fed` what this node was fed where it asked the
-start itself, a cell for a desk that had none (Receptors, Feeding),
+again, says none, `rehearsal` true where the start said its session
+is a rehearsal or this node said so of it itself, and left out of
+every other line likewise, `fed` what this node was fed where it
+asked the start itself, a cell for a desk that had none (Receptors,
+Feeding),
 which no ask can say and a relayed line never keeps, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
@@ -7798,6 +7828,48 @@ word it doesn't know, and writes the line again without it: a
 machine taken back to such a build keeps the word of no session, and
 a session that reads `StartedOwn` there is told nothing of it.
 
+A start may say `"rehearsal": true`: the session it starts is a
+rehearsal, a run of the true road that is no real work, whose asks
+no list, bell or count of the person's shows (a session's
+`rehearsal`, above). The word rides every road `unattended` rides,
+beside it, and neither stands in for the other: a start may say
+either or both. It is asked of the node that keeps the session,
+which keeps it on its book's line (`rehearsal`, above), and the
+session reads it as it reads who started its hold (`StartedOwn`,
+The Worker Socket), by nothing it was handed as it started. It is
+left out wherever it is not true, and is true or false and nothing
+else: a start that says it in another shape is no start at all,
+refused as `a start's rehearsal is true or false and this one says
+a string: say true where its session is a rehearsal, or leave the
+word out`. It only ever makes a start stricter, so a node keeps it
+of any asker and of any relay, proved or not. A node says the word
+itself of each start it counts, relayed by no other node, whose
+asker runs in a hold its book keeps as a rehearsal's: a sprout at
+either socket, a fork of a session in such a hold, and a start such
+a session asks, but for a gate's or a lend's as above; its log says
+each start it so marked. As a node keeps a carry of a session it
+keeps the word on the carry's line as its book says it of the
+session's hold, never as a caller says it; the arrival that carry
+asks says it off that line, as does the start that brings the
+session back where the carry failed, the line kept of a hold for
+what comes back after a boot, and the start that begins the session
+again. A start or a reopening that says the word crosses a link
+only to an end whose hello says `rehearsal` (A Link): any other is
+asked nothing and its asker is refused, as `<machine>'s mycelium is
+too old to keep a start as a rehearsal: ...`, in words that say
+what that end would do with it, what mends it, where a rehearsal is
+started meanwhile, the machine whose link refused by its name, and
+that end on who is told. A start that says both words is judged by
+`unattended` first. KNOWN: no need places a rehearsal by which
+machines keep the word, as `keeps_unattended` places a start
+nobody attends, so one placed on a machine whose end is older is
+refused by the link once that machine is chosen. KNOWN: a node
+from before the word reads a start said at its own socket without
+it and begins real work, so a command says the word by a sprout
+alone (`mycelium sprout --rehearsal`), which such a node refuses.
+A session a program hosts and one started by no node are never
+rehearsals.
+
 A node placing a start that says the word passes over each machine
 whose record doesn't say `keeps_unattended`, so the start goes to a
 machine that keeps the word where one would take it, in place of the
@@ -8604,7 +8676,27 @@ its orchestrator, as a finding`, at a worker socket as at the
 node's own; with `-o json` it prints that as `{"Err": WORDS}`. A
 node from before `"Sprout"` is asked no `"Start"` in the sprout's
 stead where the word was said, since it would read that start
-without it, and the command says the same of it. Any other refusal
+without it, and the command says the same of it. `rehearsal` is
+`true` where the session it starts is a rehearsal (`mycelium sprout
+--rehearsal`) and is left out otherwise: the start the node makes
+of the sprout says the word (a start's `rehearsal`, above), and a
+sprout asked from a hold kept as a rehearsal's is kept so whatever
+it says. It is true or false and nothing else, refused in a start's
+words for it. A node from before `rehearsal` refuses a sprout that
+says it and begins nothing; the command asks nothing more after
+that, since the same ask without the word starts a session whose asks
+reach the person, and ends `the node here is older than
+--rehearsal, so nothing was started: it would start the lane as a
+session whose asks reach the person. What mends it is a build of
+mycelium here that keeps the word, this command's build or a later,
+which is for whoever keeps this machine to bring about. No call
+starts a rehearsal on this machine until then: a session that meets
+this tells its orchestrator, as a finding`, at a worker socket as
+at the node's own, and of a node from before `"Sprout"`, which is
+asked no `"Start"` for it; with `-o json` it prints that as
+`{"Err": WORDS}`. A sprout that says both words to a node from
+before both is told of the one that node's refusal names. Any
+other refusal
 of such a sprout is said as the node said it. `tolerates` is the
 taints of the machine it starts on that its work doesn't mind, each
 by its key, as a start's work says them (`mycelium sprout --tolerate

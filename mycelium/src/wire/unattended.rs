@@ -46,19 +46,36 @@ impl<'de> Deserialize<'de> for Unattended {
     /// is, never by what it holds, ending with what a start says
     /// there instead.
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let other = match crate::heard::word(said)? {
-            serde_json::Value::Bool(said) => return Ok(said.into()),
-            serde_json::Value::Null => "null",
-            serde_json::Value::Number(_) => "a number",
-            serde_json::Value::String(_) => "a string",
-            serde_json::Value::Array(_) => "a list",
-            serde_json::Value::Object(_) => "an object",
-        };
-        Err(serde::de::Error::custom(format!(
-            "a start's unattended is true or false and this one says {other}: say true where \
-             nobody attends its session, or leave the word out"
-        )))
+        true_or_false(said, "unattended", "nobody attends its session").map(Self::from)
     }
+}
+
+/// What `said` says under `word`, one of a start's words that is
+/// `true` or left out ([`Unattended`], [`super::Rehearsal`]), where
+/// that is `true` or `false`.
+///
+/// # Errors
+///
+/// When it is anything else, named by what it is and never by what
+/// it holds, ending with what a start says there instead: `true`
+/// where `so`, or nothing.
+pub(super) fn true_or_false<'de, D: serde::Deserializer<'de>>(
+    said: D,
+    word: &str,
+    so: &str,
+) -> Result<bool, D::Error> {
+    let other = match crate::heard::word(said)? {
+        serde_json::Value::Bool(said) => return Ok(said),
+        serde_json::Value::Null => "null",
+        serde_json::Value::Number(_) => "a number",
+        serde_json::Value::String(_) => "a string",
+        serde_json::Value::Array(_) => "a list",
+        serde_json::Value::Object(_) => "an object",
+    };
+    Err(serde::de::Error::custom(format!(
+        "a start's {word} is true or false and this one says {other}: say true where {so}, \
+         or leave the word out"
+    )))
 }
 
 impl From<Unattended> for bool {

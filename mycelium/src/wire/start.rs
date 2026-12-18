@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{ArrivalKept, Asked, Behind, Maker, NoneJoined, Unattended};
+use super::{ArrivalKept, Asked, Behind, Maker, NoneJoined, Rehearsal, Unattended};
 use crate::placement::Work;
 
 /// A program to start held, and where.
@@ -151,6 +151,23 @@ pub struct Start {
     /// `unattended`, and is refused of any other.
     #[serde(default, skip_serializing_if = "Unattended::unsaid")]
     pub unattended: Unattended,
+    /// Asked of the node that keeps the session, as `unattended`
+    /// is, and carried every road that word is: that the session
+    /// this starts is a rehearsal ([`Rehearsal`]), so what it would
+    /// put to the person is kept and answered and shown on no list
+    /// of the person's. The node that starts it keeps the word on
+    /// its book's line, and by that line alone says which session
+    /// is one, to the session itself and in its row: a session says
+    /// it of itself nowhere. It is kept on any asker's word and any
+    /// relay's, and a node says it itself of every start asked from
+    /// a hold its book keeps so. Left out where false. A node from
+    /// before it passes over the word, so a start that says it
+    /// crosses a link only to an end whose hello says `rehearsal`,
+    /// and is refused of any other; one said at the socket of such
+    /// a node itself begins real work, which is why a command says
+    /// the word by a sprout alone, which that node refuses.
+    #[serde(default, skip_serializing_if = "Rehearsal::unsaid")]
+    pub rehearsal: Rehearsal,
     /// Asked of a node at its own socket by a cell's session: that
     /// the person is behind that session, its word alone. That node
     /// takes the word off the start and keeps it in what it says
@@ -192,6 +209,7 @@ impl Start {
             starter: None,
             arrival_kept: false.into(),
             unattended: Unattended::Unsaid,
+            rehearsal: Rehearsal::Unsaid,
             behind: false.into(),
         }
     }

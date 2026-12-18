@@ -1,7 +1,8 @@
 //! A node's answer of what its sessions return, read word by
 //! word: one this build can't read costs that word alone, an entry
 //! that is no map of words its session alone, a word left out or
-//! null is none said, and one it doesn't know is read past.
+//! null is none said, and one it doesn't know is read past; and a
+//! rehearsal, said by `true` alone.
 
 use crate::wire::{Response, Returned};
 
@@ -122,5 +123,49 @@ fn a_return_with_a_word_this_build_doesnt_know_is_read_past_that_word() {
         back.map(|back| back.was.as_str()),
         Some("hold01"),
         "a word beside the ones this build knows costs none of them: {read:?}"
+    );
+}
+
+// A node says a session is a rehearsal by `true` alone. `false`, a
+// word left out and null say none; any other shape, as a later node
+// may say it, is none said and noted by its key, and costs no other
+// word of the answer.
+#[test]
+fn a_return_says_a_rehearsal_by_true_alone_and_notes_any_other_shape_by_its_key() {
+    let said = serde_json::json!({"Returns": {
+        "lane01": {"rehearsal": true, "held_before": ["hold01"]},
+        "lane02": {"rehearsal": false},
+        "lane03": {"rehearsal": null},
+        "lane04": {"rehearsal": "yes", "held_before": ["hold04"]},
+    }});
+    let read = match serde_json::from_value::<Response>(said) {
+        Ok(Response::Returns(read)) => read,
+        other => panic!("the answer is read as one of returns: {other:?}"),
+    };
+    let word = |lane: &str| {
+        let written = serde_json::to_value(&read[lane]).expect("a return writes");
+        written.get("rehearsal").cloned()
+    };
+    let noted = |lane: &str| {
+        let keys: Vec<String> = read[lane].unread.iter().map(ToString::to_string).collect();
+        keys.join(" ")
+    };
+    let holds = |lane: &str| read[lane].held_before.join(" ");
+    assert_eq!(
+        (word("lane01"), noted("lane01"), holds("lane01")),
+        (Some(true.into()), String::new(), "hold01".to_owned()),
+        "a session said as a rehearsal is written as one, beside its holds"
+    );
+    for lane in ["lane02", "lane03"] {
+        assert_eq!(
+            (word(lane), noted(lane)),
+            (None, String::new()),
+            "{lane}, said as false or null, is none and nothing is noted of it"
+        );
+    }
+    assert_eq!(
+        (word("lane04"), noted("lane04"), holds("lane04")),
+        (None, "`rehearsal`".to_owned(), "hold04".to_owned()),
+        "a word in another shape is none, noted by its key, and its holds stand"
     );
 }

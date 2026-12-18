@@ -70,3 +70,47 @@ async fn a_sprout_below_its_hold_is_booked_as_one_nobody_attends_only_where_it_s
         );
     }
 }
+
+// The word that a lane is a rehearsal rides the sprout as the word
+// that nobody attends it does: said, the start a worker beside is
+// asked says it and the book keeps it of a lane below; unsaid,
+// neither says anything of it.
+#[tokio::test]
+async fn a_sprout_says_its_lane_is_a_rehearsal_beside_and_below_only_where_it_said_so() {
+    let word = "rehearsal";
+    for said_so in [true, false] {
+        let kept = said_so.then_some(json!(true));
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (machine, _given, _book) = skiff_beside_machines(dir.path());
+        let tern = machine.asks.starting_as("tern", "7e7e7e7e");
+        let mut beside = json!({"on": "tern", "zone": "areas/rows", "words": ["hello"]});
+        let mut below = json!({"words": ["hello"]});
+        if said_so {
+            (beside[word], below[word]) = (json!(true), json!(true));
+        }
+        let began = sprouts(&machine, beside.clone()).await;
+        assert!(began.is_ok(), "the sprout {beside} begins: {began:?}");
+        let starts = tern.lock().expect("what tern was asked").clone();
+        let asked: Vec<Value> = starts.iter().map(|start| json!(start)).collect();
+        let said: Vec<Option<&Value>> = asked.iter().map(|start| start.get(word)).collect();
+        assert_eq!(
+            said,
+            [kept.as_ref()],
+            "the one start tern is asked of the sprout {beside}: {asked:?}"
+        );
+
+        let under = tempfile::tempdir().expect("a second temporary folder");
+        let (machine, _given, _) = a_machine(under.path(), "skiff");
+        let began = sprouts(&machine, below.clone()).await;
+        assert!(began.is_ok(), "the sprout {below} begins here: {began:?}");
+        let book = under.path().join("mycelium").join("starts.jsonl");
+        let lines = fs::read_to_string(&book).expect("a book");
+        let newest = lines.lines().last().expect("a start is booked");
+        let booked: Value = serde_json::from_str(newest).expect("a line of the book is JSON");
+        assert_eq!(
+            booked.get(word),
+            kept.as_ref(),
+            "the line booked of the sprout {below}: {booked}"
+        );
+    }
+}

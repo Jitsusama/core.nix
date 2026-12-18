@@ -1936,6 +1936,13 @@ begins the session again says the word, so the book keeps the hold
 it runs in again as one nobody attends and the line of that hold
 keeps it in turn. A node of an older build reads a line that keeps
 the word and begins its session as one somebody attends.
+A line keeps `"rehearsal": true` on the same terms where the book
+keeps the start of its hold as a rehearsal (a start's `rehearsal`,
+The Socket), or the line before said so of the same session, and
+the start that begins the session again says that word too, so a
+rehearsal a boot ended comes back as one. A node of an older build
+reads a line that keeps the word and begins its session as real
+work, whose asks reach the person.
 
 Where the folder a session is to be begun in is gone, as one a boot
 empties is, the node makes it again before it asks the start: empty,

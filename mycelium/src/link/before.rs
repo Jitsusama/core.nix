@@ -39,6 +39,19 @@
 //! sayer and by an id a hold could have, none twice, and at most
 //! [`StartedOn::MOST`].
 //!
+//! A fourth word of the node's goes in the body itself, as what a
+//! holder counts joined does: that its session is a rehearsal
+//! ([`mesh::REHEARSAL_AS`]). The sending end lays it from what its
+//! node answers of a held session and from nothing the session
+//! says ([`its_nodes_words`]). The hearing end keeps it only as
+//! `true`, only of a session the frame says a hold keeps by an id
+//! a hold could have, never of
+//! a stub, and only from an end whose hello says its node keeps
+//! the word ([`Before::keeping`]): an end from before it lays
+//! none, so one it sent is its session's own. The word hides what
+//! its session asks of the person, so it is kept from nothing that
+//! could say it falsely, and where it is lost the asks show.
+//!
 //! What it grants: nothing. A machine names only holds of its own,
 //! and a join of the hold a row names meets that machine's judge as
 //! any join does, so a worker's word of them is kept as any end's
@@ -51,6 +64,7 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use super::paced;
 use crate::declared;
 use crate::hold;
 use crate::mesh;
@@ -68,6 +82,34 @@ pub(super) const BEFORE_MOST: usize = 8;
 /// reads of one kept ([`crate::mesh`]).
 pub(super) const WHY_MOST: usize = 160;
 
+/// The names a link keeps a node's words under in a presence's
+/// body. What a session says of itself under one never goes over a
+/// link, so no hearer, however old, keeps it as the link's word.
+pub(super) const A_NODES_ALONE: [&str; 6] = [
+    mesh::HELD_AS,
+    mesh::STARTED_BY_AS,
+    mesh::JOINED_AS,
+    mesh::HELD_BEFORE_AS,
+    mesh::RETURNING_AS,
+    mesh::REHEARSAL_AS,
+];
+
+/// Lays in `fields`, a presence's body as it goes over a link, the
+/// words of `said` that this machine's node says and that go in the
+/// body: what its holder counts of the terminals joined to it, where
+/// there is a count, and that it is a rehearsal, where its node
+/// answered so. Each goes under the link's own name, so a patch says
+/// a change to it as any field's, and an end from before either keeps
+/// it as a field it reads nothing of.
+pub(super) fn its_nodes_words(fields: &mut Map<String, Value>, said: &paced::Said) {
+    if let Some(joined) = &said.joined {
+        fields.insert(mesh::JOINED_AS.to_owned(), joined.clone());
+    }
+    if said.returned.as_ref().is_some_and(|node| node.rehearsal) {
+        fields.insert(mesh::REHEARSAL_AS.to_owned(), Value::Bool(true));
+    }
+}
+
 /// What a frame says of a session's holds beside its presence.
 #[derive(Debug)]
 pub(super) struct Before {
@@ -78,6 +120,10 @@ pub(super) struct Before {
     /// The holds on other machines its cell started, where the far
     /// end has said any that stand.
     pub(super) started_on: Vec<StartedOn>,
+    /// Whether the end that said it says in its hello that its node
+    /// keeps a rehearsal's word, so the word in a presence it sent
+    /// is that node's ([`Self::keeping`]).
+    rehearsals: bool,
 }
 
 impl Before {
@@ -93,17 +139,33 @@ impl Before {
             stood_in: held_before,
             returning,
             started_on: started_on.0.unwrap_or_default(),
+            rehearsals: false,
         }
+    }
+
+    /// This, as heard of an end whose hello says its node keeps a
+    /// rehearsal's word where `rehearsals`: only such an end lays
+    /// that word in a presence from its node's answer.
+    pub(super) const fn keeping(mut self, rehearsals: bool) -> Self {
+        self.rehearsals = rehearsals;
+        self
     }
 
     /// Lays in `fields`, a presence's body, what this holds of a
     /// session the frame says is held as `held`, under the link's
     /// own names and in place of anything the body says under them,
-    /// each held to what a node says (see the module).
+    /// each held to what a node says (see the module). The body's
+    /// word that its session is a rehearsal is kept or taken off
+    /// here too.
     pub(super) fn laid(self, fields: &mut Map<String, Value>, held: Option<&str>) {
         fields.remove(mesh::HELD_BEFORE_AS);
         fields.remove(mesh::RETURNING_AS);
+        let rehearsal = fields.remove(mesh::REHEARSAL_AS) == Some(Value::Bool(true));
+        let stub = fields.contains_key(crate::link::stubs::RELAYED_FROM);
         let held = held.filter(|held| hold::is_an_id(held));
+        if rehearsal && self.rehearsals && held.is_some() && !stub {
+            fields.insert(mesh::REHEARSAL_AS.to_owned(), Value::Bool(true));
+        }
         let mut before: Vec<String> = Vec::new();
         for id in self.stood_in {
             let stands = held.is_some_and(|held| held != id);
@@ -171,6 +233,7 @@ impl Before {
                 .collect(),
             returning,
             started_on: started_on_in(body),
+            rehearsals: false,
         }
     }
 }

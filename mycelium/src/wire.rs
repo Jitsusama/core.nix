@@ -152,6 +152,8 @@ mod tends;
 pub use tends::Tends;
 mod typed;
 pub use typed::Typed;
+mod rehearsal;
+pub use rehearsal::Rehearsal;
 mod unattended;
 pub use unattended::Unattended;
 pub mod join_back;

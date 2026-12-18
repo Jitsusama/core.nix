@@ -9,7 +9,13 @@
 //! started runs apart from the node, and reads no row. The ask runs in a
 //! task of its own, so a node slow to answer holds back none of the
 //! link's frames: presences go out with what is known so far, and again
-//! once an answer moves a word.
+//! once an answer moves a word. One presence does wait: the first of a
+//! held session, while the first ask that could name it is out
+//! ([`Returns::awaited`]). What the node says of it may be that it is
+//! a rehearsal, which goes in the presence ([`crate::mesh::REHEARSAL_AS`])
+//! and hides what the session asks of the person, so a want sent
+//! ahead of it would show. The wait ends with the answer or with the
+//! ask given up on, and either makes a pass.
 //!
 //! Unlike a starter, either word moves while its session lives: another
 //! hold comes to keep it, and its return is asked, refused or let go. So
@@ -105,6 +111,9 @@ pub(in crate::link) struct Returns {
     unread: Option<(String, Unread)>,
     /// Whether the link has said one, so it is handed no second.
     unread_said: bool,
+    /// Whether a session's first presence was held back for an ask
+    /// that is out ([`Self::awaited`]), so the ask's end owes a pass.
+    held_back: bool,
     /// What the node says its sessions' cells started on other
     /// machines, asked beside the returns and answered where they are.
     pub(in crate::link) started_on: started_on::Asked,
@@ -122,6 +131,7 @@ impl Returns {
             learning,
             unread: None,
             unread_said: false,
+            held_back: false,
             started_on: started_on::Asked::default(),
         };
         (returns, learned)
@@ -171,6 +181,18 @@ impl Returns {
         !self.asking && held.iter().any(due)
     }
 
+    /// Whether the node's first word of the held session `session` may
+    /// still come: an ask is out, and none before it was answered or
+    /// given up on with the session among those it named. Its first
+    /// presence is held back for as long, and that one was is kept, so
+    /// the end of the ask makes a pass ([`Self::learned`]). An ask is
+    /// given up on within [`started::ANSWERED_WITHIN`].
+    pub(in crate::link) fn awaited(&mut self, session: &str) -> bool {
+        let awaited = self.asking && !self.asked.contains_key(session);
+        self.held_back |= awaited;
+        awaited
+    }
+
     /// Asks the node on `node` which holds on other machines its book
     /// names each of `addresses` as starting, those this machine's
     /// sessions go by ([`started_on::Asked::ask`]); its answer comes
@@ -212,7 +234,9 @@ impl Returns {
 
     /// Keeps what one ask found, at `now`: what the end tells of it, as
     /// of an ask of who started what ([`Told`]), and whether it moved
-    /// what the node says of any session, so its presence is owed again.
+    /// what the node says of any session, so its presence is owed again,
+    /// as it is where a first presence waited on this ask
+    /// ([`Self::awaited`]).
     /// An ask the node didn't answer moves nothing: what it last said
     /// stands. A session the node names with neither word this end
     /// reads is one it said nothing of ([`Self::kept`]). An answer of
@@ -241,7 +265,7 @@ impl Returns {
             }
             Err(why) => (None, self.told.insert(why).then_some(Told::Unasked(why))),
         };
-        let mut moved = false;
+        let mut moved = std::mem::take(&mut self.held_back);
         for (session, by) in due {
             if let Some(said) = &mut said {
                 let heard = said.remove(&session);

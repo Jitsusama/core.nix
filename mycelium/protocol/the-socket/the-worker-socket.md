@@ -79,7 +79,8 @@ presence as the harness writes its file, answered `{"Ok":
 lists groups that don't count (see the watch below), or `{"Err":
 "why"}`, which closes it. The node keeps the
 presence as its own, owned by its own process, without `owner`,
-`machine`, `unreachableSince`, `heldAs`, `startedByAs` or `wake`, and
+`machine`, `unreachableSince`, `heldAs`, `startedByAs`,
+`rehearsalAs` or `wake`, and
 with `wake` naming the wake file of the one hold the kernel shows the
 connection's process below here, where it shows one, so the session
 is listed as held there and a node that relayed its start finds its
@@ -880,7 +881,27 @@ them it says `"unattended": true` where that line keeps the start as
 one nobody attends (a start's `unattended`, The Socket), and leaves
 it out of every other answer: it is the line's own word, no part of
 who asked the start, so the answer of a marked hold (below) says it
-still, and a node from before the word never says it. Where that
+still, and a node from before the word never says it. It says
+`"rehearsal": true` on the same terms where that line keeps the
+start as a rehearsal (a start's `rehearsal`, The Socket), beside
+`unattended` or without it: a session learns it is a rehearsal
+here and nowhere else, never from what it was handed as it
+started. The book's line of a hold is kept once its holder has
+answered that the hold began, which its program may run ahead
+of: before it is kept the answer is the one of a hold the book
+keeps no start of, with no `at`, so `at` is said if and only if
+the book keeps the hold's line. Both words are said from the moment the
+hold has an id all the same: the node holds what the start says
+against the id it mints, before it begins the hold's program, and
+answers `unattended` and `rehearsal` from that wherever the book
+keeps no line of the hold, so a session that asks ahead of its
+line reads the words its line will keep. Only a start that says
+a word is held so, for the newest 256 such holds, and in memory
+alone: a node started again before a line was kept holds none,
+and a node from before this says neither word until the line is
+kept, so of an answer without `at` that says neither word a
+session asks again before it takes itself for attended or for
+real work. Where that
 line keeps what the node was fed, a start it asked itself for a
 desk that had no cell (Receptors, Feeding), the answer says it as
 the line does, `"fed": {"source", "change", "reason", "since",
@@ -2548,8 +2569,8 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "give"?, "quest_as"?,
-"typed"?, "behind"?, "unattended"?, "fence"?, "persons_model"?,
-"kind"?, "stays"?}}`,
+"typed"?, "behind"?, "unattended"?, "rehearsal"?, "fence"?,
+"persons_model"?, "kind"?, "stays"?}}`,
 a lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2882,7 +2903,11 @@ refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and
-only where its asker said it. It may say `"fence": "strict"`, that
+only where its asker said it. It may say `"rehearsal": true`, that
+its lane is a rehearsal, on the same terms, and `mycelium sprout
+--rehearsal` says that key so; a lane sprouted below a hold whose
+start the book keeps as a rehearsal is one whether or not its
+sprout says so. It may say `"fence": "strict"`, that
 its lane is declared strict whatever fence its asker's hold was
 started in: the word only tightens, so the lane begins where a
 strict hold's lane does or nowhere, and one that names a machine

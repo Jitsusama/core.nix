@@ -24,7 +24,6 @@ use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::{Processes, Shared, before_read, tends, write};
-#[cfg(test)]
 use crate::mesh;
 use crate::store::Store;
 use crate::wire::NO_SUCH_ASK;
@@ -572,6 +571,7 @@ impl<S: Store> Present<'_, S> {
                 "unreachableSince",
                 "heldAs",
                 "startedByAs",
+                mesh::REHEARSAL_AS,
                 "wake",
             ] {
                 fields.remove(kept);

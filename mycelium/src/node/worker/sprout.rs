@@ -138,9 +138,9 @@ pub(super) async fn sprout<S: Store>(
         once: asked.once.clone(),
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
-        // Its asker's word; the node says it too, as it counts this,
-        // of a hold it keeps so.
+        // Its asker's words: the node says each too of a hold kept so.
         unattended: asked.unattended,
+        rehearsal: asked.rehearsal,
         ..Start::bare(work, command)
     };
     // Asked as the node, vouched for as the session the kernel named, as

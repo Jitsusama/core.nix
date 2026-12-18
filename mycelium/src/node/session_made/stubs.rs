@@ -162,6 +162,7 @@ fn row(presence: &Presence, here: &str, opens: Opens<'_>, stayed: Option<&str>) 
         made_by: None,
         asked_by: None,
         returning: None,
+        rehearsal: false,
         held_before: Vec::new(),
         attach: held.and_then(|held| opens(teller, (machine, held))),
         host: None,

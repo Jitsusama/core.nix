@@ -1720,14 +1720,6 @@ fn own_hold(session: &Session) -> Option<&str> {
     session.held.as_deref().filter(|_| !hosted)
 }
 
-/// The words of a carry's kept line that are this node's own and
-/// there only where it has one to say: its hold, who started it
-/// and that nobody attends it, written as the carry is judged, and
-/// how the carry settled, laid on the line as it is read. No
-/// caller's word stands for one
-/// ([`Shared::carry_judged_from_here`]).
-const OWN_WORDS: [&str; 4] = ["held", "starter", unattended::UNATTENDED, "settle"];
-
 /// Those of `sessions` whose presence says parked in no host, which
 /// only a holder here keeps.
 fn parked_in_no_host(sessions: &[&Session]) -> Vec<Session> {
@@ -9317,8 +9309,8 @@ fn named_by(session: &mut Session, line: &BookLine) {
     let naming = naming.unwrap_or_default();
     session.started_by = starter.or(session.started_by.take());
     session.title = naming.title.or(session.title.take());
-    session.owner = naming.owner;
-    session.starter_quest = naming.quest;
+    (session.owner, session.starter_quest) = (naming.owner, naming.quest);
+    session.rehearsal |= naming.rehearsal;
     session.made_by = naming.made_by.map(Box::new);
     session.asked_by = naming.asked_by.map(Box::new);
 }
@@ -17088,7 +17080,7 @@ impl<S: Store> Shared<S> {
     /// carries; refused where the carry may not be made. The line
     /// keeps `extra`'s words beside its own and none of them over
     /// one this node judged, nor as one it writes or lays on the
-    /// line itself where it has one to say ([`OWN_WORDS`]).
+    /// line itself where it has one to say ([`unattended::OWN_WORDS`]).
     async fn carry_judged_from_here(
         &self,
         target: &Session,
@@ -17248,7 +17240,7 @@ impl<S: Store> Shared<S> {
             // own reading or nothing, nor how it settled, which the
             // node lays on the line as it reads it.
             let mut extra = extra.as_object().cloned().unwrap_or_default();
-            let own = |word: &str| kept.contains_key(word) || OWN_WORDS.contains(&word);
+            let own = |word: &str| kept.contains_key(word) || unattended::OWN_WORDS.contains(&word);
             extra.retain(|word, _| !own(word));
             kept.extend(extra);
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
@@ -17867,6 +17859,7 @@ impl<S: Store> Shared<S> {
             folder,
             strict: true,
             unattended: self.runs_unattended(source).into(),
+            rehearsal: self.runs_a_rehearsal(source).into(),
             ..Start::bare(work, command)
         };
         Ok((start, resumes))
@@ -21262,13 +21255,14 @@ impl<S: Store> Shared<S> {
     /// with the lines of this node's holds before its holder starts
     /// ([`comes_back::Kept::say_tree`]), so no hold stands whose tree
     /// only this process knows, and taken away again where the holder
-    /// never holds.
+    /// never holds. What its start says of its session is held against
+    /// its id from before then too ([`starts::Minting::minted`]).
     async fn holds(
         &self,
         starter: Arc<Starter>,
         begins: PathBuf,
         (within, command): (hold::launcher::Launched, Vec<String>),
-        (exactly, none_joined): (bool, bool),
+        (exactly, none_joined, words): (bool, bool, starts::Minting),
         tree: Option<tree_again::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
@@ -21292,7 +21286,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let (id, told) = (hold::new_id(), (&within, command.as_slice()));
+            let (id, told) = (words.minted(hold::new_id()), (&within, command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(
@@ -22432,9 +22426,9 @@ impl<S: Store> Shared<S> {
         bare.asked.clone_from(&asked.asked);
         bare.starter.clone_from(&asked.starter);
         bare.none_joined.clone_from(&asked.none_joined);
-        // Nor does its saying nobody attends the session, which only
-        // makes the start stricter.
-        bare.unattended = asked.unattended;
+        // Nor does its saying nobody attends the session, or that it
+        // is a rehearsal: either only makes the start stricter.
+        (bare.unattended, bare.rehearsal) = (asked.unattended, asked.rehearsal);
         if bare != *asked || self.is_home(to) != Some(true) {
             return false;
         }

@@ -11,6 +11,8 @@
 
 use super::*;
 
+mod rehearsal;
+
 /// What the asker of a start nobody attends is told by skiff's link
 /// of tern, an end whose hello says nothing of keeping the word.
 const TOO_OLD: &str = "tern's mycelium is too old to keep a start as one nobody attends: its node \

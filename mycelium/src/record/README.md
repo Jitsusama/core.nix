@@ -27,6 +27,13 @@ that file grows no further:
   change or what else it posted on one, as its record keeps it.
 - `letters.rs`: the bound a part holds a word it keys or keeps by,
   in letters: one empty or past it is refused, and none is cut.
+- `or_none.rs`: the words of a session's record read as none where
+  they can't be read, who asked for its cell and how its return
+  stands, so one costs a reader the word and not the record.
+- `rehearsal.rs`: which want a list of the person's leaves out, a
+  rehearsal's, by the one rule of the two words: its session's row
+  says the session is a rehearsal and the want says it is a
+  rehearsal's, read of a session and of a session's record alike.
 - `rest.rs`: the fields of a message this build names no field for,
   held as a short run in the order of their names and not a map by
   name, which keeps room for eleven fields once it holds one: a node
@@ -40,7 +47,8 @@ that file grows no further:
   record here to say. It is no field of a session, so an answer that
   lists sessions doesn't carry it, and no frame of a link does.
 - `want.rs`: what a session waits on its person for, as its presence
-  says it: the want, its id and its marks, and what its ask may be
+  says it: the want, its id and its marks, that it is a
+  rehearsal's among them, and what its ask may be
   answered by, each word past the want's own read leniently and held
   to its bound.
 - `tests/`: the cases of these parts, a file each.

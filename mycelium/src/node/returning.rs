@@ -294,6 +294,7 @@ fn row_of(line: &Line, machine: &str) -> Session {
         made_by: None,
         asked_by: None,
         returning: None,
+        rehearsal: false,
         held_before: Vec::new(),
         joined: None,
         unjoined_since: None,
@@ -540,16 +541,17 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// What this node's rows say of the return, and of the holds it
-    /// stood in before, of each session of this machine among
+    /// What this node's rows say of the return, of the holds it
+    /// stood in before, and of being a rehearsal, of each session of
+    /// this machine among
     /// `asked` ([`crate::wire::Request::Returns`]): as the row says
     /// them, but for the node's own sentence, and who begins it,
     /// why and in what fence it ran, which are left here: only one
     /// on this machine acts on those, and no link carries them.
-    /// One whose row says neither, one of another machine and one
-    /// this node holds no row of are left out. What it gives: an
-    /// end of a link, which reads no row, says both beside the
-    /// session's presence.
+    /// One whose row says none of them, one of another machine and
+    /// one this node holds no row of are left out. What it gives:
+    /// an end of a link, which reads no row, says each beside the
+    /// session's presence or, of a rehearsal, in it.
     ///
     /// # Errors
     ///
@@ -584,6 +586,7 @@ impl<S: Store> Shared<S> {
                         ran: None,
                         ..says
                     }),
+                    rehearsal: one.rehearsal,
                     unread: Vec::new(),
                 };
                 (told != Returned::default()).then(|| (easing::id(one).to_owned(), told))

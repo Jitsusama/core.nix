@@ -12,19 +12,20 @@ use serde_json::{Value, json};
 use crate::group::Group;
 use crate::hold::Held;
 use crate::hyphae::begins_id;
-use crate::record::{
-    Doing, Event, Intent, Landing, Message, Returning, Session, State, Want, Window,
-};
+use crate::record::{Doing, Event, Intent, Landing, Message, Session, State, Want, Window};
 use crate::store::Presence;
 use crate::wire::Draft;
 
 mod bears;
 mod crossed;
 pub mod mission;
+mod node_said;
 mod omni;
 pub mod words;
 
-pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS, STARTED_ON_AS};
+pub use words::{
+    HELD_AS, HELD_BEFORE_AS, JOINED_AS, REHEARSAL_AS, RETURNING_AS, STARTED_BY_AS, STARTED_ON_AS,
+};
 
 pub use bears::{Bears, bears};
 pub use crossed::crossed;
@@ -490,11 +491,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         starter_quest: None,
         made_by: None,
         asked_by: None,
-        // This machine's node says a session's return, and the holds
-        // it stood in before, from the lines it keeps; a link writes
-        // what another machine's node says of both into its presence;
-        // one that names this machine has neither.
-        returning: far.and_then(|_| returning_as(&presence.body)),
+        // This machine's node says a session's return, the holds it
+        // stood in before and that it is a rehearsal, from the lines
+        // it keeps; a link writes what another machine's node says of
+        // each into its presence; one that names this machine has none.
+        returning: far.and_then(|_| node_said::returning(&presence.body)),
+        rehearsal: far.is_some_and(|_| node_said::a_rehearsal(&presence.body)),
         held_before: far
             .map(|_| held_before_as(&presence.body))
             .unwrap_or_default(),
@@ -546,38 +548,6 @@ fn held_before_as(body: &Value) -> Vec<String> {
         .take(BEFORE_MOST)
         .map(str::to_owned)
         .collect()
-}
-
-/// What `body`, a presence carried from another machine, says that
-/// machine's node says of its session's return after a boot: none
-/// where it reads as none, or the hold the boot ended it in is
-/// shaped as no hold's id. The hold that resumes it is left out
-/// where it is shaped as none, why is one line cut to
-/// [`WHY_MOST`] bytes, and the node's own sentence is never read:
-/// it is for a hand on that machine. Nor is who begins it, why or
-/// the fence it ran in: those are for one that begins sessions on
-/// that machine, and a presence another machine wrote is believed
-/// of none. To be drawn and never weighed.
-fn returning_as(body: &Value) -> Option<Box<Returning>> {
-    let said = Returning::deserialize(body.get(RETURNING_AS)?).ok()?;
-    if !crate::hold::is_an_id(&said.was) {
-        return None;
-    }
-    let why = said.why.map(|why| {
-        let line: String = why.chars().filter(|letter| !letter.is_control()).collect();
-        let most = WHY_MOST.min(line.len());
-        let end = (0..=most).rev().find(|at| line.is_char_boundary(*at));
-        line[..end.unwrap_or_default()].to_owned()
-    });
-    Some(Box::new(Returning {
-        hold: said.hold.filter(|id| crate::hold::is_an_id(id)),
-        why,
-        said: None,
-        begins: None,
-        cause: None,
-        ran: None,
-        ..said
-    }))
 }
 
 /// What `body`, a presence carried from another machine, says its

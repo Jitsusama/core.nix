@@ -133,6 +133,7 @@ impl DeskStart {
             quest_as: None,
             give: false,
             unattended: Unattended::Said,
+            rehearsal: crate::wire::Rehearsal::Unsaid,
             once: Some(self.once()),
             surface: None,
             typed_here: false,

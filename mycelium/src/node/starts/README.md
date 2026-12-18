@@ -21,6 +21,11 @@ What `../starts.rs` keeps apart from itself, each a module of it:
 - `lives/`: the sessions that name a hold and the first of them,
   how a hold no session named ended, whether one session asked the
   start that began another, and the tests of `lives.rs`.
+- `minted.rs`: the words a start says of its session, that nobody
+  attends it and that it is a rehearsal, held against its hold's
+  id from the moment the node mints the id, and what a hold's
+  start says by the book's line or, where none is kept yet, by
+  those.
 - `named.rs`: who started each session the book names and what the
   newest start of each named of it, as the book is read for them,
   less each hold more than one living session claims; and what a

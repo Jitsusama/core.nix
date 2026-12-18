@@ -365,6 +365,7 @@ mod tests {
             made_by: None,
             asked_by: None,
             returning: None,
+            rehearsal: false,
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,

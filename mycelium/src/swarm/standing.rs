@@ -178,13 +178,15 @@ impl Standing {
     }
 
     /// How a session record that runs stands, or none for one that has
-    /// ended. What it asks its person is said before its pause.
+    /// ended. What it asks its person is said before its pause, but
+    /// for a rehearsal's want, which no list of the person's counts
+    /// ([`crate::record::shown_want`]).
     pub(crate) fn of(session: &Value) -> Option<Self> {
         let state = session["state"].as_str()?;
         if !matches!(state, "busy" | "idle") {
             return None;
         }
-        if !session["wants"].is_null() {
+        if !crate::record::shown_want(session).is_null() {
             Some(Self::NeedsYou)
         } else if paused(&session["presence"]) {
             Some(Self::Paused)

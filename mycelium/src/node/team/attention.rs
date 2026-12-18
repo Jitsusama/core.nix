@@ -39,7 +39,9 @@ impl Attention {
     /// on. One that parked while paused is paused still once woken, so
     /// it is counted paused: on this machine while it is among
     /// `parked`, with a hold left to wake it, and on any other by its
-    /// presence's word, which is all the node has of it.
+    /// presence's word, which is all the node has of it. A want a
+    /// rehearsal laid is counted as none
+    /// ([`Session::shown_want`]).
     pub(super) fn of(session: &Session, parked: &HashSet<String>, here: &str) -> Option<Self> {
         let paused = || crate::swarm::paused(&session.presence);
         let parked = || parked.contains(&session.id);
@@ -50,7 +52,7 @@ impl Attention {
                 let naps = session.presence["state"] == json!("parked");
                 (naps && paused() && wakes()).then_some(Self::Paused)
             }
-            _ if session.wants.is_some() => Some(Self::NeedsYou),
+            _ if session.shown_want().is_some() => Some(Self::NeedsYou),
             _ if paused() => Some(Self::Paused),
             _ if parked() => Some(Self::Stuck),
             State::Busy => Some(Self::Moving),

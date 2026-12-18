@@ -2,6 +2,8 @@
 
 What `../membership.rs` keeps apart from itself for its length:
 
+- `from_a_way.rs`: the wrap of a membership whose far end's key
+  was pinned to its machine's name from a way passed on.
 - `held_off.rs`: a machine held off for a while: where its hold
   is kept, how long one may last, the fixed parts of the words it
   is refused by, their reading on the machine held off, and the

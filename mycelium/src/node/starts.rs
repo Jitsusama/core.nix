@@ -42,6 +42,7 @@ mod asked;
 mod fed;
 mod landed;
 mod lives;
+mod minted;
 mod named;
 mod new_pi;
 mod told;
@@ -49,6 +50,7 @@ mod told;
 pub use fed::Fed;
 pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
+pub use minted::Minting;
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Said, SproutedLane, Starters};
 pub use new_pi::{opens_a_new_pi, persons_pi};
@@ -408,6 +410,14 @@ pub struct Kept {
     /// again, reads as a session somebody attends.
     #[serde(default, skip_serializing_if = "crate::wire::Unattended::unsaid")]
     pub unattended: crate::wire::Unattended,
+    /// Whether the session it starts is a rehearsal, kept as
+    /// `unattended` is and on the same words
+    /// ([`crate::wire::Start::rehearsal`]). This line alone says
+    /// which session is one: to the session that asks who started
+    /// its hold, in its row and to an end of a link. Written only
+    /// where it is so: a line without it reads as real work.
+    #[serde(default, skip_serializing_if = "crate::wire::Rehearsal::unsaid")]
+    pub rehearsal: crate::wire::Rehearsal,
     /// What the node was fed that it asked this start for by itself,
     /// a cell for a desk that had none ([`Fed`]): no ask can say it.
     #[serde(
@@ -665,6 +675,8 @@ pub struct Starts {
     book: Mutex<Book>,
     /// What was last read of the book's lines ([`landed`]).
     read: landed::Read,
+    /// The words of holds begun ahead of their lines ([`minted`]).
+    minted: std::sync::Arc<minted::Minted>,
 }
 
 #[derive(Debug, Default)]
@@ -786,6 +798,7 @@ impl Starts {
             file,
             book: Mutex::new(book),
             read: landed::Read::default(),
+            minted: std::sync::Arc::default(),
         }
     }
 
@@ -1744,42 +1757,8 @@ mod tests {
     }
 
     fn asked(by: By, cell: Option<&str>, at: i64) -> Kept {
-        Kept {
-            at,
-            by,
-            started_by: cell.map(str::to_owned),
-            folder: None,
-            program: Some("pi".to_owned()),
-            resumes: None,
-            reopens: None,
-            carried: None,
-            left_started_by: None,
-            left_with_no_starter: None,
-            arrival_matched_no_carry: None,
-            arrival: false.into(),
-            arrives: false,
-            machine: None,
-            held: None,
-            failed: None,
-            refused: None,
-            once: None,
-            joined: 0,
-            again: false,
-            declared: None,
-            relayed_from: None,
-            relay_proven: false,
-            title: None,
-            owner: None,
-            quest: None,
-            sprouted_from: None,
-            made_by: None,
-            asked: None,
-            unattended: crate::wire::Unattended::Unsaid,
-            fed: None,
-            session: Vec::new(),
-            ended: None,
-            first_session: None,
-        }
+        let line = serde_json::json!({"at": at, "by": by, "started_by": cell, "program": "pi"});
+        serde_json::from_value(line).expect("a line that says its asker and no more")
     }
 
     /// A start of `session` where a carry `cell` ordered took it, as the

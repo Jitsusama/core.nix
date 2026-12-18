@@ -625,6 +625,7 @@ impl<S: Store> Shared<S> {
         };
         let mut start = self.reopening(&line.session, ran, Some(folder.clone()));
         (start.unattended, start.made_by) = (line.unattended.into(), line.maker(own));
+        start.rehearsal = line.rehearsal;
         start.zone = tree.as_ref().and_then(crate::wire::CutTree::asked);
         start.work.tolerates = marks(here);
         if starts::reopens(&start.command) != Some(line.session.as_str()) {

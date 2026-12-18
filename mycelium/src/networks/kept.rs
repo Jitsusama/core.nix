@@ -61,6 +61,7 @@ macro_rules! record_fields {
     ("orchestrated_by", Whole),
     ("presence", PRESENCE),
     ("quest", Whole),
+    ("rehearsal", Whole),
     ("room", Only(&[("pressure", Only(&[("cpu", Whole)]))])),
     ("said", Whole),
     ("sensed_by", Whole),
@@ -498,6 +499,28 @@ mod tests {
                 "a record saying {other} makes a cell that says no mission"
             );
         }
+    }
+
+    // A rehearsal's want is left out of what its cell stands as only
+    // where the session's row says it is a rehearsal too. A record
+    // is read for only the fields named here, so a row's word not
+    // named would reach no cell and every rehearsal's want would
+    // show.
+    #[test]
+    fn a_records_word_that_its_session_is_a_rehearsal_is_kept() {
+        const WORD: &str = "rehearsal";
+        let mut record = saying(&Value::Null);
+        record[WORD] = json!(true);
+        assert!(
+            paths(&RECORD).contains(&WORD.to_owned()),
+            "a node is asked for a record's word of a rehearsal by name"
+        );
+        let kept = pruned(&record, &RECORD);
+        assert_eq!(
+            kept.get(WORD),
+            Some(&json!(true)),
+            "the word is kept as its node said it: {kept}"
+        );
     }
 
     // A field kept whole is a word a session or another node said.

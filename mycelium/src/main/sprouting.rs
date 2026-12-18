@@ -14,8 +14,13 @@ use mycelium::wire::{Answer, KindOfWork, NO_SUCH_ASK, PersonsModel, Sprout};
 
 use super::{Output, model, need};
 
+#[path = "sprout_rehearses.rs"]
+mod sprout_rehearses;
 #[path = "sprout_stays.rs"]
 mod sprout_stays;
+#[path = "sprout_unattended.rs"]
+mod sprout_unattended;
+use sprout_unattended::{before_unattended, below_before_unattended, refused_before_unattended};
 
 /// Whether a sprout says the person typed its words where it is
 /// asked.
@@ -215,6 +220,8 @@ pub(super) struct Sprouting {
     /// so.
     #[arg(long)]
     pub(super) unattended: bool,
+    #[command(flatten)]
+    pub(super) rehearses: sprout_rehearses::Rehearses,
     /// Has pi draw nothing of its session.
     ///
     /// Its session has no screen of pi's: pi draws nothing of it,
@@ -276,6 +283,7 @@ impl Sprouting {
             quest: self.quest.clone(),
             give: self.given.give,
             unattended: self.unattended.into(),
+            rehearsal: self.rehearses.rehearsal.into(),
             once: None,
             surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
             typed_here: self.typed_here.said,
@@ -326,7 +334,8 @@ fn refused_before_fence(answer: &Answer) -> bool {
 /// `answer` says its node is from before a word it said, each as
 /// an ask it can't read, naming that key: that its quest be given
 /// ([`super::sprout_gives`]), why its session stays
-/// ([`sprout_stays`]), that nobody attends it, or what it tolerates.
+/// ([`sprout_stays`]), that nobody attends it, that it is a
+/// rehearsal ([`sprout_rehearses`]), or what it tolerates.
 pub(super) fn below_before(
     ask: &serde_json::Value,
     answer: &serde_json::Value,
@@ -337,6 +346,9 @@ pub(super) fn below_before(
     }
     if below_before_unattended(ask, answer) {
         return Some(before_unattended());
+    }
+    if let Some(before) = sprout_rehearses::below_before(ask, answer) {
+        return Some(before);
     }
     below_before_tolerate(ask, answer).then(before_tolerate)
 }
@@ -389,52 +401,6 @@ fn refused_before_screen(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `screen`";
     let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
     matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
-}
-
-/// What `mycelium sprout --unattended` says where the node it asked is
-/// from before a sprout said nobody attends its session, at either
-/// socket: that node refused the whole ask, so nothing began, and the
-/// command asks nothing in its stead, since the same ask without the
-/// word starts a lane somebody attends. No call mends it, so it says
-/// what would and whose that is to bring about, and who is told ends
-/// it ([`before_unattended`]).
-const BEFORE_UNATTENDED: &str = "the node here is older than --unattended, so nothing was \
-                                 started: it would start the lane as one somebody attends. \
-                                 What mends it is a build of mycelium here that keeps the \
-                                 word, this command's build or a later, which is for whoever \
-                                 keeps this machine to bring about. No call starts such a \
-                                 lane on this machine until then: ";
-
-/// What refuses a sprout that said nobody attends its session, once a
-/// node from before the word has refused it ([`BEFORE_UNATTENDED`],
-/// then who is told).
-fn before_unattended() -> io::Error {
-    io::Error::other(format!("{BEFORE_UNATTENDED}{}", mycelium::acts::TELLS))
-}
-
-/// Whether `answer` is how a node from before a sprout said nobody
-/// attends its session refuses, at its own socket, the sprout that
-/// says so: as a request it can't read, naming that key, or, where it
-/// is from before a sprout was a node's own to judge, naming the
-/// sprout itself. The command asks that node for the start it judged
-/// here, which such a node reads without the word, so it is asked
-/// nothing more either.
-fn refused_before_unattended(answer: &Answer) -> bool {
-    let unread = "not a request: unknown field `unattended`";
-    let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
-    matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
-}
-
-/// Whether `answer` is how a worker socket from before a sprout said
-/// nobody attends its lane refuses the `ask` that says so: as an ask
-/// it can't read, naming that key, so nothing of it began. No other
-/// refusal is this, nor this one of an ask that said no such word.
-fn below_before_unattended(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
-    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
-    ask["Sprout"].get("unattended").is_some()
-        && refused
-            .and_then(|why| why.strip_prefix(NO_SUCH_ASK))
-            .is_some_and(|why| why.starts_with(": unknown field `unattended`"))
 }
 
 /// What refuses the sprout `asked` in `realm` before either socket
@@ -519,7 +485,8 @@ fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) ->
 /// session stays, where the same ask without the word starts one
 /// that leaves as any other does; that
 /// nobody attends it, where the same ask without the word starts a
-/// lane somebody attends; that its session has no screen of pi's,
+/// lane somebody attends, and so that it is a rehearsal
+/// ([`sprout_rehearses`]); that its session has no screen of pi's,
 /// where the same ask without the word starts one pi draws; the
 /// fence it asks for, where the same ask without the word could
 /// start a lane looser than that; or what it tolerates, where the
@@ -536,6 +503,9 @@ pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Er
     }
     if asked.unattended && refused_before_unattended(answer) {
         return Some(before_unattended());
+    }
+    if let Some(before) = asked.rehearses.before(answer) {
+        return Some(before);
     }
     if asked.screen.is_some() && refused_before_screen(answer) {
         return Some(io::Error::other(BEFORE_SCREEN));
@@ -627,6 +597,7 @@ pub(super) fn named_too(
     if asked.unattended {
         more.insert("unattended".to_owned(), true.into());
     }
+    asked.rehearses.named_in(&mut more);
     if let Some(fence) = &asked.fence {
         more.insert("fence".to_owned(), fence.as_str().into());
     }

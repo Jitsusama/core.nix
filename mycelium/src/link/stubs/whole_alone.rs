@@ -61,6 +61,12 @@ const LOOKS: &str = "looks";
 /// no such want, and so no mark of one.
 const ANSWER: &str = "answer";
 
+/// The mark of a want a rehearsal laid
+/// ([`crate::record::REHEARSAL`]). A machine hides such a want only
+/// where its session's row says the word too, and a stub's row says
+/// none, so a stub says no such want, and no mark of one.
+const REHEARSAL: &str = crate::record::REHEARSAL;
+
 /// The field a stub says what joins its session in.
 const JOINS: &str = "joins";
 
@@ -114,17 +120,19 @@ pub(super) fn shed(stub: &mut Map<String, Value>) -> bool {
 }
 
 /// What a stub says of `wants`, what a presence says its session
-/// asks of the person: all of it but [`ANSWER`], or nothing where
-/// it is no want at all, is an answer to a line of the person's,
-/// or is past [`WANTS_MOST`] as the presence says it.
+/// asks of the person: all of it but [`ANSWER`] and [`REHEARSAL`],
+/// or nothing where it is no want at all, is an answer to a line of
+/// the person's or a rehearsal's want, or is past [`WANTS_MOST`] as
+/// the presence says it.
 fn asked(wants: &Value) -> Option<Value> {
     let said = wants.as_object()?;
-    let answers = said.get(ANSWER) == Some(&Value::Bool(true));
-    if answers || !within(wants, WANTS_MOST) {
+    let marked = |mark| said.get(mark) == Some(&Value::Bool(true));
+    if marked(ANSWER) || marked(REHEARSAL) || !within(wants, WANTS_MOST) {
         return None;
     }
     let mut said = said.clone();
     said.remove(ANSWER);
+    said.remove(REHEARSAL);
     Some(Value::Object(said))
 }
 
