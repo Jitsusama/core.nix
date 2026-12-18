@@ -36,6 +36,7 @@ const SPARE_CHECK_MS = 50;
 const SETTLED_MS = 600;
 /** How long a turn held 200 ms is given to be given back, and the next to start. */
 const GIVEN_BACK_MS = 5_000;
+const MB = 1024 * 1024;
 
 /** A supervisor keeping spares while `wanted` says so. */
 /** Why a host's install says it moved, as its own words. */
@@ -353,6 +354,12 @@ describe("a warm spare", () => {
 				"the left spare's slot is gone",
 			).toBe(false),
 		);
+		await vi.waitFor(() =>
+			expect(
+				existsSync(spareMarks(slotNamed(left ?? "").file).left),
+				"the left spare's left mark is gone with its slot",
+			).toBe(false),
+		);
 		expect(
 			said.some((line) => line.includes("left untaken")),
 			`a line says it left untaken: ${said.join(" | ")}`,
@@ -381,6 +388,60 @@ describe("a warm spare", () => {
 		// end; past several spare checks, a spare still kept would have started.
 		await pause(SETTLED_MS);
 		expect(units.started).toHaveLength(3);
+	});
+
+	// On 18 December each spare warmed holding 211 MB and left at once for
+	// its size, and three in a row gave spares up for good.
+	it("is never given up for spares that leave for growing once warm", async () => {
+		keepingSpares();
+		units.traitsOf = () => ({ spareHolds: [211 * MB, 400 * MB] });
+		await supervisor.adopt();
+
+		await vi.waitFor(() => expect(units.started.length).toBeGreaterThan(4), {
+			timeout: 10_000,
+		});
+		expect(said).toContainEqual(
+			expect.stringMatching(
+				/: a warm spare left untaken after \d+\.\d s, since it holds 400 MB, 189 MB past the 211 MB it held once warm/,
+			),
+		);
+		expect(
+			said.filter((line) => line.includes("keeps no warm spare")),
+			"no line gives spares up",
+		).toEqual([]);
+		expect(reported).toEqual([]);
+	});
+
+	it("that warmed and left before its warm mark is said to have left warm, and why", async () => {
+		superviseAgain({
+			clocks: {
+				spares: () => true,
+				spareAfterMs: SPARE_AFTER_MS,
+				spareCheckMs: 60_000,
+				turnHeldWithinMs: 60_000,
+			},
+		});
+		// Its install moves during its warm, so it leaves before its mark.
+		units.next = { spareLeaves: true };
+		await supervisor.adopt();
+		await vi.waitFor(() => expect(units.started).toHaveLength(1));
+		const spare = units.started[0] ?? "";
+
+		await vi.waitFor(
+			() =>
+				expect(said).toContainEqual(
+					expect.stringMatching(
+						new RegExp(
+							`^${spare}: a warm spare left untaken after \\d+\\.\\d s, since its install moved$`,
+						),
+					),
+				),
+			{ timeout: 10_000 },
+		);
+		expect(
+			said.filter((line) => line.includes("before it warmed")),
+			"no line says it never warmed",
+		).toEqual([]);
 	});
 
 	it("is stopped once the policy no longer asks for one", async () => {
