@@ -303,7 +303,9 @@ filled them was runs that told nobody anything new.
   the program the machine names, which runs the commit's cargo on a
   machine elsewhere; with neither, or with the tree uncommitted or its
   commit unpushed, it's refused with 77, saying why, what puts it right
-  and where the machine says to go. So commit and push first. `nix-offload
+  and where the machine says to go. So commit and push first. A run the
+  program handed over whose end never came home ends 69, said as one
+  that may still be going and never as one to ask again. `nix-offload
   there --here-when-idle` builds nothing on such a machine either. What
   must touch that machine's hardware is typed so and says so:
   `NIX_OFFLOAD_CARGO=here cargo build`, or `nix-offload there --here`.

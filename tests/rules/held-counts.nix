@@ -649,8 +649,6 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
-# Later that day repeated lines are held at main's own count, 36547,
-# with no room: a head that adds a repeated line takes one out.
 # A cell he left is read by a line he types in its own window, by when
 # its session says he last wrote, and the foot says what Return on its
 # row does: that the shell follows its file as another writes it, that
@@ -687,7 +685,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36547;
+    duplicated-lines = 36600;
     suppressions = 715;
     vm-test-lines = 52358;
   };

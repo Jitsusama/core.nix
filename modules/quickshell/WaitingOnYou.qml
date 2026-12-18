@@ -295,7 +295,7 @@ Singleton {
     function takeBack(item) {
         const id = identity(item);
         if (remembered && !noticed[id]) {
-            noticed = Object.assign({}, noticed, { [id]: saidAt(item) });
+            noticed = Object.assign({}, noticed, { [id]: Rises.stamped(Date.now(), item) });
             memory.setText(JSON.stringify(noticed));
         }
         if (item.far !== undefined) {

@@ -5551,8 +5551,10 @@ mod tests {
     /// a test taking a builder back on 4 November.
     static STOPS: RwLock<()> = RwLock::new(());
 
-    /// Held while a test hears a helper, so no stop is told meanwhile.
-    fn unstopped() -> RwLockReadGuard<'static, ()> {
+    /// Held while a test hears a helper, or waits for a program with its
+    /// own hearing of a stop laid (`cargo/waited.rs`), so no stop is told
+    /// meanwhile.
+    pub(crate) fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
     }
 

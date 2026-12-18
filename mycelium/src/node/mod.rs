@@ -15099,7 +15099,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                self.steer_told(&steer, &machine, unopened, (person, asked.is_some()));
+                self.steer_told(&steer, &machine, unopened, (person, asked.as_deref()));
             }
             return steered.map_err(Unsteered::from);
         }
@@ -15115,7 +15115,7 @@ impl<S: Store> Shared<S> {
         self.told_carry_may_go(&steer, said, &sessions).await?;
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
-        self.steer_told(&steer, &machine, None, (person, surface.is_some()));
+        self.steer_told(&steer, &machine, None, (person, surface.as_deref()));
         let carries_on = beside.is_some();
         if let Some(beside) = beside {
             self.carry_beside_on(beside, began);

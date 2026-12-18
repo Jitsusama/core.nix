@@ -570,11 +570,18 @@ ShellRoot {
             WaitingOnYou.settle(item("home"), "notNow");
             const offHome = [ids(WaitingOnYou.now).includes("home"),
                 ids(WaitingOnYou.later).includes("home")];
+            // One put off that no notice was remembered for is remembered
+            // as said when he takes it back, so it rings for nothing then.
+            const home = WaitingOnYou.identity(item("home"));
+            const unsaid = Object.assign({}, WaitingOnYou.noticed);
+            delete unsaid[home];
+            WaitingOnYou.noticed = unsaid;
             WaitingOnYou.takeBack(item("home"));
             Expect.same("the folder's own he put off and took back is where it was at once, the"
-                + " shell keeping his put-off no longer",
+                + " shell keeping his put-off no longer, and is remembered as said",
                 [offHome, ids(WaitingOnYou.now).includes("home"),
-                    Object.keys(WaitingOnYou.settled.notNow ?? {})], [[false, true], true, []]);
+                    Object.keys(WaitingOnYou.settled.notNow ?? {}),
+                    typeof WaitingOnYou.noticed[home]], [[false, true], true, [], "number"]);
             root.waiting = "the folder's own raised anew after his done to ring";
             WaitingOnYou.settle(item("home"), "done");
             Expect.same("the folder's own goes at his done", ids(WaitingOnYou.now).includes("home"),
