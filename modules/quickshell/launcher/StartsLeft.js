@@ -178,6 +178,16 @@ function wentTo(kept, addresses, at) {
         ? kept.map(one => (there(one) ? Object.assign({}, one, { there: at }) : one)) : kept;
 }
 
+// Which road a visit told of the cell at `address` came by.
+function roadOf(_address, _returning) {
+    return "reached";
+}
+
+// What the journal says of each cell left that `kept` holds and `next` no more.
+function goneSaid(_kept, _next, _road) {
+    return [];
+}
+
 // When he last wrote in a session, in milliseconds, as its `presence` says
 // it (`spoken_at`, a time as text, which its harness moves only as he
 // writes), or null where it says none: a harness from before the key says
