@@ -210,3 +210,31 @@ fn a_cleared_answer_to_a_secret_ask_carries_no_line_its_command_answers_by() {
         "no steer is both cleared and a command's answer: {ran}"
     );
 }
+
+#[test]
+fn no_steer_is_written_saying_cleared_or_no_turn_that_was_not_asked_saying_it() {
+    for said in [
+        json!({"text": "carry on", "from": "OAR001"}),
+        json!({"text": "stop that", "now": true}),
+        json!({"act": "pause"}),
+        json!({"act": "answer", "want": WANT, "value": "yes", "from": "joel"}),
+        json!({"act": "answer", "want": WANT, "other": "roll it back", "raised": 3}),
+        json!({"act": "laid", "want": "to-do:a1b2c3", "raised": 3}),
+    ] {
+        let here = Steer::new("AB12", &said).expect("a steer that says neither word");
+        let carried = Value::Object(here.body.clone());
+        let afar = Steer::crossed("AB12", &carried, Crossed::seen(true))
+            .expect("what a link carried is a steer at its far end");
+        for (written, place) in [
+            (&here, "where it was asked"),
+            (&afar, "at a link's far end"),
+        ] {
+            for word in ["cleared", "no_turn"] {
+                assert!(
+                    !written.body.contains_key(word),
+                    "{said} is written {place} with no `{word}`, which only `true` may say"
+                );
+            }
+        }
+    }
+}
