@@ -24,26 +24,37 @@ describe("a line a plain pi read", () => {
 	it("is the start's where it is the first idle line and the command line gave a prompt", () => {
 		const argv = ["fix the build"];
 
-		expect(startsLine(ONE, typed("fix the build"), argv)).toBe(true);
+		expect(startsLine(ONE, typed("fix the build"), argv), "the start's").toBe(
+			true,
+		);
 		expect(startsLine(ONE, typed("fix the build"), argv), "once").toBe(false);
 	});
 
 	it("is the start's first whatever its words, since a file's text is joined to it", () => {
 		expect(
 			startsLine(ONE, typed("the file's text\nfix it"), ["@notes.md"]),
+			"the start's, its words unread",
 		).toBe(true);
 	});
 
 	it("is typed where the command line gave no prompt", () => {
-		expect(startsLine(ONE, typed("hello"), ["--model", "one"])).toBe(false);
+		expect(
+			startsLine(ONE, typed("hello"), ["--model", "one"]),
+			"no prompt given, so typed",
+		).toBe(false);
 	});
 
 	it("is the start's where it is a later prompt in its very words, until other words come", () => {
 		const argv = ["first", "second", "third"];
 		startsLine(ONE, typed("first"), argv);
 
-		expect(startsLine(ONE, typed("second"), argv)).toBe(true);
-		expect(startsLine(ONE, typed("something else"), argv)).toBe(false);
+		expect(startsLine(ONE, typed("second"), argv), "the next prompt").toBe(
+			true,
+		);
+		expect(
+			startsLine(ONE, typed("something else"), argv),
+			"other words, so typed",
+		).toBe(false);
 		expect(startsLine(ONE, typed("third"), argv), "looked for no more").toBe(
 			false,
 		);
@@ -53,8 +64,11 @@ describe("a line a plain pi read", () => {
 		const argv = ["fix the build"];
 		const queued = { ...typed("wait"), streamingBehavior: "steer" as const };
 
-		expect(startsLine(ONE, queued, argv)).toBe(false);
-		expect(startsLine(ONE, typed("fix the build"), argv)).toBe(true);
+		expect(startsLine(ONE, queued, argv), "queued, so typed").toBe(false);
+		expect(
+			startsLine(ONE, typed("fix the build"), argv),
+			"the start's still to come",
+		).toBe(true);
 	});
 
 	it.each(["extension", "rpc"] as const)(
@@ -62,9 +76,10 @@ describe("a line a plain pi read", () => {
 		(source) => {
 			const argv = ["fix the build"];
 
-			expect(startsLine(ONE, { source, text: "fix the build" }, argv)).toBe(
-				false,
-			);
+			expect(
+				startsLine(ONE, { source, text: "fix the build" }, argv),
+				"not the person's line at all",
+			).toBe(false);
 			expect(
 				startsLine(ONE, typed("fix the build"), argv),
 				"still to come",
@@ -75,17 +90,21 @@ describe("a line a plain pi read", () => {
 	it("is counted by each reader for itself", () => {
 		const argv = ["fix the build"];
 
-		expect(startsLine(ONE, typed("fix the build"), argv)).toBe(true);
-		expect(startsLine(OTHER, typed("fix the build"), argv)).toBe(true);
-		expect(startsLine(ONE, typed("next"), argv)).toBe(false);
-		expect(startsLine(OTHER, typed("next"), argv)).toBe(false);
+		const read = (reader: string, text: string) =>
+			startsLine(reader, typed(text), argv);
+
+		expect(read(ONE, "fix the build"), "the start's to one").toBe(true);
+		expect(read(OTHER, "fix the build"), "and to the other").toBe(true);
+		expect(read(ONE, "next"), "typed to one").toBe(false);
+		expect(read(OTHER, "next"), "and to the other").toBe(false);
 	});
 
 	it("is typed for a reader first asked once a run has started", () => {
 		runStarted();
 
-		expect(startsLine(ONE, typed("fix the build"), ["fix the build"])).toBe(
-			false,
-		);
+		expect(
+			startsLine(ONE, typed("fix the build"), ["fix the build"]),
+			"the start's prompt was read before it",
+		).toBe(false);
 	});
 });

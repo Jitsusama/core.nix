@@ -60,7 +60,7 @@ describe("a rehearsal whose word is lifted", () => {
 
 		await started();
 
-		expect(rehearsalHere()).toBe(false);
+		expect(rehearsalHere(), "the lift wins").toBe(false);
 		expect(rehearsalLifted(), "started as one, and lifted").toBe(true);
 	});
 
@@ -85,7 +85,7 @@ describe("a rehearsal whose word is lifted", () => {
 
 		rehearsalLiftedAs(true);
 
-		expect(rehearsalLifted()).toBe(false);
+		expect(rehearsalLifted(), "never a rehearsal").toBe(false);
 		expect(reachesNoPerson(), "a start with no person still").toBe(true);
 	});
 
@@ -96,7 +96,7 @@ describe("a rehearsal whose word is lifted", () => {
 		forgetRehearsal();
 		await started();
 
-		expect(rehearsalHere()).toBe(true);
+		expect(rehearsalHere(), "a rehearsal again").toBe(true);
 	});
 });
 
@@ -109,7 +109,7 @@ describe("what a rehearsal is refused, once its word is lifted", () => {
 		rehearsalLiftedAs(true);
 
 		expect(unreachedRefusal("showing a look")).toBeUndefined();
-		expect(reachesNoPerson()).toBe(false);
+		expect(reachesNoPerson(), "reaches the person now").toBe(false);
 	});
 
 	it("marks no log entry written after it", async () => {

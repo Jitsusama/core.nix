@@ -192,11 +192,11 @@ describe("the first line typed in a rehearsal's window", () => {
 	it("leaves the session no rehearsal from that moment", async () => {
 		const room = loaded();
 		await room.fire("session_start");
-		expect(rehearsalHere()).toBe(true);
+		expect(rehearsalHere(), "a rehearsal as it starts").toBe(true);
 
 		await room.line("mine now");
 
-		expect(rehearsalHere()).toBe(false);
+		expect(rehearsalHere(), "none once the line is read").toBe(false);
 	});
 
 	it("ends every refusal a rehearsal is given, and the mark on its log's entries", async () => {
@@ -322,7 +322,7 @@ describe("a later start of a log that says the lift", () => {
 			await room.fire("session_start", { reason });
 
 			expect(room.node.asked, "its node said it is one").toBe(1);
-			expect(rehearsalHere()).toBe(false);
+			expect(rehearsalHere(), "the log's entry wins").toBe(false);
 			expect(room.log, "and the log says nothing more").toEqual([SAID, LIFTED]);
 			expect(await room.told()).toEqual([]);
 		},
@@ -335,7 +335,7 @@ describe("a later start of a log that says the lift", () => {
 
 		await room.fire("session_start", { reason: "reload" });
 
-		expect(rehearsalHere()).toBe(false);
+		expect(rehearsalHere(), "lifted still").toBe(false);
 		expect(room.types()).toEqual([
 			REHEARSAL_ENTRY,
 			REHEARSAL_LIFTED_ENTRY,
@@ -355,7 +355,7 @@ describe("a later start of a log that says the lift", () => {
 
 			await next.fire("session_start", { reason });
 
-			expect(rehearsalHere()).toBe(true);
+			expect(rehearsalHere(), "its node's word, no lift").toBe(true);
 			expect(next.types()).toEqual([REHEARSAL_ENTRY]);
 		},
 	);
@@ -386,7 +386,7 @@ describe("a line typed before the node has said the start is a rehearsal", () =>
 
 		await room.fire("session_start", { reason: "reload" });
 
-		expect(rehearsalHere()).toBe(false);
+		expect(rehearsalHere(), "lifted before its node spoke").toBe(false);
 		expect(room.types()).toEqual([TYPED_ENTRY, REHEARSAL_LIFTED_ENTRY]);
 	});
 });
