@@ -8,6 +8,7 @@
 //! on the call that shows its asker what works where it stands, and
 //! one a socket makes names its node's own realm in that call.
 
+use super::sprout_said::logged_by;
 use super::*;
 use crate::declared::Kind;
 
@@ -63,18 +64,6 @@ fn start_of(dir: &Path, command: &[&str]) -> Start {
 fn loading(hypha: &str) -> [String; 3] {
     let loads = format!("QUEST_WORKFLOW_AUTOLOAD_ID={hypha}");
     ["env".to_owned(), loads, "pi".to_owned()]
-}
-
-/// Keeps what `skiff` logs from here on in memory, and answers what
-/// reads it whole.
-fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
-    let kept = Arc::new(Mutex::new(Vec::<u8>::new()));
-    let log: Arc<Mutex<Vec<u8>>> = Arc::clone(&kept);
-    skiff.log = log;
-    move || {
-        let kept = kept.lock().expect("the log");
-        String::from_utf8(kept.clone()).expect("words")
-    }
 }
 
 /// What `asking` answers, where it answers with the holder in `dir`
