@@ -871,6 +871,35 @@ it("counts a release that says the tree stands as answered, not as a tree it cou
 	});
 });
 
+it("ends 0 on a tree its provider refused with a reason, and stamps the provider", async () => {
+	// On 18 December one cloud machine's unit ended 1 at every run and
+	// stood failed over three trees whose release said why each stays.
+	seen.releasing = true;
+	const world = module(
+		"world",
+		`() => [${providerSource(
+			"world-dev-tree",
+			undefined,
+			'async () => { throw Object.assign(new Error("it holds 6 commits no remote has. Push them."), { treeRefused: true }); }',
+		)}]`,
+	);
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	const ran = await sweepOutside({ env: { PI_SWEEP_PROVIDERS: world } });
+
+	expect(ran.troubles, "what went wrong beside").toEqual([]);
+	expect(exitCodeOf(ran), "the code it exits with").toBe(0);
+	expect(stamp(), "the stamp it left").toEqual({
+		judged: ["git-worktree", "world-dev-tree"],
+	});
+	expect(
+		said.mock.calls
+			.map((call) => String(call[0]))
+			.filter((line) => line.includes("couldn't judge or take")),
+		"what its unit's journal was told of a provider that failed",
+	).toEqual([]);
+});
+
 it("counts a judging that throws so as one it couldn't make all the same", async () => {
 	const world = module(
 		"world",
@@ -1118,6 +1147,59 @@ it("says once a run that it can't ask about a call, and sweeps", async () => {
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+it("says nothing of a call it has no program to ask of on a worker machine, where no person sits", async () => {
+	// On 18 December a cloud machine's unit said it at every quarter
+	// hour's run, of a person who is never there to be on a call.
+	seen.onCall = undefined;
+	seen.callTrouble = {
+		kind: "missing",
+		why: "a-call-is-on isn't on the PATH",
+	};
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	const ran = await sweepOutside({
+		env: {
+			MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock",
+			PI_SWEEP_BY_HAND: "1",
+			PI_SWEEP_ARMED: join(root, "armed"),
+		},
+	});
+
+	expect(ran.end, "how its sweep ended").toBe("ran");
+	const lines = said.mock.calls.map(([line]) => String(line));
+	expect(
+		lines.filter((line) => line.includes("on a call")),
+		"what it said of the call",
+	).toEqual([]);
+	// Nor is it blind to a call there: nobody can be on one, so a run
+	// by hand judges past a run's minutes as where it could ask.
+	expect(lines.join(""), "what it told the journal").toContain(
+		"it judges past a run's 5 minutes, as a person asked for it",
+	);
+});
+
+it("says on a worker machine too a program for calls that is there and can't answer", async () => {
+	seen.onCall = undefined;
+	seen.callTrouble = {
+		kind: "broken",
+		why: "a-call-is-on can't be run (exit 126)",
+	};
+	const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+
+	await sweepOutside({
+		env: { MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock" },
+	});
+
+	expect(
+		said.mock.calls
+			.map(([line]) => String(line))
+			.filter((line) => line.includes("on a call")),
+		"what it said of the call",
+	).toEqual([
+		"pi-sweep: can't ask whether the person is on a call (a-call-is-on can't be run (exit 126)), so this run sweeps through one\n",
+	]);
 });
 
 it("says once a run that a call's answer never came, and sweeps", async () => {

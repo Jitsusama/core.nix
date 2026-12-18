@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         routes: HashMap::new(),
         spoken: HashMap::new(),
         uncounted: listed::Said::default(),
-        starters_unkept: 0,
+        starters_unkept: presence::heard::vouched::Unkept::default(),
         sent: BTreeMap::new(),
         joined: HashMap::new(),
         heard_bodies: patch::Heard::default(),
@@ -3128,10 +3128,10 @@ struct End<S: Store> {
     /// so where more sessions than that list such groups each is
     /// said again in its turn, and begins with the link.
     uncounted: listed::Said,
-    /// How many times this link kept no starter a worker named
-    /// ([`Self::starter_kept`]): the first is said and the rest are
-    /// counted alone, so the link says it once.
-    starters_unkept: u32,
+    /// The starters a worker named that this link kept none of
+    /// ([`Self::starter_kept`]): the first is said, so the link says
+    /// it once, and each is remembered to judge again.
+    starters_unkept: presence::heard::vouched::Unkept,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// What each holder here counts of the terminals joined to it, by
@@ -6017,52 +6017,6 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Keeps what an ask of this machine's node found of the return of
-    /// its held sessions and of the holds each stood in before, telling
-    /// once of each way it couldn't say until it says again, and sends
-    /// the presences of those it moved a word of. What the node last
-    /// said of a session stands while it can't say, and the line says
-    /// so: on a link its node has yet to answer that is nothing. A
-    /// word the node said that this end couldn't read, as a newer
-    /// node may say one, is said once while the link stands, by its
-    /// key and its session and never by what it said.
-    async fn learned_returns(
-        &mut self,
-        found: returns::Learned,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
-        match told {
-            Some(started::Told::Unasked(why)) => said!(
-                "{}'s node can't say how its held sessions return or the holds they stood in \
-                 before, so {} is told what it last said of each, where it said anything: {why}",
-                self.here,
-                self.other
-            ),
-            Some(started::Told::Again) => said!(
-                "{}'s node says again how its held sessions return and the holds they stood \
-                 in before, so {} is told what it says now",
-                self.here,
-                self.other
-            ),
-            None => {}
-        }
-        if let Some((session, word)) = self.returns.unread() {
-            said!(
-                "{}'s node says {word} of its held session {} in a shape this end can't \
-                 read, so {} is told what this end could read of it and no more: a node \
-                 newer than this end may say it so; said once while this link stands",
-                self.here,
-                id_said(&session),
-                self.other
-            );
-        }
-        if moved {
-            self.send_presence(writing).await?;
-        }
-        Ok(())
-    }
-
     /// Keeps what an ask of this machine's node found of who started its
     /// held sessions, telling once of each way it couldn't say until it
     /// says again, and sends the presences whose starter it named.
@@ -6199,14 +6153,12 @@ impl<S: Store> End<S> {
             started_by,
             held_before,
             returning,
+            started_on,
         } = presence
         else {
             return Ok(());
         };
-        let before = Before {
-            held_before,
-            returning,
-        };
+        let before = Before::heard(held_before, returning, started_on);
         let session = session.as_str();
         let routed = paced::routed(&body);
         let moved = self.routes.get(session) != Some(&routed);
@@ -6450,6 +6402,7 @@ impl<S: Store> End<S> {
     fn judged(&mut self, session: &str, body: &Arc<Value>, held: Option<&str>, pass: u64) -> bool {
         let started_by = held.and_then(|held| self.starters.of(held));
         let returned = held.and_then(|_| self.returns.of(session));
+        let started_on = self.returns.started_on.of(body);
         let Some(before) = self.sent.get_mut(session) else {
             return false;
         };
@@ -6457,7 +6410,7 @@ impl<S: Store> End<S> {
         let same = before.judged(body, pass)
             && before.held.as_deref() == held
             && before.started_by.as_deref() == started_by
-            && before.returned.as_ref() == returned
+            && (before.returned.as_ref(), &before.started_on.0) == (returned, &started_on)
             && before.joined.as_ref() == joined;
         if !same {
             before.judge(body, pass);
@@ -7767,6 +7720,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_cores;
     mod beside_one_node;
     mod carried_first;
     mod catch_up_left;
@@ -7774,6 +7728,7 @@ mod tests {
     mod chemosense;
     mod entries;
     mod fed_runs;
+    mod first_named;
     mod got_said;
     mod guards_again;
     mod have_living;
@@ -8457,6 +8412,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let facts = linking(&kestrel, &["tern"]);
         let said = vec![facts.clone(), moved.clone()];
@@ -9384,6 +9340,7 @@ mod tests {
                 started_by: None,
                 held_before: Vec::new(),
                 returning: None,
+                started_on: crate::wire::StartedOnSaid::default(),
             },
         ]
     }
@@ -11587,6 +11544,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
                 said("zz-marker"),
             ],
@@ -11633,6 +11591,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -16012,6 +15971,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let stub = |session: &str, addresses: &[&str], at: Value| {
             json!({
@@ -17832,6 +17792,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -18877,6 +18838,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(&mut far_writing, &opens_saying("tern", vec![own])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -19920,6 +19882,7 @@ mod tests {
             started_by: started_by.map(str::to_owned),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -20019,6 +19982,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -20227,37 +20191,6 @@ mod tests {
             .any(|presence| presence.body[mesh::STARTED_BY_AS] == "OAR001")
     }
 
-    // A node slow to say who started a held session holds back nothing on
-    // the link: its presence goes while the ask is out, and again with the
-    // starter once the node names one. On a paused clock, time moves only
-    // while nothing can run, so a link holding the presence back for the
-    // ask would wait out the whole of its answering time, and one that
-    // doesn't waits none.
-    #[tokio::test(start_paused = true)]
-    async fn a_held_sessions_presence_goes_before_its_node_names_its_starter_and_again_after() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let node = dir.path().join("node.sock");
-        let (naming, named_as) = watch::channel(Naming::Waiting);
-        let (holding, mut held) = mpsc::unbounded_channel();
-        naming_node(&node, named_as, holding);
-        let (skiff, _ends) = holding_kestrel(dir.path(), node);
-
-        held.recv().await.expect("the node hears the ask");
-        let asked_at = tokio::time::Instant::now();
-        until(&skiff, |store| !store.presences().is_empty()).await;
-        assert!(
-            asked_at.elapsed() < started::ANSWERED_WITHIN,
-            "the presence goes while the ask is out, not once it is given up on"
-        );
-        assert_eq!(
-            starter_kept(&skiff, "0e50"),
-            Value::Null,
-            "and before the node has said"
-        );
-        naming.send(Naming::Named).expect("the node is let answer");
-        until(&skiff, named).await;
-    }
-
     // A starter booked after the node's first answer is said by the next
     // minute's keep, though nothing of the presence changes to ask again.
     #[tokio::test(start_paused = true)]
@@ -20411,6 +20344,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -26691,6 +26625,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -30205,6 +30140,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -32723,7 +32659,7 @@ mod tests {
                         return;
                     };
                     let machine = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Carry { machine, .. }) => machine,
+                        Ok(crate::wire::Request::Carry(carry)) => carry.machine,
                         Ok(crate::wire::Request::Hands { from, hands }) => {
                             let _ = telling.send((from, hands));
                             return;
@@ -41912,15 +41848,12 @@ mod tests {
         };
         let mut preferring = packed(Some(GIVEN));
         preferring.work.prefers.push(crate::placement::Need::Cloud);
-        let mut tolerating = packed(Some(GIVEN));
-        tolerating.work.tolerates.push("disk-filling".to_owned());
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
                        beside this one: ask it from the machine that made skiff, if one did, \
                        whose runs it takes";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
-        let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
-                       and tolerating nothing";
+        let prefers = "it prefers something of a machine: ask it again preferring nothing";
         let unnamed = format!("it names no hypha: {NO_MADE}tern asked skiff a run under no hypha");
         let no_id = format!(
             "the hypha it names is no hypha's id: {NO_MADE}tern asked skiff a run under what \
@@ -41957,7 +41890,6 @@ mod tests {
                 needs,
             ),
             (preferring, prefers),
-            (tolerating, prefers),
             (
                 Run {
                     folder: Some(PathBuf::from("work")),
@@ -42096,8 +42028,7 @@ mod tests {
             (needs_and_prefers, needs),
             (
                 prefers_and_folder,
-                "it prefers or tolerates something of a machine: ask it again preferring and \
-                 tolerating nothing",
+                "it prefers something of a machine: ask it again preferring nothing",
             ),
             (
                 folder_and_no_quest,

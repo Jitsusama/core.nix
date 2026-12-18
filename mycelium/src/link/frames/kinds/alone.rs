@@ -34,6 +34,7 @@ pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
             started_by: None,
             held_before,
             returning: None,
-        } if unleased(leases.as_deref()) && held_before.is_empty()
+            started_on,
+        } if unleased(leases.as_deref()) && held_before.is_empty() && started_on.is_none()
     )
 }

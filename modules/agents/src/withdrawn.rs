@@ -162,6 +162,7 @@ mod tests {
                 ("s o#1 2026-11-11T11:00:00Z".to_owned(), 2000),
                 ("s o#2 2026-11-11T10:00:00Z".to_owned(), 3000),
             ]),
+            quiet_from: None,
         };
         let (rows, tries) = listed(&landings, &read);
         assert_eq!(
@@ -199,6 +200,7 @@ mod tests {
                 ("s tide#12 2026-11-11T11:00:00Z".to_owned(), 2000),
                 ("s tide#13 posts 2026-11-11T10:00:00Z".to_owned(), 2000),
             ]),
+            quiet_from: None,
         };
         let (rows, _) = listed(&[approved, posted], &read);
         assert_eq!(

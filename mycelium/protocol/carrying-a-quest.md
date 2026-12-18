@@ -56,8 +56,11 @@ in order and says each step:
    start ...`. One declaring the agent or the strict fence is refused
    a Mac whose node doesn't say `fences_held`, and a machine whose
    fence `runs` nothing, as that look refuses them. One declaring
-   none is an unfenced session's. Where that machine's strict fence
-   `holds_no_agent`, it is read by who works there as its node says
+   the agent fence is refused a Mac whose `declared` says
+   `pi_fences_itself` as well, since pi lifts that fence there.
+   One declaring none is an unfenced session's. Where that
+   machine's strict fence `holds_no_agent`, it is read by who
+   works there as its node says
    `attended`: it goes where a person does, and is refused where
    none does or the node doesn't say, since the person's carry
    declares the fence its session ran in and no node raises it.
@@ -684,14 +687,19 @@ nothing.
 
 A made machine tells so too of a quest a sprout of its gave a made
 machine beside it on its own word, for a lane begun there (A Shared
-Quest). Once the lane's start is answered in any words but that
-nothing started, and that machine is given the quest to write, its
-node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
-as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
-`sprout` the name the gift was noted under, where a carry's line
-names its `session`, the `quest`, `from` this machine, `to` the
-machine given, and `left` true. It tells the line among its carries
-for a day, the newest alone of each machine and quest. The machine
+Quest), where its node is one from before this. Only a node from
+before this gives so (The Worker Socket, a sprout's `quest`): once
+the lane's start is answered in any words but that nothing
+started, and that machine is given the quest to write, it keeps a
+line in `carries-given.jsonl`
+beside `carries.jsonl`: `at` when it was kept, `sprout` the name
+the gift was noted under, where a carry's line names its `session`,
+the `quest`, `from` this machine, `to` the machine given, and
+`left` true. A node tells each line that stands in that file among
+its carries for a day from its `at`, the newest alone of each
+machine and quest, so what a session begun under such a gift writes
+comes home; a node writes the file only where it is one from
+before this, and any node reads it while it stands. The machine
 that made both gives by it as by a carry that left its teller, under
 the same marks, and its log says a sprout of it and the sprout's
 name. Nothing that reads a carry by its session reads such a line,
@@ -3283,7 +3291,9 @@ A session moved
 by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac
 whose node doesn't say `fences_held` (see The Socket), since the node
-starts what it carries in the agent fence at the least. A strict
+starts what it carries in the agent fence at the least, nor, but
+for a strict session, to a Mac whose `declared` says
+`pi_fences_itself`, since pi lifts that fence there. A strict
 session goes only to a machine that says its `system`, from one that
 says its own: one that names none is a node from before this, and
 what can't be told can't be judged. It goes to a machine of another
@@ -3407,8 +3417,9 @@ stricter, never one looser than an agent's, is charged to the session
 carried, and names no cell that asked it. It shows no session
 unfenced, so a session that ran in no fence starts in the agent fence
 where it goes, and one whose start in that fence `to` would refuse,
-an unfenced one bound for a Mac whose node fences no held start among
-them, is refused before it is kept. Refused before it is kept too,
+an unfenced one bound for a Mac whose node fences no held start, or
+whose `declared` says `pi_fences_itself`, among them, is refused
+before it is kept. Refused before it is kept too,
 its line saying `kept: false`, is every carry of a node that shares
 no quest, which reads no handover; every carry while the person's
 stop of agents' starts stands on this machine, or whether it stands

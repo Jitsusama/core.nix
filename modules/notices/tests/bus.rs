@@ -571,6 +571,16 @@ fn the_history_and_its_ids_outlive_a_restart() {
         Path::new(file).is_file(),
         "the pixels are written: {picture}"
     );
+    // Let go, it's told before it's kept (keeper.rs), so the stop waits
+    // for the history on the disk to say so.
+    let let_go = json!({"id": 2, "ask": "dismiss", "notices": [first]});
+    assert_eq!(client.ask(&let_go)["done"], true);
+    let history = folder.join("state").join("notices.json");
+    until("the one let go was never kept so", || {
+        let kept = std::fs::read_to_string(&history).unwrap_or_default();
+        let kept: Value = serde_json::from_str(&kept).unwrap_or_default();
+        kept["notices"][0]["live"] == false
+    });
     stopped(daemon, &folder);
 
     let daemon = started(&folder, &bus, &connection);
@@ -580,6 +590,7 @@ fn the_history_and_its_ids_outlive_a_restart() {
         kept["notice"]["summary"], "First",
         "kept over the restart: {kept}"
     );
+    assert_eq!(kept["notice"]["live"], false, "let go no longer: {kept}");
     assert_eq!(kept["notice"]["picture"], picture.as_str());
     let second = notify(&connection, "Second", &[], HashMap::new());
     assert!(

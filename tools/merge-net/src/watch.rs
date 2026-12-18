@@ -857,11 +857,14 @@ fn attempt_together(world: &dyn World, state: &State, commit: &str, check: &str)
             .iter()
             .filter(|ran| **ran == Some(Ran::Failed))
             .count();
-        state.say(&format!(
-            "{check} failed {failed} of the {} runs at once at {}",
-            ended.len(),
-            short(commit)
-        ));
+        // A pass is said as one: «failed 0 of the 2 runs» read as a
+        // failure to who skimmed the log for the word.
+        let came = if ended.iter().all(|ran| *ran == Some(Ran::Passed)) {
+            format!("passed each of the {} runs", ended.len())
+        } else {
+            format!("failed {failed} of the {} runs", ended.len())
+        };
+        state.say(&format!("{check} {came} at once at {}", short(commit)));
     }
     attempt_in_turn(world, state, commit, check, Confirming::AtOnce)
 }

@@ -1,10 +1,9 @@
 //! A run at a commit: its machine lays a commit of a repository it
 //! declares in a folder made for the run, and the command runs
-//! there. The person: "we need to support running
-//! commands across machines connected to the mycelium". A run found
-//! on the far machine only what that machine already held, so a
-//! check of a change ran there only once somebody had carried the
-//! change over by another road.
+//! there. A command is to run on any machine of the mycelium, and a
+//! run found on the far machine only what that machine already
+//! held, so a check of a change ran there only once somebody had
+//! carried the change over by another road.
 //!
 //! Its ask names the repository by the name the machine declares it
 //! under ([`crate::repositories`]) and the commit by its whole id,

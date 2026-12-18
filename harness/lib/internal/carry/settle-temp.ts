@@ -185,8 +185,13 @@ export function seatedIn(
  * This machine's way to settle more than worktrees: its sessions,
  * asked as {@link seatedIn} asks, and its way to shed, by its
  * scratches under `workspaces` and under the cache and its own state.
+ * `here` is the name its carries' done files lie under, where the
+ * settle found it by another than the hostname.
  */
-export function shedsHere(workspaces: string): {
+export function shedsHere(
+	workspaces: string,
+	here: string = thisMachine(),
+): {
 	readonly seated: (hypha: string, but: string) => string | undefined;
 	readonly temp: TempShed;
 } {
@@ -199,7 +204,7 @@ export function shedsHere(workspaces: string): {
 		away: (session) => {
 			logs ??= indexSessionFiles(sessionsDir());
 			const log = logs.get(session);
-			const asked = { workspaces, session, here: thisMachine() };
+			const asked = { workspaces, session, here };
 			const now = Date.now();
 			return (
 				carriedAway(

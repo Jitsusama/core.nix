@@ -330,6 +330,7 @@ fn leased(session: String, body: Value, leases: Option<Vec<Value>>) -> Frame {
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     }
 }
 

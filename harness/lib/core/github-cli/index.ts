@@ -16,6 +16,7 @@ import {
 	stripHeredocBodies,
 	stripShellData,
 } from "../../shell/parse.ts";
+import { unquotedHeredocRefused } from "../git-cli/index.ts";
 import { GH_BODY_SPEC } from "./command-spec.ts";
 
 export {
@@ -459,13 +460,7 @@ export function detectUnsafeHeredoc(
 	if (!GH_ENTITY_COMMAND.test(stripped)) return null;
 	if (!hasUnquotedHeredoc(original)) return null;
 
-	return (
-		"Blocked: heredoc uses an unquoted delimiter (e.g. " +
-		"`<<EOF`), which allows shell variable expansion. " +
-		"Use a quoted delimiter (`<<'EOF'`) to prevent " +
-		"`$variable` and backtick expansion from corrupting " +
-		`the body content.\n\n${REQUIRED_FORM}`
-	);
+	return `${unquotedHeredocRefused("the body content")}\n\n${REQUIRED_FORM}`;
 }
 
 /**

@@ -19,6 +19,7 @@ import {
 	type Begun,
 	begunAs,
 	sayBegun,
+	unsayBegun,
 } from "../../../lib/internal/fence/fence-begun.ts";
 import {
 	type DeclaredFence,
@@ -30,6 +31,7 @@ import {
 } from "../../../lib/internal/fence/fence-declaration.ts";
 import { machineHidden } from "../../../lib/internal/fence/fence-hidden.ts";
 import { declaredSandbox } from "../../../lib/internal/fence/fence-lifted.ts";
+import { piFencesItself } from "../../../lib/internal/fence/fence-machine-says.ts";
 import {
 	STAGE_VARIABLE,
 	unlistForStage,
@@ -179,6 +181,16 @@ function listedBegun(key: string, begun: Begun): boolean {
 	} catch {
 		// Unlisted, it starts as it would have: the answer says so.
 		return false;
+	}
+}
+
+/** Take the start `key` names off the listing, where it can be. */
+function unlistedBegun(key: string): void {
+	try {
+		unsayBegun(key);
+	} catch {
+		// Left listed, as from inside a fence, which reads that folder
+		// only: a hypha's listing still stops speaking once it is old.
 	}
 }
 
@@ -641,6 +653,16 @@ async function spawnNaming(
 		const kept = listedBegun(resuming ?? questIdForSpawn, begun);
 		said.none = { why: none.why, kept };
 	}
+	// A start that says no none takes off what an earlier one left: a
+	// fresh one its hypha's listing, which the pi it was written for may
+	// never have settled, and one taking up a session a fence is declared
+	// for that session's none. So none is never had over a declared fence
+	// by being said first.
+	if (!none && !params.dryRun) {
+		if (!resuming) unlistedBegun(questIdForSpawn);
+		else if (fence.from !== "default" && begunAs(resuming)?.fence === "none")
+			unlistedBegun(resuming);
+	}
 	const hold = resuming ? await hostHold(resuming) : undefined;
 	if (resuming && hold)
 		return reachedInHost(resuming, hold, {
@@ -694,7 +716,14 @@ async function spawnNaming(
 		here: landsHere,
 	};
 	const undefaulted = fence;
-	if (!none) fence = spawnDefaulted(fence, starting, onRoom(parent));
+	if (!none) {
+		// What this machine says of how its sessions are fenced already.
+		const machineSays = {
+			room: onRoom(parent),
+			fencesItself: piFencesItself(),
+		};
+		fence = spawnDefaulted(fence, starting, machineSays);
+	}
 	const defaulted = fence !== undefaulted;
 	const started = spawnFenced(fence, starting, process.platform, inside);
 	fence = started.claim;
@@ -1040,6 +1069,12 @@ async function spawnNaming(
 	if (said.defaulted && forLauncher?.fresh && !params.dryRun) {
 		stagedById(forLauncher.id, stage);
 		listedBegun(forLauncher.id, { fence: "default", by: askingCell });
+	}
+	// One it starts with none never settles its hypha's listing, having
+	// no word of its hypha, so its why is listed by its id for the census.
+	if (said.none && forLauncher?.fresh && !params.dryRun) {
+		const { why } = said.none;
+		listedBegun(forLauncher.id, { fence: "none", why, by: askingCell });
 	}
 	// The command is typed into a login shell the terminal opens, so the
 	// person's startup files put the right pi on PATH; handed to the

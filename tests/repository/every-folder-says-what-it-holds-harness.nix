@@ -4,7 +4,6 @@
 # once one has its note or is gone, so the list only shrinks.
 [
   "harness/extensions/google-workspace-integration/router"
-  "harness/extensions/mesh-workflow/tools"
   "harness/extensions/quest-workflow/verbs"
   "harness/extensions/work-integration/tools"
   "harness/host/cutover"
