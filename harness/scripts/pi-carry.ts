@@ -160,7 +160,7 @@ import {
 	CARRY_HELP,
 	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
-import { handedOn, landsHere } from "../lib/internal/carry/lands-here.ts";
+import * as lands from "../lib/internal/carry/lands-here.ts";
 import {
 	keepingLooks,
 	logInUseAmong,
@@ -346,7 +346,8 @@ if (settling) {
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, say };
 	if (landing) {
-		process.exit(await landsHere({ ...asked, handed: handedOn() }));
+		const look = { ...asked, exec: lands.askExec(), handed: lands.handedOn() };
+		process.exit(await lands.landsHere(look));
 	}
 	const lane = laneAtSettle();
 	process.exit(await settledHere({ ...asked, tree, lane, self: process.pid }));

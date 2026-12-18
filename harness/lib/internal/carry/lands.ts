@@ -23,31 +23,61 @@
  *
  * Another machine names the trees it reads and says whether their
  * session runs in a fence, and it runs as this machine's own account
- * in no fence. So a tree that doesn't stand guarded is read with its
- * repository's own settings put aside, whatever fence was named, and
- * not at all where they can't be ([`stands-there.ts`](stands-there.ts)).
- * And on a machine that keeps more than one realm, whose trees and
- * checkouts are the machine's and kept once for all of them, it reads
- * a tree only where the work tool's records name the session asked
- * for on it, and says of any other place only what the path alone
- * tells: a session of one realm learns nothing of another's trees.
+ * in no fence, for a session a fenced command may write the trees
+ * of. So every git it runs is held to the guard a fenced session's
+ * git is held to (`../sandbox/tree-git.ts`), whatever fence was
+ * named: a repository's own settings are put aside, no repository
+ * inside a tree is entered, and a tree the guard runs no git in is
+ * not read. Each is told to fetch nothing it lacks and to leave its
+ * index as it is. A room's shared trees are read by the room's own
+ * look ([`room-tree.ts`](room-tree.ts)), told besides to pass by
+ * what a submodule's folder holds.
+ *
+ * On a machine that keeps more than one realm, whose trees and
+ * checkouts are the machine's and kept once for all of them, it
+ * reads a tree only where the work tool's records name the session
+ * asked for on it, and of any other place reads nothing on the disk
+ * and says nothing but that its names are none git takes: a session
+ * of one realm learns nothing of another's trees, not whether one
+ * stands. That the
+ * session asked for is one of the realm that asks is its node's to
+ * hold, which starts this as it starts an arrival, as the same
+ * account with the same environment.
  *
  * It can't say what only the carry settles, so an arrival may still
  * refuse a tree this said nothing of: a commit this machine doesn't
  * hold, what its origin gives, a tree whose changes can only be told
- * from the carried ones with the carried ones in hand, a branch that
- * moves between the ask and the arrival, and time or disk that runs
- * out. Where it can't tell, it says nothing.
+ * from the carried ones with the carried ones in hand, a tree a
+ * strict fence runs no git in, a submodule whose own folder holds
+ * changes, a branch that moves between the ask and the arrival, and
+ * time or disk that runs out. Where it can't tell, it says nothing
+ * of the tree and counts it ({@link Lands}): a git the guard
+ * refused or that was stopped, a tree past the ask's time, and one
+ * no record names the session on where another realm is kept. So a
+ * list with none in it and a count of none is a look that found
+ * nothing, and one with a count is a look that didn't see it all.
  */
 
-import { existsSync } from "node:fs";
-import type { Exec } from "../../core/exec/index.ts";
+import { existsSync, statSync } from "node:fs";
+import {
+	EXIT_ABORTED,
+	EXIT_SAID_TOO_MUCH,
+	EXIT_TIMED_OUT,
+	type Exec,
+} from "../../core/exec/index.ts";
+import { codesShown } from "../../mesh/one-line.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import { isMachineName } from "../machine/machine.ts";
-import { within } from "../sandbox/tree-git.ts";
-import { arrivalMemory, followed } from "./arrival-holds.ts";
+import { commandAt, NOT_ENTERED } from "../sandbox/nested-gits.ts";
+import { GIT_REFUSED, guardedExec, within } from "../sandbox/tree-git.ts";
+import {
+	type ArrivalMemory,
+	arrivalMemory,
+	followed,
+} from "./arrival-holds.ts";
 import { placedFor } from "./arrival-place.ts";
 import type { TreesArriving } from "./arrive-tree.ts";
+import { holderOf } from "./cut.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	flagIn,
@@ -59,13 +89,8 @@ import {
 import { gitIn, type ViewGit } from "./origin-view.ts";
 import { type Room, standingAt } from "./room-tree.ts";
 import { aheadHere, stoodAgainst } from "./settle-tree.ts";
-import {
-	changedThere,
-	looksThere,
-	noCloneFor,
-	notTreeOf,
-	sharedAt,
-} from "./stands-there.ts";
+import { changedThere, noCloneFor, notTreeOf } from "./stands-there.ts";
+import { guardedCheckoutOf } from "./twin.ts";
 
 /** One tree asked of: what a done file would say of it, and no file beside it. */
 export interface AskedTree {
@@ -90,8 +115,11 @@ export interface LandsAsked {
 	readonly trees: readonly AskedTree[];
 }
 
-/** The most an ask may hold, in bytes: some thousand trees, and no more to read than that. */
+/** The most an ask may hold, in bytes, and no more is read than that. */
 export const ASKED_MOST = 256 * 1024;
+
+/** The most trees an ask may name, as the node that asks holds itself to. */
+export const TREES_MOST = 64;
 
 /** How an ask is put, said where one is put wrongly. */
 const ASKED_HOW =
@@ -124,6 +152,9 @@ export function landsAskedOf(text: string): LandsAsked | { why: string } {
 		return no("What it was handed names a fence that is neither.");
 	}
 	if (!Array.isArray(trees)) return no("What it was handed lists no trees.");
+	if (trees.length > TREES_MOST) {
+		return no(`What it was handed lists more than ${TREES_MOST} trees.`);
+	}
 	const named: AskedTree[] = [];
 	for (const one of trees as Record<string, unknown>[]) {
 		const { uncommitted, ...tree } = one ?? {};
@@ -176,6 +207,16 @@ export interface Landing extends Pick<TreesArriving, "session" | "fenceFor"> {
 	/** What works in a folder here; left out, the machine is asked. */
 	readonly working?: Working;
 	readonly now: () => Date;
+	/** When the ask's time is up, after which no tree is read; left out, never. */
+	readonly until?: number;
+}
+
+/** What a machine asked answers. */
+export interface Lands {
+	/** Each refusal its arrival would make, in the order asked. */
+	readonly refusals: readonly string[];
+	/** How many of the trees asked of it could tell nothing of. */
+	readonly untold: number;
 }
 
 /** Why a tree would be refused, and how each is said: what stands in the way, then a way past it. */
@@ -189,8 +230,6 @@ const SAID = {
 		"lies among the checkouts a fence guards, where none is made for a fenced session: carry to a machine that has it.",
 	strict:
 		"would be a clone, which a strict fence runs no git in: carry to a room, or to a machine with a guarded checkout of its origin.",
-	unread:
-		"couldn't be read inside the session's fence: carry to another machine.",
 	other:
 		"holds something that is no git tree of its own: carry to another machine.",
 	origin: "holds a tree of another origin: carry to another machine.",
@@ -224,45 +263,154 @@ export function refusalOf(
 	place: string,
 	cause: Cause,
 ): string {
-	const said = (at: string) => `${machine}: ${at} ${SAID[cause]}`;
-	const over = Buffer.byteLength(said(place)) - (REFUSAL_UNDER - 1);
-	if (over <= 0) return said(place);
-	// Cut by characters until its bytes fit, never through one.
-	const letters = [...place];
-	let from = 1;
-	while (
-		from < letters.length &&
-		Buffer.byteLength(said(CUT + letters.slice(from).join(""))) >= REFUSAL_UNDER
-	) {
-		from += 1;
+	// The place is the asker's word: said on one line, whatever it holds.
+	const letters = [...codesShown(place)];
+	const most = REFUSAL_UNDER - 1;
+	// A name too long for the line gives way to the cut's mark and the way.
+	const rest = Buffer.byteLength(`: ${CUT} ${SAID[cause]}`);
+	const name = machine.slice(0, Math.max(0, most - rest));
+	const said = (at: string) => `${name}: ${at} ${SAID[cause]}`;
+	let room = most - Buffer.byteLength(said(""));
+	const whole = Buffer.byteLength(letters.join(""));
+	if (whole <= room) return said(letters.join(""));
+	// Kept from its end by whole characters, so no pass reads it twice.
+	room -= Buffer.byteLength(CUT);
+	let from = letters.length;
+	while (from > 0) {
+		const bytes = Buffer.byteLength(letters[from - 1] ?? "");
+		if (bytes > room) break;
+		room -= bytes;
+		from -= 1;
 	}
 	return said(CUT + letters.slice(from).join(""));
 }
 
+/** How a git ends that was stopped before it answered. */
+const STOPPED: ReadonlySet<number> = new Set([
+	EXIT_ABORTED,
+	EXIT_TIMED_OUT,
+	EXIT_SAID_TOO_MUCH,
+]);
+
+/** How a git ends that told nothing of what it was asked: the guard ran none, or it was stopped. */
+const TOLD_NOTHING: ReadonlySet<number> = new Set([GIT_REFUSED, ...STOPPED]);
+
+/** What every git of an ask is told: to fetch nothing it lacks and leave its index be. */
+const READS_ONLY = ["--no-lazy-fetch", "--no-optional-locks"] as const;
+
+/** One ask's reading of this machine. */
+interface Reading {
+	/** Git held to the guard, for every tree but a room's shared ones. */
+	readonly guarded: Exec;
+	/**
+	 * The same git for the search among a place's neighbours for the
+	 * checkout a tree would be cut from: one the guard runs no git in
+	 * is none a tree is cut from, so its refusal there is an answer.
+	 */
+	readonly searching: Exec;
+	/** Git for the room's own look, which puts a tree's settings aside itself. */
+	readonly roomed: Exec;
+	/** Whether each git run since this was last asked gave an answer. */
+	readonly answered: () => boolean;
+	/** The work tool's records, opened once for the whole ask. */
+	readonly memory: ArrivalMemory;
+}
+
 /**
- * Each refusal this machine's arrival would make of `asked`'s trees
- * by what stands here now, in the order asked; none where it would
- * refuse none, or can't tell.
+ * `args` with a status told to pass by what a submodule's folder
+ * holds: a `.gitmodules` in the tree outranks the setting that says
+ * so, and the option outranks both.
+ */
+function notEntering(args: readonly string[]): string[] {
+	const at = commandAt(args);
+	const told =
+		args[at] === "status"
+			? [
+					...args.slice(0, at + 1),
+					"--ignore-submodules=dirty",
+					...args.slice(at + 1),
+				]
+			: args;
+	return [...NOT_ENTERED, ...told];
+}
+
+/** The reading `landing` is asked by. */
+function readingOf(landing: Landing): Reading {
+	let unanswered = false;
+	const { home, trees, until } = landing;
+	// Under the guard, so the guard's own git reads so too.
+	const reads: Exec = (command, args) =>
+		landing.exec(command, command === "git" ? [...READS_ONLY, ...args] : args);
+	const counted =
+		(exec: Exec, unanswering = TOLD_NOTHING): Exec =>
+		async (command, args) => {
+			if (command !== "git") return exec(command, args);
+			if (until !== undefined && landing.now().getTime() > until) {
+				unanswered = true;
+				const stderr = "the ask's time was up before git was run";
+				return { code: EXIT_TIMED_OUT, stdout: "", stderr };
+			}
+			const ran = await exec(command, args);
+			// Past 128 a signal ended it, which is no answer either.
+			if (unanswering.has(ran.code) || ran.code > 128) unanswered = true;
+			return ran;
+		};
+	const guard = guardedExec(reads, () => ({ home, fenced: true, trees }));
+	return {
+		guarded: counted(guard),
+		searching: counted(guard, STOPPED),
+		roomed: counted((command, args) =>
+			reads(command, command === "git" ? notEntering(args) : args),
+		),
+		answered: () => {
+			const was = !unanswered;
+			unanswered = false;
+			return was;
+		},
+		memory: arrivalMemory(landing.records, landing.session),
+	};
+}
+
+/**
+ * What this machine's arrival would refuse of `asked`'s trees by
+ * what stands here now, in the order asked, and how many of them it
+ * could tell nothing of.
  */
 export async function landsRefusals(
 	landing: Landing,
 	asked: LandsAsked,
-): Promise<string[]> {
+): Promise<Lands> {
+	const reading = readingOf(landing);
 	const refusals: string[] = [];
+	let untold = 0;
+	// A git that can't be started answers nothing of any tree.
+	const runs = (await landing.exec("git", ["--version"])).code === 0;
 	for (const tree of asked.trees) {
-		const cause = await causeOf(landing, asked.fence, tree);
-		if (cause !== undefined) {
+		const cause = runs
+			? await causeOf(landing, reading, asked.fence, tree)
+			: UNTOLD;
+		// Asked of every tree, so one tree's silence isn't the next one's.
+		const answered = reading.answered();
+		if (cause === UNTOLD || !answered) untold += 1;
+		else if (cause !== undefined) {
 			refusals.push(refusalOf(landing.machine, tree.path, cause));
 		}
 	}
-	return refusals;
+	return { refusals, untold };
 }
 
+/** A tree nothing could be told of, which is no yes. */
+const UNTOLD = Symbol("untold");
+
 /** Whether the work tool's records here name the session asked for on the tree at `path`; not where they can't be read. */
-function namesSession(landing: Landing, path: string): boolean {
+function namesSession(
+	landing: Landing,
+	memory: ArrivalMemory,
+	path: string,
+): boolean {
 	const lies = followed(path);
 	try {
-		return arrivalMemory(landing.records, landing.session)
+		return memory
 			.recall()
 			.some(
 				(one) =>
@@ -276,19 +424,36 @@ function namesSession(landing: Landing, path: string): boolean {
 	}
 }
 
-/** Why `landing`'s arrival would refuse `asked`, by what stands there now; nothing where it wouldn't or that can't be told. */
+/** Whether a folder lies at `path`, links followed. */
+function isFolder(path: string): boolean {
+	try {
+		return statSync(path).isDirectory();
+	} catch {
+		// Gone since it was seen, or not to be looked at.
+		return false;
+	}
+}
+
+/** Why `landing`'s arrival would refuse `asked`, by what stands there now; nothing where it wouldn't, and {@link UNTOLD} where that can't be told. */
 async function causeOf(
 	landing: Landing,
+	reading: Reading,
 	named: FenceKind | undefined,
 	asked: AskedTree,
-): Promise<Cause | undefined> {
-	const { exec, home, trees, room } = landing;
+): Promise<Cause | typeof UNTOLD | undefined> {
+	const { home, trees, room } = landing;
+	const { guarded, searching, memory } = reading;
 	const { uncommitted, ...said } = asked;
 	const tree: HandedTree = { ...said, needs: [] };
 	if (flagIn(tree) !== undefined || helperIn(tree) !== undefined) {
 		return "names";
 	}
 	const path = underHome(tree.path, home);
+	// Before the disk is read: what stands at a place no record names
+	// the session on is another realm's to know.
+	if (landing.manyRealms === true && !namesSession(landing, memory, path)) {
+		return UNTOLD;
+	}
 	const placed = placedFor(path, home, trees, room?.trees, landing.handover);
 	if ("refused" in placed) return "place";
 	// A tree that stands there changed, at the commit of one that is
@@ -310,20 +475,10 @@ async function causeOf(
 		room !== undefined && placed.lies === "room" ? placed.at : path,
 	);
 	const fence = landing.fenceFor?.(landing.session, named);
-	if (landing.manyRealms === true && !(stands && namesSession(landing, path))) {
-		// Only what the path alone tells: whether a clone may be made there.
-		return stands || room !== undefined
-			? undefined
-			: noCloneFor(
-					fence !== undefined,
-					fence?.strict,
-					placed.lies === "checkouts",
-				);
-	}
 	if (room !== undefined && placed.lies === "room") {
 		if (!stands) return undefined;
 		const first = await standingAt(
-			exec,
+			reading.roomed,
 			tree,
 			placed.at,
 			room,
@@ -335,7 +490,7 @@ async function causeOf(
 						session: landing.session,
 						// No carry is made yet, so none it could be has arrived.
 						carry: landing.now().toISOString(),
-						memory: arrivalMemory(landing.records, landing.session),
+						memory,
 					},
 					path,
 					placed.at,
@@ -350,10 +505,17 @@ async function causeOf(
 	}
 	if (!stands) {
 		if (within(path, trees)) {
-			const { checkout, holder } = await sharedAt(exec, tree, path, home);
+			// As an arrival finds what the tree would share
+			// ([`stands-there.ts`](stands-there.ts)), its two looks apart.
+			const { origin, branch } = tree;
+			const checkout = await guardedCheckoutOf(searching, path, origin, home);
+			const holder =
+				checkout === undefined
+					? undefined
+					: await holderOf(guarded, checkout, branch);
 			if (holder !== undefined && tree.own !== true) return "held";
 			if (checkout !== undefined && holder === undefined) {
-				return ahead(gitIn(exec, checkout));
+				return ahead(gitIn(guarded, checkout));
 			}
 		}
 		return noCloneFor(
@@ -362,10 +524,12 @@ async function causeOf(
 			placed.lies === "checkouts",
 		);
 	}
-	const git = looksThere(exec, path, home);
-	// Its own settings can't be put aside, so nothing of it is read.
-	if (git === undefined) return undefined;
+	// What is no folder is no tree, which no git need say.
+	if (!isFolder(path)) return "other";
+	const git = gitIn(guarded, path);
 	const another = await notTreeOf(git, path, tree.origin);
+	// Only a fence says a tree is unread, and the ask runs in none.
+	if (another?.is === "unread") return UNTOLD;
 	if (another !== undefined) return another.is;
 	if (await asCarried(git)) return undefined;
 	if (await changedThere(git)) return "changes";

@@ -96,8 +96,9 @@ Forms:
            session's trees by what stands here now, before the
            session quits where it runs: handed the trees as one
            JSON object on standard input, it prints one line
-           naming each refusal, changes nothing and exits 1
-           where it names any
+           naming each refusal and counting the trees it could
+           tell nothing of, changes nothing and exits 1 where
+           it names any
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing
