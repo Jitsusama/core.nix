@@ -1363,13 +1363,7 @@ once never interleave.
   whole milliseconds, with `failed` only where it failed and at most
   100 steps, any more summed as one step `cut`. Neither file is
   judged by the key: one without it is read as it was, and a node
-  from before this reads past it. The first of an `arrive`'s steps is
-  `loaded` (from the process's own start until its program is loaded
-  and its timer begun), which `ms` counts as it does every step; a
-  `pi-carry` from before the step says none, so its `ms` is that much
-  shorter for the same arrival. A node from before the step reads a
-  line with it as it reads any step: an `answer.loaded` appears among
-  what `mycelium moves` says, and its `answer.pi` falls by as much.
+  from before this reads past it.
 - `start`: kept by the armed node that asked a stopped machine
   started, once, as the start ends; `from` is that node's machine and
   `to` and its subject the machine started. Its steps are `provider`
