@@ -63,6 +63,9 @@ const STALL: readonly RegExp[] = [
 	shape(String.raw`\bwhy (?:no|so little) progress\b`),
 ];
 
+/** What a cell is called in a line, by any of its names. */
+const CELL = "(?:cell|quest|session|hypha)";
+
 /** The shapes of a line that asks where a cell or its work stands. */
 const STATUS: readonly RegExp[] = [
 	// «where are we at», «where is this at», «where do we stand»,
@@ -74,7 +77,7 @@ const STATUS: readonly RegExp[] = [
 	shape(String.raw`\bwhere (?:things|we|you) (?:are|stand)\b`),
 	// «what are you doing», «what is this cell working on».
 	shape(
-		String.raw`\bwhat(?:'s| is| are) (?:you|this (?:cell|quest|session|hypha)|we)\b(?: \w+)? (?:doing|working on|up to|busy with)\b`,
+		String.raw`\bwhat(?:'s| is| are) (?:you|this ${CELL}|we)\b(?: \w+)? (?:doing|working on|up to|busy with)\b`,
 	),
 	// «what have you done», «what you have done», «what did you finish».
 	shape(

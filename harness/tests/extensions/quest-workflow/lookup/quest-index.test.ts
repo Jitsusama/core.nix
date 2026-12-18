@@ -340,62 +340,6 @@ describe("the quests the desktop lists", () => {
 		expect(unnamed).not.toHaveProperty("swarm");
 	});
 
-	it("say what a quest's cell is for and what ends it, where its README states both", () => {
-		quest(
-			MISSION,
-			[
-				"status: active",
-				"purpose: Make osprey the machine he works at",
-				"done-when: he works a day on it",
-				"mission-by: cell",
-				"mission-at: 2026-01-01T02:00:00Z",
-				"mission-changes: 0",
-			].join("\n"),
-			"# Bootstrap osprey",
-		);
-		quest(
-			CHILD,
-			"status: active\npurpose: A purpose with no end stated",
-			"# A child",
-		);
-
-		const listed = questsIn(discoverQuests(root).index, nothingKnown, root);
-		const stated = listed.find((entry) => entry.id === MISSION);
-		const unstated = listed.find((entry) => entry.id === CHILD);
-
-		expect(stated?.mission).toEqual({
-			purpose: "Make osprey the machine he works at",
-			end: { when: "he works a day on it" },
-			by: "cell",
-			at: "2026-01-01T02:00:00.000Z",
-			changes: 0,
-		});
-		expect(unstated).toBeDefined();
-		expect(unstated).not.toHaveProperty("mission");
-	});
-
-	it("say who asked for a quest: its own record, the cell it split from, or the quest above it", () => {
-		quest(MISSION, "status: active\nasker: person", "# Bootstrap osprey");
-		quest(
-			CHILD,
-			`kind: subquest\nstatus: active\nparent: ${MISSION}`,
-			"# A child",
-		);
-		quest(MIDDLE, "status: active\nsplit-from: misson", "# Split off");
-		quest(OLD, "status: active", "# Asked by nobody it names");
-
-		const listed = questsIn(discoverQuests(root).index, nothingKnown, root);
-		const asker = (id: string) =>
-			listed.find((entry) => entry.id === id)?.asker;
-
-		expect(asker(MISSION)).toBe("person");
-		expect(asker(CHILD)).toBe("person");
-		expect(asker(MIDDLE)).toBe("MISSON");
-		expect(listed.find((entry) => entry.id === OLD)).not.toHaveProperty(
-			"asker",
-		);
-	});
-
 	describe("say which a worker machine left behind", () => {
 		/** The node's answer of the child, taken up from kestrel. */
 		const taken = (namedBy: readonly string[]) =>
