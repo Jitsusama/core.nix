@@ -18,9 +18,19 @@
 //! it could go. A run that only names what it would build still ends at
 //! once, since `merge-net needs` and the net's comparison read its
 //! answer within a minute.
+//!
+//! A machine that holds sessions evaluates none of a run, which
+//! nix-offload says of it too ([`HOLDS_SESSIONS`]): on 18 December two
+//! runs evaluating at once took one holding 74 sessions to a load of
+//! 99.5. nix-offload turns away what it's sent there, saying where the
+//! machine's runs go. `--here` would evaluate beside the sessions all
+//! the same, so there it is refused, and a run that wasn't sent isn't
+//! told that `--here` runs it.
 
 use std::env;
 use std::process::Command;
+
+use terminal_kit::{Exit, Failure};
 
 use crate::building::clean_commit;
 use crate::{HERE, ORIGIN_MAIN, Options, first};
@@ -32,6 +42,10 @@ const NOT_TAKEN: i32 = 75;
 /// The word `nix-offload there --takes` adds on a machine that builds
 /// for itself, where a run it takes runs on that machine.
 const BUILDS_ITSELF: &str = "builds-itself";
+
+/// The word `nix-offload there --takes` adds on a machine that holds
+/// sessions now, where no run is evaluated.
+const HOLDS_SESSIONS: &str = "holds-sessions";
 
 /// The variable, with its value, that has a run wait for its turn on a
 /// machine that builds for itself, as nix-offload reads it. Only a base
@@ -57,9 +71,41 @@ pub enum Went {
     Ended(u8),
     /// It wasn't sent, or nowhere took it, so it runs here if asked to.
     Nowhere,
-    /// This machine builds for itself and turned it away, saying where
-    /// to take it: it isn't run here outside the turns it was kept from.
-    TurnedAway,
+    /// This machine turned it away, and what the run ends as: it builds
+    /// for itself and nix-offload said where to take the run, which
+    /// isn't run here outside the turns it was kept from, or it holds
+    /// sessions, which no run is evaluated beside.
+    TurnedAway(Failure),
+}
+
+/// How a run ends that nix-offload turned away on a machine that builds
+/// for itself, which holds sessions where `held`.
+fn turned_away(held: bool) -> Failure {
+    let what = if held {
+        "this machine holds sessions and turned the run away, so nothing was run here"
+    } else {
+        "this machine builds for itself and turned the run away, so nothing was run here"
+    };
+    Failure::new(Exit::TryAgain, what).because("take it where nix-offload said, above")
+}
+
+/// How a run asked `--here` ends on a machine that holds sessions.
+fn held_here() -> Failure {
+    Failure::new(
+        Exit::Refused,
+        "this machine holds sessions, so --here evaluates nothing on it",
+    )
+    .because("leave --here out, and nix-offload says where the run goes")
+}
+
+/// How a run ends that went nowhere on a machine that holds sessions,
+/// for the reason said as it was found.
+fn held_unsent() -> Failure {
+    Failure::new(
+        Exit::TryAgain,
+        "the run went nowhere else and this machine holds sessions, so nothing was run here",
+    )
+    .because("put right what the line above says and ask again, without --here")
 }
 
 /// The run sent to another machine by `nix-offload there --changed`, and
@@ -68,11 +114,38 @@ pub enum Went {
 /// hold, a nix-offload that doesn't take it, edits not yet in a commit,
 /// or nowhere that took it. A run that only keeps a base is never worth
 /// a builder of its own, so it goes only to one that stands, and needs a
-/// nix-offload that takes `--never-ask`.
+/// nix-offload that takes `--never-ask`. On a machine that holds
+/// sessions a run that went nowhere, asked to run here or not, is
+/// turned away: only the far side's own run is evaluated where it is.
 pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Result<Went, String> {
-    if options.here || env::var_os(HERE).is_some() {
+    if env::var_os(HERE).is_some() {
         return Ok(Went::Nowhere);
     }
+    let takes = takes().unwrap_or_default();
+    let held = takes.lines().any(|line| line == HOLDS_SESSIONS);
+    if options.here {
+        return Ok(if held {
+            Went::TurnedAway(held_here())
+        } else {
+            Went::Nowhere
+        });
+    }
+    Ok(match offered(options, root, base, system, takes)? {
+        Went::Nowhere if held => Went::TurnedAway(held_unsent()),
+        went => went,
+    })
+}
+
+/// [`elsewhere`], for a run that isn't the far side's and wasn't asked
+/// to run here, `takes` being what this machine's nix-offload says it
+/// takes.
+fn offered(
+    options: &Options,
+    root: &str,
+    base: &str,
+    system: &str,
+    takes: String,
+) -> Result<Went, String> {
     // The far side fetches origin's main, so it has any commit main holds,
     // and the merge base is what the comparison starts from either way.
     let holds = Command::new("git")
@@ -86,7 +159,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         );
         return Ok(Went::Nowhere);
     }
-    let Some(takes) = taken(options) else {
+    let Some(takes) = taken(options, takes) else {
         eprintln!("changed-checks: this machine's nix-offload doesn't take the run");
         return Ok(Went::Nowhere);
     };
@@ -108,6 +181,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         }
     };
     let itself = said_builds_itself(&takes);
+    let held = takes.lines().any(|line| line == HOLDS_SESSIONS);
     // Council 000053, F2: set to no word, as a wrapper's `"${WAIT:-}"`
     // sets it, the variable asks nothing, which is how nix-offload reads
     // it. Read here as asked, a gate so started was sent with no wait
@@ -151,7 +225,12 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
     }
     // A base kept ahead waits with the kept as well, and is told nothing:
     // its asker reads no words of it.
-    if itself && (waits_behind || (kept && options.build && !options.keep_base)) {
+    if held {
+        eprintln!(
+            "changed-checks: this machine holds sessions, so none of the run is evaluated \
+             here and nix-offload says where it goes"
+        );
+    } else if itself && (waits_behind || (kept && options.build && !options.keep_base)) {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
              its turn, which it waits for where every turn is held; {}=0 has it turned away \
@@ -184,7 +263,7 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
     Ok(match status.code() {
-        Some(NOT_TAKEN) if itself => Went::TurnedAway,
+        Some(NOT_TAKEN) if itself => Went::TurnedAway(turned_away(held)),
         Some(NOT_TAKEN) => {
             eprintln!("changed-checks: no builder took the run");
             Went::Nowhere
@@ -219,16 +298,15 @@ fn waits(
     }
 }
 
-/// What this machine's nix-offload says it takes (`there --takes`), a
-/// word a line, or none when it doesn't take this run: any run needs
-/// `--changed` taken, and one keeping a base `--never-ask` too.
-fn taken(options: &Options) -> Option<String> {
+/// `words`, what this machine's nix-offload says it takes (`there
+/// --takes`), a word a line, or none when it doesn't take this run: any
+/// run needs `--changed` taken, and one keeping a base `--never-ask` too.
+fn taken(options: &Options, words: String) -> Option<String> {
     let wanted: &[&str] = if options.keep_base {
         &["changed", "never-ask"]
     } else {
         &["changed"]
     };
-    let words = takes().unwrap_or_default();
     wanted
         .iter()
         .all(|word| words.lines().any(|line| line == *word))

@@ -384,6 +384,16 @@ ShellRoot {
             said = keys;
             saidLoose = loose === true;
         }
+        // His drafts by key, as Drafts.qml keeps them: what a key opens with, and what is
+        // typed under one. Now keeps his words refused unheard among them.
+        property var draftTexts: ({})
+        readonly property var drafts: ({
+            kept: key => ({ text: String(theLauncher.draftTexts[key] ?? ""), caret: 0 }),
+            typed: (key, text) => {
+                theLauncher.draftTexts = Object.assign({}, theLauncher.draftTexts,
+                    { [key]: text });
+            }
+        })
         // What it was given to tell at its next opening, as Launcher.qml's tellOnOpen
         // keeps a word given while it's shut: each with its words, whether loose, and
         // what it's about, and none of it on the foot.
@@ -643,6 +653,13 @@ ShellRoot {
 
     function heardOut() {
         if (tried(() => {
+            // Kept words are written among his drafts once the turn that kept them has
+            // ended, pinned to the ask that replaced theirs, so a shell started again
+            // holds them still (the unheard asks' cases keep two refusals' words for GONEA).
+            const drafted = JSON.parse(theLauncher.draftTexts["refused-unheard:GONEA"] || "{}");
+            same("his words refused unheard are written among his drafts as they are kept",
+                [drafted.words, drafted.on], ["or the shore\nby the cliff path",
+                    "GONEA question 2026-12-15T12:20:00.000Z"]);
             heldHears();
             bandedAtReads = now.bandsKept.times;
             const told = {};
@@ -6470,6 +6487,134 @@ ShellRoot {
             goneRow() === undefined && ForYouHolds.count === countBefore
                 && now.forYouBands.all.length === needsBefore,
             JSON.stringify([goneRow()?.key, ForYouHolds.count - countBefore]));
+        // His own words to a session not heard that the agents daemon refuses for naming a
+        // want replaced left his field at their Return, and the daemon keeps none of them:
+        // they were lost. The shell keeps them beside the address, the foot says where,
+        // and the row of the ask that replaced theirs says them as an answer let go is
+        // said, its own-words line opening on them under a note that they were typed for
+        // its earlier request, with no row that sends them as they are (DM2UB0, Y2YBTS and
+        // VV0WMB, 2026-12-18).
+        const nextAt = "2026-12-15T12:20:00.000Z";
+        const askedAt = at => Object.assign({}, goneAsk, { said: "Which way now?",
+            asked: "Which way now?", since: at, known: `GONEA question ${at}`,
+            answers: { want: `question@${at}`, own: true, choices: [] } });
+        const nextAsk = askedAt(nextAt);
+        const typedOf = row => row.drawer().facts.filter(one => one.label === "What You Typed")
+            .map(one => one.value);
+        const refusedReplaced = { error: { code: "not-an-ask",
+            message: "GONEA asks something else now", refusedBy: "replaced" } };
+        // Compared as JSON, as the file's own `same` is, which a list's `same` hides here.
+        const saidSame = (what, said, meant) => root.same(what, said, meant);
+        const unheardSide = "its session isn't heard just now";
+        const notGiven = "your answer could not be given: GONEA asks something else now";
+        Sessions.unheardAsks = [goneAsk];
+        const typedOn = ownOf(goneRow());
+        // Its ask is replaced, and the one in its place served to this shell, before his
+        // Return on the line he opened for the first.
+        Sessions.unheardAsks = [nextAsk];
+        Sessions.knowns = { GONEA: nextAsk.known };
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = refusedReplaced;
+        typedOn.given("take the ridge");
+        const keptOn = goneRow();
+        saidSame("his words refused unheard for a want replaced are kept, the foot saying where, "
+            + "and the row of the ask that replaced theirs says them and lays them in",
+            [theLauncher.said[0][0], theLauncher.saidLoose, keptOn.side, typedOf(keptOn),
+                ownOf(keptOn).offered(), ownOf(keptOn).side, actsOf(keptOn)],
+            ["your words are kept on its row in For You \u00b7 GONEA asks something else now",
+                true, notGiven, ["take the ridge"], "take the ridge",
+                "what you typed for its earlier request is laid in",
+                ["verb:on:waiting:own", "verb:on:waiting:notNow"]]);
+        // His next answer to that session lets them go, whatever comes of it.
+        Sessions.unheardReply = { kept: "GONEA" };
+        ownOf(keptOn).given("take the ridge");
+        saidSame("his next answer to it lets them go",
+            [goneRow().side, typedOf(goneRow()), ownOf(goneRow()).offered === undefined],
+            [unheardSide, [], true]);
+        // Where the ask that replaced theirs isn't served to this shell yet, no row says
+        // them, so the foot points at none: it says they wait for its next request, and
+        // that ask's row says them once it comes, and no ask after it.
+        Sessions.unheardAsks = [goneAsk];
+        Sessions.knowns = { GONEA: goneAsk.known };
+        Sessions.unheardReply = refusedReplaced;
+        ownOf(goneRow()).given("or the shore");
+        saidSame("not served yet, the foot says they wait for it and the old ask's row says none",
+            [theLauncher.said[0][0], goneRow().side, typedOf(goneRow())],
+            ["your words are kept for its next request \u00b7 GONEA asks something else now",
+                unheardSide, []]);
+        // That row never said them, so no answer of his on it drops them: a pick there,
+        // refused as it will be, leaves them kept, and words typed there again are kept
+        // with them, the earlier above the later on lines of their own (DM2UB0 and
+        // MJ1XJC, 2026-12-18). Before, any answer to that address let them go unshown.
+        goneRow().verbs()[0].run();
+        ownOf(goneRow()).given("by the cliff path");
+        const bothTyped = "or the shore\nby the cliff path";
+        saidSame("a pick on a row that never said them drops none, and words typed there "
+            + "again are kept with them",
+            [theLauncher.said[0][0], goneRow().side, typedOf(goneRow())],
+            ["your words are kept for its next request \u00b7 GONEA asks something else now",
+                unheardSide, []]);
+        Sessions.unheardAsks = [nextAsk];
+        saidSame("the row of the ask that replaced theirs says them all once it is served",
+            [goneRow().side, typedOf(goneRow()), ownOf(goneRow()).offered()],
+            [notGiven, ["or the shore by the cliff path"], bothTyped]);
+        // Where that ask takes no words of his own, no line opens on them, and its drawer
+        // says them still.
+        Sessions.unheardAsks = [Object.assign({}, nextAsk, { answers: {
+            want: `question@${nextAt}`, own: false,
+            choices: [{ value: "north", label: "North" }] } })];
+        saidSame("an ask that takes no words of his own says what he typed in its drawer still",
+            [goneRow().side, typedOf(goneRow()), actsOf(goneRow())],
+            [notGiven, ["or the shore by the cliff path"],
+                ["verb:on:waiting:answer:0", "verb:on:waiting:notNow"]]);
+        Sessions.unheardAsks = [askedAt("2026-12-15T13:00:00.000Z")];
+        saidSame("an ask the session raises after that one says none of them",
+            [goneRow().side, typedOf(goneRow()), ownOf(goneRow()).offered === undefined],
+            [unheardSide, [], true]);
+        // Kept among his drafts by a shell before this one, they are said the same.
+        theLauncher.draftTexts = Object.assign({}, theLauncher.draftTexts, {
+            "refused-unheard:KEPTB": JSON.stringify({ words: "by the weir",
+                why: "KEPTB asks something else now", at: Date.parse(nextAt),
+                typedTo: "KEPTB question 1", on: "KEPTB question 2" }) });
+        Sessions.unheardAsks = [Object.assign({}, nextAsk,
+            { address: "KEPTB", known: "KEPTB question 2" })];
+        const keptBefore = forYou().find(row => row.key === "on:waiting:want:KEPTB");
+        saidSame("words a shell before this one kept among his drafts are said on that row",
+            [keptBefore.side, typedOf(keptBefore), ownOf(keptBefore).offered()],
+            ["your answer could not be given: KEPTB asks something else now", ["by the weir"],
+                "by the weir"]);
+        Sessions.unheardAsks = [];
+        // Its session heard again by the time it asks anew, that ask's row says them the
+        // same, and no ask after it.
+        now.refusedNow("WANTB", { words: "past the bar", why: "WANTB asks something else now",
+            at: Date.parse(nextAt), typedTo: "WANTB question@1", on: null });
+        agents.wants = { WANTB: { answers: twoWays } };
+        const heardRow = known => {
+            Sessions.knowns = { WANTB: known };
+            return forYou().find(one => one.key === "on:waiting:want:WANTB");
+        };
+        const heardSays = known => {
+            const row = heardRow(known);
+            return [row.side, typedOf(row), String(ownOf(row)?.offered?.() ?? "")];
+        };
+        // His answer on the row of the ask they were typed to, which never said them,
+        // drops none of them.
+        const answeredWas = [agents.answered, agents.answeredHis, agents.unheardAt];
+        ownOf(heardRow("WANTB question@1")).given("to the lee");
+        saidSame("heard again, the row of the ask that replaced theirs says them, and no other",
+            [heardSays("WANTB question@1")[2], heardSays("WANTB question@2"),
+                heardSays("WANTB question@3")[2]],
+            ["", ["your answer could not be given: WANTB asks something else now",
+                ["past the bar"], "past the bar"], ""]);
+        ownOf(heardRow("WANTB question@2")).given("past the bar");
+        saidSame("his answer on the row that says them, laid in before him, lets them go",
+            typedOf(heardRow("WANTB question@2")), []);
+        [agents.answered, agents.answeredHis, agents.unheardAt] = answeredWas;
+        now.refusedNow("WANTB", null);
+        agents.wants = {};
+        Sessions.knowns = {};
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "" };
         [theLauncher.said, theLauncher.saidLoose] = footGone;
         // A question its session asks again says when it was first asked (the
         // harness's firstSince): For You weighs it from then, whether the daemon

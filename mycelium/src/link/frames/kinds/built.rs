@@ -21,6 +21,7 @@ impl Frame {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         assert!(
             says_its_body_alone(&alone),

@@ -424,7 +424,8 @@ mod tests {
         };
         assert_eq!(
             named(every, &[("system.slice", 64 * MIB)]),
-            "its own ceiling, direct reclaim, compaction, pages read back behind system.slice"
+            "its own ceiling, direct reclaim, compaction, pages read back behind the machine's \
+             system.slice"
         );
         let restored = Counts {
             restores: 3,

@@ -2,9 +2,10 @@
 
 What a machine lets its node do as root, each under a name: one command
 with its words fixed in the machine's configuration. A session asks for an
-act by its name and passes nothing; the machine does it by its own road.
-An act that needs no root says the node's own account does it, and is
-done by no road to root at all.
+act by its name and passes nothing, or one word where the act says it
+takes one; the machine does it by its own road. An act that needs no root
+says the node's own account does it, and is done by no road to root at
+all.
 
 | File          | What it holds                                              |
 | ------------- | ---------------------------------------------------------- |
@@ -12,10 +13,12 @@ done by no road to root at all.
 |               | each act, and a Mac's road: one sudoers line for each      |
 | `nixos.nix`   | NixOS's road: a unit for each act, and the polkit rule     |
 | `start.rules` | that rule, with a made-up account and unit                 |
+| `reach.py`    | the one way out of the network of an act that reaches      |
+|               | hosts: a proxy that joins it to port 443 of those alone    |
 | `checks.nix`  | what both roads grant, and what an act the account does    |
 |               | is, read from a machine's evaluation                       |
 
-An act takes nothing from whoever asks. On NixOS its unit starts with
+An act root does takes nothing from whoever asks. On NixOS its unit starts with
 systemd's own environment, is ended once it outlasts the seconds the act
 names (`lasts`), and is left to end when a switch lands beside it. On a
 Mac its program goes to the root folder and runs the command with no
@@ -66,3 +69,42 @@ a filter that keeps an act from the sessions it wasn't meant for, and
 no proof against a node that says otherwise. Left empty, the word is
 left out and the act runs for any session the node answers; a node
 from before the word leaves the whole act out and runs it for no one.
+
+An act the account does may take one word from whoever asks. It names
+the hosts that word may be on (`takes.https`), which the declaration
+hands the node as `takes`. The node then runs the act only for an ask
+whose word is an https address on one of those hosts, with no account
+and no port in it, and refuses every other before anything runs; the
+act's program hands the word to the command as its one last word,
+through no shell. An act that names no such hosts takes no word, and
+its node refuses an ask that hands it one. An act root does takes none:
+a unit is started with nothing, and the sudoers line names no argument.
+A node from before the word leaves the whole act out.
+
+An act that must reach the network names the hosts it reaches
+(`reaches`), for one the account does itself on NixOS. Its command runs
+under bubblewrap in a network of its own, where `reach.py` listens at
+`http://127.0.0.1:3128`, told to the command as `HTTPS_PROXY` and
+`https_proxy`. That proxy answers `CONNECT` to port 443 of a host the
+act names, dials it from the machine's own network and carries the
+bytes both ways, reading none; any other host, port or request is
+answered 403. Names are looked up outside, so the command needs none.
+A program that reads no such variable, as a browser, is handed the
+address by its command's own words.
+
+Such an act sees every file system read-only and five folders empty,
+which go with it: `/tmp`, `/run`, `/var`, `/nix/var` and the account's
+home. So it reaches no socket of the account's session, of the system's
+bus or of Nix, and nothing the account keeps, but what the act names of
+that home (`sees`): each a path under it, a file or a folder with all it
+holds, read-only, where it is there when the act runs. It sees no
+program but its own, so no other's files or memory by way of `/proc`.
+Its command is ended once it outlasts `lasts`, and everything it started
+ends with it.
+
+The list of hosts is the whole of what such an act can send to: a
+command that reads a page a session chose can be steered by that page,
+and whatever it then holds of the account's can go to any host on the
+list and to no other. So name in `sees` only what the act's hosts may
+be sent, and in `reaches` only hosts trusted with it. What the act
+writes still goes back to whoever asked.

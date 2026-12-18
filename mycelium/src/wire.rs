@@ -119,6 +119,8 @@ mod start;
 pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
 pub use started::{CutTree, NOTHING_STARTED, Started, StartsAct, nothing_started};
+mod started_on;
+pub use started_on::{StartedOn, StartedOnSaid};
 mod stay;
 pub use stay::Stay;
 mod tell;
@@ -177,6 +179,8 @@ pub enum Request {
     /// ids given, its book's starter or else the cell its line keeps as asking
     /// a start relayed here, for a link's end to say beside presences.
     StartedBy(Vec<String>),
+    /// The holds each address started elsewhere, as [`StartedOn`]'s note says.
+    StartedOn(Vec<String>),
     /// What this machine's node says of the return after a boot of
     /// each of its sessions named by its id, and of the holds each
     /// stood in before ([`Returned`]): [`Returned::MOST`] ids at
@@ -802,17 +806,7 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
-    /// Search what this machine's sessions wrote, as the node of the
-    /// linked machine `from` asks for the person, answered
-    /// [`Response::Recalled`] by this machine's reader alone: a node
-    /// asks no other machine on. Only the end of the link to `from`
-    /// is to ask it. The request proves nothing of who asks, so a
-    /// node answers it only where it keeps which machine made it and
-    /// would take a start the same asker relayed in these words as
-    /// that maker's ([`Request::Relayed`]). A machine that keeps no
-    /// maker answers none, so no agents' machine is answered what the
-    /// sessions of the person's own machine wrote. A variant of its own: a
-    /// node too old to know it refuses it whole.
+    /// A recall for a linked machine, as [`RecallFor`]'s note says it.
     Recall(RecallFor),
     /// Say the entries of the log a session writes, as the reader
     /// of the machine that runs it says them: this machine's, or

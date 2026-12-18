@@ -4,8 +4,11 @@
 # nothing can open, and on Linux barred from gaining privileges,
 # while cargo keeps the home the run was handed; the log says how
 # many ran so, none where the doc tests hold no test to run; and the
-# step is red where a test program said a result and ran otherwise, where one ran unbarred, where no setpriv is on
-# the path, and, nothing run, where that home stands on the machine.
+# step is red where a test program said a result and ran otherwise,
+# where one ran unbarred, where no setpriv is on the path, and,
+# nothing run, where that home stands on the machine. A program
+# that reads no word of its bar reads again: green where a later
+# read holds it, and red by words of its own where none does.
 # The rest of the gate's cases are in writers-gate-test.sh, which is
 # long.
 #
@@ -233,6 +236,75 @@ if [[ ${bar} == 1 ]]; then
   logged holds "${meant}" "the log says whole that no setpriv was found"
   if [[ -n ${stood} ]]; then
     echo "FAIL no test program is run where none can be barred: ${stood}" >&2
+    failed=1
+  fi
+fi
+
+# A test program that reads no word of its bar at first, on Linux:
+# the watch on main is laid reading that word from a stand-in, which
+# leaves it out once in a run and then says what the kernel says of
+# it. The program reads again, the run is green, and how many reads
+# it took is kept beside the step's words.
+if [[ ${bar} == 1 ]]; then
+  cat > "${work}/bin/status-as-ordered" << EOF
+#!${BASH}
+if mkdir "\${STUB}/read-once" 2> /dev/null; then
+  printf 'Name:\\ta-test-program\\n'
+else
+  cat /proc/self/status
+fi
+EOF
+  chmod +x "${work}/bin/status-as-ordered"
+  into "${work}/origin"
+  sed 's|< /proc/self/status|< <(status-as-ordered)|' "${watch_beside}" \
+    > scripts/writers-gate-watched.sh
+  if cmp -s "${watch_beside}" scripts/writers-gate-watched.sh; then
+    echo "FAIL the watch reads a test program's bar as these cases read it," \
+      "\`< /proc/self/status\`, so a stand-in can be named in its place" >&2
+    failed=1
+  fi
+  git add scripts
+  commit "a main whose watch reads a bar from a stand-in" > /dev/null
+  orders
+  ran
+  ends 0 "${every}" "a test program that reads its bar at a second read passes"
+  beside=$(cat "${work}"/out/*.stood 2> /dev/null) || beside=
+  again=$(grep -c '^read 2 times a-test-program$' <<< "${beside}") || again=${again:-0}
+  if [[ ${again} != 1 || ${log} == *"BUILT IS RED"* ]]; then
+    echo "FAIL one test program read its bar twice, kept so, and the run names no red of" \
+      "how they stood: ${again} kept, ${beside}" >&2
+    failed=1
+  fi
+
+  # One that reads no word of its bar in any read: each step of tests
+  # is red by words that tell it from a program that ran unbarred.
+  into "${work}/origin"
+  printf 'Name:\ta-test-program\n' > "${work}/no-word"
+  sed "s|< /proc/self/status|< ${work}/no-word|" "${watch_beside}" \
+    > scripts/writers-gate-watched.sh
+  git add scripts
+  commit "a main whose watch reads a status with no word of a bar" > /dev/null
+  orders
+  ran
+  ends 1 "doc-rc=1 lib-build-rc=0 lib-rc=1 red-first-rc=0 rest-build-rc=0 rest-rc=1 " \
+    "a test program that reads no word of its bar is red"
+  meant="BUILT IS RED: a test program of the step lib ran under setpriv --no-new-privs and"
+  meant+=" read no NoNewPrivs line in /proc/self/status in five reads, so whether the kernel"
+  meant+=" barred it from gaining privileges, as a build of the tests under nix bars each, is"
+  meant+=" not known. That is $(uname -n)'s and no fault of the head: ask this run again. What"
+  meant+=" each program stood as is kept in ${work}/out/lib.stood: say it, with that file and"
+  meant+=" the machine's load, to whoever keeps main's merge rules."
+  logged holds "${meant}" "the log says whole that a test program read no word of its bar"
+  if [[ ${log} == *"the kernel said it was not barred"* ]]; then
+    echo "FAIL a program that read no word of its bar is not said to have run unbarred" >&2
+    failed=1
+  fi
+  beside=
+  [[ ! -f ${work}/out/lib.stood ]] || beside=$(< "${work}/out/lib.stood")
+  one="read 5 times a-test-program"$'\n'"ran barred unread a-test-program"
+  if [[ ${beside} != "${one}" ]]; then
+    echo "FAIL a program that read no word of its bar keeps that it read five times and" \
+      "stood unread: ${beside}" >&2
     failed=1
   fi
 fi

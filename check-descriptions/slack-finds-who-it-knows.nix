@@ -53,7 +53,10 @@
   thread's with its count of replies and what waits on Joel with where, asking Slack nothing
   while nothing is wanted; reads a direct message, one person's or a group's and however its
   id is lettered or Slack lists it, for no cell, a conversation being a channel only once
-  Slack is asked and says so, and tells of one that waits only that one more does; asks what
+  Slack is asked and says so, and tells of one that waits only that one more does; searches
+  Slack for his mentions every other round while a cell senses what waits, telling of one in
+  a thread's reply as the newest by its stamp and its channel's id, of none in a direct
+  message or that he said, and of none while a search Slack refused or failed at rests; asks what
   a conversation is once, one it won't say that of too; lets a unit Slack keeps faulting on
   rest so the others are read, and a conversation it keeps faulting on when asked what it is;
   takes no answer of a unit as a stop that rests none; keeps reading Joel's own unreads through a wait
