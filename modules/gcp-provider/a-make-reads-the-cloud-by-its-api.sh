@@ -20,8 +20,10 @@
 #   has its create attach it, and the clone is checked after as made
 #   of that disk; else the data disk is filled of the snapshot inside
 #   the create as it always was, and the cloud is asked once, and not
-#   waited on, to keep one filled there. A clone the cloud refuses or
-#   fails leaves the make to fill, one made and not attached is
+#   waited on, to keep one filled there. A clone the cloud ends as
+#   asked too soon after another is asked for once more, past the
+#   cloud's half minute. A clone the cloud refuses or fails leaves
+#   the make to fill, one made and not attached is
 #   deleted, in a zone out of stock too, or said where its delete
 #   isn't heard, and a disk kept filled of
 #   another snapshot, or not as a make here asks for one, is deleted
@@ -289,10 +291,34 @@ ${filled_id}" ]] || fail "the cloud holds no clone of the filled disk for ${clon
 undone "data disk is a clone of disk 999, not of the ${filled_id} kept filled in ${zone}" CLONED_ID=999
 [[ "$(find "${CLOUD}-beside/clones" -type f | wc -l)" = 1 ]] || fail "a make undone left its clone in the cloud"
 
-# A clone the cloud refuses, as a second of one disk inside thirty
-# seconds, or takes and then fails, leaves the make to fill its data
-# disk of the snapshot; one the cloud failed is deleted first, since
-# the fill is asked under its name.
+# A clone the cloud ends as asked too soon after another of the same
+# disk, which it makes one of in thirty seconds, is asked for once
+# more past that gap and attached; one it ends so twice leaves the
+# make to fill.
+clone_asked="curl	POST	${at}/disks?prettyPrint=false"
+rm -f "${CLOUD}-beside/rated"
+afresh
+left=$(made CLONE_RATED=1) || fail "it made no place where its clone was asked too soon after another"
+created_with "${clones}" "${left}" || fail "it didn't attach the clone it asked for a second time"
+[[ "$(grep -cxF -- "${clone_asked}" "${ASKED}")" = 2 ]] ||
+  fail "it asked for a clone ended as too soon $(grep -cxF -- "${clone_asked}" "${ASKED}") times, not twice"
+[[ "$(wrote | sed -n 1p)" = "${left} ${owner} make asked its create in ${zone} N s after it was asked, data cloned at its second ask" ]] ||
+  fail "its make of a clone asked for twice wrote: $(wrote)"
+rm -f "${CLOUD}-beside/rated"
+afresh
+left=$(made CLONE_RATED=2) || fail "it made no place where its clone was ended twice as too soon"
+created_with "${fills}" "${left}" || fail "it didn't fill a data disk of the snapshot where its clone was ended twice as too soon"
+[[ "$(grep -cxF -- "${clone_asked}" "${ASKED}")" = 2 ]] ||
+  fail "it asked for a clone ended twice as too soon $(grep -cxF -- "${clone_asked}" "${ASKED}") times, not twice"
+[[ "$(wrote | sed -n 1p)" = "${left} ${owner} make fills its data disk of the snapshot, the cloud failed the clone of ${kept_filled}: RESOURCE_OPERATION_RATE_EXCEEDED: "* ]] ||
+  fail "its make whose clone was ended twice as too soon wrote: $(wrote)"
+[[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "it left a clone in the cloud where its clone was ended twice as too soon"
+rm -f "${CLOUD}-beside/rated"
+
+# A clone the cloud refuses, or takes and then fails for another
+# reason, leaves the make to fill its data disk of the snapshot at
+# once; one the cloud failed is deleted first, since the fill is
+# asked under its name.
 filled_for() {
   local why=$1
   shift
@@ -311,6 +337,8 @@ deleted_at=$(grep -n "^curl	DELETE	${at}/disks/${left}-data?prettyPrint=false$" 
 created_at=$(grep -n '^compute	instances	create	' "${ASKED}" | cut -d : -f 1)
 [[ -n "${deleted_at}" && "${deleted_at}" -lt "${created_at}" ]] ||
   fail "a clone the cloud failed wasn't deleted before the fill was asked under its name"
+[[ "$(grep -cxF -- "${clone_asked}" "${ASKED}")" = 1 ]] ||
+  fail "it asked again for a clone the cloud failed for another reason than being asked too soon"
 # A clone whose delete the cloud doesn't answer for is said, in
 # `stops` and on the make's error output: nothing else here asks
 # after a disk no VM holds. The disk filled under its name is then no

@@ -40,7 +40,9 @@
 #   `sourceDisk` clones a disk filled in the zone, as a file in
 #   `clones` holding its zone and that disk's id, refusing with 400
 #   while $CLONE_REFUSED is set and ending its operation with an error
-#   while $CLONE_FAILS is, the clone made all the same; with a
+#   while $CLONE_FAILS is, the clone made all the same, and ending
+#   the first $CLONE_RATED asks of a run's with the cloud's error for
+#   a clone asked too soon after another, no clone made; with a
 #   `sourceSnapshot` it keeps a filled disk in the zone, ready, or
 #   being made still while $FILL_RUNS is set. `DELETE disks/NAME`
 #   deletes a clone or a filled disk, or answers 404. `GET images/NAME` and
@@ -194,15 +196,17 @@ fingerprint_of() {
 }
 
 # Keeps an operation of the kind $1 as done, with the error $2 where
-# there is one, and answers with it as running still.
+# there is one, of the code $3 where one is said, and answers with it
+# as running still.
 operation() {
   local name at
   mkdir -p "${beside}/operations"
   name=operation-$1-$(($(find "${beside}/operations" -type f | wc -l) + 1))
   at=$(date +%Y-%m-%dT%H:%M:%S.%3N%:z)
   jq -cn --arg name "${name}" --arg at "${at}" --arg error "${2:-}" \
+    --arg code "${3:-STAND_IN_REFUSAL}" \
     '{name: $name, status: "DONE", insertTime: $at}
-    + (if $error == "" then {} else {error: {errors: [{code: "STAND_IN_REFUSAL", message: $error}]}} end)' \
+    + (if $error == "" then {} else {error: {errors: [{code: $code, message: $error}]}} end)' \
     >"${beside}/operations/${name}"
   answer 200 "$(jq -c '.status = "RUNNING" | del(.error)' "${beside}/operations/${name}")"
 }
@@ -337,6 +341,10 @@ for nth in "${!urls[@]}"; do
         answer 400 "$(error 400 "stand-in refusal of a clone")"
       elif [[ ! -f "${beside}/filled/${zone}/${from##*/}" ]]; then
         answer 404 "$(error 404 "The resource '${from}' was not found")"
+      elif (($(wc -l <"${beside}/rated" 2>/dev/null || echo 0) < ${CLONE_RATED:-0})); then
+        printf '%s\n' "${named}" >>"${beside}/rated"
+        operation clone "Operation rate exceeded for resource '${from}'. Too frequent operations from the source resource." \
+          RESOURCE_OPERATION_RATE_EXCEEDED
       else
         mkdir -p "${beside}/clones"
         printf '%s\n%s\n' "${zone}" "$(jq -r .id "${beside}/filled/${zone}/${from##*/}")" >"${beside}/clones/${named}"

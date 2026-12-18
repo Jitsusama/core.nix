@@ -339,6 +339,10 @@ create_within=120
 answer_within=240
 # The seconds between two asks about a create still being made.
 ask_every=5
+# The seconds a make waits before it asks a second time for a clone
+# the cloud ended as asked too soon after another of the same disk:
+# the cloud makes one clone of a disk in thirty seconds (clone_data).
+clone_gap=31
 # The seconds past a make's own end by which its asks after that end are
 # over, taken together: the two describes of a VM taken as made and, of
 # a make that then fails, unmake's first list, twenty seconds each at
@@ -977,16 +981,26 @@ keep_filled() {
 # `cloned_of` to the filled disk's id once the clone is made, for the
 # create to attach and the make to check. Fails, saying why in
 # `clone_left`, where the zone holds no such disk that is ready, filled of that
-# snapshot and no larger than the data disk, or the cloud doesn't make
-# the clone within a minute, as where it refuses a second clone of one
-# disk inside thirty seconds: the make then fills from the snapshot.
+# snapshot, of the data disk's kind and no larger, or the cloud
+# doesn't make the clone within a minute: the make then fills from
+# the snapshot. The cloud makes one clone of a disk in thirty seconds:
+# a second asked sooner is taken, and its operation ended two seconds
+# on with RESOURCE_OPERATION_RATE_EXCEEDED and no disk made (PUR3W9
+# 336fe1d9, at home on 18 December). Half a minute's wait still beats
+# the two minutes of a fill, so a clone ended so is asked for once
+# more, past that half minute, and the make fills only where that one
+# fails too; `clone_asks` says which ask made it. Whether an ask ended
+# so counts against the next isn't known, and one ask after the gap
+# holds either way, where asking every few seconds might never.
 # A clone asked for and not known to be refused may stand, so it is
 # deleted before the fill is asked under its name, $5 and $6 being
 # the asker and what it said, for unclone's line.
 clone_left=
+clone_asks=
 clone_data() {
-  local name=$1 zone=$2 kept=$3 gib=$4 filled source body ended left why had
+  local name=$1 zone=$2 kept=$3 gib=$4 filled source body ended left why had asks
   cloned_of=
+  clone_asks=
   clone_left="the zone's filled disks weren't read"
   had=$(api_filled_in "${zone}") || return 1
   filled=$(filled_name "${kept}")
@@ -1003,20 +1017,26 @@ clone_data() {
     --arg type "projects/${project}/zones/${zone}/diskTypes/${data_type}" \
     '{name: $name, sourceDisk: $from, sizeGb: $gib, type: $type}') || return 1
   printf '%s %s clone\n' "${name}-${data_disk}" "${zone}" >>"${dir}/asked"
-  ended=0
-  api_posts "${zone}" "disks?prettyPrint=false" "the clone of ${filled}" --data "${body}" 2>/dev/null || ended=1
-  # What the cloud says of a clone it took and then failed goes to the
-  # error output, read here for the line in `stops`.
-  left=$(wait_left 60)
-  [[ "${ended}" != 0 ]] || within=${left} api_waits "${zone}" "the clone of ${filled}" 2>"${dir}/clone-said" ||
-    ended=$?
-  if [[ "${ended}" = 0 ]]; then
+  for asks in 1 2; do
+    ended=0
+    api_posts "${zone}" "disks?prettyPrint=false" "the clone of ${filled}" --data "${body}" 2>/dev/null ||
+      ended=1
+    # What the cloud says of a clone it took and then failed goes to
+    # the error output, read here for the line in `stops`.
+    left=$(wait_left 60)
+    [[ "${ended}" != 0 ]] || within=${left} api_waits "${zone}" "the clone of ${filled}" 2>"${dir}/clone-said" ||
+      ended=$?
+    if [[ "${ended}" = 0 ]]; then
+      rm -f "${dir}/clone-said"
+      cloned_of=${source}
+      clone_asks=${asks}
+      return 0
+    fi
+    { why=$(<"${dir}/clone-said"); } 2>/dev/null || why=
     rm -f "${dir}/clone-said"
-    cloned_of=${source}
-    return 0
-  fi
-  { why=$(<"${dir}/clone-said"); } 2>/dev/null || why=
-  rm -f "${dir}/clone-said"
+    [[ "${asks}" = 1 && "${ended}" = 2 && "${why}" = *': RESOURCE_OPERATION_RATE_EXCEEDED: '* ]] || break
+    sleep "${clone_gap}" # the cloud's own gap between two clones of one disk, and a second over
+  done
   why=$(api_line "${why#gcp-provider: }")
   clone_left=${api_left:-${why:-the cloud ended the clone of ${filled} with an error}}
   unclone "${name}" "${zone}" "$5" "$6"
@@ -1049,7 +1069,7 @@ make_machine() {
   local shape=${1:-} seconds type said asker name dir now until leaves_said zone answer lock created made_id
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
-  local data_fill data_of took the_filled
+  local data_fill data_of took the_filled cloned_again=''
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1266,8 +1286,10 @@ make_machine() {
     # zone is asked to keep the one filled disk it should.
     data_fill=${data}
     cloned_of=
+    cloned_again=
     if [[ "${data_kept}" != none && -n "${data_clones}" ]] && api_road; then
       if clone_data "${name}" "${zone}" "${data_kept}" "${data_at}" "${by}" "${as}"; then
+        [[ "${clone_asks}" = 1 ]] || cloned_again=' at its second ask'
         data_fill="--disk=name=${name}-${data_disk},device-name=${data_disk},auto-delete=yes"
         clone_left=
       fi
@@ -1284,7 +1306,7 @@ make_machine() {
     took=$(api_since "${began}")
     ! api_road ||
       make_says "${name}" "${by}" "${as}" \
-        "make asked its create in ${zone} ${took} s after it was asked${listed_from:+, list ${listed_from}}${cloned_of:+, data cloned}"
+        "make asked its create in ${zone} ${took} s after it was asked${listed_from:+, list ${listed_from}}${cloned_of:+, data cloned}${cloned_again}"
     left=$(wait_left "${create_within}")
     if made_id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" \
       --zone="${zone}" --machine-type="${type}" \
