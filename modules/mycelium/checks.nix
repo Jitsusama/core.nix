@@ -459,13 +459,38 @@ let
   );
   # A machine whose cells, whatever their fence, may sense what the
   # account's AI use has cost, under the word it gives its watch.
-  spendReading = linux (
-    both
-    // {
-      senses.open = [ "spend/kestrel" ];
-      readers.spend.word = "kestrel";
+  # Its watch draws on an employer's cap, a team's token and a key of
+  # the person's own, so the reader has budgets to say and one to leave
+  # out.
+  spendReading = account (bareNixos [
+    self.nixosModules.workstation
+    {
+      home-manager.users.someone.jitsusama = {
+        mycelium = both // {
+          senses.open = [ "spend/kestrel" ];
+          readers.spend.word = "kestrel";
+        };
+        spend-watch.budgets = {
+          proxy = {
+            label = "The proxy's cap";
+            kind = "cap";
+            whose = "employer";
+            default = true;
+          };
+          token = {
+            label = "A team's token";
+            kind = "team";
+            whose = "team";
+          };
+          mine = {
+            label = "A key of the person's own";
+            kind = "key";
+            whose = "own";
+          };
+        };
+      };
     }
-  );
+  ]);
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -1354,17 +1379,28 @@ onLinux {
     };
 
   # The account's spend is said in whole dollars from the watch's two
-  # tallies, each asked by one connection given three seconds, and a
+  # tallies, each asked by one connection given three seconds, as what
+  # the budgets it is given paid and no other, and a
   # hypha's from the collection's `questsOver` by its tag, every id of
-  # that tag summed and a hypha the watch names nothing of said 0, only
-  # where today's tally, asked first, stands; a tally older than a pass
+  # that tag summed that the realm's folder of hyphae shows to be the
+  # realm's, read as the node's judge of what leaves reads that line,
+  # a hypha so shown that the watch names nothing of said 0, only
+  # where both tallies stand, today's asked first, in a month no other
+  # budget paid a cent in and no total holds one that no budget is
+  # named for; what is unsaid for good, the account given
+  # no budget, a hypha not shown and every hypha in such a month, is
+  # no failure to read; a tally older than a pass
   # stands or of other days, and a collection on hold or holding no
   # sound number, is unsaid, and nothing of the watch's words is said
   # on (readers/spend-counts.sh). The script is held to each case in
   # readers/tests/spend-counts.sh with a stand-in socat. Then the
   # program a machine's reader is told for its word is held to asking a
   # watch that listens under the account's runtime folder with the
-  # socat the machine packages and no program of this check's
+  # socat the machine packages and no program of this check's, and
+  # to being given the folder the machine's watch reads hyphae from,
+  # the realm its node is of and the budgets the machine declares as
+  # an employer's or a team's, in which the script reads with the
+  # find and awk the machine packages
   # (readers/tests/spend-reads-the-watch.sh). And each key, report and
   # bound the script reads by name, and the order of a pass it leans
   # on, is held to a line of the watch's own source, which is built
@@ -1373,15 +1409,22 @@ onLinux {
     pkgs.runCommandLocal "mycelium-spend-reader-hands-on-whole-dollars"
       {
         nativeBuildInputs = [
+          pkgs.findutils
           pkgs.gawk
           pkgs.jq
           pkgs.socat
         ];
         reader = toString spendReading.systemd.user.services.sense-reader-spend.Service.ExecStart;
+        hyphae = toString spendReading.jitsusama.spend-watch.paths.hyphae;
+        inherit (spendReading.jitsusama.mycelium) realm;
+        # The budgets spendReading declares as an employer's or a
+        # team's, as the program is to be given them.
+        budgets = "proxy token";
       }
       ''
         bash ${./readers/tests/spend-counts.sh} ${./readers/spend-counts.sh}
-        bash ${./readers/tests/spend-reads-the-watch.sh} "$reader" kestrel
+        bash ${./readers/tests/spend-reads-the-watch.sh} "$reader" kestrel "$hyphae" "$realm" \
+          $budgets
         bash ${./readers/tests/spend-reads-what-the-watch-writes.sh} ${./readers/spend-counts.sh} \
           ${./readers/spend.nix} ${
             lib.fileset.toSource {
