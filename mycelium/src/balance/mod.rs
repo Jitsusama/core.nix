@@ -662,6 +662,7 @@ mod tests {
     use std::fs;
 
     mod own_word;
+    mod prefers_not;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
 
