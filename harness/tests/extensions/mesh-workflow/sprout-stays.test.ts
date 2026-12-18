@@ -30,6 +30,43 @@ describe("why its session stays, as mesh_sprout asks it", () => {
 		expect(said(answer)).not.toMatch(/^⊘/u);
 	});
 
+	// A start naming no machine asks for a cloud one, where no session
+	// stays by a start's word: this one's work is one machine's alone.
+	it("asks for no cloud machine, naming none", async () => {
+		const { run, asked } = answering({ code: 0, stdout: STARTED, stderr: "" });
+
+		await sproutFrom({ words: "tea", stays: WHY }, "/work", "42P0R4", run);
+
+		expect(asked).toHaveLength(1);
+		expect(asked[0]?.args.join(" ")).not.toContain("--need");
+	});
+
+	it("says the word again on the ask its node's refusal of a kind leads to", async () => {
+		const { run, asked } = inTurn([
+			{
+				code: 1,
+				stdout:
+					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
+				stderr: "",
+			},
+			{ code: 0, stdout: STARTED, stderr: "" },
+		]);
+
+		const answer = await sproutFrom(
+			{ words: "tea", kind: "find", stays: WHY },
+			"/work",
+			"42P0R4",
+			run,
+		);
+
+		expect(said(answer)).not.toMatch(/^⊘/u);
+		expect(asked).toHaveLength(2);
+		expect(asked[1]?.args, "the second ask says the word too").toContain(
+			`--stays=${WHY}`,
+		);
+		expect(asked[1]?.args.join(" "), "and no kind").not.toContain("--kind");
+	});
+
 	it("is asked of nothing where the call gives none", async () => {
 		const { run, asked } = answering({ code: 0, stdout: STARTED, stderr: "" });
 

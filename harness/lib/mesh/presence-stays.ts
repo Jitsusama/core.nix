@@ -24,17 +24,24 @@
  *   the seed, which the session's start reads (`stays`,
  *   lib/internal/quest/sessions/sprout-seed.ts). No tool sets it
  *   after the start.
- * - **How long it stands.** Through a reload and every way back into
+ * - **How long it stands.** Through a reload, read from the presence
+ *   the same process said, and through every other way back into
  *   the same session on its machine, read from the session's own
- *   presence there as its realm's choice is. A carry's arrival finds
- *   a presence that names the machine it left, and says nothing: the
- *   word was for that machine alone.
+ *   log, which keeps the word it took with the machine it took it on
+ *   (stays-kept.ts). A way back in a new process is counted again
+ *   against the bound, and takes the word up untold where the
+ *   machine still has room. A carry's arrival reads an entry another
+ *   machine kept, and says nothing: the word was for that machine
+ *   alone.
  * - **How many.** No more than {@link MOST_STAYING} live sessions on
- *   a machine stay by a start's word. The session's own start counts
- *   them, on the machine itself, so no starter elsewhere and no
- *   fenced command passes the bound. It is read once, with no lock,
- *   so two starts in the same moment can each count the other out,
- *   and a fifth then stands until one ends.
+ *   a machine stay by a start's word, whatever realm each is of. The
+ *   session's own start counts them, on the machine itself, so no
+ *   starter elsewhere and no fenced command passes the bound: those
+ *   the machine says are there, as everything that counts sessions
+ *   asks it (liveness.ts), so one whose process died saying nothing
+ *   holds no place. It is read once a run, with no lock, so two
+ *   starts in the same moment can each count the other out, and a
+ *   fifth then stands until one ends.
  * - **Where it means nothing.** On a worker machine, which is made
  *   to be emptied: a session that stayed there by a word would keep
  *   a machine nobody sits at from ever being let go.
@@ -44,7 +51,9 @@
  * fence can write one into its own presence. Such a session can
  * refuse every carry already. And a harness from before this word
  * reads past a seed's `stays` in silence, so a session started by
- * one stays by nothing and is carried as any other.
+ * one stays by nothing and is carried as any other; a session
+ * reloaded into such a harness says no word until one that knows it
+ * is laid again, which reads it from the session's log.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -226,8 +235,6 @@ export function staysHandedOn(
 
 /** What of the presence a start finds says why its session stays. */
 interface Before extends StaysSaid {
-	readonly session?: string;
-	readonly machine?: string;
 	readonly state?: string;
 	readonly ended?: string;
 	readonly owner?: Pick<Owner, "pid" | "startedAt">;
@@ -241,23 +248,25 @@ interface Starting {
 
 /**
  * Why a peer made for `at` stays where no start gives it a word now:
- * what `before`, the presence it starts from, said, where that
- * presence is this session's own on this machine.
+ * what `before`, the presence it starts from, said, where the
+ * process that said it is the one making this peer and the session
+ * it said it of has not ended. So a reload says the word on, as does
+ * a log rolled over in the process that rolled it.
  *
- * It is kept as a realm's choice is (presence-realm.ts says why each
- * way back into a session finds its environment empty). One a node
- * wrote of the session on another machine names that machine and is
- * not its own, so a session carried here stays by nothing. The
- * session a log rolled over from has another id, and hands on only
- * in the process that rolled it.
+ * Any other way back is a new run, which the bound is counted for
+ * again: what makes the peer reads the word from the session's own
+ * log and settles it (stays-kept.ts), and a peer made with nothing
+ * that does says none. A presence a node wrote of the session on
+ * another machine names no process here, so a session carried here
+ * stays by nothing.
  */
 export function staysKept(
 	before: Before | undefined,
 	at: Starting,
 ): Stays | undefined {
-	const own = before?.session === at.session && before.machine === undefined;
-	const rolled = before?.ended === undefined && sameRun(before, at.owner);
-	return own || rolled ? before?.stays : undefined;
+	return before?.ended === undefined && sameRun(before, at.owner)
+		? before?.stays
+		: undefined;
 }
 
 /** A live session on this machine that stays by its start's word. */
@@ -272,9 +281,13 @@ export type StaysSettled =
 	/** Not taken, and why, for the session to be told. */
 	| { readonly untaken: string };
 
-/** One staying session as a refusal names it: who gave the word, and it. */
+/**
+ * One staying session as a refusal names it: its address and who
+ * gave its word. Its why is another session's to say and may quote
+ * what that session was told, so only its length is said here.
+ */
 function named(one: Staying): string {
-	return `${one.address} (${one.by ?? "no cell named"}: ${one.by === undefined ? `${one.why.length} letters of why` : one.why})`;
+	return `${one.address} (by ${one.by ?? "no cell named"}, a why of ${one.why.length} characters)`;
 }
 
 /**
@@ -309,5 +322,5 @@ export function staysSettled(
 
 /** What a session is told once, as its start's word is taken. */
 export function staysTold(stays: Stays, machine: string): string {
-	return `This session stays on ${machine}: its start said so${stays.by === undefined ? "" : `, by ${stays.by}`}, and why (${stays.why}). Nothing ${machine} runs to send its idle sessions away asks it to go, a carry a node orders is refused, and ${machine}'s hourly table names it with that why. It is one of at most ${MOST_STAYING} that stay so, and the word stands only here: ask a carry of yourself once the work no longer needs ${machine}.`;
+	return `This session stays on ${machine}: its start said so${stays.by === undefined ? "" : `, by ${stays.by}`}, and why (${stays.why}). Its presence says so from now on, for whatever ${machine} runs to send its idle sessions away to read before it asks one to go, and this session refuses a carry a node or another cell orders. It is one of at most ${MOST_STAYING} that stay so, and the word stands only here: ask a carry of yourself once the work no longer needs ${machine}.`;
 }

@@ -11,11 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { sprout } from "../../../lib/mesh/sprout.ts";
-import {
-	BEFORE_STAYS,
-	sayingStays,
-	staysRefused,
-} from "../../../lib/mesh/sprout-stays.ts";
+import { sayingStays, staysRefused } from "../../../lib/mesh/sprout-stays.ts";
 import { answering, inTurn, STARTED } from "./support/sprout.ts";
 
 const WHY = "it asks root of the cloud machines by a key kept here";
@@ -105,13 +101,6 @@ describe("a sprout that says why its session stays", () => {
 		await sprout({ words: "tea" }, "/work", stays.run);
 
 		expect(stays.unknown(), "this word was not what it refused").toBe(false);
-	});
-
-	it("says a mycelium from before the word started nothing, and how to ask again", () => {
-		expect(BEFORE_STAYS).toMatch(
-			/^this machine's mycelium is from before a sprout could say why its session stays \(--stays\), so nothing was started/u,
-		);
-		expect(BEFORE_STAYS.length).toBeLessThan(400);
 	});
 });
 

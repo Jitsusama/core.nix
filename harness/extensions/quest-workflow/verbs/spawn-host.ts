@@ -316,7 +316,7 @@ function plainSpawn(params: QuestToolParams): boolean {
 	const names = params.host?.trim() || params.machine?.trim();
 	// A host hands on no word that a session stays
 	// (lib/internal/quest/sessions/spawn-stays.ts).
-	const stays = params.stays?.trim();
+	const stays = params.stays !== undefined;
 	return !names && !stays && goingItsOwnWay(params).length === 0;
 }
 

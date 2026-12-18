@@ -33,7 +33,11 @@ async function stayingAndSeated() {
 	const { told, steered, window, emit } = await seated(QUEST);
 	window.open = false;
 	sayStaysGiven({ emit }, session, { why: WHY, by: "5GV2AH" });
-	expect(ownPresence()?.stays?.why, "its presence says the word").toBe(WHY);
+	// Said once the machine has answered who else stays here.
+	await until(
+		"its presence to say the word",
+		() => ownPresence()?.stays?.why === WHY,
+	);
 	return {
 		told,
 		steered: (by: string) =>

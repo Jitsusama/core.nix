@@ -107,6 +107,10 @@ function windowHolding(at: HoldsAt): string | undefined {
  * kept it here is its own to call done, and the person's own Carry is
  * no order and never comes here. A why no cell is named for may be a
  * line the person typed, so the refusal says its length alone.
+ *
+ * It binds a node that asks before it carries, as every hold here
+ * does, and is no guard: whatever moves a session's log without
+ * asking the session is stopped by nothing in this file.
  */
 function staysHolding(at: HoldsAt): string | undefined {
 	if (at.stays === undefined || at.going?.itself) return undefined;

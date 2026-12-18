@@ -43,7 +43,7 @@ import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { createPresences } from "../../../lib/mesh/presence.ts";
-import type { StaysGiven } from "../../../lib/mesh/presence-stays.ts";
+import type { Stays, StaysGiven } from "../../../lib/mesh/presence-stays.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -416,11 +416,17 @@ export interface MeshState {
 	 */
 	heldAsks?: Map<string, readonly HeldAsk[]>;
 	/**
-	 * The word each session's start gave of why it stays, as its seed
-	 * said it on the bus, by session: held until the peer reads it
-	 * (stays-at-start.ts).
+	 * The word each session's start gave of why it stays, as its
+	 * environment held it or its seed said it on the bus, by session:
+	 * held until it is settled (stays-at-start.ts).
 	 */
 	staysGiven?: Map<string, StaysGiven>;
+	/**
+	 * What each session's word came to in the run this runtime is of,
+	 * by session: the word as taken, or null where it was not, so a
+	 * start made again in the run judges and tells nothing twice.
+	 */
+	staysSettled?: Map<string, Stays | null>;
 	readonly unlanded: Landing[];
 	readonly undone: SessionEvent[];
 	/** What this session proposed before its peer was made, kept once it is. */

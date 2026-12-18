@@ -32,6 +32,7 @@ import {
 	parseQuestFrontMatter,
 	serializeQuestFrontMatter,
 } from "../../../../lib/internal/quest/documents/frontmatter.ts";
+import { roomLayout } from "../../../../lib/internal/room/layout.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
@@ -433,6 +434,7 @@ describe("the word that its session stays a spawn hands on", () => {
 	});
 
 	it.each([
+		["empty", { stays: " " }, "this one is empty"],
 		["no sentence", { stays: "--- 12" }, "without a letter in it"],
 		[
 			"past its most characters",
@@ -469,6 +471,24 @@ describe("the word that its session stays a spawn hands on", () => {
 		expect(result.guidance).toContain(why);
 		expect(result.guidance).toContain("othing was started");
 		expect(spawned, "no terminal was opened").toBeUndefined();
+	});
+
+	it("starts nothing where it is asked from a cloud machine and names no other, saying why", async () => {
+		const { id, run } = await quest("Alpha");
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(tmpRoot, "worker.sock"));
+
+		try {
+			const result = refused(
+				await run({ action: "spawn-tab", id, stays: WHY }),
+			);
+
+			expect(result.guidance).toContain(
+				"is a cloud machine, where no session stays by a start's word, so nothing was started",
+			);
+			expect(spawned, "no terminal was opened").toBeUndefined();
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });
 
@@ -1112,6 +1132,10 @@ describe("the fence a whole spawn tells the realm's node", () => {
 			await run({ action: "spawn-tab", id, stays: "the key is kept here" }),
 		);
 
+		expect(
+			JSON.stringify(asked),
+			"no cloud machine is asked for it",
+		).not.toContain("cloud");
 		const start = asked[1] as { Start: { command: readonly string[] } };
 		const word = start.Start.command.find((one) =>
 			one.startsWith(`${STAYS_VARIABLE}=`),
@@ -1119,6 +1143,76 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		expect(
 			JSON.parse(word?.slice(STAYS_VARIABLE.length + 1) ?? "null"),
 		).toEqual({ why: "the key is kept here", by: questAddress(id) });
+	});
+
+	// Naming no machine, a spawn goes wherever the node places work
+	// that needs a cloud machine; one that says its session stays is
+	// of work this machine alone can do.
+	it("starts a pi that stays held on this machine, though the node would place it elsewhere", async () => {
+		const { id, run } = await quest("Alpha");
+		joinSpawns("the test lets spawns join");
+		const asked = await nodeHere(undefined, "skiff");
+
+		succeeded(
+			await run({ action: "spawn-tab", id, stays: "the key is kept here" }),
+		);
+
+		expect(asked[0], "it is asked of this machine alone").toMatchObject({
+			Place: { needs: [{ machine: here }] },
+		});
+		expect(asked[1], "and is started held there").toMatchObject({
+			Start: { work: { needs: [{ machine: here }] } },
+		});
+	});
+
+	it("starts nothing where a pi that stays would land on a cloud machine its needs name", async () => {
+		const { id, run } = await quest("Alpha");
+		const asked = await nodeHere(undefined, "skiff");
+
+		const result = refused(
+			await run({
+				action: "spawn-tab",
+				id,
+				stays: "the key is kept here",
+				needs: ["cloud"],
+			}),
+		);
+
+		expect(result.guidance).toContain(
+			"skiff is a cloud machine, where no session stays by a start's word, so nothing was started",
+		);
+		expect(JSON.stringify(asked), "nothing was started").not.toContain("Start");
+		expect(spawned, "no terminal was opened").toBeUndefined();
+	});
+
+	it("starts nothing where a pi that stays names a cloud machine", async () => {
+		const { id, run } = await quest("Alpha");
+		const asked = await nodeHere();
+		const room = `${roomLayout().machines ?? ""}tern-7`;
+
+		const result = refused(
+			await run({
+				action: "spawn-tab",
+				id,
+				stays: "the key is kept here",
+				machine: room,
+			}),
+		);
+
+		expect(result.guidance).toContain(
+			`${room} is a cloud machine, where no session stays by a start's word, so nothing was started`,
+		);
+		expect(JSON.stringify(asked), "nothing was started").not.toContain("Start");
+	});
+
+	// Judged by what the call alone says before anything is read for it.
+	it("asks its node nothing for a word that it stays which is no sentence", async () => {
+		const { id, run } = await quest("Alpha");
+		const asked = await nodeHere();
+
+		refused(await run({ action: "spawn-tab", id, stays: "--- 12" }));
+
+		expect(asked).toEqual([]);
 	});
 
 	it("tells it strict for a strict session's spawn, which no pi lifts", async () => {

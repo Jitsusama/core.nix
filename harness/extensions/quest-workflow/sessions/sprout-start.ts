@@ -162,8 +162,9 @@ export async function startSprouted(
 		const log = seedLog(ctx, (type, data) => pi.appendEntry(type, data));
 		keepSeed(log, raw);
 		// Why it stays where it starts, for whatever keeps its presence:
-		// said at each start handed the seed, which only the machine it
-		// was sprouted on is (lib/mesh/presence-stays.ts).
+		// said at the one start that reads the seed, its first, on the
+		// machine it was sprouted on. The session's own log keeps the
+		// word it took from then on (lib/mesh/stays-kept.ts).
 		if (handed.stays && log.session) {
 			sayStaysGiven(pi.events, log.session, {
 				why: handed.stays,

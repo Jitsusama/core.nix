@@ -374,3 +374,27 @@ describe("a start the node is asked nothing for", () => {
 		expect(asked, "a plan lowers nothing").toEqual([]);
 	});
 });
+
+// A session its host holds is reached through that host, and the
+// spawn answers there: so the word is judged before that answer.
+describe("a spawn that says why its session stays, where a pi host holds its hypha's session", () => {
+	it("starts nothing and reaches nothing, since the word is a start's alone", async () => {
+		const { id, run } = await hyphaWithAnEndedSession();
+		hosted.set(SESSION, { key: "work-background", realm: "work", open: true });
+
+		const result = refused(
+			await run({
+				action: "spawn-tab",
+				id,
+				machine: here,
+				stays: "the key is kept here",
+			}),
+		);
+
+		expect(result.guidance).toContain(
+			`This spawn takes up session ${SESSION}, which has started, and the word that a session stays is given at its start alone, so nothing was started.`,
+		);
+		expect(spawned, "no window was opened").toBeUndefined();
+		expect(begunAs(SESSION), "and nothing was listed for it").toBeUndefined();
+	});
+});

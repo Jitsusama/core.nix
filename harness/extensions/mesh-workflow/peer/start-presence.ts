@@ -214,6 +214,14 @@ export function presenceAtStart(
 	// Kept only once what its log kept is taken up, so the log never
 	// says of this machine what a presence here held before that.
 	let keepingHeard = false;
+	// Why it stays on this machine, where its start said (stays-at-start.ts).
+	const staying = staysAtStart(m, started, {
+		session,
+		...(earlier === undefined ? {} : { previous: earlier }),
+		machine: here,
+		branch,
+		owner,
+	});
 	const peer = localPeer({
 		live: () => m.live,
 		session,
@@ -256,8 +264,7 @@ export function presenceAtStart(
 		fence: fenceKindOf(m.env),
 		// Which starter chose its realm, where one did (presence-realm.ts).
 		...realmChosenAtStart(m, started),
-		// Why it stays on this machine, where its start said (stays-at-start.ts).
-		stays: staysAtStart(m, started, session),
+		stays: staying.stays,
 		// Which steps a node may write in a word that a carry of this
 		// session failed, since this harness believes no other.
 		carryFailedSteps: CARRY_FAILED_STEPS,
@@ -310,6 +317,7 @@ export function presenceAtStart(
 	m.keepAfterMove = (moved) => {
 		keeper = sensesOver(moved);
 		keepHeard = heardOver(moved);
+		staying.keepOver(moved);
 		try {
 			keepSenses(peer.senses);
 		} catch {

@@ -172,26 +172,41 @@ describe("why it stays, as this session's peer says it", () => {
 		expect(said(at)).toEqual(word);
 	});
 
-	it.each([
-		["the process that parked it", { pid: 4100, startedAt: 1000 }],
-		["another process", { pid: 5200, startedAt: 2000 }],
-	])("keeps it through a park and a wake in %s", (_, owner) => {
+	it("says it while it is parked", () => {
 		const at = here();
+
 		localPeer({ ...at, stays: () => word }).park();
-		expect(said(at), "parked").toEqual(word);
+
+		expect(said(at)).toEqual(word);
+	});
+
+	// Each is a new run, which the machine's bound is counted for
+	// again: the word is then its start's to hand on, read from the
+	// session's own log (stays-kept.ts), and never the presence's.
+	it.each([
+		[
+			"a wake from a park in the process that parked it",
+			(peer: ReturnType<typeof localPeer>) => peer.park(),
+			{ pid: 4100, startedAt: 1000 },
+		],
+		[
+			"another process starting it again in place",
+			() => {},
+			{ pid: 5200, startedAt: 2000 },
+		],
+		[
+			"its own process taking it up again once it ended",
+			(peer: ReturnType<typeof localPeer>) => peer.end(),
+			{ pid: 4100, startedAt: 1000 },
+		],
+	])("hands on none from its presence at %s", (_, leaves, owner) => {
+		const at = here();
+		leaves(localPeer({ ...at, stays: () => word }));
 
 		localPeer({ ...at, owner });
 
-		expect(said(at), "woken").toEqual(word);
-	});
-
-	it("keeps it once another process starts it again in place", () => {
-		const at = here();
-		localPeer({ ...at, stays: () => word });
-
-		localPeer({ ...at, owner: { pid: 5200, startedAt: 2000 } });
-
-		expect(said(at)).toEqual(word);
+		expect(at.presences.of(session)).toBeDefined();
+		expect(said(at)).toBeUndefined();
 	});
 
 	it("keeps it through a log rolled over in its own process", () => {
@@ -313,12 +328,17 @@ describe("what comes of a start's word", () => {
 		expect(came).toEqual({ untaken: expect.any(String) });
 		const { untaken } = came as { untaken: string };
 		expect(untaken).toContain(`osprey already has ${MOST_STAYING} sessions`);
-		expect(untaken).toContain(`STAY00 (7M6JKG: ${word.why})`);
+		expect(untaken).toContain(
+			`STAY00 (by 7M6JKG, a why of ${word.why.length} characters)`,
+		);
 		expect(untaken).toContain("STAY03");
+		expect(untaken, "another session's why is its own to say").not.toContain(
+			word.why,
+		);
 		expect(untaken).toContain("Tell 7M6JKG now");
 	});
 
-	it("says of one that stays by no cell's word only how long its why is", () => {
+	it("says of one that stays by no cell's word that none is named", () => {
 		const typed = "a line he typed of his own realm";
 		const came = staysSettled(given, {
 			machine: "osprey",
@@ -332,7 +352,7 @@ describe("what comes of a start's word", () => {
 
 		const { untaken } = came as { untaken: string };
 		expect(untaken).toContain(
-			`TYPIST (no cell named: ${typed.length} letters of why)`,
+			`TYPIST (by no cell named, a why of ${typed.length} characters)`,
 		);
 		expect(untaken).not.toContain(typed);
 	});
@@ -370,5 +390,13 @@ describe("what a session is told once its word is taken", () => {
 		expect(told).toContain("by 7M6JKG");
 		expect(told).toContain(word.why);
 		expect(told).toContain(`at most ${MOST_STAYING}`);
+	});
+
+	it("says what its own harness does, and of no table another program keeps", () => {
+		const told = staysTold(word, "osprey");
+
+		expect(told).toContain("Its presence says so from now on");
+		expect(told).toContain("refuses a carry a node or another cell orders");
+		expect(told).not.toContain("table");
 	});
 });
