@@ -394,6 +394,40 @@ async fn a_machine_a_look_would_stop_is_cordoned_three_minutes_before_it_is_aske
     assert!(cordoned(&skiff), "it is cordoned anew before its next stop");
 }
 
+// A look's instant trails its tick by what the look read first,
+// which differs look to look, so the third look after the one that
+// cordoned comes a little under three minutes on as often as a
+// little over. Its stop is asked at that look either way: held to
+// three whole minutes, one that came milliseconds short waited a
+// look more, a minute of a machine nothing is on at each stop. The
+// second look on is still too soon.
+#[tokio::test]
+async fn a_stop_is_asked_at_the_third_look_on_though_it_comes_a_little_early() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_that_made_osprey(dir.path(), &says(0, 0), "exit 0");
+    let folder = looks(dir.path());
+    let hands = Hands::default();
+    let began = Instant::now();
+    let early = Duration::from_millis(20);
+    let late = Duration::from_secs(2);
+    for (look, after, stood) in [
+        ("that first would stop it", Duration::ZERO, false),
+        ("second on, come late", 2 * LOOKS_EVERY + late, false),
+        (
+            "third on, come early",
+            (3 * LOOKS_EVERY).saturating_sub(early),
+            true,
+        ),
+    ] {
+        let at = (folder.as_path(), began + after);
+        assert_eq!(
+            skiff.stood_aside("osprey", None, &hands, at).await,
+            stood,
+            "at the look {look}, {after:?} after the cordon"
+        );
+    }
+}
+
 // Nothing is cordoned by a node that isn't the one to act, by one
 // that nothing says how to empty, or for a machine its watch would
 // stop or root's file doesn't name: a cordon is laid only by the
