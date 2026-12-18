@@ -218,6 +218,16 @@ describe("what a pass reads of this machine for a folder no record speaks for", 
 		);
 	});
 
+	it("says what the pass's records say of a session that began under the folder, and nothing of a folder they name none under", () => {
+		const spoken = `session ${LISTED} has a record here that was never closed`;
+		const { reading } = here(() => ({}), {
+			named: { ...naming(), under: new Map([[FOLDER, spoken]]) },
+		});
+
+		expect(reading.spokenUnder(FOLDER)).toBe(spoken);
+		expect(reading.spokenUnder(join(root, "another"))).toBeUndefined();
+	});
+
 	it("throws where the pass read no session's record whole, asked of a session under the folder or of the node", async () => {
 		const { reading, calls } = here(() => ({}));
 

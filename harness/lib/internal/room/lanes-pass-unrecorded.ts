@@ -17,9 +17,11 @@
  * wherever it is stopped, a pass takes the sayings out of the file
  * before it reads anything else ({@link unrecordedBegun}) and
  * keeps them again at its end, for the folders it still found so.
- * A pass that stands down says the line, sets none aside, and
- * neither makes a saying nor forgets one: at its end it reads the
- * file anew and lays over it only what it read of each folder's
+ * A pass that stands down says the line, sets none aside and
+ * makes no saying, and it forgets as any pass does: it keeps
+ * again only the saying of a folder it too found due, so one it
+ * saw somebody in, or couldn't read, is said anew by the pass
+ * that next finds it so. It keeps what it read of each folder's
  * writes, so a walk that ran past its time is not made again that
  * day. A pass asked only to list holds no lock, and writes nothing
  * to the file at all: a hand's listing changes nothing a timer's
@@ -100,13 +102,8 @@ export interface UnrecordedPassed {
 	kept: number;
 	firstKept?: string;
 	readonly would: WouldAside[];
-	/**
-	 * What to keep of each beside the list, once the list is written:
-	 * for a pass that stood down (`down`), only what it read of the
-	 * folders it read, laid over the file as it then stands.
-	 */
+	/** What to keep of each beside the list, once the list is written. */
 	readonly known: Map<string, UnrecordedKnown>;
-	readonly down: boolean;
 	/** Those this pass was the first to say would be set aside. */
 	readonly saidNow: Set<string>;
 }
@@ -146,8 +143,8 @@ const unsaid = (
  * else of the machine, and takes every saying out of it: they are
  * this pass's to keep again at its end, so one stopped anywhere
  * before it has forgotten them, as a pass that kept the folder
- * would have. A pass that stands down for `down`, and one that
- * holds no lock, leaves the file as it is. Where the sayings
+ * would have, one that stands down for `down` included. A pass
+ * that holds no lock leaves the file as it is. Where the sayings
  * couldn't be taken out the pass sets none aside, as one that
  * stands down. A folder this pass put `back` where it stood has
  * no saying: one kept at its name was of whatever lay there while
@@ -165,10 +162,9 @@ export function unrecordedBegun(
 		const { said: _, ...read } = before.get(folder) ?? {};
 		if (before.has(folder)) before.set(folder, read);
 	}
-	if (down !== undefined || un.unlocked === true || !said) {
-		return { before, down };
-	}
-	return { before, down: knownWritten(un.knownAt, unsaid(before)) };
+	if (un.unlocked === true || !said) return { before, down };
+	const unwritten = knownWritten(un.knownAt, unsaid(before));
+	return { before, down: down ?? unwritten };
 }
 
 /** What a pass that only says a folder would be set aside says of why it didn't. */
@@ -198,8 +194,8 @@ async function whole(
  * every saying is forgotten.
  *
  * What it answers to keep of each folder holds a saying only for a
- * folder this pass found it would set aside, and none where the
- * pass stands down, which leaves each saying as the file has it.
+ * folder this pass found it would set aside: the one a pass before
+ * made, or this pass's own where it doesn't stand down.
  */
 export async function unrecordedPassed(
 	ask: {
@@ -221,11 +217,7 @@ export async function unrecordedPassed(
 		would: [],
 		// Where no list was written, what was read of each folder's
 		// writes is as true as it was.
-		known:
-			at.unlisted !== undefined && down === undefined
-				? unsaid(before)
-				: new Map(),
-		down: down !== undefined,
+		known: at.unlisted !== undefined ? unsaid(before) : new Map(),
 		saidNow: new Set(),
 	};
 	if (at.unlisted !== undefined) return done;
@@ -367,19 +359,15 @@ export function unrecordedCounted(
 	unwritten: string | undefined,
 ): UnrecordedCounted {
 	let wouldUnkept: string | undefined;
-	const nothingRead = passed?.down === true && passed.known.size === 0;
 	const knownAt = un?.unlocked === true ? undefined : un?.knownAt;
-	if (passed !== undefined && knownAt !== undefined && !nothingRead) {
+	if (passed !== undefined && knownAt !== undefined) {
 		if (unwritten !== undefined) {
 			for (const folder of passed.saidNow) {
 				const { newest } = passed.known.get(folder) ?? {};
 				passed.known.set(folder, newest === undefined ? {} : { newest });
 			}
 		}
-		wouldUnkept = knownWritten(
-			knownAt,
-			passed.down ? laidOver(knownRead(knownAt), passed.known) : passed.known,
-		);
+		wouldUnkept = knownWritten(knownAt, passed.known);
 	}
 	return {
 		unrecorded: rows.filter((one) => one.unrecorded === true).length,
@@ -392,23 +380,6 @@ export function unrecordedCounted(
 		would: passed?.would ?? [],
 		...(wouldUnkept === undefined ? {} : { wouldUnkept }),
 	};
-}
-
-/**
- * The file as it stands with what a pass that stood down read of
- * each folder's writes laid over it: every saying stays the
- * file's, whatever the pass held of one.
- */
-function laidOver(
-	file: ReadonlyMap<string, UnrecordedKnown>,
-	read: ReadonlyMap<string, UnrecordedKnown>,
-): Map<string, UnrecordedKnown> {
-	const kept = new Map(file);
-	for (const [folder, { said: _, ...mine }] of read) {
-		const { said } = file.get(folder) ?? {};
-		kept.set(folder, { ...mine, ...(said === undefined ? {} : { said }) });
-	}
-	return kept;
 }
 
 /** What a pass's line says of the folders no record speaks for, where it lists any. */

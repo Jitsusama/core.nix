@@ -6,7 +6,8 @@
  * else it does, whatever it can read of the machine, a pass that
  * stands down leaves it, and one that can't be put back, or whose
  * note names another place than its own name under the room's
- * trees, never goes.
+ * trees, never goes. And one whose readings were made, which
+ * nothing is owed, never goes while a folder lies at its name.
  */
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -309,5 +310,50 @@ describe("a folder set aside that is still to be put back, at the sweep's pass",
 		);
 		expect(lies(set)).toBe("gone");
 		expect(went).not.toContain(set);
+	});
+});
+
+describe("a folder set aside as one no record spoke for, its readings made, at the sweep's pass", () => {
+	/** Sets the folder aside with a note that says nothing is owed. */
+	function settled(at: Room) {
+		const set = stopped(at);
+		const { owed: _, ...whole } = rowOf(at, NOW).note ?? { owed: "" };
+		noteKept(placeOf(at), basename(at.nobodys), whole as LaneNote);
+		return set;
+	}
+
+	it("never goes, its quiet days begun again, while a folder lies at its name", async () => {
+		const at = roomIn(made);
+		const set = settled(at);
+		// Somebody began at its name since, and reads that folder as theirs.
+		mkdirSync(at.nobodys);
+		const went: string[] = [];
+		const later = passOver(at, NOW + 40 * DAY);
+
+		await lanesPass({ ...later.ask, asides: asides(at, went) });
+
+		expect(went).toEqual([]);
+		expect(lies(set.at)).toBe("there");
+		expect(readFileSync(later.ask.listAt, "utf8")).toContain(
+			"kept aside: a folder lies where it stood, and whoever made that one may ask for this one back, so its quiet days begin again",
+		);
+		expect(noteOf(at)).toMatchObject({
+			quietSince: "2027-01-27T12:00:00.000Z",
+		});
+	});
+
+	it("has its quiet days run on, by its note, where no folder lies at its name", async () => {
+		const at = roomIn(made);
+		settled(at);
+		const later = passOver(at, NOW + 40 * DAY);
+
+		await lanesPass({ ...later.ask, asides: asides(at) });
+
+		expect(readFileSync(later.ask.listAt, "utf8")).not.toContain(
+			"a folder lies where it stood",
+		);
+		expect(noteOf(at)).toMatchObject({
+			quietSince: new Date(NOW).toISOString(),
+		});
 	});
 });

@@ -181,6 +181,6 @@ reached are a place's, told in its machines' config.
   every saying as it begins, before it reads anything else, and
   keeps again at its end those it holds to, and sets none aside
   where it couldn't take them out; a folder put back where it
-  stood has no saying; one that stands down neither makes nor
-  forgets one, nor brings back one a whole pass forgot while it
-  ran; and one that holds no lock writes nothing of them.
+  stood has no saying; one that stands down makes none and
+  keeps again only that of a folder it too finds due; and one
+  that holds no lock writes nothing of them.

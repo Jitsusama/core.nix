@@ -297,7 +297,7 @@ describe("whether this machine's nodes answer, asked of no session of theirs", (
 
 describe("the sessions this machine's nodes know, for a folder no record names one for", () => {
 	const listing = (...ids: unknown[]) => ({
-		Ok: { Sessions: ids.map((id) => ({ id, state: "parked" })) },
+		Ok: { Sessions: ids.map((id) => ({ id, state: "idle" })) },
 	});
 
 	it("are those of a session's shape each node lists, as ended only where it lists them so, asked by the system's reader at the worker socket", async () => {
@@ -346,6 +346,22 @@ describe("the sessions this machine's nodes know, for a folder no record names o
 			{ id: ENDED, ended: false },
 			{ id: LIVING, ended: false },
 			{ id: NOBODY, ended: false },
+		]);
+	});
+
+	it("are no ended ones where the node holds a session ended and its presence says parked, as it does one parked on any machine", async () => {
+		const { seen } = sight({
+			Ok: {
+				Sessions: [
+					{ id: LIVING, state: "ended", presence: { state: "parked" } },
+					{ id: ENDED, state: "ended", presence: { state: "listening" } },
+				],
+			},
+		});
+
+		expect(await nodeKnows(seen)).toEqual([
+			{ id: LIVING, ended: false },
+			{ id: ENDED, ended: true },
 		]);
 	});
 

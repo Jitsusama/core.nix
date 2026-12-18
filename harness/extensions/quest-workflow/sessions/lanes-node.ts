@@ -252,8 +252,11 @@ export async function nodeAnswers(
 /**
  * The sessions of a session's shape that a node's answer lists,
  * each with whether it lists it as ended, or nothing where it lists
- * none readably. Only the state `ended` is one: any other, or none,
- * is a session it doesn't say ended.
+ * none readably. Only the state `ended` is one, and never where the
+ * session's presence says parked: the node holds a session parked
+ * between turns, its process gone, as ended too, on whatever
+ * machine, and that one lives (`lib/mesh/liveness.ts`). Any other
+ * state, or none, is a session it doesn't say ended.
  */
 function sessionsListed(stdout: string): NodeKnown[] | undefined {
 	let said: unknown;
@@ -272,7 +275,11 @@ function sessionsListed(stdout: string): NodeKnown[] | undefined {
 		if (!isRecord(one) || typeof id !== "string") return undefined;
 		// One of another shape is no session a start made a folder for.
 		if (SESSION_ID.test(id)) {
-			listed.push({ id, ended: one.state === "ended" });
+			const presence = isRecord(one.presence) ? one.presence.state : undefined;
+			listed.push({
+				id,
+				ended: one.state === "ended" && presence !== "parked",
+			});
 		}
 	}
 	return listed;

@@ -297,7 +297,7 @@ describe("the bytes a folder holds, counted for the list", () => {
 	it("are all it holds where the count reached its end", async () => {
 		const counted = await sizing()(holding());
 
-		expect(counted.more).toBe(false);
+		expect(counted).toMatchObject({ more: false });
 		expect(counted.bytes).toBeGreaterThanOrEqual(8000);
 	});
 

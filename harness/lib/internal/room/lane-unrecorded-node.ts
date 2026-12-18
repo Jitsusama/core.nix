@@ -40,13 +40,17 @@
  * log of it, as one whose log went to Drive ninety days after its
  * last write, or keeps no handover of it, as one whose hypha was
  * sealed since: the node has no ask that lists the ends it keeps.
+ * And a handover is a file in a hypha's scratch, which a command
+ * fenced to that hypha can remove, or unsay by an arrival's record
+ * written beside it (`../carry/closed-here.ts`): the folder of a
+ * session only a handover keeps is then read as nobody's.
  */
 
 import { basename } from "node:path";
 import type { Standing } from "../../core/work/node-stands.ts";
 import { tailOf } from "./lane.ts";
 
-/** A session the node lists, and whether it lists it as ended. */
+/** A session the node lists, and whether it lists it as ended, which it never does one parked. */
 export interface NodeKnown {
 	readonly id: string;
 	readonly ended: boolean;

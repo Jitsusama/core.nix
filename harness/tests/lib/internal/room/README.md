@@ -120,7 +120,7 @@ machine reads it, and where its sessions keep the work tool's trees.
   of it; left aside where its note says it stood anywhere but at
   its own name under the trees, or by a pass that stands down,
   and never gone, its quiet days begun again, while a folder lies
-  at its name.
+  at its name, as one whose readings were made never is either.
 - **`lane-unrecorded-node.test.ts`**: the node asked of such a
   folder: which sessions it is asked of, those a record names for
   it and those this machine keeps a log of among them, which
@@ -140,9 +140,10 @@ machine reads it, and where its sessions keep the work tool's trees.
   pass begins, before it reads its sessions, and kept again at its
   end, so the pass after one stopped before its end says it anew;
   none set aside by a pass that couldn't take the sayings out;
-  never brought back by a pass that stands down while a whole pass
-  forgets it; and the file left as it is by a pass that holds no
-  lock.
+  forgotten by a pass that stands down and finds somebody in the
+  folder or wrote no list; and the file left as it is by a pass
+  that holds no lock, one a whole pass forgets beside it
+  included.
 - **`lanes-pass-unrecorded.test.ts`**: at that pass, a folder no
   record speaks for: only said by the first pass that finds it
   unwritten seven days, set aside whole with its note by a pass on

@@ -586,7 +586,7 @@ describe("a folder set aside, asked back by a session", () => {
 			now: () => Date.parse("2026-12-19T09:00:00Z"),
 		});
 
-		expect(back.given).toBe(true);
+		expect(back).toMatchObject({ given: true });
 		expect(back.line).toContain(
 			"It was set aside as a folder no record spoke for, so a record of a living session was missed, which this machine's sweep says at each pass while the folder stands",
 		);
@@ -603,7 +603,7 @@ describe("a folder set aside, asked back by a session", () => {
 
 		const back = await laneBack({ ...at.asking, missedAt: missed });
 
-		expect(back.given).toBe(true);
+		expect(back).toMatchObject({ given: true });
 		expect(back.line).not.toContain("no record spoke for");
 		expect(lies(missed)).toBe("gone");
 		expect(missedLines(missed)).toEqual([]);

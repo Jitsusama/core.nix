@@ -84,10 +84,11 @@ of every session is here.
   ask of, it asks them of an id no session bears, the same way, to
   hear whether they answer at all: no folder no record speaks for
   is set aside on a pass whose node didn't. And it asks them which
-  sessions they know and whether each is listed as ended, under
-  the same check, so the pass can ask how those stand whose ids
-  end as such a folder's name does, and keep the folder of one
-  listed as anything else.
+  sessions they know and whether each is listed as ended, which
+  one whose presence says parked never is, under the same check,
+  so the pass can ask how those stand whose ids end as such a
+  folder's name does, and keep the folder of one listed as
+  anything else.
 - `asker-at-birth.ts`: who a hypha says asked for it as it is made:
   the person where the run that makes it is on a line of theirs,
   else the hypha its session is on, whose work it then is and whose

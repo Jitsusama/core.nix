@@ -143,7 +143,34 @@ describe("what a pass said of a folder no record speaks for, kept beside the lis
 		expect(lies(at.nobodys)).toBe("there");
 	});
 
-	it("stays forgotten through a pass that stands down while a whole pass forgets it, so the pass after says it anew", async () => {
+	it("is forgotten by a pass that stands down and finds somebody in the folder, so the pass after says it anew", async () => {
+		const at = roomIn(made);
+		const first = passOver(at, NOW);
+		await lanesPass(first.ask);
+		const down = {
+			standsDown: async () => "the person is on a call",
+			busy: async () => new Set([at.nobodys]),
+		};
+
+		const stood = await lanesPass(passOver(at, NOW + DAY, {}, down).ask);
+		const known = knownRead(first.unrecorded.knownAt);
+		const after = await lanesPass(passOver(at, NOW + DAY + QUARTER_HOUR).ask);
+
+		expect(stood).toMatchObject({ unrecordedAsided: 0, unrecordedKept: 1 });
+		expect(known.get(at.nobodys)).toEqual({ newest: NEWEST });
+		// The one it too found due keeps the day it was first said on.
+		expect(known.get(at.unknown)).toEqual({
+			newest: "2026-12-11T12:00:00.000Z",
+			said: SAID,
+		});
+		expect(after.would.map((one) => [one.folder, one.notNow])).toEqual([
+			[at.nobodys, FIRST],
+		]);
+		expect(lies(at.nobodys)).toBe("there");
+		expect(lies(at.unknown)).toBe("gone");
+	});
+
+	it("stays forgotten through a pass that holds no lock while a whole pass forgets it, so the pass after says it anew", async () => {
 		const at = roomIn(made);
 		await lanesPass(passOver(at, NOW).ask);
 		let ran = false;
@@ -152,6 +179,7 @@ describe("what a pass said of a folder no record speaks for, kept beside the lis
 			at,
 			NOW + QUARTER_HOUR,
 			{
+				unlocked: true,
 				newest: async () => {
 					if (!ran) {
 						ran = true;
@@ -174,14 +202,16 @@ describe("what a pass said of a folder no record speaks for, kept beside the lis
 			"this pass sets none aside (it was asked only to list)",
 			"this pass sets none aside (it was asked only to list)",
 		]);
-		expect(known.get(at.nobodys)).toEqual({ newest: NEWEST });
-		expect(known.get(at.unknown)).toEqual({ newest: NEWEST });
+		// The file is as the whole pass left it: the listing wrote nothing.
+		const whole = { newest: "2026-12-10T12:15:00.000Z" };
+		expect(known.get(at.nobodys)).toEqual(whole);
+		expect(known.get(at.unknown)).toEqual(whole);
 		expect(after).toMatchObject({ unrecordedAsided: 0 });
 		expect(after.would.map((one) => one.notNow)).toEqual([FIRST, FIRST]);
 		expect(lies(at.nobodys)).toBe("there");
 	});
 
-	it("is left as the file has it by a pass that stands down and read nothing, its list unwritten", async () => {
+	it("is forgotten by a pass that stands down and wrote no list, what was read of the folder's writes kept", async () => {
 		const at = roomIn(made);
 		const first = passOver(at, NOW);
 		await lanesPass(first.ask);
@@ -193,7 +223,6 @@ describe("what a pass said of a folder no record speaks for, kept beside the lis
 
 		expect(knownRead(first.unrecorded.knownAt).get(at.nobodys)).toEqual({
 			newest: NEWEST,
-			said: SAID,
 		});
 	});
 });

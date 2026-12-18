@@ -1,0 +1,7 @@
+{
+	"name": "WALKED_WITHIN_MS",
+	"where": "lib/internal/room/lane-unrecorded.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long the sweep's pass walks one session folder no record speaks for to find its newest write. A walk cut short there reads nothing whole, so the folder stays and is walked again a day later: one deep folder can't hold the pass, which keeps its lock through every walk, from the rest."
+}

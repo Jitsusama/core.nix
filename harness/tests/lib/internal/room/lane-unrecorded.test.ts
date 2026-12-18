@@ -274,6 +274,27 @@ describe("whether a folder no record speaks for may be set aside", () => {
 		expect(lies(path)).toBe("there");
 	});
 
+	it("may not where a link leads to the room's trees, since who stands where is read by the disk's own paths", async () => {
+		const at = roomIn(made);
+		const linked = join(at.state, "trees-by-a-link");
+		symlinkSync(at.trees, linked);
+		const { unrecorded } = unrecording(at, NOW, { trees: linked });
+		const lane = row(join(linked, basename(at.nobodys)));
+
+		expect(await unrecordedRead(unrecorded, lane)).toEqual({
+			due: false,
+			why: "it is no real folder of this account's right under the room's trees at that path",
+		});
+		expect(
+			await unrecordedAside(unrecorded, lane, {
+				due: true,
+				newest: NOW - 8 * DAY,
+				why: "as a pass read",
+			}),
+		).toMatchObject({ kind: "stays" });
+		expect(lies(at.nobodys)).toBe("there");
+	});
+
 	it("may not while its newest write is seven days old to the millisecond, and may the moment after", async () => {
 		const at = roomIn(made);
 		const on = unrecording(at, NOW, {
