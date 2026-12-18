@@ -757,6 +757,32 @@ def test_her_window_is_taken_as_she_plays(shell: Shell) -> None:
     scene("her window is taken as she plays frame-by-frame", play)
 
 
+def test_her_window_is_taken_as_she_sits(shell: Shell) -> None:
+    """Slowed only: her two-thirds window taken into a third's column, she sat, a letter laid."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        shell.opened("the third")
+        shell.as_account("niri msg action set-column-width '33.333%'")
+        time.sleep(1)
+        taken = shell.opened("the two thirds")
+        shell.as_account("niri msg action set-column-width '66.667%'")
+        time.sleep(1)
+        say_letters(shell, 1)
+        waited(heard, rests(taken, 1), 60 + 60 * SLOW, "the letter lies on the two thirds")
+        time.sleep(2)
+        note(f"q sat: {label(heard.last)}")
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        burst(shell, heard, "q1-taken-as-she-sits", lies(1, 300), 20 + 20 * SLOW)
+        note(f"q after: {label(heard.last)}")
+        note("q1 windows: " + shell.as_account("niri msg --json windows").strip())
+        say_letters(shell, "held")
+
+    scene("her window is taken as she sits frame-by-frame", play)
+
+
 def high(window: Json, letters: int) -> Callable[[Json | None], bool]:
     """Test she rests on that window over the stack's lower row with the pile laid."""
     rested = rests(window, letters)
