@@ -8696,9 +8696,9 @@ any surface is, of the program declared as `proves_surfaces` alone,
 and refused of the portal as of any asker no unit proves (Biddings,
 Arrangements): each lets something go out in the person's name. The
 proof vouches for less than a surface's own does. A line the portal
-says the person typed to a cell lays no time of theirs, which its
-`Keyed` of that cell does (The Person's Marks), and a sprout that
-says `typed_here` is not kept as typed by it.
+says the person typed to a cell is held as theirs, as its `Keyed`
+of that cell is (The Person's Marks); a sprout that says
+`typed_here` is not kept as typed by it.
 The node says a proved word in the `asked` of the start that
 sprout makes and keeps it on that start's line (a start's `asked`,
 above), where the session it begins reads it (`StartedOwn`, The
@@ -14176,8 +14176,9 @@ but the address of the session that asks. The node holds a line of
 the person's to a session in three ways and no other, each seen by
 itself or taken from a program it proved. One is a steer it took at
 its own socket, saw the person's
-own login say, laid `typed` on and proved the launcher asked (The
-Person's Marks), and of no other surface, a page among them, once
+own login say, laid `typed` on and proved the launcher or the
+portal asked (The Person's Marks), and of no other surface, a page
+among them, once
 that steer was written into an inbox here or
 answered as told by the link that took it to the session's machine:
 it holds it for each session the steer was routed to, by the address
@@ -14254,8 +14255,8 @@ another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where
 either lacks, such a session is vouched only by a line sent it from
-the launcher, as this machine proves. The proof of a surface, of a
-pi and of that program
+the launcher or the portal, as this machine proves. The proof of a
+surface, of a pi and of that program
 holds against habit and mistake, not against a process of the
 person's account that no fence holds (The Person's Marks). The
 address of a session on another machine is that machine's node's

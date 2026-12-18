@@ -336,7 +336,8 @@ in
                   in words that say what the session does instead. The
                   person asking at the machine itself is held to no
                   line. What counts is a line this machine's own node
-                  saw: one sent from the launcher, as it proves, or one a
+                  saw: one sent from the launcher or the portal, as it
+                  proves, or one a
                   session's own pi said typed here where its commands
                   are fenced from it. A key typed in a window joined
                   to a session counts only where the program that

@@ -36,8 +36,9 @@ apart from itself:
 - `written.rs`: when the node last saw the person write to a
   session, by its address and its machine, for an act held to their
   line (`typed_within_s`). It is laid for a typed steer the node
-  checked at its own socket and proved the launcher asked, and for
-  no other surface's, once that steer was delivered here or told
+  checked at its own socket and proved the launcher or the portal
+  asked, and for no other surface's, once that steer was delivered
+  here or told
   by its link; for a line a session's own pi said typed where its
   commands are fenced from it; and for the portal's word that their
   keys went to a cell (`keyed.rs`). It is kept in memory alone, one

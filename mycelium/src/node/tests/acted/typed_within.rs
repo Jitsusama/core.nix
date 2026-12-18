@@ -6,7 +6,7 @@
 //! An act that opens a page before the person, or posts in their
 //! name, runs for any session its node answers. What holds it to the
 //! session they are speaking with is the node's own memory of their
-//! line: one its own socket took from the launcher, as it proved,
+//! line: one its own socket took from the launcher or the portal, as it proved,
 //! and as their login typed it, or one a session's own pi said typed where the
 //! node read that session's commands as fenced from its pi. Nothing
 //! another machine's node says of a line counts, and a node that

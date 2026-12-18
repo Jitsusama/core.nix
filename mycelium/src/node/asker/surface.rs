@@ -34,9 +34,9 @@
 //! kept of a sprout and a steer alone: a bid or an arrangement lets
 //! something go out in the person's name, and is refused of it as
 //! of any asker no unit proves (`../bidding.rs`). A line it
-//! says the person typed to a cell lays no time of theirs
-//! (`../marks/written.rs`), which its word of their keys there
-//! does, and a start it says was typed is not kept as typed by it,
+//! says the person typed to a cell is held as theirs
+//! (`../marks/written.rs`), as its word of their keys there is
+//! already; a start it says was typed is not kept as typed by it,
 //! since it is proved by less than a surface's own program is.
 //!
 //! One word of a sprout's is proved by less: `command`, which the
