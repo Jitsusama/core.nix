@@ -648,7 +648,12 @@ impl Inputs {
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
-        let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
+        // A panel's mark is judged by what was kept before this making
+        // takes the panel's place with it (wants/unanswered.rs).
+        let made = wants::unanswered::heard(
+            wants::records(&live, &JoelCan::default(), (&self.put_off, now)),
+            self.kept_wants.records(),
+        );
         // Which asks kept he answered, read before any leaves, and only
         // where one is saved for later, which then says how it left.
         let saves = self.put_off.saves();

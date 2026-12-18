@@ -28,7 +28,6 @@
 use serde_json::{Value, json};
 
 use crate::address::capitals;
-use crate::clock;
 
 /// The word a mark's session says it by, and its record after it.
 const WORD: &str = "unanswered";
@@ -52,7 +51,9 @@ pub(super) fn marks(wants: &Value) -> bool {
 /// mark (`unanswered`, there only then), by which [`heard`] finds it
 /// and a reader tells it from an approval that asks his yes.
 pub(super) fn said(record: &mut Value, wants: &Value) {
-    let _ = (record, wants, json!(true));
+    if marks(wants) {
+        record[WORD] = json!(true);
+    }
 }
 
 /// The want records `made` of the sessions' presences, each mark
@@ -72,11 +73,66 @@ pub(super) fn said(record: &mut Value, wants: &Value) {
 /// The shell rings for none it knows he put off while its ask
 /// stands. And a mark says no count, so where two panels stood in
 /// turn under one start and only the first reached here, the mark
-/// of the second is silent.
+/// of the second is silent. A mark that says no start is held to
+/// none, and rings.
 #[must_use]
-pub fn heard<'a>(made: Vec<Value>, kept: impl Iterator<Item = &'a Value>) -> Vec<Value> {
-    let _ = (kept.count(), capitals(""), clock::ms_of(&Value::Null));
+pub fn heard<'a>(mut made: Vec<Value>, kept: impl Iterator<Item = &'a Value>) -> Vec<Value> {
+    if !made.iter().any(|record| things(record).any(is_mark)) {
+        return made;
+    }
+    // Who each start's ask reached here from, and under which start.
+    let reached: Vec<(String, &Value)> = kept
+        .flat_map(|record| {
+            let address = capitals(record["address"].as_str().unwrap_or(""));
+            things(record)
+                .filter(|thing| stands_for_the_ask(thing))
+                .map(move |thing| (address.clone(), &thing["since"]))
+        })
+        .collect();
+    for record in &mut made {
+        let address = capitals(record["address"].as_str().unwrap_or(""));
+        let silent = |thing: &Value| {
+            is_mark(thing)
+                && thing["since"].is_string()
+                && reached
+                    .iter()
+                    .any(|(from, since)| *from == address && **since == thing["since"])
+        };
+        if silent(record) {
+            record["rings"] = json!(false);
+        }
+        for thing in record["also"].as_array_mut().into_iter().flatten() {
+            if silent(thing) {
+                thing["rings"] = json!(false);
+            }
+        }
+    }
     made
+}
+
+/// A record's own want and each thing it says beside it.
+fn things(record: &Value) -> impl Iterator<Item = &Value> {
+    std::iter::once(record).chain(record["also"].as_array().into_iter().flatten())
+}
+
+/// Whether a thing served is a mark, as [`said`] said of it.
+fn is_mark(thing: &Value) -> bool {
+    thing[WORD] == true
+}
+
+/// Whether a thing kept shows a mark under its start has nothing new
+/// to ring for: the approval the mark stands for, or the mark as it
+/// was last made where that was served silent and not for his having
+/// put it off.
+fn stands_for_the_ask(thing: &Value) -> bool {
+    if thing["wants"] != "approval" {
+        return false;
+    }
+    if is_mark(thing) {
+        thing["rings"] == false && thing["putOff"] != true
+    } else {
+        !super::shown_alone(thing)
+    }
 }
 
 #[cfg(test)]
