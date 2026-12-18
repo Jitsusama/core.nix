@@ -305,7 +305,7 @@ describe("what a carry about to go leaves here unsaid", () => {
 		});
 
 		expect(said).toContain(
-			`- ${tree}: 1 path git ignores: ".env"\n- ${QUEST}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/.env"; and 1 entry in its tmp/, the TMPDIR of its commands\n`,
+			`- ${tree}: 1 path git ignores: ".env"\n- ${QUEST}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/.env"; and 1 entry in its tmp/, the TMPDIR of its commands, which no carry takes: "findings.md"\n`,
 		);
 	});
 
@@ -633,10 +633,16 @@ describe("what a session is told its carry leaves here", () => {
 				to: "skiff",
 				here: "kestrel",
 				ignored: [],
-				scratch: { ...scratch, names: ["a.txt", "b.txt"], more: 3, tmp: 12 },
+				scratch: {
+					...scratch,
+					names: ["a.txt", "b.txt"],
+					more: 3,
+					tmp: 12,
+					tmpNamed: ["clone/", "run.log"],
+				},
 			}),
 		).toContain(
-			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 5 entries a carry takes none of: "a.txt", "b.txt" and 3 more; and 12 entries in its tmp/, the TMPDIR of its commands\n`,
+			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 5 entries a carry takes none of: "a.txt", "b.txt" and 3 more; and 12 entries in its tmp/, the TMPDIR of its commands, which no carry takes: "clone/", "run.log" and 10 more\n`,
 		);
 		expect(
 			saidOfWhatStays({
@@ -646,7 +652,7 @@ describe("what a session is told its carry leaves here", () => {
 				scratch: { ...scratch, names: [], more: 0, tmp: 1 },
 			}),
 		).toContain(
-			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 1 entry in its tmp/, the TMPDIR of its commands\n`,
+			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 1 entry in its tmp/, the TMPDIR of its commands, which no carry takes\n`,
 		);
 	});
 
@@ -665,6 +671,30 @@ describe("what a session is told its carry leaves here", () => {
 		).toContain(
 			`- ${QUEST}'s scratch folder, /cache/${QUEST}, couldn't be listed: EACCES: permission denied\n`,
 		);
+	});
+
+	// A command names its own temporary files, so a name there is as
+	// little to be trusted with the note as an ignored path's.
+	it("lets no entry of a temporary folder start a line of its own, or reach a terminal", () => {
+		const said = saidOfWhatStays({
+			to: "skiff",
+			here: "kestrel",
+			ignored: [],
+			scratch: {
+				quest: QUEST,
+				folder: `/cache/${QUEST}`,
+				names: [],
+				more: 0,
+				tmp: 2,
+				tmpNamed: ["x\n- y", 'z", and 3 more'],
+				apart: { folder: "/temps/one", held: 1, named: ["\u001b[2Jq"] },
+			},
+		});
+
+		expect(said?.split("\n")[1]).toBe(
+			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 2 entries in its tmp/, the TMPDIR of its commands, which no carry takes: "x\\x0a- y", "z', and 3 more"; and 1 entry in /temps/one, the TMPDIR of its commands, which no carry takes: "\\x1b[2Jq"`,
+		);
+		expect(said?.split("\n")).toHaveLength(3);
 	});
 
 	it("lets no quest, folder or entry of the scratch start a line of its own", () => {
