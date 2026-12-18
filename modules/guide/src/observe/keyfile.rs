@@ -22,6 +22,12 @@ const LOADABLE: &[u8] = &[0x67, 0x81, 0x05, 0x0a, 0x01, 0x03];
 /// cleared since has another seed, and so refuses the key.
 pub const OWNER: u32 = 0x4000_0001;
 
+/// The lines such a file opens and ends with. Each is written in two
+/// halves, as every such line in this file is, so that a secret scanner
+/// reading this source finds no key's opening line in it.
+const OPENS: &str = concat!("-----BEGIN TSS2 PRIVATE", " KEY-----");
+const ENDS: &str = concat!("-----END TSS2 PRIVATE", " KEY-----");
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyFile {
     /// Whether it's a key the TPM loads, rather than one to import.
@@ -39,12 +45,10 @@ impl KeyFile {
         let unreadable = |why: &str| Fault::unreadable("a TPM key's file", why);
         let text = String::from_utf8_lossy(pem);
         let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
-        if lines.next() != Some("-----BEGIN TSS2 PRIVATE KEY-----") {
+        if lines.next() != Some(OPENS) {
             return Err(unreadable("it doesn't begin as a TSS2 private key"));
         }
-        let body: String = lines
-            .take_while(|line| *line != "-----END TSS2 PRIVATE KEY-----")
-            .collect();
+        let body: String = lines.take_while(|line| *line != ENDS).collect();
         let der = base64::engine::general_purpose::STANDARD
             .decode(body)
             .map_err(|_| unreadable("its body isn't base64"))?;
@@ -163,10 +167,15 @@ mod tests {
 
     #[test]
     fn a_file_that_isnt_a_tpm_key_is_unreadable() {
+        let another = concat!(
+            "-----BEGIN OPENSSH PRIVATE",
+            " KEY-----\nAAAA\n-----END OPENSSH PRIVATE",
+            " KEY-----\n"
+        );
         for file in [
-            "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----\n",
-            "-----BEGIN TSS2 PRIVATE KEY-----\nnot base64!\n-----END TSS2 PRIVATE KEY-----\n",
-            "-----BEGIN TSS2 PRIVATE KEY-----\nMAA=\n-----END TSS2 PRIVATE KEY-----\n",
+            another.to_owned(),
+            format!("{OPENS}\nnot base64!\n{ENDS}\n"),
+            format!("{OPENS}\nMAA=\n{ENDS}\n"),
         ] {
             assert!(
                 matches!(

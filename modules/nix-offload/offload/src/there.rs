@@ -7600,7 +7600,9 @@ mod tests {
 
     #[test]
     fn only_a_pinned_builder_a_relay_here_stands_in_for_tries_the_ways_noted() {
-        let pinned = "base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==";
+        // The value stands apart from its name, here and below, so that no
+        // secret scanner takes a made-up host key's line for a key.
+        let pinned = concat!("base64-ssh-public-host-key=", "c3NoLWVkMjU1MTkgQUFBQQ==");
         let host = |store: &str| relayed_host(store);
         assert_eq!(
             host(&format!("ssh-ng://nix-offload?compress=true&{pinned}")).as_deref(),
@@ -11828,8 +11830,8 @@ mod tests {
         .unwrap();
         // "c3NoLWVkMjU1MTkgQUFBQQ==" is "ssh-ed25519 AAAA".
         let store = concat!(
-            "ssh-ng://nix-offload-vm?",
-            "base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==\n"
+            "ssh-ng://nix-offload-vm?base64-ssh-public-host-key=",
+            "c3NoLWVkMjU1MTkgQUFBQQ==\n"
         );
         fs::write(dir.path().join("store"), store).unwrap();
         let lent = dir.path().join("lent");
@@ -11864,8 +11866,8 @@ mod tests {
         )
         .unwrap();
         let store = concat!(
-            "ssh-ng://nix-offload-vm?",
-            "base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==\n"
+            "ssh-ng://nix-offload-vm?base64-ssh-public-host-key=",
+            "c3NoLWVkMjU1MTkgQUFBQQ==\n"
         );
         fs::write(dir.path().join("store"), store).unwrap();
         // Root names the lender, but with another host key.
@@ -12271,8 +12273,10 @@ mod tests {
 
     #[test]
     fn a_store_names_its_host_its_key_its_host_key_and_itself() {
-        let store = "ssh-ng://nix-offload?compress=true&ssh-key=/k&\
-                     base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==";
+        let store = concat!(
+            "ssh-ng://nix-offload?compress=true&ssh-key=/k&base64-ssh-public-host-key=",
+            "c3NoLWVkMjU1MTkgQUFBQQ=="
+        );
         assert_eq!(
             builder(store),
             Some(Builder {

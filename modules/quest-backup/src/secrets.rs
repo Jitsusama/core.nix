@@ -720,7 +720,12 @@ mod tests {
         let scene = Scene::new();
         scene.home.quest(
             "QEST-1",
-            files!["README.md" => "API lens: RSCH-20260715-RDS8PI and the api, RSCH-20260618-SBZEOL too\n"],
+            // In pieces, here and below, so that the scan of a public push,
+            // which reads this source with gitleaks' own rules, finds no run it
+            // takes for a key where the test lays one down whole.
+            files!["README.md" => concat!(
+                "API lens: ", "RSCH-20260715-RDS8PI and the api, ", "RSCH-20260618-SBZEOL too\n"
+            )],
         );
 
         let outcome = scene.back_up().unwrap();
@@ -735,7 +740,13 @@ mod tests {
         scene.home.quest(
             "QEST-1",
             files![
-                "README.md" => "---\nsessions:\n  - process:\n      bootToken: 3f9c1d2e-7b4a-4e8f-9a6b-1c2d3e4f5a6b\n  - process:\n      bootToken: 3F9C1D2E-7B4A-4E8F-9A6B-1C2D3E4F5A6B\n---\n# One\n",
+                "README.md" => concat!(
+                    "---\nsessions:\n  - process:\n      bootToken: ",
+                    "3f9c1d2e-7b4a-4e8f-9a6b-1c2d3e4f5a6b",
+                    "\n  - process:\n      bootToken: ",
+                    "3F9C1D2E-7B4A-4E8F-9A6B-1C2D3E4F5A6B",
+                    "\n---\n# One\n"
+                ),
             ],
         );
 

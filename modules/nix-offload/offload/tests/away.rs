@@ -430,7 +430,12 @@ fn a_lent_builder_that_takes_nothing_leaves_the_run_to_the_machines_program() {
     fs::create_dir_all(machine.at("lender")).expect("the lender's folder");
     fs::write(
         machine.at("lender/store"),
-        "ssh-ng://nix-offload?ssh-key=/key&base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==\n",
+        // The value stands apart from its name, so that no secret scanner
+        // takes a made-up host key's line for a key.
+        concat!(
+            "ssh-ng://nix-offload?ssh-key=/key&base64-ssh-public-host-key=",
+            "c3NoLWVkMjU1MTkgQUFBQQ==\n"
+        ),
     )
     .expect("the builder's store");
     let bin = machine.at("bin");

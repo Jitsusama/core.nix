@@ -41,7 +41,7 @@ const WRITTEN: &str = r#"{
                 "hostId": "room-1796442122",
                 "pid": 2,
                 "startToken": "Sat Dec  5 09:22:55 2026",
-                "bootToken": "8a7ef3c1-8140-45f6-becc-fe1561308fc7",
+                "bootToken": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
                 "startTicks": 1983358
             }
         }

@@ -44,7 +44,7 @@ unrunnable=$5
 folder=$6
 other=$7
 here=${PWD}
-key=take-key-1:c3RhbmQtaW4=
+key=take-key-1:YWFhYWFhYWE=
 fail() {
   echo "the take's publisher $1" >&2
   [[ -z "${2-}" ]] || printf '%s\n' "$2" >&2

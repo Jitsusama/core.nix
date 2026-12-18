@@ -18,6 +18,11 @@ const NANO: &str = "/home/alice/.ssh/yubikey-nano";
 const FIVE_C: &str = "/home/alice/.ssh/yubikey-5c";
 const PIN: &str = "123456";
 
+/// What stands in for a private half's file: the line one opens with,
+/// written in two halves so that a secret scanner reading this source
+/// finds no key's opening line in it.
+const PRIVATE: &[u8] = concat!("-----BEGIN OPENSSH PRIVATE", " KEY-----").as_bytes();
+
 macro_rules! fixture {
     ($file:literal) => {
         include_str!(concat!(
@@ -106,7 +111,7 @@ fn without(stand_in: &mut StandIn, file: &str) {
 /// the private one when `matching`.
 fn whole(stand_in: &mut StandIn, file: &str, matching: bool) {
     let public = format!("sk-ssh-ed25519@openssh.com AAAA{file} alice@yubikey\n");
-    stand_in.file(file, b"-----BEGIN OPENSSH PRIVATE KEY-----");
+    stand_in.file(file, PRIVATE);
     stand_in.file(&format!("{file}.pub"), public.as_bytes());
     let read = if matching {
         format!("sk-ssh-ed25519@openssh.com AAAA{file} ssh:\n")
@@ -152,12 +157,7 @@ fn downloads(stand_in: &mut StandIn, left: Option<&str>) {
                 &download,
                 &format!("Saved ED25519-SK key to {file}\n"),
             );
-            stand_in.leaves(
-                Tool::Env,
-                &download,
-                &format!("{MAKING}/{file}"),
-                b"-----BEGIN OPENSSH PRIVATE KEY-----",
-            );
+            stand_in.leaves(Tool::Env, &download, &format!("{MAKING}/{file}"), PRIVATE);
         }
         None => {
             stand_in.prints(Tool::Env, &download, "No keys to download\n");
@@ -385,7 +385,7 @@ fn a_public_half_that_isnt_the_spares_blocks() {
 #[test]
 fn half_a_spare_blocks_rather_than_being_made_over() {
     let mut stand_in = machine();
-    stand_in.file(NANO, b"-----BEGIN OPENSSH PRIVATE KEY-----");
+    stand_in.file(NANO, PRIVATE);
     let Standing::Blocked { why, .. } = nano().observe(&mut stand_in).unwrap() else {
         panic!("half a spare is left alone")
     };

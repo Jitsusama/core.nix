@@ -80,3 +80,8 @@ as a real machine's, made by no machine's TPM.
 | `pcrlock-policy.json`          | `jq -c '{pcrBank,pcrValues,nvIndex}' /var/lib/systemd/pcrlock.json` on that disk, the same on both boots |
 | `pcr-sha256-<n>`               | `/sys/class/tpm/tpm0/pcr-sha256/<n>` for PCRs 0, 4 and 7 on the straight boot |
 | `pcr-sha256-4-through-the-menu` | the same for PCR 4 on the boot through the menu; PCRs 0 and 7 read as on the straight boot |
+
+In the three `luks-dump-*.json` files each `fido2-credential` is one letter
+repeated to the length the canokey's had, a different letter for each key:
+a scan for secrets takes a credential as it was dumped for a key, and no
+test reads one for more than which key it names.
