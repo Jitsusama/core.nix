@@ -176,8 +176,8 @@ async fn a_carry_a_stopped_node_left_after_its_share_began_is_kept_failed_at_its
     };
     let said = failure["said"].as_str().expect("it says when");
     let opens = format!(
-        "skiff's node was stopped as it carried a carry on and kept no end of it; it runs \
-         again, and kept that carry as failed at {said}. "
+        "skiff's node was stopped as it carried a carry on and kept no end of it, and \
+         keeps that carry as failed at {said} now that it runs again. "
     );
     assert!(told.text.starts_with(&opens), "{opens}: {}", told.text);
     let words = "A start may have been asked on tern by that step, so skiff's node starts \

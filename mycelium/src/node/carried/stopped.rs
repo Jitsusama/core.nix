@@ -194,8 +194,8 @@ impl<S: Store> Shared<S> {
             )
         } else if self.failed_held().ended(&one.carry.id) {
             format!(
-                "{}'s node was stopped as it carried a carry on and kept no end of it; it \
-                 runs again, and kept that carry as failed at {}. ",
+                "{}'s node was stopped as it carried a carry on and kept no end of it, and \
+                 keeps that carry as failed at {} now that it runs again. ",
                 self.machine,
                 one.said.escape_debug()
             )

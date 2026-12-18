@@ -126,8 +126,8 @@ impl<S: Store> Shared<S> {
                 self.failed_held().end(&carry.id);
                 self.said.sessions_said();
                 said!(
-                    "a look keeps the carry of {shown} to {to}, which a run of this node \
-                     that stopped told at {} and kept no end of, as failed at its {step} step",
+                    "a look keeps as failed at its {step} step the carry of {shown} to {to}, \
+                     which a run of this node that stopped told at {} and kept no end of",
                     carry.at
                 );
             }
