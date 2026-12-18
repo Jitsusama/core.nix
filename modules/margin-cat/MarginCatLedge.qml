@@ -301,12 +301,9 @@ Item {
     // piece, nothing packed in the air and nothing gone (Grounds.falls),
     // lands, and is settled from there. Whether this turn settles no more.
     function grounds(now: var, held: bool): bool {
-        const based = up && tailed === "" && !rode.on && lies !== null
+        const rooted = up && perch === null && tailed === "" && !rode.on && lies !== null
             && !(now.riding || now.carried || now.moving || now.sliding);
-        // Afoot on the ledge's level it's on that ground, whatever top it
-        // hopped from; waiting apart on a top of its own, it isn't.
-        const afoot = based && fall === null && Grounds.afoot(stands);
-        const rooted = based && (perch === null || afoot);
+        const afoot = rooted && fall === null && Grounds.afoot(stands);
         if (rooted && fall !== null && now.sitting && Letters.there(home, drawnAt)) {
             stood(fall.stood);
             [fall, drawnOn] = [null, column];
@@ -337,8 +334,6 @@ Item {
         const beside = !alone && now.place && !(now.moving || now.sliding || now.held)
             && Math.abs(now.place.x - drawnAt.x) < 0.5;
         const was = fall?.stood ?? Grounds.halted(stands);
-        if (alone)
-            perch = null;
         if (fall === null && showing !== null) {
             clock.stop();
             [showing, wantedFor] = [null, ""];

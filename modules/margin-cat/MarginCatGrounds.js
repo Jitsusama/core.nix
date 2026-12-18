@@ -174,11 +174,11 @@ function lasted(speed, deep) {
 // laid bag and the puppy go down as one piece, all at one speed, at
 // her fall's weight (Ways.falling, for a cat of her `cell` and `tall`),
 // and beside her wherever she's straight over or under where the row
-// is drawn (`her`, else null): as she falls, since she set off first,
-// and as she rides the edge of a window niri grows into the place,
-// which is faster than a fall and would have the row behind that
-// window, the ledge being drawn under the windows. Where a window
-// grown from under her lifts her, it rises with her. From `fall`, how
+// is drawn (`her`, else null), at her height however she comes down:
+// she set off first, and a row behind her would be behind the window
+// niri grows into the place wherever the ledge is drawn under the
+// windows. Where a window grown from under her lifts her, it rises
+// with her. From `fall`, how
 // it fell so far ({ from, at }, null as it begins), the row's `y` now
 // and the y it lands at (`to`), by the `clock` in ms: its new `y`,
 // whether it's `landed`, and the `fall` to give the next turn, counted

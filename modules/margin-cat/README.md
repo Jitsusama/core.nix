@@ -520,8 +520,8 @@ and judges nothing until they're heard:
   was.
 - With no top under it and she gone from her seat, the row falls as
   one piece (`Grounds.falls`): letters, laid bag and puppy keep their
-  places to one another and go down beside her, at her fall's weight
-  or under the edge of a window niri grows into the place, the puppy
+  places to one another and go down beside her, at her height however
+  she comes down and at her fall's weight left to themselves, the puppy
   in its seated fall, and land where she does, it down on its
   haunches five frames and then as it was. A lying letter so moves
   with its ground gone, all of the row at one speed, and no other way
@@ -541,7 +541,8 @@ between her top's end and both edges leaves the puppy no round from
 the floor, and it springs; its top is asked only as her screen says
 the tiles anew, so a top that stands under it and ends short of its
 halt lets it run on off its end; waiting apart on a top of its own
-that's closed, it stands there yet; and her seat unsaid while she's
+that's closed, or on the last of its way to her from one, it stands
+there yet; and her seat unsaid while she's
 not sat, as in a fall of her own with no way said, is forgiven a
 tenth of a second and then the row is gone, as ever.
 
