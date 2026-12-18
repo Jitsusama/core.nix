@@ -383,7 +383,9 @@ impl Confirming {
             *lane = match &stands {
                 Ok(stands) => stands
                     .get(session)
-                    .map_or(Asked::Told(There::Unanswered), |one| Asked::In(one.clone())),
+                    .map_or(Asked::Told(There::Unanswered), |one| {
+                        Asked::In(one.stands.clone())
+                    }),
                 Err(there) => Asked::Told(there.clone()),
             };
         }

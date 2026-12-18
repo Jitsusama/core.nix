@@ -112,7 +112,7 @@ pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod sprout;
 pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
 mod stands;
-pub use stands::{Stands, StandsOn};
+pub use stands::{FailedCarry, Stands, StandsOn, StandsSaid};
 mod start;
 pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
