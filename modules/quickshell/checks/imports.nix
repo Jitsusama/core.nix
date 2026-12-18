@@ -197,9 +197,11 @@
     "Waiting.js"
     "WaitingWord.js"
   ];
+  "WaitingAsked.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
+    "WaitingAsked.js"
     "WaitingWord.js"
   ];
   "WaitingWord.js" = [ "WaitingTurned.js" ];

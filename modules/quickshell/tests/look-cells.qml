@@ -1176,7 +1176,7 @@ QtObject {
     // left his list with nobody having answered it (2026-12-11). Nothing one says is taken
     // past its own session (#9723's round).
     function stands(expect, now) {
-        const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "World's branches",
+        const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "Wharf's branches",
             at: "2026-11-08T12:00:00.000Z", state: "waiting", asks: true, kind: "file",
             target: "/wharf/trees/fold/night.md", thread: "first-night", raised: 2,
             happened: "7,595 became\n6,595 overnight", matters: "Names you may want",
@@ -1194,7 +1194,7 @@ QtObject {
             + "a field it says that isn't read here dropping nothing",
             [one.id, one.said, one.title, one.kind, one.target, one.cell, one.raised, one.words,
                 one.offers],
-            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "World's branches", "file",
+            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "Wharf's branches", "file",
                 "2AF2DH", "2AF2DH", 2, "7,595 became 6,595 overnight. Names you may want.",
                 [{ value: "let-go", label: "Let Them Go", follows: "They go." },
                     { value: "Keep Those Names", label: "Keep Those Names", follows: "" }]]);
@@ -1403,9 +1403,9 @@ QtObject {
             + "its session and its title, read on one line, where his seeing settles them, "
             + "and none for one of that title that waits on his choice, a look that is no "
             + "want, another session's, another title, or a file of the looks folder",
-            [twinned(" World's  branches ", "2AF2DH"), LookStands.twins(one, [one]),
-                twinned("World's branches", "ROOM01"), twinned("Another", "2AF2DH"),
-                LookStands.twins(aWant("World's branches", "2AF2DH"), [filedSo])],
+            [twinned(" Wharf's  branches ", "2AF2DH"), LookStands.twins(one, [one]),
+                twinned("Wharf's branches", "ROOM01"), twinned("Another", "2AF2DH"),
+                LookStands.twins(aWant("Wharf's branches", "2AF2DH"), [filedSo])],
             [["stood:2AF2DH:news"], [], [], [], []]);
         const unread = [said({ id: "" }), said({ id: "a\u202eb" }), said({ title: " " }),
             said({ id: "want:ROOM01:approval@2026-11-08T12:00:00.000Z" }),
@@ -1443,7 +1443,7 @@ QtObject {
         expect("they're said the same while its presence says them the same",
             LookStands.said([busy]) === LookStands.said([again]), true);
         const filed = { file: "5ae5c14b2d1778af.json", text: JSON.stringify({ v: 1,
-            id: "5ae5c14b2d1778af", title: "World's branches", kind: "file",
+            id: "5ae5c14b2d1778af", title: "Wharf's branches", kind: "file",
             target: "/home/quests/night.md", state: "opened", at: "2026-11-08T12:00:00Z" }) };
         const both = LookStands.once(Looks.looks([filed].concat(LookStands.files([again])),
             {}, now));
@@ -1454,13 +1454,13 @@ QtObject {
         // read on one line.
         const wanted = (address, title) => ({ waiting: [{ title: title,
             want: { address: address } }], reading: [] });
-        const spaced = listed([seat("2AF2DH", [said({ title: "World's  branches" })])]);
+        const spaced = listed([seat("2AF2DH", [said({ title: "Wharf's  branches" })])]);
         expect("and one its session raised anew as its want is that want's row alone",
-            [LookStands.besideWants(listed([again]), wanted("2AF2DH", "World's branches"))
+            [LookStands.besideWants(listed([again]), wanted("2AF2DH", "Wharf's branches"))
                 .waiting.length,
-                LookStands.besideWants(spaced, wanted("2AF2DH", "World's  branches"))
+                LookStands.besideWants(spaced, wanted("2AF2DH", "Wharf's  branches"))
                     .waiting.length,
-                LookStands.besideWants(listed([again]), wanted("ANOTHR", "World's branches"))
+                LookStands.besideWants(listed([again]), wanted("ANOTHR", "Wharf's branches"))
                     .waiting.length], [0, 0, 1]);
         // Answered as its session's want, the look its presence says under that title is
         // kept by its own id with the instant its session said it as, his clock read
@@ -1470,7 +1470,7 @@ QtObject {
         const stoodId = "stood:2AF2DH:5ae5c14b2d1778af";
         const saidLater = said({ at: new Date(saidAt + 2000).toISOString() });
         const answered = LookStands.answeredAs({ "stood:GONE01:0ld": 1 }, listed([again]),
-            aWant(" World's  branches ", "2AF2DH"));
+            aWant(" Wharf's  branches ", "2AF2DH"));
         expect("a want's look he answered is kept by its presence's id and instant, one no "
             + "presence says as it stood any more let go, and a look that is no want or "
             + "another session's kept by nothing",
@@ -1478,7 +1478,7 @@ QtObject {
                 LookStands.answeredAs(answered, listed([seat("2AF2DH", [saidLater])]), null),
                 LookStands.answeredAs(answered, listed([]), null),
                 LookStands.answeredAs({}, listed([again]), one),
-                LookStands.answeredAs({}, listed([again]), aWant("World's branches", "ANOTHR"))],
+                LookStands.answeredAs({}, listed([again]), aWant("Wharf's branches", "ANOTHR"))],
             [{ [stoodId]: saidAt }, { [stoodId]: saidAt }, {}, {}, {}, {}]);
         // Left out then, however long its presence says it waits, where he had its
         // choices to press a second time; one its session said anew since, at another
