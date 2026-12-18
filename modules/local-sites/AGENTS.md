@@ -26,7 +26,11 @@ Every page Joel opens from this machine comes from one server,
   [`docs/daemons.md`][daemons] says, holding one watch for each kind of a
   feed that pages are reading and telling every tab from it. A watch no
   tab reads is let go when its daemon next answers, so a quiet daemon's
-  stays open until then. While a daemon gives no answer, every tab
+  stays open until then. A browser keeps a tab's feeds open for as long
+  as the tab is, looked at or not, so a feed whose page asks nothing
+  and is owed nothing wakes the server for nothing: its connection
+  waits on its page and on the lines owed to it at once
+  ([`src/turn.rs`][turn]). While a daemon gives no answer, every tab
   reading its watch is told `broken`, with the reason the last try ended
   for and since when the watch first broke, and the server tries again
   every two seconds ([`src/upstream.rs`][upstream]). A try that ends for
@@ -304,4 +308,5 @@ host whose feed the reader trusts. Deploying it stays outside core.
 [site]: ./site.nix
 [sitesh]: ./site.sh
 [src]: ./src
+[turn]: ./src/turn.rs
 [upstream]: ./src/upstream.rs
