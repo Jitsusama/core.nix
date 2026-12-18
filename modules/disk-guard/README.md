@@ -70,6 +70,20 @@ name.
   it frees itself: a pass reaching for room on the host is offered what the
   image holds too, by the host's band, and syncs the image before it
   measures (`backing.rs`). One that doesn't discard frees only itself.
+- **Steps.** A guard steps every five seconds: it measures each disk
+  and decides by what it reads. An account's guard eases to a step
+  every fifteen while every disk it watches reads a tenth of the disk
+  or more clear of its first band, healthy, measured and with no pass
+  running, and is back at five the step one reads nearer than that or
+  a hundredth of the disk less free than the read before, as after a
+  step that failed and the first to read a disk (`src/stepping.rs`).
+  A disk falling slower than that takes over two minutes to its band
+  from there and is stepped every five seconds for the last tenth of
+  the way. Stepping every five seconds on disks nowhere near a band
+  cost one laptop's account 19.4 s of processor an hour (18 December
+  2026). It never waits longer than fifteen, the machine's guard
+  doesn't ease, and a notice put away on the desktop or a change of
+  power is so heeded up to fifteen seconds on where it was five.
 - **Order.** Below healthy a pass takes, in turn: waste (orphaned targets,
   oversized logs, Nix's leftover build directories, and what a killed git
   left staged in a repository no git works on now), Nix generations and

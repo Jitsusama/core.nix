@@ -342,7 +342,7 @@ fn the_loop_steps_until_told_to_stop_waiting_between() {
 
 /// A desktop that saves power as told and keeps what it's told.
 #[derive(Default)]
-struct Fake {
+pub(crate) struct Fake {
     saving: bool,
     asked: usize,
     told: Vec<Change>,
@@ -736,7 +736,7 @@ fn a_step_that_fails_is_told_of_and_the_loop_goes_on() {
 /// A guard over `root` whose one disk, of a hundred megabytes, reads
 /// as many free as the count given with it holds: ten, which is
 /// critically full, until a case stores another.
-fn short_of_room(root: &Path) -> (Guard, Arc<AtomicU64>) {
+pub(crate) fn short_of_room(root: &Path) -> (Guard, Arc<AtomicU64>) {
     let mut guard = guard_at(root, "50%");
     let free = Arc::new(AtomicU64::new(10));
     let read = Arc::clone(&free);

@@ -10,14 +10,10 @@ use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 use terminal_kit::{Exit, Failure};
 
 /// The signals that stop a daemon.
 const STOPS: &[i32] = &[libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
-
-/// How often a daemon steps.
-const STEP_EVERY: Duration = Duration::from_secs(5);
 
 /// The config at `path`, refused where it's the other daemon's than
 /// the `scope` this one runs as, which `name` says.
@@ -127,6 +123,8 @@ pub(super) fn daemon(
     // is ever offered, and under the daemon's hold on its state.
     crate::keeps::declare(&places.state, &config.keep, super::wall()).map_err(failed)?;
     clear_what_was_left(scope, &places);
+    // Only the account's guard eases its steps on disks far from a band.
+    let pace = crate::stepping::Eases::when(scope == Scope::User, &config.bands);
     let mut guard = Guard::new(config, &places).map_err(failed)?;
     guard.beat_always().map_err(failed)?;
     // A stop waits, blocked, until a step ends, and a survey's walks once
@@ -164,7 +162,7 @@ pub(super) fn daemon(
             }
         }
     }
-    steps(&mut guard, STEP_EVERY, &mut wait, &mut desk, err);
+    steps(&mut guard, pace, &mut wait, &mut desk, err);
     Ok(())
 }
 
