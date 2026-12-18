@@ -144,7 +144,7 @@ ShellRoot {
     // How many strides he was drawn in with his bag on and a letter in his
     // jaws, and in how many of those the letter wasn't two of his pixels on
     // from his jaws' place, clear of his bag (MarginCatHolds.js).
-    property int borne: 0
+    property int laden: 0
     property int unclear: 0
     property var failures: []
     // What's waited for next, and what's done once it's so.
@@ -267,7 +267,7 @@ ShellRoot {
                 root.unbowed += bows === (root.headed() === 20) ? 0 : 1;
                 const jaws = ledge.stands.held;
                 const bears = jaws !== null && /^puppyBearing[A-D](On)?$/.test(ledge.pose);
-                root.borne += bears ? 1 : 0;
+                root.laden += bears ? 1 : 0;
                 root.unclear += bears && ledge.held.x !== jaws.x + 2 * ledge.faces ? 1 : 0;
                 if (ledge.pose !== "")
                     root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
@@ -1118,7 +1118,7 @@ ShellRoot {
     // shape (Joel, 2026-12-17: "Even his bag changes sizes when it is on
     // or off him"). The row draws it clear of his bag.
     function bears(): void {
-        borne = 0;
+        laden = 0;
         unclear = 0;
         MarginSays.waited = true;
         MarginSays.letters = 1;
@@ -1126,7 +1126,7 @@ ShellRoot {
             && ledge.stands.offers === true, () => {
             expect("in with his bag on and a letter in his jaws, the view draws the letter "
                 + "two pixels clear of his bag in every stride",
-                [borne > 0, unclear], [true, 0]);
+                [laden > 0, unclear], [true, 0]);
             MarginSays.waited = false;
             MarginSays.letters = 0;
             until("gone with it again", () => ledge.showing === null && !ledge.up, sides);
