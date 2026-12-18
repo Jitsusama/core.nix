@@ -1306,17 +1306,21 @@ in REALM: PROGRAM couldn't start in FOLDER: ERROR, so it is parked
 until a key or a message tries again`. PROGRAM is as the file keeps
 it, never the words, FOLDER is the one the hold starts in, in
 `MYCELIUM_FOLDER`, and ERROR is the system's own words, its number in
-`ERRNO`. `MYCELIUM_FAILED` says `program` or `folder`, and where it
-is the folder the line says after it `, which the account holding it
-can't enter`. Where the holder fell back and that start failed too,
-the one line names both tries: `PROGRAM couldn't start in FOLDER as
-it was named: ERROR; nor could PROGRAM as it was held before: ERROR`,
-the second program in `MYCELIUM_AS_HELD`. A fall-back that starts is
-not said there. The holder says a line once: a wake that fails with
-the same line adds nothing, a failure whose line reads otherwise is
-said, and so is the first failure after a start that succeeded. A
-holder whose journal won't take the entry says the line on its
-standard error. The node reads none of it.
+`ERRNO` where it gave one; where it gave none ERROR is the words the
+file keeps and the entry holds no `ERRNO`. `MYCELIUM_FAILED` says
+`program` or `folder`, and where it is the folder the line says after
+it `, which the account holding it can't enter`. Where the holder
+fell back and that start failed too, the one line names both tries:
+`PROGRAM couldn't start in FOLDER as it was named: ERROR; nor could
+PROGRAM as it was held before: ERROR`, the second program in
+`MYCELIUM_AS_HELD`. A fall-back that starts is not said there. The
+holder says a line once: a wake that fails with the same line adds
+nothing, a failure whose line reads otherwise is said, and so is the
+first failure after a start that succeeded. A holder whose journal
+won't take the entry says the line on its standard error. A holder
+an older build started says none of it until its hold ends and the
+session is held again, so a journal with no such entry says nothing
+of the holds those builds began. The node reads none of it.
 
 A program that exits with 79 quit though nobody asked it to, as a pi
 whose own code gave up does, and is started again at once on the same
