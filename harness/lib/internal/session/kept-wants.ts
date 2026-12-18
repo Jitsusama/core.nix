@@ -66,9 +66,11 @@ export interface KeptWant {
 	 */
 	readonly writtenTo?: string;
 	/**
-	 * When a line of its person's first came for it since it rose,
-	 * kept as the mark `writtenTo` leaves: an ask said in its place
-	 * after that is a new one (`changedAfterPersonsWord`, first-since.ts).
+	 * When something of its person's first came for it since it rose:
+	 * a line, kept as the mark `writtenTo` leaves, or their key on an
+	 * approval of its session's, which leaves no mark. An ask said in
+	 * its place after that is a new one (`changedAfterPersonsWord`,
+	 * first-since.ts). A time alone, never a word of theirs.
 	 */
 	readonly heardAt?: string;
 	/** When what of theirs it changed after came, where it says so. */
@@ -84,6 +86,22 @@ export interface KeptWant {
 	 * while that look stands to be answered.
 	 */
 	readonly look?: KeptLook;
+}
+
+/**
+ * `kept` as something of its person's came for it at `at`: with that
+ * time as when theirs first came, unless an earlier one is there. Or
+ * nothing, where nothing of theirs comes for it: none stands, it is
+ * an answer kept to be read, which asks nothing, or a look asks it,
+ * whose row is the look's.
+ */
+export function cameFor(
+	kept: KeptWant | undefined,
+	at: Date,
+): KeptWant | undefined {
+	if (kept === undefined) return undefined;
+	if (kept.answered === true || kept.look !== undefined) return undefined;
+	return { ...kept, heardAt: kept.heardAt ?? at.toISOString() };
 }
 
 /**
