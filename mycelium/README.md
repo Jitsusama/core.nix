@@ -111,9 +111,10 @@ The harness mesh's messages and presence, carried between machines:
   speaks, and watches the realm's sessions, machines, messages, teams
   and networks change, each network made as `mycelium networks` makes
   it.
-- `mycelium health` prints how the realm's network stands as one JSON
-  line for a daily read: each link and how often it dropped in the last
-  day, for how long a link not up has been down, why a link was refused
+- `mycelium health` prints how the realm's network stands for a daily
+  read, a table at a terminal and one JSON line anywhere else: each
+  link and how often it dropped in the last day, for how long a link
+  not up has been down, why a link was refused
   (such as a machine on another link version, saying which to update)
   while none reaches it, each machine's sessions (busy, idle, parked,
   ended or unreachable), the presences

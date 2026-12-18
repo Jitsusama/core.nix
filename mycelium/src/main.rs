@@ -603,7 +603,8 @@ enum Action {
     Senseable(SenseableAsked),
     /// Prints how the realm's network stands, for a daily read.
     ///
-    /// One JSON line says each link, `up` or `unreachable`, with how many
+    /// At a terminal, a table; anywhere else, one line of JSON, which
+    /// says each link, `up` or `unreachable`, with how many
     /// times it dropped in the last day and, while down, for how many
     /// seconds since it last stood (`downFor`, null if it never did);
     /// each machine's sessions by how they stand; how many presences
@@ -2354,13 +2355,13 @@ impl Output {
     }
 }
 
-/// The words that ask for JSON lines, taken by a read that prints nothing
-/// else: `-o json`, `--output json` and `--json`, as it was spelt before,
-/// change nothing of what it prints, so a line written for a read that
-/// draws text unasked, as `cells` does, runs on this one too. It keeps
-/// nothing, there being nothing to choose. `-o text` is refused naming
-/// the one value there is, since such a read has no text to draw and
-/// JSON in its place would be what nobody asked for.
+/// The words that ask for JSON lines, taken by a read whose answer is
+/// one: `-o json`, `--output json` and `--json`, as it was spelt
+/// before, print it whoever reads it, so a line written for `cells`,
+/// which draws text unasked, runs on this one too. Most such reads
+/// print nothing else; one drawn at a terminal ([`tabled`]) prints it
+/// there only by these. It keeps nothing, there being nothing to
+/// choose. `-o text` is refused naming the one value there is.
 struct Lines;
 
 impl clap::FromArgMatches for Lines {
@@ -2383,7 +2384,7 @@ impl clap::Args for Lines {
                     .long("output")
                     .value_name("FORMAT")
                     .value_parser(["json"])
-                    .help("How to print it: JSON lines, as it does unasked"),
+                    .help("How to print it: JSON lines, whoever reads it"),
             )
             .arg(
                 clap::Arg::new("json")
@@ -3697,8 +3698,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // so nothing is served there and nothing looked for.
     let node = matches!(action, Action::Node(_));
     if let Some(why) = place::unplaced(&realm, node, named.as_deref()) {
-        tell!("mycelium: {why}");
-        return Ok(ExitCode::from(Exit::Refused.code()));
+        return Ok(refused::ended(&why, Exit::Refused));
     }
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a worker machine has no node socket, so what it reads of the
