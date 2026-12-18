@@ -110,7 +110,9 @@ impl Folders for Here {
 /// Counts the disk the open folder `on` is on, which `path` named, by
 /// walking each of `declared`'s roots that lie on it, as `who`, laying
 /// the swap files the kernel lists (`swaps`) to none: none where `stop`
-/// said to stop before the walk's end. The disk is held for the walk
+/// said to stop before the walk's end, and where `ended` says the
+/// count was told to end, what it had read until then, said as not
+/// whole with what went unread (`super::until`). The disk is held for the walk
 /// beneath the `state` folder, as a count of a disk's trees holds its
 /// own, so two counts of one disk never walk it together and the
 /// second is answered that one is under way. The disk is the handle's, so
@@ -128,7 +130,7 @@ pub fn disk(
     swaps: &[std::path::PathBuf],
     state: &Path,
     who: &str,
-    stop: &dyn Fn() -> bool,
+    (stop, ended): (&dyn Fn() -> bool, &dyn Fn() -> bool),
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
     #[cfg(target_os = "macos")]
@@ -136,17 +138,23 @@ pub fn disk(
     let disk = crate::pool::pool_held(on)?;
     // Held until this returns.
     let _held = crate::counting::alone(&state.join("account"), disk)?;
+    let folders = super::Until::told(&Here, ended);
     let Some(Walked {
         classes,
-        notes,
+        mut notes,
         files,
         roots,
         read,
         whole,
-    }) = super::count(&Here, declared, swaps, disk, who, stop)
+    }) = super::count(&folders, declared, swaps, disk, who, stop)
     else {
         return Ok(None);
     };
+    // Said before what went unread, which it is the reason of.
+    let ended = folders.ended();
+    if ended {
+        notes.insert(notes.len().min(1), super::ENDED.to_owned());
+    }
     if roots == 0 {
         let said = format!(
             "no class declares a root on the disk {} is on, so a walk has nothing to count",
@@ -171,6 +179,7 @@ pub fn disk(
         notes,
         walked_of: Some(topmost(path, disk)),
         whole,
+        ended,
     }))
 }
 
