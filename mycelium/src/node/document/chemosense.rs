@@ -773,4 +773,67 @@ mod tests {
             "and one that names the realm the node was of is another's: {moved:?}"
         );
     }
+
+    /// Writes `text` as the day `name` of kestrel's journey in `store`.
+    fn journal(store: &Path, name: &str, text: &str) {
+        let journey = store.join(KESTRL).join("attachments/journey");
+        fs::create_dir_all(&journey).expect("the journey's folder");
+        fs::write(journey.join(name), text).expect("the day written");
+    }
+
+    /// How often each of `folders` is opened while `asked` runs, by
+    /// the system's own word, which names no file where it tells of
+    /// the folder itself and says an open before its call returns.
+    #[cfg(target_os = "linux")]
+    fn opened_while(folders: [&Path; 2], asked: impl FnOnce()) -> [usize; 2] {
+        use rustix::fs::inotify::{self, CreateFlags, ReadFlags, WatchFlags};
+        let heard = folders.map(|folder| {
+            let flags = CreateFlags::NONBLOCK | CreateFlags::CLOEXEC;
+            let one = inotify::init(flags).expect("a watch of the count's own");
+            inotify::add_watch(&one, folder, WatchFlags::OPEN).expect("the folder is watched");
+            one
+        });
+        asked();
+        heard.map(|one| {
+            let mut buffer = [std::mem::MaybeUninit::<u8>::uninit(); 4096];
+            let mut told = inotify::Reader::new(&one, &mut buffer);
+            let mut opened = 0;
+            loop {
+                let event = match told.next() {
+                    Err(rustix::io::Errno::AGAIN) => return opened,
+                    told => told.expect("the count is read"),
+                };
+                let itself = event.file_name().is_none();
+                opened += usize::from(itself && event.events().contains(ReadFlags::OPEN));
+            }
+        })
+    }
+
+    // A journey is a file a day in one folder, and an ask looks at
+    // every day of every hypha. At a home of 4,354 hyphae one ask
+    // opened a hypha's attachments 9,090 times and a journey 8,647
+    // times: once more for each day, and each folder is one.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_journeys_folder_is_opened_once_an_ask_however_many_days_it_holds() {
+        let (dir, documents) = sharing(&[(KESTRL, OPEN)], None);
+        for day in 1..=3 {
+            let name = format!("2026-12-0{day}-kestrel.md");
+            journal(dir.path(), &name, "The tide tables are copied.\n");
+        }
+        let attachments = dir.path().join(KESTRL).join("attachments");
+        let journey = attachments.join("journey");
+
+        at_rest(&documents, false);
+        let opened = opened_while([&attachments, &journey], || {
+            said(&documents, UNSAID, false);
+        });
+
+        assert_eq!(
+            opened,
+            [1, 1],
+            "an ask at rest opens a hypha's attachments and its journey once each, \
+             and neither again for any of the three days"
+        );
+    }
 }
