@@ -341,3 +341,127 @@ async fn a_machine_made_again_under_its_name_is_told_of_anew() {
         "the make after it is told of as a machine of its own"
     );
 }
+
+// One finding lists twenty changes at most, so a node that made many
+// machines fills no session's reading at once: the rest are told at
+// the next look.
+#[tokio::test]
+async fn a_finding_lists_twenty_changes_and_the_rest_are_told_at_the_next_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let names: Vec<String> = (1..=25).map(|n| format!("tern{n:02}")).collect();
+    let makes: Vec<Made> = (names.iter())
+        .map(|name| {
+            would_rather_not(&store, name);
+            made_for(name, Some("OAR001"))
+        })
+        .collect();
+    let skiff = started(dir.path(), &store, &makes);
+    let said = told(&store, "OAR001");
+    assert_eq!(said.len(), 1, "one finding a look: {said:?}");
+    assert!(
+        said[0].starts_with("20 taints changed on machines this node made for you:\n"),
+        "of twenty: {said:?}"
+    );
+    assert_eq!(said[0].lines().count(), 21, "a line each: {said:?}");
+
+    skiff.tell_idle();
+    let said = told(&store, "OAR001");
+    let rest = said.iter().find(|one| one.starts_with("5 taints changed"));
+    assert_eq!(
+        (said.len(), rest.map(|rest| rest.lines().count())),
+        (2, Some(6)),
+        "the five left are told at the next look: {said:?}"
+    );
+
+    skiff.tell_idle();
+    assert_eq!(told(&store, "OAR001").len(), 2, "and none of them again");
+}
+
+// The key and the why are the machine's own words: each is said on
+// one line and between quotes, so neither can pass for a line of the
+// finding, and a why that says nothing is said to say none.
+#[tokio::test]
+async fn a_finding_says_each_change_on_one_line_with_the_machines_words_quoted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    would_rather_not(&store, "tern");
+    let skiff = started(dir.path(), &store, &[made_for("tern", Some("OAR001"))]);
+    let came = format!(
+        "A taint changed on a machine this node made for you:\n\
+         tern declares that it would rather not take work, by its taint \"{KEY}\": \"{WHY}\""
+    );
+    assert_eq!(told(&store, "OAR001"), [came], "as it comes");
+
+    let split = "one line\nand another";
+    declares(&store, "tern", &[("no-swap", Effect::PreferNot, split)]);
+    skiff.tell_idle();
+    let said = told(&store, "OAR001");
+    let both = said.iter().find(|one| one.starts_with("2 taints changed"));
+    let both = both.expect("one finding of the key that went and the one that came");
+    assert_eq!(
+        both.lines().count(),
+        3,
+        "a why that holds a line's end is said on one line: {both:?}"
+    );
+    let went = format!(
+        "\ntern has stopped declaring that it would rather not take work by its taint \"{KEY}\""
+    );
+    assert!(both.contains(&went), "and the one that went so: {both:?}");
+
+    declares(&store, "tern", &[("bare", Effect::PreferNot, " ")]);
+    skiff.tell_idle();
+    let said = told(&store, "OAR001");
+    let bare = "tern declares that it would rather not take work, by its taint \"bare\", and \
+                says no reason";
+    assert!(
+        said.iter().any(|one| one.lines().any(|line| line == bare)),
+        "a why that says nothing is said to say none: {said:?}"
+    );
+}
+
+// A finding the store refuses is not taken as told: it is sent at a
+// later look, and once.
+#[tokio::test]
+async fn a_finding_that_cant_be_sent_is_sent_at_a_later_look_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    would_rather_not(&store, "tern");
+    store.refuse_messages_to(&["@OAR001"]);
+    let skiff = started(dir.path(), &store, &[made_for("tern", Some("OAR001"))]);
+    skiff.tell_idle();
+    assert_eq!(told(&store, "OAR001"), [""; 0], "none reached it");
+
+    store.refuse_messages_to(&[]);
+    skiff.tell_idle();
+    skiff.tell_idle();
+    assert_eq!(
+        told(&store, "OAR001").len(),
+        1,
+        "it is told once the store takes the finding, and once"
+    );
+}
+
+// What was told is kept in a file, and a file can go wrong: one that
+// can't be read has each taint told once more, never each minute, and
+// the log says once that it can't be read and once that it can't be
+// written.
+#[tokio::test]
+async fn a_file_that_cant_be_read_has_each_taint_told_once_more_and_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    would_rather_not(&store, "tern");
+    let file = dir.path().join("rather-not-told-work.jsonl");
+    fs::create_dir(&file).expect("a folder where the file would be");
+    let skiff = started(dir.path(), &store, &[made_for("tern", Some("OAR001"))]);
+    skiff.tell_idle();
+    skiff.tell_idle();
+    assert_eq!(told(&store, "OAR001").len(), 1, "told once, by memory");
+    let said = |words: &str| crate::lines::said_holding(words).len();
+    assert_eq!(
+        (said("can't be read from"), said("can't be kept in")),
+        (1, 1),
+        "and the log says each trouble once: {:?}",
+        crate::lines::said()
+    );
+}
