@@ -114,11 +114,18 @@ impl Drop for Keeping {
 impl Keeping {
     /// Keeps the way `dial` beside those kept already.
     pub(super) fn keep(&mut self, dial: impl Dial) {
+        self.keep_named(dial, 1);
+    }
+
+    /// Keeps the way `dial` beside those kept already, as a links
+    /// file's read numbered `write`, counted from one, names it, and
+    /// answers what names it.
+    pub(super) fn keep_named(&mut self, dial: impl Dial, write: u64) -> link::discovery::Naming {
         let membership = Realm {
             name: "work".to_owned(),
             machine: "skiff".to_owned(),
         };
-        let (_naming, named) = link::discovery::naming(1);
+        let (naming, named) = link::discovery::naming(write);
         self.ways.push(tokio::spawn(keep_linked(
             Arc::new(dial),
             self.store.clone(),
@@ -127,6 +134,30 @@ impl Keeping {
             Whose::Given(named),
             || false,
         )));
+        naming
+    }
+
+    /// Keeps the way numbered `number`, which reaches nothing and
+    /// fails as `fails` says, as a links file's read numbered `write`
+    /// names it, and answers what names it.
+    pub(super) fn keep_failing(
+        &mut self,
+        number: usize,
+        fails: Fails,
+        write: u64,
+    ) -> link::discovery::Naming {
+        let dialled = self.tells.clone();
+        let worker = PlayedWorker {
+            number,
+            dialled,
+            fails,
+        };
+        self.keep_named(worker, write)
+    }
+
+    /// What lets a machine's link rest and has it dialled again.
+    pub(super) fn at_rest(&self) -> &link::at_rest::AtRest {
+        &self.refusals.at_rest
     }
 
     /// Keeps a way in to `machine` that reaches it, beside those
