@@ -228,7 +228,9 @@ behind another as they'll lie, and stop once the last is clear of the
 lip: none goes further by itself, and none is lifted only to be set
 down where it lies. Then the puppy sinks back off them
 into its crouch, eight pixels as it goes down, with no trot run
-backwards, and shoves them home together with its nose on the last: to
+backwards, its three drawings twelve frames down and twelve up again
+where each was twenty-four and hers is seven (`Mail.HELD.noses`;
+E6N55C, 2026-12-18), and shoves them home together with its nose on the last: to
 her side where none lay, and else under the pile's outer edge until a
 sliver of each shows, so the pile never looks like toppling. It's two or
 three shoves of unequal length, the longest first, its nose gliding with
@@ -236,9 +238,14 @@ the letter, and it eases off it for a breath after each (Joel, 2026-12-16: "the 
 attention on the quality of its animations and natural flow of what it
 does"). Once it's in, no laying takes over seven seconds.
 
-Then it goes to its seat in one arc: turned about, out past its seat,
-and turned to her as it sits, square on to him for one drawing of each
-turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
+Then it goes to its seat in one arc: turned about, out past its seat
+a pixel a frame, each stride's drawing kept over four of them
+(`Trots.PACES`), and turned to her as it sits, square on to him for one
+drawing of each turn and never held so (Joel, 2026-12-15: "he just
+starees at me"). At two pixels a drawing held four frames, a quarter of
+her walk's pace, it was over two seconds from the row laid to its seat,
+a third of her whole walk between two windows (E6N55C, 2026-12-18:
+"slower than she is for no reason a dog has"). It
 turns through a step and never on the spot (`Mail.TURNED`): turning
 away its body is none, one and two pixels on over the turn's three
 drawings and its trot is whole from the first stride; coming round it
@@ -277,7 +284,13 @@ out it blinks and breathes the same, the letter a row up with its
 mouth on the breath, and wags about once a minute and never within 25
 seconds of its last, since a letter held out must not nag. All of it
 clocks about 165 frames a minute at ease and 136 with a letter out,
-where its idles before clocked 504 and 226.
+where its idles before clocked 504 and 226. She sets off as one
+plays, and it's cut at the next drawing it may stop at (`Posts.cut`,
+`Rests.leaves`): its look up at her is left that frame for its sit,
+its scratch at its next leg raised, its two blinks, twitches or wags
+at the sit between them, so none holds its pack over 20 frames, a
+third of a second, where its look held it 80 and it packed 0.8
+seconds late one time in four (E6N55C, 2026-12-18).
 
 Its head goes after her as she plays in sight of it, sat at ease: up at
 her once her square is 20 pixels over her ground and down under 8; and
@@ -329,10 +342,11 @@ pile's end.
 When she sets off for another window it goes after her, so it reads as
 following and not as leaving and coming back (Joel, 2026-12-15: "follow
 after the kitty when I move windows"; `MarginCatFollows.js`). It packs
-the moment she sets off: up off its seat and to the bag at its trot,
-three frames a drawing where beside the pile it steps at four; one
+the moment she sets off: up off its seat and to the bag at its trot, a
+pixel a frame between its first two steps and its last two, where
+beside the pile it steps two pixels a drawing held four frames; one
 rake of its forepaw takes the pile in; and the bag goes on, in under
-2.5 seconds. Where her way is so short that she has sat at her new seat
+1.9 seconds. Where her way is so short that she has sat at her new seat
 before its bag is on, the row waits where it lay, never drawn by her
 with no run of its seen (Joel, 2026-12-15: "i hate how he just appears
 when the kitty picks a spot"), and it sets off from there
@@ -391,9 +405,14 @@ drawings, so a redrawn pack can't leave the rule behind. While
 she walks it trails her at her walk's pace (`Trots.hers`): two of its
 pixels a frame on his laptop's screen and three on his desk's, where a
 pixel of its is two thirds of one, its trot's drawings turning by the
-ground so no foot skates. Where she's more than 240 pixels ahead as she
-walks it gallops first, to close, and is down to its trot by 240
-(`Follows.trails`). By what her plan said it's never within 62 pixels of
+ground so no foot skates. Where she's more than 108 pixels ahead as she
+walks it runs first, to close, at its canter's four pixels a frame
+from as near as his laptop's halves leave it and its gallop from
+further, and is down to its trot at her heel by 108, where its trot down to its halt begins as she
+sits (`Follows.HEEL`, `Follows.trails`; E6N55C, 2026-12-18: "a dog that
+hurries to catch her up and then falls in behind her"). It kept
+whatever gap its pack left it until then, up to 240 pixels, and halted
+a second and a half after she sat. By what her plan said it's never within 62 pixels of
 her and stops no sooner than a quarter of a second after she sits;
 where that needs it, it stands and watches her go first, its tail
 wagging now and then. Once she has sat it gallops to 64 pixels short of
@@ -403,14 +422,19 @@ sooner. Her plan is only
 a plan, so the view holds it in the drawing it's in, never in the air,
 wherever its next would be nearer her than the bag's place
 (`MarginCatWaits.js`'s `crowds()`). The pile lies on the side it comes
-from, since it never passes her. Packed as she's 200 pixels ahead, it
-halts about a second and a half after she sits, and the pile is laid a
-second and a half after that. Where she changes her mind as it runs,
-bound for another seat or for none it can run to, its run is cut short
-where it is, on her ground and never in the air: stood, through its
-gather where it galloped, and its hail, a third of a second, and it's
-set after her anew from there (`strays()`, `Follows.stops`), so it never
-runs on past her to a seat she left for another.
+from, since it never passes her. On his laptop's two halves, she
+walking 6.5 seconds from one seat to the other, it halts eight tenths
+of a second after she sits, the pile is laid 2.9 seconds after she
+sits and it's sat 4.5 after, 11 seconds from her setting off where
+those were 1.6, 3.8, 6.4 and 12.9. Where she changes her mind as it
+runs, bound for another seat or for none it can run to, its run is cut
+short on her ground and never in the air, and never as a dead stop
+(E6N55C, 2026-12-18): from its canter it's gathered at her pace for
+four frames, then down through its halt's two pixels, one and one, as
+from its trot, twelve pixels on or four and no nearer that seat than
+the bag's place; stood then with no wag, a third of a second in all,
+and it's set after her anew from there (`strays()`, `Follows.stops`), so
+it never runs on past her to a seat she left for another.
 
 Where niri scrolls the strip under its run, the keys gone on to a
 column off the glass, its run stands (Joel, 2026-12-16 19:24Z: "the
@@ -683,7 +707,19 @@ and a step short of her seat is set down at her seat:
 on. Put out to the right with every tile heard, as on a walk, it took
 the column she left for hers and she rode nothing: she fell to the
 floor a pixel short of her seat, the puppy afoot after her (a real
-niri, 2026-12-18). Known wrong: no real niri has played the mend.
+niri, 2026-12-18). The windows as they were are the ones her screen
+kept as her seat last moved, and taken into the stack her own window's
+word came before the window over it was told shrunk: kept across hers
+still, nothing of them held her where she stood, and she fell the
+same with that lookup mended (a real niri, the same day). `rides`
+parts such rows first, as a walk's own are (`unlapped`). And niri
+tells the put-out in four words, her window's new column number a
+word before its new place: kept from that word her window is a column
+of its own where it lay, under the one it was stacked with, the first
+column there holds no row at her top, and she fell again (the same
+niri, each word of its tiles printed). `rides` makes columns of one
+left and right the one stack they were first (`stacked`). Known
+wrong: no real niri has played this mend.
 
 Her window made another size where it stands, she sat at her seat,
 she rides its middle and the row rides with her, nothing packed (a
@@ -821,7 +857,8 @@ place (`Mail.DRAWN.canters`; E6N55C, 2026-12-18: "trot to 2 px a
 frame, the canter at 3 to 5, the gallop at 6"). Its trot's drawings
 skated there until 2026-12-16. No stride's drawing is shown under
 50 ms anywhere, its hurried steps beside a stand three frames each
-(`Trots.BRISK`). Hurrying after her, the pile in its bag and none
+(`Trots.BRISK`) and its stride's drawing four where it goes a pixel a
+frame beside the pile (`Trots.PACES`). Hurrying after her, the pile in its bag and none
 where it stops, it keeps her pace to four pixels of its stop
 (`Trots.BRAKES`) and steps those in three drawings, eleven frames, and
 sets off the same: the pile's own bands there, twelve pixels stepped

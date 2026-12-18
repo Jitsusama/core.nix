@@ -16,6 +16,7 @@ use tokio::sync::{mpsc, watch};
 use super::*;
 use crate::wire::{Document, Hypha, Kept, Request};
 
+mod kept_of;
 mod once;
 mod reach;
 mod refused;

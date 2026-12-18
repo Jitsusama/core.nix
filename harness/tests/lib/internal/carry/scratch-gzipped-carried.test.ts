@@ -297,6 +297,13 @@ describe("a scratch's archive that crossed gzipped, where its session arrives", 
 			gzipped: true,
 		});
 		truncateSync(join(from, CROSSED), 30);
+		// A file of another size than its done file gives is no archive
+		// of this carry's (archive-stands.test.ts), so the size is said too.
+		const done = doneIn(from);
+		writeFileSync(
+			doneFileOf(from, SESSION),
+			JSON.stringify({ ...done, sizes: { ...done.sizes, [CROSSED]: 30 } }),
+		);
 
 		const { whole, told } = await arriving(from);
 

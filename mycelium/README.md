@@ -1508,9 +1508,10 @@ The harness mesh's messages and presence, carried between machines:
   among them and no failure; on a worker machine a list's first page
   says `elsewhere` too where its node read any, each quest read from
   another machine as `{"from", "record"}`, and a quest read so says
-  `from`; and it says `copies` where its node counted any open view
-  read from a copy or refused for want of one, since it began, which
-  `list` says in its last line. To a
+  `from`; and it says `copies` where its node counted any read
+  answered from a copy or refused for want of one, with `since`,
+  when the count began, where the node keeps it past its own end,
+  which `list` says in its last line. To a
   terminal a document is shown with what would steer it escaped;
   into a pipe, and as JSON, it is whole.
 - `mycelium swarm say <NAME> <WORDS>` says something as the person to
@@ -1555,6 +1556,8 @@ mycelium --realm work holds 5b992038 attach
 Bare `mycelium` prints its help, every command under a heading, and so
 does a command typed with none of those under it; each command's
 `--help` says what it does in a line and gives an example to type.
+A program reads the same help as one line of JSON, the terminal
+kit's `help/1`, by `--format json` or `--json` beside the `--help`.
 
 ## Lineage
 

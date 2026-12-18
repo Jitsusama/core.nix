@@ -261,46 +261,6 @@ describe("a steer the steerer takes", () => {
 		]);
 	});
 
-	it("says nothing of a pause read only after its first look began, which the start waits on no longer", async () => {
-		const root = mkdtempSync(join(tmpdir(), "steerer-"));
-		roots.push(root);
-		const m = sessionAt(true, [], []);
-		const ahead: boolean[] = [];
-		Object.assign(m.pausing, {
-			ahead: (waits: boolean) => ahead.push(waits),
-		});
-		// Long to read, so the look begins while it is read.
-		giveSteer(root, ADDRESS, {
-			text: "x".repeat(30_000_000),
-			act: "pause",
-			from: "joel",
-		});
-		vi.useFakeTimers({ toFake: ["setTimeout"] });
-
-		const steerer = createSteerer(m);
-		steerer.steer(root);
-		let settled = false;
-		void steerer.pauseLeft().then(() => {
-			settled = true;
-		});
-		vi.advanceTimersByTime(3000);
-		// No read of a file can have ended yet: only promises have run.
-		await Promise.resolve();
-		await Promise.resolve();
-		expect(settled, "the start still waits on the read").toBe(true);
-		expect(ahead, "nothing said as the start goes on").toEqual([false]);
-		// The look takes the same steer, read after the start's own read.
-		await m.steering?.look();
-		for (let turn = 0; turn < 20; turn += 1) {
-			await new Promise((next) => setImmediate(next));
-		}
-		m.steering?.stop();
-
-		expect(ahead, "a pause said with nothing left to unsay it").not.toContain(
-			true,
-		);
-	});
-
 	it("says no pause was left once the session it read for has started again", async () => {
 		const root = mkdtempSync(join(tmpdir(), "steerer-"));
 		roots.push(root);

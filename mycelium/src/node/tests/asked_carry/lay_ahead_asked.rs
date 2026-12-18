@@ -30,15 +30,17 @@ const ARRIVED: &str = "skiff reads that session as standing here, or a start of 
                        it has arrived and no pass is laid ahead of it: send nothing ahead";
 
 /// What a stand-in answers that laid pass 3 whole.
-const LAYS_THREE: &str = "echo '{\"kind\":\"ahead-laid\",\"session\":\"s-harbour\",\"pass\":3,\
-                          \"whole\":true,\"files\":12,\"bytes\":4096,\"stayed\":[]}'";
+pub(super) const LAYS_THREE: &str = "echo '{\"kind\":\"ahead-laid\",\"session\":\"s-harbour\",\
+                                     \"pass\":3,\"whole\":true,\"files\":12,\"bytes\":4096,\
+                                     \"stayed\":[]}'";
 
 /// What a stand-in answers that dropped the landing.
-const DROPS: &str = r#"echo '{"kind":"ahead-dropped","session":"s-harbour","had":true}'"#;
+pub(super) const DROPS: &str =
+    r#"echo '{"kind":"ahead-dropped","session":"s-harbour","had":true}'"#;
 
 /// What `machine` answers an ask to lay a pass ahead said as `asked`
 /// says at its socket: what it answers as JSON, or why it refused.
-async fn asked_to_lay(machine: &Shared<Memory>, asked: Value) -> Result<Value, String> {
+pub(super) async fn asked_to_lay(machine: &Shared<Memory>, asked: Value) -> Result<Value, String> {
     let asked = serde_json::from_value(json!({ "LayAheadAsked": asked }))
         .map_err(|error| error.to_string());
     match answered(machine, asked).await {
@@ -50,7 +52,7 @@ async fn asked_to_lay(machine: &Shared<Memory>, asked: Value) -> Result<Value, S
 
 /// The ask tern's node makes for HARBOR's session, which it reads
 /// running in `fence`.
-fn of_harbour(fence: &str) -> Value {
+pub(super) fn of_harbour(fence: &str) -> Value {
     json!({"quest": HARBOUR, "session": "s-harbour", "fence": fence, "from": MAKER})
 }
 
@@ -68,8 +70,9 @@ fn stands_in(dir: &Path, answer: &str) {
 /// their own, asked by the end of its link with tern, sharing
 /// HARBOR's hypha with tern and keeping its scratch in `dir`, and
 /// running the `pi-carry` there ([`stands_in`]), which runs
-/// `answer`.
-fn skiff_landing(dir: &Path, answer: &str) -> Shared<Memory> {
+/// `answer`. Its record of carries lies in `dir`, so what it keeps
+/// beside that record does too.
+pub(super) fn skiff_landing(dir: &Path, answer: &str) -> Shared<Memory> {
     let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     ends_link_with(&mut machine, dir, MAKER);
     stands_in(dir, answer);
@@ -80,6 +83,7 @@ fn skiff_landing(dir: &Path, answer: &str) -> Shared<Memory> {
         answers_within: Duration::from_secs(60),
     })));
     machine.scratch = Some(dir.join("scratch"));
+    machine.carries = dir.join("carries.jsonl");
     let places = machine.shares.clone().expect("it shares");
     shares_quest(&places, HARBOUR, &[MAKER]);
     machine
@@ -87,7 +91,7 @@ fn skiff_landing(dir: &Path, answer: &str) -> Shared<Memory> {
 
 /// What the stand-in in `dir` was given, a line each time it ran,
 /// with the folder `dir` said as `DIR`.
-fn given_in(dir: &Path) -> Vec<String> {
+pub(super) fn given_in(dir: &Path) -> Vec<String> {
     let within = dir.display().to_string();
     let said = given(dir).into_iter();
     said.map(|line| line.replace(&within, "DIR")).collect()
@@ -95,7 +99,7 @@ fn given_in(dir: &Path) -> Vec<String> {
 
 /// What the stand-in is given for HARBOR's session in `fence`,
 /// followed by `more`.
-fn given_for_harbour(fence: &str, more: &str) -> String {
+pub(super) fn given_for_harbour(fence: &str, more: &str) -> String {
     format!(
         "{fence} DIR/scratch/{HARBOUR}/tmp: ahead {HARBOUR} --session s-harbour --from \
          tern{more}"

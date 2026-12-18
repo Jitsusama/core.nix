@@ -96,10 +96,14 @@ const TAKE_THE_NEXT_WORD: [&str; 2] = ["--realm", "--socket"];
 
 /// Whether `words`, a command line that asked this command's help,
 /// holds a word of the command's beside the flag that asked it: any
-/// word after the command's name but one help flag alone.
+/// word after the command's name but one help flag alone, the words
+/// that ask that help as JSON set aside, since they say how the help
+/// is printed and are no word of a maker's.
 fn helped_beside_a_word(words: &[String]) -> bool {
+    let words: Vec<&String> =
+        super::helped_json::less_its_form(words).unwrap_or_else(|| words.iter().collect());
     let mut before = "";
-    let mut words = words.iter().skip(1);
+    let mut words = words.into_iter().skip(1);
     for word in words.by_ref() {
         if word == "made" && !TAKE_THE_NEXT_WORD.contains(&before) {
             break;

@@ -120,7 +120,11 @@ impl<S: Store> Shared<S> {
 
     /// The surface `said` names, where the person's own login asks
     /// and the node proves that surface asks it; or the refusal, in
-    /// the words `asks` names the ask by.
+    /// the words `asks` names the ask by. The word `portal`, which
+    /// a sprout and a steer keep of the program declared for the
+    /// person's keys, is kept here of no asker but a surface's
+    /// own: what is asked here goes out in the person's name, and
+    /// that program is proved by less than a surface's is.
     pub(super) async fn surface_proved(
         &self,
         said: String,
@@ -146,11 +150,8 @@ impl<S: Store> Shared<S> {
         .map_err(|error| format!("who asks couldn't be told: {error}"))??;
         match read {
             Some(Read::Proved { surface, .. }) => Ok(surface),
-            Some(Read::Dropped { surface, why }) => Err(format!(
-                "{}: the surface {surface} isn't proved: {why}; {} is kept only of a press at \
-                 a surface this node proves",
-                asks.none_kept, asks.one
-            )),
+            Some(Read::Dropped { surface, why, .. }) => Err(unproved(asks, &surface, &why)),
+            Some(Read::Portals { but }) => Err(unproved(asks, Sprout::PORTAL, &but)),
             Some(Read::Misnamed) | None => Err(format!(
                 "{}: {} names the surface that asks it in one word of lowercase letters, {} at \
                  most",
@@ -160,6 +161,16 @@ impl<S: Store> Shared<S> {
             )),
         }
     }
+}
+
+/// The refusal of an ask whose `surface` isn't proved, and `why`, in
+/// the words `asks` names the ask by.
+fn unproved(asks: &Asks, surface: &str, why: &str) -> String {
+    format!(
+        "{}: the surface {surface} isn't proved: {why}; {} is kept only of a press at a \
+         surface this node proves",
+        asks.none_kept, asks.one
+    )
 }
 
 /// The bidding `asked` makes at `surface`, proved, and `now`, read as

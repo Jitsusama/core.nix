@@ -2,7 +2,6 @@
  * Events: what a session says it did in its repositories and quests,
  * which stand in its presence, and what a reader keeps.
  */
-import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +19,7 @@ import {
 } from "../../../../lib/internal/session/events.ts";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
+import { bus } from "./bus.ts";
 
 const noon = Date.parse("2026-11-15T12:00:00.000Z");
 const event = (n: number, minutesAgo = n): SessionEvent => ({
@@ -28,18 +28,6 @@ const event = (n: number, minutesAgo = n): SessionEvent => ({
 	where: "github:Jitsusama/agentic-harness.pi",
 	title: `commit ${n}`,
 });
-
-/** A bus as pi's: emit and on, with a disposer. */
-function bus() {
-	const emitter = new EventEmitter();
-	return {
-		emit: (channel: string, data: unknown) => emitter.emit(channel, data),
-		on: (channel: string, handler: (data: unknown) => void) => {
-			emitter.on(channel, handler);
-			return () => emitter.off(channel, handler);
-		},
-	};
-}
 
 describe("an event said on the bus", () => {
 	it("is heard with its time, kind, place and a title on one line", () => {

@@ -64,6 +64,7 @@ modules/quickshell/launcher/TalkAnswers.js
 modules/quickshell/launcher/TalkSentOn.js
 modules/quickshell/launcher/AnswersUngiven.js
 modules/quickshell/launcher/AnswersPassed.js
+modules/quickshell/launcher/LookPlaces.js
 modules/quickshell/launcher/LookStands.js
 modules/quickshell/launcher/LookWants.js
 modules/quickshell/launcher/Looks.js

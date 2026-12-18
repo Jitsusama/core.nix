@@ -80,7 +80,6 @@ extensions/mesh-workflow/peer/own-checks.ts CHECK_CLOCK_MS
 extensions/mesh-workflow/peer/own-landed.ts LEFT_FOR_MS
 extensions/mesh-workflow/peer/own-landed.ts OWN_ASK_TIMEOUT_MS
 extensions/mesh-workflow/peer/start-catch-up.ts FIRST_CATCH_UP_MS
-extensions/mesh-workflow/peer/steerer.ts FIRST_STEER_MS
 extensions/mesh-workflow/peer/waits-swept.ts SWEEP_EVERY_MS
 extensions/mesh-workflow/peer/waits-swept.ts UNHEARD_OWNER_MS
 extensions/mesh-workflow/talks.ts CAME_MS

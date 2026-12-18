@@ -256,6 +256,30 @@ leaves away mode on: the session marks the stop as from outside its
 window (`stoppingFromOutside` in `lib/internal/away/state.ts`), so
 it is not taken for the person pressing Escape.
 
+## When a Start First Looks
+
+A session that starts first takes its inboxes as soon as a turn
+asked from them can be asked, and waits on no clock for it
+([`peer/first-look.ts`](../peer/first-look.ts)). Three things
+come first. Every extension has started, which pi says by
+asking for resources (`resources_discover`), so a turn asked goes
+out with the tools each of them settled. The start has read
+whether a Pause was left
+([Pause](pause.md#left-for-a-session-that-isnt-running)), so the
+look takes no Pause from under that read. And no first prompt of
+pi's is on its way: pi refuses a second turn beside that one and
+loses its words, so where the start was handed words the look is
+made as their run starts, as its host hands them on, or as a
+plain pi's wait for them lapses
+([`lib/internal/session/first-prompt.ts`](../../../lib/internal/session/first-prompt.ts)),
+and what waited goes into that run or after it. A start handed
+no words, as a wake from a park or a reload is, looks as it
+ends, and what waited through the restart is a turn of its own.
+
+Until 18 December 2026 the look was made three seconds into
+every start. Four wakes of a parked session by a steer, clocked
+that day, each took the steer 2.8 to 3.0 s after its pi was up.
+
 ## Words That Ask No Turn
 
 A steer of words with no act that says `"no_turn": true` only tells

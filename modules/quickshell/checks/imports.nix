@@ -356,6 +356,7 @@
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookStands.js" = [
     "launcher/LookCopies.js"
+    "launcher/LookPlaces.js"
     "launcher/Looks.js"
   ];
   "launcher/LookWants.js" = [
