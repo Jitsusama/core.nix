@@ -198,6 +198,37 @@ unread() {
 }
 expect 0 "a ref asked of a mirror git can't read" unread "${cure}"
 says "git can't read refs/judged/not"
+ln -s "${scratch}/no-holds" "${holds}"
+expect 0 "a file of holds that is a link leading nowhere" hold "${between}"
+says "can't be read"
+rm "${holds}"
+
+# A harness that is a folder of its repository is named by the last
+# commit that moved the folder, which a head seen later lies past.
+mkdir "${repo}/harness"
+moving() {
+  echo "$1" > "${repo}/harness/file"
+  git -C "${repo}" add harness/file
+  commit "$1"
+}
+moved=$(moving moved)
+past=$(commit past)
+later=$(moving later)
+in_folder() {
+  PI_PACKAGES_FOLDER=harness "$@"
+}
+git -C "${repo}" update-ref refs/judged/not "${past}"
+expect 0 "a ref that stops a head past the folder's version" in_folder stopped "${moved}"
+says "refs/judged/not stops ${past:0:12}"
+expect 1 "the same ref, of a package that is its whole repository" stopped "${moved}"
+git -C "${repo}" update-ref refs/judged/not "${later}"
+expect 1 "a ref that stops a head whose folder moved since" in_folder stopped "${moved}"
+git -C "${repo}" update-ref -d refs/judged/not
+echo "${past} ${later} DM2UB0 the head I read" > "${holds}"
+expect 0 "a line that holds a head past the folder's version" in_folder hold "${moved}"
+says "held by DM2UB0: the head I read (line 1 of"
+expect 1 "the same line, once the version holds its cure" in_folder hold "${later}"
+rm "${holds}"
 
 ## How the swap went for the hosts.
 
@@ -275,6 +306,12 @@ before
 echo "pi-conversation-1.service loaded failed failed A conversation" > "${units}/failed"
 expect 2 "a pi unit that failed since" read_as after no
 says "failed since the swap: pi-conversation-1.service"
+expect 0 "the reading before, with that unit failed" read_as before no
+cp "${scratch}/out" "${scratch}/before"
+expect 0 "a pi unit that had failed before the swap" read_as after no
+stands pi-host-work-background deactivating 20 0
+expect 2 "the reading before, with a host between a stop and a start" read_as before no
+says "pi-host-work-background is deactivating now"
 before inactive
 stands pi-host-work-attended inactive 0 0
 expect 0 "a host that wasn't active before" read_as after no

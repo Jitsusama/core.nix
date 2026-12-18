@@ -16,7 +16,12 @@
 # version built where HELD is `every` or the version's commit holds
 # HELD, until the version's commit holds UNTIL too, so a hold on a
 # change lifts itself with its cure, and one with `-` stands until its
-# line is taken out. A blank line or one opening with `#` says nothing.
+# line is taken out. Where the harness is a folder of its repository
+# (PI_PACKAGES_FOLDER), its version is named by the last commit that
+# moved the folder, which is older than the head somebody saw and
+# wrote down: so the version holds a commit past its own too, where
+# nothing in the folder differs between the two, being that commit's
+# own harness. A blank line or one opening with `#` says nothing.
 # A file that isn't there holds nothing; one that can't be read, a line
 # in any other shape, and a HELD git can't place all hold, since a swap
 # not made loses nothing.
@@ -65,10 +70,23 @@ whole='^[0-9a-f]{40}$'
 # does, 1 that it doesn't, and git's own ending where it can't place
 # the commit.
 placed=0
+folder=${PI_PACKAGES_FOLDER:-}
+# git over the mirror, as its objects are and no replacement says.
+asked=(env GIT_NO_REPLACE_OBJECTS=1 "${git}" --git-dir="${mirror}")
 place() {
   placed=0
-  GIT_NO_REPLACE_OBJECTS=1 "${git}" --git-dir="${mirror}" \
-    merge-base --is-ancestor "$1" "${built}" 2> /dev/null || placed=$?
+  "${asked[@]}" merge-base --is-ancestor "$1" "${built}" 2> /dev/null || placed=$?
+  [[ ${placed} == 1 && -n ${folder} ]] || return 0
+  # Not under the version: it may lie past it with the folder as the
+  # version has it, and then the version is that commit's own.
+  local past=0
+  "${asked[@]}" merge-base --is-ancestor "${built}" "$1" 2> /dev/null || past=$?
+  if [[ ${past} == 0 ]]; then
+    placed=0
+    "${asked[@]}" diff --quiet "${built}" "$1" -- "${folder}" 2> /dev/null || placed=$?
+  elif [[ ${past} != 1 ]]; then
+    placed=${past}
+  fi
 }
 
 if [[ -n ${ref} ]]; then
@@ -89,7 +107,8 @@ if [[ -n ${ref} ]]; then
   fi
 fi
 
-[[ -e ${file} ]] || free
+# A link that leads nowhere is a file that can't be read, not none.
+[[ -e ${file} || -L ${file} ]] || free
 [[ -f ${file} && -r ${file} ]] || holds "${file} can't be read"
 
 number=0
@@ -115,6 +134,6 @@ while IFS= read -r line || [[ -n ${line} ]]; do
     place "${until}"
     [[ ${placed} != 0 ]] || continue
   fi
-  holds "held by ${by}: ${why}"
+  holds "held by ${by}: ${why} (line ${number} of ${file})"
 done < "${file}"
 free

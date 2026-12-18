@@ -14,14 +14,13 @@
 }:
 let
   # An account whose pi conversations run in one realm's hosts, saying
-  # what it likes of the swap, and a pace between switches, which a
-  # swap that waits on the shell's mark is refused without.
-  hosted =
-    said:
+  # what it likes of the swap, at a pace between switches or none.
+  hostedAt =
+    every: said:
     account (bareNixos [
       self.nixosModules.workstation
       {
-        home-manager.users.someone.jitsusama.pi-packages.every = "15min";
+        home-manager.users.someone.jitsusama.pi-packages.every = every;
         home-manager.users.someone.jitsusama.pi = {
           hosts.one = {
             pi = "${pkgs.emptyDirectory}/pi";
@@ -34,6 +33,7 @@ let
         };
       }
     ]);
+  hosted = hostedAt "15min";
   guardOf = home: home.jitsusama.pi-packages.guards.${home.jitsusama.pi-packages.harness.source};
   sat = hosted {
     away = {
@@ -44,6 +44,16 @@ let
     stoppedBy = "refs/judged/not";
   };
   guard = guardOf sat;
+  # The same account with no pace, which is refused as it is built.
+  unpaced = hostedAt null {
+    away = {
+      mark = "shell-away";
+      says = "away";
+      seconds = 60;
+    };
+  };
+  refused =
+    home: words: lib.any (said: !said.assertion && lib.hasInfix words said.message) home.assertions;
   # The command among those a swap waits on that is said to wait for
   # this, or null.
   waitsFor =
@@ -67,7 +77,7 @@ onLinux {
       plain = account workstation;
     in
     holds "where-pi-is-hosted-the-harness-is-guarded"
-      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; or an account with no hosts guards its harness."
+      "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; an account with no hosts guards its harness; or one that waits on the shell's mark is built with no pace between switches."
       (
         lib.length guard.restarts == 2
         && lib.elemAt guard.restarts 1 == lib.getExe sat.jitsusama.pi-packages.node
@@ -101,6 +111,8 @@ onLinux {
         && sat.systemd.user.services ? pi-host-one-attended
         && sat.systemd.user.services ? pi-host-one-background
         && !(plain.jitsusama.pi-packages.guards ? ${plain.jitsusama.pi-packages.harness.source})
+        && refused unpaced "jitsusama.pi-packages.every"
+        && !(refused sat "jitsusama.pi-packages.every")
       );
 
   # Each command the guard names is held to its cases in

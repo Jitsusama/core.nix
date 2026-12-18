@@ -10,7 +10,9 @@
 #
 # With `before`, ahead of the swap, it prints how each host's unit
 # stands: whether it is active, its process and how often systemd has
-# restarted it; and the pi units that have failed. With `after`, once
+# restarted it; and the pi units that have failed. It ends 2, which
+# keeps the swap waiting, where a host is between a stop and a start,
+# since nothing would be asked of that host after. With `after`, once
 # `current` has moved, it reads the same against that file
 # (PI_PACKAGES_BEFORE), every three seconds for SECONDS, and for as
 # long again while a host is on its way down or up, since a host parks
@@ -32,7 +34,7 @@
 #   not.
 # - 0 otherwise: as soon as every host is active on a process of its
 #   own choosing, a new one where the swap restarts them
-#   (PI_PACKAGES_RESTARTS), and once ten seconds have passed; or, the
+#   (PI_PACKAGES_RESTARTS), and has stood so for ten seconds; or, the
 #   seconds up, with every host active and some not yet restarted, said
 #   on stderr for its asker to keep beside the swap, since a host waits
 #   out a call and its conversations' own turns before it goes, and
@@ -87,7 +89,18 @@ failed() {
 
 if [[ ${word} == before ]]; then
   for unit in "$@"; do
-    stands "${unit}"
+    stood=$(stands "${unit}")
+    echo "${stood}"
+    read -r _ state _ <<< "${stood}"
+    # A host caught between a stop and a start would be asked nothing
+    # after, as one that wasn't active: the swap waits for it to land.
+    case ${state} in
+      active | inactive | failed) ;;
+      *)
+        echo "${unit} is ${state} now, and would be read by nothing after the swap" >&2
+        exit 2
+        ;;
+    esac
   done
   failed
   exit 0
@@ -102,6 +115,8 @@ restarts=${PI_PACKAGES_RESTARTS:-yes}
 settle=${HARNESS_SWAP_SETTLES:-10}
 looks=${HARNESS_SWAP_LOOKS:-3}
 began=$(date +%s)
+# Since when every host has stood up on a process of its choosing.
+steady=
 while :; do
   elapsed=$(($(date +%s) - began))
   down=
@@ -133,12 +148,18 @@ while :; do
       *) moving="${unit} is still ${state} ${elapsed} s after the swap" ;;
     esac
   done
-  if [[ -z ${down}${moving} ]]; then
-    if ((waiting == 0 && elapsed >= settle)) || ((elapsed >= seconds)); then
-      break
-    fi
-  elif ((elapsed >= seconds * 2)); then
+  if [[ -z ${down}${moving} ]] && ((waiting == 0)); then
+    steady=${steady:-${elapsed}}
+    ((elapsed - steady < settle)) || break
+  else
+    steady=
+  fi
+  if [[ -z ${down}${moving} ]] && ((waiting > 0 && elapsed >= seconds)); then
+    break
+  fi
+  if ((elapsed >= seconds * 2)); then
     [[ -z ${down} ]] || turn_back "${down}"
+    [[ -n ${moving} ]] || break
     echo "${moving}" >&2
     exit 2
   fi
