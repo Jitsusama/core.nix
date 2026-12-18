@@ -150,6 +150,7 @@ mod kitty;
 mod known;
 mod left;
 mod leftovers;
+mod listed;
 mod lists;
 mod low;
 mod oom;
@@ -373,6 +374,9 @@ struct Returns {
     /// The scopes looked at for a stray and left where they are
     /// (src/left.rs).
     left: left::Left,
+    /// Each scope's list of processes, read at every look to be told it
+    /// stands, kept open as every list read each second is (src/kept.rs).
+    lists: kept::Kept<PathBuf>,
 }
 
 impl Returns {
@@ -3183,20 +3187,9 @@ fn unlimited(read: impl Fn(&str) -> Option<String>) -> bool {
     reason = "a systemd unit's suffix is case-sensitive"
 )]
 fn strays(under: &Path, homes: &[String]) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(under) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.ends_with(".scope") && !homes.iter().any(|home| name.starts_with(home))
-                })
-        })
-        .collect()
+    hosts::named(under, |name| {
+        name.ends_with(".scope") && !homes.iter().any(|home| name.starts_with(home))
+    })
 }
 
 /// A process's cgroup below the user manager's, or `None` outside it.
@@ -4309,10 +4302,14 @@ fn return_strays(
     slice: &str,
     returns: &mut Returns,
 ) {
-    let found: Vec<PathBuf> = under
+    let mut found: Vec<PathBuf> = under
         .iter()
         .flat_map(|under| strays(under, windows))
         .collect();
+    found.sort();
+    returns
+        .lists
+        .keep_only(|scope| found.binary_search(scope).is_ok());
     let names = found
         .iter()
         .map(|scope| {
@@ -4336,10 +4333,14 @@ fn return_strays(
 fn return_stray(scope: &Path, root: &Path, manager: &str, slice: &str, returns: &mut Returns) {
     let name = scope.file_name().unwrap_or_default().to_string_lossy();
     // A scope that ended since it was listed has no file, and holds no process to send back.
-    let listed = fs::read_to_string(scope.join("cgroup.procs")).unwrap_or_default();
-    if returns.left.stands(&name, &listed) {
+    let listed = returns
+        .lists
+        .read(scope, || scope.join("cgroup.procs"))
+        .unwrap_or_default();
+    if returns.left.stands(&name, listed) {
         return;
     }
+    let listed = listed.to_owned();
     let procs = sampled(&listed);
     if procs.is_empty() {
         return;

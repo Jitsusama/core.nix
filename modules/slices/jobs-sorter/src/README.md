@@ -10,7 +10,7 @@ what goes through the door and what it knows of it (`door.rs`, `known.rs`,
 `oom.rs`, `revive.rs`), what holds work back (`brake.rs`, `calls.rs`,
 `elsewhere.rs`, `battery.rs`, `power.rs`, `real_time.rs`), how quests rank
 (`quests.rs`, `tiers.rs`), and what the rest read through (`kept.rs`,
-`probe.rs`, `pain.rs`). `main.rs` is the look that runs them and `cli.rs`
+`listed.rs`, `probe.rs`, `pain.rs`). `main.rs` is the look that runs them and `cli.rs`
 what it is asked with.
 
 Many entries because each module is one thing the look calls on its own,
