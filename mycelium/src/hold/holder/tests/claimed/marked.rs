@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::before::claimed::{self, Answer, Claim};
+use crate::hold::holder::claimed::{self, Answer, Claim};
 
 /// The id the hold of these cases is held as.
 const ID: &str = "marked1";

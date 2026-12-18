@@ -15,10 +15,10 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, watch};
 
-use super::before::Wait;
-use super::before::claimed::{self, Answer, Claim};
+use crate::hold::holder::claimed::{self, Answer, Claim};
 use crate::hold::holder::record::Record;
 use crate::hold::holder::tests::{PATIENCE, WINDOW, shown};
+use crate::hold::holder::waking::Wait;
 use crate::hold::holder::{OUTPUT_BACKLOG, Shown, Terminal};
 use crate::hold::{Held, watch as watched};
 

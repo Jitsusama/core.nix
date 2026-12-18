@@ -2292,12 +2292,10 @@ mod tests {
     mod claimed;
     mod falls_back;
     mod kept_twice;
-    mod marked;
     mod named_again;
     mod resumes;
     mod unattended;
     mod viewers;
-    mod waited;
     mod woke_said;
 
     use std::cell::RefCell;
@@ -2669,6 +2667,28 @@ mod tests {
         let (polled, wakes) = read_once(&reading);
         assert!(polled.is_pending(), "nothing more is shown: {polled:?}");
         assert_eq!(wakes, 0, "an idle terminal never wakes its reader");
+    }
+
+    #[tokio::test]
+    async fn a_key_typed_as_soon_as_its_window_is_told_it_parked_wakes_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = claimed::waited::Parked::held_in(dir.path());
+        let (wait, terminal) = (held.wait(WAKE_LOOK), &held.terminal);
+        // Parked before a window is told, the key it types once told, before
+        // anything waits for one, is still the wake rather than the program's.
+        let parked = terminal.parks();
+        assert!(
+            terminal.wakes(),
+            "the key is a wake, never typed to no program"
+        );
+        let woke = tokio::time::timeout(PATIENCE, wait.woken(parked, None))
+            .await
+            .expect("the key typed before the wait still wakes it");
+        assert!(
+            matches!(woke, Some(Woke::Key)),
+            "wanted: the key said as what woke it"
+        );
+        assert!(!terminal.is_parked(), "woken, it is no longer parked");
     }
 
     // A lead's ruling of 10 Dec 2026, a term for a Mac: what is held
