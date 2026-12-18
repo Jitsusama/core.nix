@@ -50,8 +50,9 @@ What `../ledger.rs` keeps in files of their own:
   from one worker to another.
 - `stopped.rs`: what is kept of a quest as its sharing stops here,
   its README's state and every other file's of its record, what a
-  quest shared again starts each from, and which machine an ended
-  quest shared again is shared for.
+  quest shared again starts each from, which machine an ended
+  quest shared again is shared for, and a share ended by one that
+  holds its ledger on after.
 - `looked.rs`: a ledger as a link's look is answered it without
   the disk, the copy this process keeps as read, while the table
   of what moved under the state has heard nothing of that ledger

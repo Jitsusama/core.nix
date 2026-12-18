@@ -2333,7 +2333,51 @@ name.
   look asks every 4,096 lines whether the count is to stop and reads
   no further where it is. A list that stops
   reading under a count at rest ends the rest, and the count says
-  that and not that the lock let go. What ends a night's count ends one at rest within a second,
+  that and not that the lock let go.
+  A count rests too while the machine's work waits on its disks,
+  where the machine names a share to rest at
+  (`account.rests_while_stalled`, hundredths of the last minute, over
+  none and at most a hundred; `src/counting/stalls.rs`). A walk reads
+  folders as fast as the disk gives them, and on a quiet machine that
+  reading is most of what the kernel counts as all work kept waiting
+  on a disk: a walk of a cold disk of 13 million files waited on it
+  for seven tenths of its time. A machine that judges by that figure
+  whether it has room for more work, as one that runs builds for
+  others may at its door, would turn work away for a count alone. So
+  once a second at most the count reads the share of the last minute
+  that all work stood waiting (the `avg60` of the `full` line of
+  `/proc/pressure/io`), its own reading among it, and reads nothing
+  while that is at or past the machine's share, looking again each
+  second: alone it holds the figure about there, so a machine names a
+  share well under the one its door turns work away at, and beside
+  work that keeps the disks busy it stays out of the way. The rest
+  is what the share costs: a count alone reads for about the share
+  it is given over the share it would wait at full speed, a
+  fourteenth of its speed at a share of 5 on that cold disk, so a
+  walk of five and a half minutes takes about an hour and a quarter,
+  and a machine sets the span its count is given by that. Alone a
+  count so rests and reads by turns every few seconds a night
+  through, so it says that it rests, with both shares, the first time
+  it does, and after that how long it rested, at a rest an hour or
+  more after it last said so; it never says that it goes on. The
+  stall is asked after first and the locks once it is under the
+  share, so a lock taken while a count rests for a stall is rested
+  for as the stall ends, before anything is read. A kernel that
+  keeps no such word, a Mac's among them, rests no count, which is
+  said once as a warning, and so is a word that stops reading under
+  a rest: on the machine that asked for the rest the count then reads
+  at full speed, as it did before the machine could ask. Known and
+  left: a walk asks whether to rest once a folder and lists a folder
+  whole, so one wide cold folder is read through whatever the share;
+  the share is of all the machine's work, so any account that keeps
+  a disk busy past it holds every count at rest, and the locks a
+  count keeps, for as long as it does, as whoever may lock a file
+  named holds one; a count beside work that keeps the disks past the
+  share for its whole span ends at the span unfinished; and that a
+  count alone holds the kernel's slower figures under a door's is
+  the kernel's doing, which no case here shows: it is read on the
+  first machine that names a share.
+  What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
   in mind, its disk's lock and the lock its machine names
   (`account.reads_lock`), and the seconds it says it took hold the

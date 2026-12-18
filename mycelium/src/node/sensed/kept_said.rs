@@ -277,7 +277,19 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if named.is_none() {
             steps.keep(&machines.iter().map(|one| &one.name[..]).collect());
         }
+        self.steps_begun(&machines, steps);
         read_as(&machines, steps)
+    }
+
+    /// Begins in `steps` each of `machines` it keeps no step of at
+    /// the steps its line rested at in the tray, so the first
+    /// reading of a machine since the node started settles against
+    /// what the node before it last said.
+    fn steps_begun(&self, machines: &[facts::Machine], steps: &mut Steps) {
+        let tray = &self.sensing.tray;
+        for one in machines {
+            steps.begin(&one.name, || tray.steps_rested(&self.machine, &one.name));
+        }
     }
 
     /// The sessions a saying as `moved` did counts or says: every one,
@@ -364,6 +376,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let sessions = self.lock().state.sessions();
         let machines = self.machines_said(None);
         steps.keep(&machines.iter().map(|one| &one.name[..]).collect());
+        self.steps_begun(&machines, steps);
         let lines = lines(&self.machine, &sessions, &machines, steps);
         self.say_lines(lines).await
     }

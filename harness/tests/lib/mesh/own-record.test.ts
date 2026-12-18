@@ -154,7 +154,7 @@ describe("a session's own record, counted", () => {
 		},
 	);
 
-	it("reads the asker of the nearest quest above one that names none", () => {
+	it("reads the quest that leads one that names none as its asker, and never the person by the quest above", () => {
 		const top = quest("QEST-20261201-TOP111", { asker: "person" });
 		const mid = quest(
 			"QEST-20261202-MID222",
@@ -166,7 +166,10 @@ describe("a session's own record, counted", () => {
 
 		expect(
 			[low, side].map((id) => ownRecordCounted(places(), id, QUIET).asker),
-		).toEqual([{ by: "cell", address: "TOP111" }, { by: "person" }]);
+		).toEqual([
+			{ by: "cell", address: "MID222" },
+			{ by: "cell", address: "TOP111" },
+		]);
 	});
 
 	it("reads a quest this machine holds no record of as one that names nobody", () => {

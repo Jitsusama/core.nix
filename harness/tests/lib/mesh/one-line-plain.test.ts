@@ -34,6 +34,41 @@ describe("a line of plain words", () => {
 	});
 });
 
+describe("a line of words past plain ASCII that a fold would leave as it is", () => {
+	const lines = [
+		"Reviewing \u2014 the mesh\u2019s presence",
+		"na\u00efve caf\u00e9",
+		"\u{1f304} Journey",
+		"\u65e5\u672c\u8a9e",
+	];
+
+	it("is answered as it came, with nothing replaced", () => {
+		const replaced = vi.spyOn(String.prototype, "replace");
+
+		const said = lines.map(oneLine);
+
+		expect(replaced).not.toHaveBeenCalled();
+		expect(said).toEqual(lines);
+	});
+
+	it("reads as the fold leaves it", () => {
+		expect(lines.map(oneLine)).toEqual(lines.map(folded));
+	});
+
+	it.each([
+		["a space before it", " caf\u00e9", "caf\u00e9"],
+		["a space after it", "caf\u00e9 ", "caf\u00e9"],
+		["two spaces inside", "caf\u00e9  noir", "caf\u00e9 noir"],
+		["a newline inside", "caf\u00e9\nnoir", "caf\u00e9 noir"],
+		["a space that does not break", "caf\u00e9\u00a0noir", "caf\u00e9 noir"],
+		["a zero width space", "caf\u00e9\u200bnoir", "caf\u00e9 noir"],
+		["half a surrogate pair", "caf\u00e9\ud83cnoir", "caf\u00e9 noir"],
+	])("is still folded where it holds %s", (_what, text, line) => {
+		expect(oneLine(text)).toBe(line);
+		expect(folded(text)).toBe(line);
+	});
+});
+
 describe("every printable ASCII character", () => {
 	const printable = Array.from({ length: 0x7f - 0x20 }, (_, at) =>
 		String.fromCharCode(0x20 + at),

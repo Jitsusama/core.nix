@@ -260,7 +260,11 @@ impl Tray {
     /// node read as it started: the first given stands. What rested
     /// of a source the table says was read by its shape alone and
     /// held apart, the table not yet known, so here it is kept where
-    /// this table would take it and let go where it wouldn't.
+    /// this table would take it and let go where it wouldn't. What
+    /// rested of a cell or a machine the node lists is kept under
+    /// any table, as its lines are taken under any
+    /// ([`crate::sense::kept::keeps`]), so a start tells no cell a
+    /// line of them that stands as it rested.
     pub(super) fn opened(&self, open: &Open) {
         {
             let mut table = self.open.write().unwrap_or_else(PoisonError::into_inner);
@@ -272,7 +276,10 @@ impl Tray {
         let mut held = self.lock();
         let unjudged = std::mem::take(&mut held.unjudged);
         let (rested, known) = (unjudged.len(), held.units.len());
-        let keeps = |(unit, kept): &(Unit, Kept)| open.sources().keeps(unit, &kept.fields);
+        let keeps = |(unit, kept): &(Unit, Kept)| {
+            let fields = &kept.fields;
+            open.sources().keeps(unit, fields) || crate::sense::kept::keeps(unit, fields)
+        };
         held.units.extend(unjudged.into_iter().filter(keeps));
         held.unrested |= held.units.len() != known + rested;
     }
@@ -697,6 +704,7 @@ mod resting;
 mod retaken;
 mod rolled;
 pub(super) mod senseable;
+pub(super) mod shut;
 mod source;
 mod staying;
 #[cfg(test)]

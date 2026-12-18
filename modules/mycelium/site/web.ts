@@ -92,6 +92,8 @@ interface Web {
   readonly talks: ReadonlyMap<string, Talk>;
   /** Each question waiting between two cells on the map, the oldest first. */
   readonly waits: readonly Wait[];
+  /** Whether it is of an earlier moment (past.ts), where nothing is his to act on. */
+  readonly past?: boolean;
 }
 
 /** A strength this great or greater is drawn at a line's full width: a busy hour's talk. */
@@ -317,7 +319,8 @@ function webOf(now: Now): Web | undefined {
       marks.set(id, { ...mark, strained });
     }
   }
-  return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks, waits };
+  const kept = { marks, pairs, makings, wants, hears, forages, looks, talks, waits };
+  return { at: now.at, past: now.past === true, ...kept };
 }
 
 /** The pairs of `web` that `id` is an end of, each with the mark at its other end. */

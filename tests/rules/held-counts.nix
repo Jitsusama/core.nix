@@ -649,13 +649,21 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
+# kernel's word of that where a count looks for it, stays starting
+# through the rest and ends well with both disks kept anew once the
+# word says less is the kernel's and systemd's doing as the lock's is.
+# VM tests' lines are held 27 higher, at 52320: that one test in
+# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
+# had stays what it was.
 # For You's Later is a menu of its own, and ss saves an entry into it.
 # That a to-do saved for later stands in Later alone, that ss on it
 # there has the to-do daemon let its put-off go, that Space ? lists ss
 # by what it does and that a look's foot at 1.5 keeps the keys it has
 # room for show only where the real shell draws beside its daemons on
 # niri at that scale, as does what its : line says of :snooze! on one
-# not kept. VM tests' lines are held 39 higher, at 52332: the 34 of
+# not kept. VM tests' lines are held 39 higher, at 52359: the 34 of
 # those cases in
 # tests/desktop/launcher/desktop-launcher-waits-on-joel-vm-test.py and
 # 5 where a foot's key, now written as it is pressed, wraps a line in
@@ -677,7 +685,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52332;
+    vm-test-lines = 52359;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
