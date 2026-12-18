@@ -328,6 +328,13 @@ async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_s
     stopped(running).await;
 }
 
+// A worker's node says no such word, so its links relay nothing.
+#[test]
+fn a_node_that_is_anothers_worker_says_its_links_relay_nothing() {
+    let said = folders_said(&a_machine("/a".as_ref(), "/b".as_ref()), (None, None));
+    assert_eq!(json!(said.expect("said")).get("relays"), None, "says none");
+}
+
 // The words left off the list: each reads the node's messages, or
 // what is made of them, or was not asked by an end at a start, and
 // each waits for the read as it did in the socket's backlog. A word
