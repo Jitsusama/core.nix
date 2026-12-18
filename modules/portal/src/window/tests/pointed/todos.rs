@@ -102,6 +102,68 @@ fn a_to_do_he_said_is_done_is_listed_no_more_unless_its_session_says_it_a_minute
     assert!(is_listed(&opened), "gone for good: {:#?}", opened.rows());
 }
 
+/// Whether a row says he said the to-do is done and nothing has
+/// become of that.
+fn says_untaken(opened: &Opened) -> bool {
+    let rows = opened.rows();
+    rows.iter().any(|row| row.contains("Said Done"))
+}
+
+#[test]
+fn a_to_do_back_a_minute_on_with_his_done_untaken_says_so_and_the_journal_is_told_once() {
+    let mut opened = lists_the_to_do();
+    let (heard, journal, folder) = journal::tests::listening("to-do-back");
+    opened.window.journal = journal;
+    // What the journal was told of to-dos back since it was asked.
+    let backs = || -> Vec<String> {
+        let entries = std::iter::from_fn(|| journal::tests::next(&heard));
+        let back = |entry: &String| entry.contains("\nPORTAL_TODO_BACK=untaken\n");
+        entries.filter(back).collect()
+    };
+    assert!(!says_untaken(&opened), "said of one he never pressed");
+    says_it_is_done(&mut opened, 2);
+    // Its session neither takes his word nor turns it back, and
+    // the node lists the to-do still a minute on.
+    opened.window.clock = || NOW + 60;
+    let held = || mirror_holds(&["QEST-1:sign-in"]);
+    opened.window.hear(held()).expect("it hears");
+    let rows = opened.rows();
+    assert!(is_listed(&opened), "gone for good: {rows:#?}");
+    assert!(says_untaken(&opened), "back as never pressed: {rows:#?}");
+    let untaken = "its session has not taken it yet";
+    let says = rows.iter().any(|row| row.contains(untaken));
+    assert!(says, "it doesn't say what became of it: {rows:#?}");
+    let told = backs();
+    assert_eq!(told.len(), 1, "the journal heard {told:#?}");
+    let on = told[0].contains("\nPORTAL_TODO_SECONDS=60\n");
+    assert!(on, "how long on: {told:#?}");
+    // Listed again as the node says it again, it is told of no more.
+    opened.window.hear(held()).expect("it hears");
+    assert!(says_untaken(&opened), "said once and no more");
+    assert_eq!(backs(), [""; 0], "told of a second time");
+    journal::tests::gone(&folder);
+}
+
+#[test]
+fn a_done_the_node_didn_t_take_lists_its_to_do_as_one_whose_done_was_never_said() {
+    let mut opened = lists_the_to_do();
+    says_it_is_done(&mut opened, 2);
+    let lowered = answer::Lowered {
+        by: "The Mirror Builds".to_owned(),
+        went: Err("the node is gone".to_owned()),
+        picked: Some("Done".to_owned()),
+    };
+    let handed = Pointed::Done(lowered, "to-do:QEST-1:sign-in".to_owned());
+    opened.window.hear(Told::Opened(handed)).expect("it hears");
+    // The line says it went nowhere: his Done reached no session
+    // to take it or not, and the to-do is his as the node next
+    // lists it.
+    let held = mirror_holds(&["QEST-1:sign-in"]);
+    opened.window.hear(held).expect("it hears");
+    assert!(is_listed(&opened), "his word is lost");
+    assert!(!says_untaken(&opened), "untaken: {:#?}", opened.rows());
+}
+
 /// Hears the node hand his Done on with the talk `talk`, and then
 /// say of that talk what its session `made` of it.
 fn hears_what_became(opened: &mut Opened, talk: &str, made: (&str, Value)) {
@@ -142,6 +204,7 @@ fn a_done_its_session_turned_back_lists_its_to_do_again_and_its_row_says_so() {
     assert!(says("Turned Back: "), "its row doesn't say so: {rows:#?}");
     let why = "Its Session Said: the key isn't on the ring";
     assert!(says(why), "its row doesn't say why: {rows:#?}");
+    assert!(!says("Said Done"), "untaken too: {rows:#?}");
 }
 
 #[test]
