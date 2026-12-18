@@ -279,6 +279,10 @@ records, where a laying run in the agent fence can write, so an
 arrival asked again takes it up where it stood
 (`scratch-laid-stands.ts` is where a laying stands between two
 archives),
+`scratch-parts-taken.ts` for what the laying that itself counted,
+laid and took away every part says of them, in its arrival's record
+and home as `scratchPartsTaken`: one sum of their names, bytes and
+sums, for the machine the session left,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written
@@ -310,10 +314,14 @@ how its session left written as it ends, and the one line said of
 it, `settle-scratch.ts` for what the scratch a session left still
 holds, let go once its landing says it holds all of it,
 `settle-scratch-rests.ts` for what that landing's word gives a
-letting-go to rest on, `settle-scratch-here.ts` for that asking
+letting-go to rest on, `settle-scratch-parts.ts` for this machine's
+own parts of a scratch that left in parts, each summed and held
+against it, so its files go and its parts stay,
+`settle-scratch-here.ts` for that asking
 by this machine's own records, and `settle-landed-recorded.ts` for
 that asking with the session's record written as it ends, by the
-landing's word it was handed and the archive that word names),
+landing's word it was handed and the archive or the parts that word
+names),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,

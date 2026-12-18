@@ -22,7 +22,7 @@
  * from this machine, stamped no earlier than this carry's done file,
  * and says the scratch was laid whole and its archive taken; the done
  * file names that one archive, nothing that stayed and is needed, and
- * no part that crossed ahead or apart, and no other session's done
+ * no part that crossed ahead, and no other session's done
  * file beside it says something needed stayed; this machine's own
  * records say the session is away on a carry it hasn't come back
  * from; no session of the hypha is seated here, the one carried
@@ -32,12 +32,21 @@
  * and sum. A done file gives no sum, so the copy is what ties the
  * landing's word to this carry: where it is gone, the scratch stays.
  *
+ * A scratch past one archive left in parts, packed under
+ * `bulk/<this machine>/` right in it, and stood here twice: the
+ * files and the parts. It goes the same way, on the landing's word
+ * that one laying there counted, laid and took every part
+ * (scratch-parts-taken.ts), held against this machine's own parts,
+ * each summed here and held against the scratch
+ * (settle-scratch-parts.ts). The files go and the parts stay, as
+ * the archive's own copy does.
+ *
  * That word is no more than a claim: it lies, on the machine landed
  * on, where a fenced command of the hypha can write, as its record
  * and the archive there do. What makes letting go safe is that this
- * machine's own copy of the archive stays, so each file that goes
- * for standing in it is still in that copy. Nothing may take that
- * copy on the strength of the same word.
+ * machine's own copy of the archive, or its own parts, stays, so
+ * each file that goes for standing in it is still in that copy.
+ * Nothing may take that copy on the strength of the same word.
  *
  * Then each entry right in the scratch is judged alone, but the
  * harness's own names and the temporary folder, which a settle of the
@@ -65,8 +74,8 @@
  * landing's word it rests on.
  *
  * What it doesn't do: touch a tree, the folder a session began in or
- * a temporary folder; take the archive's own copy, or anything else
- * under a harness name; take a scratch that crossed in parts or
+ * a temporary folder; take the archive's own copy, the parts, or
+ * anything else under a harness name; or take a scratch that
  * followed a pass sent ahead. A file the archive holds that is gone
  * from here is no lack, so an asking cut short is taken up by the
  * next. Known wrong: a process that opens a file in an entry between the
@@ -106,7 +115,14 @@ import {
 	WHY,
 } from "./scratch-goes.ts";
 import { held, quoted } from "./scratch-held.ts";
+import { partsNamedIn } from "./scratch-parts.ts";
 import { isTagged, WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
+import {
+	type OwnCopy,
+	ownParts,
+	type Stood,
+	stoodAs,
+} from "./settle-scratch-parts.ts";
 import {
 	isHanded,
 	neededIn,
@@ -253,22 +269,6 @@ async function madeAgainIn(done: Handover, top: string): Promise<string[]> {
 	}
 	return paths;
 }
-
-/** A file as it stood when it was held against the archive. */
-interface Stood {
-	readonly place: string;
-	readonly size: number;
-	readonly written: number;
-	readonly changed: number;
-}
-
-/** `stats` as {@link Stood} keeps a file. */
-const stoodAs = (stats: Stats): Stood => ({
-	place: `${stats.dev}:${stats.ino}`,
-	size: stats.size,
-	written: stats.mtimeMs,
-	changed: stats.ctimeMs,
-});
 
 /** What of the scratch went, as one asking read it. */
 interface Went {
@@ -523,22 +523,25 @@ function entriesOf(top: string): string[] {
 
 /**
  * What this machine's own copy of the archive `rests` names says,
- * held against the scratch `top`: each file it holds that stands as
- * it went, as it stood then, and the files that stand newer, or why
- * nothing rests on it.
+ * or its own parts where the scratch went in parts, held against
+ * the scratch `top`: each file it holds that stands as it went, as
+ * it stood then, and the files that stand newer, or why nothing
+ * rests on it.
  */
 function ownCopy(
 	asked: LeftAsked,
 	done: Handover,
 	top: string,
 	rests: Rests,
-):
-	| {
-			readonly holds: ReadonlyMap<string, Stood>;
-			readonly newer: readonly string[];
-	  }
-	| { readonly why: string } {
-	const { on, taken } = rests;
+): OwnCopy | { readonly why: string } {
+	const { on } = rests;
+	if (!("taken" in rests)) {
+		const parts = partsNamedIn(done);
+		return typeof parts === "object"
+			? ownParts({ top, here: asked.here, parts, on })
+			: { why: "This carry's done file names no parts by now." };
+	}
+	const { taken } = rests;
 	const holds = new Map<string, Stood>();
 	const bytes = sizeIn(done, taken.file);
 	const proof = held({

@@ -11,7 +11,8 @@
  * holds a sum over both ends: where the handed word rests a
  * letting-go (settle-scratch-rests.ts) and no line keeps the
  * scratch whole, the archive the landing took is this machine's own
- * copy by bytes and SHA-256, so the scratch that crossed is whole
+ * copy by bytes and SHA-256, or the parts it took are this machine's
+ * own by the one sum of them, so the scratch that crossed is whole
  * there, and only an entry that stays here says why it isn't.
  *
  * It touches no tree, so what became of the trees is read from what
@@ -78,6 +79,10 @@ function shedSaid(
 	if ("why" in rests) return { stays: rests.why, entries };
 	if (kept !== undefined) {
 		return { stays: kept.why ?? "its letting-go said no why", entries };
+	}
+	if ("partsTaken" in rests) {
+		const { parts, bytes, sha256 } = rests.partsTaken;
+		return { entries, taken: { parts, bytes, sha256 } };
 	}
 	const { file, bytes, sha256 } = rests.taken;
 	return { entries, taken: { file, bytes, sha256 } };

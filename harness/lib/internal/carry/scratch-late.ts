@@ -97,7 +97,6 @@ import { count as counted } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
 import { awaitedSaid } from "./archive-stands.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
-import { carryOf } from "./arrival-holds.ts";
 import { CLOCKS_DIFFER_MS, sayArrivalHome } from "./arrival-home.ts";
 import {
 	type ArrivalRecord,
@@ -119,15 +118,17 @@ import {
 import { lacksArchive, placedAlone } from "./scratch-late-lacks.ts";
 import {
 	lacksParts,
+	landingOf,
 	lateNamed,
 	layingSaid,
 	partsBytes,
-	partsLaidLate,
 	partsLaidWithin,
+	partsLate,
 	partsStand,
 } from "./scratch-late-parts.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf, partsNamedIn } from "./scratch-parts.ts";
+import { OF_PARTS } from "./scratch-parts-taken.ts";
 import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
 import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
 import { unreadHere } from "./scratch-unzipped.ts";
@@ -270,14 +271,6 @@ export function awaitsArchive(
 	return newest && awaitedBy(newest, workspaces, session, any);
 }
 
-/** Where the parts `awaited` names land, and which carry brought them. */
-const landingOf = (awaited: Awaited) => ({
-	machine: awaited.from,
-	scratch: awaited.scratch,
-	session: awaited.handover.session,
-	carry: carryOf(awaited.handover.at),
-});
-
 /**
  * Whether the archive `awaited` names has landed, as far as can be
  * told, or every part it names that is still to lay: an archive by
@@ -301,7 +294,7 @@ export function landed(awaited: Awaited): boolean {
 
 /** What a late reading writes of itself in an arrival's record. */
 const OWED = "scratchOwed";
-const OF_LATE = ["scratchLate", "scratchTried", "scratchParts", OWED];
+const OF_LATE = ["scratchLate", "scratchTried", ...OF_PARTS, OWED];
 
 /** `record` without its fields named in `names`. */
 function without(
@@ -345,7 +338,9 @@ function saidHome(
  * Lays the archive `awaited` names for `session`, once it has landed:
  * nothing while it hasn't, by the size its done file gives it where
  * it gives one. Parts it names are laid once every one has landed,
- * and the record then says how many, as `scratchParts`. Laid or
+ * and the record then says how many, as `scratchParts`, and their
+ * sum as taken where this laying took each
+ * (scratch-parts-taken.ts). Laid or
  * not, the arrival's record is written anew with what the laying
  * said, under `scratchLate` where it was laid to its end and
  * `scratchTried` where not, each the second the laying ended by
@@ -366,11 +361,12 @@ export function layLanded(
 ): LaidLate | undefined {
 	if (!landed(awaited) || unreadHere(awaited)) return undefined;
 	const { parts } = awaited;
+	const late = partsLate(parts);
 	const archive = awaited.placed ? undefined : awaited.archive;
 	const laid = withPacked(
 		parts === undefined
 			? layCarried({ ...awaited, archive, now: at.now })
-			: partsLaidLate(parts, { ...landingOf(awaited), now: at.now }),
+			: late.lay({ ...landingOf(awaited), now: at.now }),
 		awaited.handover,
 	);
 	const when = new Date(at.ended?.() ?? at.now).toISOString();
@@ -380,7 +376,7 @@ export function layLanded(
 		...without(awaited.record, OF_LATE),
 		scratch: laid,
 		...(laid.laid ? { scratchLate: when } : { scratchTried: when }),
-		...(parts === undefined ? {} : { scratchParts: parts.length }),
+		...late.said(laid, when),
 	};
 	try {
 		recordArrival(
