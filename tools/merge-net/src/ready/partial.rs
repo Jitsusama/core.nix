@@ -260,15 +260,43 @@ fn lost_lock(why: &str) -> bool {
     why.contains("cannot lock ref") && beside
 }
 
+/// How many times a fetch is made where the remote never served it.
+/// Five refused in a row, of connects refused four in ten, is one
+/// ask in a hundred.
+const ASKS: usize = 5;
+
+/// How long a fetch the remote never served waits before it is made
+/// again, in seconds: twelve at the most in one fetch's tries.
+const PAUSE: u64 = 3;
+
+/// Whether `why`, what a failed fetch said, is git saying the remote
+/// never served it: the connect was refused, in the words of curl,
+/// newer and older, and of ssh, or the remote answered that it
+/// couldn't, a 5xx. Neither says anything of what the remote holds.
+/// What the remote says of the fetch itself, a 4xx among it, is said
+/// at once: asked again, it answers the same.
+fn unserved(_why: &str) -> bool {
+    // Not yet read: the cases beside this file say what it is to be.
+    false
+}
+
+/// The wait before a fetch the remote never served is made again.
+pub(super) fn pause() {
+    std::thread::sleep(std::time::Duration::from_secs(PAUSE));
+}
+
 /// Fetch with `fetch`, again where git says another fetch had the
 /// name this one writes ([`lost_lock`]), up to [`FETCHES`] times,
-/// saying each with `say`. The one that had it has written main as it
-/// read it, so fetching again reads main no older; any other failure
-/// is said as it is, and one after a fetch made again says how many.
-pub(super) fn again(
-    fetch: &dyn Fn() -> Result<String, String>,
+/// and where it says the remote never served it ([`unserved`]), up
+/// to [`ASKS`] times and after `wait`, saying each with `say`. The
+/// fetch that had the name has written main as it read it, so
+/// fetching again reads main no older; any other failure is said as
+/// it is, and one after a fetch made again says how many were made.
+pub(super) fn again<T>(
+    fetch: &dyn Fn() -> Result<T, String>,
+    wait: &dyn Fn(),
     say: &dyn Fn(&str),
-) -> Result<(), String> {
+) -> Result<T, String> {
     let mut tried = 1;
     loop {
         match fetch() {
@@ -279,8 +307,17 @@ pub(super) fn again(
                      main is fetched again: fetch {tried} of at most {FETCHES}"
                 ));
             }
+            Err(why) if unserved(&why) && tried < ASKS => {
+                tried += 1;
+                say(&format!(
+                    "{why}: the remote never served that fetch, which says nothing of \
+                     what it holds, so it is made again after {PAUSE} seconds: fetch \
+                     {tried} of at most {ASKS}"
+                ));
+                wait();
+            }
             Err(why) if tried > 1 => return Err(format!("{why} (fetched {tried} times)")),
-            other => return other.map(drop),
+            other => return other,
         }
     }
 }
@@ -508,6 +545,30 @@ pub(crate) mod tests {
         }
     }
 
+    /// What [`again`] gave of a fetch that fails `fails` times, saying
+    /// `why`, and then passes, with how many fetches were made, how
+    /// many of them were said and how many waits were taken.
+    fn fetched(fails: usize, why: &str) -> (Result<(), String>, usize, usize, usize) {
+        let (made, said, waited) = (RefCell::new(0), RefCell::new(0), RefCell::new(0));
+        let fetch = || {
+            *made.borrow_mut() += 1;
+            if *made.borrow() > fails {
+                Ok(())
+            } else {
+                Err(why.to_owned())
+            }
+        };
+        let came = again(&fetch, &|| *waited.borrow_mut() += 1, &|_| {
+            *said.borrow_mut() += 1;
+        });
+        (
+            came,
+            made.into_inner(),
+            said.into_inner(),
+            waited.into_inner(),
+        )
+    }
+
     #[test]
     fn a_fetch_that_lost_the_names_lock_is_made_again_and_any_other_failure_said() {
         // What git said to the ask that lost, on 9 December.
@@ -516,33 +577,75 @@ pub(crate) mod tests {
         // A name git can't lock for a cause that never clears.
         let stuck = "error: cannot lock ref 'refs/remotes/origin/main/x': \
                      'refs/remotes/origin/main' exists; cannot create it";
-        let fetched = |fails: usize, why: &str| {
-            let (made, said) = (RefCell::new(0), RefCell::new(0));
-            let fetch = || {
-                *made.borrow_mut() += 1;
-                if *made.borrow() > fails {
-                    Ok(String::new())
-                } else {
-                    Err(why.to_owned())
-                }
-            };
-            let came = again(&fetch, &|_| *said.borrow_mut() += 1);
-            (came, made.into_inner(), said.into_inner())
-        };
         assert_eq!(
             [fetched(0, lost), fetched(1, lost), fetched(2, lost)],
-            [(Ok(()), 1, 0), (Ok(()), 2, 1), (Ok(()), 3, 2)],
+            [(Ok(()), 1, 0, 0), (Ok(()), 2, 1, 0), (Ok(()), 3, 2, 0)],
             "a fetch that lost the lock of main's name to one beside it wasn't made \
-             again, or that wasn't said, or one that passed was"
+             again, or that wasn't said, or one that passed was, or it waited"
         );
         assert_eq!(
             [fetched(3, lost), fetched(1, stuck)],
             [
-                (Err(format!("{lost} (fetched 3 times)")), FETCHES, 2),
-                (Err(stuck.to_owned()), 1, 0)
+                (Err(format!("{lost} (fetched 3 times)")), FETCHES, 2, 0),
+                (Err(stuck.to_owned()), 1, 0, 0)
             ],
             "a fetch that kept losing the lock was made without end or its failure \
              didn't say how often, or a name git can never lock was fetched again"
+        );
+    }
+
+    #[test]
+    fn a_fetch_the_remote_never_served_is_made_again_after_a_wait_and_its_no_said_at_once() {
+        // What git said on 18 December where GitHub refused the connect.
+        let refused = "git fetch --quiet origin main failed: fatal: unable to access \
+                       'https://github.com/Jitsusama/core.nix.git/': Failed to connect to \
+                       github.com port 443 after 50 ms: Could not connect to server";
+        // The same of an older curl, and of ssh.
+        let older = "fatal: unable to access 'https://example.com/a.git/': Failed to \
+                     connect to example.com port 443: Connection refused";
+        let ssh = "ssh: connect to host example.com port 22: Connection refused";
+        // What git said that evening where GitHub answered that it couldn't.
+        let busy = "fatal: unable to access 'https://github.com/Jitsusama/core.nix.git/': \
+                    The requested URL returned error: 503";
+        for why in [refused, older, ssh, busy] {
+            assert_eq!(
+                [fetched(1, why), fetched(4, why)],
+                [(Ok(()), 2, 1, 1), (Ok(()), 5, 4, 4)],
+                "a fetch the remote never served wasn't made again until it was, or \
+                 that wasn't said each time, or no wait came before each: {why}"
+            );
+            assert_eq!(
+                fetched(5, why),
+                (Err(format!("{why} (fetched 5 times)")), ASKS, 4, 4),
+                "a fetch the remote kept not serving was made without end, or its \
+                 failure didn't say how often it was made: {why}"
+            );
+        }
+        // What the remote says of the fetch itself: asked again, the same.
+        let gone = "fatal: unable to access 'https://example.com/a.git/': The requested \
+                    URL returned error: 404";
+        let shut = "fatal: unable to access 'https://example.com/a.git/': The requested \
+                    URL returned error: 403";
+        let unknown = "fatal: Authentication failed for 'https://example.com/a.git/'";
+        for why in [gone, shut, unknown] {
+            assert_eq!(
+                fetched(1, why),
+                (Err(why.to_owned()), 1, 0, 0),
+                "a no the remote gave of the fetch itself was asked for again: {why}"
+            );
+        }
+        let said = RefCell::new(Vec::new());
+        let fetch = || Err::<(), _>(busy.to_owned());
+        let hear = |line: &str| said.borrow_mut().push(line.to_owned());
+        let _ = again(&fetch, &|| {}, &hear);
+        let said = said.into_inner();
+        assert!(
+            said.len() == 4
+                && said[0].starts_with(busy)
+                && said[0].ends_with("after 3 seconds: fetch 2 of at most 5")
+                && said[3].ends_with("fetch 5 of at most 5"),
+            "a fetch made again wasn't said with git's own words for why, the wait \
+             and which fetch of how many it is: {said:?}"
         );
     }
 

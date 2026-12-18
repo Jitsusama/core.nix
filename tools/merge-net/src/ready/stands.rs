@@ -96,7 +96,8 @@ fn mains_head() -> Result<String, String> {
 /// (`partial.rs`).
 pub(super) fn mains_head_in(repo: &Path) -> Result<String, String> {
     let fetch = || crate::git_at(repo, &["fetch", "--quiet", "origin", "main"]);
-    super::partial::again(&fetch, &|line| eprintln!("merge-net: {line}"))?;
+    let say = |line: &str| eprintln!("merge-net: {line}");
+    super::partial::again(&fetch, &super::partial::pause, &say)?;
     let main = crate::git_at(repo, &["rev-parse", "refs/remotes/origin/main"])?;
     // Nix is handed main to read, and what merges into it.
     super::partial::fetched(repo, &main);
