@@ -10,8 +10,14 @@
  * moments (`sweep-sandbox.ts`); the rest reads dates and stamps,
  * removes none, and stops at its half minute. Each line is told as
  * its pass ends, so a run cut short has said the passes it made.
+ *
+ * The pass over the session folders under a cloud machine's trees is
+ * another workflow's (`extensions/quest-workflow/sessions/`), and the
+ * sweeper hands it from here what is this one's: the look for a call
+ * and the check a node's word is held to before it frees anything.
  */
 
+import { freesNothingFor } from "./node-word-frees.ts";
 import { sweepCallWatch } from "./sweep-call.ts";
 import { sandboxPassLine } from "./sweep-sandbox.ts";
 import { enginePassLine, storeLines } from "./sweep-stores.ts";
@@ -33,6 +39,16 @@ export async function callLook(): Promise<boolean | undefined> {
 	});
 	const on = await watch.look();
 	return unasked ? undefined : on;
+}
+
+/**
+ * What the pass over session folders is handed of this workflow: the
+ * look for a call it takes under, and the tree sweep's check of how
+ * a node's word was asked for, without which no word lets a folder go
+ * (`node-word-frees.ts`).
+ */
+export function lanesAsking(env: NodeJS.ProcessEnv, listOnly: boolean) {
+	return { env, onCall: callLook, listOnly, frees: freesNothingFor };
 }
 
 /**

@@ -421,6 +421,99 @@ describe("the sweep's pass over the session folders under a room's trees", () =>
 			"took no more: a pass takes 1 at most, and a pass after this one goes on",
 		);
 	});
+
+	it("lists every folder as not known, saying why in its line, where the node's answer leaves out a session", async () => {
+		const at = room();
+		const { ask } = pass(at, {
+			node: async () => new Map<string, Standing>([[ENDED, "ended"]]),
+		});
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(at.ended)).toBe("there");
+		expect(passed).toMatchObject({ ended: 0, unknown: 4 });
+		expect(lanesLine(passed)).toMatch(
+			/4 not known, every one since the node's answer says nothing of session 01a2\S+, which it was asked of$/,
+		);
+	});
+
+	it("goes on keeping who was told of a folder through a pass that couldn't read whether its session lives", async () => {
+		const at = room();
+		const { ask, said } = pass(at);
+		await lanesPass(ask);
+
+		await lanesPass({ ...ask, node: async () => "the node's reader failed" });
+		const third = await lanesPass(ask);
+
+		expect(said).toHaveLength(1);
+		expect(third.told).toBe(0);
+	});
+
+	it("takes nothing where its list can't be written, and says so", async () => {
+		const at = room();
+		mkdirSync(join(at.state, "sweep-lanes.txt"));
+		const { ask } = pass(at);
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(at.ended)).toBe("there");
+		expect(passed.taken).toBe(0);
+		expect(lanesLine(passed)).toMatch(
+			/took no more: its list couldn't be written to \S+sweep-lanes\.txt \(/,
+		);
+		expect(
+			lanesLine(passed).match(/its list couldn't be written/g),
+		).toHaveLength(1);
+	});
+
+	it("says its list couldn't be written though no folder was there to take", async () => {
+		const at = room();
+		mkdirSync(join(at.state, "sweep-lanes.txt"));
+		const { ask } = pass(at, { busy: async () => new Set([at.ended]) });
+
+		const passed = await lanesPass(ask);
+
+		expect(lanesLine(passed)).toContain(
+			" not known; its list couldn't be written to ",
+		);
+		expect(lanesLine(passed)).not.toContain("took no more");
+	});
+
+	it("starts no take once it has run past the minutes it takes in", async () => {
+		const at = room();
+		let clock = 0;
+		const { ask } = pass(at, {
+			withinMs: 60_000,
+			now: () => {
+				clock += 61_000;
+				return clock;
+			},
+		});
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(at.ended)).toBe("there");
+		expect(lanesLine(passed)).toContain(
+			"took no more: this pass ran past the minutes it takes in",
+		);
+	});
+
+	it("reads a look at who stands in a folder that failed as somebody, not nobody", async () => {
+		const at = room();
+		const { ask } = pass(at, {
+			standsIn: async () => {
+				throw new Error("the records wouldn't open");
+			},
+		});
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(at.ended)).toBe("there");
+		expect(passed).toMatchObject({ ended: 1, taken: 0, stood: 1 });
+		expect(listed(at).get(basename(at.ended))).toContain(
+			"stands in it: not read",
+		);
+	});
 });
 
 describe("what a pass cut short left where folders are moved aside", () => {

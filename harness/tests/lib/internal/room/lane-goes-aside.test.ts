@@ -5,7 +5,14 @@
  * a caller that says a stay itself has nothing written in the Journey.
  */
 
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readlinkSync,
+	renameSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -149,6 +156,84 @@ describe("a lane's folder moved aside whole before it is taken", () => {
 			why: expect.stringContaining(`it was moved aside to ${moved}`),
 		});
 		expect(readdirSync(moved)).toEqual(["notes.md"]);
+	});
+
+	it("puts back a link swapped in for the folder as it was moved, and captures nothing through it", async () => {
+		const at = room();
+		const victim = join(folder(made, "victim"), "kept");
+		mkdirSync(victim);
+		writeFileSync(join(victim, "theirs.md"), "another's\n");
+		let asks = 0;
+		const { lines, ask } = going(at, {
+			standsIn: async () => {
+				asks += 1;
+				if (asks === 1) {
+					renameSync(at.lane, `${at.lane}.real`);
+					symlinkSync(victim, at.lane);
+				}
+				return undefined;
+			},
+		});
+
+		const went = await laneGoes(ask);
+
+		expect(went).toMatchObject({
+			kind: "stays",
+			why: expect.stringContaining("was no real folder, and it was put back"),
+		});
+		expect(readlinkSync(at.lane)).toBe(victim);
+		expect(readdirSync(victim)).toEqual(["theirs.md"]);
+		expect(readdirSync(at.aside)).toEqual([]);
+		expect(lies(join(at.record, "attachments"))).toBe("gone");
+		expect(lines.join("\n")).not.toContain("is taken");
+	});
+
+	it("is put back whole where its hypha's Journey doesn't take the line that it goes", async () => {
+		const at = room();
+		const { ask } = going(at, { journal: () => false });
+
+		const went = await laneGoes(ask);
+
+		expect(went).toEqual({
+			kind: "stays",
+			why: "its hypha's Journey didn't take the line that it goes",
+			said: false,
+		});
+		expect(readdirSync(at.lane)).toEqual(["notes.md"]);
+		expect(readdirSync(at.aside)).toEqual([]);
+	});
+
+	it("stays where it stands when something lies already where it is moved aside", async () => {
+		const at = room();
+		const moved = join(at.aside, basename(at.lane));
+		mkdirSync(moved, { recursive: true });
+
+		const went = await laneGoes(going(at).ask);
+
+		expect(went).toMatchObject({
+			kind: "stays",
+			why: expect.stringContaining(`something lies already at ${moved}`),
+		});
+		expect(readdirSync(at.lane)).toEqual(["notes.md"]);
+	});
+
+	it("says where what is left lies when its removal fails after the line that it goes", async () => {
+		const at = room();
+		const moved = join(at.aside, basename(at.lane));
+		const { lines, ask } = going(at, {
+			remove: () => {
+				throw new Error("EBUSY: resource busy");
+			},
+		});
+
+		const went = await laneGoes(ask);
+
+		expect(went).toMatchObject({
+			kind: "stays",
+			why: "it didn't go whole (EBUSY: resource busy)",
+		});
+		expect(readdirSync(moved)).toEqual(["notes.md"]);
+		expect(lines.at(-1)).toContain(`what is left of it stays at ${moved}`);
 	});
 });
 

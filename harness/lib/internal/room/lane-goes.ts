@@ -31,7 +31,7 @@
  *
  * The machine's sweep takes the folders of sessions that ended before
  * this rule ran on their machine, by the same going
- * (`extensions/work-integration/sweep-lanes.ts`). It has the folder
+ * (`extensions/quest-workflow/sessions/lanes-swept.ts`). It has the folder
  * moved aside whole first, into a folder no fenced command writes, so
  * nothing comes to stand in it while it is captured: the capture is
  * made from there, and whatever keeps the folder puts it back whole
@@ -246,7 +246,9 @@ async function capturedInto(
  * Moves the lane `name` whole into the folder its going names for
  * that, and answers where it lies now: where it stood, where none is
  * named. Why it couldn't be moved otherwise, the folder then standing
- * where it was.
+ * where it was. What was moved is looked at again where it lies: a
+ * link put in the folder's place between the look at it and the move
+ * is put back, since a capture and a removal would follow it.
  */
 function movedAside(
 	going: LaneGoing,
@@ -263,6 +265,14 @@ function movedAside(
 			};
 		}
 		renameSync(folder, at);
+		if (!lstatSync(at).isDirectory()) {
+			const unput = putBack(folder, at);
+			return {
+				why:
+					unput ??
+					`what stood at ${folder} when it was moved aside was no real folder, and it was put back`,
+			};
+		}
 		return { at };
 	} catch (error) {
 		return {

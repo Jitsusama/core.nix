@@ -26,10 +26,12 @@
  *
  * Nothing goes by its age or its size, and every reading that fails
  * keeps: processes that couldn't be read stand in every folder, a
- * list that couldn't be written takes nothing, and a line a session
- * didn't get is said at the next pass. A pass whose records or node
- * couldn't be read whole counts no bytes either: it can take nothing,
- * so it holds its runner no longer than the reading took.
+ * list that couldn't be written takes nothing and is said in the
+ * pass's line whatever else it says, and a line a session didn't get
+ * is said at the next pass. A pass whose records or node couldn't be
+ * read whole says why in its line, counts no bytes, since it can take
+ * nothing and so holds its runner no longer than the reading took,
+ * and tells no session, leaving the file of who was told as it is.
  *
  * Known wrong: of several living sessions that began in a folder
  * only one is told, which may not be the one that still works there;
@@ -139,6 +141,10 @@ export interface LanesPassed {
 	/** The living sessions told this pass. */
 	readonly told: number;
 	readonly unknown: number;
+	/** Why the records or the node weren't read whole, which leaves every folder not known. */
+	readonly unread?: string;
+	/** Why the list couldn't be written, which takes nothing. */
+	readonly unwritten?: string;
 	/** Why the pass took no more, where folders that may go were left. */
 	readonly notTaken?: string;
 }
@@ -173,12 +179,12 @@ async function whole<T>(read: () => Promise<T | string>): Promise<T | string> {
 
 /**
  * Each folder judged by what the records and the node say of its
- * sessions, and whether those were read whole.
+ * sessions, and why those weren't read whole, where they weren't.
  */
 async function judgedAll(
 	ask: LanesPassAsk,
 	folders: readonly string[],
-): Promise<{ readonly lanes: LaneJudged[]; readonly whole: boolean }> {
+): Promise<{ readonly lanes: LaneJudged[]; readonly unread?: string }> {
 	const named = await whole(() => ask.sessions(folders));
 	const of = (folder: string) =>
 		typeof named === "string" ? [] : (named.get(folder) ?? []);
@@ -207,7 +213,7 @@ async function judgedAll(
 			unread,
 		),
 	);
-	return { lanes, whole: unread === undefined };
+	return { lanes, ...(unread === undefined ? {} : { unread }) };
 }
 
 /** What a list says stands in `lane`. */
@@ -289,7 +295,12 @@ function toldOf(row: LaneRow): LaneRow["sessions"][number] | undefined {
 	return living.find((one) => one.id.toLowerCase().endsWith(tail)) ?? living[0];
 }
 
-/** Tells a living session of each folder one began in, once; answers how many it told now. */
+/**
+ * Tells a living session of each folder one began in, once; answers
+ * how many it told now. Who was told of a folder is kept while the
+ * folder is listed, however it is judged, so a session isn't told
+ * again after a pass that couldn't say whether it lives.
+ */
 async function tellLiving(
 	ask: LanesPassAsk,
 	rows: readonly LaneRow[],
@@ -297,9 +308,9 @@ async function tellLiving(
 	const before = toldBefore(ask.toldAt);
 	const told = new Map<string, string[]>();
 	let now = 0;
-	for (const row of rows.filter((one) => one.is === "lives")) {
+	for (const row of rows) {
 		const ids = [...(before.get(row.folder) ?? [])];
-		const one = toldOf(row);
+		const one = row.is === "lives" ? toldOf(row) : undefined;
 		if (one !== undefined && !ids.includes(one.id)) {
 			const unsaid = await whole(async () =>
 				ask.say(sessionAddress(one.id), toldText(ask, row, one.id, one.by)),
@@ -336,10 +347,8 @@ function cameOf(went: LaneWent): string {
 export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	const now = ask.now ?? Date.now;
 	const began = now();
-	const { lanes: judged, whole: read } = await judgedAll(
-		ask,
-		lanesIn(ask.trees),
-	);
+	const { lanes: judged, unread } = await judgedAll(ask, lanesIn(ask.trees));
+	const read = unread === undefined;
 	const busy = await ask
 		.busy(judged.map((one) => one.folder))
 		.catch(() => undefined);
@@ -356,7 +365,8 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	}
 	const ended = rows.filter((one) => one.is === "ended");
 	const may = ended.filter((one) => one.stands === NOBODY);
-	let notTaken = listWritten(ask, rows, began);
+	const unlisted = listWritten(ask, rows, began);
+	let notTaken = unlisted;
 	let taken = 0;
 	let takenBytes = 0;
 	let kept = 0;
@@ -394,8 +404,10 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			firstKept ??= came.slice("kept: ".length);
 		}
 	}
-	const told = await tellLiving(ask, rows);
-	listWritten(ask, rows, began);
+	// Read in part, the records name no living session to tell, and the
+	// file of who was told stays as it is.
+	const told = read ? await tellLiving(ask, rows) : 0;
+	const unwritten = unlisted ?? listWritten(ask, rows, began);
 	return {
 		listAt: ask.listAt,
 		listed: rows.length,
@@ -410,6 +422,8 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 		lives: rows.filter((one) => one.is === "lives").length,
 		told,
 		unknown: rows.filter((one) => one.is === "not known").length,
+		...(unread === undefined ? {} : { unread }),
+		...(unwritten === undefined ? {} : { unwritten }),
 		...(notTaken !== undefined && taken + kept < may.length
 			? { notTaken }
 			: {}),
@@ -422,10 +436,17 @@ export function lanesLine(passed: LanesPassed): string {
 		passed.firstKept === undefined
 			? ""
 			: `, holding ${passed.keptOver ? "over " : ""}${passed.keptBytes} bytes, the first since ${passed.firstKept}`;
+	const unread =
+		passed.unread === undefined ? "" : `, every one since ${passed.unread}`;
+	// A list not written is said once: as why no more was taken, where it is.
+	const unwritten =
+		passed.unwritten === undefined || passed.notTaken === passed.unwritten
+			? ""
+			: `; ${passed.unwritten}`;
 	return [
 		`session folders: ${passed.listed} listed in ${passed.listAt}: ${passed.ended} of ended sessions (${passed.taken} taken, holding ${passed.takenBytes} bytes; ${passed.kept} kept by their take${kept}; ${passed.stood} with something standing in them)`,
 		`${passed.lives} of living sessions (${passed.told} told now)`,
-		`${passed.unknown} not known${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}`,
+		`${passed.unknown} not known${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
 	].join(", ");
 }
 

@@ -19,7 +19,9 @@
  * name it starts its session under, which the session's id keeps
  * through a carry or a beginning again, and which is its address on
  * the mesh (`lib/internal/room/lane.ts`). The node is asked
- * how each stands by its reader, at each realm's socket. A record
+ * how each stands by its reader, at each realm's socket, and its word
+ * is held to what `lanes-node.ts` says. Of several records of one
+ * session the most living is the one read. A record
  * that can't be read, a realm or a hypha left out, and a node that
  * doesn't answer every session asked of each leave every folder not
  * known for that pass.
@@ -28,28 +30,36 @@
  * for, else of a hypha that names one of its sessions; with neither
  * kept on this machine the folder stays, said in the list.
  *
+ * A pass that takes holds a lock in the room's work folder, so a
+ * second run at once does nothing; one asked only to list holds none
+ * and moves nothing, what a pass cut short left included. A folder a
+ * mount lies in, and any folder while the records of who holds which
+ * tree can't be read, stays.
+ *
  * Nothing here runs off a cloud machine: where this machine is no
  * room it says no line.
  */
 
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { userInfo } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { spawnExec } from "../../../lib/core/exec/index.ts";
 import { busyAmong } from "../../../lib/core/work/busy-among.ts";
 import {
-	type Standing,
-	standingsTogether,
-} from "../../../lib/core/work/node-stands.ts";
-import {
 	bytesOf,
 	entriesUnder,
 } from "../../../lib/core/work/set-aside/folders.ts";
 import { armedAct } from "../../../lib/core/work/sweep-armed.ts";
+import { removalLock } from "../../../lib/core/work/sweep-lock.ts";
 import { gitInEnglish } from "../../../lib/internal/carry/git-english.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { ownSettingsAsideOnRoom } from "../../../lib/internal/carry/room-git.ts";
-import { WORKER_SOCKET_FOLDER } from "../../../lib/internal/fence/fence-worker-socket.ts";
 import { removeNamedIn } from "../../../lib/internal/files/remove-tree.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import {
@@ -63,7 +73,6 @@ import {
 	readRecordsSeen,
 } from "../../../lib/internal/quest/sessions/records-seen.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
-import { isRecord } from "../../../lib/internal/record.ts";
 import { laneShaped } from "../../../lib/internal/room/lane.ts";
 import { laneGoes } from "../../../lib/internal/room/lane-goes.ts";
 import type {
@@ -80,13 +89,15 @@ import {
 } from "../../../lib/internal/room/lanes-pass.ts";
 import { roomLayout, roomWork } from "../../../lib/internal/room/layout.ts";
 import { roomShared } from "../../../lib/internal/room/place.ts";
-import { systemProgram } from "../../../lib/internal/sandbox/system-program.ts";
-import { recordedTrees } from "../../../lib/internal/work-records.ts";
-import { nodeSockets } from "../../../lib/mesh/node.ts";
+import {
+	recordedTrees,
+	treeRecordDir,
+} from "../../../lib/internal/work-records.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
 import { questsRootNow } from "../config.ts";
 import { elseStoodIn, machineHere } from "../verbs/tree-stood-in.ts";
+import { type NodeSight, nodeSays, sayTo } from "./lanes-node.ts";
 
 /** The argument that asks the sweeper for this pass alone, in place of a sweep. */
 const LANES_FLAG = "--session-folders";
@@ -103,30 +114,21 @@ const LIST = "sweep-lanes.txt";
 /** The file that keeps which sessions were told of which folders, beside the list. */
 const TOLD = "sweep-lanes-told.json";
 
-/** The label the node says a line of this pass under. */
-const PROGRAM = "tree-sweep";
-
 /** How long one git of a capture may take. */
 const GIT_PATIENCE_MS = 120_000;
-
-/** How long the node's reader has to answer or to send. */
-const NODE_PATIENCE_MS = 20_000;
-
-/** How many sessions the node's reader is asked of at once, its own most. */
-const ASKED_AT_ONCE = 256;
 
 /** How long one folder's bytes are counted for, and all of them together. */
 const FOLDER_SIZED_MS = 20_000;
 const ALL_SIZED_MS = 4 * 60_000;
 
-/** The words a node says a session stands by. */
-const STANDINGS: readonly Standing[] = [
-	"runs",
-	"parked",
-	"carried",
-	"ended",
-	"unknown",
-];
+/** The lock one pass holds, in the room's work folder, so two never move the same folder. */
+const PASS_LOCK = ".lanes-pass.lock";
+
+/** How a line opens that says a pass failed, for its runner's exit. */
+const LANES_FAILED = "session folders: the pass failed";
+
+/** How a session's own record says it stands, the least living first. */
+const BY_LIFE: readonly HarnessSaid["record"][] = ["closed", "parked", "open"];
 
 /** What a run's pass is asked with. */
 export interface LanesSweptAsking {
@@ -135,6 +137,8 @@ export interface LanesSweptAsking {
 	readonly onCall: () => Promise<boolean | undefined>;
 	/** That the pass only lists, taking no folder and telling no session. */
 	readonly listOnly?: boolean;
+	/** The tree sweep's check of how a node's word was asked for (`lanes-node.ts`). */
+	readonly frees?: NodeSight["frees"];
 }
 
 /**
@@ -242,15 +246,18 @@ export async function sessionsNamed(
 	const own = new Map<string, HarnessSaid["record"]>();
 	for (const { record } of read.seen) {
 		const closed = record.endReason === "parked" ? "parked" : "closed";
-		own.set(record.sessionId, record.closedAt === undefined ? "open" : closed);
+		const said = record.closedAt === undefined ? "open" : closed;
+		const before = own.get(record.sessionId);
+		const livelier = BY_LIFE.indexOf(before) > BY_LIFE.indexOf(said);
+		own.set(record.sessionId, livelier ? before : said);
 		began(record.cwd, record.sessionId);
 		began(record.ranIn, record.sessionId);
 	}
 	const known = new Set([...named.hyphaeOf.keys(), ...own.keys()]);
-	const byTail = new Map(
-		folders.map((folder) => [tailOf(basename(folder)), folder]),
-	);
-	for (const id of known) began(byTail.get(tailOf(id)), id);
+	for (const folder of folders) {
+		const tail = tailOf(basename(folder));
+		for (const id of known) if (tailOf(id) === tail) began(folder, id);
+	}
 	for (const [folder, of] of ids) {
 		named.beganIn.set(
 			folder,
@@ -265,109 +272,6 @@ export async function sessionsNamed(
 		);
 	}
 	return named;
-}
-
-/** The socket to ask each realm's node this machine runs at: its worker socket, else its own. */
-function socketsHere(env: NodeJS.ProcessEnv): string[] {
-	return nodeSockets(env).flatMap((own) => {
-		const worker = `${basename(own, ".sock")}-worker.sock`;
-		return [join(WORKER_SOCKET_FOLDER, worker), own]
-			.filter((socket) => existsSync(socket))
-			.slice(0, 1);
-	});
-}
-
-/** The node's reader: the system's own where it holds one, else the search path's. */
-const reader = (): string => systemProgram("mycelium") ?? "mycelium";
-
-/** The first line of what a program said as it failed. */
-const firstLine = (text: string): string =>
-	(text.trim().split("\n")[0] ?? "").slice(0, 160);
-
-/** How one node says each of `ids` stands, or why its answer isn't read. */
-async function standsAt(
-	socket: string,
-	ids: readonly string[],
-): Promise<Map<string, Standing> | string> {
-	const exec = spawnExec({ timeoutMs: NODE_PATIENCE_MS });
-	const stands = new Map<string, Standing>();
-	for (let from = 0; from < ids.length; from += ASKED_AT_ONCE) {
-		const asked = ids.slice(from, from + ASKED_AT_ONCE);
-		const ran = await exec(reader(), [
-			"stands",
-			"--socket",
-			socket,
-			"-o",
-			"json",
-			...asked,
-		]);
-		if (ran.code !== 0) {
-			return `the node at ${socket} didn't say how sessions stand (exit ${ran.code}): ${firstLine(ran.stderr)}`;
-		}
-		let said: unknown;
-		try {
-			said = JSON.parse(ran.stdout);
-		} catch {
-			// Not the reader's answer: nothing of it is read.
-			said = undefined;
-		}
-		if (!isRecord(said)) {
-			return `the node at ${socket} answered what isn't read here of how sessions stand`;
-		}
-		for (const id of asked) {
-			const entry = said[id];
-			const word = isRecord(entry) ? entry.is : undefined;
-			const standing = STANDINGS.find((one) => one === word);
-			if (standing === undefined) {
-				return `the node at ${socket} says session ${id} stands by no word known here`;
-			}
-			stands.set(id, standing);
-		}
-	}
-	return stands;
-}
-
-/** How every realm's node here says each of `ids` stands, the most said of each, or why not. */
-async function nodeSays(
-	env: NodeJS.ProcessEnv,
-	ids: readonly string[],
-): Promise<Map<string, Standing> | string> {
-	const sockets = socketsHere(env);
-	if (sockets.length === 0) {
-		return "no node's socket stands on this machine, so none could be asked how its sessions stand";
-	}
-	const answers: Map<string, Standing>[] = [];
-	for (const socket of sockets) {
-		const said = await standsAt(socket, ids);
-		if (typeof said === "string") return said;
-		answers.push(said);
-	}
-	return standingsTogether(answers);
-}
-
-/** Says `text` to the session at `address` under this pass's label; why it wasn't said, or nothing. */
-async function sayTo(
-	env: NodeJS.ProcessEnv,
-	address: string,
-	text: string,
-): Promise<string | undefined> {
-	const [socket] = socketsHere(env);
-	if (socket === undefined) return "no node's socket stands on this machine";
-	const ran = await spawnExec({ timeoutMs: NODE_PATIENCE_MS })(reader(), [
-		"send",
-		"--socket",
-		socket,
-		"--program",
-		PROGRAM,
-		"--intent",
-		"fyi",
-		"--text",
-		text,
-		`@${address}`,
-	]);
-	return ran.code === 0
-		? undefined
-		: `the node didn't take the line (exit ${ran.code}): ${firstLine(ran.stderr)}`;
 }
 
 /** Counts each folder's bytes for a while, and all of them for a while longer. */
@@ -389,9 +293,52 @@ function sizing(now: () => number = Date.now): LanesPassAsk["measured"] {
 	};
 }
 
-/** Why something stands at `path` by this machine's records and processes, read strictly. */
+/**
+ * Why a mount lies at or under `path`, by this process's own table of
+ * mounts, or why that couldn't be read; nothing where none does. A
+ * take would walk into what is mounted and empty it.
+ */
+export function mountedUnder(
+	path: string,
+	table: () => string = () => readFileSync("/proc/self/mountinfo", "utf8"),
+): string | undefined {
+	let text: string;
+	try {
+		text = table();
+	} catch (error) {
+		return `this machine's mounts couldn't be read (${oneLine(messageOf(error))}), so whether one lies in it isn't known`;
+	}
+	for (const line of text.split("\n")) {
+		const point = (line.split(" ")[4] ?? "").replace(
+			/\\([0-7]{3})/g,
+			(_, octal: string) => String.fromCharCode(Number.parseInt(octal, 8)),
+		);
+		if (point === path || point.startsWith(`${path}/`)) {
+			return `a mount lies in it at ${point}, which a take would empty`;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * Why the records of who holds which tree can't be read now, or
+ * nothing. Unread, they would name nobody holding a tree in a folder.
+ */
+export function heldUnread(dir: string = treeRecordDir()): string | undefined {
+	try {
+		readdirSync(dir);
+		return undefined;
+	} catch (error) {
+		const gone =
+			error instanceof Error && "code" in error && error.code === "ENOENT";
+		if (gone) return undefined;
+		return `the tree records in ${dir} couldn't be read (${oneLine(messageOf(error))}), so who holds a tree in it isn't known`;
+	}
+}
+
+/** Why something stands at `path` by this machine's records, processes and mounts, read strictly. */
 async function stoodIn(path: string): Promise<string | undefined> {
-	return (await elseStoodIn(path, machineHere()))?.why;
+	return (await elseStoodIn(path, machineHere()))?.why ?? mountedUnder(path);
 }
 
 /**
@@ -452,15 +399,27 @@ function askHere(
 			named = read;
 			return read.beganIn;
 		},
-		node: (ids) => nodeSays(env, ids),
+		node: (ids) =>
+			nodeSays(
+				{ env, ...(asking.frees === undefined ? {} : { frees: asking.frees }) },
+				ids,
+			),
 		busy: (folders) => busyAmong(folders),
 		standsIn: stoodIn,
 		measured: sizing(),
-		take: (lane) =>
-			laneGoes({
+		take: async (lane) => {
+			const unread = heldUnread();
+			if (unread !== undefined) {
+				return { kind: "stays", why: unread, said: false };
+			}
+			const tail = tailOf(basename(lane.folder));
+			const madeFor =
+				lane.sessions.find((one) => tailOf(one.id) === tail) ??
+				lane.sessions[0];
+			return laneGoes({
 				exec,
 				folder: lane.folder,
-				session: lane.sessions[0]?.id ?? "",
+				session: madeFor?.id ?? "",
 				trees: room.trees,
 				aside,
 				made: (folder) => laneShaped(basename(folder)),
@@ -471,10 +430,13 @@ function askHere(
 				held: () => recordedTrees(),
 				remove: removeMarked,
 				staysUnsaid: true,
-			}),
+			});
+		},
 		// A pass asked only to list says nothing to any session either.
 		say: async (address, text) =>
-			asking.listOnly ? "it was asked only to list" : sayTo(env, address, text),
+			asking.listOnly
+				? "it was asked only to list"
+				: sayTo({ env }, address, text),
 		standsDown: async () => {
 			if (asking.listOnly) return "it was asked only to list";
 			const armed = armedAct(env, Date.now());
@@ -485,12 +447,42 @@ function askHere(
 }
 
 /**
+ * A pass that may take, made under the lock in the room's `work`
+ * folder, and its lines: what a pass cut short left in `aside`,
+ * settled unless this one stands down, then its line of counts. One
+ * line, with nothing listed or moved, where another pass holds the
+ * lock; a lock whose holder has ended is taken over.
+ */
+export async function passAlone(
+	work: string,
+	aside: string,
+	ask: LanesPassAsk,
+): Promise<string[]> {
+	mkdirSync(work, { recursive: true });
+	const held = removalLock(join(work, PASS_LOCK));
+	if (held === undefined) {
+		return [
+			`session folders: none listed: another pass over ${ask.trees} runs now, and two never move the same folder; a pass after that one ends lists them`,
+		];
+	}
+	try {
+		const down = await ask.standsDown();
+		const settled = down === undefined ? asideSettled(aside, ask.trees) : [];
+		return [...settled, lanesLine(await lanesPass(ask))];
+	} finally {
+		held.end();
+	}
+}
+
+/**
  * One pass over the session folders under this machine's trees, and
  * the lines it gives the sweeper's journal: what a pass cut short
  * left, settled, then the pass's own line of counts, naming its list.
- * No line off a cloud machine, and one saying why it listed none from
- * a run that keeps its state apart from its account's. It never
- * rejects.
+ * A pass asked only to list, and one that stands down, settles
+ * nothing; one that would take while another runs says so and does
+ * nothing. No line off a cloud machine, and one saying why it listed
+ * none from a run that keeps its state apart from its account's. It
+ * never rejects; a line opening with `LANES_FAILED` says it failed.
  */
 export async function lanesPassLines(
 	asking: LanesSweptAsking,
@@ -505,13 +497,31 @@ export async function lanesPassLines(
 				`session folders: none listed: this run keeps its state in ${apart}, not in its account's own home, so it reads no record of the machine's sessions; a run with HOME and XDG_STATE_HOME as the account has them lists them`,
 			];
 		}
-		const aside = join(roomWork(roomLayout()), ASIDE);
-		lines.push(...asideSettled(aside, room.trees));
-		lines.push(lanesLine(await lanesPass(askHere(room, aside, asking))));
+		const work = roomWork(roomLayout());
+		const aside = join(work, ASIDE);
+		const ask = askHere(room, aside, asking);
+		if (asking.listOnly) {
+			lines.push(lanesLine(await lanesPass(ask)));
+			return lines;
+		}
+		lines.push(...(await passAlone(work, aside, ask)));
 	} catch (error) {
 		lines.push(
-			`session folders: the pass failed, and took nothing more (${oneLine(messageOf(error))}); a pass after this one asks afresh`,
+			`${LANES_FAILED}, and took nothing more (${oneLine(messageOf(error))}); a pass after this one asks afresh`,
 		);
 	}
 	return lines;
+}
+
+/**
+ * Makes one pass, telling each of its lines as the pass ends, and
+ * answers its runner's exit: 1 where a line says it failed, else 0.
+ */
+export async function lanesTold(
+	asking: LanesSweptAsking,
+	tell: (line: string) => void,
+): Promise<number> {
+	const lines = await lanesPassLines(asking);
+	for (const line of lines) tell(line);
+	return lines.some((line) => line.startsWith(LANES_FAILED)) ? 1 : 0;
 }

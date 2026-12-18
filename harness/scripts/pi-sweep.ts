@@ -130,7 +130,7 @@ import {
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
 import {
 	lanesAsked,
-	lanesPassLines,
+	lanesTold,
 } from "../extensions/quest-workflow/sessions/lanes-swept.ts";
 import { livingHyphae } from "../extensions/quest-workflow/sessions/living-hyphae.ts";
 import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
@@ -156,7 +156,7 @@ import {
 } from "../extensions/work-integration/sweep-kept-work.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
 import {
-	callLook,
+	lanesAsking,
 	passesAfterSweep,
 } from "../extensions/work-integration/sweep-passes.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
@@ -774,13 +774,11 @@ if (import.meta.main) {
 	const listing = foldersFor(process.argv.slice(2), claimsNow, tell);
 	if (listing !== undefined) process.exit(await listing);
 	/** The pass over the session folders under a cloud machine's trees. */
-	const lanes = async (listOnly = false) => {
-		const asking = { env: process.env, onCall: callLook, listOnly };
-		for (const line of await lanesPassLines(asking)) tell(line);
-	};
+	const lanes = (listOnly = false) =>
+		lanesTold(lanesAsking(process.env, listOnly), tell);
 	const alone = lanesAsked(process.argv.slice(2));
-	if (alone !== undefined)
-		process.exit(await lanes(alone.listOnly).then(() => 0));
+	// Asked for alone, the pass's failing is the run's.
+	if (alone !== undefined) process.exit(await lanes(alone.listOnly));
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep
