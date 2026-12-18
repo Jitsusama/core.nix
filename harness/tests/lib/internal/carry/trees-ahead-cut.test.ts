@@ -387,6 +387,27 @@ describe("a session's trees cut ahead of its carry", () => {
 		},
 		60_000,
 	);
+
+	// A pass laid in a fence asks after the machine's launcher has cut.
+	it.skipIf(process.getuid?.() === 0)(
+		"says a tree cut for its session before as standing, where it may not write where trees are cut",
+		async () => {
+			const { home, named, cut } = await aheadOf(2);
+			await cut(named.slice(0, 1));
+			chmodSync(join(home, TREES), 0o555);
+
+			const lines = await cut(named);
+			const other = await cut(named, { session: "01a19111-another" });
+			chmodSync(join(home, TREES), 0o755);
+
+			expect(saidOf(lines)).toEqual(["stands app-0", "left app-1"]);
+			expect(saidOf(other), "asked for another session").toEqual([
+				"left app-0",
+				"left app-1",
+			]);
+		},
+		60_000,
+	);
 });
 
 describe("trees cut ahead that are named no more", () => {

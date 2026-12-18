@@ -47,6 +47,7 @@
 import { type FSWatcher, readdirSync, statSync, watch } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { listedFiles, listedPaths } from "./listed-paths.ts";
 import type { Feed, MirroredFiles } from "./mirrored-files.ts";
 import { runningMirrors } from "./mirrors-running.ts";
 import {
@@ -200,56 +201,56 @@ export function folderRead<T>(
 ): FolderMirror<T> {
 	const kept = new Map<string, Stamped<T>>();
 	const whole = kind.laidWhole === true;
-	const readAll = readsStampedOff(kept, kind.readOff, whole);
 	// What the kind's parses went by when what is kept was parsed, asked
 	// before anything kept is answered: once it says other, none of it is.
+	// Each read is handed it, so a parse need not work it out again.
 	let by: string | undefined;
 	const current = (): void => {
 		const now = kind.by?.();
 		if (now !== by) kept.clear();
 		by = now;
 	};
-	// What the folder last listed, answered as kept while it can't be read.
-	let last: string[] = [];
+	const readOne = (path: string, was?: T) => kind.read(path, was, by);
+	const readOff = (path: string, was?: T) => kind.readOff(path, was, by);
+	const readAll = readsStampedOff(kept, readOff, whole);
+	// The folder's files as last listed, answered as kept while it can't
+	// be read; each path is the string it was at the listing before.
+	const pathsOf = listedPaths(dir, kind.suffix);
+	let last: readonly string[] = [];
 	// The folder's stamp at a listing that came once it had settled, while
 	// it still says the names that listing read.
 	let listedAt: string | undefined;
-	const namesNow = (): string[] => {
+	const pathsNow = (): readonly string[] => {
 		const folder = statSync(dir);
 		// Its ctime too, which a change of its mode moves and its mtime doesn't.
 		const stamp = `${folder.ino}:${folder.mtimeMs}:${folder.ctimeMs}`;
 		if (stamp === listedAt) return last;
-		const names = readdirSync(dir);
+		const paths = pathsOf(readdirSync(dir));
 		listedAt =
 			Date.now() - folder.mtimeMs >= FOLDER_SETTLED_MS ? stamp : undefined;
-		return names;
+		return paths;
 	};
 	const lastRead = (): Mirrored<T> =>
-		new Map(
-			pathsIn(dir, kind, last).map((path) => [path, kept.get(path)?.value]),
-		);
-	const read = (path: string) => readStamped(kept, path, kind.read, whole);
-	const listed = (names: string[], values: (T | undefined)[]): Mirrored<T> => {
-		last = names;
-		const paths = pathsIn(dir, kind, names);
-		const found = new Set(paths);
-		for (const path of kept.keys()) if (!found.has(path)) kept.delete(path);
-		return new Map(paths.map((path, at) => [path, values[at]]));
+		new Map(last.map((path) => [path, kept.get(path)?.value]));
+	const read = (path: string) => readStamped(kept, path, readOne, whole);
+	const listed = (paths: readonly string[], values: (T | undefined)[]) => {
+		last = paths;
+		return listedFiles(paths, values, kept);
 	};
 	return {
 		files() {
 			current();
-			let names: string[];
+			let paths: readonly string[];
 			try {
-				names = namesNow();
+				paths = pathsNow();
 			} catch (error) {
 				listedAt = undefined;
 				// Unreadable now: what it last read stands, never "no files".
 				if (!isMissing(error)) return lastRead();
 				// No folder yet: nothing written there.
-				names = [];
+				paths = [];
 			}
-			return listed(names, pathsIn(dir, kind, names).map(read));
+			return listed(paths, paths.map(read));
 		},
 		file(path) {
 			current();
@@ -263,12 +264,12 @@ export function folderRead<T>(
 				return undefined;
 			});
 			if (names === undefined) return lastRead();
-			const paths = pathsIn(dir, kind, names);
+			const paths = pathsOf(names);
 			const values = await readAll(paths);
 			// This listing may be older than one files() stamped meanwhile, so
 			// no stamp vouches for it and the next ask lists again.
 			listedAt = undefined;
-			return listed(names, values);
+			return listed(paths, values);
 		},
 		// The disk is read at each ask, so a write is seen there.
 		put: nothing,

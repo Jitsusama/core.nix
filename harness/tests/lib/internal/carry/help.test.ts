@@ -30,7 +30,7 @@ describe("pi-carry's help", () => {
 			"shed HYPHA\n",
 			"begins --session ID\n",
 			"takes\n",
-			"trees-ahead HYPHA --session ID --from MACHINE\n",
+			"trees-ahead HYPHA --session ID --from MACHINE [--dropped]\n",
 			"left [--session ID]\n",
 			"lays --session ID\n",
 			"ahead HYPHA --session ID --to MACHINE\n",

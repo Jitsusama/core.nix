@@ -9,11 +9,16 @@
 # the first by a walk and the second by its trees, and ends well with
 # both kept where any account reads them, each class with the part its
 # machine declared and neither count said to be short. Started again with
-# no lock held, it counts both anew. Whether the unit starts at all under
-# what it is denied, as writing anywhere but its state folder, and whether
-# the kernel's list names a lock as the count reads one, show only on a
-# running machine. The tests are disk-count-vm-test.py, which pytest runs
-# inside the driver (tests/lib/vm_pytest.py).
+# no lock held, it counts both anew. Started where the kernel says all
+# work stood waiting on a disk for the whole of the last minute, which
+# the test has it say, the count rests again and goes on once the test has
+# it say none did, keeping both disks anew. Whether
+# the unit starts at all under what it is denied, as writing anywhere but
+# its state folder, whether the kernel's list names a lock as the count
+# reads one and whether its word of work kept waiting reads as the count
+# reads it, show only on a running machine. The tests are
+# disk-count-vm-test.py, which pytest runs inside the driver
+# (tests/lib/vm_pytest.py).
 { self, pkgs }:
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "disk-count";
@@ -63,6 +68,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       # On /run, which is no Btrfs disk: the kernel's list names a file
       # on Btrfs by numbers a count can't ask after.
       rests_while_locked = [ "/run/in-hand" ];
+      # All of the last minute, which no machine's work waits: the count
+      # rests for this only where the test has the kernel say so.
+      rests_while_stalled = 100;
     };
   };
 

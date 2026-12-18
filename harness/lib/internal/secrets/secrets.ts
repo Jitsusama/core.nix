@@ -607,19 +607,24 @@ let shared: readonly KnownSecret[] | undefined;
  * every scrub in it that names none of its own, rather than once a
  * scrub: a record of many fields is read with one listing. It holds
  * only while `work` runs on the thread, and `work` sets no variable, so
- * nothing enters the environment between the listing and a scrub that
- * goes by it, and no other conversation of a host takes a turn while it
- * stands. So `work` answers at once: one that answers with something to
- * wait for is refused, by its type and when it runs. Work begun inside
- * another's goes by that one's listing and ends none, and the listing
- * ends with the outermost, also when it throws.
+ * nothing enters the environment between a listing taken here and a
+ * scrub that goes by it, and no other conversation of a host takes a
+ * turn while it stands. So `work` answers at once: one that answers
+ * with something to wait for is refused, by its type and when it runs.
+ * Work begun inside another's goes by that one's listing and ends none,
+ * and the listing ends with the outermost, also when it throws. A
+ * caller that holds a listing of this environment hands it as `listed`,
+ * and none is taken: a folder's files parsed for one ask go by the
+ * listing that ask took, which is as old as that ask and misses what
+ * entered the environment since (scrubbed-reread.ts).
  */
 export function withSecretsListedOnce<T>(
 	work: () => AtOnce<T>,
 	env: NodeJS.ProcessEnv = process.env,
+	listed?: readonly KnownSecret[],
 ): T {
 	if (shared !== undefined) return atOnce(work());
-	shared = knownSecrets(env);
+	shared = listed ?? knownSecrets(env);
 	try {
 		return atOnce(work());
 	} finally {
@@ -663,16 +668,24 @@ export function scrubSecrets(
 	const dumped =
 		!options.environment && (options.partial === true || readsAsDump(text));
 	let scrubbed = text;
-	for (const { name, value } of known) {
-		if (!scrubbed.includes(value)) continue;
+	// Each credential and shape by its place: until this is compiled, a
+	// walk by `of` makes an object a step, 0.7 MB a minute where every
+	// presence laid anew has some fifteen of its texts scrubbed.
+	let at = 0;
+	while (at < known.length) {
+		const one = known[at++];
+		if (one === undefined || !scrubbed.includes(one.value)) continue;
+		const { name, value } = one;
 		const parts = scrubbed.split(value);
 		for (let found = 1; found < parts.length; found++) kinds.push(name);
 		scrubbed = parts.join(scrubbedMark(name));
 	}
-	for (const shape of SHAPES) {
+	at = 0;
+	while (at < SHAPES.length) {
+		const shape = SHAPES[at++];
 		// Asked first, which makes nothing: nearly no text holds a shape,
 		// and a replace that finds none still makes its list of finds.
-		if (scrubbed.search(shape.pattern) < 0) continue;
+		if (shape === undefined || scrubbed.search(shape.pattern) < 0) continue;
 		scrubbed = scrubbed.replace(shape.pattern, (...match: unknown[]) => {
 			kinds.push(shape.kind);
 			const [before = "", after = ""] = match

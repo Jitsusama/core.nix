@@ -4,11 +4,22 @@
 //! node that counted a start keeps what says it. Beside it, which
 //! quest that node gives the machine it relays the start to, said as
 //! `gives`, read and written back the same way.
+//!
+//! And which cell asks the carry of a lane it started, said as
+//! `starter` by a carry's asker. A word beside an asker's unit and
+//! reason that is read past would let a carry that names the cell
+//! asking it reach a node as a program's, carried on the word of the
+//! machine that made it. So the asker keeps a `starter` it is said
+//! and refuses one in any shape but a cell and a hold within their
+//! bounds, and the node's own request for such a carry has its six
+//! words and no other. Each is laid as JSON, as an end of any build
+//! says it.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::behind::{words, written_of};
-use crate::wire::{Asked, Start};
+use super::relayed_ended::asked_back;
+use crate::wire::{Asked, ByAProgram, Request, Start};
 
 /// Who asked a start, the cell OSPREY, saying `more` after the hash
 /// of its seed, each key as written.
@@ -213,4 +224,126 @@ fn a_start_that_says_how_a_hold_stood_or_which_surface_asked_is_kept_by_its_coun
             "it says {what}, wanted it kept by its counter: {asked:?}"
         );
     }
+}
+
+/// A carry's asker that says `starter` beside its unit and reason.
+fn asker_with(starter: &Value) -> Value {
+    json!({"unit": "ab12cd34", "why": "its machine is to be emptied", "starter": starter})
+}
+
+/// The request a link's end hands its node for a starter's carry.
+fn carry_start() -> Value {
+    json!({"CarryStart": {
+        "quest": "QEST-20261115-HARBOR", "to": "wren", "from": "tern",
+        "unit": "ab12cd34", "why": "its machine is to be emptied",
+        "starter": {"cell": "OSPREY", "held": "5e551011"},
+    }})
+}
+
+#[test]
+fn a_carrys_asker_keeps_the_starter_it_names_and_writes_it_back() {
+    let said = asker_with(&json!({"cell": "OSPREY", "held": "5e551011"}));
+    let read: ByAProgram = serde_json::from_value(said.clone())
+        .unwrap_or_else(|error| panic!("wanted {said} to read as a carry's asker: {error}"));
+    assert_eq!(
+        serde_json::to_value(read).expect("an asker is JSON"),
+        said,
+        "wanted the starter written back as it was read, so a link carries it on"
+    );
+}
+
+#[test]
+fn a_carrys_asker_is_refused_whole_where_its_starter_is_no_cell_and_hold() {
+    let long = "a".repeat(65);
+    let shapes = [
+        (json!(null), "null, which is not the key left out"),
+        (json!(7), "a number"),
+        (json!("OSPREY"), "a cell alone, as a string"),
+        (json!(["OSPREY", "5e551011"]), "a list of the two"),
+        (json!({"held": "5e551011"}), "no cell"),
+        (json!({"cell": "OSPREY"}), "no hold"),
+        (json!({"cell": "", "held": "5e551011"}), "an empty cell"),
+        (
+            json!({"cell": "OS PREY", "held": "5e551011"}),
+            "a cell that is no address",
+        ),
+        (json!({"cell": "OSPREY", "held": ""}), "an empty hold"),
+        (
+            json!({"cell": "OSPREY", "held": long}),
+            "a hold of 65 letters",
+        ),
+        (
+            json!({"cell": "OSPREY", "held": "self"}),
+            "the word for an asker's own hold",
+        ),
+        (
+            json!({"cell": "OSPREY", "held": "../5e551011"}),
+            "a hold that is a path",
+        ),
+        (
+            json!({"cell": "OSPREY", "held": "5e551011", "by": "Person"}),
+            "a word it doesn't know",
+        ),
+    ];
+    for (starter, what) in shapes {
+        let said = asker_with(&starter);
+        let read = serde_json::from_value::<ByAProgram>(said.clone());
+        assert!(
+            read.is_err(),
+            "wanted an asker whose starter is {what} refused whole, and {said} read as {read:?}"
+        );
+    }
+}
+
+#[test]
+fn a_starters_carry_is_a_request_of_its_own_read_whole_and_written_back() {
+    let said = carry_start();
+    assert_eq!(
+        asked_back(&said),
+        said,
+        "wanted the request written back as it was read"
+    );
+}
+
+#[test]
+fn a_starters_carry_is_refused_with_a_word_missing_or_one_it_doesnt_know() {
+    let whole = carry_start();
+    assert_eq!(
+        asked_back(&whole),
+        whole,
+        "wanted the request read with its six words, each case below being one word from it"
+    );
+    for missing in ["quest", "to", "from", "unit", "why", "starter"] {
+        let mut said = carry_start();
+        let words = said["CarryStart"].as_object_mut().expect("its words");
+        words.remove(missing);
+        let read = serde_json::from_value::<Request>(said.clone());
+        assert!(
+            read.is_err(),
+            "wanted a starter's carry with no `{missing}` refused, and {said} read as {read:?}"
+        );
+    }
+    let more = [
+        ("stands", json!(60)),
+        ("withdrawn", json!(true)),
+        ("checked", json!(true)),
+        ("by", json!("Person")),
+    ];
+    for (word, value) in more {
+        let mut said = carry_start();
+        said["CarryStart"][word] = value;
+        let read = serde_json::from_value::<Request>(said.clone());
+        assert!(
+            read.is_err(),
+            "wanted a starter's carry that says `{word}` refused, since a word read past \
+             could change by whose word it is carried, and {said} read as {read:?}"
+        );
+    }
+    let mut unbounded = carry_start();
+    unbounded["CarryStart"]["starter"] = json!({"cell": "OSPREY", "held": "self"});
+    let read = serde_json::from_value::<Request>(unbounded.clone());
+    assert!(
+        read.is_err(),
+        "wanted a starter's carry of no hold's id refused, and {unbounded} read as {read:?}"
+    );
 }

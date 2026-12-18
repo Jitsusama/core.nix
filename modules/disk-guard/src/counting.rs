@@ -24,6 +24,7 @@ mod either;
 mod reading;
 pub mod rests;
 pub mod said;
+pub mod stalls;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use either::of_any_kind;

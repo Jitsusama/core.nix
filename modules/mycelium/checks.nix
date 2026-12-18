@@ -6629,8 +6629,9 @@ onLinux {
   # Each realm's node on either system reads what its machine declares from
   # the store, where only root writes, never from the account's config
   # folder, whose link anything running as the account could repoint; it
-  # holds the very words the account's commands read there. A machine
-  # declaring nothing names no file.
+  # holds the very words the account's commands read there, but for a
+  # machine's acts, which a further realm's node isn't told
+  # (acts/checks-realm.nix). A machine declaring nothing names no file.
   mycelium-node-reads-its-declaration-from-the-store =
     holds "mycelium-node-reads-its-declaration-from-the-store"
       "A node of a machine that declares itself, on NixOS or nix-darwin and in each realm it joins, isn't given the store file holding what its config folder's declared.json says, or one declaring nothing is given a file."
