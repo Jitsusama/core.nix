@@ -1523,7 +1523,12 @@ is read from the file the session sent home,
 `<session>.arrival.json` in `outbox.from-<machine>/` of the machine it
 went to, or from `arrivals/<session>.json` where it landed on the
 machine that reads, and only one stamped from a minute before the
-carry was asked until a minute after it ended. A move landed `whole`
+carry was asked until a minute after it ended. The file names no
+carry, and a session carried to that machine again inside the minute
+leaves the one file for both carries. The file is read as the
+carry's whose time its stamp is nearest, among the carries the
+machine that reads holds a line of, and as no other's; a carry whose
+end wasn't said lies where it was asked. A move landed `whole`
 where that file says `whole`, and of a scratch that it was laid with
 nothing needed left; `short` where it says otherwise or says
 `scratchLate`, a scratch laid only after; and `unknown` where it says
