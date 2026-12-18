@@ -520,9 +520,10 @@ impl Shaped {
     /// dropped. It is read five times a second, so a moment's burst through
     /// it isn't taken for a queue.
     fn read_upload(&mut self) {
-        let read = |dev: &str| kernel::qdiscs(dev).ok();
-        let up = read(&self.uplink.name);
-        if let Some(now) = up.as_deref().and_then(held::holding) {
+        let Ok(up) = kernel::queues(&self.uplink.name) else {
+            return;
+        };
+        if let Some((now, drops)) = held::counts(&up) {
             let read = (now, Instant::now());
             let (queued, reads) = &mut self.queued_reads;
             *queued += u32::from(held::queued(self.holding.map(|(was, _)| was), now));
@@ -530,11 +531,9 @@ impl Shaped {
             let assured = lanes::agents_assured(&self.split);
             self.ahead_us += ahead_of(self.holding, read, self.applied.0, assured);
             self.holding = Some(read);
+            self.dropped += since(self.drops.replace(drops), drops);
         }
-        if let Some(now) = up.as_deref().and_then(held::drops) {
-            self.dropped += since(self.drops.replace(now), now);
-        }
-        if let Some(sent) = up.as_deref().and_then(classes::sent::sent) {
+        if let Some(sent) = classes::sent::in_queues(&up) {
             self.sent_read = Some((sent.all, Instant::now()));
             self.sent = Some(sent);
         }
@@ -1142,8 +1141,9 @@ impl Pinner {
             }
             // A listing that failed says nothing of the VPN's flows, so the
             // pairs they hold are kept and no round goes until one answers.
-            let listed = sh(&words(&format!("nft -j list set inet {TABLE} vpn_ends")));
-            if let Some(ends) = listed.ok().as_deref().and_then(pin::ends) {
+            let listed = kernel::flows(TABLE)
+                .or_else(|| sh(&words(&format!("nft -j list set inet {TABLE} vpn_ends"))).ok());
+            if let Some(ends) = listed.as_deref().and_then(pin::ends) {
                 self.pinning.flows(&ends, now);
                 if let Some(end) = self.pinning.ask(&ends, calling, now) {
                     eprintln!("{}", pin::asking(end));
@@ -1649,17 +1649,6 @@ fn place_for_the_call(
     classes::place_typed(sets, typed, call.may_be_on_for_typed());
 }
 
-/// Runs each of `texts` through nft as a transaction of its own, so one
-/// that fails, as a pin's rule the kernel refuses, leaves the others.
-/// Loads each transaction, giving whether the last, the pin's, went.
-fn refill(texts: &[String]) -> bool {
-    let mut went = true;
-    for text in texts {
-        went = transact(text);
-    }
-    went
-}
-
 /// Loads one transaction, saying what nftables refused, and gives
 /// whether it went.
 fn transact(text: &str) -> bool {
@@ -1724,7 +1713,7 @@ impl Found {
     fn now(&mut self, options: &Options, now: Instant) -> &[classes::Session] {
         if self.at.is_none_or(|at| now - at >= Duration::from_secs(5)) {
             self.at = Some(now);
-            self.sessions = classes::sessions(&options.proc, &options.users);
+            self.sessions = classes::sessions(&options.cgroups, &options.proc, &options.users);
         }
         &self.sessions
     }
@@ -1749,8 +1738,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut shaped: BTreeMap<String, Shaped> = BTreeMap::new();
     let began = Instant::now();
     let mut last_look: Option<Instant> = None;
-    let mut last_fill: Option<Instant> = None;
-    let mut filled = [String::new(), String::new()];
+    let mut filled = classes::refresh::Loaded::default();
     let mut first = first::Heed::default();
     let mut reach = classes::Local::default();
     let mut vpns = Vpns::default();
@@ -1784,8 +1772,8 @@ fn run(options: &Options) -> Result<(), Failure> {
         let now = Instant::now();
         let t = (now - began).as_secs_f64();
         // A slice or unit made a moment ago reaches its set at the next
-        // step. nixos-rebuild loads the table afresh on a switch, empty, so
-        // the sets are also written every few seconds, changed or not.
+        // step. A switch can also empty the table without moving a unit,
+        // so Loaded checks the kernel's generation even for the same sets.
         let sets = sorted(options, found.now(options, now), &mut call, &mut first, now);
         if held_anew(&call, most.call_elsewhere(now), now) {
             last_look = None;
@@ -1831,10 +1819,9 @@ fn run(options: &Options) -> Result<(), Failure> {
             classes::transaction(TABLE, &sets, &reach),
             pinner.step(primary.as_ref().and_then(|p| shaped.get(p)), on_a_call, now),
         ];
-        if text != filled || last_fill.is_none_or(|at| now - at >= Duration::from_secs(5)) {
-            last_fill = Some(now);
-            pinner.went(refill(&text));
-            filled = text;
+        let identity = || Some((kernel::generation()?, sets.ids(&options.cgroups)?));
+        if let Some(applied) = filled.apply(now, text, identity, transact) {
+            pinner.went(applied);
         }
         hear_echoes(&echoes, &mut shaped);
         let (house, steady) = most.house(Instant::now());
@@ -2013,8 +2000,11 @@ fn read_vpns(
     let mut dropped = 0;
     let mut sent: Vec<u64> = Vec::new();
     for name in vpns.keys() {
-        let json = kernel::qdiscs(name).unwrap_or_default();
-        let these: Vec<u64> = qdisc::tins(&json).iter().map(|tin| tin.bytes).collect();
+        let queues = kernel::queues(name).unwrap_or_default();
+        let these: Vec<u64> = qdisc::tins_in(&queues)
+            .iter()
+            .map(|tin| tin.bytes)
+            .collect();
         if sent.is_empty() {
             sent = these;
         } else if these.len() == sent.len() {
@@ -2023,12 +2013,10 @@ fn read_vpns(
                 .for_each(|(all, one)| *all += one);
         }
         let h = heard.entry(name.clone()).or_default();
-        if let Some(now) = held::holding(&json) {
-            let queued = held::queued(h.held.replace(now), now);
-            read = (read.0.max(u32::from(queued)), 1);
-        }
-        if let Some(now) = held::drops(&json) {
-            dropped += since(h.drops.replace(now), now);
+        if let Some((now, drops)) = held::counts(&queues) {
+            let busy = held::queued(h.held.replace(now), now);
+            read = (read.0.max(u32::from(busy)), 1);
+            dropped += since(h.drops.replace(drops), drops);
         }
     }
     tins.take(sent, t);
