@@ -8,6 +8,10 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `going.rs`: the acts running on a machine now, each by its name
+  with who asked it, and when each last ended: what takes one as
+  running or refuses it, since one of its name runs or ended too
+  lately, in one step under one lock. Its cases are in `../acts.rs`.
 - `hyphae.rs`: the hyphae an act runs for where its machine names
   any (`hyphae`). The ids a row may name, whether a session's hypha
   is one of them, the same under either word an id opens with, and
