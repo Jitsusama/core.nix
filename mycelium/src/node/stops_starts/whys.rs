@@ -19,7 +19,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::armed::May;
-use super::passes::{Passed, Passes};
+use super::passes::{self, Passed, Passes};
 use super::unstarted::Start;
 use super::{Line, Looking, acts, is_none, keep, keep_as};
 use crate::balance::{self, Act, Emptiest, Reading};
@@ -53,6 +53,12 @@ pub(super) enum Why {
     Left,
     /// The look's reading weighs no such machine.
     Unweighed,
+    /// A placer root names lists it to place runs on, so the look
+    /// read past it ([`passes::Why::Listed`]).
+    Listed,
+    /// It booted lately, by this node's own reading that it stood
+    /// stopped, so the look read past it ([`passes::Why::Booted`]).
+    Booted,
     /// The node's watch counts no one fewer.
     NoFewer,
     /// Its watch counts one fewer of another machine.
@@ -138,6 +144,7 @@ pub(super) struct Weighing {
     kept: Vec<String>,
     refusing: Vec<String>,
     emptiest: Option<Emptiest>,
+    passed: Passes,
 }
 
 impl Weighing {
@@ -158,13 +165,14 @@ impl Weighing {
             kept: listed(|pack| &pack.kept),
             refusing: listed(|pack| &pack.refusing),
             emptiest: pack.and_then(|pack| pack.emptiest.clone()),
+            passed: Passes::new(),
         }
     }
 
-    /// The same, of a look that read `past` these machines: a
-    /// stand-in that keeps none of them, laid with the cases.
-    pub(super) fn past(self, _past: &Passes) -> Self {
-        self
+    /// The same, of a look that read `past` these machines.
+    pub(super) fn past(self, past: &Passes) -> Self {
+        let passed = past.clone();
+        Self { passed, ..self }
     }
 
     /// The machine that would go first, where it is `machine`.
@@ -237,6 +245,13 @@ fn why(
     }
     if !listed(&weighing.weighed) {
         return alone(Why::Unweighed);
+    }
+    // One the look read past for its placer's list or its boot is
+    // weighed and never the one its watch counts.
+    match weighing.passed.get(machine) {
+        Some(passes::Why::Listed) => return alone(Why::Listed),
+        Some(passes::Why::Booted) => return alone(Why::Booted),
+        _ => {}
     }
     let at_work = || weighing.first(machine).is_some_and(balance::at_work);
     // The node that empties, where its watch would empty the
