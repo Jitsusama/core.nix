@@ -11,7 +11,7 @@ fn asked() -> JoinBack {
     JoinBack {
         machine: "tern".to_owned(),
         held: "ab12".to_owned(),
-        token: "0123456789abcdef".to_owned(),
+        token: "0000aaaa1111bbbb".to_owned(),
         from: None,
     }
 }
@@ -49,11 +49,11 @@ fn an_ask_is_shaped_only_where_each_word_is_what_it_names() {
             ..asked()
         },
         JoinBack {
-            token: "0123456789ABCDEF".to_owned(),
+            token: "0000AAAA1111BBBB".to_owned(),
             ..asked()
         },
         JoinBack {
-            token: "0123456789abcde".to_owned(),
+            token: "0000aaaa1111bbb".to_owned(),
             ..asked()
         },
         JoinBack {
@@ -72,7 +72,7 @@ fn an_ask_is_shaped_only_where_each_word_is_what_it_names() {
 // one that says it is read with it.
 #[test]
 fn a_window_writes_no_machine_it_waits_on_and_a_links_end_is_read_with_one() {
-    let said = r#"{"JoinBack":{"machine":"tern","held":"ab12","token":"0123456789abcdef"}}"#;
+    let said = r#"{"JoinBack":{"machine":"tern","held":"ab12","token":"0000aaaa1111bbbb"}}"#;
     let written = serde_json::to_string(&Request::JoinBack(asked())).expect("it writes");
     assert_eq!(written, said, "a window's ask");
     let handed = said.replace(r#""}}"#, r#"","from":"kestrel"}}"#);
