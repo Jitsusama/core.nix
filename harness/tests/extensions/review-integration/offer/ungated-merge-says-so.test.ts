@@ -26,6 +26,7 @@ import {
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import {
+	A_MERGE as MERGE,
 	type MergeEndings,
 	mergingBackend,
 	panelChange,
@@ -35,13 +36,6 @@ import {
 	HEADLESS,
 	toolNamed,
 } from "../../support/review-extension.ts";
-
-/** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = {
-	action: "merge",
-	person: "The bar keeps its branch.",
-	wrong: "none",
-} as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";

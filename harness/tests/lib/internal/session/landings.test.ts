@@ -471,25 +471,17 @@ describe("what undoes a landing", () => {
 // network, in place of a line each writer wrote by hand.
 describe("what is known wrong with a landing", () => {
 	it("is carried in one line when its merge says it", () => {
-		const events = bus();
-		const heard: Landing[] = [];
-		onLanded(events, (one) => heard.push(one));
+		const wrong = "No machine ran it;\n  a killed daemon loses its count.";
 
-		sayLanded(
-			events,
-			{
-				ref: "core.nix#12383",
-				what: "Say a look's kind",
-				wrong: "No machine ran it;\n  a killed daemon loses its count.",
-			},
+		const said = sayLanded(
+			bus(),
+			{ ref: "core.nix#1", what: "x", wrong },
 			noon,
 		);
 
-		expect(heard).toEqual([
-			expect.objectContaining({
-				wrong: "No machine ran it; a killed daemon loses its count",
-			}),
-		]);
+		expect(said).toMatchObject({
+			wrong: "No machine ran it; a killed daemon loses its count",
+		});
 	});
 
 	it("is kept as the one word where its merge said nothing is", () => {
