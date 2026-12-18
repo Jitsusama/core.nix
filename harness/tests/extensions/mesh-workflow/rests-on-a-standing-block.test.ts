@@ -37,6 +37,30 @@ function endedSaying(last: string): unknown[] {
 const blockStands = (said: string) =>
 	writeKept(session, [{ kind: "blocked", said, since: SINCE }]);
 
+/**
+ * What an fyi from 2AF2DH is handed with, to an idle session whose
+ * last run ended saying `last`: whether it starts a turn there.
+ */
+async function heardAfter(last: string): Promise<unknown> {
+	peer("session-2af", ["2AF2DH"], []);
+	const { sent } = await startSession(
+		{},
+		{ isIdle: () => true },
+		endedSaying(last),
+	);
+
+	fromElsewhere({
+		from: "2AF2DH",
+		to: ["@7M6JKG"],
+		text: "main is 4f1e2d3c",
+	});
+
+	await vi.waitFor(() => expect(sent).toHaveLength(1));
+	return sent[0]?.options;
+}
+
+const TO_ANOTHER = "Told ISXEG8 where the branch stands.";
+
 afterEach(() => {
 	rmSync(keptWantsDir(), { recursive: true, force: true });
 });
@@ -44,78 +68,35 @@ afterEach(() => {
 describe("a peer whose last run answered another peer, ending on no line", () => {
 	it("takes a turn for an fyi from the peer its standing block names", async () => {
 		blockStands(ON_2AF2DH);
-		peer("session-2af", ["2AF2DH"], []);
-		const { sent } = await startSession(
-			{},
-			{ isIdle: () => true },
-			endedSaying("Told ISXEG8 where the branch stands."),
-		);
 
-		fromElsewhere({
-			from: "2AF2DH",
-			to: ["@7M6JKG"],
-			text: "main is 4f1e2d3c",
-		});
+		const handed = await heardAfter(TO_ANOTHER);
 
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(sent[0]?.options).toEqual({ triggerTurn: true });
+		expect(handed).toEqual({ triggerTurn: true });
 	});
 
 	it("takes none where no block stands", async () => {
-		peer("session-2af", ["2AF2DH"], []);
-		const { sent } = await startSession(
-			{},
-			{ isIdle: () => true },
-			endedSaying("Told ISXEG8 where the branch stands."),
-		);
+		const handed = await heardAfter(TO_ANOTHER);
 
-		fromElsewhere({
-			from: "2AF2DH",
-			to: ["@7M6JKG"],
-			text: "main is 4f1e2d3c",
-		});
-
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(sent[0]?.options).toEqual({ triggerTurn: false });
+		expect(handed).toEqual({ triggerTurn: false });
 	});
 
 	it("takes none from a peer the block does not name", async () => {
 		blockStands("the deploy key, which is yours alone to turn.");
-		peer("session-2af", ["2AF2DH"], []);
-		const { sent } = await startSession(
-			{},
-			{ isIdle: () => true },
-			endedSaying("Told ISXEG8 where the branch stands."),
-		);
 
-		fromElsewhere({
-			from: "2AF2DH",
-			to: ["@7M6JKG"],
-			text: "main is 4f1e2d3c",
-		});
+		const handed = await heardAfter(TO_ANOTHER);
 
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(sent[0]?.options).toEqual({ triggerTurn: false });
+		expect(handed).toEqual({ triggerTurn: false });
 	});
 
 	// A `Waiting:` that says nothing of the block leaves it standing, so
 	// the session waits on the peers of both lines.
 	it("takes one too where its last run ended waiting on another peer", async () => {
 		blockStands(ON_2AF2DH);
-		peer("session-2af", ["2AF2DH"], []);
-		const { sent } = await startSession(
-			{},
-			{ isIdle: () => true },
-			endedSaying("Asked.\n\nWaiting: on ISXEG8's on-VM checks."),
+
+		const handed = await heardAfter(
+			"Asked.\n\nWaiting: on ISXEG8's on-VM checks.",
 		);
 
-		fromElsewhere({
-			from: "2AF2DH",
-			to: ["@7M6JKG"],
-			text: "main is 4f1e2d3c",
-		});
-
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(sent[0]?.options).toEqual({ triggerTurn: true });
+		expect(handed).toEqual({ triggerTurn: true });
 	});
 });

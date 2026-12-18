@@ -12,13 +12,11 @@
  * `Waiting:`.
  */
 
-import { rmSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	BLOCK_STOOD_ENTRY,
 	saysBlockOver,
 } from "../../../../extensions/away-workflow/block-stands.ts";
-import awayWorkflow from "../../../../extensions/away-workflow/index.ts";
 import {
 	type Absence,
 	afterRun,
@@ -26,17 +24,8 @@ import {
 	MAX_IDLE_RUNS,
 } from "../../../../extensions/away-workflow/keep-going.ts";
 import { AWAY_TOOL } from "../../../../extensions/away-workflow/tool-words.ts";
-import { machineAwayPath } from "../../../../lib/internal/away/machine.ts";
-import { isAway, resetAway } from "../../../../lib/internal/away/state.ts";
-import { PERSON_TALKED } from "../../../../lib/internal/priority/typed.ts";
-import { keptWantsDir } from "../../../../lib/internal/session/kept-wants.ts";
-import {
-	forgetWants,
-	onWants,
-	type WantEvent,
-} from "../../../../lib/internal/session/wants.ts";
-import { announceJobHost } from "../../../../lib/jobs/index.ts";
-import { fakePi } from "../../../support/fake-pi.ts";
+import { isAway } from "../../../../lib/internal/away/state.ts";
+import { absentDesk, clearDesk, leaveDesk } from "../support/absent-desk.ts";
 
 const LINE = "the deploy key to turn.";
 const BLOCKED = `The key is theirs alone.\n\nBlocked: ${LINE}`;
@@ -49,144 +38,26 @@ const OVER_WAITING =
 const OVER_DONE =
 	"The peer turned the key.\n\nDone: no longer blocked, the peer turned the key and the deploy is out.";
 
-/** What a handler said beside a run's start, where it said anything. */
-function saidBy(answer: unknown): string[] {
-	if (typeof answer !== "object" || answer === null) return [];
-	if (!("message" in answer)) return [];
-	const { message } = answer;
-	if (typeof message !== "object" || message === null) return [];
-	const content = "content" in message ? message.content : undefined;
-	return typeof content === "string" ? [content] : [];
-}
+let session: ReturnType<typeof absentDesk>;
 
-/** A session at a desk: what its wants say, its log, what it was sent back with. */
-function desk() {
-	const pi = fakePi();
-	const wants: WantEvent[] = [];
-	const jobs: string[] = [];
-	const offWants = onWants(pi.events, (want) => wants.push(want));
-	const offJobs = announceJobHost(pi.events, {
-		running: () => [],
-		start: () => ({
-			id: `j${jobs.length + 1}`,
-			signal: new AbortController().signal,
-			finish: (outcome) => void jobs.push(outcome.summary ?? ""),
-			onDelivered: () => {},
-			withdraw: () => false,
-		}),
-	});
-	// One under way holds a message, so what changes is said beside a run.
-	const log: unknown[] = [{ type: "message", id: "m1" }];
-	const ctx = {
-		hasUI: true,
-		cwd: "/work",
-		isIdle: () => true,
-		sessionManager: {
-			getBranch: () => log,
-			getEntries: () => log,
-			getSessionId: () => "0199cccc-0000-7000-8000-00000000000c",
-		},
-		ui: {
-			setStatus() {},
-			notify() {},
-			theme: { fg: (_: string, s: string) => s },
-		},
-	};
-	awayWorkflow(pi);
-	const fire = async (name: string, event: unknown = {}) => {
-		const answers: unknown[] = [];
-		for (const handler of pi.recorded.handlers.get(name) ?? [])
-			answers.push(await handler(event, ctx));
-		return answers;
-	};
-	// Each after a tool call, so no run counts as idle.
-	const reply = (text: string) => ({
-		role: "assistant",
-		stopReason: "stop",
-		content: [
-			{ type: "toolCall", name: "bash" },
-			{ type: "text", text },
-		],
-	});
-	/** A run begins and ends on `text`, settling as any does. */
-	const ends = async (text: string) => {
-		await fire("agent_start");
-		await fire("agent_end", { messages: [reply(text)] });
-		await fire("agent_settled", {});
-	};
-	return {
-		fire,
-		ends,
-		/** A run is about to start: what the session is told beside it. */
-		async told() {
-			const event = {
-				messageType: "user",
-				systemPromptOptions: { sections: {} },
-			};
-			return (await fire("before_agent_start", event)).flatMap(saidBy);
-		},
-		off: () => [offWants(), offJobs()],
-		/** How many times the session was sent back to work. */
-		sentBack: () => jobs.length,
-		/** What it was last sent back with. */
-		lastSentBack: () => jobs.at(-1) ?? "",
-		/** Their words from the launcher, written now, which end no absence. */
-		talks: () =>
-			pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() }),
-		/** Each want that stands, as its kind and its line. */
-		stands() {
-			const last = new Map<string, string | null>();
-			for (const want of wants) last.set(want.kind, want.said);
-			return [...last].filter(([, said]) => said !== null);
-		},
-		/** How often the block was said or ended. */
-		blockEvents: () => wants.filter((want) => want.kind === "blocked").length,
-		/** What the log says of each run a block stood through. */
-		stood: () =>
-			pi.recorded.entries
-				.filter((one) => one.customType === BLOCK_STOOD_ENTRY)
-				.map((one) => one.data),
-		/**
-		 * The person leaves, and the session comes to rest blocked: once
-		 * sent back for having nothing to wake it, it says its line again.
-		 */
-		async restsBlocked() {
-			const tool = pi.recorded.tools.find((one) => one.name === "away");
-			if (!tool) throw new Error("away tool not registered");
-			await tool.execute(
-				"t1",
-				{ goal: "carry on" },
-				undefined,
-				undefined,
-				ctx as never,
-			);
-			await ends(BLOCKED);
-			await ends(BLOCKED);
-		},
-	};
-}
+/** What the log says of each run a block stood through. */
+const stood = () => session.logged(BLOCK_STOOD_ENTRY);
 
-let session: ReturnType<typeof desk>;
-
+// The person leaves, and the session comes to rest blocked: once sent
+// back for having nothing to wake it, it says its line again.
 beforeEach(async () => {
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	vi.stubEnv("PI_SETTLE_FIRST", "off");
-	forgetWants();
-	resetAway();
-	rmSync(keptWantsDir(), { recursive: true, force: true });
-	rmSync(machineAwayPath(), { force: true });
-	session = desk();
+	clearDesk();
+	session = absentDesk();
 	await session.fire("session_start");
-	await session.restsBlocked();
+	await session.leaves();
+	await session.ends(BLOCKED);
+	await session.ends(BLOCKED);
 });
 
 afterEach(async () => {
 	await session.fire("session_shutdown");
 	session.off();
-	vi.unstubAllEnvs();
-	resetAway();
-	rmSync(machineAwayPath(), { force: true });
-	rmSync(keptWantsDir(), { recursive: true, force: true });
+	leaveDesk();
 });
 
 describe("a run a peer's message began, their person away and a block standing", () => {
@@ -198,12 +69,14 @@ describe("a run a peer's message began, their person away and a block standing",
 
 	// The case counted on 18 December 2026.
 	it("leaves the block on their list where its reply ends Waiting: with no word of the block", async () => {
-		const before = session.blockEvents();
+		const before = session.events("blocked");
 
 		await session.ends(WAITING);
 
 		expect(session.stands()).toEqual([["blocked", LINE]]);
-		expect(session.blockEvents(), "neither ended nor said anew").toBe(before);
+		expect(session.events("blocked"), "neither ended nor said anew").toBe(
+			before,
+		);
 		expect(session.sentBack(), "it rests on the block that stands").toBe(1);
 	});
 
@@ -249,7 +122,7 @@ describe("a run a peer's message began, their person away and a block standing",
 		await session.ends(WAITING);
 		await session.ends(OVER_WAITING);
 
-		expect(session.stood()).toEqual([
+		expect(stood()).toEqual([
 			{ block: LINE, ended: "unmarked" },
 			{ block: LINE, ended: "waiting" },
 		]);
@@ -264,7 +137,7 @@ describe("a run their own words began, their person away and a block standing", 
 
 		expect(isAway(), "their words from the launcher end no absence").toBe(true);
 		expect(session.stands()).toEqual([]);
-		expect(session.stood()).toEqual([]);
+		expect(stood()).toEqual([]);
 	});
 
 	it("is sent back where its reply ends unmarked, as before", async () => {
