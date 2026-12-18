@@ -14,7 +14,9 @@
  * dropped.
  *
  * An asker may leave a tree unjudged for a reason of its own
- * (`leaves`), and may ask only what would be done (`listOnly`): then
+ * (`leaves`), may have a tree stay whose provider would not be told
+ * its work has ended (`onlyEnded`), as the sweep does, and may ask
+ * only what would be done (`listOnly`): then
  * no provider is asked to release, no record is dropped, and each tree
  * that would have gone to its provider is answered in `would`, with
  * why its provider would not be told its work has ended where it
@@ -58,6 +60,13 @@ export interface AtEndAsked {
 	) => Promise<string | undefined> | string | undefined;
 	/** Judge each tree and release none. */
 	listOnly?: boolean;
+	/**
+	 * Leave standing, with why, a tree whose provider would not be told
+	 * its work has ended, where a sealing asks a plain release of it.
+	 * For an asker nobody watches: a plain release removes a clean tree
+	 * on a reading that failed or said too little to speak for it.
+	 */
+	onlyEnded?: boolean;
 }
 
 /** A tree that would have gone to its provider, at an ask that releases none. */
@@ -107,7 +116,7 @@ export function sessionsOnRecord(state: QuestState): QuestSession[] {
  */
 export async function releaseTreesAtEnd(
 	state: QuestState,
-	{ signal, leaves, listOnly = false }: AtEndAsked = {},
+	{ signal, leaves, listOnly = false, onlyEnded = false }: AtEndAsked = {},
 ): Promise<TreesAtEnd> {
 	const pruned: string[] = [];
 	const blocked: TreeBlocked[] = [];
@@ -174,6 +183,14 @@ export async function releaseTreesAtEnd(
 		// The quest's work is ending, so a provider may keep what the
 		// tree holds uncommitted and remove it, and says here where.
 		const end = atItsEnd(state, tree, provider, within, said, asked);
+		if (onlyEnded && end.told.ended !== true) {
+			end.settled();
+			blocked.push({
+				path: tree.path,
+				reason: `its provider couldn't be told that its work has ended: ${end.withheld ?? "the word was withheld"}`,
+			});
+			continue;
+		}
 		if (listOnly) {
 			end.settled();
 			would.push({

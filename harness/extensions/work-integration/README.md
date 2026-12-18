@@ -2323,20 +2323,26 @@ tree's record names and no other, never with force. It lists before
 it takes: each tree it would release is said in the run's journal
 and written to `hypha-trees-listed.json` beside `sweep.log`, and
 released only by a pass a day or more after the one that first
-listed it, judged afresh then. A tree its provider refuses stays,
+listed it, judged afresh then. A tree whose provider couldn't be
+told its work has ended stays, where a sealing would ask a plain
+release of it, and so does one its provider refuses, asked again a
+day on and
 said with the provider's own words, as
 `pi-sweep: hypha tree PATH (512 MB), of ID, which is sealed: stays,
 since its provider refused it: WHY`. It takes nothing where this
 machine's node doesn't answer, since the node alone says which cells
-live on other machines, or where a hypha or the list can't be read
-or written. Each take waits as an idle take does, none is begun
+live on other machines, or where a hypha, the cells present on its
+mesh or the list can't be read or written. A cell present in any
+realm that says it extends the hypha, or stands at the hypha's own
+address, keeps its trees, the hypha sealed or not. Each take waits as an idle take does, none is begun
 under an armed act or a call the person is on, and `sweep.log` gets
 a line as each is asked (`hyphaTreeAsked`, with its hypha, why and
 size) and as it ends (`hyphaTreeReleased` or `hyphaTreeKept`, with
 why). `node scripts/pi-sweep.ts --hypha-trees=list` makes that pass
 alone and only lists: each tree, its hypha, why the hypha is
 nobody's, its size walked whole, and what a pass would do; it
-changes nothing and writes no file. `--hypha-trees` makes the taking
+changes nothing and writes no file, and anything else after the
+flag's equals sign lists too. `--hypha-trees` makes the taking
 pass alone. A provider of hyphae's trees from outside the harness
 reaches the sweeper by a module the machine already names for it:
 beside its default export, the working layer's providers, a module

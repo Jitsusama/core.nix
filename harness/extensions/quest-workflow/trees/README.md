@@ -24,9 +24,13 @@ without this pass such a tree stood for good. The pass lists each
 tree before it takes any: asked only to list, it changes nothing, and
 otherwise it writes down each tree it would release and releases it
 only at a pass a day or more after the one that first listed it. It
-takes nothing where this machine's node doesn't answer or a hypha's
-record goes unread, and a tree whose provider refuses it, or whose
-provider the sweeper loads no module for, stays and is said with why.
+takes nothing where this machine's node doesn't answer, or a hypha's
+record or the cells present go unread. A cell present that says it
+extends the hypha, or stands at its address, keeps its trees. A tree
+whose provider refuses it, couldn't be told its work has ended, or
+is one the sweeper loads no module for, stays and is said with why;
+where the word is withheld a sealing asks a plain release, and this
+pass, which nobody watches, asks none.
 
 A folder of its own because the acts under `../verbs/` and the
 extension's top folder filled theirs.

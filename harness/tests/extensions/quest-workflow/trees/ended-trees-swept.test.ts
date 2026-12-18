@@ -229,6 +229,65 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 		expect(asked).toEqual([]);
 	});
 
+	it("keeps a live hypha's tree while a cell relayed past another link stands at the hypha's address", async () => {
+		const { id, asked, path } = await liveWithATree();
+		const relayed = {
+			presences: () => [{ addresses: [id.slice(id.lastIndexOf("-") + 1)] }],
+		};
+		await pass(A_WEEK_ON, { sight: relayed });
+
+		const { told } = await pass(A_WEEK_ON + LISTED_FIRST_MS, {
+			sight: relayed,
+		});
+
+		expect(told.filter((line) => line.includes(path))).toEqual([]);
+		expect(asked).toEqual([]);
+	});
+
+	it("keeps a sealed hypha's tree while a cell says it extends the hypha, its sealing perhaps undone elsewhere", async () => {
+		const { state, asked, path } = await sealedWithATreeLeft();
+		const present = { presences: () => [{ quest: state.questId ?? "" }] };
+		await pass(MADE, { sight: present });
+
+		const { told } = await pass(MADE + LISTED_FIRST_MS, { sight: present });
+
+		expect(told.filter((line) => line.includes(path))).toEqual([]);
+		expect(asked).toEqual([]);
+	});
+
+	it("takes nothing, and says why, where the cells present can't be read", async () => {
+		const { asked, path } = await sealedWithATreeLeft();
+		await pass(MADE);
+
+		const { told } = await pass(MADE + LISTED_FIRST_MS, {
+			sight: {
+				presences: () => {
+					throw new Error("EACCES: permission denied, scandir");
+				},
+			},
+		});
+
+		expect(told).toEqual([
+			"hypha trees: this machine took none, since the cells present on its mesh couldn't be read: EACCES: permission denied, scandir; a pass once that is mended judges them.",
+		]);
+		expect(asked).toEqual([]);
+		expect(standing(path)).toBe("stands");
+	});
+
+	it("leaves a tree whose provider couldn't be told its work has ended, where a sealing would ask a plain release", async () => {
+		const { state, asked, path } = await sealedWithATreeLeft();
+		await pass(MADE);
+		machine.stands = () => "the machine's processes couldn't be read";
+
+		const { told } = await pass(MADE + LISTED_FIRST_MS);
+
+		expect(told).toContain(
+			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: stays, since its provider couldn't be told that its work has ended: the machine's processes couldn't be read.`,
+		);
+		expect(asked).toEqual([]);
+		expect(standing(path)).toBe("stands");
+	});
+
 	it("takes nothing, and says why, where this machine's node can't be asked", async () => {
 		const { asked, path } = await sealedWithATreeLeft();
 		await pass(MADE);

@@ -22,17 +22,18 @@ import { armedAct } from "../lib/core/work/sweep-armed.ts";
 /** The argument that asks for this pass alone. */
 const ALONE = "--hypha-trees";
 
-/** The argument that asks it only to list. */
-const LIST_ONLY = `${ALONE}=list`;
-
 /**
  * Whether `args` ask the sweeper for this pass alone, and whether only
- * to list; nothing where they ask for a sweep.
+ * to list; nothing where they ask for a sweep. `--hypha-trees=list`
+ * asks for the list, and so does the flag with anything else after its
+ * equals sign, since a mistyped ask to list must take nothing.
  */
 export function hyphaTreesAsked(
 	args: readonly string[],
 ): { readonly listOnly: boolean } | undefined {
-	if (args.includes(LIST_ONLY)) return { listOnly: true };
+	if (args.some((arg) => arg.startsWith(`${ALONE}=`))) {
+		return { listOnly: true };
+	}
 	return args.includes(ALONE) ? { listOnly: false } : undefined;
 }
 

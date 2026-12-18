@@ -61,6 +61,10 @@ describe("the sweeper's pass over hyphae's trees", () => {
 		expect(hyphaTreesAsked(["--hypha-trees=list"])).toEqual({
 			listOnly: true,
 		});
+		expect(
+			hyphaTreesAsked(["--hypha-trees=lst"]),
+			"a mistyped ask to list lists, and takes nothing",
+		).toEqual({ listOnly: true });
 		expect(hyphaTreesAsked([])).toBeUndefined();
 		expect(hyphaTreesAsked(["--session-folders"])).toBeUndefined();
 	});
