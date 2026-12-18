@@ -54,6 +54,46 @@ async fn an_end_that_is_no_worker_hears_a_session_whole_with_its_mission_as_it_w
     );
 }
 
+// A worker is told most sessions as stubs, so a stub that says no
+// mission has a count of the cells that state what they are for,
+// read there, miss most of them.
+#[tokio::test(start_paused = true)]
+async fn a_worker_hears_a_sessions_mission_in_the_stub_it_is_told_of_it() {
+    // Tern's lane is in the hypha under the hub's and in none of
+    // far's: the hub's whole body is said once the lane is heard,
+    // behind far's stub.
+    let skiff = Memory::default();
+    skiff.start_here(
+        "hub",
+        json!({"session": "hub", "groups": ["#quest/a"], "doing": "starting lanes"}),
+        true,
+    );
+    skiff.start_here("far", far(), true);
+    let as_a_worker = |connection: Connection| Connection {
+        worker: true,
+        ..connection
+    };
+    let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), as_a_worker, None);
+    says(&mut far_writing, &opening("tern")).await;
+    let lane = json!({"session": "lane", "groups": ["#quest/a/b"]});
+    says(&mut far_writing, &[Frame::presence("lane", lane)]).await;
+    let mut lines = BufReader::new(far_reading).lines();
+
+    let heard = heard_until(&mut lines, |frame| {
+        matches!(frame, Frame::Presence { session, body, .. }
+            if session == "hub" && body.get("doing").is_some())
+    })
+    .await;
+
+    assert_eq!(
+        last_of(&heard, "far"),
+        Some(json!({
+            "session": "far", "groups": ["#quest/z"], "worksOn": "z", "mission": mission(),
+        })),
+        "a worker hears it as a stub that says its mission"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn what_a_session_asks_its_person_crosses_inside_its_pace() {
     // Proves what a session asks its person goes over a running link
