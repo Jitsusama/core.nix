@@ -327,6 +327,7 @@ impl Kept {
             let why = match one.turned.read_of(&one.address, &went) {
                 Read::Nothing => continue,
                 Read::Took => {
+                    self.unsaid.2.took(one);
                     if one.turned.mark.take().is_some() {
                         self.unsaid.1.extend(one.taken_after());
                         self.unwritten = true;

@@ -16,6 +16,11 @@
 //! reading in one making does, there being no row to mark and no
 //! keep to end. Taken, the leaving already said so.
 //!
+//! An answer read as taken while its ask stood has nothing to wait
+//! for, and its receipt may be gone by the time its ask leaves, as
+//! where its session ended: its talk is remembered while its ask
+//! bears it (`Parted::took`), and that ask's tie is not kept apart.
+//!
 //! Kept in memory alone, `AT_MOST` of them and each for `FOR_MS`: a
 //! receipt follows its steer in seconds, and the journal says when
 //! one is read no more, so the hour's count hears it (DM2UB0,
@@ -23,7 +28,10 @@
 //!
 //! What it doesn't do, each known:
 //! - A daemon started again waits on none, so what a session says
-//!   after is said by nothing.
+//!   after is said by nothing. It remembers no taking either: an
+//!   answer taken before the start whose receipt is gone by the
+//!   next making is waited on as its ask leaves, and said an hour
+//!   on as one nothing was said of.
 //! - It says «asks no more» of an ask its session may have raised
 //!   anew since: true of the ask he answered.
 //! - It makes no record that asks nothing (ungiven.rs), as the
@@ -47,9 +55,10 @@ struct Left {
     at: i64,
 }
 
-/// The ties of asks that left with a talk unread, oldest first.
+/// The ties of asks that left with a talk unread, oldest first, and
+/// the talks read as taken that an ask kept still bears as its last.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Parted(Vec<Left>);
+pub(super) struct Parted(Vec<Left>, Vec<String>);
 
 /// The journal's line of an answer the session at `address` turned
 /// back for `why`, to an ask it asks no more.
@@ -84,15 +93,29 @@ impl Parted {
         self.0.is_empty()
     }
 
+    /// Takes that the session of `one` took the answer handed last
+    /// for it, so that answer is not waited on once its ask leaves.
+    pub(super) fn took(&mut self, one: &Stood) {
+        let last = one.turned.handed.last();
+        if let Some(talk) = last.filter(|talk| !self.1.contains(talk)) {
+            self.1.push(talk.clone());
+        }
+    }
+
     /// Keeps apart, from `now_ms`, the tie of each ask kept `before`
-    /// that none of `asks` bears now, its last talk unread: the ask
-    /// left, or says otherwise. Gives the line of each let go for
-    /// being past the most.
+    /// that none of `asks` bears now, its last talk unread and not
+    /// read as taken: the ask left, or says otherwise. Gives the
+    /// line of each let go for being past the most.
     fn part(&mut self, before: &[Stood], asks: &[Stood], now_ms: i64) -> Vec<String> {
         for was in before.iter().filter(|was| was.turned.unread()) {
             let borne =
                 |one: &Stood| one.address == was.address && one.turned.handed == was.turned.handed;
-            if !asks.iter().any(borne) {
+            let taken = was
+                .turned
+                .handed
+                .last()
+                .is_some_and(|talk| self.1.contains(talk));
+            if !taken && !asks.iter().any(borne) {
                 self.0.push(Left {
                     address: was.address.clone(),
                     tie: was.turned.clone(),
@@ -100,6 +123,11 @@ impl Parted {
                 });
             }
         }
+        let last = |talk: &String| {
+            asks.iter()
+                .any(|one| one.turned.handed.last() == Some(talk))
+        };
+        self.1.retain(last);
         let over = self.0.len().saturating_sub(AT_MOST);
         let why = format!(": more than {AT_MOST} such are waited on");
         let gone = self.0.drain(..over);
