@@ -118,6 +118,11 @@ in
             "%t/daemons/windows.sock"
             "--spend"
             "%t/spend-watch/collection.json"
+            # spend-watch's own socket on this machine, which alone answers a
+            # session's turns one by one: it prices them as it is asked, and
+            # writes none of them to the collection or any other file.
+            "--spend-socket"
+            "%t/spend-watch/socket"
             "--orchestrators"
             "${config.xdg.stateHome}/pi/agentic-harness.pi/quest-workflow/orchestrators.json"
             # The quests' own folders, each with its README: a quest that keeps

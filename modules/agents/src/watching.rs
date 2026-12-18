@@ -523,8 +523,9 @@ impl Places {
 
     /// The same at `at`, the loop's moment.
     fn serve_at(&mut self, shared: &Shared, inputs: &Inputs, at: Instant) -> bool {
-        // Whatever moved is made here.
-        let moved = self.watching.moved() | self.asks.moved();
+        // Whatever moved is made here, a cell's turns as the spend
+        // watch answered them among it (`cell_turns.rs`).
+        let moved = self.watching.moved() | self.asks.moved() | inputs.turns.moved();
         self.made_at(shared, inputs, moved, at)
     }
 
@@ -612,7 +613,8 @@ impl Places {
         let measured = self.measures.owes(heard, self.watching.shows(), at);
         let rested = self.rested.due(at) == Some(Duration::ZERO);
         // Each asked, so none is left saying it moved.
-        let moved = self.watching.moved() | self.asks.moved() | measured | rested;
+        let turns = inputs.turns.moved();
+        let moved = self.watching.moved() | self.asks.moved() | measured | rested | turns;
         let networks = inputs.networks_moved != self.networks;
         if moved || networks {
             self.made_at(shared, inputs, moved, at);
@@ -719,3 +721,7 @@ mod rest_tests;
 #[cfg(test)]
 #[path = "watching_view_tests.rs"]
 mod view_tests;
+
+#[cfg(test)]
+#[path = "watching_turns_tests.rs"]
+mod turns_tests;

@@ -237,6 +237,10 @@ pub struct Inputs {
     pub missions: crate::delivered::Kept,
     /// Whether the screen is shared, so no amount is said.
     pub sharing: bool,
+    /// One cell's model calls one by one, as the spend watch last
+    /// answered them while the launcher showed their place: kept by the
+    /// thread that asks it (`cell_turns.rs`), and read by a making.
+    pub turns: std::sync::Arc<crate::cell_turns::Kept>,
     /// The harness's restore.json, or none.
     pub restore: Option<Value>,
     /// This boot, as Linux names it, which the last boot's sessions are

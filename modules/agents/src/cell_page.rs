@@ -11,6 +11,8 @@
 //! realm of thousands. The started and the networks past those fold to
 //! places of their own, `cell/<ADDRESS>/started` and
 //! `cell/<ADDRESS>/networks`, which list them as every list is bound.
+//! A Turn steps in to one more, `cell/<ADDRESS>/turns`, its session's
+//! model calls one by one (`cell_turns.rs`).
 //!
 //! A row holds its place whatever it has to say: a figure with nothing
 //! to say says "none", one nothing reads yet says "…", and an amount
@@ -43,8 +45,8 @@ use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
-    answered, cell_ask, cell_row, cell_traffic, cell_uses, cells_place, clock, delivered, drawer,
-    figures, last_spoke, mission, page, ready, surveyed,
+    answered, cell_ask, cell_row, cell_traffic, cell_turns, cell_uses, cells_place, clock,
+    delivered, drawer, figures, last_spoke, mission, page, ready, surveyed,
 };
 
 /// The first part of the place's name, ahead of the cell's address.
@@ -942,6 +944,10 @@ impl<'a> Page<'_, 'a> {
         // When the watch says its last answer came is said after what
         // the figure is, in its drawer.
         let (turn, answered) = self.turn();
+        // It steps in to its session's model calls one by one, which
+        // the spend watch is asked for only as that place is shown.
+        let turns = cell_turns::place::named(session.address());
+        let turn = self.door(PART, "spend:turn", "spend:turn", turn, &turns);
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
             let name = budgets["sessions"][id].as_str()?;
             let all = budgets["budgets"].as_array()?;
@@ -989,7 +995,7 @@ impl<'a> Page<'_, 'a> {
             figure("spend:runs", "spend:runs", runs),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
-            page::timed(figure("spend:turn", "spend:turn", turn), answered),
+            page::timed(turn, answered),
             match budget {
                 Some((name, label)) => {
                     let place = ready::named(&["budget", name]);
@@ -1229,7 +1235,9 @@ impl<'a> Page<'_, 'a> {
 pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
     let (address, list) = match rest {
         [address] => (address, None),
-        [address, list] if list == NETWORKS || list == STARTED => (address, Some(list)),
+        [address, list] if [NETWORKS, STARTED, cell_turns::LIST].contains(&list.as_str()) => {
+            (address, Some(list))
+        }
         _ => return None,
     };
     // A page is told to whoever watches the place it's keyed by, so one
@@ -1239,6 +1247,9 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
     let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
     match list {
         Some(list) if list == NETWORKS => return Some(networks(realm, address)),
+        Some(list) if list == cell_turns::LIST => {
+            return Some(cell_turns::place::made(realm, cell));
+        }
         Some(_) => return led(realm, address),
         None => {}
     }

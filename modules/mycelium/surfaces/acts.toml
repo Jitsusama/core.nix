@@ -367,6 +367,7 @@ forget = "it deletes words of his the launcher keeps for a cell that lives on an
 map = "it steps from the launcher to the cell's place on the map, and does nothing to the cell"
 cell = "it steps from a row that is one cell's to that cell's page in Agents, and does nothing to the cell"
 favourite = "it keeps a cell first in the launcher's own list of cells, as a star keeps a person, and does nothing to the cell"
+earlier = "it asks this machine's spend watch for the model calls of a cell before those its page shows, and does nothing to the cell"
 
 # The map's are the ways out of a cell it opens, by their words' keys; its
 # keys, n for the next that needs him and s for new work among them,

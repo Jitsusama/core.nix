@@ -4099,6 +4099,11 @@
     "row": {
       "acts": [
         {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/TIDE01/turns"
+        },
+        {
           "copy": "$0.16",
           "key": "verb:copy"
         },
@@ -5088,6 +5093,577 @@
           "said": "5"
         }
       ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:over",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "212 · about $0.08 · about $0.61 at the 95th",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "moment",
+            "at": 1796731200000,
+            "name": "Model Calls",
+            "said": "212 since {time}"
+          },
+          {
+            "name": "Median",
+            "said": "about $0.08"
+          },
+          {
+            "name": "Ninety-Fifth Percentile",
+            "said": "about $0.61"
+          },
+          {
+            "name": "Estimate",
+            "said": "each is estimated from that call alone, so they don't add up to what the cell spent"
+          }
+        ],
+        "title": "Model Calls"
+      },
+      "key": "row:cell/TIDE01/turns:over",
+      "kind": "figure",
+      "name": "Model Calls",
+      "order": 1024,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1796731200000,
+          "keep": 2,
+          "said": "212 since {time}"
+        },
+        {
+          "keep": 1,
+          "said": "about $0.08 · about $0.61 at the 95th"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:turn:1797249480000",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "about $0.08 · opus-4-7",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "dated",
+            "at": 1797249480000,
+            "name": "When",
+            "said": "{time}"
+          },
+          {
+            "name": "Amount",
+            "said": "about $0.08"
+          },
+          {
+            "name": "Model",
+            "said": "claude-opus-4-7"
+          },
+          {
+            "name": "Budget",
+            "said": "Your AI proxy token"
+          },
+          {
+            "name": "Kind",
+            "said": "agent"
+          },
+          {
+            "name": "In",
+            "said": "12"
+          },
+          {
+            "name": "Out",
+            "said": "840"
+          },
+          {
+            "name": "Read From Cache",
+            "said": "148,200"
+          },
+          {
+            "name": "Written To Cache",
+            "said": "2,100"
+          }
+        ],
+        "title": "Answer"
+      },
+      "key": "row:cell/TIDE01/turns:turn:1797249480000",
+      "kind": "figure",
+      "name": "Answer",
+      "order": 2048,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797249480000,
+          "keep": 3
+        },
+        {
+          "keep": 2,
+          "said": "about $0.08"
+        },
+        {
+          "keep": 1,
+          "said": "opus-4-7"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:turn:1797249300000",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "about $0.97 · opus-4-7",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "dated",
+            "at": 1797249300000,
+            "name": "When",
+            "said": "{time}"
+          },
+          {
+            "name": "Amount",
+            "said": "about $0.97"
+          },
+          {
+            "name": "Model",
+            "said": "claude-opus-4-7"
+          },
+          {
+            "name": "Budget",
+            "said": "Your AI proxy token"
+          },
+          {
+            "name": "Kind",
+            "said": "agent"
+          },
+          {
+            "name": "In",
+            "said": "30"
+          },
+          {
+            "name": "Out",
+            "said": "1,200"
+          },
+          {
+            "name": "Read From Cache",
+            "said": "0"
+          },
+          {
+            "name": "Written To Cache",
+            "said": "151,000"
+          },
+          {
+            "hue": "warning",
+            "name": "Cache",
+            "said": "gone cold: it read nothing from the cache and wrote 151,000 tokens to it again"
+          }
+        ],
+        "title": "Answer"
+      },
+      "key": "row:cell/TIDE01/turns:turn:1797249300000",
+      "kind": "figure",
+      "name": "Answer",
+      "order": 3072,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797249300000,
+          "keep": 3
+        },
+        {
+          "keep": 2,
+          "said": "about $0.97"
+        },
+        {
+          "hue": "warning",
+          "keep": 2,
+          "said": "cache cold"
+        },
+        {
+          "keep": 1,
+          "said": "opus-4-7"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:turn:1797247800000",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "under a cent · haiku-4-5",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "dated",
+            "at": 1797247800000,
+            "name": "When",
+            "said": "{time}"
+          },
+          {
+            "name": "Amount",
+            "said": "under a cent"
+          },
+          {
+            "name": "Model",
+            "said": "claude-haiku-4-5-20251001"
+          },
+          {
+            "name": "Budget",
+            "said": "Your AI proxy token"
+          },
+          {
+            "name": "Kind",
+            "said": "side:watchdog"
+          },
+          {
+            "name": "In",
+            "said": "900"
+          },
+          {
+            "name": "Out",
+            "said": "60"
+          },
+          {
+            "name": "Read From Cache",
+            "said": "0"
+          },
+          {
+            "name": "Written To Cache",
+            "said": "0"
+          }
+        ],
+        "title": "Side Call"
+      },
+      "key": "row:cell/TIDE01/turns:turn:1797247800000",
+      "kind": "figure",
+      "name": "Side Call",
+      "order": 4096,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797247800000,
+          "keep": 3
+        },
+        {
+          "keep": 2,
+          "said": "under a cent"
+        },
+        {
+          "keep": 1,
+          "said": "haiku-4-5"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:turn:1797247800000:2",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "about $0.01 · haiku-4-5",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "dated",
+            "at": 1797247800000,
+            "name": "When",
+            "said": "{time}"
+          },
+          {
+            "name": "Amount",
+            "said": "about $0.01"
+          },
+          {
+            "name": "Model",
+            "said": "claude-haiku-4-5-20251001"
+          },
+          {
+            "name": "Budget",
+            "said": "Your AI proxy token"
+          },
+          {
+            "name": "Kind",
+            "said": "side:titles"
+          },
+          {
+            "name": "In",
+            "said": "2,400"
+          },
+          {
+            "name": "Out",
+            "said": "90"
+          },
+          {
+            "name": "Read From Cache",
+            "said": "0"
+          },
+          {
+            "name": "Written To Cache",
+            "said": "0"
+          }
+        ],
+        "title": "Side Call"
+      },
+      "key": "row:cell/TIDE01/turns:turn:1797247800000:2",
+      "kind": "figure",
+      "name": "Side Call",
+      "order": 5120,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797247800000,
+          "keep": 3
+        },
+        {
+          "keep": 2,
+          "said": "about $0.01"
+        },
+        {
+          "keep": 1,
+          "said": "haiku-4-5"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:turn:1797246000000",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "about $0.42 · opus-4-7",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "dated",
+            "at": 1797246000000,
+            "name": "When",
+            "said": "{time}"
+          },
+          {
+            "name": "Amount",
+            "said": "about $0.42"
+          },
+          {
+            "name": "Model",
+            "said": "claude-opus-4-7"
+          },
+          {
+            "name": "Budget",
+            "said": "Your AI proxy token"
+          },
+          {
+            "name": "Kind",
+            "said": "compaction"
+          },
+          {
+            "name": "In",
+            "said": "180,000"
+          },
+          {
+            "name": "Out",
+            "said": "3,000"
+          },
+          {
+            "name": "Read From Cache",
+            "said": "0"
+          },
+          {
+            "name": "Written To Cache",
+            "said": "0"
+          }
+        ],
+        "title": "Rebuild"
+      },
+      "key": "row:cell/TIDE01/turns:turn:1797246000000",
+      "kind": "figure",
+      "name": "Rebuild",
+      "order": 6144,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797246000000,
+          "keep": 3
+        },
+        {
+          "keep": 2,
+          "said": "about $0.42"
+        },
+        {
+          "keep": 1,
+          "said": "opus-4-7"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:turn:1797244200000",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "Your plan · opus-4-7",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "as": "dated",
+            "at": 1797244200000,
+            "name": "When",
+            "said": "{time}"
+          },
+          {
+            "name": "Amount",
+            "said": "Your plan"
+          },
+          {
+            "name": "Model",
+            "said": "claude-opus-4-7"
+          },
+          {
+            "name": "Budget",
+            "said": "Your plan"
+          },
+          {
+            "name": "Kind",
+            "said": "agent"
+          },
+          {
+            "name": "In",
+            "said": "8"
+          },
+          {
+            "name": "Out",
+            "said": "410"
+          },
+          {
+            "name": "Read From Cache",
+            "said": "96,000"
+          },
+          {
+            "name": "Written To Cache",
+            "said": "900"
+          }
+        ],
+        "title": "Answer"
+      },
+      "key": "row:cell/TIDE01/turns:turn:1797244200000",
+      "kind": "figure",
+      "name": "Answer",
+      "order": 7168,
+      "place": "cell/TIDE01/turns",
+      "side": [
+        {
+          "as": "moment",
+          "at": 1797244200000,
+          "keep": 3
+        },
+        {
+          "keep": 2,
+          "said": "Your plan"
+        },
+        {
+          "keep": 1,
+          "said": "opus-4-7"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01/turns:earlier",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "turns",
+            "before": 1797244200000
+          },
+          "key": "verb:agent:earlier"
+        }
+      ],
+      "depth": 0,
+      "glyph": "more",
+      "hue": "action",
+      "key": "row:cell/TIDE01/turns:earlier",
+      "kind": "act",
+      "name": "Earlier",
+      "order": 8192,
+      "place": "cell/TIDE01/turns"
     }
   },
   {

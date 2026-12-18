@@ -223,6 +223,14 @@ fn inputs_of(realm: &Value) -> Inputs {
     measured.told_slices = held("slice");
     measured.busy_shares =
         serde_json::from_value(realm["busy"].clone()).expect("the realm's busy shares read");
+    // What the spend watch answered of one cell's turns, as held once
+    // the launcher has shown their place: the realm's `turns`, a cell's
+    // address, pi's id for its session and the watch's answer whole.
+    if let Some(turns) = realm.get("turns") {
+        let named = |field: &str| turns[field].as_str().expect("the realm's turns name it");
+        let answer = &turns["answer"];
+        (inputs.turns).holding(named("address"), named("session"), answer);
+    }
     inputs
 }
 
