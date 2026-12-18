@@ -183,6 +183,7 @@ import {
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
 import { parkedAsked } from "../lib/internal/carry/pack-parked-asked.ts";
 import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
+import { retireAsked } from "../lib/internal/carry/park-retired.ts";
 import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
@@ -256,6 +257,7 @@ const asked = (() => {
 				dropped: { type: "boolean" },
 				parked: { type: "boolean" },
 				hypha: { type: "boolean" },
+				retire: { type: "string", multiple: true },
 				say: { type: "string", multiple: true },
 			},
 		});
@@ -264,9 +266,10 @@ const asked = (() => {
 	}
 })();
 const { say: saying, whole: wholePass, dropped, ...said } = asked.values;
-const { parked: _parked, hypha: _hypha, ...values } = said;
+const { parked: _parked, hypha: _hypha, retire, ...values } = said;
 // First of all: a form that passed either word over would start the pi it was said to spare.
 const asParked = parkedAsked(asked.positionals, said, refuse);
+retireAsked(asked.positionals, { retire, ...values });
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",

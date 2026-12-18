@@ -68,6 +68,7 @@ Usage:
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID [--tree PATH]
+  pi-carry settle QUEST --retire ID
   pi-carry lands HYPHA --session ID
   pi-carry shed HYPHA
   pi-carry begins --session ID
@@ -104,7 +105,12 @@ Forms:
            tree at is asked wrongly. Asked of the whole carry it
            writes this machine's record of how the session left
            and says it last, a line of kind record: whole, or
-           what it lacks
+           what it lacks. With --retire, started by a node as the
+           last program of a hold whose session was packed parked
+           and stands where it went, it lets go of no tree: it
+           retires that session's park here, its marker, cache
+           carry and timed wake, and says one line of kind park,
+           retired, or kept and why, exiting 0 for either
   lands    say what this machine's arrival would refuse of a
            session's trees by what stands here now, before the
            session quits where it runs: handed the trees as one
