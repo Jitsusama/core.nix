@@ -2910,9 +2910,15 @@ Provider {
     // with where his done stands: his row stays away from the moment he
     // says it, so History is where he reads whether it reached its
     // session (DM2UB0, 2026-12-18). Nothing of it rings or is counted as
-    // waiting.
-    readonly property var farDone: WaitingOnYou.afarDone.map(one => ({ item: one,
-        resolved: one.far.answered.at, stands: one.far.answered.stands }))
+    // waiting. One the folder holds too is the folder's, as For You
+    // weighs it (WaitingAfar.js's weighed): one row for one to-do.
+    readonly property var farDone: {
+        const folders = WaitingOnYou.asked.map(each => WaitingOnYou.identity(each));
+        return WaitingOnYou.afarDone
+            .filter(one => !folders.includes(WaitingOnYou.identity(one)))
+            .map(one => ({ item: one, resolved: one.far.answered.at,
+                stands: one.far.answered.stands }));
+    }
 
     // A done item's row in History: its title, how it went and when at its
     // side, and its drawer as it had, with when it was resolved. Return
