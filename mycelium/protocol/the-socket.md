@@ -14221,13 +14221,15 @@ thing the program acts on and never whether the act is let: who may
 ask the row is judged as for any act. No word of the asker's stands
 in its place: such an act takes none, so an ask that hands it one
 is refused as for any act that takes no word, and a row that says
-`"https"` in its `takes` too runs for no ask, as ``<machine>'s act
+`"https"` or `"path"` in its `takes` too runs for no ask, as
+``<machine>'s act
 <name> says it is told its asker and takes a word of that asker
 too, and an act is handed one word, so it is run for no ask. What
 mends it is its declaration leaving out "asker" or the "https" of
 its "takes", in <machine>'s configuration, which is for whoever
 keeps <machine> to bring about. No ask runs <name> there until
-then:`` and the telling. It may be fed beside it. The program is
+then:`` and the telling, `"path"` said where `"https"` is for a
+row that says that one. It may be fed beside it. The program is
 never run with one word fewer: the person, who is no session, an
 agent no session was proved for, a session the node holds no
 address of and a carried `asker` that is none or in no address's

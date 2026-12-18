@@ -32,19 +32,24 @@ use super::{Act, TELLS};
 
 /// What refuses every ask for the act `name` on `machine`, whose
 /// `row` says it is told its asker and takes a word of that asker
-/// too, and nothing where it says one of them alone: its program
-/// is handed one word, and which the node is not to choose.
+/// too, an https address or a path, and nothing where it says one
+/// of them alone: its program is handed one word, and which the
+/// node is not to choose. What mends it names the key the row
+/// holds, `https` or `path`.
 pub(super) fn unread(row: &Act, machine: &str, name: &str) -> Option<String> {
-    let takes_a_word = (row.takes.as_ref()).is_some_and(|takes| takes.https.is_some());
-    (row.asker && takes_a_word).then(|| {
-        format!(
-            "{machine}'s act {name} says it is told its asker and takes a word of that \
-             asker too, and an act is handed one word, so it is run for no ask. What \
-             mends it is its declaration leaving out \"asker\" or the \"https\" of its \
-             \"takes\", in {machine}'s configuration, which is for whoever keeps \
-             {machine} to bring about. No ask runs {name} there until then: {TELLS}"
-        )
-    })
+    let takes = row.takes.as_ref().filter(|_| row.asker)?;
+    let word = match (&takes.https, &takes.path) {
+        (Some(_), _) => "https",
+        (None, Some(_)) => "path",
+        (None, None) => return None,
+    };
+    Some(format!(
+        "{machine}'s act {name} says it is told its asker and takes a word of that \
+         asker too, and an act is handed one word, so it is run for no ask. What \
+         mends it is its declaration leaving out \"asker\" or the \"{word}\" of its \
+         \"takes\", in {machine}'s configuration, which is for whoever keeps \
+         {machine} to bring about. No ask runs {name} there until then: {TELLS}"
+    ))
 }
 
 /// The one word the act `name` on `machine` is told of who asks it:

@@ -78,5 +78,13 @@ in
             takes.https = [ "pages.example" ];
           };
         } "is told its asker and takes a word too"
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            as = "account";
+            asker = true;
+            takes.path = [ "/srv/pages" ];
+          };
+        } "is told its asker and takes a word too"
       );
 }

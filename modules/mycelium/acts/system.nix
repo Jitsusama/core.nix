@@ -321,7 +321,8 @@ in
                   machine's link carried the ask, the one that
                   machine's node said. It says whose thing the
                   command acts on, not whether the act is let. Such an
-                  act takes no word (`takes.https`), and its node
+                  act takes no word (`takes.https`, `takes.path`),
+                  and its node
                   refuses the person, who is no session, and any ask
                   no session's address was proved for. A node from
                   before the word leaves the whole act out, and runs
