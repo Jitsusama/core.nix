@@ -19,6 +19,8 @@ import { git } from "../../support/git-fixture.ts";
 import "../../../scripts/head-lands/laid-run.sh";
 // The gate's stand-in, read as text for the main a machine holds.
 import "./gate-stand-in.sh";
+// merge-net's stand-in, read as text for a machine's path.
+import "./net-stand-in.sh";
 import { program } from "../support/gate-there.ts";
 import { keptGone, pushed, read, SLOW } from "../support/hgate-run.ts";
 import { bash, PACKAGE, type Road, RUN, withRoad } from "./support/road.ts";
@@ -37,22 +39,8 @@ const GATE = readFileSync(
  */
 const tool = (name: string): string =>
 	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
-/**
- * merge-net's stand-in: as the one above, but for its ready, which says
- * and ends as the case has the ask of its number say and end
- * (FAKE_READY_SAYS_<n>, FAKE_READY_ENDS_<n>), and as every ask does
- * where the case names none for it.
- */
-const NET = `#!/usr/bin/env bash
-echo "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/merge-net"
-[ "$1" = needs ] && exit 0
-count=$(grep -c '^ready ' "$FAKE_SAID/merge-net")
-says=FAKE_READY_SAYS_$count
-ends=FAKE_READY_ENDS_$count
-echo "\${!says:-\${FAKE_SAYS:-}}"
-sleep "\${FAKE_STAYS:-0}"
-exit "\${!ends:-\${FAKE_MERGE_NET:-0}}"
-`;
+/** merge-net's stand-in, whose ready says and ends as the case has each ask. */
+const NET = readFileSync(join(import.meta.dirname, "net-stand-in.sh"), "utf8");
 /** ready's no of a head no his-side reader has read yet, in merge-net's words. */
 const UNREAD =
 	"merge-net: merge-net says no yes of 0123456789ab until a his-side reader has read it: it moves 1 file of tools/merge-net/his-side.txt, where a change can reach the person (a.ts), and GitHub holds no status named his-side/read on it; ask a his-side reader";
