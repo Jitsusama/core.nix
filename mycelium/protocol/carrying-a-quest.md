@@ -1277,9 +1277,17 @@ can't be kept, nothing is started and the carry is asked after
 again. A node stopped between that `failed` line and the start does
 it at its next look: a `failed` line kept after the `told` line of
 an earlier one is untold. What it doesn't cure: a session that was
-present where it went, however briefly, or that the machine it
-went to carried on from there within the day, is never run again
-here by it. And an asked node from before a start in hand was read
+present where it went since its arrival's start was asked there,
+however briefly, or that the machine it went to carried on from
+there since, is never run again here by it. A session that stood
+there before, left and is carried back is no such one: what that
+machine keeps of the earlier stay was last said before the start
+was asked, and says nothing of the arrival. A carry asked after
+by its session alone, one that failed at `start`, names no start
+to read them by: whatever that machine keeps of the session's
+presence refuses it, whenever it was kept, and so does a carry on from
+there within the day. And an asked node from before a start in
+hand was read
 (The Socket) may say none began of a start it took 65 seconds or
 more before, where no hold stands of it yet: the session then
 runs on both machines.

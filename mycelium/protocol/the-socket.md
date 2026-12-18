@@ -10015,10 +10015,17 @@ no presence here does, and no pi host here woke it. No start of it
 waits its turn, as the turns stand once the node has looked at them:
 a turn ends only as it is looked at, so one whose minute is up, or
 whose session is done with it, is no start that waits. And no
-session of that id was ever present here, by
+session of that id was present here since the arrival's start in
+`held` was asked, as its book of starts keeps that, by
 the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
-ended has its later work here. Nor did this node carry the session
+ended has its later work here. Each is read by when the session
+last said anything here. What it last said before that start was
+asked is of an earlier stay, which a session that left here and is
+carried back had, and says nothing of this arrival. One that says
+no time, or a time that doesn't read, is a no; and where the ask
+names no hold, or the book keeps no start of it, so is any of the
+three, whenever it was kept. Nor did this node carry the session
 on from here, by its record of carries: since the arrival's start
 in `held` was asked, as its book of starts keeps that, and else
 within a day. A session that leaves for a carry is let go as its
