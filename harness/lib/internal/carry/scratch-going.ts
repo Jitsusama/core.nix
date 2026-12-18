@@ -85,6 +85,15 @@ export function withinBytes(
 }
 
 /**
+ * The bytes of a file that was to go and stays, as its walk read
+ * them, for a record to name it by; nothing of a folder, whose own
+ * entry holds none.
+ */
+export function sizeOf(one: Going): { readonly bytes?: number } {
+	return one.folder ? {} : { bytes: one.size };
+}
+
+/**
  * `within` in the order it is written: what needed no list, then
  * what a list took out of a folder left, then every path with a
  * hidden name in it, each as the walk met it.

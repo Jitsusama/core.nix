@@ -67,12 +67,13 @@ import {
 	BOUNDS,
 	type Bounds,
 	BULK,
+	packedSaid,
 	type Stayed,
 	type StayedSaid,
-	saidOf,
+	type StayedWeighed,
 	WHY,
 } from "./scratch-goes.ts";
-import { blocksOf, type Going, saidAt } from "./scratch-going.ts";
+import { blocksOf, type Going, saidAt, sizeOf } from "./scratch-going.ts";
 import {
 	liesAt,
 	packedBeside,
@@ -113,7 +114,7 @@ interface InOne extends ScratchPacked {
 }
 
 /** A done file's word of a scratch that went in parts. */
-interface InParts extends StayedSaid {
+interface InParts extends StayedSaid, StayedWeighed {
 	readonly files: number;
 	readonly bytes: number;
 	readonly parts: readonly Part[];
@@ -144,7 +145,7 @@ interface Limits {
  * a header can size (twelve octal digits, under 64 GiB), as many
  * entries as a walk weighs, and no bound on the bytes of all.
  */
-const WIDE: Bounds = {
+export const WIDE: Bounds = {
 	archiveBytes: Number.MAX_SAFE_INTEGER,
 	fileBytes: 8 ** 12 - 1,
 	entries: 500_000,
@@ -256,7 +257,7 @@ export async function packedWhole(
 		return { ...one, said: { ...one.said, partsNot: wrote } };
 	}
 	await rm(join(into, scratchArchiveOf(session)), { force: true });
-	return { said: { ...wrote, ...saidOf(plan.stayed) }, placed: [] };
+	return { said: { ...wrote, ...packedSaid(plan.stayed) }, placed: [] };
 }
 
 /**
@@ -413,7 +414,7 @@ async function written(
 			for (const one of going) {
 				const took = await added(part, one, root, held.wide);
 				if (typeof took === "string") {
-					plan.stayed.push({ path: saidAt(one), why: took });
+					plan.stayed.push({ path: saidAt(one), why: took, ...sizeOf(one) });
 				} else if (!one.folder) {
 					files += 1;
 					bytes += took;

@@ -113,13 +113,17 @@ const NAMES_BYTES = 24 * 1024;
  * says the bytes it holds where its packing weighed it, so a session
  * told of it knows what a tag or a name cost it. A folder a landing
  * passed over for a tag an archive brought says the bytes that came
- * of it and were not laid: its tag and each file after it.
+ * of it and were not laid: its tag and each file after it. One that
+ * is needed says its bytes too where its packing weighed it, and a
+ * folder how many entries it holds (scratch-weighed.ts): a session
+ * can't tell a dot-file from a folder of six gigabytes by a name.
  */
 export interface Stayed {
 	readonly path: string;
 	readonly why: string;
 	readonly needed?: boolean;
 	readonly bytes?: number;
+	readonly entries?: number;
 }
 
 /**
@@ -146,6 +150,18 @@ export interface StayedSaid extends StayedNames {
 	readonly stayedNeeded: number;
 }
 
+/**
+ * What a packing left, weighed, as its record says it beside the
+ * names: the bytes of the needed it weighed, where that is above
+ * none, and how many needed folders it couldn't weigh, where any. A
+ * reader that sums the bytes of those named knows by these what the
+ * names leave out.
+ */
+export interface StayedWeighed {
+	readonly stayedNeededBytes?: number;
+	readonly stayedNeededUnweighed?: number;
+}
+
 /** Why each kind stays, as a record says it. */
 export const WHY = {
 	tmp: "the hypha's temporary folder",
@@ -168,6 +184,16 @@ export const WHY = {
 	newer: "newer here",
 	ahead: "dated ahead of this clock",
 } as const;
+
+/** Whether `why` is that of a path past the entries in all, of whatever bounds. */
+export function isPastEntries(why: string): boolean {
+	return /^past [0-9]+ entries in all$/.test(why);
+}
+
+/** Whether `one` is a folder that stayed and says no bytes. */
+function isUnweighed(one: Stayed): boolean {
+	return one.path.endsWith("/") && one.bytes === undefined;
+}
 
 /** `bytes` as a bound is said: in whole MiB where it is, else in bytes. */
 function sizeSaid(bytes: number): string {
@@ -443,24 +469,69 @@ function namesOf(all: readonly StayedNamed[], uncounted = 0): StayedNames {
 }
 
 /**
- * `stayed` as a record says it: the needed first, then by path, each
- * path cut and said on one line, whatever its name holds, as many
- * named as {@link namesOf} has room for and the rest counted.
+ * Where a needed path that stayed is named among the needed: a
+ * folder left whole for its count of entries first, since nothing of
+ * it went; then a folder not weighed, which may be the largest; then
+ * the rest, the heaviest first. A path that is no folder and says no
+ * bytes is a link, or a line that names no path, and holds none.
+ */
+function rankOf(one: Stayed): [kind: number, bytes: number] {
+	if (one.path.endsWith("/") && isPastEntries(one.why)) return [0, 0];
+	return isUnweighed(one) ? [1, 0] : [2, -(one.bytes ?? 0)];
+}
+
+/** The order a record names those that stayed in. */
+function byWeight(a: StayedNamed, b: StayedNamed): number {
+	if (a.needed !== b.needed) return a.needed ? -1 : 1;
+	if (a.needed) {
+		const [kindA, bytesA] = rankOf(a);
+		const [kindB, bytesB] = rankOf(b);
+		if (kindA !== kindB) return kindA - kindB;
+		if (bytesA !== bytesB) return bytesA - bytesB;
+	}
+	return a.path < b.path ? -1 : 1;
+}
+
+/**
+ * `stayed` as a record says it: the needed first, of them a folder
+ * left whole for its count of entries, then folders not weighed, then
+ * the heaviest, and by path where that says nothing; each path cut
+ * and said on one line, whatever its name holds, as many named as
+ * {@link namesOf} has room for and the rest counted. By path alone
+ * sixty-four dot-names once took every place, ahead of a folder of
+ * six gigabytes.
  */
 export function saidOf(stayed: readonly Stayed[]): StayedSaid {
 	const all = stayed
-		.map(({ path, why, needed, bytes }) => ({
+		.map(({ path, why, needed, bytes, entries }) => ({
 			path,
 			why,
 			needed: needed !== false,
 			...(bytes === undefined ? {} : { bytes }),
+			...(entries === undefined ? {} : { entries }),
 		}))
-		.sort((a, b) =>
-			a.needed === b.needed ? (a.path < b.path ? -1 : 1) : a.needed ? -1 : 1,
-		);
+		.sort(byWeight);
 	return {
 		...namesOf(all.map((one) => ({ ...one, path: pathSaid(one.path) }))),
 		stayedNeeded: all.filter(({ needed }) => needed).length,
+	};
+}
+
+/**
+ * What a packing left as its done file says it: {@link saidOf}'s
+ * names, with the needed bytes it weighed in all and how many needed
+ * folders it didn't weigh, each said only where it is above none.
+ */
+export function packedSaid(
+	stayed: readonly Stayed[],
+): StayedSaid & StayedWeighed {
+	const needed = stayed.filter((one) => one.needed !== false);
+	const bytes = needed.reduce((sum, one) => sum + (one.bytes ?? 0), 0);
+	const unweighed = needed.filter(isUnweighed).length;
+	return {
+		...saidOf(stayed),
+		...(bytes > 0 ? { stayedNeededBytes: bytes } : {}),
+		...(unweighed > 0 ? { stayedNeededUnweighed: unweighed } : {}),
 	};
 }
 
@@ -482,9 +553,12 @@ function countIn(value: unknown): number | undefined {
  * shape are each counted needed, since a machine is turned down on
  * that count. Those it only counts are counted needed where it says
  * no count of its own; a count of its own is taken where it is no
- * fewer than those it names as needed or out of shape.
+ * fewer than those it names as needed or out of shape. What it says
+ * it weighed is passed on where each is a count.
  */
-export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
+export function packedSaidIn(
+	scratch: unknown,
+): (StayedSaid & StayedWeighed) | undefined {
 	if (!isRecord(scratch) || !Array.isArray(scratch.stayed)) return undefined;
 	const inShape: StayedNamed[] = [];
 	for (const one of scratch.stayed) {
@@ -492,8 +566,10 @@ export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
 		const { path, why, needed } = one;
 		if (typeof path !== "string" || typeof why !== "string") continue;
 		const bytes = countIn(one.bytes);
+		const entries = countIn(one.entries);
 		inShape.push({
 			...(bytes === undefined ? {} : { bytes }),
+			...(entries === undefined ? {} : { entries }),
 			path: pathSaidOn(path),
 			// Cut before it is folded: a done file may hold 64 MiB of it.
 			why: codesShown(cutWhole(oneLine(why.slice(0, 4 * WHY_SAID)), WHY_SAID)),
@@ -504,9 +580,13 @@ export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
 	const counted = countIn(scratch.more) ?? 0;
 	const listed = inShape.filter((one) => one.needed).length + outOfShape;
 	const said = countIn(scratch.stayedNeeded);
+	const weighed = countIn(scratch.stayedNeededBytes);
+	const unweighed = countIn(scratch.stayedNeededUnweighed);
 	return {
 		...namesOf(inShape, outOfShape + counted),
 		stayedNeeded:
 			said === undefined ? listed + counted : Math.max(said, listed),
+		...(weighed === undefined ? {} : { stayedNeededBytes: weighed }),
+		...(unweighed === undefined ? {} : { stayedNeededUnweighed: unweighed }),
 	};
 }
