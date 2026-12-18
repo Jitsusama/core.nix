@@ -7702,6 +7702,13 @@ refused each name that machine's presence of the session answers to
 for as long as that presence is heard to live, and holds them once
 its session says them again after.
 
+A start may say `"settled"`: a list of the ids of lines the
+session it brings in took on the machine it leaves, oldest first. A
+list keeps what is shaped as a line's id, the last 1024 of those,
+and passes over the rest, and a word that is no list says none;
+neither costs the start anything else. One left out says none, and
+a node from before the word reads past it.
+
 A start a node relays for a carry's arrival may say `"none_joined":
 true`: no terminal ever joined the session it brings. It is never
 an asker's word: the node that counts a start drops whatever
