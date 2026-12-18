@@ -87,5 +87,6 @@ async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_worker_machin
     assert!(untold(dir.path()), "its seat is told nothing");
 }
 
+pub(super) mod claimed;
 mod left_standing;
 mod unended;
