@@ -79,6 +79,7 @@ import type { Look } from "./looks/looks.ts";
 import type { Listener } from "./message.ts";
 import type { MoveOff, Moving } from "./moving.ts";
 import { hubTakesNone } from "./need-route.ts";
+import { olderKept } from "./older-kept.ts";
 import {
 	type FenceKind,
 	joinedWithin,
@@ -539,6 +540,13 @@ export interface Surroundings {
 	 */
 	readonly onSetAside?: (groups: readonly string[]) => void;
 	/**
+	 * Told the addresses its last presence held that it lets go, since
+	 * their hyphae's records list it nowhere (older-kept.ts): once each,
+	 * as the peer is made or at a later refresh, to say so in its log.
+	 * One that throws costs only the saying.
+	 */
+	readonly onLetGo?: (addresses: readonly string[]) => void;
+	/**
 	 * The senses its log kept that it takes up (senses-kept.ts): on
 	 * another machine, which it was carried from, or here, where no
 	 * presence of it is left. They stand in place of any its presence
@@ -761,6 +769,16 @@ export function localPeer(at: Surroundings): Peer {
 			...remembered,
 		]),
 	];
+	// What it remembers stands only where a record bears it out, asked
+	// before it first answers to any of it (older-kept.ts); what a
+	// reading of the records found is borne out already.
+	const olderJudged = olderKept({
+		quests: at.records.quests,
+		sessions: previous ? [at.session, previous] : [at.session],
+		now,
+		...(at.onLetGo ? { letGo: at.onLetGo } : {}),
+	});
+	if (!readOff) olderJudged.borneOut(older);
 	// A cell never split from itself, as the asking cell's own session
 	// would say once it loaded the quest it sprouted. In any letters.
 	const isOwn = (from: string, mine: readonly string[]): boolean =>
@@ -1222,6 +1240,7 @@ export function localPeer(at: Surroundings): Peer {
 			live,
 			heldSince,
 		);
+		older = olderJudged.keeps(older, signing);
 		addresses = addressesOf(
 			at.session,
 			at.records,
@@ -1310,6 +1329,7 @@ export function localPeer(at: Surroundings): Peer {
 	if (readOff) {
 		readOlderOff()
 			.found.then((found) => {
+				olderJudged.borneOut(found);
 				const more = found.filter((address) => !older.includes(address));
 				if (disposed || more.length === 0) return;
 				older = [...older, ...more];

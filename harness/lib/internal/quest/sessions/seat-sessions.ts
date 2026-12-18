@@ -150,14 +150,41 @@ export function seatSessionsIfRead(
 	}
 }
 
-/** Whether the file `machine` keeps beside the README at `questDir` names `session`. */
-export function seatNames(
+/**
+ * What a machine's file beside a README says of one session: that it
+ * holds it among its sessions, that it took it out of the README's, or
+ * nothing.
+ */
+export type SeatSays = "holds" | "took-out" | undefined;
+
+/**
+ * What the file `machine` keeps beside the README at `questDir` says
+ * of `session`, read as a record: an id that only stands somewhere in
+ * its text, as in another session's name, says nothing. Until 18
+ * December 2026 the text alone was asked, so a session a machine took
+ * out still read as one of the quest's.
+ */
+export function seatSays(
 	questDir: string,
 	machine: string,
 	session: string,
-): boolean {
-	const text = textNow(seatSessionsPath(questDir, machine), "over");
-	return text?.includes(session) === true;
+): SeatSays {
+	return seatSaysIn(
+		textNow(seatSessionsPath(questDir, machine), "over"),
+		session,
+	);
+}
+
+/** As {@link seatSays}, of a seat's file already read as `text`. */
+export function seatSaysIn(
+	text: string | undefined,
+	session: string,
+): SeatSays {
+	// Most files name the session nowhere, and are not parsed to learn it.
+	if (text?.includes(session) !== true) return undefined;
+	const seat = seatIn(text);
+	if (seat?.sessions.some((one) => one.id === session)) return "holds";
+	return seat?.gone.includes(session) ? "took-out" : undefined;
 }
 
 /** A seat's sessions as its file's `text` holds them; nothing for none, or for text that is no such record. */

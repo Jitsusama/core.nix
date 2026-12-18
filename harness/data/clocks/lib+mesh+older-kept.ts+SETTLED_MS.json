@@ -1,0 +1,7 @@
+{
+	"name": "SETTLED_MS",
+	"where": "lib/mesh/older-kept.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How long ago the hyphae's folder must have last changed, as it was listed, before a peer trusts the folder's time to say no hypha came since: within that second a coarse clock could give a later folder the same time, so the folder is listed again at the next ask."
+}
