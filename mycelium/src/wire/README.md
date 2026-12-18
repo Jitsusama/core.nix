@@ -22,7 +22,8 @@ What `../wire.rs` keeps apart from itself for its length:
   node to keep it.
 - `bulk.rs`: the two asks a carry puts to its node for a session's
   scratch parts, the send of them to a machine and how each fares,
-  and the one answer to both, with each bound in its note.
+  and the one answer to both, with each bound in its note; and the
+  word a landing end says to its node once the last of them landed.
 - `business.rs`: what a node has on the machines it links itself,
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's

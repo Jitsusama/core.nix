@@ -250,8 +250,9 @@ pub enum Response {
     Carrying,
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),
     /// an arrival asked after began no session
-    /// ([`super::Request::Unbegun`]), or how holds ended on another machine
-    /// is kept ([`super::Request::EndedFrom`]).
+    /// ([`super::Request::Unbegun`]), how holds ended on another machine
+    /// is kept ([`super::Request::EndedFrom`]), or a landing's lay is
+    /// taken in hand ([`super::Request::BulkLanded`]).
     Noted,
     /// What became of the trees a carry left on the machine asked
     /// to let them go ([`super::Request::SettleAsked`]).
