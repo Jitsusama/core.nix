@@ -28,8 +28,9 @@ its own machine, a file for each part of it.
 - `moved_alone.rs`: the pass a change of presence wakes, which weighs
   only the sessions that moved where nothing else a link tells by
   has, and every one where anything has; what a whole pass keeps
-  for it to stand on; and the weighing and saying of one session,
-  which both passes make.
+  for it to stand on; the weighing and saying of one session,
+  which both passes make; and when such a pass reads no presence
+  for the machines its own links.
 - `parks.rs`: how a link reads a word of this machine's own that
   says its session parked or ended, and which parks naming no wake
   its node says ended, as the holds they parked in have.

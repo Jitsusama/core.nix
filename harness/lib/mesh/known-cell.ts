@@ -20,10 +20,17 @@
  * it is emptied. On the same day two questions to sessions in a carry
  * were refused in the words of an end, so a node's record that the
  * session was let go while its work was being carried is said as
- * that: from where, to where and since when, with the way to send
- * again once it lands. The send stays refused: nothing here shows
- * that a line written to an address no machine tells of is read
- * where its session lands.
+ * that: from where, to where and since when.
+ *
+ * Until 18 December 2026 a send to any such cell stayed refused, since
+ * nothing then showed that a line written to an address no machine
+ * tells of is read where its session lands. A node now holds such a
+ * line an hour and sends it on where a session comes to answer to the
+ * address, and on that day five sends from one session were refused
+ * to five live cells, which its machine's node had let go as its link
+ * changed hands. So only a record of an end, one the session said or
+ * a sealed hypha, refuses, and the rest are written and said as kept
+ * ({@link keptSaid}).
  *
  * A node's record of a session's going keeps the last presence its
  * machine wrote, and that says which of three things became of it
@@ -329,8 +336,8 @@ function carryOf(
 }
 
 /**
- * Whether the cell's carry is under way at `now`: said as one, and its
- * way is to send again once it lands, so nothing goes on in its place.
+ * Whether the cell's carry is under way at `now`: said as one, and a
+ * line for it is written and kept, so nothing goes on in its place.
  */
 export function carriedNow(known: KnownCell, now: Date): boolean {
 	const carry = carryOf(known);
@@ -340,16 +347,16 @@ export function carriedNow(known: KnownCell, now: Date): boolean {
 /**
  * What became of the cell, as its records say it at `now`. A carry
  * under way is said before an end, as it was before this; an end is
- * one the session said, a sealed hypha, or a machine that stands
- * ready and tells of no such session.
+ * one the session said or a sealed hypha, and nothing less: a machine
+ * that stands ready and tells of no such session says only what that
+ * machine was told, and on 18 December 2026 five live cells were
+ * refused their lines on it in a day.
  */
 export function becameOf(known: KnownCell, now: Date): Became {
 	if (carriedNow(known, now)) return "carried";
 	const went = known.went === true;
 	if (isSealedStatus(known.hypha?.status)) return "ended";
-	if (went && (known.endedAt !== undefined || known.stands === "ready")) {
-		return "ended";
-	}
+	if (went && known.endedAt !== undefined) return "ended";
 	const quiet =
 		known.stands === "unreachable" ||
 		known.stands === "stopped" ||
@@ -392,9 +399,7 @@ export function whereSaid(known: KnownCell, now: Date): string {
 		const at = clock({ at: known.endedAt }, now);
 		return `${was} said at ${at} that its session ended: its cell ended.`;
 	}
-	if (ended || (went && stands === "ready")) {
-		return `${was} ${none}: its cell ended.`;
-	}
+	if (ended) return `${was} ${none}: its cell ended.`;
 	if (stands === "unreachable" || stands === "stopped") {
 		const how = stands === "stopped" ? "stopped" : "out of reach";
 		return `${was} is ${how}, and no session here goes by ${address}.`;
@@ -403,27 +408,12 @@ export function whereSaid(known: KnownCell, now: Date): string {
 		const at = clock({ at: new Date(known.quietSince).toISOString() }, now);
 		return `${was} went out of reach at ${at}, and no session here goes by ${address}.`;
 	}
-	return went
-		? `${was} ${none} here, and no record says why: its cell ended, or ${machine} is stopped or out of reach.`
-		: `${was} ${none}: its cell ended, or the machine it was on is stopped or out of reach.`;
+	return `${was} ${none}${went ? " here" : ""}.`;
 }
 
 /** The way to a live cell that no record names. */
 const BY_NEED =
 	"mesh_send to need, with about saying what the send is about, finds the live cell that works on it";
-
-/**
- * The way to take while a carry is under way: the same send once the
- * cell shows where it lands, or one now to another cell on its hypha.
- */
-function wayOnceLanded(known: KnownCell, to: string): string {
-	const { address, hypha, on } = known;
-	const others =
-		hypha === undefined || on.length === 0
-			? ""
-			: `, or now to ${on.join(" or ")}, which ${on.length === 1 ? "shows" : "show"} a presence on its hypha ${hypha.id}`;
-	return `Send it again once mesh_groups lists ${address} on ${to}${others}.`;
-}
 
 /**
  * The cell a record names for what the cell left, as one more way:
@@ -440,12 +430,8 @@ function askerWay(known: KnownCell): string {
 }
 
 /** The hypha, how it stands and the way the sender can take, as a sentence. */
-function waySaid(known: KnownCell, now: Date): string {
+function hyphaWay(known: KnownCell): string {
 	const { hypha, on } = known;
-	const carry = carryOf(known);
-	if (carry !== undefined && underWay(carry, now)) {
-		return wayOnceLanded(known, carry.to);
-	}
 	if (hypha === undefined) {
 		return `No hypha's record here is its own: ${BY_NEED}.${askerWay(known)}`;
 	}
@@ -468,9 +454,20 @@ function waySaid(known: KnownCell, now: Date): string {
 /**
  * What a sender is told of an address the records know as a cell's:
  * the machine first, then why no session answers, then the hypha and
- * the way to take; of one let go in a carry, the carry and the way to
- * take once it lands, while that began inside the hour before `now`.
+ * the way to take; of one let go in a carry, the carry first, said as
+ * under way while it began inside the hour before `now`.
  */
 export function knownCellSaid(known: KnownCell, now = new Date()): string {
-	return `${whereSaid(known, now)} ${waySaid(known, now)}`;
+	return `${whereSaid(known, now)} ${hyphaWay(known)}`;
+}
+
+/**
+ * What a sender is told of a line written to a cell no record says
+ * ended: where the cell was, that the line is kept and for how long a
+ * node holds one for an address no session answers to (an hour, by
+ * the node's protocol), and the hypha and the way for what can't wait
+ * on that.
+ */
+export function keptSaid(known: KnownCell, now = new Date()): string {
+	return `${whereSaid(known, now)} No record says its cell ended, so this is written and kept rather than refused: a node holds a line an hour for an address no session answers to, and sends it on where one comes to answer to it. mesh_read says when ${known.address} has it, and what can't wait has another way. ${hyphaWay(known)}`;
 }

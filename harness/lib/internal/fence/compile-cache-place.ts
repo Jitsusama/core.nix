@@ -155,6 +155,23 @@ export function runtimeCompileFolderOf(
 	return undefined;
 }
 
+/**
+ * The cache every pi's node keeps in the login's runtime folder, where
+ * it stands: a folder of this login's, closed to others and reached
+ * through no link, as is each level from the runtime folder down. None
+ * otherwise, and nothing is made or closed: this is where a pass that
+ * sweeps the cache looks, whatever its own environment names. A
+ * `login` of null names none, as a test asks.
+ */
+export function loginNodeCompiled(
+	login: string | null = loginRuntimeFolder() ?? null,
+): string | undefined {
+	if (login === null) return undefined;
+	const shared = join(login, RUNTIME_COMPILE);
+	const own = join(shared, "node");
+	return [login, shared, own].every(isPrivate) ? own : undefined;
+}
+
 /** The folder every pi process compiles into. */
 export function compileCacheFolder(): string {
 	return compileFolderOf("node");

@@ -169,7 +169,10 @@ holds both programs. The writer does what the program's end says:
   sha, its line for the person and what is known wrong with it,
   which the mesh's note of the landing says to the repository's
   network in place of a line by hand. The yes stands an hour, and for as
-  long as main lands no path the change moves. A merge refused since
+  long as main lands no path the change moves; for a head that moves a
+  path the repository names as weighed against the whole tree
+  (`wholeTree` in `.pi/merge-gate-yes.json`), only until main lands
+  anything, after which the merge runs the gate itself. A merge refused since
   the yes stands no longer needs another run: the same words and a
   fourth, `2`.
 - **It ends 1** with `RED`: the head was judged and found wanting,

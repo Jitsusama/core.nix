@@ -29,6 +29,7 @@ import {
 	roomsRefusedOf,
 } from "../../../../lib/mesh/presence-rooms.ts";
 import { linkedTree } from "../../internal/carry/support/along.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 
 let root: string;
 
@@ -450,7 +451,7 @@ describe("what a peer's presence says of rooms", () => {
 		expect(own.refusesRooms, "nothing with no records to read").toBe(undefined);
 		first.dispose();
 		const said = "it holds ~/src/said, which no room takes";
-		writeFileSync(
+		lay(
 			join(root, "presence", `${session}.json`),
 			JSON.stringify({ ...own, refusesRooms: said }),
 		);
@@ -710,7 +711,7 @@ describe("what a presence read from disk says of rooms", () => {
 		const own = presences.of(session);
 		if (own === undefined) throw new Error("the peer published nothing");
 		const file = join(root, "presence", `${session}.json`);
-		writeFileSync(
+		lay(
 			file,
 			JSON.stringify({
 				...own,
@@ -718,7 +719,7 @@ describe("what a presence read from disk says of rooms", () => {
 			}),
 		);
 		const read = presences.of(session)?.refusesRooms;
-		writeFileSync(file, JSON.stringify({ ...own, refusesRooms: null }));
+		lay(file, JSON.stringify({ ...own, refusesRooms: null }));
 
 		expect(read).toBe("it holds ~/src/a, which no room takes");
 		expect(presences.of(session)?.refusesRooms).toBeUndefined();
@@ -767,7 +768,7 @@ describe("what a presence read from disk says of rooms", () => {
 		const peer = peerOn(presences);
 		const own = presences.of(session);
 		if (own === undefined) throw new Error("the peer published nothing");
-		writeFileSync(
+		lay(
 			join(root, "presence", `${session}.json`),
 			JSON.stringify({ ...own, ...said }),
 		);

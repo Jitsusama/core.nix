@@ -299,7 +299,9 @@ fn a_lock_main_moved_by_an_input_let_through_holds_only_that_inputs_tests() {
     let (let_through, ..) = moves("b", "n");
     // The head's own list lets nixpkgs through, and main's doesn't.
     let (others, main, lands) = moves("b", "m");
-    let window = "vm-desktop-moves-keep-their-window";
+    // The window test itself stands now where its subtests name it, so
+    // a name of this case's own stands for the one an input ran first.
+    let window = "vm-an-input-runs-first";
     let named = named(&[], &["vm-a", window]);
     let of = (head.as_str(), main.as_str(), lands.as_str());
     let unread = held(&repo, ("no-such", of.1, of.2), &named, (&["vm-a"], "said"));
@@ -308,7 +310,7 @@ fn a_lock_main_moved_by_an_input_let_through_holds_only_that_inputs_tests() {
     // No input is let through now, so the list is the one built in with
     // the line mycelium's lock had while it was one.
     let areas = crate::rules::parse(&format!(
-        "{}\nmycelium's lock: lock:mycelium => vm-desktop-moves-keep-their-window\n",
+        "{}\nmycelium's lock: lock:mycelium => {window}\n",
         crate::rules::built_in()
     ))
     .expect("the list built in reads with one line more");
@@ -356,6 +358,84 @@ fn a_lock_main_moved_by_an_input_let_through_holds_only_that_inputs_tests() {
             && said.why.ends_with("ask merge-net ready again")),
         "a git that named no file main moved sent the head to take main in, or let \
          its passes stand: {unread:?}"
+    );
+}
+
+// On 18 December #14822 had the window test named by its subtests, for
+// a file that test owns, and was held to main by it for three hours:
+// main had moved mycelium's folder in 55 merges since the head parted.
+#[test]
+fn the_window_test_named_by_its_subtests_stands_though_main_moved_mycelium() {
+    let areas = crate::rules::areas();
+    let window = "vm-desktop-moves-keep-their-window";
+    let own = areas.iter().find(|area| area.name == "mycelium");
+    assert_eq!(
+        own.map(|area| area.tests.as_slice()),
+        Some(&[window.to_owned()][..]),
+        "mycelium's area in the list built in doesn't run the window test alone, so \
+         what stands past its move is no longer what late.rs names"
+    );
+    let (moved, mains) = ([window], ["mycelium/src/main.rs".to_owned()]);
+    assert_eq!(
+        late(&areas, &named(&[], &moved), &moved, &mains),
+        None,
+        "the window test, named by its subtests, was held to main by main's move of \
+         mycelium's source, which a revert mends"
+    );
+    assert_eq!(
+        late(&areas, &named(&moved, &[]), &moved, &mains),
+        Some(format!("a revert comes too late for {window}")),
+        "a head of mycelium's own, which names the window test whole, wasn't held to \
+         main by it"
+    );
+    // Only its own area stands aside: the lock, moved whole, holds it.
+    assert_eq!(
+        late(
+            &areas,
+            &named(&[], &moved),
+            &moved,
+            &["flake.lock".to_owned()]
+        ),
+        Some(format!(
+            "a revert comes too late for {window}, a test of the area \"flake.lock\", \
+             which main moved (flake.lock)"
+        )),
+        "the window test stood past a move of the lock, whose area names every test"
+    );
+    let greeter = ["vm-greeter-signs-in"];
+    assert_eq!(
+        late(
+            &areas,
+            &named(&[], &greeter),
+            &greeter,
+            &["modules/greetd/default.nix".to_owned()]
+        ),
+        Some(
+            "a revert comes too late for vm-greeter-signs-in, a test of the area \
+             \"greeter and lock\", which main moved (modules/greetd/default.nix)"
+                .to_owned()
+        ),
+        "a test of the greeter's area, named by its subtests, stood past main's move \
+         of that area"
+    );
+}
+
+// The line named one file where main had moved 397 of the area's,
+// the first by its letters, and that page was read as the cause.
+#[test]
+fn a_head_held_by_an_area_main_moved_is_told_how_many_of_its_files_moved() {
+    let areas = crate::rules::parse("lock: shell/Lock.qml locks/* => vm-lock-*\n").unwrap();
+    let moved = ["vm-lock-asks"];
+    let mains = ["a", "locks/a", "shell/Lock.qml", "locks/b"].map(str::to_owned);
+    assert_eq!(
+        late(&areas, &named(&[], &moved), &moved, &mains),
+        Some(
+            "a revert comes too late for vm-lock-asks, a test of the area \"lock\", which \
+             main moved (shell/Lock.qml and 2 more of its files)"
+                .to_owned()
+        ),
+        "a head held by an area main moved three files of was told of one, as if that \
+         file were the cause"
     );
 }
 

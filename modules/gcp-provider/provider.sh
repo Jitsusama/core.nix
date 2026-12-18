@@ -1736,14 +1736,16 @@ make_machine() {
 # then asked after the VM first, as after one whose wait ran out
 # (still_making), and for the create only where no insert of the
 # name is found there: one found that didn't end done is the
-# create's refusal, as it is after gcloud's own. A wait the API
-# refuses with time left is gcloud's too. The body is curl's on a
-# descriptor of its own, its input being the token's config: a
+# create's refusal, as it is after gcloud's own; and where gcloud's
+# create is then refused for the name, the VM is asked after once
+# more. A wait the API refuses with time left is gcloud's too. The
+# body is curl's on a descriptor of its own, its input being the
+# token's config: a
 # startup script is larger than a word of a command may be, and a
 # file would lie where another process of the account's could
 # write the VM's startup script (HBZALA bc54843e).
 asks_create() {
-  local name=$1 zone=$2 id left op ended=0 why now body
+  local name=$1 zone=$2 id left op ended=0 why now body maybe=''
   local outright="^the cloud's API answered 4(0[0-79]|[1-9][0-9]) to "
   shift 2
   if api_open; then
@@ -1766,6 +1768,7 @@ asks_create() {
           return 0
         }
         ! grep -qs -- "^${name} ${zone} " "${dir}/asked" || return 1
+        maybe=yes
       }
     else
       op=$(api_did name) || op=
@@ -1796,16 +1799,34 @@ asks_create() {
         printf '%s\n' "${name}'s insert ${op} was last said unread: ${api_left}" >"${dir}/answer"
         return 1
       }
-      make_says "${name}" "${by}" "${as}" "make waits its create out by gcloud, ${api_left}"
-      still_making 124 "${name}" "${zone}"
-      return
+      why=${api_left}
+      make_says "${name}" "${by}" "${as}" "make waits its create out by gcloud, ${why}"
+      if id=$(still_making 124 "${name}" "${zone}"); then
+        printf '%s\n' "${id}"
+        return 0
+      fi
+      # Where gcloud finds no VM to wait on either, as of an insert
+      # the cloud ended with an error, the make's refusal says the
+      # wait that wasn't had rather than nothing.
+      [[ -s "${dir}/answer" ]] ||
+        printf '%s\n' "${name}'s insert ${op} was waited on by neither road: ${why}" >"${dir}/answer"
+      return 1
     fi
     make_says "${name}" "${by}" "${as}" "make asks its create by gcloud, ${why}"
   fi
   left=$(wait_left "${create_within}")
   id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" --zone="${zone}" \
     "$@" --quiet --format='value(id)' 2>"${dir}/answer") ||
-    id=$(still_making "$?" "${name}" "${zone}") || return 1
+    id=$(still_making "$?" "${name}" "${zone}") || {
+    # A create refused because the name is taken, after an ask of
+    # the API's that may have been taken and wasn't found when asked
+    # after, as where that describe was cut off: the VM is that
+    # ask's, so it is asked after once more, not deleted as refused.
+    if [[ -z "${maybe}" ]] || ! grep -qs 'already exists' "${dir}/answer"; then
+      return 1
+    fi
+    id=$(still_making 124 "${name}" "${zone}") || return 1
+  }
   printf '%s\n' "${id}"
 }
 

@@ -9,7 +9,10 @@
  * arrives, with no turn of its model: to the cell named, where that
  * cell is there and has not turned it away itself, and otherwise
  * through routing again, past every cell that said so (need.ts), which
- * starts it a cell once nobody is left to take it. What it did is said
+ * starts it a cell once nobody is left to take it. A need walks at
+ * most one cell by one word alone: once such a cell has turned it
+ * away, routing sends it on only to a cell that works on two words of
+ * it, and each later sending carries which cell that was. What it did is said
  * under the answer's words, as the mesh's and not the answering
  * cell's, so the asker's next turn knows where its need is without
  * sending it again. A need this peer's own overload put goes no
@@ -43,7 +46,7 @@ import {
 } from "../../../lib/mesh/need-onward.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
-import { needRead } from "./need.ts";
+import { type NeedOnward, needRead } from "./need.ts";
 import type { SendDetails, SendParams } from "./send.ts";
 
 /** A send refused, with why. */
@@ -133,6 +136,13 @@ export async function needSentOn(
 		return `${open}. It was put for this cell's own overload, which has passed: the last hour's count by address is ${heard}. So it was sent on to nobody, and no cell was started for it.)`;
 	}
 	const turned = [...new Set([...put.passed, by])];
+	// The first cell it reached by one word alone, this one where the
+	// need's message says it was found so and names none before it.
+	const [word, ...more] = put.by;
+	const alone =
+		put.alone ??
+		(word !== undefined && more.length === 0 ? { cell: by, word } : undefined);
+	const walked = alone === undefined ? {} : { alone };
 	const named = await namedHolder(at, said.holder, turned);
 	if (named !== undefined) {
 		const sent = at.transport.send({
@@ -142,7 +152,7 @@ export async function needSentOn(
 			text: first.text,
 			...senderIdentity(),
 			...stillBears(first),
-			omni: needPutOmni({ ...put, by: [], passed: turned }),
+			omni: needPutOmni({ ...put, by: [], passed: turned, ...walked }),
 		});
 		at.sent(sent);
 		await at.needKept?.({
@@ -160,7 +170,13 @@ export async function needSentOn(
 		});
 		return `${open} and named ${named} as holding it, so it was sent on to ${named} as [${shortId(sent)}]. Don't send it again.)`;
 	}
-	const went = await routedOn(at, first, put, turned, now);
+	const went = await routedOn(
+		at,
+		first,
+		put,
+		{ need: put.id, passed: turned, ...walked },
+		now,
+	);
 	return `${open}${said.holder === undefined ? "" : `, naming ${said.holder}, which is not there to take it`}. ${went})`;
 }
 
@@ -210,7 +226,7 @@ async function routedOn(
 	at: Local,
 	first: Message,
 	put: NeedPut,
-	passed: readonly string[],
+	onward: NeedOnward,
 	now: number,
 ): Promise<string> {
 	const params: SendParams = {
@@ -219,7 +235,7 @@ async function routedOn(
 		text: first.text,
 		about: put.about.join(" "),
 	};
-	const read = await needRead(at, params, now, { need: put.id, passed });
+	const read = await needRead(at, params, now, onward);
 	if ("refused" in read) {
 		const why = read.refused.content.map((one) => one.text).join(" ");
 		return `It was sent on to no cell. ${why}`;

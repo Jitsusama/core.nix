@@ -1944,7 +1944,7 @@ pub(super) struct NoNode(pub(super) String);
 /// to this machine's node at `node`, which ends it only where it booked
 /// that start as relayed from `from`.
 pub(super) async fn end_start(node: PathBuf, from: String, held: String, cell: String) -> Reply {
-    let ending = Request::EndStart { held, from, cell };
+    let ending = Request::EndStart(crate::wire::EndStartAsked { held, from, cell });
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&ending)).await;
     match asked {
         Ok(Ok(reply)) => reply,

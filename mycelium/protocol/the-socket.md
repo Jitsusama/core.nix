@@ -1466,6 +1466,33 @@ reading again. The list that finds none so young has the next made
 and waits a quarter of a second for it at the most: one that takes
 longer is said by a later list, and the last is said until then.
 
+The kernel counts nothing of a scope's network, so `uses` says of it
+what the machine's firewall counted, where the machine has it count:
+`traffic`, as `{"since", "received", "sent", "received_here",
+"sent_here"}`. The four counts are whole numbers of bytes, of IP
+packets: what the scope's sockets received and sent on links that
+leave the machine, and, apart, on links that never leave it, as
+loopback is, where a session's model calls go to a relay on its own
+machine. A kind the scope has none of is 0. They run from `since`,
+an RFC 3339 time to the second, the scope's first packet the firewall
+counted: that is the scope's own beginning where the firewall's table
+stood before it, and later where the table was made afresh under it,
+so a rate is made of the counts and their own `since`, never the
+hold's. The machine writes every standing control group's counts to
+one file each half minute (`/run/slice-tally/counters.json`, by the
+group's path), and the node reads that file as it reads the scope's
+own, when the reading is made, and keeps no count of its own. Where
+it says no `traffic` it says `traffic_unsaid`, why, in one word, and
+never a nought in a count's place: `uncounted`, the machine writes no
+such file, as one whose firewall counts nothing; `unread`, the file,
+or what it holds of this scope, is in no shape the node knows;
+`stale`, the file was written over two minutes before the reading,
+so its writer has stopped; `unseen`, the file holds no count of this
+scope, which had sent and received nothing when the file was last
+written. Not counted: a packet with no socket on the
+machine, as one forwarded for a container is. A node from before this
+says neither key, and a reader from before this drops both.
+
 A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
@@ -10097,7 +10124,22 @@ an agent laid ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)),
 or in one under
 `jobs.slice/` or `offload.slice/`; on Linux or a Mac, below a process
 named `pi`, or below a Mac's pi host, the `node` its runtime keeps in a
-folder named `pi-host`, as `/proc` or `ps` tells it. It is refused too
+folder named `pi-host`, as `/proc` or `ps` tells it. A Mac's kernel
+keeps no control groups and gives a process whose starter ended to
+launchd, so no `pi` stands above what a session left behind there.
+It tells the job a process runs in: launchd starts a job's first
+process, and whatever that process starts stays in the job. So on a
+Mac the steer is refused as an agent's too where a pi host began
+the asker's job, or a node did. An asker with this node among its
+forebears is judged by those forebears alone. Where none of the
+processes launchd started in the asker's job runs, what is left in
+that job is refused: the person's own shell is among it once the
+terminal program that started it has quit, and the refusal says so
+and that a new terminal window is read as the person's own. A Mac
+whose kernel tells no job of the node's own process judges by
+forebears alone. Where it tells the node's job and none of the
+asker's, the asker isn't read as the person's.
+It is refused too
 when the
 kernel names no process at the client's end. On Linux it is refused
 as well, and so is every ask that only the person's own login makes,
@@ -10129,8 +10171,8 @@ reach the first process, which an agent can make of itself while
 person's can reach a
 session of that machine. It is kept as a habit there and not refused: a
 refusal would cost the person their own words while `ps` is slow and
-stop no agent, since a process an agent leaves behind already reads
-as the person's on a Mac. A `ps` the node never asked is no such
+stop no agent set on it, since what an agent has launchd start
+reads as the person's on a Mac. A `ps` the node never asked is no such
 doubt and refuses the steer, saying to ask again: the node counts 64
 `ps` asked and not yet done with and none gave its place back
 inside the wait for one, or it could start no thread to read what

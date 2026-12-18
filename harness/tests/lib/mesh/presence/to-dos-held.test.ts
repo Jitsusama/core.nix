@@ -16,6 +16,7 @@ import {
 	type WaitingItem,
 	waitingFile,
 } from "../../../../lib/mesh/waiting.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 import { session, surroundingsAt } from "./support/presences.ts";
 import { item, loadQuest, QUEST } from "./support/to-dos.ts";
 
@@ -211,10 +212,7 @@ describe("the to-dos a session still holds, while it runs", () => {
 		const said = () => createPresences(join(root, "presence")).of(session);
 		const written = JSON.stringify(said());
 		const rewrite = (toDosHeld: unknown) =>
-			writeFileSync(
-				file,
-				JSON.stringify({ ...JSON.parse(written), toDosHeld }),
-			);
+			lay(file, JSON.stringify({ ...JSON.parse(written), toDosHeld }));
 
 		rewrite(Array.from({ length: 65 }, (_, count) => `${QUEST}:one-${count}`));
 		const tooMany = said();

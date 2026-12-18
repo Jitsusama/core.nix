@@ -59,7 +59,7 @@ async fn an_end_its_worker_asks(by: hold::end::Asker) -> (Reply, Option<crate::w
     // The end asks its node what this machine is too, which isn't
     // what this is about.
     let ended = std::iter::from_fn(|| heard.try_recv().ok())
-        .filter(|request| matches!(request, crate::wire::Request::EndStart { .. }))
+        .filter(|request| matches!(request, crate::wire::Request::EndStart(_)))
         .last();
     (reply.expect("skiff answers the end"), ended)
 }
@@ -204,11 +204,11 @@ async fn a_dialled_worker_asks_the_end_of_a_start_for_its_starter_of_this_machin
     );
     assert_eq!(
         ended,
-        Some(crate::wire::Request::EndStart {
+        Some(crate::wire::Request::EndStart(crate::wire::EndStartAsked {
             held: "h-1".to_owned(),
             from: "tern".to_owned(),
             cell: "OSPREY".to_owned(),
-        }),
+        })),
         "skiff's node is asked the starter's end, as from tern"
     );
 }

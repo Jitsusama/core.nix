@@ -1160,9 +1160,21 @@ while it waits its turn leaves without running.
   The verbs that only read say of such a hypha where it is
   kept: `locate` answers it with the
   call that reads it, `ancestors` the hypha its record names
-  above it, and `sessions` and `expand`, which read what only
-  the keeping machine's files say, are refused in words that
-  name that machine and `hypha show ID`. On a machine that
+  above it, and `expand`, which reads what only the keeping
+  machine's files say, is refused in words that name that
+  machine and `hypha show ID`. `sessions` of such a hypha
+  answers the cells the mesh shows extending it, each by the
+  address a message reaches it at, with what it is doing, the
+  machine it runs on and when it was last heard: the one
+  signing with the hypha's own address first, eight named and
+  the rest counted. It says that this is the mesh's word and
+  that the sessions its README lists are read only where the
+  hypha is kept, and where the mesh shows no cell on it, that
+  and where a need about its work goes. `sessions` of one
+  hypha this machine holds, with no session at work here, says
+  the same cells after its own answer, since a session on
+  another machine leaves no log here to be read as at work
+  (`verbs/far/cells.ts`). On a machine that
   names neither a worker socket nor a realm nothing is asked.
   `autolyse` and `regress` of such a hypha close nothing, since
   whose work a hypha is can be judged only from what the machine
@@ -1315,8 +1327,35 @@ while it waits its turn leaves without running.
   README holds the close only where the newest line they typed
   there has no finished reply, and the refusal and the row name
   that session by its address; a line that had its reply holds
-  nothing, whatever it said, and one whose log this machine
-  can't read leaves the hypha open with no row, as before. In a
+  nothing, whatever it said. One whose log another machine
+  keeps is read by the word that machine says of it beside the
+  README, in `attachments/lines-from-<machine>.json`: `never`,
+  no line was typed to it; `answered`, its newest typed line
+  has a finished reply; `unanswered`, it has none; never a
+  line's words or when it was typed
+  (`lib/internal/quest/sessions/lines-said.ts`). A session's
+  own harness says its word as it changes, at a line of theirs
+  and at that line's run's end, in every hypha on its machine
+  that lists it (`sessions/own-line-word.ts`), and a close
+  says what it read in the log of a session listed detached. A
+  word is believed only where every machine that lists the
+  session says one for the process it lists: one machine's
+  alone, or of several the word of the process that started
+  last; a close's word only of a session listed detached, and
+  alone. Where none is believed the hypha stays open with no
+  row, as before, and the refusal names the machines that list
+  the session, to ask the close on: one refused there for a
+  log it lacks itself leaves its own logs' words beside the
+  record, so a hypha whose sessions kept their logs on two
+  machines closes at the second ask. Known wrong: a word
+  reaches another machine some seconds after it is written;
+  the file is as open to a process of its account as a log is;
+  the word is read from this machine's copy and no node is
+  asked at the close; and a session that left the hypha and is
+  typed to while it extends another keeps its old word where
+  that process runs a harness from before these words, or on a
+  machine that holds no copy of the first hypha, a line that
+  is the other hypha's to hold. In a
   hypha whose record names nobody, a line that only answered
   what its session asked them
   takes nothing up and holds no close: an answer picked from
