@@ -20,11 +20,37 @@ fn using(uses: &Value) -> Value {
 }
 
 /// What a node says a hold's scope uses, read at `at`: each count
-/// but the most memory it held, which its kernel says none of.
+/// but the most memory it held, which its kernel says none of, and
+/// no log of its session.
 fn read_at(at: &str) -> Value {
     json!({"at": at, "since": "2026-12-16T07:00:00Z", "cpu_usec": 50_553_974_u64,
            "memory_bytes": 770_293_760_u64, "memory_peak_bytes": null,
-           "read_bytes": 148_456, "written_bytes": 303_257_552_u64, "processes": 3})
+           "read_bytes": 148_456, "written_bytes": 303_257_552_u64, "processes": 3,
+           "log_bytes": null})
+}
+
+// A session's log lies on its own machine's disk, read by that
+// machine's node alone. The bytes it says the log holds are passed
+// on with the scope's counts, as it said them, and none where it
+// said none.
+#[tokio::test]
+async fn the_bytes_a_sessions_log_holds_on_another_machine_are_passed_on_as_said() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut link) = skiff_linked(dir.path(), &store, &terns_end_now()).await;
+
+    let mut logged = read_at("2026-12-16T09:00:03Z");
+    logged["log_bytes"] = json!(70_001);
+    let said_there = json!({"0u60": logged, "0u61": read_at("2026-12-16T09:00:03Z")});
+    let ask = on("tern", &["0u60", "0u61"]);
+    let (answer, handed) = asked(&skiff, &mut link, &ask, &using(&said_there)).await;
+
+    assert_eq!(
+        answer,
+        using(&said_there),
+        "each session's log as tern said it, one it found no log of null"
+    );
+    assert!(handed.is_some(), "tern was asked");
 }
 
 /// The end of tern's link as it says what it carries over its
