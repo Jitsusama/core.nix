@@ -1,10 +1,15 @@
 /**
  * A Pause left for a session that isn't running, as the launcher leaves
  * one on a parked row: a pause wakes nothing, so it waits in the steer
- * inbox, and a session first takes its inbox three seconds after it
- * starts. What the start catches up on meanwhile must not start a run
+ * inbox, and a session first takes its inbox once every extension has
+ * started. What the start catches up on meanwhile must not start a run
  * on a session its person paused, so a start reads what waits in the
- * inbox, without taking it, before it hands anything over.
+ * inbox, without taking it, before it hands anything over, and takes
+ * its inbox only after that read.
+ *
+ * Most cases here hold the start open, its extensions starting still,
+ * so that what lies in the inbox can change between that read and the
+ * first look, which the case then asks for with `look`.
  */
 
 import {
@@ -82,9 +87,13 @@ function left(...steers: Record<string, string>[]): void {
 
 /**
  * The session started, idle, and what the mesh handed it since; `woken`
- * where parking says, before it starts, that a message woke it.
+ * where parking says, before it starts, that a message woke it. Its
+ * extensions are starting still unless the start is `over` as this
+ * answers: `look` says they have started, which is when a start first
+ * looks at its inbox.
  */
-async function started(woken = false) {
+async function started(woken = false, over = false) {
+	fixture.starting = !over;
 	const { sent, said, fire, restart } = await startSession(
 		{},
 		{ isIdle: () => true },
@@ -99,18 +108,20 @@ async function started(woken = false) {
 		sent
 			.filter(({ message }) => message.customType === NOTED)
 			.map(({ message, options }) => [String(message.content), options]);
-	return Object.assign(handed, { said, fire, restart });
+	const look = () => fire("resources_discover");
+	return Object.assign(handed, { said, fire, restart, look });
 }
 
 /**
- * Takes back the Pause left for the session and waits out its first
- * look: a stop a cell signed does nothing, and its going says the look
- * has taken the inbox.
+ * Takes back the Pause left for the session before its first look,
+ * has it `look`, and waits that look out: a stop a cell signed does
+ * nothing, and its going says the look has taken the inbox.
  */
-async function pauseTakenBack(): Promise<void> {
+async function pauseTakenBack(look: () => unknown): Promise<void> {
 	const inbox = itsInbox();
 	for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
 	left({ act: "stop", from: "WCJQSG" });
+	await look();
 	await until(
 		"the first look",
 		() => !readdirSync(inbox).some((name) => name.endsWith("-0a10.json")),
@@ -142,18 +153,25 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)));
 	});
 
-	it("starts no run where the Pause is slow to read, waiting on it", async () => {
+	// A parked session a message woke: no first prompt is on its way and
+	// its start is over in a moment, so the first look is owed while the
+	// Pause is read still. A look made then took the Pause from under
+	// that read, and the start handed the question over asking its turn.
+	it("starts no run where the start is over while the Pause is read still", async () => {
 		// Far longer to read than the one message is to catch up on.
 		left({ act: "pause", from: "joel", text: "x".repeat(30_000_000) });
 		asked();
 
-		const handed = await started();
+		const handed = await started(true, true);
 
-		// Longer than the first look is in coming, when the start waits on
-		// the read no more and the question would ask its turn.
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)), {
 			timeout: 4000,
 		});
+		// The look that follows takes the Pause, which holds from then on.
+		const inbox = itsInbox();
+		await until("the first look", () => readdirSync(inbox).length === 0);
+		await quietFor(50, 6);
+		expect(handed()).toEqual(question(false));
 	});
 
 	it("asks its turn at a start after one a Pause waited for", async () => {
@@ -226,20 +244,16 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		await vi.waitFor(() => expect(handed()).toEqual(question(true)));
 	});
 
-	// any time: a session first looks at its inbox three seconds after it
-	// starts, and the wait for that look may take its ten.
-	it("lets a cell's words from before the Pause start their run, as they did", {
-		timeout: 20_000,
-	}, async () => {
+	it("lets a cell's words from before the Pause start their run, as they did", async () => {
 		left({ text: "go on", from: "WCJQSG" }, { act: "pause", from: "joel" });
 
 		const handed = await started();
+		await handed.look();
 
-		await until("the cell's words", () => handed.said.length > 0, 10_000);
+		await until("the cell's words", () => handed.said.length > 0);
 		expect(handed.said).toEqual([expect.stringContaining("go on")]);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks its turn again once its first look found the Pause gone", {
 		timeout: 20_000,
 	}, async () => {
@@ -252,6 +266,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		const inbox = itsInbox();
 		for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
 		left({ act: "stop", from: "WCJQSG" });
+		await handed.look();
 		await until(
 			"the first look",
 			() => !readdirSync(inbox).some((name) => name.endsWith("-0a10.json")),
@@ -284,7 +299,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks the turn it held once its first look found the Pause gone", {
 		timeout: 20_000,
 	}, async () => {
@@ -293,7 +307,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		const handed = await started();
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)));
 
-		await pauseTakenBack();
+		await pauseTakenBack(handed.look);
 
 		// Nothing more is said to it: the question it holds gets its turn.
 		await until("the held turn", () => turnsAsked(handed).length > 0, 5000);
@@ -305,7 +319,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		]);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks the turn it held once, where a message woke it from parking", {
 		timeout: 20_000,
 	}, async () => {
@@ -314,7 +327,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		const handed = await started(true);
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)));
 
-		await pauseTakenBack();
+		await pauseTakenBack(handed.look);
 
 		await until("the held turn", () => turnsAsked(handed).length > 0, 5000);
 		// Each look of the test's clock is one a second turn would show in.
@@ -322,7 +335,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		expect(turnsAsked(handed)).toHaveLength(1);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks no turn it held where the Pause landed", {
 		timeout: 20_000,
 	}, async () => {
@@ -330,6 +342,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		asked();
 		const handed = await started();
 		const inbox = itsInbox();
+		await handed.look();
 
 		await until(
 			"the first look",
@@ -341,7 +354,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		expect(handed()).toEqual(question(false));
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks no turn at its first look for what no pause held", {
 		timeout: 20_000,
 	}, async () => {
@@ -354,6 +366,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 			]),
 		);
 		const inbox = itsInbox();
+		await handed.look();
 
 		await until(
 			"the first look",
@@ -365,7 +378,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		expect(turnsAsked(handed)).toEqual([]);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks no turn for news alone that a Pause since gone held nothing of", {
 		timeout: 20_000,
 	}, async () => {
@@ -378,13 +390,12 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 			]),
 		);
 
-		await pauseTakenBack();
+		await pauseTakenBack(handed.look);
 
 		await quietFor(50, 6);
 		expect(turnsAsked(handed)).toEqual([]);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks no turn beside the one his Resume starts at that look", {
 		timeout: 20_000,
 	}, async () => {
@@ -392,8 +403,9 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		asked();
 		const handed = await started();
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)));
-		// Pressed in the three seconds before the look, which takes both.
+		// Pressed in the moment before the look, which takes both.
 		left({ act: "resume", from: "joel" });
+		await handed.look();
 
 		await until("his Resume's turn", () => handed.said.length > 0, 10_000);
 
@@ -402,7 +414,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		expect(turnsAsked(handed)).toEqual([]);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks no turn beside the one his talk starts at that look", {
 		timeout: 20_000,
 	}, async () => {
@@ -410,8 +421,9 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		asked();
 		const handed = await started();
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)));
-		// Written in the three seconds before the look, which takes both.
+		// Written in the moment before the look, which takes both.
 		left({ text: "go on", from: "joel" });
+		await handed.look();
 
 		await until("his talk's turn", () => handed.said.length > 0, 10_000);
 
@@ -420,7 +432,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		expect(turnsAsked(handed)).toEqual([]);
 	});
 
-	// any time: as above, the first look comes three seconds in.
 	it("asks the turn it held where a Resume at that look found no pause to lift", {
 		timeout: 20_000,
 	}, async () => {
@@ -431,6 +442,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		const inbox = itsInbox();
 		for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
 		left({ act: "resume", from: "joel" });
+		await handed.look();
 
 		await until("the held turn", () => turnsAsked(handed).length > 0, 10_000);
 
@@ -445,7 +457,6 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		]);
 	});
 
-	// any time: two starts' first looks, three seconds each.
 	it("asks the turn a start held though his talk started one in the start before", {
 		timeout: 30_000,
 	}, async () => {
@@ -453,6 +464,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		itsInbox();
 		const handed = await started();
 		left({ text: "go on", from: "joel" });
+		await handed.look();
 		await until("his talk's turn", () => handed.said.length > 0, 10_000);
 		await handed.fire("session_shutdown");
 		left({ act: "pause", from: "joel" });
@@ -460,7 +472,7 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		await handed.restart();
 		await vi.waitFor(() => expect(handed()).toEqual(question(false)));
 
-		await pauseTakenBack();
+		await pauseTakenBack(handed.look);
 
 		await until("the held turn", () => turnsAsked(handed).length > 0, 10_000);
 		expect(turnsAsked(handed)).toEqual([
@@ -471,8 +483,8 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		]);
 	});
 
-	// any time: the look reads nothing here, so nothing says it is over;
-	// it is waited out past its three seconds.
+	// The look reads nothing here, so nothing says it is over: it is
+	// waited out.
 	it.skipIf(process.getuid?.() === 0)(
 		"asks no turn where its first look couldn't read the inbox the Pause waits in",
 		{ timeout: 20_000 },
@@ -484,7 +496,8 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 			const inbox = itsInbox();
 			chmodSync(inbox, 0o000);
 			try {
-				await quietFor(100, 36);
+				await handed.look();
+				await quietFor(50, 6);
 			} finally {
 				chmodSync(inbox, 0o755);
 			}
@@ -494,8 +507,8 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		},
 	);
 
-	// any time: an ended session's look takes nothing, so nothing says it
-	// is over; it is waited out past its three seconds.
+	// An ended session's look is never made, so nothing says it is over:
+	// it is waited out, pi's word that the start ended coming late.
 	it("asks no turn of a session that ended before its first look", {
 		timeout: 20_000,
 	}, async () => {
@@ -507,13 +520,13 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 		for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
 
 		await handed.fire("session_shutdown");
+		await handed.look();
 
-		await quietFor(100, 36);
+		await quietFor(50, 6);
 		expect(turnsAsked(handed)).toEqual([]);
 	});
 
-	// any time: as above, with the earlier start's look waited out too.
-	it("asks no turn of a later start at the look of the one that held it", {
+	it("asks no turn of a later start, at its look, that the start before it held", {
 		timeout: 20_000,
 	}, async () => {
 		left({ act: "pause", from: "joel" });
@@ -538,15 +551,15 @@ describe("what a start catches up on, while steers wait in its inbox", () => {
 			]),
 		);
 
-		// The earlier start's look comes first, and takes the inbox.
+		// The earlier start's look went with it: the later start's own
+		// takes the inbox, and holds nothing of what that one held.
+		await handed.look();
 		await until(
-			"the earlier start's look",
+			"the later start's look",
 			() => !readdirSync(inbox).some((name) => /-0a1\d\.json$/.test(name)),
 			10_000,
 		);
-		// The later start's own look then finds nothing to take, so nothing
-		// says it is over: it is waited out past its three seconds.
-		await quietFor(100, 36);
+		await quietFor(50, 6);
 
 		expect(turnsAsked(handed)).toEqual([]);
 	});

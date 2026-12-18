@@ -321,11 +321,26 @@ function left(...steers: Record<string, string>[]): void {
 	});
 }
 
-/** Takes back the Pause left for the session, and waits out its look. */
-async function pauseTakenBack(): Promise<void> {
+/**
+ * His own window started over a Pause left for it, its extensions
+ * starting still: the inbox is first looked at once they have, which
+ * `look` says.
+ */
+async function hisOwnStarting() {
+	fixture.starting = true;
+	const { sent, fire } = await hisOwn();
+	return { sent, look: () => fire("resources_discover") };
+}
+
+/**
+ * Takes back the Pause left for the session before its first look,
+ * has it `look`, and waits that look out.
+ */
+async function pauseTakenBack(look: () => unknown): Promise<void> {
 	const inbox = itsInbox();
 	for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
 	left({ act: "stop", from: "WCJQSG" });
+	await look();
 	await until(
 		"the first look",
 		() => !readdirSync(inbox).some((name) => name.endsWith("-0a10.json")),
@@ -347,11 +362,11 @@ describe("a turn the mesh asks later, in his own window", () => {
 		});
 		const answer = "I do, until 03:00.";
 		fromElsewhere({ re: asked.id, to: ["@7M6JKG"], text: answer });
-		const { sent } = await hisOwn();
+		const { sent, look } = await hisOwnStarting();
 		await until("it is handed over", () => handed(sent, answer).length === 1);
 		expect(handed(sent, answer)[0]?.options).toEqual({ triggerTurn: false });
 
-		await pauseTakenBack();
+		await pauseTakenBack(look);
 
 		await until(
 			"the turn it was held from",
@@ -366,10 +381,10 @@ describe("a turn the mesh asks later, in his own window", () => {
 	}, async () => {
 		left({ act: "pause", from: "joel" });
 		fromElsewhere({ intent: "question", to: ["@7M6JKG"], text });
-		const { sent } = await hisOwn();
+		const { sent, look } = await hisOwnStarting();
 		await until("it is handed over", () => handed(sent, text).length === 1);
 
-		await pauseTakenBack();
+		await pauseTakenBack(look);
 
 		await quietFor(60);
 		expect(turned(sent), "a turn started in his window").toBe(false);

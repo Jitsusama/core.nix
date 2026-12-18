@@ -136,6 +136,8 @@ export async function peer(
 		)(pi as unknown as ExtensionAPI),
 	);
 	await fire("session_start");
+	// pi asks for resources once every extension's start has finished.
+	await fire("resources_discover");
 	stops.push(async () => fire("session_shutdown", { reason: "quit" }));
 	return {
 		messages,
