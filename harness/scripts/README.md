@@ -32,7 +32,9 @@ sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line
 said at the talk line (`void-line.ts`), the count of a day's overlaps
 between cells (`overlaps-day.ts`), the count of what a day's sessions
-were told of their own record (`readings-day.ts`), and one-shot
+were told of their own record (`readings-day.ts`), the count of the
+strains a day's sessions sensed of themselves and what came of each,
+on a machine and over the realm (`strains-of-realm.ts`), and one-shot
 migrators of the hypha store. Two folders hold programs of their own,
 each described by its own README: `ssh-guard/`, the stand-ins an
 agent's shell finds before ssh while the ssh guard is on, and
