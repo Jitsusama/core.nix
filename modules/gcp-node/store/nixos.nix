@@ -26,10 +26,12 @@
 # nix.conf itself names (own-store-key.sh). Which other machines'
 # such keys this one trusts is read from a folder its repository
 # names (ownKey.trusted), a file a key, less those a second folder
-# drops (store-keys-trusted.sh).
-# Neither is this module's to choose: a mark laid where an account
-# other than root can act as root gives that account the key, and a
-# list anyone can add to gives them every store that reads it.
+# drops, and only those a third holds a signature of, by a key the
+# repository names (ownKey.signers; store-keys-trusted.sh).
+# None is this module's to choose: a mark laid where an account
+# other than root can act as root gives that account the key, and
+# whoever can sign a line of the list is given every store that
+# reads it.
 {
   config,
   lib,
@@ -42,9 +44,10 @@ let
   # root's, outside every session's reach.
   laidTrusted = "/var/lib/room-laid-key/trusted.conf";
   own = cfg.ownKey;
-  # A list is read only where its drops are named too, so one named
-  # without them is refused by the assertion below, in its words.
-  listed = own.trusted != null && own.dropped != null;
+  # A list is read only where its drops and its signatures are named
+  # too, so one named without them is refused by the assertion
+  # below, in its words.
+  listed = own.trusted != null && own.dropped != null && own.signed != null;
   # The machine's own key and the list it trusts, as own-key.nix gives
   # their units to any machine, given this one's words.
   ownKey = import ./own-key.nix {
@@ -54,6 +57,8 @@ let
       mark
       trusted
       dropped
+      signed
+      signers
       only
       most
       ;
@@ -124,8 +129,34 @@ in
         The folder of the store keys this machine trusts beside those
         its nix.conf names: a file for each, named for the key, as
         NAME-store-N, and holding its one public line. Unset, it
-        trusts none so. Whoever can add a file there is trusted with
-        this machine's store.
+        trusts none so. A file there is taken only where `signed`
+        holds a signature of its line by one of `signers`, so
+        whoever holds such a key's secret half is trusted with this
+        machine's store, and whoever only writes the folder is not.
+      '';
+    };
+    signed = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        The folder of the signatures of the list's lines, named
+        wherever `trusted` is: a file named for the key, holding
+        the one line SIGNER:SIGNATURE that
+        `core.lib.storeKeyLineSigner` prints for the key's line. A
+        key with no file here, or one that doesn't verify, is
+        trusted no longer.
+      '';
+    };
+    signers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "list-signer-1:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG=" ];
+      description = ''
+        The public lines of the keys a line of the list may be
+        signed by, each as `nix key convert-secret-to-public` writes
+        one. With none, the machine takes no line of the list. The
+        repository keeps a signer's secret half where nothing that
+        can write the list's folders reads it.
       '';
     };
     dropped = lib.mkOption {
@@ -161,7 +192,7 @@ in
       type = lib.types.ints.positive;
       default = 500;
       description = ''
-        How many files either folder may hold before the reader takes
+        How many files `trusted` or `dropped` may hold before the reader takes
         it for no list of keys and adds none. A dropped key's file
         counts while it lies in the list, so whoever keeps the list
         removes those. The drop of a key a machine trusts is found
@@ -195,11 +226,13 @@ in
   config = {
     assertions = [
       {
-        assertion = (own.trusted == null) == (own.dropped == null);
+        assertion =
+          (own.trusted == null) == (own.dropped == null) && (own.trusted == null) == (own.signed == null);
         message = ''
-          jitsusama.gcp-node.ownKey names one of trusted and dropped
-          without the other: a list of keys nothing can be dropped
-          from, or drops of no list.
+          jitsusama.gcp-node.ownKey names some of trusted, dropped and
+          signed without the others: a list of keys nothing can be
+          dropped from or no key signs, or drops or signatures of no
+          list.
         '';
       }
     ];

@@ -20,6 +20,23 @@
 # second key would add trust nobody listed. A file that isn't such a
 # line is said and left out, and the rest still stand.
 #
+# A line is taken only where it is signed: a third folder holds,
+# under the key's name, one line SIGNER:SIGNATURE, an Ed25519
+# signature over `store-key-line-1;` and the key's line, by a key
+# whose public half the machine's image carries (signers), so the
+# list's writer alone adds no key. The folder the list lies in can be
+# written by more hands than may say which machines' builds every
+# other takes; the signer's secret half lies where none of them
+# reaches. A line with no signature beside it, one misshapen, by a
+# key the image doesn't carry or that doesn't verify, is said and
+# left out, and leaves trust where it was trusted: a signature out of
+# sight for a while costs builds made again and nothing else. A drop
+# is believed unsigned, since a drop nobody meant costs only that
+# too. The signed bytes say the key and nothing of when, so a
+# writer of the list who takes a drop away brings its key back on a
+# machine that never saw the drop, and one who puts back a line the
+# signer once signed is believed.
+#
 # The drops come first and hold whatever becomes of the list. The
 # drop of a key trusted now is looked for by that key's own name, so
 # it is found though the folder of drops holds more than may be
@@ -33,7 +50,8 @@
 # which has lost sight of its drops too; on a machine that trusts
 # none it is no fault. The folder of drops stands from the list's
 # first day, so a machine that has seen no drop yet can tell none
-# dropped from drops out of sight.
+# dropped from drops out of sight. A signature that is there and
+# can't be read adds no key either, and ends the run 1.
 #
 # Where a mark is named (only), the list is believed only while that
 # mark lies: a machine that signs with a key trusted further than the
@@ -46,10 +64,13 @@
 # before it goes on with the keys trusted then, so a drop holds for
 # what is asked of the daemon after.
 #
-# Given by own-key.nix: systemctl, the list's folder (from), the
-# dropped keys' folder (dropped), where this machine keeps what it
-# read (folder), how many files either may hold (most) and the mark
-# (only), empty where the list is believed whatever lies.
+# Given by own-key.nix: systemctl and openssl, the list's folder
+# (from), the dropped keys' folder (dropped), the folder of the
+# lines' signatures (signed), the public lines of the keys a
+# signature may be under, with a blank between them (signers), where
+# this machine keeps what it read (folder), how many files either of
+# the first two may hold (most) and the mark (only), empty where the
+# list is believed whatever lies.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -63,6 +84,13 @@ seen=${folder}/dropped
 # next.
 unread=${folder}/trusted.unread
 key='^[a-z][a-z0-9-]{0,80}-store-[0-9]{1,4}$'
+# What the signature of a key's line is over, before the line: no
+# other thing signed by the signer's key reads as a line of the list.
+said='store-key-line-1;'
+# Where a line, its signer's key and its signature are laid for
+# openssl to read, made at the first line weighed.
+work=
+trap '[[ -z "${work}" ]] || rm -rf -- "${work}"' EXIT
 # Why the list wasn't taken, where that is a fault to end 1 on.
 fault=
 # Whether this run started the daemon again.
@@ -98,6 +126,35 @@ daemonReads() {
   "${systemctl:?}" try-restart nix-daemon.service
   rm -f -- "${unread}"
   started=yes
+}
+
+# The public halves a signature may be under, by their keys' names,
+# as the image carries them. One that is no key's public line signs
+# for nothing.
+declare -A signer=()
+read -r -a words <<<"${signers-}" || true
+for held in "${words[@]}"; do
+  name=${held%%:*}
+  [[ ! "${name}" =~ ^[a-z][a-z0-9-]{0,80}$ || ! "${held}" =~ ^"${name}":[A-Za-z0-9+/]{43}=$ ]] ||
+    signer[${name}]=${held#*:}
+done
+# verifies LINE PUBLIC SIGNATURE: `good` is yes where the signature,
+# in base64, is the key's over the line, and no where it isn't or
+# couldn't be weighed. The public half is laid as the DER openssl
+# reads, an Ed25519 key's twelve bytes of header before its 32.
+verifies() {
+  good=no
+  [[ -n "${work}" ]] || work=$(mktemp -d) || return 0
+  printf '%s%s' "${said}" "$1" >"${work}/line" || return 0
+  {
+    printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'
+    printf '%s' "$2" | base64 -d
+  } >"${work}/key" || return 0
+  printf '%s' "$3" | base64 -d >"${work}/signature" || return 0
+  if "${openssl:?}" pkeyutl -verify -pubin -keyform DER -inkey "${work}/key" -rawin \
+    -in "${work}/line" -sigfile "${work}/signature" >/dev/null 2>&1; then
+    good=yes
+  fi
 }
 
 # The keys trusted before, each as its line.
@@ -210,6 +267,33 @@ if [[ ${took} == yes ]]; then
     held=${held%$'\n'}
     if [[ ! "${held}" =~ ^"${name}":[A-Za-z0-9+/]{43}=$ ]]; then
       echo "${file} isn't the one public line of the key it is named for, so it is left out" >&2
+      continue
+    fi
+    # Its signature, by the key's own name, read as the line was.
+    proof=${signed:?}/${name}
+    if [[ ! -f "${proof}" ]]; then
+      echo "${file} has no signature at ${proof}, so it is left out" >&2
+      continue
+    fi
+    if ! sign=$(head -c 301 -- "${proof}" && printf .); then
+      took=no
+      fault="${proof} couldn't be read"
+      break
+    fi
+    sign=${sign%.}
+    sign=${sign%$'\n'}
+    by=${sign%%:*}
+    if [[ ! "${sign}" =~ ^[a-z][a-z0-9-]{0,80}:[A-Za-z0-9+/]{86}==$ ]]; then
+      echo "${proof} isn't one signature's line, so ${file} is left out" >&2
+      continue
+    fi
+    if [[ -z "${signer[${by}]-}" ]]; then
+      echo "${proof} is by ${by}, a key this machine carries no public half of, so ${file} is left out" >&2
+      continue
+    fi
+    verifies "${held}" "${signer[${by}]}" "${sign#*:}"
+    if [[ ${good} != yes ]]; then
+      echo "${proof} isn't ${by}'s signature of the line in ${file}, so it is left out" >&2
       continue
     fi
     keys+=("${held}")
