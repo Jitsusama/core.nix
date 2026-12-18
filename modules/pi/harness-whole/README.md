@@ -57,7 +57,8 @@ What holds it to the source:
   `built/extensions/NAME/index.js`, and a file built of several modules
   lies under `chunks/` in the folder that owns them all: an extension's
   or a pack's own, or a top folder such as `lib`. Only one whose modules
-  have several owners lies under `built/chunks/`. So what reads whose
+  have several owners, or lie loose in `extensions`, `packs` or the top
+  folder and so have none, lies under `built/chunks/`. So what reads whose
   code a path is, a stray write's report and a start's profile, names an
   extension from its built file as from its source.
 - **A map beside each built file,** `NAME.js.map`, naming the source by
@@ -78,22 +79,27 @@ the loader's folder, so the source is held made ahead as well as what was
 built. And pi loads `exported-load.ts`, an extension that imports every
 exported name by the harness's name and holds each to the names its source
 hands on, each the kind of thing its source hands on, and then imports
-every built file by its path, so one an extension only reaches later is
-run before a session reaches it.
+every built file by its path, the extensions' own first as a start loads
+them, so one an extension only reaches later is run before a session
+reaches it.
 
 What the harness's own files don't show of the bundler is held on a small
 harness, by `the-harness-bundler-builds-a-module-as-its-source`:
 `bundled-as-its-source.mjs` lays one whose modules ask where they are each
-way, has `bundled.mjs` build it, runs what was built beside its source
-under node, and has it refuse each thing it leaves unbuilt.
+way and whose built files have one owner, several and none, has
+`bundled.mjs` build it, runs what was built beside its source under node,
+and has it refuse each thing it leaves unbuilt.
 
 One thing a built harness is not fit for: a pi that takes it as an install
-under `~/.local/share/pi-packages`. The fence lets a fenced pi's bash run
-only from the harness's `extensions/shell-workflow/index.ts` there
-(`harness/lib/internal/fence/installed-only.ts`), which a built harness
-read by its manifest no longer loads, so it would refuse every command.
-No machine takes a built harness that way: a cloud machine is handed its
-path and a laptop installs the source from git.
+under `~/.local/share/pi-packages`. A fenced session starts a child that
+loads the person's settings only where those load the fence's bash from
+the install, which it knows as `extensions/shell-workflow/index.ts` there
+(`settingsRefusal` in `harness/lib/internal/fence/installed-only.ts`). A
+built harness read by its manifest loads `built/extensions/` in its place,
+so every such child would be refused: the gate fails closed, and nothing
+runs outside the fence for it. No machine takes a built harness that way:
+a cloud machine is handed its path and a laptop installs the source from
+git.
 
 ## Holding a Path to a Main
 

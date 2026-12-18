@@ -2,8 +2,10 @@
 // hold that each name the harness's manifest exports loads under pi's
 // own loader as another package imports it, by the harness's name, and
 // hands on the names its source does, each the kind of thing its source
-// hands on, and that every built file loads there by itself, the ones
-// an extension only reaches later among them. The bundler ending well says
+// hands on, and that every built file loads there, the ones an
+// extension only reaches later among them: the extensions' own first,
+// as a start loads them, so a file is run as a session would first
+// reach it, over what the extensions already ran. The bundler ending well says
 // neither: the loader runs what was built in its own order, which is
 // not the bundler's where modules import each other in a ring, and a
 // name left out of what was built is found only by the package that
@@ -69,7 +71,7 @@ export default async function exportedLoad(): Promise<void> {
     try {
       await import(file);
     } catch (error) {
-      throw new Error(`${file} does not load by itself: ${String(error)}`, { cause: error });
+      throw new Error(`${file} does not load: ${String(error)}`, { cause: error });
     }
   }
   if (files.length === 0) {

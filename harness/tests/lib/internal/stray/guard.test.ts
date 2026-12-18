@@ -62,7 +62,9 @@ describe("the stray output guard", () => {
 	// than its source, and frames told by name stayed on top of every
 	// stack, where the writer is read from, and took three of the ten
 	// frames node gives a stack. Every frame kept is the writer's, and
-	// twelve of them are kept.
+	// twelve of them are kept whatever the process's own limit is, which
+	// is left as it was: set here to one no guard sets, so a guard that
+	// left its own behind is told.
 	it.each([
 		["a console call", "console"],
 		["a write to standard error", "stderr"],
@@ -80,14 +82,43 @@ describe("the stray output guard", () => {
 			else target.stderr.write("said");
 		};
 		const limit = Error.stackTraceLimit;
-
-		writer(13);
+		Error.stackTraceLimit = 5;
+		let after: number;
+		try {
+			writer(13);
+			after = Error.stackTraceLimit;
+		} finally {
+			Error.stackTraceLimit = limit;
+		}
 
 		const frames = caught[0]?.stack.split("\n") ?? [];
 		expect(frames.map((frame) => /at (\S+)/.exec(frame)?.[1])).toEqual(
 			Array.from({ length: 12 }, () => "writer"),
 		);
-		expect(Error.stackTraceLimit).toBe(limit);
+		expect(after).toBe(5);
+	});
+
+	it("keeps a write with no stack where none can be taken", () => {
+		const { target, printed } = terminal();
+		const caught: StrayWrite[] = [];
+		guardOutput(
+			(kept) => caught.push(kept),
+			() => true,
+			target,
+		);
+		const limit = Error.stackTraceLimit;
+		Object.defineProperty(Error, "stackTraceLimit", { writable: false });
+		try {
+			target.console.warn("said");
+		} finally {
+			Object.defineProperty(Error, "stackTraceLimit", {
+				writable: true,
+				value: limit,
+			});
+		}
+
+		expect(printed).toEqual([]);
+		expect(caught).toEqual([{ kind: "console.warn", text: "said", stack: "" }]);
 	});
 
 	it("keeps a direct write to standard error off it, and calls its callback", async () => {

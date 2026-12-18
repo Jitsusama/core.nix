@@ -3,8 +3,10 @@
 // the harness alone: that a built module asking where it is gets its
 // source's place, by each way of asking; that a module two extensions
 // and an exported name reach runs once for all three; that a file built
-// of one extension's modules lies under that extension's folder, and
-// one of the library's under the library's; that the manifest then
+// of one extension's modules lies under that extension's folder, one
+// of the library's under the library's, and one of several owners'
+// modules, or of a file lying loose in `packs`, under no owner's; that
+// the manifest then
 // names what was built, with a map beside each built file that no built
 // file names; and that it refuses what it would otherwise leave unbuilt
 // or build over. Run by node with bundled.mjs, rolldown's folder and a
@@ -20,6 +22,9 @@ import { pathToFileURL } from "node:url";
 const WRONG_WORDS = 64;
 // How a file built of several modules is named, after its first's name.
 const SHARED = /^[a-z]+-[\w-]+\.js$/u;
+// How long one build of the small harness may take, which takes under
+// a second: past it the bundler hangs, and is ended and said.
+const BUILD_MS = 120_000;
 
 const [, , bundled, rolldown, work] = process.argv;
 if (!(bundled && rolldown && work)) {
@@ -52,15 +57,25 @@ export const main = import.meta.main;
 const FILES = {
   "lib/where.ts": WHERE,
   "lib/told.ts": 'export { where } from "./where.ts";\n',
+  // Reached by both extensions and by no exported name, so the two are
+  // built into one file, of an extension's module and the library's.
+  "lib/both.ts": 'export const both = "the library\'s";\n',
+  "extensions/a/both.ts": 'export const both = "an extension\'s";\n',
+  "packs/loose.ts": "export const place = import.meta.url;\n",
   "extensions/a/index.ts": `import { where, main } from "../../lib/where.ts";
-export { where, main };
+import { both as ofLib } from "../../lib/both.ts";
+import { both as ofA } from "./both.ts";
+export { where, main, ofLib, ofA };
 export const here = import.meta.dirname;
 export const later = () => import("./later.ts");
+export const loose = () => import("../../packs/loose.ts");
 export default function a() {}
 `,
   "extensions/a/later.ts": "export const place = import.meta.url;\n",
   "extensions/b/index.ts": `import { where } from "../../lib/where.ts";
-export { where };
+import { both as ofLib } from "../../lib/both.ts";
+import { both as ofA } from "../a/both.ts";
+export { where, ofLib, ofA };
 export default function b() {}
 `,
 };
@@ -81,12 +96,16 @@ const MANIFEST = {
   pi: { extensions: ["./extensions"] },
   exports: { "./told": "./lib/told.ts" },
 };
-// builds FOLDER: what bundled.mjs ended with there, and what it said.
+// builds FOLDER: what bundled.mjs ended with there, and what it said,
+// or how it was ended where it didn't end by itself.
 const builds = (folder) => {
-  const { status, stderr } = spawnSync(process.execPath, [bundled, rolldown, folder], {
-    encoding: "utf8",
-  });
-  return { status, said: stderr };
+  const { status, stderr, signal, error } = spawnSync(
+    process.execPath,
+    [bundled, rolldown, folder],
+    { encoding: "utf8", timeout: BUILD_MS },
+  );
+  const ended = error ?? signal;
+  return { status, said: ended ? `${stderr} (ended by ${ended})` : stderr };
 };
 const loads = (folder, file) => import(pathToFileURL(join(folder, file)).href);
 const filesIn = (folder) => (existsSync(folder) ? readdirSync(folder).sort() : []);
@@ -138,9 +157,23 @@ holds(
   `a file built of the library's modules lies under the library's: ${ofLib.join()}`,
   ofLib.length === 1 && ofLib[0].startsWith("where-"),
 );
+const ofNone = filesIn(join(root, "built/chunks")).filter((file) => SHARED.test(file));
 holds(
-  `no built file lies under no owner: ${filesIn(join(root, "built/chunks")).join()}`,
-  !existsSync(join(root, "built/chunks")),
+  `a file built of an extension's module and the library's, and one of a file lying loose in ` +
+    `packs, lie under no owner's folder: ${ofNone.join()}`,
+  ofNone.length === 2 &&
+    ofNone.some((file) => file.startsWith("loose-")) &&
+    ofNone.some((file) => file.startsWith("both-")) &&
+    !existsSync(join(root, "built/packs")) &&
+    !existsSync(join(root, "built/extensions/chunks")),
+);
+const [builtLoose, sourceLoose] = await Promise.all([builtA.loose(), sourceA.loose()]);
+holds(
+  `a module built under no owner's folder gets its source's place and runs as its source: ` +
+    `${builtLoose.place}, ${builtA.ofLib}, ${builtB.ofA}`,
+  builtLoose.place === sourceLoose.place &&
+    builtA.ofLib === sourceA.ofLib &&
+    builtB.ofA === sourceA.ofA,
 );
 
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));

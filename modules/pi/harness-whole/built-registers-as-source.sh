@@ -17,7 +17,11 @@
 # write a file there: the harness keeps its source made ahead as well as
 # what it built, for the pis started on an extension's source by its
 # path, and a file a load writes is one the build no longer made ahead,
-# which each such pi would turn again at every start, unsaid.
+# which each such pi would turn again at every start, unsaid. Every file
+# there is dated long ago first, so one written is told by its date
+# however soon after it was written; and last comes the control, a load
+# of an extension nobody made ahead, which must leave a file there, or
+# these loads keep what they turn elsewhere and wrote nothing for that.
 set -euo pipefail
 node=$1
 registered=$2
@@ -62,7 +66,7 @@ if [ -z "$made" ]; then
     "nothing could tell which the build left out" >&2
   exit 1
 fi
-touch "$starts/before-the-loads"
+find "$starts/tmp/jiti" -exec touch -d 1980-01-01 {} +
 registers built.json "$harness" "$harness/built/extensions"
 registers source.json "$PWD/unbuilt" "$PWD/unbuilt/extensions"
 if ! diff source.json built.json >&2; then
@@ -70,11 +74,23 @@ if ! diff source.json built.json >&2; then
     "(< source, > built)" >&2
   exit 1
 fi
-turned=$(find "$starts/tmp/jiti" -type f -newer "$starts/before-the-loads")
+turned=$(find "$starts/tmp/jiti" -type f -newermt 1981-01-01)
 if [ -n "$turned" ]; then
   echo "pi's loader turned these files as the built extensions and their source loaded," \
     "each one the harness's build did not make ahead or made as this loader doesn't take:" >&2
   echo "$turned" >&2
+  exit 1
+fi
+mkdir never-made-ahead
+printf 'export default function neverMadeAhead() {}\n' >never-made-ahead/index.ts
+HOME=$starts/home TMPDIR=$starts/tmp timeout -k 10 300 \
+  "$node" "$registered" "$pi" "$PWD/never-made-ahead/index.ts" >control.json 2>control.errors ||
+  true
+turned=$(find "$starts/tmp/jiti" -type f -newermt 1981-01-01)
+if [ -z "$turned" ]; then
+  echo "a load of an extension nobody made ahead left no file in $starts/tmp/jiti, so" \
+    "nothing here can tell whether the harness's loads turned a file; it said:" >&2
+  tail -n 20 control.errors >&2
   exit 1
 fi
 # The control: an answer that names no tool and no handler would be equal

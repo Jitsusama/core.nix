@@ -226,7 +226,7 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   # does, that neither they nor their source is turned again by pi's
   # loader, that each name the manifest exports loads under pi's loader
   # with the names its source hands on, each the kind of thing its source
-  # hands on, that every built file loads there by itself, and that what
+  # hands on, that every built file loads there once the extensions have, and that what
   # was made ahead is what pi looks for. For the
   # last, the control comes first: started with this harness and an
   # empty temporary folder, pi keeps there what it turns, so a pi that
@@ -352,7 +352,7 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
       >exported.said 2>exported.errors || exported=$?
     if [ "$exported" != 0 ] ||
       ! grep -qE '^harness-exported-load: [1-9][0-9]* names load as their source does, and [1-9][0-9]* built files load$' exported.errors; then
-      echo "the names the harness exports and its built files did not all load under pi's loader (ended $exported), saying:" >&2
+      echo "the names the harness exports and its built files did not all load under pi's loader (ended $exported; 124 is five minutes passed), saying:" >&2
       tail -n 20 exported.errors >&2
       exit 1
     fi

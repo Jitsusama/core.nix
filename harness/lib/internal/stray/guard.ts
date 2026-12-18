@@ -152,15 +152,23 @@ type Wrapper = (...given: never[]) => unknown;
  * all in a harness built whole, where its code lies in a file many
  * modules share: they sat on top of every stack, where the writer is
  * read from, and took three of the frames a stack is given.
+ *
+ * Where no stack can be taken, as under a program that has made
+ * `Error.stackTraceLimit` unwritable, the write is kept with none
+ * rather than lost: what was written matters more than who wrote it.
  */
 function callerStack(wrapper: Wrapper): string {
 	const taken: { stack?: string } = {};
-	const limit = Error.stackTraceLimit;
-	Error.stackTraceLimit = STACK_FRAMES;
 	try {
-		Error.captureStackTrace(taken, wrapper);
-	} finally {
-		Error.stackTraceLimit = limit;
+		const limit = Error.stackTraceLimit;
+		Error.stackTraceLimit = STACK_FRAMES;
+		try {
+			Error.captureStackTrace(taken, wrapper);
+		} finally {
+			Error.stackTraceLimit = limit;
+		}
+	} catch {
+		return "";
 	}
 	return (taken.stack ?? "").split("\n").slice(1).join("\n");
 }

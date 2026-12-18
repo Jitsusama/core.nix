@@ -27,5 +27,6 @@ pi, that the harness's extensions as its build built them register what
 their source registers and that neither load turns a file again, by the
 `.sh` of its name here, which runs the harness's own script
 (../harness-whole/built-registers-as-source.sh) once it has held that this
-pi's loader reads a manifest's `pi.sessionStateKeyed` and the harness's
-manifest says it, so the loads go the keyed way.
+way of loading runs a module two extensions share once for a small package
+that says `pi.sessionStateKeyed`, twice for one that doesn't, and that the
+harness's manifest says it, so the loads go the keyed way.

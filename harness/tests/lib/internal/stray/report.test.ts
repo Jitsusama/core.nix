@@ -61,6 +61,19 @@ describe("reading a stray write", () => {
 		expect(report.writer).toBe("quest-workflow");
 	});
 
+	it("passes over node's own frames for the writer below them", () => {
+		const report = reportOf({
+			kind: "console.log",
+			text: "a table",
+			stack: [
+				"    at Console.table (node:internal/console/constructor:384:26)",
+				`    at show (${HARNESS}/extensions/mesh-workflow/board.ts:12:11)`,
+			].join("\n"),
+		});
+
+		expect(report.writer).toBe("mesh-workflow");
+	});
+
 	it("strips colour and cuts a long line to fit a notice", () => {
 		const report = reportOf({
 			kind: "stderr",

@@ -16,7 +16,8 @@
 // extension's entry at `built/extensions/NAME/index.js`, and a file
 // built of several modules under `chunks/` in the folder that is the
 // one owner of them all, an extension's or a pack's own or a top folder
-// of the harness, or under `built/chunks/` where they have several. So
+// of the harness, or under `built/chunks/` where they have several or,
+// lying loose in `extensions`, `packs` or the top folder, none. So
 // whatever reads whose code a path is, a thrown trace's frame or a
 // profile's, reads a built file's as it reads its source's: an
 // extension's by its folder.
@@ -71,7 +72,10 @@ const { parseAst } = await import(
 if (existsSync(join(root, BUILT))) {
   // What lay there would be read as built, though no build here made it
   // and no source names it.
-  fails(`${join(root, BUILT)} is already there, and holds what this build didn't make`);
+  fails(
+    `${join(root, BUILT)} is already there, and holds what this build didn't make: to build ` +
+      `again, take it away and give ${join(root, "package.json")} back the names of its source`,
+  );
 }
 const manifestPath = join(root, "package.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -137,13 +141,19 @@ for (const [name, target] of Object.entries(manifest.exports ?? {})) {
 // The folders that are each one owner's, an extension's or a pack's by
 // its name; elsewhere a file's owner is its top folder.
 const OWNED_BY_NAME = new Set(["extensions", "packs"]);
-// The folder whose code a source file is: `extensions/NAME`, `lib`.
+// The folder whose code a source file is: `extensions/NAME`, `lib`. A
+// file lying loose in the harness's top folder, or in `extensions` or
+// `packs` and so in no extension's or pack's own, has none: laid under
+// `extensions/chunks/`, it would read as an extension named `chunks`.
 const ownerOf = (file) => {
   const [top, next, ...rest] = under(file).split("/");
   if (next === undefined) {
     return "";
   }
-  return OWNED_BY_NAME.has(top) && rest.length > 0 ? `${top}/${next}` : top;
+  if (!OWNED_BY_NAME.has(top)) {
+    return top;
+  }
+  return rest.length > 0 ? `${top}/${next}` : "";
 };
 // Where a file built of several modules goes: under the one owner all
 // of them have, or under none where they have several.
