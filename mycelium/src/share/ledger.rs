@@ -38,6 +38,7 @@ mod apart;
 mod bound;
 mod heard;
 mod held_back;
+mod lacked;
 mod lies;
 mod looked;
 pub mod part;
@@ -537,7 +538,8 @@ impl Ledger {
     /// hash, so a file read once isn't read again until they change. It
     /// is read before it is entered, so one that can't be read leaves
     /// what was held of it as it was, and one never held unentered: an
-    /// entry with no hash is a file deleted.
+    /// entry with no hash is a file deleted. Another machine's file
+    /// found other than it is held is entered by nothing ([`lacked`]).
     fn saw(
         &mut self,
         quest: &Quest,
@@ -555,7 +557,7 @@ impl Ledger {
         let seen = lasting(now, read_at);
         // One found as it is held is entered by nothing: taking the
         // files to change copies them all from the ledger kept as read.
-        if held.is_some_and(|entry| entry.hash.as_ref() == Some(&hash) && entry.seen == seen) {
+        if held.is_some_and(|entry| entry.stands_at(key, (hash.as_str(), seen), machine)) {
             return Ok(Sight::Same);
         }
         let (forgotten, away) = (&mut self.forgotten, &mut self.away);
@@ -598,14 +600,6 @@ impl Ledger {
         } else {
             Sight::Same
         })
-    }
-
-    /// Holds file `key` no longer, keeping the state it was held at
-    /// ([`Self::away`]).
-    fn holds_no_longer(&mut self, key: &str) {
-        if let Some(entry) = self.files.remove(key) {
-            self.away.insert(key.to_owned(), entry.state());
-        }
     }
 
     /// Holds no longer each file of the named scratch folder `shared`
