@@ -126,7 +126,7 @@ async fn a_fed_run_for_a_link_that_doesnt_say_it_feeds_one_is_answered_here_and_
     assert!(
         matches!(
             serde_json::from_str::<Request>(&said),
-            Ok(Request::Carry { feeds: false, .. })
+            Ok(Request::Carry(carry)) if !carry.says(Newer::Feeds)
         ),
         "a link that doesn't say it carries one carries none: {said}"
     );

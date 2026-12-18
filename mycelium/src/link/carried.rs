@@ -1843,7 +1843,7 @@ mod tests {
         assert!(
             matches!(
                 serde_json::from_str::<Request>(&said),
-                Ok(Request::Carry { reopens: false, .. })
+                Ok(Request::Carry(carry)) if !carry.says(Newer::Reopening)
             ),
             "a link that doesn't say it carries one carries none: {said}"
         );
@@ -2730,7 +2730,7 @@ mod tests {
         assert!(
             matches!(
                 serde_json::from_str::<Request>(&said),
-                Ok(Request::Carry { senses: false, .. })
+                Ok(Request::Carry(carry)) if !carry.says(Newer::Senses)
             ),
             "a link that doesn't say it carries one carries none: {said}"
         );
@@ -3206,7 +3206,7 @@ mod tests {
         assert!(
             matches!(
                 serde_json::from_str::<Request>(&said),
-                Ok(Request::Carry { runs: false, .. })
+                Ok(Request::Carry(carry)) if !carry.says(Newer::Run)
             ),
             "a link that doesn't say it carries one carries none: {said}"
         );

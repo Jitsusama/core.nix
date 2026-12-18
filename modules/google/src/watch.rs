@@ -26,6 +26,7 @@ use crate::token::Keeper;
 
 mod drive_acts;
 mod mail_acts;
+mod rest;
 
 pub struct Watch {
     pub google: Google,
@@ -68,6 +69,9 @@ pub struct Watch {
     /// Mail gone from what wants Joel whose labels Gmail couldn't be asked
     /// for, and when it went, to ask again on the next look (done.rs).
     departed: Vec<(Mail, i64)>,
+    /// When the rest of the unread inbox was last said wanted, or none
+    /// while it isn't (rest.rs).
+    rest_wanted: Option<i64>,
 }
 
 /// How long a follow lasts unless the shell says it again: a little over
@@ -118,6 +122,7 @@ impl Watch {
             followed_at: 0,
             calls_failed: 0,
             departed: Vec::new(),
+            rest_wanted: None,
         }
     }
 
@@ -294,6 +299,7 @@ impl Watch {
             mail.done.is_some_and(|done| at - done.at < done::KEPT)
                 && !wanting.iter().any(|wants| wants.id == mail.id)
         });
+        self.look_for_rest(now);
         if self
             .documented
             .is_none_or(|heard| at - heard >= DOCUMENTS_EVERY)

@@ -35,6 +35,7 @@ pub mod meet;
 pub mod people;
 pub mod ready;
 pub mod receptor;
+pub mod rest;
 pub mod rows;
 pub mod saves;
 pub mod sense;

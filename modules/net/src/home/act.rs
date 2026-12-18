@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use daemon_serve::serve::Peered;
 use serde_json::{Value, json};
 use terminal_kit::{Context, Environment, Exit, Failure};
+use who_asked::Asker;
 
 use super::{POWER, told};
 use crate::homekit::heard::Reading;
@@ -81,13 +82,26 @@ pub fn peered(served: Weak<Served>) -> Peered {
             // Read before the act, which can take seconds, so the asker
             // is read while it still waits on its answer.
             let asker = who_asked::asker(stream);
-            let answer = match served.upgrade() {
-                Some(served) => answered(&served, &acting, asked),
-                None => refused(("stopping", "net is stopping".to_owned())),
+            let answer = match (unasked_unlock(asked, &asker), served.upgrade()) {
+                (Some(refusal), _) => refused(refusal),
+                (None, Some(served)) => answered(&served, &acting, asked),
+                (None, None) => refused(("stopping", "net is stopping".to_owned())),
             };
             eprintln!("{}", told::asked(asked, &asker, &answer));
             answer
         })
+    })
+}
+
+/// Why an unlock asked on the socket isn't made: the door opens only for
+/// the person's own programs, the launcher whose row asked them to be
+/// sure, by the reading the ostioles hold a show to. A line of manners, as
+/// that reading says, which keeps a session's command from the door.
+fn unasked_unlock(asked: &Value, by: &Asker) -> Option<Refusal> {
+    let unlocks = asked["do"] == "set" && asked["control"] == "bolt" && asked["to"] == "unlocked";
+    (unlocks && by.refused.is_some()).then(|| {
+        let said = "unlocking opens the door, so only the person asks it, not a session's command";
+        (who_asked::NOT_THE_PERSONS, said.to_owned())
     })
 }
 
@@ -224,8 +238,8 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             }
             Ok(())
         }
-        // A lock's bolt is its line's, as typed; an unlock is sent only
-        // from the row the launcher asked Joel to be sure of.
+        // A lock's bolt is its line's, as typed; an unlock comes only
+        // from the person's own program, held to it before the act.
         Asked::Set {
             device,
             control: "bolt",
@@ -557,3 +571,7 @@ fn why(failure: &Failure) -> Refusal {
 #[cfg(test)]
 #[path = "act_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "act_bolt_tests.rs"]
+mod bolt_tests;

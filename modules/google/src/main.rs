@@ -21,7 +21,9 @@
 //! or download a file in one, and to follow the Meet calls open in
 //! windows of their own, asking Meet who's in each every half minute while
 //! they're open, as acts on the same socket (ask.rs), which
-//! it does at once, telling every watch what changed. A file mail carries
+//! it does at once, telling every watch what changed. What senses the
+//! mail for cells asks it the same way to hold the rest of the unread
+//! inbox while a cell wants one sort of it (rest.rs). A file mail carries
 //! to open is kept in google-files, in the session's runtime folder, and
 //! a Drive file to open, or to hand a program through the picker, in the
 //! cache home's google/drive, the version Drive holds kept until Drive
@@ -249,6 +251,7 @@ fn serve(credentials: &Path, at: &Path, words: Option<&Path>) -> Result<(), Fail
                         called = Some(SystemTime::now());
                         watch.follow(codes, &now)
                     }
+                    Some(Ask::Rest {}) => watch.want_rest(&now),
                     Some(Ask::Download { file, how, to }) => {
                         tell(watch.downloading(&file, how, to, &now));
                         watch.download(&places, &now)

@@ -614,9 +614,12 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
+  # The hyphae the account's configuration names by their ids, listed
+  # for a rename to read (harness/hyphae-named.nix).
+  hyphaeNamed = import ./harness/hyphae-named.nix { inherit config lib realms; };
   # Where the machine says its sessions' harness keeps its work
-  # (harness-state.nix).
-  harnessState = import ./harness-state.nix {
+  # (harness/state.nix).
+  harnessState = import ./harness/state.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -1272,6 +1275,7 @@ in
   // guards.options
   // pace.options
   // harnessState.options
+  // hyphaeNamed.options
   // tells.options;
 
   config = lib.mkMerge [
@@ -1285,6 +1289,10 @@ in
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
     { inherit (harnessState) warnings; }
+    {
+      inherit (hyphaeNamed) assertions;
+      xdg.configFile = hyphaeNamed.files;
+    }
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }

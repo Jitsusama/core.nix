@@ -143,6 +143,15 @@ const COINED_SAID: Record<Coined, string> = {
 	code: "code",
 };
 
+/**
+ * What a cell is told as it is asked for a mission, so the first it
+ * states reads cold: told only once one held a coined name, 39 of
+ * the 365 missions live cells stated on 18 December held one, those
+ * new cells had stated minutes before among them.
+ */
+export const SAID_PLAINLY =
+	"say what a thing is, never its id, a cell's address, a path or code: a statement that holds one is refused";
+
 const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 
 /** The kinds `held`, as one phrase a cell reads: "a path and code". */

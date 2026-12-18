@@ -575,7 +575,15 @@ while main still holds what runs, as one built at a hosted main's last
 change to the flake's folder is once a person's update took main's head
 past it; the folder's next change lifts that. An update a person asks for
 that goes through starts the hour again, and leaves a pause already told
-as told.
+as told. A pause is told once it's a day old and the machine hasn't
+switched for a day, whoever asked for the switch, so a machine an asker
+updates under a pause is told nothing of it; a switch stands in for
+keeping up, though one can be made without reaching main. The follower reads
+the last switch from the system profile, since a switch starts it again
+knowing nothing it told; an ask that ends unchanged switches nothing and
+doesn't count, and a rollback or a failed switch's way back does. A
+follower started again tells a pause that still stands as one never
+told. The follower's own words name no command to type.
 An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own

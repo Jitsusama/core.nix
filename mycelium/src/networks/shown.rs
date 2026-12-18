@@ -606,8 +606,8 @@ fn cell_lines<'a>(
     lines
 }
 
-/// One session's line: how it stands, its name, its title, and what it is
-/// doing, where it says.
+/// One session's line: how it stands, its name, its title or what tells it
+/// from its doubles ([`super::doubled::titled`]), and what it is doing.
 fn cell_line(
     look: &Look,
     depth: usize,
@@ -624,7 +624,7 @@ fn cell_line(
     let lead = indent.len() + said + GAP.len() + name_width + GAP.len();
     let room = look.width.saturating_sub(lead).max(NARROWEST);
     let doing = doing(cell);
-    let title = unmarked(cell.title.as_deref().unwrap_or_default());
+    let title = unmarked(&super::doubled::titled(cell));
     // Drawn whole, the title is as wide as it is, and what it does is
     // lined up with the others' once they're drawn.
     let title_room = if look.whole() {

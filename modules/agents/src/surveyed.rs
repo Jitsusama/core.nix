@@ -169,9 +169,11 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let held = realm.cells().iter();
     let held = held.filter_map(|cell| Some((cell.session.id().to_owned(), realm.hold(cell)?)));
     let holds: HashMap<String, Hold> = held.collect();
-    let mut slices: HashMap<String, Hold> = measured.told_slices.clone();
+    // A machine's node says its slice in its record; this machine's own
+    // reader, fresher while a place shows it, says it over that.
+    let mut slices = measured.slices();
     let own = here.zip(measured.slice());
-    slices.extend(own.map(|(here, slice)| (here.to_owned(), slice)));
+    slices.extend(own.map(|(here, slice)| (here.to_owned(), slice.into())));
     let spend = inputs.spend.as_ref().filter(|_| !inputs.sharing);
     // What a spend-watch that has stopped left: no figure of it is one
     // of now, but the rent it held is rent unread, never no rent.

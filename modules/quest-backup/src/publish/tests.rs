@@ -12,7 +12,8 @@ use crate::presence::{Presence, Sign, Waited, Waiting};
 use crate::publish::Remote;
 use crate::repository::Repository;
 use crate::testing::{
-    ChainScene, TAG_RECIPIENT, age_key, assert_left_to_another_machine, back_up_with, write,
+    ChainScene, TAG_RECIPIENT, age_key, assert_left_to_another_machine, back_up_with,
+    script_written_by_a_shell as remote_hook, write,
 };
 
 #[test]
@@ -246,44 +247,6 @@ fn hang_up_after_one_push(hook: &std::path::Path) {
     remote_hook(
         hook,
         "if [ -e took-one ]; then kill -9 $PPID; fi\n: > took-one",
-    );
-}
-
-/// Give the remote a hook running these lines.
-///
-/// A shell writes it, not this process. A file being written can't be run,
-/// and a test beside this one that starts a program just then carries the
-/// file, still open to write, into the program it starts, for as long as
-/// that takes: twice on 7 December a stand-in written here was refused as
-/// "Text file busy" when the run under test started it. Written by a
-/// shell, it is open to write in no process that outlives the writing.
-fn remote_hook(hook: &std::path::Path, lines: &str) {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-    let shell = std::env::var_os("PATH")
-        .and_then(|path| {
-            std::env::split_paths(&path)
-                .map(|directory| directory.join("sh"))
-                .find(|shell| shell.is_file())
-        })
-        .expect("a shell on the PATH for the remote's hook");
-    let mut writer = Command::new(&shell)
-        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
-        .arg(hook)
-        .stdin(Stdio::piped())
-        .spawn()
-        .expect("a shell to write the hook");
-    let script = format!("#!{}\n{lines}\n", shell.display());
-    writer
-        .stdin
-        .take()
-        .expect("the shell's input")
-        .write_all(script.as_bytes())
-        .unwrap();
-    assert!(
-        writer.wait().unwrap().success(),
-        "writing {}",
-        hook.display()
     );
 }
 
