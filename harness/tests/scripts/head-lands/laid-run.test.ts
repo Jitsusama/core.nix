@@ -44,6 +44,25 @@ const NET = readFileSync(join(import.meta.dirname, "net-stand-in.sh"), "utf8");
 /** ready's no of a head no his-side reader has read yet, in merge-net's words. */
 const UNREAD =
 	"merge-net: merge-net says no yes of 0123456789ab until a his-side reader has read it: it moves 1 file of tools/merge-net/his-side.txt, where a change can reach the person (a.ts), and GitHub holds no status named his-side/read on it; ask a his-side reader";
+/** What ready opens a refusal with where a check failed at the merge, in merge-net's words. */
+const UNBUILT =
+	"merge-net: the checks that judge the whole tree weren't built at what 0123456789ab merged into origin's main, ba9876543210, lands as: exit status: 1, saying:";
+/** What ready closes such a refusal with, before any rise of the head's own. */
+const AS_IT_STANDS =
+	"0123456789ab can't merge as it stands: where one of the checks failed, take origin/main in, mend it there and ask again";
+/** What ready says of the room a rise is weighed against, between a count's room and its cure. */
+const WEIGHED =
+	"the rise is weighed against that room alone, not the room at the main the head's gate ran on";
+/** ready's no of a head that fails a check of its own at the merge, as nix names the check. */
+const FAILED = `${UNBUILT}\nerror: Cannot build '/nix/store/0m0bvxnffm5m33wm319ajk2hkxbiwrhn-every-folder-says.drv'.\n${AS_IT_STANDS}`;
+/**
+ * ready's no of a head that raises a held count past main's room, in
+ * merge-net's words, as on 18 December: 32 repeated lines against a
+ * room of 16.
+ */
+const RAISED = `${UNBUILT}\nerror: Cannot build '/nix/store/0m0bvxnffm5m33wm319ajk2hkxbiwrhn-no-change-raises-a-held-count.drv'.\n       Reason: builder failed with exit code 77.\n       > duplicated-lines: 36959 now, held at 36943. Fold what this change adds to it.\n${AS_IT_STANDS}; duplicated-lines rises by 32 with this head, from 36927 at origin's main to 36959 at the merge, and that main's room is 16, the figure 36943 less its count: ${WEIGHED}, so fold 16 of what it adds, or more, and ask again, or ask again once a fold on main leaves room for 32`;
+/** The same no over a main that stands over its figure, with a second count the head raises. */
+const RAISED_TWO = `${UNBUILT}\n${AS_IT_STANDS}; duplicated-lines rises by 7 with this head, from 36950 at origin's main to 36957 at the merge, and that main has no room, its count being at the figure 36943 or over it: ${WEIGHED}, so fold all 7 of what it adds and ask again, or ask again once a fold on main leaves room for 7; vm-test-lines rises by 100 with this head, from 51400 at origin's main to 51500 at the merge, and that main's room is 14, the figure 51414 less its count: ${WEIGHED}, so fold 86 of what it adds, or more, and ask again, or ask again once a fold on main leaves room for 100`;
 /** nix's stand-in, which builds nothing, so the machine's own tools run. */
 const NIX = "#!/usr/bin/env bash\nexit 1\n";
 /** What a landing under the package does on a clone of its own, as a gate's run that main moves under. */
@@ -84,6 +103,7 @@ async function ran(on: Road, head: string, given: NodeJS.ProcessEnv = {}) {
 		first: result.split("\n")[0] ?? "",
 		gates: lines("gate"),
 		steps: read(join(on.run, "out", "steps.txt")),
+		said: read(join(on.run, "out", "said.txt")),
 		checks: lines("nix-offload"),
 		asked: lines("merge-net").filter((line) => line.startsWith("ready ")),
 	};
@@ -262,10 +282,122 @@ describe("a run main moves under", SLOW, () => {
 		const head = await pushed(on, MINE);
 		const done = await ran(on, head, { FAKE_MERGE_NET: "1" });
 		expect(done.first).toBe(
-			"RED: merge-net ready refused the head, and out/ready1.log says why",
+			"RED: merge-net ready refused the head; out/ready1.log says it whole",
 		);
 		expect(done.asked).toHaveLength(1);
 		expect(done.code).toBe(1);
+	});
+
+	it("ends RED with ready's reason in the result's first line", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_SAYS: FAILED,
+			FAKE_MERGE_NET: "1",
+		});
+		expect(done.first).toBe(
+			`RED: merge-net ready refused the head: ${REASON}; out/ready1.log says it whole`,
+		);
+		expect(done.steps).toMatch(
+			new RegExp(`^ready1 refused: ${escaped(REASON)}, said `, "m"),
+		);
+	});
+});
+
+/** What a run says of {@link FAILED}: how ready's refusal opens, and the check nix named. */
+const REASON = `${UNBUILT.slice("merge-net: ".length)} (nix couldn't build every-folder-says)`;
+/** What a run says of the count {@link RAISED} names. */
+const OWED =
+	"duplicated-lines counts 36959 at the merge against the held 36943: the head adds 32, main alone counts 36927, room 16, so fold 16 of them or lay again once main counts 36911 or under";
+/** `text` as a pattern that matches it and nothing else. */
+const escaped = (text: string): string =>
+	text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+describe("a run ready refuses, as it says each refusal", SLOW, () => {
+	it("says why ready refused as it weighs again, where main moved the folder under the ask", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_READY_SAYS_1: FAILED,
+			FAKE_READY_ENDS_1: "1",
+			FAKE_READY_DOES_1: lands(on, "b.txt"),
+		});
+		expect(done.first).toMatch(/^GREEN/);
+		expect(done.asked).toHaveLength(2);
+		expect(done.steps).toMatch(
+			new RegExp(
+				`^ready1 refused: ${escaped(REASON)}; main moved harness/ again meanwhile, from [0-9a-f]{40} to [0-9a-f]{40}, so it is weighed and asked again, said `,
+				"m",
+			),
+		);
+	});
+
+	it("ends at the first refusal for a count the head itself raises, though main moved the folder under the ask", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_SAYS: RAISED,
+			FAKE_MERGE_NET: "1",
+			FAKE_READY_DOES_1: lands(on, "b.txt"),
+		});
+		expect(done.first).toBe(
+			`RED: the gate and the checks passed, and ready's no is a count the head itself raises, which the run weighs no more as main moves: ${OWED}. Fold the lines in the head, push and lay a run at that head; or, once main's own count has fallen that far, lay a run at the same head with a fourth word, as 2`,
+		);
+		expect(done.code).toBe(1);
+		expect(done.asked).toHaveLength(1);
+		expect(done.gates).toHaveLength(1);
+		expect(done.steps).toMatch(
+			new RegExp(
+				`^ready1 refused for a count the head itself raises, so the run ends here: ${escaped(OWED)}, said `,
+				"m",
+			),
+		);
+	});
+
+	it("says each count the head raises, and no room where main stands at its figure or over", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_SAYS: RAISED_TWO,
+			FAKE_MERGE_NET: "1",
+		});
+		expect(done.first).toContain(
+			": duplicated-lines counts 36957 at the merge against the held 36943: the head adds 7, main alone counts 36950, room 0, so fold 7 of them or lay again once main counts 36936 or under; vm-test-lines counts 51500 at the merge against the held 51414: the head adds 100, main alone counts 51400, room 14, so fold 86 of them or lay again once main counts 51314 or under. Fold the lines",
+		);
+		expect(done.asked).toHaveLength(1);
+	});
+});
+
+describe("what a run says for the road to carry", SLOW, () => {
+	it("says each step in out/said.txt as in its steps, a whole line each", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_GATE_DOES_1: lands(on, "a.txt"),
+		});
+		expect(done.first).toMatch(/^GREEN/);
+		expect(done.said).toBe(done.steps);
+		expect(done.said).toMatch(/^gate1 rc=0 at what git makes of main /m);
+		expect(done.said).toMatch(
+			/^merged1 rc=0, main [0-9a-f]{40} having moved /m,
+		);
+		expect(done.said).toMatch(/^ready1 rc=0 in [0-9]+ s, said /m);
+		expect(done.said).toMatch(/\n$/);
+	});
+
+	it("says no line of a thousand bytes, and no byte the road can't print, whatever ready said", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_SAYS: `merge-net: no \u2715 yes\ta\u001b[31mred\r ${"long ".repeat(400)}`,
+			FAKE_MERGE_NET: "1",
+		});
+		expect(done.said).toContain("ready1 refused: no  yesa[31mred long long");
+		const lines = done.said.trimEnd().split("\n");
+		for (const line of lines) {
+			expect(Buffer.byteLength(line)).toBeLessThan(1000);
+			expect(line).toMatch(/^[\x20-\x7e]+$/);
+		}
 	});
 });
 

@@ -58,6 +58,13 @@ export interface CompileCacheOptions {
 	readonly login?: string | null;
 	/** Enables node's cache in a folder; node's own by default. */
 	readonly enable?: (directory: string) => Enabled;
+	/**
+	 * Sweeps what the folder of node's cache for every pi holds unused
+	 * for a day; by default the sweep that walks it, which a test of the
+	 * login's own folder gives in its place, since that folder is as
+	 * large as the machine has made it.
+	 */
+	readonly sweep?: (folder: string) => unknown;
 }
 
 /**
@@ -148,7 +155,7 @@ export function startCompileCache(options: CompileCacheOptions): CompileCache {
 				process.platform,
 				login,
 			);
-			if (node) sweepIdleCompiled(node);
+			if (node) (options.sweep ?? sweepIdleCompiled)(node);
 		}
 		const folder = join(root, name);
 		mkdirSync(folder, { recursive: true });

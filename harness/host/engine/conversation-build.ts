@@ -7,7 +7,6 @@
  * runtime on and the one it was ends, and when pi fails past its teardown
  * both end.
  */
-import { existsSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { StampedEnding } from "../../lib/core/session/host.ts";
 import { type LaunchHints, withSession } from "../../lib/core/session/index.ts";
@@ -41,6 +40,7 @@ import {
 	type HostedConversation,
 	openHostedConversation,
 } from "./hosted-conversation.ts";
+import { keptFile } from "./kept-file.ts";
 import type { holdKeptHistory, retakeKeptHistory } from "./kept-history.ts";
 import type { countLeftOut } from "./kept-history-session.ts";
 import type { KeptRequests } from "./kept-requests.ts";
@@ -643,31 +643,6 @@ export function conversationBuilds(context: BuildContext): ConversationBuilds {
 	}
 
 	return { build, view, failedAfterStart, screensOf, faulted: bare.faulted };
-}
-
-/**
- * The session manager over a kept file. pi writes a session's file only
- * once it holds a message, and pi opening a file that isn't there names a
- * new conversation, so a conversation held before its first message would
- * come back from a restart as another. What pi holds of it so far (its
- * header, and a fork's branch) is written at start, as pi would write it,
- * and the file opened as pi opens any other. A file already written is
- * pi's to keep, as it is.
- */
-function keptFile(
-	sessions: PiSessions,
-	manager: SessionManager,
-): SessionManager {
-	const file = manager.getSessionFile();
-	if (!file) throw new Error("pi named no file for the conversation");
-	if (existsSync(file)) return manager;
-	const entries = [manager.getHeader(), ...manager.getEntries()];
-	writeFileSync(
-		file,
-		entries.map((entry) => `${JSON.stringify(entry)}\n`).join(""),
-		{ flag: "wx" },
-	);
-	return sessions.SessionManager.open(file);
 }
 
 /** Whether pi builds a session it resumed, rather than a new or forked one. */

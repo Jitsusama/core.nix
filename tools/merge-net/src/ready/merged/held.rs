@@ -80,7 +80,7 @@ const UNDER: &str = " now, under its held ";
 const OVER_ENDS: &str = "77";
 
 /// Where a tree keeps the figures its counts are held at.
-const FIGURES: &str = "tests/rules/held-counts.nix";
+pub(crate) const FIGURES: &str = "tests/rules/held-counts.nix";
 
 /// What a refusal says of the room a head's rise is weighed against.
 const WEIGHED: &str = "the rise is weighed against that room alone, not the room at the \

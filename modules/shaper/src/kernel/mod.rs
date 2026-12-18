@@ -7,6 +7,9 @@
 //! src/held.rs, src/cost.rs, src/pin.rs, src/classes/agents.rs) reads it
 //! as before, and a read that fails says so as the program would have.
 //! The routes, rules and addresses it follows are read so too (`routes.rs`).
+//! The control loop takes the queue values before printing, to read them
+//! several ways from one sample. TCP send queues and the ruleset generation
+//! need no JSON.
 
 use std::ffi::CString;
 use std::io;
@@ -95,6 +98,12 @@ static SEQUENCE: AtomicU32 = AtomicU32::new(1);
 /// packets, drops, backlog and length, and a CAKE's tins. A device that
 /// isn't there is said as tc says it, which src/main.rs reads as none.
 pub fn qdiscs(device: &str) -> Result<String, String> {
+    queues(device).map(|all| Value::Array(all).to_string())
+}
+
+/// The control loop uses several counts from each read. Keep the queues
+/// together rather than printing them and parsing them for each count.
+pub fn queues(device: &str) -> Result<Vec<Value>, String> {
     let index = index_of(device).ok_or_else(|| format!("Cannot find device \"{device}\""))?;
     let mut ask = [0; TCMSG];
     ask[4..8].copy_from_slice(&index.to_ne_bytes());
@@ -106,7 +115,7 @@ pub fn qdiscs(device: &str) -> Result<String, String> {
         .filter(|(on, _)| *on == index)
         .map(|(_, queue)| queue)
         .collect();
-    Ok(Value::Array(queues).to_string())
+    Ok(queues)
 }
 
 /// Every counter in the inet table `table`, as `nft -j list counters table
@@ -144,6 +153,74 @@ fn listed(table: &str, name: Option<&str>) -> Result<String, String> {
         ));
     }
     Ok(json!({ "nftables": found }).to_string())
+}
+
+/// The VPN's flows as `nft -j list set inet <table> vpn_ends` prints
+/// them, without starting nft every five seconds just to read this set.
+pub fn flows(table: &str) -> Option<String> {
+    const NFT_MSG_GETSETELEM: u16 = 13;
+    let mut ask = vec![NFPROTO_INET, NFNETLINK_V0, 0, 0];
+    put(&mut ask, 1, CString::new(table).ok()?.as_bytes_with_nul());
+    put(&mut ask, 2, b"vpn_ends\0");
+    let kind = (NFNL_SUBSYS_NFTABLES << 8) | NFT_MSG_GETSETELEM;
+    flows_in(&dump(libc::NETLINK_NETFILTER, kind, &ask).ok()?)
+}
+
+fn field(bytes: &[u8], wanted: u16) -> Option<&[u8]> {
+    attributes(bytes)
+        .into_iter()
+        .find_map(|(kind, data)| (kind == wanted).then_some(data))
+}
+
+/// Each key in `vpn_ends` is an IPv4 address followed by two ports,
+/// all in network order, each padded to a full word. A malformed reply
+/// must never tell the pin that a live flow is gone.
+fn flows_in(messages: &[Vec<u8>]) -> Option<String> {
+    const ELEMENTS: u16 = 3;
+    const KEY: u16 = 1;
+    const DATA_VALUE: u16 = 1;
+    let mut found = Vec::new();
+    for body in messages {
+        let elements = field(body.get(NFGENMSG..)?, ELEMENTS)?;
+        for (_, element) in attributes(elements) {
+            let key = field(field(element, KEY)?, DATA_VALUE)?;
+            let key: &[u8; 12] = key.try_into().ok()?;
+            let ip = std::net::Ipv4Addr::new(key[0], key[1], key[2], key[3]);
+            let port = u16::from_be_bytes([key[4], key[5]]);
+            let from = u16::from_be_bytes([key[8], key[9]]);
+            found.push(json!({"concat": [ip, port, from]}));
+        }
+    }
+    Some(json!({"nftables": [{"set": {"elem": found}}]}).to_string())
+}
+
+/// The ruleset's generation changes on each commit, even a reload that
+/// puts back the same table with empty sets. Ask for the acknowledgement
+/// too: unlike a dump the reply alone carries no end marker.
+pub fn generation() -> Option<u32> {
+    const NFT_MSG_GETGEN: u16 = 16;
+    const REQUEST_ACK: u16 = 1 | 4;
+    let kind = (NFNL_SUBSYS_NFTABLES << 8) | NFT_MSG_GETGEN;
+    let replies = request(libc::NETLINK_NETFILTER, kind, REQUEST_ACK, &[0; NFGENMSG]).ok()?;
+    generation_in(replies.first()?)
+}
+
+fn generation_in(body: &[u8]) -> Option<u32> {
+    const NFTA_GEN_ID: u16 = 1;
+    let bytes = field(body.get(NFGENMSG..)?, NFTA_GEN_ID)?;
+    Some(u32::from_be_bytes(bytes.try_into().ok()?))
+}
+
+/// Linux's TCP-specific diagnostic dump walks the established socket
+/// table once for both families. The newer family-specific request and
+/// the two proc files each walk the same table twice.
+pub fn established() -> io::Result<Vec<Vec<u8>>> {
+    const TCPDIAG_GETSOCK: u16 = 18;
+    // struct inet_diag_req (linux/inet_diag.h): all addresses and ports,
+    // then idiag_states, one bit for TCP_ESTABLISHED.
+    let mut ask = [0; 60];
+    ask[52..56].copy_from_slice(&2_u32.to_ne_bytes());
+    dump(libc::NETLINK_SOCK_DIAG, TCPDIAG_GETSOCK, &ask)
 }
 
 /// Adds an attribute of `kind` holding `payload` to `message`, padded to
@@ -346,6 +423,10 @@ const PATIENCE: libc::timeval = libc::timeval {
 /// Asks the kernel over the netlink `protocol` for every entry of `kind`
 /// that `ask` names, and answers the body of each message it sent back.
 fn dump(protocol: libc::c_int, kind: u16, ask: &[u8]) -> io::Result<Vec<Vec<u8>>> {
+    request(protocol, kind, ASK_ALL, ask)
+}
+
+fn request(protocol: libc::c_int, kind: u16, flags: u16, ask: &[u8]) -> io::Result<Vec<Vec<u8>>> {
     // SAFETY: socket(2) with constant arguments; its result is checked
     // before it's owned. Closed on exec, since the shaper still starts
     // programs, which have no use for it.
@@ -381,7 +462,7 @@ fn dump(protocol: libc::c_int, kind: u16, ask: &[u8]) -> io::Result<Vec<Vec<u8>>
     let mut message = Vec::with_capacity(HEADER + ask.len());
     message.extend(total.to_ne_bytes());
     message.extend(kind.to_ne_bytes());
-    message.extend(ASK_ALL.to_ne_bytes());
+    message.extend(flags.to_ne_bytes());
     message.extend(sequence.to_ne_bytes());
     message.extend(0_u32.to_ne_bytes());
     message.extend(ask);
@@ -418,9 +499,12 @@ fn take(mut read: &[u8], sequence: u32, bodies: &mut Vec<Vec<u8>>) -> io::Result
         }
         let body = &read[HEADER..length];
         if of == sequence {
+            const DUMP_INTERRUPTED: u16 = 0x10;
+            if half_at(read, 6).is_some_and(|flags| flags & DUMP_INTERRUPTED != 0) {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
             match kind {
-                NLMSG_DONE => return Ok(true),
-                NLMSG_ERROR => {
+                NLMSG_DONE | NLMSG_ERROR => {
                     let code = body
                         .get(0..4)
                         .and_then(|code| code.try_into().ok())

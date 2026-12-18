@@ -39,6 +39,7 @@ import {
 	type RoundGiven,
 	whatItGave,
 	whatItRead,
+	whomItLeftOut,
 } from "./run.ts";
 
 /**
@@ -261,6 +262,8 @@ export interface CouncilRequest {
 	unpinned?: string;
 	/** What the reviewers were handed, besides the change. */
 	given?: RoundGiven;
+	/** The roster's reviewers the round's `only` left out of `roster`. */
+	notAsked?: readonly string[];
 	/** Defaults to a council round. */
 	round?: AskRound;
 }
@@ -400,7 +403,11 @@ export async function runCouncil(
 	// agree, and a second call agrees only for as long as nobody edits
 	// one of the two sites: reading it back from what was already
 	// written down makes disagreement impossible rather than unlikely.
-	const provenance = { ...whatItRead(opening), ...whatItGave(opening) };
+	const provenance = {
+		...whatItRead(opening),
+		...whatItGave(opening),
+		...whomItLeftOut(opening),
+	};
 
 	// Written down before anything is asked, because everything after
 	// this line costs money and takes minutes, and until now the round
@@ -476,6 +483,7 @@ export function openingRun(request: CouncilRequest, startedAt: Date): AskRun {
 		open: true,
 		...whatItRead(request),
 		...whatItGave(request),
+		...whomItLeftOut(request),
 	};
 }
 

@@ -39,12 +39,16 @@ What `../declared.rs` keeps apart from itself for its length:
 - `standing.rs`: whether a machine is a worker by what it declares,
   as the two questions a judge that may hold no answer asks and the
   one a judge in a node's own process asks.
+- `starts_carried.rs`: whether a carried session starts on a machine
+  a provider's link lent, read by itself as said only by `true`.
 - `surfaces.rs`: what a node proves a surface by, the one program
   whose word of a surface is taken and the unit it runs in, read
   by itself, each a name of 255 bytes at most that a log line says
   whole. Where the program is a link, its word is that program's
   only while the system alone may write the link, which nothing
-  here checks.
+  here checks. And what a node takes the person's keys as handed
+  to a cell by, the one program whose word of that is taken, read
+  by itself and held to the same.
 - `takes_bulk.rs`: whether a machine's node takes a bulk stream,
   read by itself as said only by `true`, and the one question a node
   asks of the machine it would carry a session to.

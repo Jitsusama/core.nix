@@ -9,23 +9,15 @@
 rustPlatform.buildRustPackage rec {
   pname = "changes-github";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [
       ../sense-reader/Cargo.toml
-      ../sense-reader/src
       ../../daemon-serve/Cargo.toml
-      ../../daemon-serve/src
       ../../receptor-say/Cargo.toml
-      ../../receptor-say/src
       ../../repos/Cargo.toml
-      ../../repos/src
       ../../terminal-kit/Cargo.toml
-      ../../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/mycelium/changes-github";

@@ -247,8 +247,10 @@ filled them was runs that told nobody anything new.
   told the same words, not that changed-checks runs it there. On either
   `changed-checks --here` is refused with 77, and a run that wasn't sent
   isn't told that `--here` runs it. A file that is there and can't be
-  read still says the machine holds sessions, names no mark, and has a
-  run turned away told that it can't be read. A pass kept for the
+  read still says the machine holds sessions and names no mark, and a
+  mark named by no whole path frees nothing: either has a run turned
+  away told the file, whole, and that it isn't read as the home module
+  writes it. A pass kept for the
   commit is still said again, so one earned where the run was taken and
   laid on the machine is read there. Whether a machine holds sessions
   changes while it's up, so the file may name marks (`unless`), each a
@@ -268,16 +270,21 @@ filled them was runs that told nobody anything new.
   file binds a session that goes by it, and is no fence against one that
   doesn't: the config folder is the account's own to name. What it asks
   of `there --run`, and of `nix-offload there` to build, still runs on
-  it, and four things there are not as elsewhere:
+  it, and six things there are not as elsewhere:
   `merge-net needs` can't compare, so until a pass for the head is laid
   there it names every VM test the change's areas name, where `merge-net
   needs --touched` evaluates nothing; the run `merge-net ready` starts
   again itself ends 75 and is written down as one that didn't pass; a
   tree cut before 18 December 2026 brings a changed-checks that still
-  takes `--here`, as does any run with `CHANGED_CHECKS_HERE` set; and
+  takes `--here`, as does any run with `CHANGED_CHECKS_HERE` set;
   changed-checks reads the word from the nix-offload on its path, so
   where that can't be asked, or was laid before 18 December 2026 on a
-  machine that sends its runs away, `--here` still evaluates.
+  machine that sends its runs away, `--here` still evaluates; a
+  `--here` run let through while a mark stood is asked again after it
+  waited for its turn and not after it waited for a base another run
+  evaluates; and a run that names no `--system` counts the flake's
+  checks by name, about a second and 158 MB, before the machine is
+  asked.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6

@@ -2,12 +2,14 @@
 # other folder's; its opening comment says what each kind of check proves.
 {
   account,
+  bareDarwin,
   exampleLaptop,
   graphical,
   holds,
   lib,
   onLinux,
   pkgs,
+  self,
   ...
 }:
 let
@@ -125,6 +127,48 @@ onLinux {
         && alone.config.jitsusama.desktop-acts.open-page.https == hosts
       );
 
+  # A Mac with a screen and a node declares open-page as a NixOS desktop
+  # does, from the same file, once it names the hosts whose pages may be
+  # asked for: its account's own act, on those hosts and in the shapes
+  # of path it names, for a session the person wrote to within the half
+  # hour, said to the node with both, and refused by none of the acts'
+  # own rules. What differs is the program, the Mac's build, which asks
+  # no niri.
+  a-mac-declares-the-act-it-names-pages-for =
+    let
+      hosts = [ "pages.example" ];
+      mac = bareDarwin [
+        self.darwinModules.workstation
+        self.darwinModules.graphical
+        {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.desktop-acts.open-page = {
+            https = hosts;
+            paths = [ "/notes/[0-9]+" ];
+          };
+        }
+      ];
+      inherit (mac.config.jitsusama.mycelium) acts actsDeclared;
+    in
+    holds "a-mac-declares-the-act-it-names-pages-for"
+      "A Mac naming hosts and paths didn't declare open-page as its account's act on them alone, run by its own build of the program."
+      (
+        acts.open-page.as == "account"
+        && acts.open-page.typedWithin == 1800
+        && acts.open-page.takes.https == hosts
+        &&
+          acts.open-page.command == [
+            (lib.getExe (mac.pkgs.callPackage ./open-page-mac.nix { }))
+            "--path"
+            "/notes/[0-9]+"
+          ]
+        && actsDeclared.open-page.takes == { https = hosts; }
+        && actsDeclared.open-page.typed_within_s == 1800
+        && lib.all (
+          refusal: refusal.assertion || !lib.hasInfix "jitsusama.mycelium.acts" refusal.message
+        ) mac.config.assertions
+      );
+
   # copy-text puts the text on its standard input on the session's
   # clipboard byte for byte, as plain text, running nothing in it and
   # keeping it in no file; it refuses a word or no text; asked with no
@@ -180,6 +224,22 @@ onLinux {
     onNiri "an-act-opens-a-page-on-the-desktop" [
       opened
     ] "${./tests/opens-a-page-on-niri.sh} ${lib.getExe open} \"$OPENED\"";
+
+  # A Mac's build of open-page starts the opener it names on its one
+  # address, whole and unread by any shell, with no niri to find and no
+  # environment; it refuses what a NixOS desktop's build refuses; and it
+  # says so where the opener fails (tests/opens-a-page-on-a-mac.sh). The
+  # opener is a stand-in, since only a Mac has macOS' own, so the build
+  # checked is this machine's, of the same text.
+  an-act-opens-a-page-on-a-mac =
+    let
+      opener = pkgs.writeShellScript "open" (builtins.readFile ./tests/opened.sh);
+      open = pkgs.callPackage ./open-page-mac.nix { inherit opener; };
+    in
+    pkgs.runCommandLocal "an-act-opens-a-page-on-a-mac" { } ''
+      ${lib.getExe pkgs.bash} ${./tests/opens-a-page-on-a-mac.sh} ${lib.getExe open} "$PWD/opened"
+      touch $out
+    '';
 
   # raise-window has niri give the keys to the one window opened with the
   # app id a node of the machine says the session at its one address is

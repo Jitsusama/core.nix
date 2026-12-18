@@ -1,5 +1,5 @@
 ''
-  a workstation's account that names a folder for the list of open quests and serves local
+  a workstation's account that names a folder for the list of open hyphae and serves local
   sites lays the record that comes back into it as their open-work page every quarter of an
   hour and once within a second of its timer starting, into a folder a switch makes before it
   starts the account's units, in background.slice, by the program its own check runs, with a

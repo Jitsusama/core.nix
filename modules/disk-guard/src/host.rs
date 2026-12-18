@@ -298,7 +298,8 @@ pub struct Reclaim<'a> {
 #[derive(Clone, Copy, Debug, Default)]
 struct DeleteSpacing {
     /// Whether the guard's rest after the last delete still ran as the
-    /// pass began, so it makes none short of nearly full.
+    /// pass began, or its gathering of a healthy store's routine
+    /// deletes, so it makes none short of nearly full.
     resting: bool,
     /// Whether the store's disk read short of nearly full as the guard
     /// last measured it, so this pass spaces its deletes and waits for
@@ -411,8 +412,9 @@ impl<'a> Reclaim<'a> {
     /// For a pass on a store whose disk the guard last measured short of
     /// nearly full, or nearly full after deletes that took too little,
     /// `spaced`, which spaces its deletes, and begun while the guard rests
-    /// after its last delete, `resting`; `little` says it's spaced only
-    /// for deletes that took too little.
+    /// after its last delete or gathers a healthy store's routine
+    /// deletes, `resting`; `little` says it's spaced only for deletes
+    /// that took too little.
     #[must_use]
     pub fn spacing_deletes(mut self, spaced: bool, resting: bool, little: bool) -> Self {
         self.spacing = DeleteSpacing {

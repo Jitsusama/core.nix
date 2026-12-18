@@ -160,7 +160,7 @@ constrain".
   through a terminal's page far more than bare. A change to either is
   drawn over a screenshot of his screen before it's built. That screenshot
   holds whatever he had open, so it and the drawing are shown to him and
-  kept in the quest, never pushed, posted or put in a pull request.
+  kept in the hypha, never pushed, posted or put in a pull request.
 - **Things that feel physical.** Motion carries a thing the way it would
   move.
 - **Marks one height.** A row of marks stands level, every one's ink the

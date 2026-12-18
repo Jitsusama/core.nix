@@ -120,7 +120,7 @@ fn turned_away(held: bool) -> Failure {
     } else {
         "this machine builds for itself and turned the run away, so nothing was run here"
     };
-    Failure::new(Exit::TryAgain, what).because("take it where nix-offload said, above")
+    Failure::new(Exit::TryAgain, what).because(WHERE_SAID)
 }
 
 /// How a run asked `--here` ends on a machine that holds sessions.
@@ -132,11 +132,12 @@ fn held_here() -> Failure {
     .because("leave --here out, and nix-offload says where the run goes")
 }
 
-/// A run that went nowhere, for the reason said as it was found, on a
-/// machine that holds sessions where `held`.
+/// A run that wasn't sent, for the reason said as it was found, which
+/// its asker can put right, on a machine that holds sessions where
+/// `held`.
 fn unsent(held: bool) -> Went {
     if held {
-        Went::Unsent(held_unsent())
+        Went::Unsent(held_unsent(PUT_RIGHT))
     } else {
         Went::Nowhere
     }
@@ -160,14 +161,25 @@ pub fn turn_here(lock: &Path) -> Result<File, Failure> {
     Ok(turn)
 }
 
+/// What a run that wasn't sent does next, on a machine that holds
+/// sessions: each reason it is found unsent for is one its asker mends.
+const PUT_RIGHT: &str = "put right what the line above says and ask again, without --here";
+
+/// What a run no builder took does next, on a machine that holds
+/// sessions: there is nothing of its own to mend, and asked again it
+/// meets the same absent builder, counting the flake's checks first
+/// each time, where nix-offload has just said where the machine's runs
+/// go.
+const WHERE_SAID: &str = "take it where nix-offload said, above";
+
 /// How a run ends that went nowhere on a machine that holds sessions,
-/// for the reason said as it was found.
-fn held_unsent() -> Failure {
+/// for the reason said as it was found, told `next` what to do.
+fn held_unsent(next: &'static str) -> Failure {
     Failure::new(
         Exit::TryAgain,
         "the run went nowhere else and this machine holds sessions, so nothing was run here",
     )
-    .because("put right what the line above says and ask again, without --here")
+    .because(next)
 }
 
 /// The run sent to another machine by `nix-offload there --changed`, and
@@ -356,7 +368,11 @@ fn went(code: Option<i32>, itself: bool, held: impl FnOnce() -> bool) -> Went {
         }
         Some(NOT_TAKEN) => {
             eprintln!("changed-checks: no builder took the run");
-            unsent(held())
+            if held() {
+                Went::Unsent(held_unsent(WHERE_SAID))
+            } else {
+                Went::Nowhere
+            }
         }
         Some(code) => Went::Ended(u8::try_from(code).unwrap_or(1)),
         None => Went::Ended(1),
@@ -481,7 +497,7 @@ mod tests {
         // One no builder took isn't kept for want of a builder, which
         // is so whatever the machine holds.
         assert_eq!(
-            Went::Unsent(held_unsent()).kept(),
+            Went::Unsent(held_unsent(PUT_RIGHT)).kept(),
             Err("it wasn't sent to a builder".to_owned())
         );
     }

@@ -75,8 +75,10 @@ export function seedSayingNoKind(raw: string): string {
  * checks the provider's credentials first, which takes a moment;
  * one that hangs, as on a provider's login that can't be reached,
  * must not hold a session that would have started without a kind.
+ * A compaction's end waits as long for a move up (drift.ts), which
+ * asks pi the same and must not hold a session in its compaction.
  */
-const MOVE_WAIT_MS = 15_000;
+export const MOVE_WAIT_MS = 15_000;
 
 /** The channel of a session's bus a start's kind of work is said on. */
 export const KIND_HANDED = "session:kind-handed:v1";

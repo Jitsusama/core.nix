@@ -82,11 +82,15 @@ const GROUP_BY: Record<CostDimension, string> = {
 	quest: `COALESCE(${questOf("turns", "sessions")}, '')`,
 	document: "COALESCE(NULLIF(turns.document, ''), '')",
 	thinking: "COALESCE(turns.thinking_level, '')",
-	// The role its session was started under. None is said by name and
-	// not as the unattributed slice: it is what a session a person
-	// opens is started under, not spend whose role was lost. A session
-	// no log was read for has named none either.
-	role: `COALESCE(NULLIF(sessions.role, ''), '${NO_ROLE}')`,
+	// The role its session was started under, or for a turn stamped at
+	// or after its session's move to another, the role moved to
+	// (session-roles.ts). None is said by name and not as the
+	// unattributed slice: it is what a session a person opens is
+	// started under, not spend whose role was lost. A session no log
+	// was read for has named none either.
+	role: `CASE WHEN sessions.moved_at IS NOT NULL AND turns.timestamp >= sessions.moved_at
+		THEN sessions.moved_role
+		ELSE COALESCE(NULLIF(sessions.role, ''), '${NO_ROLE}') END`,
 };
 
 /** Everything the ledger holds, with what it holds no cost for. */

@@ -144,6 +144,20 @@ tree's git run inside the arriving session's fence,
 checkout that are given their commits and files beside one another,
 `catching-up.ts` for how long a tree has to reach origin and the
 commits its bundle left out,
+`trees-ahead.ts` for a session's trees as its ahead file names them
+before any carry is ordered, `trees-ahead-cut.ts` for those trees cut
+where the session will land, on no branch at the commit its carry
+stands on, held under the disk's line, `trees-ahead-record.ts` for
+what a machine writes down of them, `trees-ahead-held.ts` for the one
+ask at a time that cuts a session's, `trees-ahead-mark.ts`
+for the mark such a tree bears in git's own folder for it, by which
+its arrival takes it up and a later pass takes it away,
+`trees-ahead-asked.ts` for `pi-carry trees-ahead`, which a machine's
+launcher runs beside the pass that lays a scratch ahead,
+`trees-ahead-kept.ts` for how many trees a machine keeps cut ahead
+over every session, and those no pass has named for a day,
+`trees-ahead-git.ts` for the git they are cut by, which starts no
+program a repository names,
 `twin.ts`, `twin-objects.ts` for the tree
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
@@ -185,6 +199,8 @@ file, and each that stands flushed to the disk,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brings them, each counted against its done file's sum before any
 is laid and taken away once it is,
+`disk-synced.ts` for the one sync of the scratch's disk that makes
+sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
 that laying before a part goes, so an arrival asked again takes it
 up where it stood (`scratch-laid-stands.ts` is where a laying

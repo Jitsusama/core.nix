@@ -82,24 +82,21 @@ pub(super) fn said<'a>(dir: &Path, held: &'a Held) -> Said<'a> {
 
 #[cfg(test)]
 mod tests {
-    use mycelium::hold::outcome::unstarted::{AsHeld, Failed, Named};
     use mycelium::hold::outcome::{self, Outcome};
 
     use super::*;
 
+    /// What a holder keeps of a bare `pi` it couldn't find, read from
+    /// the members its file holds: this program knows the record by
+    /// its file alone.
     fn tried(id: &str) -> Unstarted {
-        Unstarted {
-            id: id.to_owned(),
-            at: "2026-12-18T05:44:10Z".to_owned(),
-            named: Some(Named::Again),
-            program: "pi".to_owned(),
-            words: 3,
-            error: "No such file or directory (os error 2)".to_owned(),
-            errno: Some(2),
-            failed: Failed::Program,
-            build: None,
-            as_held: Some(AsHeld::Unstarted),
-        }
+        let error = "No such file or directory (os error 2)";
+        let kept = serde_json::json!({
+            "id": id, "at": "2026-12-18T05:44:10Z", "named": "again", "program": "pi",
+            "words": 3, "error": error, "errno": 2, "failed": "program",
+            "as_held": "unstarted",
+        });
+        serde_json::from_value(kept).expect("what a holder keeps")
     }
 
     // A hold whose start failed and that then ended said how it ended

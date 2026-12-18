@@ -193,8 +193,17 @@ const FULL_MISS_READ_TOKENS = 1000;
  * ledger stands in (numbered.ts). `role` is the role a session was
  * started under, kept as a turn's booking is: null while no log was
  * read for it, and the empty string where one was and named none.
+ * `moved_role` and `moved_at` are the role a session was moved to
+ * part way and the ISO time of the move, null for one not moved, and
+ * `moves_read` how many bytes of its log were read for a move
+ * (session-roles.ts).
  */
-export const SESSION_COLUMNS = [{ column: "role", type: "TEXT" }] as const;
+export const SESSION_COLUMNS = [
+	{ column: "role", type: "TEXT" },
+	{ column: "moved_role", type: "TEXT" },
+	{ column: "moved_at", type: "TEXT" },
+	{ column: "moves_read", type: "INTEGER" },
+] as const;
 
 /** The views a query is written against, made again on every open. */
 /**
