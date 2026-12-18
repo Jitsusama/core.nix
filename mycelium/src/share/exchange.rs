@@ -5104,9 +5104,8 @@ impl Exchange {
     /// looked at on the first look, on one that first says a quest,
     /// on the first after a gift moved, and every
     /// [`GIVEN_LOOKED_EVERY`] after ([`gifts_moved::Looks::next`]), and between
-    /// them told
-    /// as it last was, but for the sets past the most on a look that
-    /// finds other machines linked than they were cut by
+    /// them told as it last was, but for the sets past the most on a look
+    /// that finds other machines linked than they were cut by
     /// ([`Self::linked_now`]): those are cut anew as they were last
     /// found ([`Self::cut_anew`]), so a machine that links is named
     /// on the next look and not ten on, with no mark read. With
@@ -15214,6 +15213,7 @@ mod tests {
     mod held_already;
     mod known_there;
     mod laid_before;
+    mod looks_counted;
     mod made_here;
     mod made_here_aside;
     mod own_count_above;
