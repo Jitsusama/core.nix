@@ -3608,7 +3608,9 @@ ShellRoot {
     // until the daemon serves its want, which then rings as any does; an ask raised
     // since, under a newer since, shows at once though the word still names the older;
     // and a word of another session's ask leaves this one's showing. Once its session
-    // has read his answer and asks no more, nothing of it is anywhere. Last, the session
+    // has read his answer and asks no more, nothing of it is anywhere. A look that only
+    // shows him something, listed out of reach by its session, is listed no more while
+    // the daemon says it holds his seeing it. Last, the session
     // is put out of reach again with its want served and what the bell keeps put back,
     // as the case before leaves them.
     function anAnsweredAskStaysGone(bells) {
@@ -3625,21 +3627,26 @@ ShellRoot {
             sum: served.sum };
         const mine = list => list.filter(one => String(one.address) === "OUTRCH").length;
         const before = bells();
-        // For You's count without this ask's one row, which stands as the case begins.
-        const counted = ForYouHolds.count - 1;
         const backAt = Date.now();
         let second = 0;
-        // Each list as it reads a second on, once the clock has turned and the daemon has
-        // said something else, a record no reader takes, so each is made again.
+        // Each list as it reads a second on, once the clock has turned and what he can do
+        // now is said anew, which every list of those that ask reads, so each is made
+        // again: a session's reach and what it asks are set here on the session as the
+        // lists hold it, which tells nothing, and a list is otherwise as it last read.
         const reads = () => {
             second += 1;
             Sessions.redialClock = () => backAt + second * 1000;
             Sessions.redialTick();
-            wants({ changed: [{ key: "second:agents", kind: "second", at: second }] });
+            WaitingOnYou.standing = ({});
             return [mine(Sessions.wanting), mine(Sessions.needing),
                 mine(Sessions.shownBeyondReach), mine(Sessions.unheardAsks),
                 mine(Sessions.stopped), ForYouHolds.count - counted, bells() - before];
         };
+        // For You's count without this ask's one row, which stands as the case begins,
+        // once the lists are made of what the case before left.
+        let counted = 0;
+        reads();
+        counted = ForYouHolds.count - 1;
         const row = [0, 0, 0, 1, 0, 1, 0];
         const none = [0, 0, 0, 0, 0, 0, 0];
         const shows = [1, 1, 0, 0, 0, 1, 0];
@@ -3698,12 +3705,30 @@ ShellRoot {
             JSON.stringify([taken, letGo])
                 === JSON.stringify([[0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1]]),
             JSON.stringify([taken, letGo]));
+        // One that only shows him something, listed out of reach by its session: seen, the
+        // daemon keeping that for its session, it is listed no more, and is again once the
+        // daemon holds nothing of it.
+        const shown = find("OUTSHW");
+        const seen = { key: `answer-held:agents:OUTSHW:approval@${shown.presence.wants.since}`,
+            kind: "answer-held", address: "OUTSHW", wants: "approval",
+            since: shown.presence.wants.since, sum: "00" };
+        const listed = () => Sessions.shownBeyondReach
+            .filter(one => String(one.address) === "OUTSHW").length;
+        const looks = [listed()];
+        holds({ changed: [seen] });
+        looks.push(listed());
+        holds({ changed: [], gone: [seen.key] });
+        looks.push(listed());
+        expect("a look he saw from a machine out of reach is listed no more while the daemon "
+            + "holds that for its session", JSON.stringify(looks) === "[1,0,1]",
+            JSON.stringify(looks));
         out.presence.wants = asked;
         out.reachable = false;
         out.attach = null;
         Sessions.redialClock = () => Date.now();
         Sessions.redialTick();
-        wants({ changed: [served], gone: ["second:agents"] });
+        wants({ changed: [served] });
+        WaitingOnYou.standing = ({});
         Sessions.raisings = kept[0];
         Sessions.told = kept[1];
         Sessions.unrung = kept[2];
@@ -3807,7 +3832,8 @@ ShellRoot {
         // this listens, so each name is counted once. Two readers of the
         // session list say their own part by name, so a stall says which
         // of them held it where "sessions' telling" said them together:
-        // 45 ms of one turn in his opening of 18:13:12, 16 Dec 2026.
+        // 45 ms of one turn in his opening of 18:13:12, 16 Dec 2026. For You's holding
+        // is the shell's own here, which reads those wanting and says its two parts so.
         const by = " a line from mycelium/harbour for sessions";
         const noted = Hearing.listen(false).map(span => span.name)
             .filter(name => name.endsWith(by)).map(name => name.slice(0, -by.length));
@@ -3816,6 +3842,7 @@ ShellRoot {
             noted.filter((name, at) => noted.indexOf(name) === at).join(", ")
                 === "parsing, comparing, sorting, sessions' reliving after,"
                     + " sessions' rows after, sessions' wanting after,"
+                    + " For You's holding after, For You's beside after,"
                     + " sessions' telling after, hearing", JSON.stringify(noted));
         expect("a change saying only what differs keeps the rest", unseen.here
             && JSON.stringify(unseen.kitty) === '{"socket":"unix:@kitty-600","window":1}',
@@ -6398,6 +6425,11 @@ ShellRoot {
                     }
                     if (ask.ask === "watch") {
                         const watched = JSON.stringify([ask.kind, ask.place]);
+                        // The asks he answered, watched apart: none is held as it begins.
+                        if (watched === '[["answer-held"],"agents"]') {
+                            said([{ id: ask.id, records: [] }]);
+                            return;
+                        }
                         if (watched
                             !== '[["reopen","restoring","to-reopen","arrangement","kept-places",'
                                 + '"want"],'

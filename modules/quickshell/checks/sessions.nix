@@ -402,6 +402,8 @@ in
       # For You's holding (ForYouHolds.qml) is the shell's own here, so a case reads the
       # count it makes of the sessions (tests/sessions.qml's anAnsweredAskStaysGone):
       # beside them it reads the notices kept and what he can do now, none of either.
+      # What he can do now is the case's to say anew, which makes again every list of
+      # the sessions that ask.
       notices = singleton "Notices.qml" ''
         property var live: ({})
         property var resting: ({})
@@ -409,7 +411,7 @@ in
         function mark(id, read) {}
       '';
       waiting = singleton "WaitingOnYou.qml" ''
-        readonly property var standing: ({})
+        property var standing: ({})
         readonly property var now: []
       '';
       inherit (reopenStandIns)
