@@ -6,6 +6,10 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   presence file still there as none. Each cell held senses as it did
   until a reading leaves no file out, so none is lowered for a file
   the reading couldn't tell from an ended session's.
+- `let_go.rs`: units the machine that made an agents' machine shut,
+  let go so it is asked of them once more. One a cell is refused
+  stays kept and is asked of at once, its cells refused till the
+  answer; one no cell is refused is forgotten.
 - `moved.rs`: the lines saying what moved of a cell's senses from one
   gathering to the next. A sense taken that a look then leaves out
   waits and is said by the look's line alone, and taken again is said

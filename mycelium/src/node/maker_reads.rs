@@ -43,7 +43,11 @@
 //! asked of again too as a new link reaches that end: where every
 //! unit of a source is shut no ask of it stands to fail, so an end
 //! that started again, and may judge this machine's fences anew, is known
-//! by its link alone. And each one a cell here is refused is asked of again
+//! by its link alone. One a cell here is refused is asked of at once
+//! then, with no gathering, and its cells stay refused till the answer:
+//! a reason to ask is no word that it is open
+//! ([`super::sensing::Sensing::let_go_of_maker`]). And each one a cell
+//! here is refused is asked of again
 //! ten to fifteen minutes after that end last said it is shut, drawn once a
 //! word so agents' machines it refused together ask apart, since its table,
 //! or its judgement of this machine's fences, may move without its starting
@@ -98,7 +102,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// as what it is asked of moves, and as a unit of its source
     /// comes to be asked of again though its ask reads the same
     /// ([`super::sensing::Sensing::asked_again`]), since the task
-    /// stopped asking of it as it was said to be shut. Where this node reads no machine
+    /// stopped asking of it as it was said to be shut: as its time
+    /// comes, and as it is let go while a cell is refused it, which
+    /// [`super::sensing::Sensing::shut_said_again`] tells. Where this node reads no machine
     /// as its maker, as at the machine the person works at, nothing
     /// is asked.
     pub(super) async fn read_through_maker(self) {
@@ -151,7 +157,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             again = false;
             tokio::select! {
                 () = until(self.sensing.shut_asked_again_at()) => again = true,
-                () = self.sensing.shut_said_again() => {}
+                () = self.sensing.shut_said_again() => again = true,
                 gone = told.changed() => if gone.is_err() { break },
                 gone = receptors.changed() => if gone.is_err() { break },
                 gone = taken(&mut links) => {
@@ -313,8 +319,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// Lets go of each unit `maker` said is shut, as it answers again
     /// after asks of it failed or a new link reaches it, which
-    /// `again` says, waking the gathering so each is asked of once
-    /// more.
+    /// `again` says, waking the gathering so each no cell is refused
+    /// is asked of once more as cells sense it; one a cell is refused
+    /// is asked of by [`Self::read_through_maker`] at once.
     fn shut_let_go(&self, maker: &str, again: &str) {
         let let_go = self.sensing.let_go_of_maker(maker);
         if let_go > 0 {

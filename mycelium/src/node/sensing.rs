@@ -99,6 +99,7 @@
 //! bounded by that file, and what it can hold by the grammar.
 
 mod left_out;
+mod let_go;
 mod moved;
 mod parked;
 pub(super) mod rolled;
@@ -621,8 +622,8 @@ pub(super) struct Sensing {
     /// maker shut it, with the strictest fence of those refused it.
     refused_last: Mutex<BTreeMap<String, Kind>>,
     /// Told as the machine that made this one says again that a unit kept
-    /// as shut is shut, so when it is next asked of again is read anew
-    /// ([`Self::shut_said_again`]).
+    /// as shut is shut, or as one a cell is refused is let go, so when
+    /// each is asked of again is read anew ([`Self::shut_said_again`]).
     shut_said: Notify,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
@@ -995,12 +996,12 @@ impl Sensing {
     /// asked at, so each cell here so held is refused it from the next
     /// gathering on ([`Self::refused_by_maker`]): whether that moved what
     /// is kept. Only a unit `fences` names, one this machine asked of, is
-    /// kept, at the loosest fence it was shut at, till a cell here comes to
-    /// sense it anew or that machine answers again after asks of it failed
-    /// or a new link reaches it ([`Self::let_go_of_maker`]), or answers an
-    /// ask of it without saying so ([`Self::opened_by_maker`]), as it is
+    /// kept, at the loosest fence it was shut at, till that machine answers
+    /// an ask of it without saying so ([`Self::opened_by_maker`]), as it is
     /// asked [`SHUT_ASKED_AGAIN`] or a little longer after it last said so
-    /// ([`shut_due`]); one said again is kept as said now. At most
+    /// ([`shut_due`]) and at once as it is let go ([`let_go`]), which
+    /// forgets only one no cell is refused; one said again is kept as said
+    /// now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it. What the tray held of one newly kept is let
     /// go of ([`Tray::let_go_of_shut`]): it is no newer than the word.
@@ -1049,8 +1050,9 @@ impl Sensing {
     /// ([`Self::shut_by_maker`]), saying that machine and the fence. Its
     /// cell is told that a looser cell may sense it there, and nothing of
     /// any other unit. A unit a cell senses that it didn't at the last
-    /// gathering is let go of first, so it is asked of that machine again,
-    /// as often as cells here come to sense it. Anew is the gathering's
+    /// gathering is let go of first ([`let_go::let_go`]), so it is asked of
+    /// that machine again, as often as cells here come to sense it, and a
+    /// cell refused it then is refused it still. Anew is the gathering's
     /// word, not the cell's ask: a sense said all along is new where the
     /// last gathering took it from no cell, as where it found none sensing
     /// or no unit open.
@@ -1062,15 +1064,15 @@ impl Sensing {
                 units.map(|unit| (session.clone(), unit.to_string()))
             })
             .collect();
+        let before = self.refused_last();
         let mut last = (self.sensed_last)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let mut kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        for (_, unit) in sensed.difference(&last) {
-            kept.remove(unit);
-        }
+        let anew = sensed.difference(&last).map(|(_, unit)| unit);
+        let stayed = let_go::let_go(&mut kept, &before, anew);
         *last = sensed;
         drop(last);
         let mut refused: BTreeMap<String, Kind> = BTreeMap::new();
@@ -1113,6 +1115,9 @@ impl Sensing {
         }
         drop(kept);
         self.refused_last_are(refused);
+        if stayed {
+            self.shut_said.notify_one();
+        }
     }
 
     /// Keeps `refused` as what cells were refused at the last
@@ -1127,16 +1132,13 @@ impl Sensing {
     /// machine that made this one said it is shut
     /// ([`Self::refused_by_maker`]), where it last said so
     /// [`SHUT_ASKED_AGAIN`] or longer ago, as drawn then
-    /// ([`shut_due`]), with the strictest fence of
+    /// ([`shut_due`]), or it was let go since, with the strictest fence of
     /// the cells refused it: that machine is asked of each again, so
     /// one it opens since is told ([`Self::opened_by_maker`]). Its
     /// cells stay refused till then, so none is told twice.
     pub(super) fn asked_again(&self) -> Vec<(Unit, Kind)> {
         let now = tokio::time::Instant::now();
-        let refused = (self.refused_last)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
+        let refused = self.refused_last();
         let kept = (self.shut_by_maker)
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
@@ -1149,8 +1151,8 @@ impl Sensing {
 
     /// Waits till the machine that made this one says again that a unit
     /// kept as shut is shut ([`Self::shut_by_maker`]), which moves when it
-    /// is next asked of again ([`Self::shut_asked_again_at`]) and wakes
-    /// nothing else.
+    /// is next asked of again ([`Self::shut_asked_again_at`]), or till one
+    /// a cell is refused is let go, to be asked of now ([`let_go`]).
     pub(super) async fn shut_said_again(&self) {
         self.shut_said.notified().await;
     }
@@ -1193,20 +1195,6 @@ impl Sensing {
                 kept.remove(unit);
             }
         }
-        was - kept.len()
-    }
-
-    /// Lets go of each unit `maker` was kept as saying is shut
-    /// ([`Self::shut_by_maker`]), as it answers again after asks of it
-    /// failed or a new link reaches it, since it may have read its
-    /// table anew as it started, or judge this machine's fences anew: how
-    /// many were let go, each to be asked of once more.
-    pub(super) fn let_go_of_maker(&self, maker: &str) -> usize {
-        let mut kept = (self.shut_by_maker)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let was = kept.len();
-        kept.retain(|_, held| held.maker != maker);
         was - kept.len()
     }
 
