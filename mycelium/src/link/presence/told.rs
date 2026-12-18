@@ -13,6 +13,7 @@ pub(in crate::link) mod patch;
 pub(in crate::link) mod returns;
 pub(in crate::link) mod shown;
 pub(in crate::link) mod started;
+pub(in crate::link) mod started_on;
 pub(in crate::link) mod stuck;
 pub(in crate::link) mod watched;
 

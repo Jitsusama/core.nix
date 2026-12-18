@@ -12,6 +12,10 @@
 # person's cargo, and one on a lent builder, sheds nothing: it is cargo
 # itself, in this script's place, and a run on a lent builder is to
 # build with no incremental sessions (AGENTS.md).
+#
+# An agent's cargo is waited for, not become, so a stop sent to this
+# script is passed on to it (`waited` below), and the script then ends
+# as it does, shedding nothing.
 set -euo pipefail
 
 if [[ -z "${PI_CODING_AGENT:-}" || -n "${WORK_RUNS_ELSEWHERE:-}" ]]; then
@@ -134,15 +138,59 @@ shed() {
   done
 }
 
+# The run this script waits for, and the stop it was last sent. A hangup,
+# an interrupt or a stop sent to this script alone, as by a caller that
+# knows only the process it started, would end a shell with no word for
+# it and leave the run compiling, so each is passed on to the run.
+running=
+stopped=
+pass_on() {
+  stopped=$1
+  if [[ -n "${running}" ]]; then
+    kill -s "$1" "${running}" 2>/dev/null || true
+  fi
+}
+trap 'pass_on HUP' HUP
+trap 'pass_on INT' INT
+trap 'pass_on TERM' TERM
+
+# Runs the words given and keeps their answer in `code`. The run goes
+# behind this shell, which hears a stop only while it waits and not
+# while a run stands before it. A run put behind is given no input and
+# is deaf to an interrupt, so this one is handed the script's input and
+# hears an interrupt as the script itself was asked to. A stop that came
+# before the run could be named is passed on once it can; after one,
+# the run is waited for until it is gone, and where the shell has by
+# then taken its answer the stop's own stands in for it.
+code=0
+waited() {
+  (
+    trap - INT QUIT
+    exec "$@"
+  ) <&0 &
+  running=$!
+  if [[ -n "${stopped}" ]]; then
+    pass_on "${stopped}"
+  fi
+  wait "${running}" || code=$?
+  while [[ -n "${stopped}" ]] && kill -0 "${running}" 2>/dev/null; do
+    code=0
+    wait "${running}" || code=$?
+  done
+  running=
+}
+
 # Asked with no words, a nix-offload that knows `cargo` runs what it's
 # named, here true; an older one refuses, as it would the real run, so a
 # machine not yet updated keeps its cargo working.
-code=0
 if command -v nix-offload >/dev/null 2>&1 &&
   nix-offload cargo --cargo @true@ -- >/dev/null 2>&1; then
-  nix-offload cargo --cargo @cargo@ -- "$@" || code=$?
+  waited nix-offload cargo --cargo @cargo@ -- "$@"
 else
-  @cargo@ "$@" || code=$?
+  waited @cargo@ "$@"
+fi
+if [[ -n "${stopped}" ]]; then
+  exit "${code}"
 fi
 folder=$(built "$@")
 if [[ -n "${folder}" ]]; then

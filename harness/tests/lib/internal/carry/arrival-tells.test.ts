@@ -21,7 +21,7 @@ afterEach(() => removeAll(made));
 /** A tree's line that says the one it left was put aside. */
 const ASIDE = {
 	kind: "tree",
-	path: "/home/w/world/trees/app",
+	path: "/home/w/wharf/trees/app",
 	did: "cloned",
 	earlier: "/kept/app.earlier-1",
 };
@@ -49,7 +49,7 @@ const SAID = [ASIDE, UNHELD, { kind: "sessions" }];
 
 /** How the steer of a tree put aside begins, and names {@link ASIDE}. */
 const OF_ASIDE =
-	/^This session was carried back to a machine it had left a tree on\. .*"\/home\/w\/world\/trees\/app" is kept at "\/kept\/app\.earlier-1"/;
+	/^This session was carried back to a machine it had left a tree on\. .*"\/home\/w\/wharf\/trees\/app" is kept at "\/kept\/app\.earlier-1"/;
 
 /** How the steer of a tree left unwritten begins, and names {@link UNHELD}. */
 const OF_UNHELD =
@@ -136,7 +136,7 @@ describe("telling an arrived session of its trees", () => {
 		const { teller } = telling(root);
 		const stranded = {
 			kind: "tree",
-			path: "/home/w/world/trees/app",
+			path: "/home/w/wharf/trees/app",
 			did: "refused",
 			stranded: "/kept/app.earlier-2",
 		} as const;
@@ -159,13 +159,13 @@ describe("telling an arrived session of its trees", () => {
 
 		teller.said({
 			kind: "tree",
-			path: "/home/w/world/trees/app",
+			path: "/home/w/wharf/trees/app",
 			did: "refused",
 			stranded: "/kept/app.earlier-2",
 		});
 
 		expect(steersOf(root)).toEqual([
-			"As this session arrived on this machine, a folder that is not its tree was moved out of the place its tree takes and couldn't be moved back: from \"/home/w/world/trees/app\" to \"/kept/app.earlier-2\". It is whole, and may be another session's work, which that session's commands can't reach where it lies. Nothing else says where it went, so tell the person.",
+			"As this session arrived on this machine, a folder that is not its tree was moved out of the place its tree takes and couldn't be moved back: from \"/home/w/wharf/trees/app\" to \"/kept/app.earlier-2\". It is whole, and may be another session's work, which that session's commands can't reach where it lies. Nothing else says where it went, so tell the person.",
 		]);
 	});
 
@@ -236,6 +236,36 @@ describe("telling an arrived session of its trees", () => {
 				/^couldn't tell the session which of its trees' other branches didn't come: .*ENOTDIR/,
 			),
 		]);
+	});
+
+	it("tells of a branch that gave way as its line is said, once, and as the arrival ends where it couldn't then", () => {
+		const gave = {
+			kind: "tree",
+			path: "/home/w/src/app",
+			gaveWay: "refs/pi-aside/20261218T053000Z-left-0123456789ab",
+		};
+		const root = folder(made, "steer");
+		const { teller, warned } = telling(root);
+
+		expect(teller.said(gave), "the steer's name").toEqual(expect.any(String));
+		expect(steersOf(root)).toEqual([
+			expect.stringContaining(`"/home/w/src/app": ${gave.gaveWay}.`),
+		]);
+		expect(teller.ended([gave]), "told of once already").toEqual([]);
+		expect(warned).toEqual([]);
+
+		// A file where the inboxes go: no steer can be written under it.
+		const shut = join(folder(made, "steer"), "inboxes");
+		writeFileSync(shut, "");
+		const later = telling(shut);
+		expect(later.teller.said(gave), "while it can't be").toBeUndefined();
+		expect(later.warned).toEqual([
+			expect.stringMatching(
+				/^couldn't tell the session which branches here gave way to the ones it came back with: .*ENOTDIR/,
+			),
+		]);
+		rmSync(shut);
+		expect(later.teller.ended([gave])).toHaveLength(1);
 	});
 
 	it("tells of a tree put aside once more as the arrival ends, where it couldn't as its line was said", () => {

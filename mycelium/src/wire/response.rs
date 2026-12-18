@@ -38,6 +38,9 @@ pub enum Response {
     /// id, as [`super::Request::StartedBy`] tells; one it says none of is
     /// left out.
     StartedBy(BTreeMap<String, String>),
+    /// What [`super::Request::StartedOn`] is answered, as
+    /// [`super::StartedOn`]'s note says.
+    StartedOn(BTreeMap<String, Vec<super::StartedOn>>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row
     /// of on its machine, is left out ([`super::Request::Returns`]).
@@ -250,8 +253,9 @@ pub enum Response {
     Carrying,
     /// How the lines of a link fared is noted ([`super::Request::Fared`]),
     /// an arrival asked after began no session
-    /// ([`super::Request::Unbegun`]), or how holds ended on another machine
-    /// is kept ([`super::Request::EndedFrom`]).
+    /// ([`super::Request::Unbegun`]), how holds ended on another machine
+    /// is kept ([`super::Request::EndedFrom`]), or a landing's lay is
+    /// taken in hand ([`super::Request::BulkLanded`]).
     Noted,
     /// What became of the trees a carry left on the machine asked
     /// to let them go ([`super::Request::SettleAsked`]).

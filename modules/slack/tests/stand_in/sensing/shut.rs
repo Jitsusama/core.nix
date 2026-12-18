@@ -39,7 +39,7 @@ fn a_conversation_slack_lists_as_a_channel_and_says_is_direct_is_read_for_no_cel
 }
 
 #[test]
-fn what_waits_on_the_person_costs_slack_one_ask_of_what_a_conversation_is_once() {
+fn what_waits_costs_slack_a_search_every_other_round_and_one_ask_of_a_conversation() {
     // Rounds enough that what waits was handed on in many of them.
     const ROUNDS: usize = 12;
     let stand_in = StandIn::new(planted);
@@ -71,11 +71,19 @@ fn what_waits_on_the_person_costs_slack_one_ask_of_what_a_conversation_is_once()
             at.unwrap_or_else(|| panic!("{asked} was asked by the daemon telling no cell alone"));
         more.remove(at);
     }
+    let searches = more.len();
+    more.retain(|line| !line.contains("search.messages?"));
+    assert_eq!(
+        searches - more.len(),
+        ROUNDS / 2,
+        "over as many rounds, a daemon telling a cell what waits searches Slack for \
+         the person's mentions every other round: {more:?}"
+    );
     assert_eq!(
         more.len(),
         1,
-        "over as many rounds, a daemon telling a cell what waits asks Slack what one \
-         telling no cell does and one thing more: {more:?}"
+        "and beyond that asks Slack what one telling no cell does and one thing \
+         more: {more:?}"
     );
     assert!(
         more[0].contains("conversations.info?channel=C4 "),

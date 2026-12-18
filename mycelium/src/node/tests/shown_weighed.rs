@@ -29,19 +29,11 @@ async fn one_told_as_a_machines_end_says_it_with_a_list_of_no_leases_is_listed()
     let tern = &mut machines[0];
     tern.opens(&["wren"]).await;
 
-    let link::Frame::Presence { session, body, .. } = tells("s-wren", "WRENAA", "wren") else {
+    let mut as_said = tells("s-wren", "WRENAA", "wren");
+    let link::Frame::Presence { leases, .. } = &mut as_said else {
         panic!("a room's word is a presence");
     };
-    let as_said = link::Frame::Presence {
-        session,
-        body,
-        leases: Some(Vec::new()),
-        held: None,
-        stuck: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    };
+    *leases = Some(Vec::new());
     tern.says(&[as_said]).await;
 
     let listed = skiff.lists_one("s-wren").await;
@@ -118,6 +110,7 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             started_by: started_by.then(|| "OAR001".to_owned()),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     };
     let lease = json!({"kind": "changing", "what": "src/link/shown.rs"});
@@ -137,6 +130,7 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             started_by: None,
             held_before: before.iter().map(|id| (*id).to_owned()).collect(),
             returning,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     };
 

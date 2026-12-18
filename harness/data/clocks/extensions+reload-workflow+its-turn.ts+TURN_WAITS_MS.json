@@ -1,0 +1,7 @@
+{
+	"name": "TURN_WAITS_MS",
+	"where": "extensions/reload-workflow/its-turn.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long a session holds off its next ask to be started again once its node has told it to wait its turn under a newly laid harness, where another session of the machine goes first. A start made again takes about half a minute to present from its new program, and a session reads its node's link each half minute, so a minute on is the first look by which the one that went first has most likely come back. Sooner would ask a node again for a verdict it can't have yet; the ten minutes any other refusal holds would bring every lay to all but one session of a machine ten minutes late."
+}

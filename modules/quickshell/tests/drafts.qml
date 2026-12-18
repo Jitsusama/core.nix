@@ -79,5 +79,17 @@ QtObject {
         Expect.same("a file not written here gives nothing back",
             Drafts.read("not json", now), Drafts.empty());
         Expect.same("nor does none at all", Drafts.read("", now), Drafts.empty());
+        // What read leaves out for its age is named, so words kept there that went with
+        // it are said (Drafts.qml), never dropped in silence.
+        const aging = JSON.stringify({ drafts: {
+            old: { text: "a", caret: 0, at: now - 7 * day },
+            older: { text: "b", caret: 0, at: now - 9 * day },
+            fresh: { text: "c", caret: 0, at: now - 7 * day + 1 },
+            undated: { text: "d", caret: 0 },
+            wordless: { caret: 0, at: now - 9 * day } }, sending: {} });
+        Expect.same("the drafts a week old or older are named, which read leaves out",
+            [Drafts.agedOut(aging, now), Object.keys(Drafts.read(aging, now).drafts),
+                Drafts.agedOut("not json", now), Drafts.agedOut("", now)],
+            [["old", "older", "undated"], ["fresh"], [], []]);
     }
 }

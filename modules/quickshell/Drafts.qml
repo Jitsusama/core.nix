@@ -19,6 +19,7 @@ import Quickshell.Io
 import QtQuick
 import "Kept.js" as Kept
 import "launcher/Drafts.js" as Drafts
+import "launcher/TalkSentOn.js" as TalkSentOn
 
 Scope {
     id: root
@@ -114,7 +115,21 @@ Scope {
         }
     }
 
-    Component.onCompleted: state = Drafts.read(file.text(), Date.now())
+    // His words kept from a refusal unheard (launcher/Now.qml's refusedKeep) are among
+    // the drafts, and go as any draft a week old does: each is said as it goes, since no
+    // answer of his let it go, and the file is written again at once, so the next start
+    // finds none to say twice.
+    Component.onCompleted: {
+        const text = file.text();
+        const now = Date.now();
+        state = Drafts.read(text, now);
+        const aged = Drafts.agedOut(text, now).map(key => TalkSentOn.keptAddress(key))
+            .filter(address => address !== "");
+        for (const address of aged)
+            console.info(TalkSentOn.agedSaid(address));
+        if (aged.length > 0)
+            settling.restart();
+    }
 
     // As the shell stops, what's still waiting, going or owed is written
     // before it goes.

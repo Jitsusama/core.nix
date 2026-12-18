@@ -146,6 +146,17 @@ QtObject {
             + "beats the hold, and it falls",
             Grounds.reads(unsat, Object.assign({}, sat, { tiles: [west] }), null),
             { asks: true, on: half, holds: false, falls: true, waits: false });
+        // A real niri at a sixteenth of its pace, 2026-12-18: her window taken back
+        // into its stack, the tiles were heard before she rode, and the row fell.
+        const moved = { home: { x: 703, y: 428 }, tiles: [west, lower] };
+        expect("her seat said on her own window, moved from under them, and she yet to go "
+            + "with it: the row holds as she does, a puppy afoot too, and falls only if "
+            + "she walks off instead",
+            [read(moved, lower), Grounds.reads(Object.assign({}, kept, { afoot: true }),
+                Object.assign({}, sat, moved), lower).holds,
+                read(Object.assign({ sitting: false }, moved), lower).falls,
+                read(Object.assign({ departing: true }, moved), lower).falls],
+            [{ asks: true, on: half, holds: true, falls: false, waits: false }, true, true, true]);
         // A real niri under load, 2026-12-17: her window was taken into a column as
         // the puppy ran the last of its way to her, and it ran on, hailed and stood
         // where no window was until she moved.

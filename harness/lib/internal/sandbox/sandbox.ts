@@ -350,12 +350,12 @@ export function neverKept(name: string): boolean {
  * named `x,/home/someone` would grant the whole home beside it; a rule
  * holding a comma refuses the command.
  *
- * Where the machine's grants close the network (`closed`), landrun is
- * told of no network, so Landlock refuses TCP, and the command runs
- * in a network namespace of its own, since a datagram leaves under
- * Landlock alone: the root it already runs in has one, or bubblewrap
+ * Where the machine's grants close the network, the command runs in a
+ * network namespace of its own, which holds a loopback and nothing
+ * else: the root it already runs in has one, or (`closed`) bubblewrap
  * lays one around landrun, and where no bubblewrap was found no
- * command runs.
+ * command runs. The namespace alone closes it, so Landlock lets TCP
+ * through, and a command serves and dials itself there.
  */
 export function sandboxedCommand(
 	command: string,
@@ -370,15 +370,15 @@ export function sandboxedCommand(
 			`the strict sandbox won't run in or grant ${split[1]}, whose comma landrun would read as two paths, so no command runs`,
 		);
 	}
-	if (closed?.by === "bwrap" && closed.bwrap === undefined) {
+	if (closed && closed.bwrap === undefined) {
 		return refusedCommand(
 			"this machine's grants close the network to strict commands, which needs bwrap to lay each command a network of its own, and none was found among the system's programs, so no command runs",
 		);
 	}
 	const apart =
-		closed?.by === "bwrap" && closed.bwrap !== undefined
-			? [quoted(closed.bwrap), NETWORK_OF_ITS_OWN]
-			: [];
+		closed?.bwrap === undefined
+			? []
+			: [quoted(closed.bwrap), NETWORK_OF_ITS_OWN];
 	const refused = [...WITHHELD, ...NEVER].join("|");
 	const kept = KEPT.join("|");
 	const flags = rules.map(([flag, value]) => `${flag} ${quoted(value)}`);
@@ -392,7 +392,7 @@ export function sandboxedCommand(
 			...apart,
 			quoted(landrun),
 			...flags,
-			closed ? "--ignore-missing" : "--unrestricted-network --ignore-missing",
+			"--unrestricted-network --ignore-missing",
 			...handed.map(([name]) => `--env ${name}`),
 			`"\${__pi_env[@]}" --env ${SANDBOXED_COMMAND}`,
 			`-- bash -c ${quoted(stub)}`,
@@ -404,19 +404,19 @@ export function sandboxedCommand(
 const NO_ROWS: MachineHidden = { places: [], from: "" };
 
 /**
- * How a strict command's network is closed where its machine's grants
- * close it: by the root it runs in, which has a network namespace of
- * its own, or by bubblewrap laid around landrun, which is none where
- * the machine has no bubblewrap.
+ * What closes a strict command's network where its machine's grants
+ * close it and no root it runs in has a network namespace of its own:
+ * bubblewrap laid around landrun, which is none where the machine has
+ * no bubblewrap.
  */
-export type NetworkClosed =
-	| { readonly by: "root" }
-	| { readonly by: "bwrap"; readonly bwrap: string | undefined };
+export interface NetworkClosed {
+	readonly bwrap: string | undefined;
+}
 
 /**
  * What bubblewrap is told so a command runs as it would, in a network
- * namespace of its own with nothing in it: every path as it is, the
- * devices too, and the account mapped to itself.
+ * namespace of its own with only a loopback in it: every path as it
+ * is, the devices too, and the account mapped to itself.
  */
 const NETWORK_OF_ITS_OWN = "--unshare-user --unshare-net --dev-bind / / --";
 
@@ -1336,9 +1336,7 @@ export function wrapFor(
 					: NO_GRANTS;
 			const grants = served ? servedGrants : machines;
 			const closed: NetworkClosed | undefined =
-				grants.network === false
-					? { by: "bwrap", bwrap: sandbox.bwrap }
-					: undefined;
+				grants.network === false ? { bwrap: sandbox.bwrap } : undefined;
 			// No strict session's command is let through to the node's worker
 			// socket, which leads to the mesh and every machine on it: strict
 			// is the fence for a stranger's text, and a command there that

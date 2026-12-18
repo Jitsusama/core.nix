@@ -62,6 +62,9 @@ machine says it lays them: one archive first, parts only where
 something stayed for its size,
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
+`scratch-weighed.ts` for the bytes of each needed path that stays,
+and of a folder its entries, which a done file says and names the
+heaviest by,
 `scratch-keep.ts` for the list a session writes of what it keeps
 of the folders left so (`KEEP`, right in its scratch, read to
 64 KiB and 256 lines, past either of which it keeps nothing and
@@ -138,7 +141,9 @@ commits its bundle left out,
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
 twice gives a folder, `origin-view.ts`, `room-tree.ts`,
-`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
+`room-store.ts`, `room-takes.ts`, `left-here.ts` for a branch that
+stands where its session's own leaving of this machine left it,
+which gives way to the one that comes back, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
 a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `tree-mark.ts` for the mark a room's tree bears in its folder, naming
@@ -149,6 +154,7 @@ the node's account may stand in it,
 make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
+and what its packing left where a mebibyte or more of it stayed,
 `scratch-late.ts` for the archive that lands after its arrival came
 on, laid by `pi-carry lays`, which the session's pi asks as a run of
 it begins,

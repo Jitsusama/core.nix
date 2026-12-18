@@ -55,6 +55,7 @@ import {
 	type RoomTrees,
 	whyNotRun,
 } from "./room-git.ts";
+import { WIDE } from "./scratch-parts-packed.ts";
 import { headOf } from "./stays-here.ts";
 import {
 	type ScratchOf,
@@ -524,7 +525,12 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 /**
  * The paths of a scratch that stay only for their size: said as
  * going or staying by how the carry sends the scratch, which isn't
- * known as the note is written, and which its arrival says.
+ * known as the note is written, and which its arrival says where
+ * much stayed (scratch-told.ts) and the machine it lands on holds a
+ * harness that tells of it, which this one can't know. A folder that takes the scratch past
+ * the entries a carry in parts walks stays whole either way, which
+ * the walk this note is written by, on one archive's bounds, can't
+ * tell of any one folder: so the bound is said, with the way past it.
  */
 function sizedSaid(sized: ScratchThere["sized"]): string[] {
 	if (sized === undefined) return [];
@@ -534,7 +540,7 @@ function sizedSaid(sized: ScratchThere["sized"]): string[] {
 	const named = sized.names.map(nameSaid).join(", ");
 	const rest = sized.more > 0 ? ` and ${sized.more} more` : "";
 	return [
-		`${counted(entries, "entry", "entries")} past what one archive takes, which ${one ? "goes" : "go"} where the carry sends the scratch in parts and ${one ? "stays" : "stay"} where it doesn't, as the session is told where it arrives: ${named}${rest}`,
+		`${counted(entries, "entry", "entries")} past what one archive takes, which ${one ? "goes" : "go"} where the carry sends the scratch in parts and ${one ? "stays" : "stay"} where it doesn't, as the carry's done file says with the bytes of each and the session is told where it arrives, of a mebibyte or more, by a harness that tells of what stayed, but for a folder that takes the scratch past ${WIDE.entries} entries, which stays whole either way unless it is packed as one file in the scratch first: ${named}${rest}`,
 	];
 }
 

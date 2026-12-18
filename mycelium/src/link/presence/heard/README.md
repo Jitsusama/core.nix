@@ -33,6 +33,10 @@ on its machine, a file for each part of it.
   stub's time off, a test of the sources lists the end's file among
   those that read or lay another's `at` (`READS_ANOTHERS_AT` in
   `tests/sources/ats.rs`), and no test changes in a move.
+- `vouched.rs`: a worker's word of a starter whose address shows on
+  another machine. Whether a row that machine sent lists the hold
+  among those its session's cell started, and the judging again of
+  each word not kept as the rows move.
 - `left.rs`: the ends a link still held as it ended. The handing of
   them to the one watch a machine has, which outlives its links, and
   that watch's looks until each is carried out, taken back or given

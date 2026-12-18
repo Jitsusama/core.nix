@@ -68,6 +68,25 @@ function here(steers?: string) {
 	return { handed, warned, told, ends };
 }
 
+/**
+ * A real arrival of what was carried into `from`, its lines said to
+ * the machine and its end with them: whether it came whole, and what
+ * the session heard.
+ */
+async function arrivesFrom(from: string) {
+	const { handed, told } = here();
+	const { whole, said } = await arriveAt(
+		folder(made, "arriving"),
+		from,
+		undefined,
+		[],
+		{ scratchLaid: handed.arriving.scratchLaid },
+	);
+	for (const line of said) handed.arriving.say(line);
+	handed.ended(whole, "/home/w/scratch/arrivals/it.json");
+	return { whole, heard: told() };
+}
+
 describe("what an arrived session is told of the scratch it lacks", () => {
 	it("tells it of an archive that wasn't laid, with why, where the rest is and whom to tell", () => {
 		const { handed, told, ends } = here();
@@ -89,22 +108,12 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 		wrote(scratch, "labs/out.txt", "ran\n");
 		const { from } = await carried(undefined, { scratch });
 		rmSync(join(from, ARCHIVE));
-		const { handed, told } = here();
 
-		const { whole, said } = await arriveAt(
-			folder(made, "arriving"),
-			from,
-			undefined,
-			[],
-			{ scratchLaid: handed.arriving.scratchLaid },
-		);
-		for (const line of said) handed.arriving.say(line);
-		handed.ended(whole, "/home/w/scratch/arrivals/it.json");
+		const { whole, heard } = await arrivesFrom(from);
 
 		expect(whole, "the arrival ended whole").toBe(true);
 		// The arrival says the size its done file gave, which is the
 		// packing's to choose, so only the words either side are held.
-		const heard = told();
 		expect(heard).toEqual([
 			expect.stringContaining(
 				`What wasn't laid, in the arrival's words, where a name is the archive's own and nothing checked it: "${ARCHIVE}", because "the archive isn't here, `,
@@ -116,6 +125,26 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 		expect(heard[0]).toContain(
 			`Where the archive lands later, \`pi-carry lays --session ${SESSION}\` lays it, which a pi of this harness asks as a turn of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
 		);
+	});
+
+	// As on 18 December 2026: every file of the archive is laid, and a
+	// mebibyte stayed where the scratch was packed, under a name no
+	// carry takes (lib/internal/carry/scratch-told.ts says the rest).
+	it("tells it of a mebibyte its packing left, as a real arrival finds it", async () => {
+		const scratch = join(folder(made, "left"), QUEST);
+		wrote(scratch, "labs/out.txt", "ran\n");
+		wrote(scratch, "clone/.git/HEAD", "ref: refs/heads/main\n");
+		wrote(scratch, "clone/big.bin", "b".repeat(1024 * 1024));
+		const { from } = await carried(undefined, { scratch });
+
+		const { whole, heard } = await arrivesFrom(from);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(heard).toEqual([
+			expect.stringContaining(
+				`kestrel still holds what this session's carry left of its hypha's scratch where it packed it. By its done file, which nothing checked, that is needed paths of 1048597 bytes weighed, the heaviest: "clone/" (1048597 bytes, 3 entries), because "a git checkout". Nothing brings`,
+			),
+		]);
 	});
 
 	it("tells it of what stayed as it stood here, not written over, under its own opening", () => {

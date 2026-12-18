@@ -41,7 +41,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	kind: Type.Optional(
 		Type.String({
 			description:
-				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report.",
+				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report. inoculate: build, study, find, lead, chore, report, list or watch, which picks the model.",
 		}),
 	),
 	note: Type.Optional(

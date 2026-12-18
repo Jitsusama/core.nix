@@ -26,7 +26,7 @@ pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod answer;
-pub use answer::Answer;
+pub use answer::{Answer, Reply};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -34,7 +34,7 @@ pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod bulk;
-pub use bulk::{BulkAsked, BulkFared, BulkPart};
+pub use bulk::{BulkAsked, BulkFared, BulkLanded, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -119,6 +119,8 @@ mod start;
 pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
 pub use started::{CutTree, NOTHING_STARTED, Started, StartsAct, nothing_started};
+mod started_on;
+pub use started_on::{StartedOn, StartedOnSaid};
 mod stay;
 pub use stay::Stay;
 mod tell;
@@ -177,6 +179,8 @@ pub enum Request {
     /// ids given, its book's starter or else the cell its line keeps as asking
     /// a start relayed here, for a link's end to say beside presences.
     StartedBy(Vec<String>),
+    /// The holds each address started elsewhere, as [`StartedOn`]'s note says.
+    StartedOn(Vec<String>),
     /// What this machine's node says of the return after a boot of
     /// each of its sessions named by its id, and of the holds each
     /// stood in before ([`Returned`]): [`Returned::MOST`] ids at
@@ -360,6 +364,8 @@ pub enum Request {
     BulkSend(BulkAsked),
     /// How each part of such a send fared ([`Response::BulkFared`]).
     BulkFared(BulkAsked),
+    /// Every part of a session's scratch landed here ([`BulkLanded`]).
+    BulkLanded(BulkLanded),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -559,9 +565,9 @@ pub enum Request {
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
     /// ([`Unbegun`]), answered [`Response::Noted`] where none did:
-    /// no hold here names the session, none of it waits to start,
-    /// and none was ever present here. Anything else is refused
-    /// saying which, and is no yes. A node answers it only to the
+    /// no hold here names the session, none of it waits to start, and
+    /// none was present here since its start was asked. Anything else
+    /// is refused saying which, and is no yes. It is answered only to the
     /// end of its link with the machine that asks, which says that
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
@@ -802,17 +808,7 @@ pub enum Request {
         #[serde(default)]
         after: u64,
     },
-    /// Search what this machine's sessions wrote, as the node of the
-    /// linked machine `from` asks for the person, answered
-    /// [`Response::Recalled`] by this machine's reader alone: a node
-    /// asks no other machine on. Only the end of the link to `from`
-    /// is to ask it. The request proves nothing of who asks, so a
-    /// node answers it only where it keeps which machine made it and
-    /// would take a start the same asker relayed in these words as
-    /// that maker's ([`Request::Relayed`]). A machine that keeps no
-    /// maker answers none, so no agents' machine is answered what the
-    /// sessions of the person's own machine wrote. A variant of its own: a
-    /// node too old to know it refuses it whole.
+    /// A recall for a linked machine, as [`RecallFor`]'s note says it.
     Recall(RecallFor),
     /// Say the entries of the log a session writes, as the reader
     /// of the machine that runs it says them: this machine's, or
@@ -1014,9 +1010,6 @@ impl Secret {
         }
     }
 }
-
-/// The node's answer to one request.
-pub type Reply = Result<Response, String>;
 
 #[cfg(test)]
 mod tests;
