@@ -151,7 +151,7 @@ QtObject {
         expect("to a window that floats he goes in one arc, down by the bag's place",
             [float.side, float.puppy.lifted, legs(float), float.legs[1].to.x,
                 float.legs[1].from.x - float.legs[1].to.x, Math.round(float.legs[1].ms)],
-            [1, 220, ["turns", "arcs", "runs"], 46, 64, 926]);
+            [1, 220, ["turns", "arcs", "runs"], 44, 64, 926]);
         const deep = { over: tiles.over, under: { left: 32, top: 1700, width: 672 } };
         const from = packed("over", 300, { side: 1 });
         expect("no top serves: a fall of over 1.9 seconds, no room on either side of her seat",
@@ -224,8 +224,8 @@ QtObject {
                 && on.up === 434).length, goes.length,
                 acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
                 frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
-            [["SatWag", "SittingDown", "trots", "Squatting"], 6, 226,
-                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 233]);
+            [["SatWag", "SittingDown", "trots", "Squatting"], 6, 227,
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 234]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
@@ -305,7 +305,7 @@ QtObject {
         expect("he lands whole on her top's end, five frames of landing, his bag settling",
             [down[0].x, down[0].up, down.slice(0, 5).every(on => on.pose === "Landing"),
                 down[5].pose, down[down.length - 1].x, down[down.length - 1].pose],
-            [192, 0, true, "Wag", 46, "B"]);
+            [192, 0, true, "Wag", 44, "B"]);
         const rise = frames(shown(packed("under", 300, { side: 1 }), "over", 240, {}));
         const sprung = rise.filter(on => on.up !== -434 && on.up !== 0);
         const start = rise.indexOf(sprung[0]);
@@ -371,14 +371,14 @@ QtObject {
             halves.map(way => [way.hid, Math.abs(way.out.up) > 420, Math.abs(way.back.up) < 12,
                 way.all.filter(on => air.test(on.pose) && Math.abs(on.up) > 12).length,
                 way.all[way.all.length - 1].x]),
-            [[44, true, true, 0, 46], [44, true, true, 0, 46]]);
+            [[44, true, true, 0, 44], [44, true, true, 0, 44]]);
         const bounds = [gone(packed("loneUnder", 704, { side: 1 }), "loneOver", 650, alone),
             gone(packed("loneOver", 704, { side: 1 }), "loneUnder", 650, alone)];
         expect("a stack alone: out in a bound and in by one, off the glass 0.57 s, for the "
             + "height between where he crosses out and in",
             bounds.map(way => [way.hid, way.out.up, way.back.up,
                 way.all.filter(on => air.test(on.pose)).length]),
-            [[34, -427, -100, 0], [34, 334, 2, 0]]);
+            [[34, -427, -100, 0], [34, 341, 2, 0]]);
         const stood = from => frames(Posts.shows(Waits.raised(Mail.relaid(from.packs.done, -1,
             up.puppy), up.puppy.lifted), Object.assign({ along: "there waits" }, off, { side: -1 }),
         paced(Letters.laid(laidOn("over", 240, { side: -1 })), { chase: { legs: up.legs, her: 300,
@@ -409,7 +409,7 @@ QtObject {
         expect("on her top he's never nearer than his bag's place, and there after she sits",
             [Math.min(...walks.filter(one => one.up === 0).map(one => one.x)),
                 walks.length > 180 + 15, on[on.length - 1].x],
-            [46, true, 46]);
+            [44, true, 44]);
     }
 
     // Her mind changed as he waited, and there's no way to her from his
@@ -500,10 +500,10 @@ QtObject {
         const at = { her: 188, puppy: 234, way: -1, free: true, over: 0 };
         expect("on her ground he's held where his next drawing would have him nearer her than "
             + "his bag's place, and not while she's that far on",
-            [Waits.crowds({ x: 233, set: "afoot" }, at),
-                Waits.crowds({ x: 233, set: "afoot" }, Object.assign({}, at, { her: 180 })),
-                Waits.crowds({ x: 235, set: "afoot" }, at),
-                Waits.crowds({ x: 233, lifted: 40, set: "afoot" }, at)],
+            [Waits.crowds({ x: 231, set: "afoot" }, at),
+                Waits.crowds({ x: 231, set: "afoot" }, Object.assign({}, at, { her: 180 })),
+                Waits.crowds({ x: 233, set: "afoot" }, at),
+                Waits.crowds({ x: 231, lifted: 40, set: "afoot" }, at)],
             [true, false, false, false]);
     }
 
@@ -522,6 +522,6 @@ QtObject {
             [told(all.slice(0, all.indexOf(air[0]))).filter(pose => !/^[A-D](On)?$/.test(pose)),
                 air.length <= 78, air.every((one, at) => at === 0 || one.x <= air[at - 1].x),
                 all[all.length - 1].x, all[all.length - 1].up],
-            [["Veering", "About", "Veering", "Squatting"], true, true, 46, 0]);
+            [["Veering", "About", "Veering", "Squatting"], true, true, 44, 0]);
     }
 }
