@@ -25,6 +25,7 @@ import { constants as fsConstants } from "node:fs";
 import { access, readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { mirroredRunsDir } from "./engine.ts";
+import { type RoundsRoad, roundsAsked } from "./rounds-asked.ts";
 
 /** A mirror that could be read: its folder, and when its newest ledger was written. */
 interface Mirror {
@@ -50,7 +51,7 @@ const COUNTS_ONCE_CARRIED =
  * Each machine's mirrored ledger, a folder or a link to one a node, in
  * name order. A stray file beside them is left out.
  */
-export async function mirroredLedgers(): Promise<Mirrors> {
+async function mirroredLedgers(): Promise<Mirrors> {
 	const root = mirroredRunsDir();
 	let nodes: Awaited<ReturnType<typeof readNodes>>;
 	try {
@@ -91,6 +92,25 @@ export async function mirroredLedgers(): Promise<Mirrors> {
 		}
 	}
 	return { ledgers, trouble };
+}
+
+/**
+ * The mirrors as they stand once each machine named has been asked for
+ * the rounds it holds on the change at `page`, where it has one, or
+ * on its head commit `head`, and its answer laid among them
+ * (rounds-asked.ts), by `road` where a test gives one. What came of the asks
+ * is said first among the trouble.
+ */
+export async function mirrorsOnceAsked(
+	page: string | undefined,
+	head?: string,
+	road?: RoundsRoad,
+): Promise<Mirrors> {
+	const asked = await roundsAsked(page, head, road);
+	const read = await mirroredLedgers();
+	return asked === undefined
+		? read
+		: { ...read, trouble: [asked, ...read.trouble] };
 }
 
 /**

@@ -1400,9 +1400,36 @@ paths.
 Proposing or merging waits for a council of ours. A round run on
 another machine counts once its ledger is mirrored here, in the
 review state's `runs-from/<node>/*.json`: the files of that
-machine's `review/runs`, on local disk. The harness only reads it,
-and only when this machine's ledger has no council for the change;
-a unit outside the harness fills it. A refusal names the mirrors it
+machine's `review/runs`, on local disk. It is read only when this
+machine's ledger has no council for the change.
+
+Two things fill it. Whatever outside the harness copies a machine's
+ledger there is one. The other is the gate itself: before it reads
+the mirrors for a hosted change, it asks each machine the settings
+name for the rounds that machine holds on it, and lays each answer in
+that machine's mirror (`rounds-asked.ts`), so a round ended on
+another machine counts at the next ask and no timer stands between.
+The machines are named in the `review` section:
+
+```json
+{ "review": { "roundsFrom": ["kestrel", "osprey"] } }
+```
+
+Each is asked through this machine's node, as `mycelium act
+council-rounds --on kestrel -- PAGE/commits/HEAD`: the change's own
+page, its head commit under it. A machine answers only where its
+configuration declares that act, running `scripts/pi-rounds-here.ts`
+as the account that holds the ledger, taking one https address on the
+hosts changes live on. It hands back the ledger of the change the page
+names and each ledger with a round that read the commit, which is how
+a council held on a range before it was put up crosses too. An answer
+is laid only where it is a ledger of the change asked of, or of a
+round at its head; a refusal says what each machine answered (`kestrel
+holds none`, `osprey couldn't be asked ("...")`). A range no host
+holds has no page and is asked of no machine, and a strict session
+asks none, since its node refuses the word.
+
+A refusal names the mirrors it
 asked, each with the age of its newest file (`kestrel (newest file
 9 min old)`, or `no file`), and any it couldn't read
 (`mirrored-ledgers.ts`). Where it names a council as missing it
@@ -1415,7 +1442,8 @@ head, and nothing in the refusal said the mirror was behind. The age
 is the file's time of writing as this machine's disk has it: the
 other machine's where the copy keeps times, the copy's where it
 doesn't. Whatever fills the folder is trusted as this machine's own
-ledger is.
+ledger is: a machine named in `roundsFrom`, anything there that can
+write its ledger, and the nodes between are trusted so.
 
 ### A Change the Checkout Doesn't Hold
 

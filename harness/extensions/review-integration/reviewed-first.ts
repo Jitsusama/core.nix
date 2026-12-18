@@ -96,10 +96,12 @@
  * is asked first, and only when it holds none, each other machine's
  * mirrored under runs-from, a folder a node holding the files of that
  * machine's review/runs directly (a link to such a folder counts too).
- * The mirror is filled from outside the harness and only read here, so
- * a round run on the Mac while the desktop's memory holds councils back
- * still lets the change through, and no ledger takes in another
- * machine's rounds. A refusal names the mirrors it asked and how old
+ * Before the mirrors are read for a hosted change, each machine the
+ * settings name is asked through this machine's node for the rounds it
+ * holds on it, and its answer laid in its mirror (rounds-asked.ts);
+ * what else fills a mirror is outside the harness. So a round run on
+ * another machine lets the change through at the next ask, and no
+ * ledger takes in another machine's rounds. A refusal names the mirrors it asked and how old
  * each one's newest file is, and says so when they couldn't be listed
  * (mirrored-ledgers.ts).
  */
@@ -117,9 +119,10 @@ import { removeTree } from "../../lib/internal/files/remove-tree.ts";
 import { runDir } from "./engine.ts";
 import {
 	type Mirrors,
-	mirroredLedgers,
+	mirrorsOnceAsked,
 	mirrorsSaid,
 } from "./mirrored-ledgers.ts";
+import type { RoundsRoad } from "./rounds-asked.ts";
 import { timedRead } from "./slow-calls.ts";
 
 /** How many of a change's commits are asked about, newest first. */
@@ -222,10 +225,10 @@ interface Ledgers {
  * are. A node is meant to be a local copy: a link to a network mount
  * that hangs would hang the gate with it.
  */
-function realmLedgers(): Ledgers {
+function realmLedgers(page?: string, head?: string): Ledgers {
 	let listing: Promise<Mirrors> | undefined;
 	const mirrors = () => {
-		listing ??= mirroredLedgers();
+		listing ??= mirrorsOnceAsked(page, head, standIns.road);
 		return listing;
 	};
 	return {
@@ -275,24 +278,42 @@ export type StartsCouncil = (
  * read a change, and who starts the council a proposal waits on
  * (tools/offer-council.ts). One value, so only a test replaces either.
  */
-let standIns: { witnesses?: Witnesses; starts?: StartsCouncil } = {};
+let standIns: StandIns = {};
+
+/** Each thing a test may put in the gate's place. */
+interface StandIns {
+	witnesses?: Witnesses;
+	starts?: StartsCouncil;
+	/** The road other machines are asked for their rounds by (rounds-asked.ts). */
+	road?: RoundsRoad;
+}
+
+/** Put `next` in the gate's place, each that is undefined taken out. */
+function standIn(next: {
+	witnesses: Witnesses | undefined;
+	starts: StartsCouncil | undefined;
+	road: RoundsRoad | undefined;
+}) {
+	standIns = {
+		...(next.witnesses === undefined ? {} : { witnesses: next.witnesses }),
+		...(next.starts === undefined ? {} : { starts: next.starts }),
+		...(next.road === undefined ? {} : { road: next.road }),
+	};
+}
 
 /** Judge councils by `witnesses` instead of the ledgers, for a test. */
 export function witnessCouncilsWith(witnesses: Witnesses | undefined): void {
-	const { starts } = standIns;
-	standIns = {
-		...(witnesses === undefined ? {} : { witnesses }),
-		...(starts === undefined ? {} : { starts }),
-	};
+	standIn({ witnesses, starts: standIns.starts, road: standIns.road });
 }
 
 /** Start councils by `starts` instead of `review_ask`, for a test. */
 export function startCouncilsWith(starts: StartsCouncil | undefined): void {
-	const { witnesses } = standIns;
-	standIns = {
-		...(witnesses === undefined ? {} : { witnesses }),
-		...(starts === undefined ? {} : { starts }),
-	};
+	standIn({ witnesses: standIns.witnesses, starts, road: standIns.road });
+}
+
+/** Ask other machines by `road` instead of this machine's node, for a test. */
+export function askRoundsBy(road: RoundsRoad | undefined): void {
+	standIn({ witnesses: standIns.witnesses, starts: standIns.starts, road });
 }
 
 /** A test's stand-in for starting a council, where it set one. */
@@ -301,10 +322,10 @@ export function councilStartStandIn(): StartsCouncil | undefined {
 }
 
 /** The ledgers a judgement asks: a test's stand-in, or the realm's. */
-function ledgersNow(): Ledgers {
+function ledgersNow(page?: string, head?: string): Ledgers {
 	const judge = standIns.witnesses;
 	return judge === undefined
-		? realmLedgers()
+		? realmLedgers(page, head)
 		: { witnessed: judge, readOn: async () => [], said: async () => "" };
 }
 
@@ -322,6 +343,8 @@ export interface ChangeCommits {
 	readonly headCommit?: string;
 	/** The hosted change, whose own rounds recall its earlier heads. */
 	readonly change?: ChangeRef;
+	/** The hosted change's page, by which other machines are asked for its rounds. */
+	readonly page?: string;
 	/**
 	 * Its own commits as its host lists them, asked only where the
 	 * checkout can't read its range.
@@ -412,7 +435,10 @@ async function judged(
 	change: ChangeCommits,
 	doing: string,
 ): Promise<CouncilWait | undefined> {
-	const { witnessed, readOn, said } = ledgersNow();
+	const { witnessed, readOn, said } = ledgersNow(
+		change.page,
+		change.headCommit,
+	);
 	const seen = sightOf(exec, change);
 	const read = await commitsOf(exec, change, seen);
 	const commits = new Set("commits" in read ? read.commits : []);
