@@ -19,19 +19,30 @@ let
   collects = config.systemd.services.room-store-collects;
   makes = config.systemd.services.own-store-key;
   trusts = config.systemd.services.store-keys-trusted;
-  # A machine naming a list of keys and no folder that drops one.
-  undropped = bareNixos [
-    self.nixosModules.gcp-node
-    {
-      jitsusama.gcp-node = {
-        inherit (shared) declared mycelium;
-        kit = "/etc/mycelium/kits/made";
-        senses = ./checks.nix;
-        lend.budget = "made";
-        ownKey.trusted = "/run/made-list/keys";
-      };
-    }
-  ];
+  # A machine given gcp-node and these words of its own key.
+  keyed =
+    ownKey:
+    bareNixos [
+      self.nixosModules.gcp-node
+      {
+        jitsusama.gcp-node = {
+          inherit (shared) declared mycelium;
+          inherit ownKey;
+          kit = "/etc/mycelium/kits/made";
+          senses = ./checks.nix;
+          lend.budget = "made";
+        };
+      }
+    ];
+  # One naming a list of keys and no folder that drops one, one
+  # naming a list and no mark, and one naming a mark and no list.
+  undropped = keyed { trusted = "/run/made-list/keys"; };
+  listed =
+    (keyed {
+      trusted = "/run/made-list/keys";
+      dropped = "/run/made-list/dropped";
+    }).config;
+  marked = (keyed { mark = "/run/made-mark/signs"; }).config;
   daemons = [
     "nix-daemon.socket"
     "nix-daemon.service"
@@ -100,15 +111,29 @@ onLinux {
         touch $out
       '';
 
+  # The real Nix makes a key the maker and the reader take, and reads
+  # a nix.conf including the files they write as adding the machine's
+  # key to those it signs with and the list's to those it trusts
+  # (nix-reads-a-machines-own-key-and-list.sh).
+  nix-reads-a-machines-own-key-and-list =
+    pkgs.runCommandLocal "nix-reads-a-machines-own-key-and-list" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./nix-reads-a-machines-own-key-and-list.sh} \
+          ${./own-store-key.sh} ${./store-keys-trusted.sh} ${lib.getExe config.nix.package}
+        touch $out
+      '';
+
   # A machine makes a store key of its own only where its repository
   # names a mark, by root's unit run at each boot and when the mark
-  # is laid, given the machine's kept name, the folder of root's and
-  # the guest attribute it says the public line as; and trusts other
+  # is laid, the very script its test runs, given the metadata server
+  # it asks its name of and says its key to, the folder of root's and
+  # the dropped keys it numbers its own past; and trusts other
   # machines' keys only where its repository names their list and its
   # drops, read each five minutes. Each is told to Nix by a file
   # nix.conf includes, never by a line of nix.conf itself, so a switch
   # keeps both. A machine naming neither has no such unit and no such
-  # line, and one naming a list with no drops doesn't evaluate.
+  # line, one naming only a mark or only a list has that one's alone,
+  # and one naming a list with no drops doesn't evaluate.
   a-made-machine-signs-by-its-own-key-where-marked =
     let
       made = plain makes.serviceConfig.ExecStart.text;
@@ -129,11 +154,17 @@ onLinux {
             Type = "oneshot";
             Restart = "on-failure";
             RestartSec = 30;
+            RestartPreventExitStatus = 78;
+            TimeoutStartSec = 300;
+            StandardError = "journal+console";
           }
         && lib.hasInfix "\nmark=/run/made-mark/signs\n" made
-        && lib.hasInfix "\nnamed=/var/lib/mycelium-said/name\n" made
+        && lib.hasInfix "\nmetadata=http://169.254.169.254/computeMetadata/v1\n" made
+        && lib.hasInfix "\nattribute=room/store-key\n" made
         && lib.hasInfix "\nfolder=/var/lib/room-store-key\n" made
-        && lib.hasInfix "\nattribute=http://169.254.169.254/computeMetadata/v1/instance/guest-attributes/room/store-key\n" made
+        && lib.hasInfix "\ndropped=/run/made-list/dropped\n" made
+        && lib.hasInfix "\n${builtins.readFile ./own-store-key.sh}" made
+        && lib.hasInfix "\n${builtins.readFile ./store-keys-trusted.sh}" read
         && shared.watched "own-store-key" "/run/made-mark/signs"
         && trusts.serviceConfig.Type == "oneshot"
         && lib.hasInfix "\nfrom=/run/made-list/keys\n" read
@@ -151,6 +182,20 @@ onLinux {
         && !(bare.systemd.paths ? own-store-key)
         && !(bare.systemd.services ? store-keys-trusted)
         && !(bare.systemd.timers ? store-keys-trusted)
+        && bare.nix.extraOptions == "!include /var/lib/room-laid-key/trusted.conf\n"
+        && lib.hasInfix "!include /var/lib/room-store-key/trusted.conf\n" listed.nix.extraOptions
+        && !(lib.hasInfix "signs.conf" listed.nix.extraOptions)
+        && listed.systemd.services ? store-keys-trusted
+        && !(listed.systemd.services ? own-store-key)
+        && !(listed.systemd.paths ? own-store-key)
+        && lib.hasInfix "!include /var/lib/room-store-key/signs.conf\n" marked.nix.extraOptions
+        && !(lib.hasInfix "room-store-key/trusted.conf" marked.nix.extraOptions)
+        && lib.hasInfix "\ndropped=''\n" (
+          plain marked.systemd.services.own-store-key.serviceConfig.ExecStart.text
+        )
+        && marked.systemd.services ? own-store-key
+        && !(marked.systemd.services ? store-keys-trusted)
+        && !(marked.systemd.timers ? store-keys-trusted)
         && lib.any (
           held: !held.assertion && lib.hasInfix "trusted and dropped" held.message
         ) undropped.config.assertions

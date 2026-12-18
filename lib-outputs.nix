@@ -161,6 +161,14 @@
     pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
   nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
 
+  # How such a machine makes a store key of its own and trusts the
+  # keys a list names, for a repository whose machines aren't given
+  # nixosModules.gcp-node: `core.lib.ownStoreKey { pkgs, nix,
+  # systemctl, mark, trusted, dropped }` gives the units a made
+  # machine runs and the lines its nix.conf includes
+  # (modules/gcp-node/store/own-key.nix).
+  ownStoreKey = import ./modules/gcp-node/store/own-key.nix;
+
   # When the kit such a machine's node is given says it was made:
   # `core.lib.kitMade [ input ... ]` is the newest date among the
   # locked sources its programs are built from, in seconds, refused

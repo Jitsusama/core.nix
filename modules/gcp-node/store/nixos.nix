@@ -22,10 +22,11 @@
 #
 # A machine signs nothing it builds unless its repository names a mark
 # (ownKey.mark): once that file lies, root makes a key named for the
-# machine and the daemon signs with it from then on
-# (own-store-key.sh). Which other machines' such keys this one trusts
-# is read from a folder its repository names (ownKey.trusted), a file
-# a key, less those a second folder drops (store-keys-trusted.sh).
+# instance and the daemon signs with it from then on, beside any key
+# nix.conf itself names (own-store-key.sh). Which other machines'
+# such keys this one trusts is read from a folder its repository
+# names (ownKey.trusted), a file a key, less those a second folder
+# drops (store-keys-trusted.sh).
 # Neither is this module's to choose: a mark laid where an account
 # other than root can act as root gives that account the key, and a
 # list anyone can add to gives them every store that reads it.
@@ -41,7 +42,9 @@ let
   # root's, outside every session's reach.
   laidTrusted = "/var/lib/room-laid-key/trusted.conf";
   own = cfg.ownKey;
-  listed = own.trusted != null;
+  # A list is read only where its drops are named too, so one named
+  # without them is refused by the assertion below, in its words.
+  listed = own.trusted != null && own.dropped != null;
   # The machine's own key and the list it trusts, as own-key.nix gives
   # their units to any machine, given this one's words.
   ownKey = import ./own-key.nix {
@@ -55,7 +58,6 @@ let
       ;
     nix = lib.getExe config.nix.package;
     systemctl = "${config.systemd.package}/bin/systemctl";
-    named = "${cfg.said}/name";
   };
   # What the store keeps free and collects to, written by root at each
   # boot and read by the store's one collector.
@@ -109,8 +111,9 @@ in
         store key of its own and signs what it builds with it from
         then on; no machine makes one while this is unset. The
         repository lays it only where no account but root can act as
-        root, since root reads the key. A key once made stays though
-        the file goes.
+        root, since root reads the key, and in a folder only root
+        writes, which the maker holds it to. A key once made stays
+        though the file goes.
       '';
     };
     trusted = lib.mkOption {
@@ -130,7 +133,11 @@ in
       description = ''
         The folder that drops a key from those trusted, by a file of
         the key's name, whatever it holds. Named wherever `trusted`
-        is.
+        is, and there from the list's first day: beside a list with
+        no such folder a machine adds no key. A machine about to make
+        its own key names it for the lowest number this folder hasn't
+        dropped, so one whose key was dropped is trusted again by a
+        new key on a new disk.
       '';
     };
     most = lib.mkOption {
@@ -138,7 +145,9 @@ in
       default = 500;
       description = ''
         How many files either folder may hold before the reader takes
-        it for no list of keys and leaves what it trusts as it was.
+        it for no list of keys and adds none. A dropped key's file
+        counts while it lies in the list, so whoever keeps the list
+        removes those.
       '';
     };
     folder = lib.mkOption {
@@ -185,8 +194,9 @@ in
         !include ${laidTrusted}
       ''
       # The machine's own key and the keys of the list, where each is
-      # named (own-key.nix).
-      ownKey.includes
+      # named (own-key.nix); a machine naming neither keeps its
+      # nix.conf byte for byte.
+      (lib.mkIf (ownKey.includes != "") ownKey.includes)
     ];
 
     # A file the store already holds is swapped for a link to it as a

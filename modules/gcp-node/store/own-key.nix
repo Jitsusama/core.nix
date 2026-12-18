@@ -3,22 +3,21 @@
 # its own so a repository that builds its machines without this module
 # takes the very units a made machine runs, and the checks holding a
 # made machine to them build the same programs: only the Nix and the
-# systemctl they call, the file the machine's name is kept in, the
-# metadata server, the mark and the two folders of the list can be
-# another.
+# systemctl they call, the metadata server, the mark and the two
+# folders of the list can be another (`core.lib.ownStoreKey`).
 {
   pkgs,
   # The Nix whose daemon signs, and the systemctl that starts it again.
   nix,
   systemctl,
-  # The file holding the machine's name, as its maker gave it.
-  named,
-  # The metadata server the machine's own instance is asked at.
+  # The metadata server the machine's own instance is asked at, for
+  # its name and to say its key.
   metadata ? import ../metadata.nix,
   # The file whose lying says the machine makes a key, or null.
   mark ? null,
-  # The folder of the keys trusted and the folder that drops one, or
-  # null for each.
+  # The folder of the keys trusted and the folder that drops one,
+  # both named or neither: the reader of a list nothing can be
+  # dropped from doesn't evaluate.
   trusted ? null,
   dropped ? null,
   # How many files either folder may hold.
@@ -37,16 +36,24 @@ let
     systemctl=${systemctl}
     curl=${pkgs.curl}/bin/curl
     mark=${lib.escapeShellArg mark}
-    named=${named}
+    metadata=${metadata}
+    attribute=${attribute}
     folder=${folder}
-    attribute=${metadata}/instance/guest-attributes/${attribute}
+    dropped=${lib.escapeShellArg (if dropped == null then "" else dropped)}
     ${builtins.readFile ./own-store-key.sh}
   '';
   # The same of the reader, store-keys-trusted.sh.
   reader = pkgs.writeShellScript "store-keys-trusted" ''
     systemctl=${systemctl}
     from=${lib.escapeShellArg trusted}
-    dropped=${lib.escapeShellArg dropped}
+    dropped=${
+      lib.escapeShellArg (
+        if dropped == null then
+          throw "own-key.nix: a list of trusted keys is named with no folder that drops one"
+        else
+          dropped
+      )
+    }
     folder=${folder}
     most=${toString most}
     ${builtins.readFile ./store-keys-trusted.sh}
@@ -70,9 +77,13 @@ in
   # lies, and at once when the mark is laid later, which the watch
   # starts it for. It runs at every boot, mark or none, so a key
   # already kept is said to the maker again; without a key or a mark
-  # it does nothing. Tried again while the maker can't be told, with
-  # no limit, since the key is made by then and only the telling is
-  # left. Read only where a mark is named.
+  # it does nothing. Tried again, with no limit, where it ends on
+  # what passes by itself (no answer from the metadata server, the
+  # dropped keys not yet there to read, a maker it couldn't tell),
+  # and not where it ends 78, on what only a hand mends. A run is
+  # ended after five minutes, so a server that never answers holds no
+  # boot longer. Its failures go to the console too, where a machine
+  # nobody is signed in to is read. Read only where a mark is named.
   makes = {
     service = {
       description = "Make this machine's own store key once its mark lies, and say its public half";
@@ -86,6 +97,9 @@ in
         ExecStart = maker;
         Restart = "on-failure";
         RestartSec = 30;
+        RestartPreventExitStatus = 78;
+        TimeoutStartSec = 300;
+        StandardError = "journal+console";
       };
     };
     path = {
@@ -110,6 +124,7 @@ in
         Type = "oneshot";
         ExecStart = reader;
         TimeoutStartSec = 120;
+        StandardError = "journal+console";
       };
     };
     timer = {

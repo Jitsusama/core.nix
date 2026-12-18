@@ -11,7 +11,8 @@
 #
 # The secret half is root's 0600 in a folder of root's alone and never
 # leaves the machine. The Nix daemon is told of it by one line in a
-# file nix.conf includes, so it signs what it builds from then on and
+# file nix.conf includes, which adds it to any key nix.conf itself
+# names and replaces none, so it signs what it builds from then on and
 # nothing built before: nothing here signs a path. That line is laid
 # last, since a daemon told to sign with a file that isn't there fails
 # every build, and the daemon is started again once it lies, a start
@@ -20,19 +21,37 @@
 # built, and is said to the machine's maker as a guest attribute of its
 # own instance, which only root here can write.
 #
-# The mark says only that a key may be made. A key once made stays and
-# signs whether the mark still lies or not, since taking a key from
-# under a daemon fails its builds: a key is dropped where it is
-# trusted. A key that isn't root's own file is no key to go on with,
-# and one named for another machine, as a disk copied from that
-# machine holds, is signed with no longer, its line taken away.
+# The key is named for the instance as the metadata server names it,
+# asked at every run, never for a name the disk keeps: a disk copied
+# from another machine carries that machine's kept name beside its
+# key, and would sign as it. Its number is 1, or, where the machine
+# trusts a list (dropped), the lowest whose name that list hasn't
+# dropped, so a machine whose key was dropped makes the next on a new
+# disk and is trusted again once that one is listed.
 #
-# Given by nixos.nix: nix, systemctl and curl, the mark (mark), the
-# file holding the machine's name (named), the key's folder (folder)
-# and the guest attribute's address (attribute).
+# The mark says only that a key may be made, and is believed only as
+# root's own file in a folder only root writes. A key once made stays
+# and signs whether the mark still lies or not, since taking a key from
+# under a daemon fails its builds: a key is dropped where it is
+# trusted. A key that is no longer root's own file of mode 0600, that
+# is named for another machine or that gives no public half is signed
+# with no longer: its line is taken away and the daemon started again,
+# once, and the key's file is left for a hand to read.
+#
+# It ends 78 where no later run would end otherwise by itself, which
+# its unit doesn't start it again for, and 1 where one would: no
+# answer from the metadata server, the dropped keys not there to read
+# yet, a daemon that didn't start again.
+#
+# Given by own-key.nix: nix, systemctl and curl, the mark (mark), the
+# metadata server (metadata), the guest attribute's name (attribute),
+# the key's folder (folder) and the folder of dropped keys' names
+# (dropped), empty where the machine trusts no list.
 set -o errexit
 set -o nounset
 set -o pipefail
+# The shapes below are read byte by byte, in no machine's locale.
+export LC_ALL=C
 
 kept=${folder:?}/kept
 secret=${kept}/secret
@@ -43,7 +62,11 @@ signs=${folder}/signs.conf
 # next.
 unread=${kept}/unread
 
-stops() {
+refuses() {
+  echo "$1" >&2
+  exit 78
+}
+waits() {
   echo "$1" >&2
   exit 1
 }
@@ -59,8 +82,25 @@ daemonReads() {
   "${systemctl:?}" try-restart nix-daemon.service
   rm -f -- "${unread}"
 }
+# The key is signed with no longer: its two lines go and the daemon is
+# started again, only where a line lay or a start is still owed, so a
+# run that finds the same key again starts nothing.
+signsNoLonger() {
+  [[ -e "${signs}" || -L "${signs}" || -e "${public}" || -L "${public}" || -e "${unread}" ]] ||
+    return 0
+  : >"${unread}"
+  rm -f -- "${signs}" "${public}"
+  daemonReads
+}
+# Asked as the host key is published (../nixos.nix): reading no
+# .curlrc, through no proxy, and for two minutes at the most.
+asks=("${curl:?}" -q --noproxy '*' -fsS --max-time 30
+  --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 120
+  -H 'Metadata-Flavor: Google')
 
-if [[ ! -e "${secret}" && ! -L "${secret}" ]]; then
+keyed=yes
+[[ -e "${secret}" || -L "${secret}" ]] || keyed=no
+if [[ ${keyed} == no ]]; then
   if [[ ! -e "${mark:?}" && ! -L "${mark}" ]]; then
     echo "${mark} doesn't lie, so this machine makes no store key of its own"
     exit 0
@@ -68,17 +108,29 @@ if [[ ! -e "${secret}" && ! -L "${secret}" ]]; then
   is=
   [[ ! -f "${mark}" || -L "${mark}" ]] || is=$(stat -c %u -- "${mark}")
   [[ "${is}" == 0 ]] ||
-    stops "${mark} isn't root's own plain file, so no store key is made by it"
+    refuses "${mark} isn't root's own plain file, so no store key is made by it"
+  # Its folder too: an account that could write there could move a
+  # file of root's in as the mark.
+  is=$(stat -c '%u %a' -- "${mark%/*}")
+  [[ "${is}" == "0 "* && "${is: -2:1}" != [2367] && "${is: -1}" != [2367] ]] ||
+    refuses "${mark%/*} isn't a folder only root writes, so no store key is made by a mark in it"
 fi
 
-[[ -f "${named:?}" ]] || stops "${named} holds no name for this machine, so no store key is its own"
-machine=$(<"${named}")
-# A name as the cloud gives an instance one, so the key's name is one
-# the list's reader takes (store-keys-trusted.sh).
+machine=$("${asks[@]}" "${metadata:?}/instance/name") ||
+  waits "the metadata server gave this instance no name, so no store key is its own yet"
 [[ "${machine}" =~ ^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]] ||
-  stops "${named} holds «${machine}», no machine's name, so no store key is its own"
+  waits "the metadata server named this instance other than as an instance is named"
 
-if [[ ! -e "${secret}" && ! -L "${secret}" ]]; then
+if [[ ${keyed} == no ]]; then
+  number=1
+  if [[ -n "${dropped-}" ]]; then
+    [[ -d "${dropped}" ]] ||
+      waits "${dropped} isn't there to say which of this machine's keys were dropped, so none is made yet"
+    while [[ -e "${dropped}/${machine}-store-${number}" || -L "${dropped}/${machine}-store-${number}" ]]; do
+      number=$((number + 1))
+      ((number <= 9999)) || refuses "every key ${machine} could be named for was dropped"
+    done
+  fi
   umask 022
   mkdir -p -- "${folder}"
   chmod 0755 -- "${folder}"
@@ -87,37 +139,41 @@ if [[ ! -e "${secret}" && ! -L "${secret}" ]]; then
   chmod 0700 -- "${kept}"
   rm -f -- "${secret}.writing"
   "${nix:?}" --extra-experimental-features nix-command key generate-secret \
-    --key-name "${machine}-store-1" >"${secret}.writing" || {
+    --key-name "${machine}-store-${number}" >"${secret}.writing" || {
     rm -f -- "${secret}.writing"
-    stops "no store key could be made, so nothing is signed"
+    waits "no store key could be made, so nothing is signed"
   }
   sync -- "${secret}.writing"
   mv -f -- "${secret}.writing" "${secret}"
   sync -- "${kept}"
-  echo "made the store key ${machine}-store-1"
+  echo "made the store key ${machine}-store-${number}"
 fi
 
+umask 022
 # A plain file, no link, root's, of mode 0600.
 is=
 [[ ! -f "${secret}" || -L "${secret}" ]] || is=$(stat -c '%u %a' -- "${secret}")
-[[ "${is}" == "0 600" ]] ||
-  stops "${secret} isn't root's own plain file of mode 0600, so it is no key to go on with"
+if [[ "${is}" != "0 600" ]]; then
+  signsNoLonger
+  refuses "${secret} isn't root's own plain file of mode 0600, so nothing is signed with it"
+fi
 held=$(<"${secret}")
 held=${held%%:*}
-umask 022
 if [[ ! "${held}" =~ ^"${machine}"-store-[0-9]{1,4}$ ]]; then
-  : >"${unread}"
-  rm -f -- "${signs}" "${public}"
-  daemonReads
-  stops "${secret} is the key ${held}, not this machine's, so nothing is signed with it"
+  signsNoLonger
+  # Its name only where it has one, never the file's own bytes.
+  [[ "${held}" =~ ^[a-z0-9-]{1,90}$ ]] || held="of no name"
+  refuses "${secret} is the key ${held}, not one of ${machine}'s, so nothing is signed with it"
 fi
-
-line=$("${nix:?}" --extra-experimental-features nix-command key convert-secret-to-public <"${secret}")
-[[ "${line}" =~ ^"${held}":[A-Za-z0-9+/]{43}=$ ]] ||
-  stops "${secret} gives no public half of a store key's shape, so it is no key to go on with"
+line=
+if ! line=$("${nix:?}" --extra-experimental-features nix-command key convert-secret-to-public <"${secret}") ||
+  [[ ! "${line}" =~ ^"${held}":[A-Za-z0-9+/]{43}=$ ]]; then
+  signsNoLonger
+  refuses "${secret} gives no public half of a store key's shape, so nothing is signed with it"
+fi
 [[ -f "${public}" && ! -L "${public}" && "$(<"${public}")" == "${line}" ]] || lays "${public}" "${line}"
 
-want="secret-key-files = ${secret}"
+want="extra-secret-key-files = ${secret}"
 if [[ ! -f "${signs}" || -L "${signs}" || "$(<"${signs}")" != "${want}" ]]; then
   : >"${unread}"
   lays "${signs}" "${want}"
@@ -125,10 +181,8 @@ if [[ ! -f "${signs}" || -L "${signs}" || "$(<"${signs}")" != "${want}" ]]; then
 fi
 [[ ! -e "${unread}" ]] || daemonReads
 
-# Asked as the host key is published (../nixos.nix): reading no
-# .curlrc, through no proxy. Said at every run, since the attribute is
-# the instance's and goes when the instance is made again.
-"${curl:?}" -q --noproxy '*' -fsS --max-time 30 \
-  --retry 5 --retry-all-errors --retry-delay 3 \
-  -X PUT -H 'Metadata-Flavor: Google' --data "${line}" "${attribute:?}"
+# Said at every run, since the attribute is the instance's and goes
+# when the instance is made again.
+"${asks[@]}" -X PUT --data "${line}" "${metadata}/instance/guest-attributes/${attribute:?}" ||
+  waits "the machine's maker couldn't be told its key ${held}, which signs all the same"
 echo "this machine signs what its store builds as ${held}"
