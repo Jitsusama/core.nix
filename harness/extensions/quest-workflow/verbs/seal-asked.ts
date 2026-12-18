@@ -17,7 +17,8 @@
  * (lib/internal/quest/fields/asker.ts). Where a session means to
  * conclude the quest it has loaded, one of theirs, with something
  * open, or to retire it, nothing is sealed: the act is held for
- * their word (lib/guardian/wanted.ts). Their yes on its row, or a yes typed in
+ * their word (lib/guardian/wanted.ts). Their yes on its row, or a
+ * yes typed in
  * the session's window while it is held, closes it by the same call;
  * leaving it keeps it open; and closing what was open needs no word
  * of theirs. A session that no longer wants the close takes its row
@@ -110,7 +111,8 @@
  * held as theirs all the same where a line of their own stands in
  * the log of the session that closes it: its record names the cell
  * for good, so work they took up after it was made would close on
- * the session's word, and the log is read as it closes. So are the logs of its other sessions
+ * the session's word, and the log is read as it closes. So are the
+ * logs of its other sessions
  * (lib/internal/quest/sessions/wrote-in-another.ts): a line of theirs in any of them
  * holds it the same way. One of them this machine can't read says
  * nothing either way, and a maybe is no reason to ask them: the hypha
