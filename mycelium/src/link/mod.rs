@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         routes: HashMap::new(),
         spoken: HashMap::new(),
         uncounted: listed::Said::default(),
-        starters_unkept: 0,
+        starters_unkept: presence::heard::vouched::Unkept::default(),
         sent: BTreeMap::new(),
         joined: HashMap::new(),
         heard_bodies: patch::Heard::default(),
@@ -3135,10 +3135,10 @@ struct End<S: Store> {
     /// so where more sessions than that list such groups each is
     /// said again in its turn, and begins with the link.
     uncounted: listed::Said,
-    /// How many times this link kept no starter a worker named
-    /// ([`Self::starter_kept`]): the first is said and the rest are
-    /// counted alone, so the link says it once.
-    starters_unkept: u32,
+    /// The starters a worker named that this link kept none of
+    /// ([`Self::starter_kept`]): the first is said, so the link says
+    /// it once, and each is remembered to judge again.
+    starters_unkept: presence::heard::vouched::Unkept,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// What each holder here counts of the terminals joined to it, by
@@ -6160,14 +6160,12 @@ impl<S: Store> End<S> {
             started_by,
             held_before,
             returning,
+            started_on,
         } = presence
         else {
             return Ok(());
         };
-        let before = Before {
-            held_before,
-            returning,
-        };
+        let before = Before::heard(held_before, returning, started_on);
         let session = session.as_str();
         let routed = paced::routed(&body);
         let moved = self.routes.get(session) != Some(&routed);
@@ -6411,6 +6409,7 @@ impl<S: Store> End<S> {
     fn judged(&mut self, session: &str, body: &Arc<Value>, held: Option<&str>, pass: u64) -> bool {
         let started_by = held.and_then(|held| self.starters.of(held));
         let returned = held.and_then(|_| self.returns.of(session));
+        let started_on = self.returns.started_on.of(body);
         let Some(before) = self.sent.get_mut(session) else {
             return false;
         };
@@ -6418,7 +6417,7 @@ impl<S: Store> End<S> {
         let same = before.judged(body, pass)
             && before.held.as_deref() == held
             && before.started_by.as_deref() == started_by
-            && before.returned.as_ref() == returned
+            && (before.returned.as_ref(), &before.started_on.0) == (returned, &started_on)
             && before.joined.as_ref() == joined;
         if !same {
             before.judge(body, pass);
@@ -8418,6 +8417,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let facts = linking(&kestrel, &["tern"]);
         let said = vec![facts.clone(), moved.clone()];
@@ -9345,6 +9345,7 @@ mod tests {
                 started_by: None,
                 held_before: Vec::new(),
                 returning: None,
+                started_on: crate::wire::StartedOnSaid::default(),
             },
         ]
     }
@@ -11548,6 +11549,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
                 said("zz-marker"),
             ],
@@ -11594,6 +11596,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -15973,6 +15976,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let stub = |session: &str, addresses: &[&str], at: Value| {
             json!({
@@ -17793,6 +17797,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -18838,6 +18843,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(&mut far_writing, &opens_saying("tern", vec![own])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -19881,6 +19887,7 @@ mod tests {
             started_by: started_by.map(str::to_owned),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -19980,6 +19987,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -20372,6 +20380,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -26652,6 +26661,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -30166,6 +30176,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )

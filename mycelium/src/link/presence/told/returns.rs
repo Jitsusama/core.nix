@@ -42,6 +42,7 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 
 use super::started::{self, Told, Unasked};
+use super::started_on;
 use crate::link::tally::Counted;
 use crate::link::{End, id_said};
 use crate::store::Store;
@@ -64,6 +65,23 @@ type Held = (String, String);
 pub(in crate::link) struct Learned {
     due: Vec<Held>,
     answer: Result<BTreeMap<String, Returned>, Unasked>,
+    /// What an ask of the holds its sessions' cells started on other
+    /// machines found, where this is the answer to one
+    /// ([`started_on`]), and no answer of returns.
+    started_on: Option<started_on::Learned>,
+}
+
+impl Learned {
+    /// `found`, what an ask of the holds this machine's cells started
+    /// on other machines found, as it comes out where an ask of
+    /// returns does.
+    pub(in crate::link) const fn started_on(found: started_on::Learned) -> Self {
+        Self {
+            due: Vec::new(),
+            answer: Ok(BTreeMap::new()),
+            started_on: Some(found),
+        }
+    }
 }
 
 /// What an end knows its node to say of its machine's held sessions.
@@ -87,6 +105,9 @@ pub(in crate::link) struct Returns {
     unread: Option<(String, Unread)>,
     /// Whether the link has said one, so it is handed no second.
     unread_said: bool,
+    /// What the node says its sessions' cells started on other
+    /// machines, asked beside the returns and answered where they are.
+    pub(in crate::link) started_on: started_on::Asked,
 }
 
 impl Returns {
@@ -101,6 +122,7 @@ impl Returns {
             learning,
             unread: None,
             unread_said: false,
+            started_on: started_on::Asked::default(),
         };
         (returns, learned)
     }
@@ -149,6 +171,14 @@ impl Returns {
         !self.asking && held.iter().any(due)
     }
 
+    /// Asks the node on `node` which holds on other machines its book
+    /// names each of `addresses` as starting, those this machine's
+    /// sessions go by ([`started_on::Asked::ask`]); its answer comes
+    /// out where [`Self::new`] said.
+    pub(in crate::link) fn ask_started_on(&mut self, node: &Path, addresses: &BTreeSet<String>) {
+        (self.started_on).ask(node, addresses, self.learning.clone());
+    }
+
     /// Asks the node on `node` what it says of those of the `held`
     /// sessions that are due an ask, each there with the hold that keeps
     /// it, in a task of its own, unless an ask is out already; its
@@ -172,7 +202,11 @@ impl Returns {
             };
             let answer = started::answered(&node, &Request::Returns(sessions), said).await;
             // The link has ended once nothing hears this.
-            let _ = learning.send(Learned { due, answer });
+            let _ = learning.send(Learned {
+                due,
+                answer,
+                started_on: None,
+            });
         });
     }
 
@@ -181,14 +215,24 @@ impl Returns {
     /// what the node says of any session, so its presence is owed again.
     /// An ask the node didn't answer moves nothing: what it last said
     /// stands. A session the node names with neither word this end
-    /// reads is one it said nothing of ([`Self::kept`]).
+    /// reads is one it said nothing of ([`Self::kept`]). An answer of
+    /// the holds its cells started on other machines is kept apart
+    /// ([`started_on::Asked::learned`]): it tells nothing, and says
+    /// only whether it moved.
     pub(in crate::link) fn learned(
         &mut self,
         learned: Learned,
         now: Instant,
     ) -> (Option<Told>, bool) {
+        let Learned {
+            due,
+            answer,
+            started_on,
+        } = learned;
+        if let Some(found) = started_on {
+            return (None, self.started_on.learned(found, now));
+        }
         self.asking = false;
-        let Learned { due, answer } = learned;
         let (mut said, told) = match answer {
             Ok(said) => {
                 let again = !self.told.is_empty();
@@ -257,7 +301,7 @@ impl<S: Store> End<S> {
         found: Learned,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
+        let (told, moved) = (self.returns).learned(found, Instant::now());
         match told {
             Some(Told::Unasked(why)) => said!(
                 "{}'s node can't say how its held sessions return or the holds they stood in \

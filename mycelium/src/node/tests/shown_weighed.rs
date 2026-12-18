@@ -41,6 +41,7 @@ async fn one_told_as_a_machines_end_says_it_with_a_list_of_no_leases_is_listed()
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     };
     tern.says(&[as_said]).await;
 
@@ -118,6 +119,7 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             started_by: started_by.then(|| "OAR001".to_owned()),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     };
     let lease = json!({"kind": "changing", "what": "src/link/shown.rs"});
@@ -137,6 +139,7 @@ async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is
             started_by: None,
             held_before: before.iter().map(|id| (*id).to_owned()).collect(),
             returning,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     };
 

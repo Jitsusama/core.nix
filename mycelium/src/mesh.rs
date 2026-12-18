@@ -24,7 +24,7 @@ pub mod mission;
 mod omni;
 pub mod words;
 
-pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS};
+pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS, STARTED_ON_AS};
 
 pub use bears::{Bears, bears};
 pub use crossed::crossed;

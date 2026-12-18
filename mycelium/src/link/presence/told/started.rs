@@ -269,13 +269,17 @@ pub(in crate::link) struct Asked {
     held: Vec<String>,
     /// Each such session the link tells of, with that id.
     told: Vec<(String, String)>,
+    /// The addresses the sessions the link tells of go by.
+    addresses: Vec<String>,
 }
 
 impl<S: Store> End<S> {
     /// Asks this machine's node, away from the link's loop, who started
     /// those of the `living` sessions held here that are due an ask,
     /// and what it says of the return of each, and of the holds each
-    /// stood in before, that is due one ([`super::returns`]). A session no
+    /// stood in before, that is due one ([`super::returns`]), and which
+    /// holds on other machines the cells of those it tells of started
+    /// ([`super::started_on`]). A session no
     /// hold here keeps is asked about in neither, so none another
     /// machine's is, and one this link leaves untold, as a worker
     /// that tells another few does ([`Self::fewer`]), is asked about
@@ -306,6 +310,12 @@ impl<S: Store> End<S> {
                 .filter_map(|(session, (_, held))| Some((session.as_str(), held.as_deref()?)))
                 .collect();
             self.returns.ask(node, &held);
+            let told = (living.iter()).filter(|(session, _)| !self.untold.contains(*session));
+            let addresses: BTreeSet<String> = told
+                .flat_map(|(_, (body, _))| super::started_on::addresses(body))
+                .collect();
+            self.returns.ask_started_on(node, &addresses);
+            asked.addresses = addresses.into_iter().collect();
             let owned = |(session, by): (&str, &str)| (session.to_owned(), by.to_owned());
             asked.told = held.into_iter().map(owned).collect();
         }
@@ -317,7 +327,9 @@ impl<S: Store> End<S> {
     /// anything at `now` of those it last `asked` of, who lives
     /// here and what holds each being as they were then.
     pub(in crate::link) fn asks_due(&self, asked: &Asked, now: Instant) -> bool {
-        self.starters.due_of(&asked.held, now) || self.returns.due_of(&asked.told, now)
+        self.starters.due_of(&asked.held, now)
+            || self.returns.due_of(&asked.told, now)
+            || (self.returns.started_on).due_of(&asked.addresses, now)
     }
 }
 

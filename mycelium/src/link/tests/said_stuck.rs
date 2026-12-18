@@ -269,6 +269,7 @@ async fn a_word_heard_is_kept_through_the_patches_after_it_until_a_presence_says
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     };
     says(&mut tern_writing, &[presence("waits", Some(&said))]).await;
     until(&skiff, |store| stuck_read(store, "lane01").is_some()).await;
@@ -287,6 +288,7 @@ async fn a_word_heard_is_kept_through_the_patches_after_it_until_a_presence_says
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     };
     says(&mut tern_writing, &[patch]).await;
     until(&skiff, |store| {

@@ -9,6 +9,7 @@ use crate::link::said_together::Kind;
 use crate::link::{End, Frame, LOOK_EVERY, Refused, carried_in, set_aside, stubs, told_carries};
 use crate::mesh;
 use crate::store::{Reading, Store};
+use crate::wire::StartedOnSaid;
 use serde_json::Value;
 use std::io;
 use std::sync::Arc;
@@ -79,6 +80,7 @@ impl<S: Store> End<S> {
             started_by,
             held_before,
             returning,
+            started_on,
         } = frame
         else {
             return;
@@ -86,10 +88,8 @@ impl<S: Store> End<S> {
         // What it said before is no longer its word, so it never comes back
         // over this ([`Self::names_back`]).
         self.renamed.remove(&session);
-        let before = Before {
-            held_before,
-            returning,
-        };
+        let before = Before::heard(held_before, returning, started_on);
+        let before = before.of_its_own(&body, &self.other);
         let started_by = self.starter_kept(&session, held.as_deref(), started_by);
         let body = Self::stamped(body, held, started_by, before);
         // One held back for another reason owes no proof an earlier
@@ -127,6 +127,7 @@ impl<S: Store> End<S> {
         let Before {
             held_before,
             returning,
+            started_on,
         } = Before::stamped_in(&body);
         self.stripped.insert(session.to_owned(), taken);
         self.renamed.insert(
@@ -140,6 +141,7 @@ impl<S: Store> End<S> {
                 started_by: None,
                 held_before,
                 returning,
+                started_on: StartedOnSaid(Some(started_on)),
             },
         );
     }
@@ -211,8 +213,10 @@ impl<S: Store> End<S> {
     ///
     /// A worker's is judged again first, as one it said while its session
     /// lived here may since have parked here rather than ended, whose name
-    /// stays taken.
+    /// stays taken. Ahead of them all, each word of a starter the link
+    /// kept none of is judged again too ([`Self::starters_judged_again`]).
     pub(in crate::link) async fn put_unkept(&mut self) {
+        self.starters_judged_again();
         if self.unkept.is_empty() {
             if self.unsettled > 0 {
                 said!(
