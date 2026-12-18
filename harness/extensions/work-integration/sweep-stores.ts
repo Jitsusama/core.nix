@@ -14,6 +14,7 @@
  * (engine-pass.ts, engine-pass-when.ts).
  */
 
+import { join } from "node:path";
 import { agedResultsStamp } from "../../lib/core/result/aging.ts";
 import { RESULT_ROOT } from "../../lib/core/result/location.ts";
 import { roundTranscriptsDir } from "../../lib/core/review/ask/transcripts-dir.ts";
@@ -37,6 +38,7 @@ import {
 import { agedBundlesStamp } from "../../lib/core/web/aging.ts";
 import { BUNDLE_ROOT } from "../../lib/core/web/envelope/sink.ts";
 import { armedAct } from "../../lib/core/work/sweep-armed.ts";
+import { SWEEP_HELD_FILE } from "../../lib/core/work/sweep-held.ts";
 import { readMachineWord } from "../../lib/internal/away/machine.ts";
 import { agedCompiledStamp } from "../../lib/internal/fence/compile-cache-aging.ts";
 import {
@@ -50,6 +52,7 @@ import {
 } from "../../lib/internal/quest/workspace/scratch-count.ts";
 import { runsSweptStamp } from "../../lib/subagent/artifacts.ts";
 import { fleetStateDir } from "../../lib/subagent/fleet-reach.ts";
+import { heldNow, heldReason } from "./sweep-held.ts";
 
 /**
  * Each store a bounded pass ages, the stamp its pass leaves, and the
@@ -142,6 +145,8 @@ export interface EnginePassAsking {
 	readonly away?: boolean;
 	/** The links a switch or an install moves; the machine's unless given. */
 	readonly links?: readonly string[];
+	/** The work state folder, where the whole sweep's hold lies; the machine's unless given. */
+	readonly state?: string;
 }
 
 /**
@@ -185,6 +190,11 @@ function none(why: string): string {
 }
 
 async function enginePassSaid(asking: EnginePassAsking): Promise<string> {
+	// Under the hold on the whole sweep no folder is marked either: a
+	// mark is the day a folder's taking counts from (sweep-held.ts).
+	const state = asking.state ?? stateDir("work");
+	const sweep = heldNow(state);
+	if (sweep !== undefined) return none(heldReason(sweep));
 	// The run goes by the hold its sighting ran under: read again, a
 	// file removed since would have the pass stamp over a key the
 	// sighting left unsighted. Said before any other reason, and
@@ -208,6 +218,8 @@ async function enginePassSaid(asking: EnginePassAsking): Promise<string> {
 	const took = await takeEngineFolders({
 		until: from + ENGINE_PASS_MS,
 		everyMs: ENGINE_PASS_EVERY_MS,
+		// Laid under the pass, it stops the next take as the pass's own does.
+		heldToo: join(state, SWEEP_HELD_FILE),
 		...asking.pass,
 	});
 	if (typeof took === "string") return none(NO_PASS[took]);

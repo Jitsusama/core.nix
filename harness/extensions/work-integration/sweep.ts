@@ -72,6 +72,7 @@ import {
 	standsDownNow,
 	sweepCallWatch,
 } from "./sweep-call.ts";
+import { heldFor } from "./sweep-held.ts";
 import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
 import { saySweepPain } from "./sweep-pain.ts";
@@ -435,6 +436,9 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 				: { stopsJudgingAt: asks.stopsJudgingAt }),
 			standsDownFor:
 				asks.standsDownFor ?? (() => armedAct(process.env, Date.now())),
+			// The hold on the machine's whole sweep, read before every take
+			// in a host's sweep and the sweeper's alike (sweep-held.ts).
+			heldFor,
 			...(asks.asksWithinMs === undefined
 				? {}
 				: { asksWithinMs: asks.asksWithinMs }),

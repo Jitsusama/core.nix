@@ -374,6 +374,13 @@ export interface SweepDeps extends UseSigns {
 	 */
 	standsDownFor?: () => string | undefined;
 	/**
+	 * The hold on the machine's whole sweep, or nothing where none stands
+	 * (`sweep-held.ts`): asked wherever `standsDownFor` is, and before
+	 * the branch and dev-shell drops too, which stand down for nothing
+	 * else, so that under it a run removes nothing at all.
+	 */
+	heldFor?: () => string | undefined;
+	/**
 	 * Milliseconds on a clock that stands still while the machine sleeps,
 	 * as the sweep lock's freshness counts, so a suspend or a clock set
 	 * back neither spends `idleWithinMs` nor stretches it;
@@ -897,9 +904,17 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 	// Why the run stood down, asked again until it has: once stood down
 	// a run stays so, and the next goes on from what is left.
 	const stoodDown = (): string | undefined => {
-		const why = outcome.stoodDownFor ?? given.standsDownFor?.();
+		const why =
+			outcome.stoodDownFor ?? given.heldFor?.() ?? given.standsDownFor?.();
 		if (why !== undefined) outcome.stoodDownFor = why;
 		return why;
+	};
+	// Whether the machine's sweep is held now, said as what the run
+	// stood down for where nothing else stood it down first.
+	const stoodDownHeld = (): boolean => {
+		const held = given.heldFor?.();
+		if (held !== undefined) outcome.stoodDownFor ??= held;
+		return held !== undefined;
 	};
 	// A tree passed over is said once, whichever phase meets it first.
 	const saidPassed = new Set<string>();
@@ -1058,7 +1073,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 		// Asked once its turn is won, before anything is asked, read or
 		// removed: a run that begins under an armed act does none of its
 		// work, the takes that ask nothing of its moment included.
-		const armed = deps.standsDownFor?.();
+		const armed = deps.heldFor?.() ?? deps.standsDownFor?.();
 		if (armed !== undefined) {
 			outcome.stoodDownFor = armed;
 			return outcome;
@@ -1567,14 +1582,21 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				keptAsEnded = [...outcome.kept];
 			}
 			stepEnds("ended");
-			await dropSettledBranches(
-				deps,
-				[...repositories.byMain.keys()],
-				held.filter((tree) => tree.providerId === GIT_WORKTREE),
-				now - PUSHED_SETTLE_MS,
-				outcome,
-				await branchesKeptFor(deps.exec, keptDir, await deps.liveSessions?.()),
-			);
+			// Every take before it asked; a branch goes under no hold either.
+			if (!stoodDownHeld()) {
+				await dropSettledBranches(
+					deps,
+					[...repositories.byMain.keys()],
+					held.filter((tree) => tree.providerId === GIT_WORKTREE),
+					now - PUSHED_SETTLE_MS,
+					outcome,
+					await branchesKeptFor(
+						deps.exec,
+						keptDir,
+						await deps.liveSessions?.(),
+					),
+				);
+			}
 			stepEnds("branches");
 		};
 		const walkSlices = async () => {
@@ -2021,7 +2043,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 		outcome.afterIdleMs = Math.round(awake() - idleEnded);
 		readEnds("afterIdle");
 		const rootsBegan = awake();
-		await dropIdleRoots(deps, outcome);
+		if (!stoodDownHeld()) await dropIdleRoots(deps, outcome);
 		outcome.rootsMs = Math.round(awake() - rootsBegan);
 		readEnds("roots");
 	} catch (error) {

@@ -83,7 +83,9 @@
  * machine is held. A day that began before the hold runs on under it,
  * since a held pass writes nothing: a tree first listed a day or more
  * before goes at the first pass once the hold is lifted, and each
- * held pass says of each tree which it is.
+ * held pass says of each tree which it is. The file that holds the
+ * machine's whole sweep (`lib/core/work/sweep-held.ts`) holds this
+ * pass the same way, read first, and either file alone is a hold.
  *
  * Known wrong: a cell on a machine this one's node has never linked,
  * or relayed past another link under an address that isn't its
@@ -108,7 +110,7 @@
  * every pass.
  */
 
-import { lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { getTreeProvider } from "../../../../lib/core/tree/index.ts";
 import {
@@ -121,7 +123,11 @@ import {
 	measured,
 	megabytes,
 } from "../../../../lib/core/work/set-aside/folders.ts";
-import { oneLine } from "../../../../lib/core/work/stranded.ts";
+import {
+	type Held,
+	heldToListing,
+	SWEEP_HELD_FILE,
+} from "../../../../lib/core/work/sweep-held.ts";
 import { SWEEP_NUMBERS } from "../../../../lib/core/work/sweep-numbers.ts";
 import {
 	everyRealmsDir,
@@ -154,12 +160,6 @@ const LISTED_FILE = "hypha-trees-listed.json";
  * to listing for as long as it stands.
  */
 const HELD_FILE = "hypha-trees-list-only";
-
-/** The most of that file read for the line it says. */
-const HELD_SAYS_BYTES = 4096;
-
-/** The most of its first line a pass says. */
-const HELD_SAYS_CHARS = 200;
 
 /**
  * An id no session bears, asked of beside the rest: the node's reader
@@ -203,6 +203,11 @@ export interface EndedTreesAsking {
 	 * the work state folder by default.
 	 */
 	readonly heldAt?: string;
+	/**
+	 * The file that holds the machine's whole sweep to listing, this
+	 * pass with it; in the work state folder by default.
+	 */
+	readonly sweepHeldAt?: string;
 	/**
 	 * Why the node's word, asked as it was, lets nothing go, or nothing
 	 * where it may: the tree sweep's own check. Left out, the pass
@@ -342,51 +347,6 @@ function keptForUnseen(unseen: readonly string[]): {
 	};
 }
 
-/** A hold on this machine's passes, as their lines say it. */
-interface Held {
-	/** Why the passes only list. */
-	readonly why: string;
-	/** What lifts it, as follows «a pass once». */
-	readonly once: string;
-	/** The hold named, for a pass it stops between takes. */
-	readonly laid: string;
-}
-
-/**
- * Why this machine's passes only list, said with what lifts it, or
- * nothing where the file at `file` doesn't stand. A file that can't be
- * told to stand or not holds the machine.
- */
-function heldToListing(file: string): Held | undefined {
-	let text: string;
-	try {
-		const held = lstatSync(file);
-		text =
-			held.isFile() && held.size <= HELD_SAYS_BYTES
-				? readFileSync(file, "utf8")
-				: "";
-	} catch (error) {
-		const missing =
-			error instanceof Error && "code" in error && error.code === "ENOENT";
-		if (missing) return undefined;
-		const why = error instanceof Error ? error.message : String(error);
-		return {
-			why: `since whether ${file} stands couldn't be read (${oneLine(why)})`,
-			once: "it can be read, and no such file stands,",
-			laid: `a hold at ${file} that couldn't be read`,
-		};
-	}
-	const [first = ""] = text.split("\n");
-	const says = [...oneLine(first).replace(/\.+$/, "")]
-		.slice(0, HELD_SAYS_CHARS)
-		.join("");
-	return {
-		why: `while ${file} stands${says === "" ? "" : `, which says: ${says}`}`,
-		once: "that file is removed",
-		laid: `the hold laid at ${file}`,
-	};
-}
-
 /** Why the hypha is nobody's, as a line says it. */
 const whyEnded = (of: Ended): string =>
 	of.sealed ? "sealed" : "no live cell for seven days";
@@ -515,8 +475,11 @@ export async function endedHyphae(
  */
 export async function endedTreesPass(asking: EndedTreesAsking): Promise<void> {
 	const { tell, log = () => undefined, sight = {} } = asking;
+	// The whole sweep's hold first, then this pass's own: either holds.
 	const heldNow = (): Held | undefined =>
-		heldToListing(asking.heldAt ?? join(stateDir("work"), HELD_FILE));
+		heldToListing(
+			asking.sweepHeldAt ?? join(stateDir("work"), SWEEP_HELD_FILE),
+		) ?? heldToListing(asking.heldAt ?? join(stateDir("work"), HELD_FILE));
 	// Said by a pass asked only to list too, so that whoever lays the
 	// file can tell at once that the sweep reads it where it was laid.
 	const held = heldNow();

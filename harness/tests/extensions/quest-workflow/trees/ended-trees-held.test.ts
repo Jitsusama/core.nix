@@ -52,6 +52,26 @@ describe("a machine held to listing the trees of hyphae nobody will come back to
 		expect(readFileSync(kept, "utf8")).toBe(before);
 	});
 
+	it("is held the same way by the file that holds the machine's whole sweep, the old file standing or not", async () => {
+		const { state, asked, path } = await sealedWithATreeLeft();
+		const whole = join(fixture.root, "sweep-list-only");
+		writeFileSync(whole, "sixteen days off\n");
+
+		const { told, logged } = await pass(MADE, { sweepHeldAt: whole });
+
+		expect(told).toEqual([
+			heldLine(whole, "sixteen days off"),
+			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: left standing while the hold stands; once it is lifted a pass a day after its first listing releases it, its provider told that its work has ended, where it reads the same then.`,
+			countedLine(1, 0),
+		]);
+		expect(logged).toEqual([]);
+		expect(asked).toEqual([]);
+		expect(standing(path)).toBe("stands");
+		expect(standing(join(fixture.root, "hypha-trees-listed.json"))).toBe(
+			"gone",
+		);
+	});
+
 	it("writes no list at a first pass while the machine is held to listing, and says the tree's day begins once the hold is lifted", async () => {
 		const { state, path } = await sealedWithATreeLeft();
 		writeFileSync(holdFile(), "");

@@ -194,6 +194,7 @@ export async function setUp() {
 				| "awake"
 				| "stopsJudgingAt"
 				| "standsDownFor"
+				| "heldFor"
 				| "exec"
 				| "walked"
 				| "treesDir"

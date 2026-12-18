@@ -184,7 +184,18 @@ export interface LanesSweptAsking {
 	readonly listOnly?: boolean;
 	/** The tree sweep's check of how a node's word was asked for (`lanes-node.ts`). */
 	readonly frees?: NodeSight["frees"];
+	/**
+	 * Why the machine's whole sweep is held to listing, as follows «is
+	 * held to listing», or nothing where it isn't: asked as the pass
+	 * begins, which then only lists, and before each take, so a hold
+	 * laid under a pass stops it (`lib/core/work/sweep-held.ts`).
+	 */
+	readonly heldFor?: () => string | undefined;
 }
+
+/** What a pass says it stands down for under the hold `why` tells of. */
+const heldSaid = (why: string): string =>
+	`this machine's sweep is held to listing ${why}`;
 
 /**
  * Where a run named apart from its account keeps its state, by `env`;
@@ -533,12 +544,17 @@ function askHere(
 			});
 		},
 		// A pass asked only to list says nothing to any session either.
-		say: async (address, text) =>
-			asking.listOnly
-				? "it was asked only to list"
-				: sayTo({ env }, address, text),
+		say: async (address, text) => {
+			if (asking.listOnly) return "it was asked only to list";
+			const held = asking.heldFor?.();
+			return held === undefined
+				? sayTo({ env }, address, text)
+				: heldSaid(held);
+		},
 		standsDown: async () => {
 			if (asking.listOnly) return "it was asked only to list";
+			const held = asking.heldFor?.();
+			if (held !== undefined) return heldSaid(held);
 			const armed = armedAct(env, Date.now());
 			if (armed !== undefined) return `this machine stands down for ${armed}`;
 			return (await asking.onCall()) ? "the person is on a call" : undefined;
@@ -599,7 +615,15 @@ export async function lanesPassLines(
 		}
 		const work = roomWork(roomLayout());
 		const ask = askHere(room, work, asking);
-		if (asking.listOnly) {
+		// Held as it begins, a pass lists as one asked only to list
+		// does, and says the hold first.
+		const held = asking.heldFor?.();
+		if (held !== undefined) {
+			lines.push(
+				`session folders: this pass only lists, taking no folder and telling no session, since ${heldSaid(held)}`,
+			);
+		}
+		if (asking.listOnly || held !== undefined) {
 			lines.push(lanesLine(await lanesPass(ask)));
 			return lines;
 		}

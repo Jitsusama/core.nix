@@ -386,6 +386,44 @@ describe("enginePassLine", () => {
 		"not yet seen unheld seven days 0; not a plain folder 0; " +
 		"store still holding work 0 (0 bytes); store that can't be read 0 (0 bytes)";
 
+	it("takes none and sights none while the file that holds the machine's whole sweep stands", async () => {
+		const folder = unheld(8, 8);
+		const state = join(root, "work-state");
+		mkdirSync(state, { recursive: true });
+		const hold = join(state, "sweep-list-only");
+		writeFileSync(hold, "sixteen days off\n");
+
+		const line = await enginePassLine(asking({ state }));
+
+		expect(line).toBe(
+			`engine folders: none taken this run: this machine's sweep is held to listing while ${hold} stands, which says: sixteen days off`,
+		);
+		expect(existsSync(folder), "the folder").toBe(true);
+	});
+
+	it("takes none once the whole sweep's hold is laid under a pass", async () => {
+		const folder = unheld(8, 8);
+		const state = join(root, "work-state");
+		mkdirSync(state, { recursive: true });
+		const hold = join(state, "sweep-list-only");
+
+		const line = await enginePassLine(
+			asking({
+				state,
+				// Laid after the run read no hold, as it asks about a call.
+				onCall: async () => {
+					writeFileSync(hold, "");
+					return false;
+				},
+			}),
+		);
+
+		expect(line).toBe(
+			`engine folders: none taken this run: held by ${hold}, until that file is removed`,
+		);
+		expect(existsSync(folder), "the folder").toBe(true);
+	});
+
 	it("takes what may go, and says the folders, the bytes freed and the seconds", async () => {
 		const folder = unheld(8, 8);
 

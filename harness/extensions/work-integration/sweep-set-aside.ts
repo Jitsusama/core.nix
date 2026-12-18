@@ -32,17 +32,20 @@ import {
 	sweepSetAside,
 } from "../../lib/core/work/set-aside/taken.ts";
 import { oneLine, strandedDir } from "../../lib/core/work/stranded.ts";
-import { armedAct } from "../../lib/core/work/sweep-armed.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { cutTreeDir } from "../../lib/internal/work-records.ts";
 import { count } from "../../lib/ui/count.ts";
+import { heldOr } from "./sweep-held.ts";
 import { useSigns } from "./use-signs.ts";
 
 /** What of a sweep's asks the count and the take go by. */
 export interface SetAsideRun {
 	/** Given by a runner that paces its removals, the only one that takes. */
 	betweenIdleTakes?: () => Promise<void>;
-	/** Why the run should take nothing more now; the machine's armed act by default. */
+	/**
+	 * Why the run should take nothing more now; the machine's armed act
+	 * by default. The hold on the whole sweep is asked before either.
+	 */
 	standsDownFor?: () => string | undefined;
 	/** The runner's journal. */
 	told?: (line: string) => void;
@@ -175,8 +178,8 @@ export async function logSetAsideTaken(
 			...places(),
 			takes: true,
 			between: run.betweenIdleTakes,
-			standsDownFor:
-				run.standsDownFor ?? (() => armedAct(process.env, Date.now())),
+			// The hold on the whole sweep first, read before each take.
+			standsDownFor: heldOr(run.standsDownFor),
 			...(busyAmong === undefined ? {} : { busyAmong }),
 		});
 		if (said.folders === 0) return;

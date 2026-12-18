@@ -59,6 +59,7 @@ import {
 import { movedOutKept } from "../../lib/core/work/kept-work/moved-out.ts";
 import { KEPT_OUT } from "../../lib/core/work/set-aside/folders.ts";
 import { oneLine, strandedDir } from "../../lib/core/work/stranded.ts";
+import { heldLine } from "../../lib/core/work/sweep-held.ts";
 import {
 	SESSIONLESS_HYPHA_MS,
 	SWEEP_NUMBERS,
@@ -71,6 +72,7 @@ import { cutTreeDir } from "../../lib/internal/work-records.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { count } from "../../lib/ui/count.ts";
 import { logSweep } from "./sweep.ts";
+import { heldFor, heldNow } from "./sweep-held.ts";
 import { useSigns } from "./use-signs.ts";
 
 /** What a run is given to judge and take the kept work. */
@@ -235,6 +237,11 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 	const log = run.log ?? logSweep;
 	const notes = join(state, ASIDE_CHECKOUTS);
 	const lines: string[] = [];
+	// Under the hold on the whole sweep it lists nothing either: the
+	// run that lists is the run a taking follows, so a held one would
+	// begin the day the rule waits out.
+	const held = heldNow(state);
+	if (held !== undefined) return [heldLine("kept work", held)];
 	const now = run.now ?? Date.now();
 	const began = performance.now();
 	const late = () =>
@@ -272,7 +279,8 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 			now,
 			...(lists === undefined ? {} : { lists: true }),
 			...(run.between ? { between: run.between } : {}),
-			standsDownFor: () => run.standsDownFor?.() ?? late(),
+			// The hold first, so one laid under the run stops its next take.
+			standsDownFor: () => heldFor(state) ?? run.standsDownFor?.() ?? late(),
 			// Before anything of it goes, so a run that dies in the
 			// taking leaves a word of what it was taking.
 			taking: (thing) => log({ keptWorkTaking: thing }),
@@ -311,7 +319,9 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 		// thing that would go: the removing path meets real work dry
 		// once before it takes any.
 		const namedOne = (said.listed?.length ?? 0) > 0;
-		if (said.unread === undefined && (lists !== "first" || namedOne)) {
+		// Nor a run a hold was laid under: it marks no run as made.
+		const marks = lists !== "first" || namedOne;
+		if (said.unread === undefined && marks && heldNow(state) === undefined) {
 			try {
 				mkdirSync(notes, { recursive: true });
 				writeWhole(mark, `${now}\n`);
