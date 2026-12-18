@@ -222,7 +222,14 @@ whole prompts, at list prices.
   session's done file. Taken, it ends here as at a shutdown and the
   shutdown writes nothing, so one entry is never warmed from two
   machines. A carry that fails gives it back, to go on from the warms
-  it had, unless something real came since.
+  it had, unless something real came since, a run that has sent no
+  request yet included. A shutdown that comes while the carry still
+  packs asks it whether the warming went along, and writes the carry
+  as any shutdown does where it didn't; one that can't be answered
+  writes nothing. What is handed over always says the budget the
+  session draws on, read from its own environment under a host too,
+  since no host holds it where it lands; one on its machine's
+  default says none, and its landing lays no carry for it.
 - **While it is parked:** a pi host warms on the carries of the
   conversations it parks. A session no host runs is warmed on by its
   live neighbours: every such session on the machine looks each 45

@@ -4,11 +4,13 @@
  * and written from its mesh state, which alone holds its presence,
  * its inboxes, its senses and its log.
  *
- * Its order says whether it saw the session at rest
- * (ordered-carry.ts); what waits on the session is read here, twice:
- * before anything is laid, and as its done file's words are gathered
- * ({@link whatWaits}). Resting at the first read, it lays, in this
- * order and before its log is staged:
+ * Its order says whether it sees the session at rest still
+ * (ordered-carry.ts), and what waits on the session is read here
+ * ({@link whatWaits}); both twice: before anything is laid, and as
+ * its done file's words are gathered, since a run may start, and be
+ * ended for the carry, while a tree packs. Resting at the first read
+ * and with a log on disk to keep it in, it lays, in this order and
+ * before its log is staged:
  *
  * - the presence a parking session leaves in its log
  *   (lib/mesh/worker-presences.ts), naming this machine, since a
@@ -34,14 +36,31 @@
  * the pi, takes the carry out of the handover and marks the kept
  * presence taken, as a start does. Once a done file says it rests,
  * nothing is taken back on the carry's own failing, since a start may
- * have been asked: only its node's word that none was.
+ * have been asked: only its node's word that none was. A pi that
+ * shuts down while it packs writes its warming as it always did,
+ * unless that done file stands (the taking is told how to ask).
  *
- * Known wrong: a pi that dies between the entry and its taking back
- * leaves an untaken presence in the log of a session still here. Its
- * next start here reads it as what it last said, which it was.
+ * So the carry is run through the leaving ({@link LeavingAtRest}),
+ * never beside it: what it is given to lay with comes only with the
+ * taking back that follows it.
+ *
+ * Each carry its order saw at rest says once what came of it, on
+ * screen and in a host's journal: that it lands parked, or why it
+ * lands awake, and that what it laid was taken back.
+ *
+ * Known wrongs:
+ *
+ * - a pi that dies between the entry and its taking back leaves an
+ *   untaken presence in the log of a session still here. Its next
+ *   start here reads it as what it last said, which it was;
+ * - a word that came while it packed leaves the entry untaken in the
+ *   log that travels, since only the log left here is marked. A start
+ *   where the node keeps presences marks it; landed where none does
+ *   and carried back here within a day, its start here reads the
+ *   presence of this leaving over what it said since.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	type TakenWarming,
@@ -51,16 +70,19 @@ import {
 	doneFileOf,
 	handoverOf,
 } from "../../../lib/internal/carry/handover.ts";
+import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { parkTakenBack } from "../../../lib/internal/carry/parked-along.ts";
 import {
 	type RestFrom,
 	type RestLaid,
 	warmLaid,
 } from "../../../lib/internal/carry/rest-said.ts";
+import { isGone } from "../../../lib/internal/files/errno.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { againCommand } from "../../../lib/internal/reload/laid.ts";
+import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import { restartCommand } from "../../../lib/internal/session/park.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { inboxOf, readyOf } from "../../../lib/mesh/steer.ts";
@@ -76,7 +98,7 @@ export interface WaitsNow {
 	readonly queued: boolean;
 	/** A word heard is on its way to being handed over. */
 	readonly hearing: boolean;
-	/** A pause holds a turn a word asked of it. */
+	/** A turn a word asked of it is held by a pause, or put off for a reload. */
 	readonly held: boolean;
 	/** A steer lies unread in one of its inboxes. */
 	readonly steers: boolean;
@@ -95,7 +117,7 @@ export interface WaitsNow {
 export function whatWaits(now: WaitsNow): string | undefined {
 	if (now.queued) return "a message is queued for its next turn";
 	if (now.hearing) return "a word it heard isn't handed over yet";
-	if (now.held) return "a pause holds a turn a word asked of it";
+	if (now.held) return "a turn a word asked of it is held or put off";
 	if (now.steers) return "a steer waits in its inbox";
 	if (now.out > 0) return "a background command of its own is out";
 	if (now.senses > 0) return "it holds a sense that would wake it by no word";
@@ -105,6 +127,8 @@ export function whatWaits(now: WaitsNow): string | undefined {
 /**
  * Whether a steer lies unread in the inbox of any of `addresses`
  * under `root`; none where no root is known or no inbox was made.
+ * Throws where an inbox is there and can't be listed, which may hold
+ * one.
  */
 export function steersWait(
 	root: string | undefined,
@@ -114,9 +138,10 @@ export function steersWait(
 	return addresses.some((address) => {
 		try {
 			return readyOf(readdirSync(inboxOf(root, address))).length > 0;
-		} catch {
+		} catch (error) {
 			// No inbox: nothing was ever written to it.
-			return false;
+			if (isGone(error)) return false;
+			throw error;
 		}
 	});
 }
@@ -128,33 +153,42 @@ export interface RestOf {
 	readonly to: string;
 	/** This machine, as the landing is told it was left. */
 	readonly here: string;
-	/** Whether its order saw it at rest from its taking to its carry. */
-	readonly rested: boolean;
+	/** Whether its order sees it at rest still, from its taking until now. */
+	readonly rested: () => boolean;
+	/** Whether its log is on disk, for an entry to reach what travels. */
+	readonly logged: () => boolean;
 	/** Why it isn't at rest now, read at each look ({@link whatWaits}). */
 	readonly waits: () => string | undefined;
 	/** The presence it last said. */
 	readonly said: () => Presence | undefined;
 	/** Appends an entry to its log. */
 	readonly append: (type: string, data: unknown) => void;
-	/** Takes its warming from its pi. */
-	readonly warm: () => TakenWarming | undefined;
+	/**
+	 * Takes its warming from its pi, which asks `went` as it shuts down
+	 * whether the carry took it, and writes it as before where it didn't.
+	 */
+	readonly warm: (went: () => boolean) => TakenWarming | undefined;
 	/** The model flags its pi was started with. */
 	readonly flags: readonly string[];
 	/** The handover of a hypha on this machine; its own by default. */
 	readonly into?: (quest: string) => string;
 	readonly now?: () => number;
+	/** Says what came of its rest, where anyone reads it. */
+	readonly tell?: (line: string) => void;
 }
 
-/** How a session's leaving at rest is given to its carry and told of its end. */
-export interface LeavingAtRest {
-	/** What its carry is given: how it lays its rest, and who is told it never left. */
-	readonly places: RestFrom & { readonly neverLeft: () => void };
-	/**
-	 * The done file `carry` answers, or its failure, with what was laid
-	 * taken back where no done file says the session rests.
-	 */
-	through(carry: Promise<string>): Promise<string>;
-}
+/** What a carry is given of its session's leaving at rest. */
+export type RestPlaces = RestFrom & { readonly neverLeft: () => void };
+
+/**
+ * A session's leaving at rest, for one carry: the done file `carry`
+ * answers, given how it lays its rest and who is told it never left,
+ * or its failure, with what was laid taken back where no done file
+ * says the session rests.
+ */
+export type LeavingAtRest = (
+	carry: (places: RestPlaces) => Promise<string>,
+) => Promise<string>;
 
 /** How a parking session's end reads, as its presence is kept. */
 const PARKING = { reload: false, hosted: false, parked: true };
@@ -183,21 +217,38 @@ interface Laid {
 }
 
 /**
- * The leaving at rest of the session `of` says, for one carry: what
- * the carry is given, with `neverLeft` told after what was laid is
- * taken back. With no session to say it of, the carry is given
- * `neverLeft` alone and nothing is laid.
+ * The leaving at rest of the session `of` says, for one carry, with
+ * `neverLeft` told after what was laid is taken back. With no
+ * session to say it of, the carry is given `neverLeft` alone and
+ * nothing is laid.
  */
 export function leavingAtRest(
 	of: RestOf | undefined,
 	neverLeft: () => void,
 ): LeavingAtRest {
-	if (of === undefined) {
-		return { places: { neverLeft }, through: (carry) => carry };
-	}
+	if (of === undefined) return (carry) => carry({ neverLeft });
 	const now = of.now ?? Date.now;
 	const into = of.into ?? handoverHere;
 	let laid: Laid | undefined;
+	const tell = (line: string): void => {
+		try {
+			of.tell?.(line);
+		} catch {
+			// Said to nobody: what it says of happened all the same.
+		}
+	};
+	const awake = (why: string): undefined => {
+		tell(`It lands awake on ${of.to}, not parked: ${why}.`);
+		return undefined;
+	};
+	const rested = (): boolean => {
+		try {
+			return of.rested();
+		} catch {
+			// An order that can't be asked doesn't say it rests.
+			return false;
+		}
+	};
 	const waits = (): string | undefined => {
 		try {
 			return of.waits();
@@ -210,6 +261,7 @@ export function leavingAtRest(
 		const was = laid;
 		if (was === undefined) return;
 		laid = undefined;
+		const failed: string[] = [];
 		for (const undo of [
 			() => was.warming?.giveBack(),
 			() => parkTakenBack(was.into, of.session),
@@ -217,37 +269,50 @@ export function leavingAtRest(
 		]) {
 			try {
 				undo();
-			} catch {
+			} catch (error) {
 				// Each stands alone: one that fails stops none of the others,
 				// and the carry's own outcome is what goes on from here.
+				failed.push(messageOf(error));
 			}
 		}
+		tell(
+			`What it laid to land parked on ${of.to} was taken back${failed.length > 0 ? `, but for: ${failed.join("; ")}` : ""}.`,
+		);
 	};
+	/** Whether the done file of what was laid as `mine` says it rests. */
+	const went = (mine: Laid): boolean =>
+		saysRest(doneFileOf(mine.into, of.session), mine.parkedAt);
 	const rests = async (quest: string): Promise<RestLaid | undefined> => {
-		if (!of.rested || waits() !== undefined) return undefined;
+		// An order that never saw it at rest is the usual carry: unsaid.
+		if (!rested()) return undefined;
+		const waiting = waits();
+		if (waiting !== undefined) return awake(waiting);
 		const said = of.said();
 		if (said?.session !== of.session || said.addresses.length === 0) {
-			return undefined;
+			return awake("it has said no presence to keep");
 		}
 		const kept = presenceToKeep(said, PARKING, of.here, now());
-		if (kept === undefined) return undefined;
+		if (kept === undefined) return awake("its presence isn't one to keep");
 		try {
+			// pi writes a log only once it holds a conversation, and an
+			// entry kept in none reaches no landing.
+			if (!of.logged()) return awake("it has no log on disk yet");
 			of.append(PRESENCE_KEPT, { ...kept, leftFor: of.to });
-		} catch {
+		} catch (error) {
 			// A session with no log to write to has none a landing could read.
-			return undefined;
+			return awake(`its log couldn't be written: ${messageOf(error)}`);
 		}
 		const mine: Laid = { into: into(quest), parkedAt: kept.at };
 		laid = mine;
 		let warm = {};
 		try {
-			mine.warming = of.warm();
+			mine.warming = of.warm(() => went(mine));
 			if (mine.warming !== undefined) {
 				warm = await warmLaid(mine.into, mine.warming.carry);
 			}
-		} catch {
+		} catch (error) {
 			takeBack();
-			return undefined;
+			return awake(`its warming couldn't be laid: ${messageOf(error)}`);
 		}
 		return {
 			said: {
@@ -259,30 +324,30 @@ export function leavingAtRest(
 					...warm,
 				},
 			},
-			still: () => waits() === undefined,
+			still: () => {
+				const since = rested()
+					? waits()
+					: "a run was started, or ended for the carry";
+				if (since === undefined) tell(`It lands parked on ${of.to}.`);
+				else awake(`since it laid its rest, ${since}`);
+				return since === undefined;
+			},
 		};
 	};
-	/** Takes back what was laid unless the session's done file says it rests. */
-	const settle = (): void => {
-		if (laid === undefined) return;
-		const done = doneFileOf(laid.into, of.session);
-		if (!saysRest(done, laid.parkedAt)) takeBack();
+	const places: RestPlaces = {
+		rests,
+		neverLeft: () => {
+			takeBack();
+			neverLeft();
+		},
 	};
-	return {
-		places: {
-			rests,
-			neverLeft: () => {
-				takeBack();
-				neverLeft();
-			},
-		},
-		async through(carry) {
-			try {
-				return await carry;
-			} finally {
-				settle();
-			}
-		},
+	return async (carry) => {
+		try {
+			return await carry(places);
+		} finally {
+			// Taken back unless the session's done file says it rests.
+			if (laid !== undefined && !went(laid)) takeBack();
+		}
 	};
 }
 
@@ -306,17 +371,18 @@ type RestingState = Pick<
 
 /**
  * The session of `m` as its leaving at rest reads and writes it, for
- * a carry to `to` whose order saw it at rest or not (`rested`), with
- * `out` counting its background jobs now; nothing where it isn't on
- * the mesh.
+ * a carry to `to` whose order sees it at rest still or not
+ * (`rested`), with `out` counting its background jobs now and `tell`
+ * saying what came of it; nothing where it isn't on the mesh.
  */
 export function restOfPeer(
 	m: RestingState,
 	pi: Pick<ExtensionAPI, "appendEntry" | "events">,
 	going: {
 		readonly to: string;
-		readonly rested: boolean;
+		readonly rested: () => boolean;
 		readonly out: () => number;
+		readonly tell?: (line: string) => void;
 	},
 ): RestOf | undefined {
 	const { peer } = m;
@@ -328,12 +394,18 @@ export function restOfPeer(
 		to: going.to,
 		here: thisMachine(m.env),
 		rested: going.rested,
+		logged: () => {
+			const file = m.ctx?.sessionManager.getSessionFile();
+			return file !== undefined && existsSync(file);
+		},
+		...(going.tell === undefined ? {} : { tell: going.tell }),
 		waits: () =>
 			whatWaits({
-				// A session with no context left can't say it holds none.
+				// A session with no context left can't say it holds none,
+				// nor one whose hearing was never wired that it hears none.
 				queued: m.ctx === undefined || m.ctx.hasPendingMessages(),
-				hearing: m.hearing?.() ?? m.acts?.pending() ?? false,
-				held: m.turnHeld,
+				hearing: m.hearing === undefined || m.hearing(),
+				held: m.turnHeld || reloadSlot().turnOwed === true,
 				steers: steersWait(m.steerRoot, peer.addresses),
 				senses: peer.senses.length,
 				out: going.out(),
@@ -345,7 +417,7 @@ export function restOfPeer(
 			return m.presences.of(session);
 		},
 		append: (type, data) => pi.appendEntry(type, data),
-		warm: () => takeWarming(pi.events, session),
+		warm: (went) => takeWarming(pi.events, session, went),
 		// As a restart gives them again, each said once (park.ts, laid.ts).
 		flags: againCommand(session, started.slice(3)).slice(3),
 	};

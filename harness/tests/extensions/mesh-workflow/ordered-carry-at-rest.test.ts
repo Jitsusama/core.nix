@@ -1,9 +1,10 @@
 /**
- * An ordered carry tells its session's carry whether the order saw the
- * session at rest: its node chose the carry, the machine it goes to
- * says it lands a session parked, it was idle from the order's taking
- * to its carry, and nothing of its own is out. Only then may its done
- * file say it lands parked (lib/internal/carry/rest-said.ts).
+ * An ordered carry gives its session's carry a way to ask whether the
+ * order sees the session at rest still: its node chose the carry, the
+ * machine it goes to says it lands a session parked, it was idle from
+ * the order's taking until the asking, and nothing of its own is out.
+ * Only then may its done file say it lands parked
+ * (lib/internal/carry/rest-said.ts).
  */
 
 import { describe, expect, it } from "vitest";
@@ -11,7 +12,11 @@ import type {
 	OrderedCarry,
 	OrderedCarryHost,
 } from "../../../extensions/mesh-workflow/ordered-carry.ts";
+import { until } from "../../support/until.ts";
 import { GOING, ORDER, session } from "./support/ordering.ts";
+
+/** Long enough that no slow machine decides a test. */
+const PATIENT_MS = 30_000;
 
 /** What a room that lands a session parked says its arrival takes. */
 const LANDS_PARKED = JSON.stringify({
@@ -27,12 +32,12 @@ const NODE_ORDER: OrderedCarry = {
 	takes: LANDS_PARKED,
 };
 
-/** A session that keeps what each carry was told of its rest. */
+/** A session that keeps what each carry heard of its rest as it began. */
 function watched(over: Partial<OrderedCarryHost> = {}) {
 	const told: (boolean | undefined)[] = [];
 	const one = session({
 		carry: async (_ordered, _notBefore, atRest) => {
-			told.push(atRest);
+			told.push(atRest?.());
 		},
 		// No look waits on a real clock.
 		sleep: async () => undefined,
@@ -75,6 +80,57 @@ describe("what an ordered carry tells its carry of the session's rest", () => {
 
 		expect(one.did, "the run that started was ended").toContain("abort");
 		expect(one.told, "a run ended for the carry is no rest").toEqual([false]);
+	});
+
+	it("is that it rests no longer, once a run started while the carry packed", async () => {
+		const looks: (boolean | undefined)[] = [];
+		const one = watched({
+			carry: async (_ordered, _notBefore, atRest) => {
+				looks.push(atRest?.());
+				// As a word handed over mid-pack starts a run, which is ended.
+				one.ordering.started();
+				looks.push(atRest?.());
+			},
+		});
+
+		await one.ordering.order(NODE_ORDER);
+
+		expect(one.did, "the run that started was ended").toContain("abort");
+		expect(looks, "before the run started, and after it was ended").toEqual([
+			true,
+			false,
+		]);
+	});
+
+	it("is that it doesn't, taken while a run an earlier order ended is still owed its turn", async () => {
+		let written: () => void = () => undefined;
+		let writes = 0;
+		const one = watched({
+			holds: async () => (writes === 0 ? "it holds work" : undefined),
+			refuse: () => {
+				writes += 1;
+				return new Promise<void>((done) => {
+					written = done;
+				});
+			},
+		});
+		// Put back by a seat that ended a run to go, and refused: the run
+		// is taken up by a turn once its refusal is written.
+		const first = one.ordering.order({
+			...NODE_ORDER,
+			endedRun: true,
+			put: new Date(0),
+		});
+		await until("its refusal is being written", () => writes === 1, PATIENT_MS);
+
+		await one.ordering.order(NODE_ORDER);
+		written();
+		await first;
+
+		expect(
+			one.told,
+			"the run it owes is gone on with where it lands, by a turn",
+		).toEqual([false]);
 	});
 
 	it("is that it doesn't, for an order a seat put back having ended a run to start again", async () => {

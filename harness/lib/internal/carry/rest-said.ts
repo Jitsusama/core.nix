@@ -26,21 +26,23 @@
  * says its arrival lands a session parked; it was idle when the
  * order was taken and no run was ended, waited out or started for
  * it; no command of its own is out, a wait, a fleet or a round
- * included, and the carry left nothing for the landing to say. The
- * rest only its mesh state can read (the extension's
- * peer/leaves-at-rest.ts): no word waits and it holds no sense, whose
- * firing nothing shows reaching a parked session where it lands.
- * Anything else says nothing, and it lands awake as before.
+ * included, and the carry left nothing for the landing to say, nor
+ * an earlier refusal a turn it still owes. The rest only its mesh
+ * state can read (the extension's peer/leaves-at-rest.ts): no word
+ * waits and it holds no sense, whose firing nothing shows reaching a
+ * parked session where it lands. Anything else says nothing, and it
+ * lands awake as before.
  *
  * The words can only choose between two landings its node would give
  * it anyway. Who ordered the carry is the node's own record, never
  * the done file's; a landing that takes no parked arrival starts it
  * awake whatever the done file says.
  *
- * What waits is read twice: before anything is laid, and again as
+ * All of it is read twice: before anything is laid, and again as
  * the done file's words are gathered, which is after its trees, log
  * and scratch are staged and before anything is placed
- * ({@link restSaid}). The second read is why the two words are read
+ * ({@link restSaid}); a run that starts while a tree packs is ended
+ * for the carry, which breaks its rest. The second read is why the two words are read
  * through the carry it is given rather than handed it as values:
  * carry-away.ts gathers a done file's words in one place, and a word
  * that came while a tree packed must not be slept through.
@@ -55,12 +57,13 @@
  *   stays, a check that isn't kept) is read at its first wake;
  * - parked, it is never woken at the end of its mission's stretch,
  *   since it names no time for that;
- * - a carry that says no budget is warmed on by the default of
- *   whichever machine it lies on, and two machines' defaults may be
- *   two keys.
+ * - a session on its machine's default budget says no budget's
+ *   name, since a default has none, and two machines' defaults may
+ *   be two keys: the landing lays no carry for it, so one that then
+ *   rests past the hour wakes to a cold cache.
  */
 
-import { statSync } from "node:fs";
+import { statSync, utimesSync } from "node:fs";
 import { mkdir, mkdtemp, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { nodeMachine, type OrderedCarry } from "../../mesh/steer-who.ts";
@@ -88,12 +91,12 @@ interface TakenSoFar {
 }
 
 /**
- * Whether `ordered` saw its session at rest from its taking to its
- * carry: its node chose it for a machine that lands a session parked,
+ * Whether `ordered` sees its session at rest from its taking until
+ * now: its node chose it for a machine that lands a session parked,
  * the session `rested` (idle at the order's taking and at each look
  * since), nothing in `taken` says a run was ended for it, and nothing
- * of its own is `out`: no background job, and no end left for the
- * landing to say in a turn.
+ * of its own is `out`: no background job, no end left for the
+ * landing to say in a turn, and no turn owed to a refusal before it.
  */
 export function sawAtRest(
 	ordered: Pick<OrderedCarry, "by" | "itself" | "takes">,
@@ -159,9 +162,10 @@ export function restSaid<C extends object>(
 /**
  * Lays `carry`, a session's warming as taken from its pi
  * (../cache/taken-carry.ts), beside the done file in the handover
- * `into`: written by the cache's own writer, so it is gzipped, its
- * owner's alone and dated when its entry was last refreshed, and
- * placed whole by one rename. Answers what the done file says of it.
+ * `into`: written by the cache's own writer, so it is gzipped and its
+ * owner's alone, dated here when its entry was last refreshed
+ * whatever budget it names, and placed whole by one rename. Answers
+ * what the done file says of it.
  */
 export async function warmLaid(
 	into: string,
@@ -174,6 +178,8 @@ export async function warmLaid(
 	const written = warmingCarryFile(folder, carry.sessionId);
 	try {
 		await writeWarmingCarryOff(folder, carry);
+		const refreshed = new Date(carry.refreshedAt);
+		utimesSync(written, refreshed, refreshed);
 		const warmBytes = statSync(written).size;
 		const warm = warmAlong(carry.sessionId);
 		await rename(written, join(into, warm));

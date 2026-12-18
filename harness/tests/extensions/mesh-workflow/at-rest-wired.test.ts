@@ -5,7 +5,9 @@
  * peer/order-stands.ts), and what it lays is read from its own mesh
  * state (peer/leaves-at-rest.ts). With either hand-over dropped every
  * part still passes on its own, and the session lands awake, which
- * nothing else would say.
+ * nothing else would say. Its log is a file on disk, as pi keeps one
+ * once a session has said anything, so what a landing reads is read
+ * from the log its done file names.
  */
 
 import {
@@ -15,7 +17,7 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
@@ -23,7 +25,10 @@ import { sessionRegistryDir } from "../../../lib/internal/quest/sessions/loaded.
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { letIn } from "../../../lib/internal/session/turned-away.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
-import { PRESENCE_KEPT } from "../../../lib/mesh/worker-presences.ts";
+import {
+	PRESENCE_KEPT,
+	presenceKeptIn,
+} from "../../../lib/mesh/worker-presences.ts";
 import { until } from "../../support/until.ts";
 import { fixture, session, startSession } from "./support/mesh.ts";
 
@@ -36,7 +41,20 @@ const LANDS_PARKED = JSON.stringify({
 	landsParked: true,
 });
 
+/** Long enough that no slow machine decides a case. */
+const PATIENT_MS = 30_000;
+
 const loaded = () => join(sessionRegistryDir(), `${session}.json`);
+
+/** The session's log, where its context says pi keeps it. */
+const logFile = () => join(fixture.root, `${session}.jsonl`);
+
+/** The entries of the log at `file`, a line each. */
+const entriesOf = (file: string): unknown[] =>
+	readFileSync(file, "utf8")
+		.split("\n")
+		.filter((line) => line !== "")
+		.map((line) => JSON.parse(line));
 
 /** The done file a carry of the session from here leaves. */
 const doneFile = () =>
@@ -59,8 +77,14 @@ afterEach(() => {
  * The session started idle with a hypha loaded, whose close does
  * nothing, and what carries it to skiff by an order steered into its
  * inbox as `by` wrote it, answering what its done file then says.
+ * `queued` says whether a message is queued for it at each asking.
  */
-async function restingSession() {
+async function restingSession(queued: () => boolean = () => false) {
+	// A log pi has written: a session with none keeps no presence.
+	writeFileSync(
+		logFile(),
+		`${JSON.stringify({ type: "session", id: session, cwd: fixture.root })}\n`,
+	);
 	mkdirSync(sessionRegistryDir(), { recursive: true });
 	writeFileSync(
 		loaded(),
@@ -89,7 +113,7 @@ async function restingSession() {
 			hasUI: true,
 			ui,
 			isIdle: () => true,
-			hasPendingMessages: () => false,
+			hasPendingMessages: queued,
 			abort: () => undefined,
 			// Plain pi's close, which never lands here.
 			shutdown: () => {},
@@ -114,7 +138,7 @@ async function restingSession() {
 		await until(
 			"its carry to skiff",
 			() => told.some((text) => /^Carried to skiff[;,]/.test(text)),
-			10_000,
+			PATIENT_MS,
 		).catch((error: unknown) => {
 			throw new Error(
 				`${error instanceof Error ? error.message : String(error)} Told: ${JSON.stringify(told)}`,
@@ -127,12 +151,12 @@ async function restingSession() {
 		entries
 			.filter((entry) => entry.type === PRESENCE_KEPT)
 			.map((entry) => entry.data as Record<string, unknown>);
-	return { carriedBy, kept };
+	return { carriedBy, kept, told };
 }
 
-// Each case is given 30 s, so one that hangs says so soon: a session
+// Each case is given a minute, so one that hangs says so: a session
 // first looks at its inbox three seconds after it starts, as it does
-// for a person, and its carry may take its ten.
+// for a person, and its carry is waited on for half of that.
 describe("a session at rest, carried by an order steered into its inbox", () => {
 	it("says it lands parked where its node chose the carry, and keeps its presence for the landing", async () => {
 		const one = await restingSession();
@@ -151,7 +175,49 @@ describe("a session at rest, carried by an order steered into its inbox", () => 
 		expect(kept[0]?.at, "dated as its done file says it parked").toBe(
 			parked.parkedAt,
 		);
-	}, 30_000);
+		const log = join(dirname(doneFile()), String(said.sessionFile));
+		expect(
+			presenceKeptIn(
+				entriesOf(log),
+				session,
+				thisMachine(),
+				Date.parse(parked.parkedAt),
+			)?.addresses,
+			"read from the log that travels, as the landing reads it",
+		).toEqual(parked.addresses);
+		expect(one.told, "what it says came of its rest").toContain(
+			"It lands parked on skiff.",
+		);
+	}, 60_000);
+
+	it("says nothing where a message was queued for it as it packed, and takes back what it kept", async () => {
+		let asked = 0;
+		// Nothing queued until its rest is laid; one by its second look.
+		const one = await restingSession(() => {
+			const kept = entriesOf(logFile()).some(
+				(entry) =>
+					(entry as { customType?: string }).customType === PRESENCE_KEPT,
+			);
+			if (kept) asked += 1;
+			return kept;
+		});
+
+		const said = await one.carriedBy(`node@${thisMachine()}`);
+
+		expect(asked, "looks since its rest was laid").toBeGreaterThan(0);
+		expect(Object.keys(said), "its done file's words").not.toContain(
+			"landsParked",
+		);
+		const kept = one.kept();
+		expect(kept, "the presence it kept, then its taking back").toHaveLength(2);
+		expect(Object.keys(kept[1] ?? {}), "the second entry").toEqual(["taken"]);
+		expect(
+			one.told,
+			"why it lands awake, said where its person or its host reads",
+		).toContain(
+			"It lands awake on skiff, not parked: since it laid its rest, a message is queued for its next turn.",
+		);
+	}, 60_000);
 
 	it("says nothing where the session asked the carry of itself", async () => {
 		const one = await restingSession();
@@ -162,5 +228,5 @@ describe("a session at rest, carried by an order steered into its inbox", () => 
 			"landsParked",
 		);
 		expect(one.kept(), "no presence kept for a landing").toEqual([]);
-	}, 30_000);
+	}, 60_000);
 });

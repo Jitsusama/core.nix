@@ -134,10 +134,13 @@ add a level every import then names.
   and the order is looked at as the last one ends.
 - `leaves-at-rest.ts`: what a session its node moves while it rests
   lays as it packs, so it lands parked with no pi started: what
-  waits on it as its mesh state reads it, the presence a parking
-  session leaves in its log, its warming's carry taken from its pi
-  and laid beside its done file, and all of it taken back where the
-  carry doesn't land it parked.
+  waits on it as its mesh state reads it, with what can't be read
+  taken as waiting, the presence a parking session leaves in its
+  log, its warming's carry taken from its pi and laid beside its
+  done file, and all of it taken back where the carry doesn't land
+  it parked. The carry runs through it, never beside it, so what it
+  lays with comes only with that taking back, and it says once what
+  came of the session's rest.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
   each, and which are named as stopped.

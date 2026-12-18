@@ -63,7 +63,10 @@
  * (`lib/internal/cache/taken-carry.ts`). Taken, it ends here as at a
  * shutdown and the shutdown writes nothing, so one entry is never
  * warmed from two machines; a carry that fails gives it back, unless
- * something real came since.
+ * something real came since. A shutdown that comes first asks the
+ * carry whether the warming went with it, and writes it where not.
+ * What is handed over names the session's budget, hosted or not: no
+ * host holds it where it lands.
  *
  * After the fact, a warm that wrote more than 2,000 tokens to the cache
  * did not find its prefix there: warming that session stops and a
@@ -89,7 +92,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { budgetDrawnOn } from "../../lib/budget/record.ts";
-import { hosted } from "../../lib/core/session/index.ts";
+import { hosted, sessionEnv } from "../../lib/core/session/index.ts";
 import {
 	cacheLifetimeOf,
 	LONG_CACHE_LIFETIME_MS,
@@ -239,11 +242,14 @@ export function registerIdleWarming(
 	let inherited: Carried | undefined;
 	/** The session's context as warming last began in it. */
 	let beganIn: ExtensionContext | undefined;
+	/** What a carry took and hasn't given back, with nothing real since. */
+	let lent: { going: Carried; went: () => boolean } | null = null;
 	let last = "waiting for a request";
 
 	/** Leave the run where it is, saying why; nothing real calls `onEnd`. */
 	const stop = (reason: string) => {
 		ended = null;
+		lent = null;
 		if (!run) return;
 		if (run.timer !== undefined) clearTimeout(run.timer);
 		run = null;
@@ -471,7 +477,9 @@ export function registerIdleWarming(
 		recordParkedWarms(pi, id);
 	});
 	pi.on("session_shutdown", async (event, ctx) => {
-		const going = carry();
+		// A carry still packing holds it: written here unless it went along.
+		const unsent = event.reason !== "reload" && lent && !wentWith(lent.went);
+		const going = carry() ?? (unsent && lent ? lent.going : null);
 		abandon("the session shut down");
 		const id = sessionIdOf(ctx);
 		if (id === undefined) return;
@@ -489,11 +497,18 @@ export function registerIdleWarming(
 		if (!going || !ctx || sessionIdOf(ctx) !== ask.session) return;
 		const warming = run !== null;
 		abandon("a carry took it, to land parked");
+		const mine = { going, went: ask.went ?? (() => true) };
+		lent = mine;
 		ask.taken = {
-			carry: onDisk(ask.session, going),
+			// No host holds it where it lands: a neighbour on its budget warms it.
+			carry: {
+				...onDisk(ask.session, going),
+				drawsOn: budgetDrawnOn(sessionEnv(ctx).snapshot()),
+			},
 			giveBack: () => {
 				// Anything real since holds a request of its own, or none.
-				if (held !== null || run !== null || ended !== null) return;
+				if (lent !== mine || held !== null || run !== null) return;
+				lent = null;
 				held = going.held;
 				if (warming) begin(ctx, going);
 				else ended = going;
@@ -559,6 +574,16 @@ function unattended(headers: Readonly<ProviderHeaders>): ProviderHeaders {
 	const copy = { ...headers };
 	sayAttended(copy, false);
 	return copy;
+}
+
+/** Whether a carry says it took a warming along; one that can't say did. */
+function wentWith(went: () => boolean): boolean {
+	try {
+		return went();
+	} catch {
+		// Unwritten, a warming is lost; written twice, two machines warm it.
+		return true;
+	}
 }
 
 /** What a restart carries, as written to disk: the model by name alone. */

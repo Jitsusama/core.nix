@@ -541,23 +541,30 @@ export function createState(
 			};
 		},
 		carry: async (ordered, notBefore, atRest) => {
-			if (!m.ctx) throw new Error("the session isn't there to carry.");
-			// Where its order saw it at rest, it says so as it packs, so it
+			const ctx = m.ctx;
+			if (!ctx) throw new Error("the session isn't there to carry.");
+			// Where its order sees it at rest, it says so as it packs, so it
 			// lands parked; what it laid for that is taken back otherwise.
+			const rested = atRest ?? (() => false);
 			const out = () => jobsOut.stopping().length;
+			const tell = (line: string) => {
+				journal(line);
+				notify(line, "info");
+			};
 			const rest = leavingAtRest(
-				restOfPeer(m, pi, { to: ordered.to, rested: atRest === true, out }),
+				restOfPeer(m, pi, { to: ordered.to, rested, out, tell }),
 				neverLeft,
 			);
 			// Judged by its holds before its run was waited on.
-			const carried = carryThisSession(m.ctx, ordered, {
-				...(orderedHold ? { hold: orderedHold } : { timing: { lapsed } }),
-				judged: true,
-				...rest.places,
-				note: carryNoteBy(pi),
-				...(notBefore === undefined ? {} : { notBefore }),
-			});
-			await rest.through(carried);
+			await rest((places) =>
+				carryThisSession(ctx, ordered, {
+					...(orderedHold ? { hold: orderedHold } : { timing: { lapsed } }),
+					judged: true,
+					...places,
+					note: carryNoteBy(pi),
+					...(notBefore === undefined ? {} : { notBefore }),
+				}),
+			);
 		},
 		refuse: async (why, at) => {
 			if (!m.peer) throw new Error("the session isn't on the mesh yet");

@@ -10,7 +10,14 @@
  * the fixture's quest.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
@@ -212,10 +219,19 @@ export async function startSession(
 			sent.push({ message, options });
 		},
 		sendUserMessage: (text: string) => said.push(text),
-		appendEntry: (type: string, data: unknown) =>
-			type.endsWith(LEDGER)
-				? ledgers.push({ type: "custom", customType: type, data })
-				: entries.push({ type, data }),
+		appendEntry: (type: string, data: unknown) => {
+			if (type.endsWith(LEDGER)) {
+				ledgers.push({ type: "custom", customType: type, data });
+				return;
+			}
+			entries.push({ type, data });
+			// As pi writes an entry to the session's log once it has one,
+			// which only a test that wrote the file does.
+			const log = join(fixture.root, `${session}.jsonl`);
+			if (!existsSync(log)) return;
+			const entry = { type: "custom", customType: type, data };
+			appendFileSync(log, `${JSON.stringify(entry)}\n`);
+		},
 		exec: (command: string, args: readonly string[]) =>
 			fixture.exec
 				? fixture.exec(command, args)

@@ -19,6 +19,19 @@
  * gives the warming back, to go on from the warms it had, unless
  * something real came since, which holds a request of its own.
  *
+ * A pi may shut down while the carry still packs, before anything is
+ * given back: closed by its host, or ended by a signal. The taking
+ * says how to ask whether the carry `went` with the warming, and a
+ * shutdown that hears it didn't writes the carry it would have
+ * written, so a session that never left keeps its warming.
+ *
+ * The carry handed over always says the budget the session draws on,
+ * read from the session's own environment, under a host too: on the
+ * machine it lands on no host holds it, so only a neighbour on that
+ * budget may warm it. One on its machine's default says null, since a
+ * default has no name two machines could compare, and a landing lays
+ * no carry for it rather than warm it on a key nobody showed equal.
+ *
  * The ask goes on the session's bus and is answered as it is emitted,
  * since the warming's state is its extension's alone
  * (extensions/compaction-workflow/warm.ts). With nothing listening,
@@ -42,6 +55,11 @@ export interface TakenWarming {
 /** What {@link WARM_TAKE_ASK} carries: filled in by whatever holds the warming. */
 export interface WarmTakeAsk {
 	readonly session: string;
+	/**
+	 * Asked at a shutdown before the warming is given back: whether the
+	 * carry took it along. Left out, it did.
+	 */
+	readonly went?: () => boolean;
 	taken?: TakenWarming;
 }
 
@@ -56,14 +74,16 @@ interface Bus {
 }
 
 /**
- * Takes the warming of `session` from whatever on `bus` holds it;
- * nothing where none does, or it holds no carry to hand over.
+ * Takes the warming of `session` from whatever on `bus` holds it,
+ * which asks `went` should it shut down first; nothing where none
+ * does, or it holds no carry to hand over.
  */
 export function takeWarming(
 	bus: Bus | undefined,
 	session: string,
+	went?: () => boolean,
 ): TakenWarming | undefined {
-	const ask: WarmTakeAsk = { session };
+	const ask: WarmTakeAsk = { session, ...(went ? { went } : {}) };
 	bus?.emit(WARM_TAKE_ASK, ask);
 	return ask.taken;
 }

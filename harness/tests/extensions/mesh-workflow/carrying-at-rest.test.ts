@@ -8,7 +8,14 @@
  * real git.
  */
 
-import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import {
+	appendFileSync,
+	existsSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,6 +23,7 @@ import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts"
 import {
 	leavingAtRest,
 	type RestOf,
+	type RestPlaces,
 } from "../../../extensions/mesh-workflow/peer/leaves-at-rest.ts";
 import type { WarmingCarry } from "../../../lib/internal/cache/warming-carry.ts";
 import {
@@ -23,6 +31,7 @@ import {
 	handoverOf,
 } from "../../../lib/internal/carry/handover.ts";
 import { warmAlong } from "../../../lib/internal/carry/parked-along.ts";
+import { stagingOf } from "../../../lib/internal/carry/stage.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
@@ -52,6 +61,11 @@ const IDS = [
 	"s-rest-unsaid",
 	"s-rest-failed",
 	"s-rest-never",
+	"s-rest-ran",
+	"s-rest-nolog",
+	"s-rest-after",
+	"s-rest-stale",
+	"s-rest-staged",
 ];
 
 /** When the pack is made, by the clock it is given. */
@@ -93,12 +107,16 @@ async function resting(id: string, over: Partial<RestOf> = {}) {
 	const { tree, file } = await holdingTree(made, QUEST, id, home);
 	const into = handoverOf(questWorkspacesRoot(), QUEST, thisMachine());
 	const did: string[] = [];
+	const told: string[] = [];
+	let went: (() => boolean) | undefined;
 	const rest = leavingAtRest(
 		{
 			session: id,
 			to: "skiff",
 			here: "kestrel",
-			rested: true,
+			rested: () => true,
+			logged: () => existsSync(file),
+			tell: (line) => told.push(line),
 			waits: () => undefined,
 			said: () => ({ ...presence(id), addresses: ["ATREST", "S0REST"] }),
 			// As pi appends a custom entry to the session's log.
@@ -107,7 +125,8 @@ async function resting(id: string, over: Partial<RestOf> = {}) {
 					file,
 					`${JSON.stringify({ type: "custom", customType, data })}\n`,
 				),
-			warm: () => {
+			warm: (asks) => {
+				went = asks;
 				did.push("warming taken");
 				return {
 					carry: warmingOf(id),
@@ -120,17 +139,39 @@ async function resting(id: string, over: Partial<RestOf> = {}) {
 		},
 		() => did.push("told it never left"),
 	);
-	const places = { home, notes: async () => [], loose: async () => 0 };
-	const carry = () =>
-		rest.through(
-			carryThisSession(
-				session(id, tree, file),
-				{ to: "skiff" },
-				{ ...places, ...rest.places },
-			),
+	const base = { home, notes: async () => [], loose: async () => 0 };
+	let given: RestPlaces | undefined;
+	/** The carry as the session runs it: through its leaving, never beside it. */
+	const through = (work: (places: RestPlaces) => Promise<string>) =>
+		rest((places) => {
+			given = places;
+			return work(places);
+		});
+	const packs = (places: RestPlaces) =>
+		carryThisSession(
+			session(id, tree, file),
+			{ to: "skiff" },
+			{ ...base, ...places },
 		);
-	return { rest, carry, did, file, into, warm: join(into, warmAlong(id)) };
+	return {
+		through,
+		packs,
+		carry: () => through(packs),
+		/** Its node's word that the carry failed before anything started. */
+		neverLeft: () => given?.neverLeft(),
+		/** What its pi hears at a shutdown: whether the carry took its warming. */
+		went: () => went?.(),
+		did,
+		told,
+		file,
+		into,
+		warm: join(into, warmAlong(id)),
+	};
 }
+
+/** The names of everything staged for a carry into `into`, so far. */
+const stagedFor = (into: string): string[] =>
+	readdirSync(stagingOf(into), { recursive: true, encoding: "utf8" });
 
 /** What the done file at `done` says. */
 const saidIn = (done: string): Record<string, unknown> =>
@@ -152,6 +193,9 @@ describe("a session its node moves while it rests", () => {
 			warm: warmAlong("s-rest-says"),
 			warmBytes: bytes,
 		});
+		expect(one.told, "what it says came of its rest, once").toEqual([
+			"It lands parked on skiff.",
+		]);
 	});
 
 	it("lays its warming's carry beside the done file, its owner's alone, as its pi would have written it", async () => {
@@ -172,6 +216,10 @@ describe("a session its node moves while it rests", () => {
 		expect(one.did, "taken once, and never given back").toEqual([
 			"warming taken",
 		]);
+		expect(
+			one.went(),
+			"what its pi hears at its shutdown: the carry took it along",
+		).toBe(true);
 	});
 
 	it("leaves in the log its done file names the presence a parking session leaves", async () => {
@@ -232,6 +280,30 @@ describe("a session its node moves while it rests", () => {
 			"carry laid, done file not written, kept presence in its log",
 		]);
 	});
+
+	it("reads what waits the second time only once its log is staged, which its trees go before", async () => {
+		const seen: string[] = [];
+		const one = await resting("s-rest-staged", {
+			waits: () => {
+				const staged = existsSync(stagingOf(one.into))
+					? stagedFor(one.into)
+					: [];
+				seen.push(
+					staged.some((name) => name.endsWith(".jsonl"))
+						? "its log staged"
+						: "nothing staged",
+				);
+				return undefined;
+			},
+		});
+
+		await one.carry();
+
+		expect(seen, "what was staged at each look").toEqual([
+			"nothing staged",
+			"its log staged",
+		]);
+	});
 });
 
 describe("a session that says nothing, and lands awake as before", () => {
@@ -273,10 +345,44 @@ describe("a session that says nothing, and lands awake as before", () => {
 			keptWaits(entriesOf(one.file)),
 			"the kept presence, marked taken in the log here",
 		).toBe(false);
+		expect(
+			one.told,
+			"why it lands awake, and what became of what it laid",
+		).toEqual([
+			"It lands awake on skiff, not parked: since it laid its rest, a word was heard.",
+			"What it laid to land parked on skiff was taken back.",
+		]);
 	});
 
-	it("is one its order didn't see at rest", async () => {
-		const one = await resting("s-rest-unseen", { rested: false });
+	it("is one whose run started, or was ended for the carry, while it packed", async () => {
+		let looks = 0;
+		const one = await resting("s-rest-ran", {
+			// As its order answers once a run started since its taking.
+			rested: () => looks++ === 0,
+		});
+
+		const done = await one.carry();
+
+		const said = saidIn(done);
+		expect(Object.keys(said), "its done file's words").not.toContain(
+			"landsParked",
+		);
+		expect(Object.keys(said), "its done file's words").not.toContain("parked");
+		expect(existsSync(one.warm), "a carry no done file names").toBe(false);
+		expect(one.did, "its warming goes back to its pi").toEqual([
+			"warming taken",
+			"warming given back",
+		]);
+		expect(keptWaits(entriesOf(one.file)), "a kept presence left untaken").toBe(
+			false,
+		);
+		expect(one.told[0], "why it lands awake").toBe(
+			"It lands awake on skiff, not parked: since it laid its rest, a run was started, or ended for the carry.",
+		);
+	});
+
+	it("is one its order didn't see at rest, which is the usual carry and says nothing of it", async () => {
+		const one = await resting("s-rest-unseen", { rested: () => false });
 
 		const done = await one.carry();
 
@@ -284,6 +390,28 @@ describe("a session that says nothing, and lands awake as before", () => {
 			"landsParked",
 		);
 		expect(one.did, "nothing is laid for it").toEqual([]);
+		expect(one.told, "what it says of its rest").toEqual([]);
+	});
+
+	it("is one with no log on disk, whose kept presence would reach no landing", async () => {
+		const one = await resting("s-rest-nolog", { logged: () => false });
+
+		const done = await one.carry();
+
+		expect(Object.keys(saidIn(done)), "its done file's words").not.toContain(
+			"landsParked",
+		);
+		expect(one.did, "its warming stays its pi's").toEqual([]);
+		expect(
+			entriesOf(one.file).filter(
+				(entry) =>
+					(entry as { customType?: string }).customType === PRESENCE_KEPT,
+			),
+			"entries kept in a log pi hasn't written",
+		).toEqual([]);
+		expect(one.told, "why it lands awake").toEqual([
+			"It lands awake on skiff, not parked: it has no log on disk yet.",
+		]);
 	});
 
 	it("is one whose presence nothing here says, which no landing could park", async () => {
@@ -340,14 +468,24 @@ describe("a session at rest whose pi holds no warming", () => {
 describe("what a session at rest laid, once its carry doesn't land it parked", () => {
 	it("is taken back where the carry fails before its done file", async () => {
 		const one = await resting("s-rest-failed");
-		await one.rest.places.rests?.(QUEST);
-		expect(existsSync(one.warm), "the carry it laid").toBe(true);
+		let laid = false;
+		let went: boolean | undefined;
 
 		await expect(
-			one.rest.through(Promise.reject(new Error("a tree can't go."))),
+			one.through(async (places) => {
+				await places.rests?.(QUEST);
+				laid = existsSync(one.warm);
+				went = one.went();
+				throw new Error("a tree can't go.");
+			}),
 			"the carry's own failure goes on",
 		).rejects.toThrow("a tree can't go.");
 
+		expect(laid, "the carry it laid, before it failed").toBe(true);
+		expect(
+			went,
+			"what its pi hears at a shutdown while it packs: the carry hasn't taken it",
+		).toBe(false);
 		expect(existsSync(one.warm), "a carry no done file names").toBe(false);
 		expect(one.did, "its warming goes on in its pi").toEqual([
 			"warming taken",
@@ -357,6 +495,58 @@ describe("what a session at rest laid, once its carry doesn't land it parked", (
 			keptWaits(entriesOf(one.file)),
 			"the kept presence, marked taken: it is no parked session's",
 		).toBe(false);
+		expect(one.told, "what became of what it laid").toEqual([
+			"What it laid to land parked on skiff was taken back.",
+		]);
+	});
+
+	it("is taken back where the carry fails under a done file an earlier leaving wrote", async () => {
+		const one = await resting("s-rest-stale");
+		const done = doneFileOf(one.into, "s-rest-stale");
+
+		await expect(
+			one.through(async (places) => {
+				await places.rests?.(QUEST);
+				// As an earlier carry's done file stands again once this one fails.
+				writeFileSync(
+					done,
+					JSON.stringify({
+						landsParked: true,
+						parked: { parkedAt: "2026-12-18T09:00:00.000Z" },
+					}),
+				);
+				throw new Error("a tree can't go.");
+			}),
+			"the carry's own failure goes on",
+		).rejects.toThrow("a tree can't go.");
+
+		expect(one.did, "its warming goes on in its pi").toEqual([
+			"warming taken",
+			"warming given back",
+		]);
+		expect(
+			keptWaits(entriesOf(one.file)),
+			"the kept presence of this leaving, marked taken",
+		).toBe(false);
+	});
+
+	it("stays where the carry fails after its done file said it rests, since a start may have been asked", async () => {
+		const one = await resting("s-rest-after");
+
+		await expect(
+			one.through(async (places) => {
+				await one.packs(places);
+				throw new Error("its node couldn't be told.");
+			}),
+			"the carry's own failure goes on",
+		).rejects.toThrow("its node couldn't be told.");
+
+		expect(one.did, "nothing is given back").toEqual(["warming taken"]);
+		expect(existsSync(one.warm), "the carry its done file names").toBe(true);
+		expect(
+			keptWaits(entriesOf(one.file)),
+			"the kept presence a landing may be reading",
+		).toBe(true);
 	});
 
 	it("is taken back once its node says the carry failed before anything started", async () => {
@@ -366,7 +556,7 @@ describe("what a session at rest laid, once its carry doesn't land it parked", (
 			"warming taken",
 		]);
 
-		one.rest.places.neverLeft();
+		one.neverLeft();
 
 		expect(one.did, "its warming, and whoever latched it as carried").toEqual([
 			"warming taken",

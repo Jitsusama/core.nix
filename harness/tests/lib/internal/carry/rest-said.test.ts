@@ -129,6 +129,18 @@ describe("a resting session's warming, laid beside its done file", () => {
 		);
 	});
 
+	it("is dated so whether or not it names a budget, which the cache's writer dates only one that does", async () => {
+		const into = handover();
+		const { drawsOn: _unnamed, ...unnamed } = CARRY;
+
+		await warmLaid(into, unnamed);
+
+		expect(
+			statSync(join(into, warmAlong(SESSION))).mtimeMs,
+			"the time a neighbour reads as its refresh",
+		).toBe(REFRESHED);
+	});
+
 	it("leaves nothing else in the handover, and nothing where it was staged", async () => {
 		const into = handover();
 

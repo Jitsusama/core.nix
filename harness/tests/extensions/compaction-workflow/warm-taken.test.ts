@@ -1,8 +1,10 @@
 /**
  * A carry that lands its session parked takes the session's warming
  * from its pi (lib/internal/cache/taken-carry.ts): what is handed over
- * is what the shutdown would have written, the shutdown that follows
- * writes nothing, and a carry that fails gives the warming back.
+ * is what the shutdown would have written, naming the budget the
+ * session draws on, the shutdown that follows writes nothing unless
+ * the carry says the warming never went, and a carry that fails gives
+ * the warming back.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -15,6 +17,10 @@ vi.mock("../../../lib/internal/cache/calls.ts", async (original) => ({
 
 const { registerIdleWarming } = await import(
 	"../../../extensions/compaction-workflow/warm.ts"
+);
+const { installHost } = await import("../../../lib/core/session/index.ts");
+const { MAX_IDLE_WARMS } = await import(
+	"../../../lib/internal/cache/cache-warming.ts"
 );
 const { keepsWarm } = await import("../../../lib/internal/cache/kept-warm.ts");
 const { takeWarming } = await import(
@@ -78,9 +84,32 @@ async function settled() {
 	await send(request);
 	return {
 		send,
-		take: () => takeWarming(pi.events, OSPREY),
+		/** Taken by a carry that answers `went` at a shutdown, if it says how. */
+		take: (went?: () => boolean, session = OSPREY) =>
+			takeWarming(pi.events, session, went),
+		/** A run starts, as a word handed over starts one. */
+		runs: () => on.get("agent_start")?.({}, ctx),
 		shutDown: () => on.get("session_shutdown")?.({ reason: "quit" }, ctx),
 	};
+}
+
+/** What a pi host says of each conversation's environment, by its id. */
+function hostedWith(env: Record<string, string>) {
+	return installHost({
+		kind: "pi-durable",
+		key: "test/warm-taken",
+		owner: { pid: process.pid, startedAt: 1 },
+		holds: () => "idle",
+		hints: () => ({}),
+		close: () => {},
+		stamp: () => {},
+		env: () => ({
+			get: (key) => env[key],
+			set: () => {},
+			delete: () => {},
+			snapshot: () => ({ ...env }),
+		}),
+	});
 }
 
 /** Lets a warm that fell due go out and come back. */
@@ -178,6 +207,125 @@ describe("a session's warming, taken by a carry that lands it parked", () => {
 		const carry = readWarmingCarry(warmingCarryDir(), OSPREY);
 		expect(carry?.payload, "the request the session last sent").toEqual(later);
 		expect(carry?.warms, "its own count of warms").toBe(0);
+	});
+
+	it("is not given back once a run has started, which holds no request yet", async () => {
+		const one = await settled();
+		await warmed();
+		const taken = one.take(() => false);
+		await one.runs();
+
+		taken?.giveBack();
+		await warmed();
+		vi.useRealTimers();
+		await one.shutDown();
+
+		expect(
+			readWarmingCarry(warmingCarryDir(), OSPREY),
+			"a carry of an entry the run is writing past",
+		).toBeNull();
+	});
+
+	it("is written by a shutdown that comes while the carry packs, where the carry says it never went", async () => {
+		const sent = Date.now();
+		const one = await settled();
+		await warmed();
+		one.take(() => false);
+
+		vi.useRealTimers();
+		await one.shutDown();
+
+		const carry = readWarmingCarry(warmingCarryDir(), OSPREY);
+		expect(carry?.refreshedAt, "the warming a session that stays keeps").toBe(
+			sent + WARM_AT,
+		);
+		expect(carry?.warms, "with the warms it had").toBe(1);
+	});
+
+	it("is not written by a shutdown where the carry says it went along", async () => {
+		const one = await settled();
+		await warmed();
+		one.take(() => true);
+
+		vi.useRealTimers();
+		await one.shutDown();
+
+		expect(
+			readWarmingCarry(warmingCarryDir(), OSPREY),
+			"a second carry of one entry, on the machine left",
+		).toBeNull();
+	});
+
+	it("is not written by a shutdown where the carry can't say, since two machines would warm it", async () => {
+		const one = await settled();
+		await warmed();
+		one.take(() => {
+			throw new Error("the done file can't be read");
+		});
+
+		vi.useRealTimers();
+		await one.shutDown();
+
+		expect(
+			readWarmingCarry(warmingCarryDir(), OSPREY),
+			"a carry nobody can say didn't go",
+		).toBeNull();
+	});
+
+	it("is the end of a warming whose warms are done, and ends so again once given back", async () => {
+		const one = await settled();
+		for (let warm = 0; warm < MAX_IDLE_WARMS; warm++) await warmed();
+
+		const taken = one.take();
+		expect(taken?.carry.warms, "every warm it may send is sent").toBe(
+			MAX_IDLE_WARMS,
+		);
+		taken?.giveBack();
+		vi.useRealTimers();
+		await one.shutDown();
+
+		expect(
+			readWarmingCarry(warmingCarryDir(), OSPREY)?.warms,
+			"the end its shutdown writes, as before it was taken",
+		).toBe(MAX_IDLE_WARMS);
+	});
+
+	it("names the budget its session draws on under a host, which no host holds where it lands", async () => {
+		const uninstall = hostedWith({ PI_BUDGET: "quay" });
+		try {
+			const one = await settled();
+
+			expect(
+				one.take()?.carry.drawsOn,
+				"the conversation's own budget, not the host's process's",
+			).toBe("quay");
+		} finally {
+			uninstall();
+		}
+	});
+
+	it("says a session that names no budget draws on none, so its file is dated all the same", async () => {
+		vi.stubEnv("PI_BUDGET", "");
+		const one = await settled();
+
+		expect(one.take()?.carry.drawsOn, "no budget, said as that").toBeNull();
+	});
+
+	it("is nothing for another session's asking", async () => {
+		const one = await settled();
+
+		expect(
+			one.take(undefined, "01a27d63-0000-7000-8000-0000000skiff"),
+			"a warming that isn't the asker's",
+		).toBeUndefined();
+		expect(one.take(), "still its own session's to take").toBeDefined();
+	});
+
+	it("is nothing where requests are kept nowhere on disk", async () => {
+		vi.stubEnv("PI_COMPACTION_KEEP_REQUEST", "off");
+		const one = await settled();
+
+		expect(one.take(), "a carry nothing may write").toBeUndefined();
 	});
 
 	it("is nothing for a session that has sent no request", async () => {

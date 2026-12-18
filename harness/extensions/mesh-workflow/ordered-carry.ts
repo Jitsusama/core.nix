@@ -207,12 +207,12 @@ export interface OrderedCarryHost {
 	 * Carry its work as `ordered` asks, judged by the word it holds as
 	 * `holds` is, settling once it is carried, its done file saying when
 	 * it is written and no time before `notBefore`, and that it lands
-	 * parked only where the order saw it `atRest` (rest-said.ts).
+	 * parked only where the order sees it `atRest` still (rest-said.ts).
 	 */
 	readonly carry: (
 		ordered: OrderedCarry,
 		notBefore?: Date,
-		atRest?: boolean,
+		atRest?: () => boolean,
 	) => Promise<void>;
 	/**
 	 * Say why it refused where mycelium reads it, in this machine's
@@ -649,8 +649,8 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			// its node began before it was written, so it is dated then,
 			// and at its order only where the clock stands before that.
 			standing.stands(ordered, putEnd(ordered), "carrying");
-			const out = running.length > 0 || left !== undefined;
-			const atRest = sawAtRest(ordered, rested, taken, out);
+			const out = running.length > 0 || !!left || owed !== undefined;
+			const atRest = () => sawAtRest(ordered, rested, taken, out);
 			await host.carry(ordered, putEnd(ordered), atRest);
 		} catch (error) {
 			left?.();

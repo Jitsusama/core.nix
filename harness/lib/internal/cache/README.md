@@ -48,4 +48,5 @@ before a lay what it costs each running session's cache.
   holds it, asked on its bus by a carry that lands the session
   parked on another machine: taken, not copied, so one cache entry is
   never warmed from two machines, and given back where that carry
-  fails.
+  fails. The taking says how a pi that shuts down first asks whether
+  the carry took the warming along, and writes it where it didn't.
