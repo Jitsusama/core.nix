@@ -399,6 +399,18 @@ mod tests {
     }
 
     #[test]
+    fn a_to_do_says_its_kind_and_not_that_it_asks_a_pick() {
+        let item = json!({"quest": "QEST-1", "id": "sign-in", "title": "Sign in",
+            "raisedAt": "2026-12-08T11:48:00Z"});
+        let presence = json!({"quest": "QEST-1", "toDos": [item]});
+        let session = json!({"key": "session:s1", "state": "working", "presence": presence});
+        let named = |_: &str| Some(("BAR001".to_owned(), "Mend the Status Bar".to_owned()));
+        let all = crate::looks::todos::beside(Vec::new(), &[session], 1_796_731_200, named);
+        let side = read(&said(&all[0], On::Listed, 60));
+        assert_eq!(side[0..2], ["To do: Sign in", "W to-do \u{b7} 12 min ago"]);
+    }
+
+    #[test]
     fn a_question_points_at_its_cell_alone_and_has_no_row_for_more() {
         let mut asked = look(&json!({}));
         asked.kind = Kind::Asked;

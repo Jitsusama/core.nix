@@ -119,6 +119,8 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `response.rs`: what a request is answered with when it succeeds,
+  every reply a client of the socket may read.
 - `rests.rs`: which machines a node would let its link with rest,
   and what keeps each link, as a socket answers an ask for its
   rests.

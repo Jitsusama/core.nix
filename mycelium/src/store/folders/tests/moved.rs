@@ -12,14 +12,16 @@
 
 use std::fs;
 use std::io;
+use std::path::Path;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use notify::event::{Flag, MetadataKind, ModifyKind};
-use notify::{Event, EventKind};
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode};
 use serde_json::{Value, json};
 
+use super::super::moved::WHOLE_EVERY;
 use super::super::{Folders, moves};
 use super::{read_as, scanned, store, write_over};
 use crate::store::{Changes, Store};
@@ -89,9 +91,147 @@ fn until(what: &str, met: impl Fn() -> bool) {
     }
 }
 
-/// Whether `store`'s reading holds `session`.
-fn holds(store: &Folders, session: &str) -> bool {
-    sessions(store).iter().any(|one| one == session)
+/// Whether `word`, said by a watch of `folder`, may be of any file
+/// in it, so the store rightly lists the folder whole at its next
+/// look: the watch failed or overflowed, named nothing, or told of
+/// the folder itself.
+fn of_any_file(word: &notify::Result<Event>, folder: &Path) -> bool {
+    match word {
+        Err(_) => true,
+        Ok(event) if event.need_rescan() => true,
+        Ok(event) if matches!(event.kind, EventKind::Access(_)) => false,
+        Ok(event) => event.paths.is_empty() || event.paths.iter().any(|path| path == folder),
+    }
+}
+
+/// What a watch said, as the case that made it keeps it.
+#[derive(Default)]
+struct Said {
+    /// Each word, in the order said.
+    words: Vec<String>,
+    /// How many of them may be of any file ([`of_any_file`]).
+    asked: usize,
+    /// Whether one of those was said since the folder was last
+    /// listed whole, so the next look rightly lists it.
+    owed: bool,
+    /// When the case began the last reading that listed it whole.
+    listed: Option<Instant>,
+}
+
+/// A store whose presence folder is watched by a watch the case
+/// made, so the case is handed each word it says.
+struct Heard {
+    store: Folders,
+    said: Arc<Mutex<Said>>,
+    /// In this order, as the store's own are dropped: the watch
+    /// stops standing before its watcher goes.
+    _watch: (crate::store::reading::Watching, RecommendedWatcher),
+}
+
+/// Watches `store`'s `presence` folder as the store's own watch
+/// does, a watcher of the same making telling the store of each
+/// word by the same call, and keeps each word first. No watch of
+/// the store's own stands beside it, which would be told words the
+/// case never is.
+///
+/// A case that waits on a watch is handed its words so, since a
+/// watch may say one that is of any file at any time, and the
+/// store then rightly lists the folder whole: a Mac's tells of
+/// what moved before it began, the folder's own making among it.
+/// Such a listing is no fault, and one no word asked for is
+/// ([`Heard::sessions`]); a round it falls in shows nothing of a
+/// file read by its name, so the round is made again
+/// ([`Heard::named_throughout`]).
+fn heard(store: &Folders, presence: &Path) -> Heard {
+    let said = Arc::new(Mutex::new(Said::default()));
+    let (kept, reading) = (Arc::clone(&said), Arc::clone(&store.reading));
+    let folder = presence.to_path_buf();
+    let mut watcher = crate::watching::watcher(move |word: notify::Result<Event>| {
+        // Held until the store is told, so no reading of the case's
+        // falls between a word kept and the store's hearing of it.
+        let mut said = kept.lock().unwrap_or_else(PoisonError::into_inner);
+        said.words.push(format!("{word:?}"));
+        if of_any_file(&word, &folder) {
+            said.asked += 1;
+            said.owed = true;
+        }
+        moves(&reading, &folder, &word);
+    })
+    .expect("a watcher");
+    let new = [(presence.to_path_buf(), RecursiveMode::NonRecursive)];
+    let took = crate::watching::watch_all(&mut watcher, &[], &new);
+    assert_eq!(took, [true], "the presence folder is watched");
+    Heard {
+        store: store.clone(),
+        said,
+        _watch: (store.reading.watch(), watcher),
+    }
+}
+
+impl Heard {
+    /// What the watch has said so far, held from the watch while
+    /// it is read: whole whether or not a reading's assert failed
+    /// under it.
+    fn said(&self) -> MutexGuard<'_, Said> {
+        self.said.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The sessions the store's reading holds, in order, no word of
+    /// the watch falling within the reading. One that lists the
+    /// folder whole is the fault, unless a word since the last
+    /// listing may be of any file or [`WHOLE_EVERY`] has passed
+    /// since the case began the reading that last listed it.
+    fn sessions(&self) -> Vec<String> {
+        let mut said = self.said();
+        let (listed, began) = (self.store.presence_listings(), Instant::now());
+        let sessions = sessions(&self.store);
+        if self.store.presence_listings() > listed {
+            let since = |last: Instant| Instant::now().saturating_duration_since(last);
+            let due = said.listed.is_none_or(|last| since(last) >= WHOLE_EVERY);
+            assert!(
+                said.owed || due,
+                "the folder is listed whole though no word its watch said since \
+                 its last listing may be of any file: {:#?}",
+                said.words
+            );
+            said.owed = false;
+            said.listed = Some(began);
+        }
+        sessions
+    }
+
+    /// Whether the store's reading holds `session` ([`Self::sessions`]).
+    fn holds(&self, session: &str) -> bool {
+        self.sessions().iter().any(|one| one == session)
+    }
+
+    /// How many words the watch has said that may be of any file.
+    fn asked(&self) -> usize {
+        self.said().asked
+    }
+
+    /// What `round` answers, given its number from one, the first
+    /// time the watch says no word within it that may be of any
+    /// file: no listing is owed in such a round, so each reading
+    /// in it is of the files named alone.
+    fn named_throughout<T>(&self, round: impl Fn(u32) -> T) -> T {
+        let by = Instant::now() + WITHIN;
+        let mut number = 0;
+        loop {
+            number += 1;
+            let asked = self.asked();
+            let shown = round(number);
+            if self.asked() == asked {
+                return shown;
+            }
+            assert!(
+                Instant::now() < by,
+                "a round in which each word of the watch names its file, within \
+                 {WITHIN:?}: it said {:#?}",
+                self.said().words
+            );
+        }
+    }
 }
 
 // Its own fault: a read of a store's changes that lets a case with
@@ -140,66 +280,60 @@ async fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
 
 // Its own fault: a file the watch names that isn't looked at, so
 // another process's write waits for the minute's listing; or a
-// removal that keeps what was kept of its file.
+// removal that keeps what was kept of its file. A listing no word
+// of the watch asked for is that fault, at whichever reading
+// makes it ([`heard`]).
 #[tokio::test]
 async fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
-    let (dir, store, _changes) = watched();
+    let (dir, store) = store();
     let presence = dir.path().join("mesh/presence");
+    let heard = heard(&store, &presence);
     put(&store, "s-own", "first");
-    assert_eq!(sessions(&store), ["s-own"], "the first reading");
-    let (listed, parsed) = (store.presence_listings(), store.facts_parsed());
-    write_over(&presence, "s-far", &far("s-far"));
-    until("the file another process wrote is read", || {
-        holds(&store, "s-far")
+    assert_eq!(heard.sessions(), ["s-own"], "the first reading");
+    let opened = heard.named_throughout(|round| {
+        let session = format!("s-far-{round}");
+        let parsed = store.facts_parsed();
+        write_over(&presence, &session, &far(&session));
+        until("the file another process wrote is read", || {
+            heard.holds(&session)
+        });
+        let opened = store.facts_parsed() - parsed;
+        fs::remove_file(presence.join(format!("{session}.json"))).expect("taken away");
+        until("the file taken away reads as gone", || {
+            !heard.holds(&session)
+        });
+        assert_eq!(heard.sessions(), ["s-own"], "and what stood is kept");
+        opened
     });
-    assert_eq!(
-        store.facts_parsed() - parsed,
-        1,
-        "only the file named is opened"
-    );
-    fs::remove_file(presence.join("s-far.json")).expect("taken away");
-    until("the file taken away reads as gone", || {
-        !holds(&store, "s-far")
-    });
-    assert_eq!(sessions(&store), ["s-own"], "and what stood is kept");
-    assert_eq!(
-        store.presence_listings() - listed,
-        0,
-        "a write and a removal the watch named, each read by its name"
-    );
+    assert_eq!(opened, 1, "only the file named is opened");
 }
 
 // Its own fault: a staged name taken for an event that names no
-// file of the folder, so each staged write lists the folder whole.
+// file of the folder, so each staged write lists the folder whole:
+// a listing no word of the watch asked for ([`heard`]).
 #[tokio::test]
 async fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
-    let (dir, store, _changes) = watched();
+    let (dir, store) = store();
     let presence = dir.path().join("mesh/presence");
+    let heard = heard(&store, &presence);
     put(&store, "s-own", "first");
-    assert_eq!(sessions(&store), ["s-own"], "the first reading");
-    let listed = store.presence_listings();
-    let staged = presence.join(".s-far.json.4242.0.mycelium.tmp");
-    fs::write(&staged, far("s-far").to_string()).expect("staged");
-    // A watch tells in the order things were written, so once a file
-    // written after it is read, the staged one was told of.
-    write_over(&presence, "s-after", &far("s-after"));
-    until("the file written after the staged one is read", || {
-        holds(&store, "s-after")
+    assert_eq!(heard.sessions(), ["s-own"], "the first reading");
+    heard.named_throughout(|round| {
+        let (session, after) = (format!("s-far-{round}"), format!("s-after-{round}"));
+        let staged = presence.join(format!(".{session}.json.4242.0.mycelium.tmp"));
+        fs::write(&staged, far(&session).to_string()).expect("staged");
+        // A watch tells in the order things were written, so once a
+        // file written after it is read, the staged one was told of.
+        write_over(&presence, &after, &far(&after));
+        until("the file written after the staged one is read", || {
+            heard.holds(&after)
+        });
+        assert!(!heard.holds(&session), "a staged file is no presence");
+        fs::rename(&staged, presence.join(format!("{session}.json"))).expect("renamed into place");
+        until("the file renamed into place is read", || {
+            heard.holds(&session)
+        });
     });
-    assert_eq!(
-        sessions(&store),
-        ["s-after", "s-own"],
-        "a staged file is no presence"
-    );
-    fs::rename(&staged, presence.join("s-far.json")).expect("renamed into place");
-    until("the file renamed into place is read", || {
-        holds(&store, "s-far")
-    });
-    assert_eq!(
-        store.presence_listings() - listed,
-        0,
-        "neither a staged name nor its rename lists the folder"
-    );
 }
 
 // Its own fault: a watch that failed, overflowed, told of the folder

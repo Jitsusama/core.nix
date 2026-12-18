@@ -69,6 +69,7 @@ import {
 import { offerReopen } from "../first-turn-watch.ts";
 import { buildSessionSnapshot } from "../liveness.ts";
 import { getQuestEntry } from "../lookup.ts";
+import { secondStarted } from "../sessions/one-at-the-tip.ts";
 import { startedOn } from "../sessions/started-on.ts";
 import type { QuestState } from "../state.ts";
 import { terminalOptions } from "../terminal.ts";
@@ -354,8 +355,7 @@ async function spawnNaming(
 	said: SpawnSaid,
 	signing?: Signing,
 ): Promise<QuestResult> {
-	// A suffixed verb names its layout; a bare spawn leaves it to the
-	// terminal settings unless the call gives one.
+	// A suffixed verb names its layout; a bare one, the call's or none.
 	const suffix = params.action.startsWith("spawn-")
 		? params.action.slice("spawn-".length)
 		: undefined;
@@ -378,9 +378,8 @@ async function spawnNaming(
 	// limit it puts on a verdict, as a pivot does (unasked-limits.ts).
 	const unasked = params.note ? unaskedLimit(params.note) : undefined;
 	if (unasked !== undefined) said.limit = unasked;
-	// An explicit `id:` lets the agent open a tab for
-	// another quest without touching its own loaded state.
-	// We resolve through discovery so a typo fails fast.
+	// An explicit `id:` opens a tab for another quest, this session's
+	// own left as it is; discovery resolves it, so a typo fails fast.
 	const targetId = params.id ?? state.questId ?? undefined;
 	if (!targetId) {
 		return refuse("Extend a hypha first, or pass an explicit `id`.");
@@ -417,16 +416,15 @@ async function spawnNaming(
 	let chosenBy = given
 		? "the folder the call named"
 		: describeCwdSource(resolved.source);
-	// The session to resume, not the spawning one: a live one, else the
-	// newest idle; several live start a fresh pi and say the choice.
+	// The session to resume, never the spawning one: a live one, else the
+	// newest idle. A fresh pi beside a live one is refused (`second`).
 	const currentId = currentSessionId(ctx, undefined);
 	// The cell that asks is the one this session signs as, which only
 	// the mesh knows; where none answers, what it would sign with alone.
 	const askingCell =
 		(currentId ? signing?.(currentId) : undefined) ??
 		askingCellOf(state.questId, currentId);
-	// History stays on its machine, so a session elsewhere starts fresh.
-	// A machine or needs the call names replace the quest's needs.
+	// History stays on its machine; named needs replace the quest's.
 	const named = params.machine?.trim() || undefined;
 	// The fence it tells the node it runs in: the call's, else the quest's,
 	// else what it runs.
@@ -451,6 +449,8 @@ async function spawnNaming(
 	);
 	const resumable = said.model === undefined ? reopenable : undefined;
 	const passedOver = said.model === undefined ? undefined : reopenable;
+	const tip = await secondStarted(fm.id, sessions, resumable, parent, params);
+	if (tip) return refuse(tip);
 	if (passedOver && "id" in passedOver)
 		said.model = `${said.model} It starts afresh rather than reopening ${passedOver.id}, which keeps the model it was started on.`;
 	// The realm's agents, asked once before it is placed, since one that

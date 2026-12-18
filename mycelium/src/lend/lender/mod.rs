@@ -36,6 +36,7 @@ mod kept;
 mod looked;
 mod named;
 mod noted;
+mod passes_on;
 mod past;
 mod refusal;
 mod relay;
@@ -77,6 +78,7 @@ pub use handed::Heard;
 pub use held::{HANDED_APART_MOST, HANDED_LASTS};
 pub use looked::{Hand, Handed, Looked};
 pub use noted::{EndedBy, NOTED_MOST};
+pub use passes_on::{PASSES_ON_WITHIN, WouldFeed};
 
 /// How much of its day's most a machine lends the workers beside it, of
 /// what it was handed: until its day, its own lends and theirs, has
@@ -328,6 +330,8 @@ pub struct Lender {
     /// The workers beside it the log has said it lends no more today,
     /// each with the day, so each is said once a day.
     halved: Mutex<BTreeSet<(String, String)>>,
+    /// What it keeps of passing on the tokens its lender fed it.
+    passes_on: passes_on::Kept,
 }
 
 impl Lender {
@@ -358,6 +362,7 @@ impl Lender {
             lends: Lends::default(),
             feeds: None,
             halved: Mutex::default(),
+            passes_on: passes_on::Kept::default(),
         }
     }
 

@@ -18,5 +18,5 @@ The few files loose here test what no one extension owns:
 - `render-padding.test.ts`: no extension's tool renderer pads what pi
   already padded.
 - `schema-actions.ts`: reads the actions a tool's schema offers, for the
-  review and work tests that hold each action to a guide, with its own
-  test beside it.
+  review and work rules under `tests/package/tools/` that hold each
+  action to a guide, with its own test beside it.

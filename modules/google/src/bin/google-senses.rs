@@ -171,6 +171,19 @@ fn declared() -> Result<String, Failure> {
         })
 }
 
+/// The addresses the machine names as sending a meeting's notes, in
+/// `MYCELIUM_SUMMARY_SENDERS` with a comma between each, or none: mail
+/// from one is sensed as a summary, whatever its headers say.
+fn summaries() -> Vec<String> {
+    std::env::var("MYCELIUM_SUMMARY_SENDERS")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|address| !address.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// What the daemon at `socket` answers of `kinds` and the account.
 fn answered(socket: &Path, kinds: &[&str]) -> Result<Value, Failure> {
     asked(&rooted(socket)?, kinds).map_err(|error| {
@@ -196,7 +209,11 @@ fn said_mail(word: &str, socket: &Path) -> Result<(), Failure> {
     let units = units()?;
     let answer = answered(socket, &["mail", "lately"])?;
     let (records, _) = held(&answer, &declared)?;
-    let letters: Vec<Letter> = records.iter().filter_map(Letter::read).collect();
+    let summaries = summaries();
+    let letters: Vec<Letter> = records
+        .iter()
+        .filter_map(|record| Letter::read(record, &summaries))
+        .collect();
     wrote(&mail::lines(&letters, &units, word))
 }
 

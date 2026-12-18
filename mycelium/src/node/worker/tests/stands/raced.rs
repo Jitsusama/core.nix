@@ -1,8 +1,8 @@
-//! What a room's node owes a seat ([`super::rouse`]) where two of its
-//! own threads, or two of its own starts, meet: a judgement of the
-//! sessions and a look at what is owed, a line its store held as it
-//! started and a seat that ran across that start, and a look that
-//! can't list the folder of holds.
+//! What a worker's node owes a session ([`super::rouse`]) where two of its
+//! own threads, or two of its own starts, meet: a judgement of the sessions
+//! and a look at what is owed, a line its store held as it started and a
+//! session that ran across that start, and a look that can't list the
+//! folder of holds.
 //!
 //! Round council-20261207T000350730-000073 found each by reading:
 //! no test before these ran a look beside a judgement, started a
@@ -246,10 +246,10 @@ async fn woken_as_it_parks(again: &Again, hold: &Path) -> Option<String> {
 /// Whether session 05f6, which ran across its node's start, is
 /// woken for a line that lands on the node started after, its id
 /// saying it was sent `stamped` milliseconds before now, behind 256
-/// lines for a seat that isn't here. The first of those says it was
-/// sent `others` milliseconds before now and each after it `step`
-/// more; they are read from the store as that node starts where
-/// `stored`, and land one by one after it started where not.
+/// lines for a session that isn't here. The first of those says it was sent
+/// `others` milliseconds before now and each after it `step` more; they are
+/// read from the store as that node starts where `stored`, and land one by
+/// one after it started where not.
 ///
 /// Round council-20261207T035951752-000089 (F14): a test's line is
 /// named by its stamp alone, and the store refuses a second of one

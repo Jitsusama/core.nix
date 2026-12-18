@@ -34,18 +34,19 @@ fn the_acts_a_pinned_key_reaches_are_listed_a_line_each() {
     assert!(listed.status.success(), "it lists: {listed:?}");
     let lines: Vec<&str> = said.lines().collect();
     assert_eq!(
-        lines[..5],
+        lines[..6],
         [
             "ask link",
             "ask attach",
             "ask attach-hosted",
             "ask attach-on",
-            "ask bulk"
+            "ask bulk",
+            "ask attach-back"
         ],
         "the asks first: {said}"
     );
     assert_eq!(
-        lines[5..8],
+        lines[6..9],
         ["bulk part", "bulk chunk", "bulk fetch"],
         "then what a key says on a bulk stream: {said}"
     );

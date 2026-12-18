@@ -233,6 +233,7 @@ impl Keyed {
 #[cfg(test)]
 pub(crate) mod tests {
     use std::io::{BufRead, BufReader, Write};
+    use std::net::Shutdown;
     use std::os::unix::net::UnixListener;
     use std::sync::mpsc;
     use std::thread;
@@ -343,21 +344,27 @@ pub(crate) mod tests {
 
     /// A node standing in at a socket of `test`'s own: it takes one
     /// connection, says what line it was asked and answers `line`,
-    /// or hangs up where there is none.
-    fn node(test: &str, line: Option<&'static str>) -> (Folder, mpsc::Receiver<String>) {
+    /// or hangs up where there is none. It hangs up by saying no
+    /// more and reads on until its asker has gone, so one that
+    /// writes a second line is never writing to a socket closed
+    /// under it, however the two threads are run.
+    pub(crate) fn node(test: &str, line: Option<&'static str>) -> (Folder, mpsc::Receiver<String>) {
         let folder = Folder::of(test);
         let listener = UnixListener::bind(folder.0.join("node")).expect("a socket is bound");
         let (tell, asked) = mpsc::channel();
         thread::spawn(move || {
             let (mut window, _) = listener.accept().expect("it is asked");
             let heard = window.try_clone().expect("the connection, to read");
+            let mut heard = BufReader::new(heard);
             let mut ask = String::new();
-            let _ = BufReader::new(heard).read_line(&mut ask);
+            let _ = heard.read_line(&mut ask);
             // A test that has ended hears nothing more.
             let _ = tell.send(ask);
             if let Some(line) = line {
                 let _ = writeln!(window, "{line}");
             }
+            let _ = window.shutdown(Shutdown::Write);
+            let _ = io::copy(&mut heard, &mut io::sink());
         });
         (folder, asked)
     }

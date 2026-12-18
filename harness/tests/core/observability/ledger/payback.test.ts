@@ -22,47 +22,57 @@ function turn(overrides: Partial<TurnRecord> = {}): TurnRecord {
 	};
 }
 
+/**
+ * A compaction that dropped 400,000 tokens for a dollar, with the turn
+ * that says the model's rate before it and the one it kept after it.
+ */
+function compacted(): TurnRecord[] {
+	return [
+		// A turn elsewhere establishes this model's real billed rate:
+		// $2 for 1,000,000 cache-read tokens, $10 for 1,000,000 write.
+		turn({
+			entryId: "rate",
+			digest: "rate",
+			timestamp: "2026-09-21T10:00:00.000Z",
+			tokens: {
+				input: 0,
+				output: 0,
+				cacheRead: 1_000_000,
+				cacheWrite: 1_000_000,
+				total: 2_000_000,
+			},
+			cost: { input: 0, output: 0, cacheRead: 2, cacheWrite: 10, total: 12 },
+		}),
+		turn({
+			entryId: "c1",
+			digest: "c1",
+			kind: "compaction",
+			timestamp: "2026-09-21T17:55:00.000Z",
+			droppedBefore: 400_000,
+			firstKeptEntryId: "kept",
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 1, total: 1 },
+		}),
+		// The next turn's resident context is what was retained.
+		turn({
+			entryId: "kept",
+			digest: "kept",
+			timestamp: "2026-09-21T17:56:00.000Z",
+			tokens: {
+				input: 0,
+				output: 0,
+				cacheRead: 90_000,
+				cacheWrite: 10_000,
+				total: 100_000,
+			},
+		}),
+	];
+}
+
 describe("payback replay against real compactions", () => {
 	it("agrees with a compaction whose real numbers pass the payback test", async () => {
 		const store = await openTurnStore(":memory:");
 		await store.recordTurns([
-			// A turn elsewhere establishes this model's real billed rate:
-			// $2 for 1,000,000 cache-read tokens, $10 for 1,000,000 write.
-			turn({
-				entryId: "rate",
-				digest: "rate",
-				timestamp: "2026-09-21T10:00:00.000Z",
-				tokens: {
-					input: 0,
-					output: 0,
-					cacheRead: 1_000_000,
-					cacheWrite: 1_000_000,
-					total: 2_000_000,
-				},
-				cost: { input: 0, output: 0, cacheRead: 2, cacheWrite: 10, total: 12 },
-			}),
-			turn({
-				entryId: "c1",
-				digest: "c1",
-				kind: "compaction",
-				timestamp: "2026-09-21T17:55:00.000Z",
-				droppedBefore: 400_000,
-				firstKeptEntryId: "kept",
-				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 1, total: 1 },
-			}),
-			// The next turn's resident context is what was retained.
-			turn({
-				entryId: "kept",
-				digest: "kept",
-				timestamp: "2026-09-21T17:56:00.000Z",
-				tokens: {
-					input: 0,
-					output: 0,
-					cacheRead: 90_000,
-					cacheWrite: 10_000,
-					total: 100_000,
-				},
-			}),
+			...compacted(),
 			// 48 more turns in the same session after the compaction, so
 			// there is real remaining length to save on.
 			...Array.from({ length: 48 }, (_, i) =>
@@ -84,43 +94,8 @@ describe("payback replay against real compactions", () => {
 
 	it("disagrees with a compaction near the end of a session, with little left to save on", async () => {
 		const store = await openTurnStore(":memory:");
-		await store.recordTurns([
-			turn({
-				entryId: "rate",
-				digest: "rate",
-				timestamp: "2026-09-21T10:00:00.000Z",
-				tokens: {
-					input: 0,
-					output: 0,
-					cacheRead: 1_000_000,
-					cacheWrite: 1_000_000,
-					total: 2_000_000,
-				},
-				cost: { input: 0, output: 0, cacheRead: 2, cacheWrite: 10, total: 12 },
-			}),
-			turn({
-				entryId: "c1",
-				digest: "c1",
-				kind: "compaction",
-				timestamp: "2026-09-21T17:55:00.000Z",
-				droppedBefore: 400_000,
-				firstKeptEntryId: "kept",
-				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 1, total: 1 },
-			}),
-			turn({
-				entryId: "kept",
-				digest: "kept",
-				timestamp: "2026-09-21T17:56:00.000Z",
-				tokens: {
-					input: 0,
-					output: 0,
-					cacheRead: 90_000,
-					cacheWrite: 10_000,
-					total: 100_000,
-				},
-			}),
-			// Only one turn follows: little left to save on.
-		]);
+		// Only one turn follows: little left to save on.
+		await store.recordTurns(compacted());
 
 		const result = await store.paybackReplay();
 		expect(result.compactions).toBe(1);

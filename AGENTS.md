@@ -122,15 +122,16 @@ nix flake check --keep-going           # every check at once; no merge needs it
 ```
 
 A check built as you go goes to a builder, with the working tree's changes,
-and builds here only while this machine is idle; never `nix build` it here,
+and builds here only while this machine is idle, and never where it sends
+its builds away; never `nix build` it here,
 where each evaluates the flake beside Joel's work. `merge-net ready` is the
 one that does, on x86_64-linux alone: it builds the few checks
 `tools/merge-net/at-the-merge.txt` names at what a head lands as, each
 reading the tree's text, no more of the flake than its checks' names, or
 the text of a locked input, which is fetched once after its lock moves,
 in seconds where the store holds code-health and minutes where it
-doesn't. For a head under `mycelium/` whose merged run is named and whose
-files main has moved since, it lints the merged tree here as well, with clippy as
+doesn't. Where the ask holds `MERGED_TREE_LINTS_HERE`, it also lints the merged tree
+of a head under `mycelium/` whose files main has moved, with clippy as
 main's check asks it, in that tree's own shell, for fifteen minutes at most (`docs/net.md`).
 The checks' build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at

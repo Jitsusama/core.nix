@@ -15,6 +15,8 @@ than fewer, longer ones.
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `attaching.rs`: what `mycelium attach` takes: which session it
+  joins, and where.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
@@ -69,6 +71,9 @@ than fewer, longer ones.
   it: which machine this is, how each machine's last take ended,
   and to take a build; and the run of `mycelium follow` itself,
   with how one a session asked for ends.
+- `piped.rs`: `mycelium attach --piped`, the end at a hold of a join
+  carried through a pipe for a terminal on another machine, and
+  `mycelium attach --back`, which joins back a window that waits.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.

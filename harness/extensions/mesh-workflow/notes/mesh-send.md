@@ -51,6 +51,23 @@ again once `mesh_groups` lists it there; past the hour,
 only that it left in a carry and no machine has told of it
 since. A tag no record knows is refused as
 an address nobody in this realm goes by.
+A finding of its own, one that answers and replaces nothing,
+refused for one such cell alone takes that way by itself: it
+is written to each other cell showing a presence on the
+hypha, or with none is put to `need`, about the hypha's title
+where its record gives one and else about the finding's own
+words. A need put so starts no cell, since its sender said no
+`about`, and where it finds none the answer says to put one
+by hand. A finding that named more than that cell, or was
+written anywhere, is answered as any send is, each way said.
+What is written opens with a sentence saying the mesh sent it
+on, the address it was for and its hypha, but for a need
+about its own words, which is found by its text and goes as
+written; it answers no question its reader asked. The answer says why the cell was
+not written to, where the finding went and what that send
+answered, and is the tool's error only where that send went
+nowhere. A cell being carried is not sent on for, nor is a
+question or an fyi.
 With `realm`, it goes into that realm through the node
 instead, if the node has a flow there (see Flow in [the map](../README.md)): refused
 here, naming the realms it may send to, when it has none,

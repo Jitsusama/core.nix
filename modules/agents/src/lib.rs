@@ -177,6 +177,7 @@ pub mod node;
 pub mod node_cost;
 pub mod offers;
 pub mod open_work;
+pub mod own_cost;
 pub mod page;
 pub mod pained;
 pub mod peered;

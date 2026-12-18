@@ -100,6 +100,11 @@ impl Order {
             .unwrap_or(self.0.len())
     }
 
+    /// The tiers it names, first to last.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
+    }
+
     /// How many ranks `tier` sits above the unranked tier.
     pub fn above_last(&self, tier: &str) -> usize {
         self.0.len() - self.rank(tier)

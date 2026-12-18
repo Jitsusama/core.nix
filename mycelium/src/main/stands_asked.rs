@@ -8,7 +8,9 @@ use std::io::{self, Write as _};
 use std::path::Path;
 use std::process::ExitCode;
 
-use mycelium::wire::{NO_SUCH_ASK, OwnSessions, Request, Response, SessionsOn, Stands, StandsOn};
+use mycelium::wire::{
+    NO_SUCH_ASK, OwnSessions, Request, Response, SessionsOn, Stands, StandsOn, StandsSaid,
+};
 use terminal_kit::Exit;
 
 use super::{Client, Lines, Output, print_line, tabled};
@@ -97,8 +99,9 @@ pub(super) fn print(socket: &Path, asked: &StandsAsked) -> io::Result<()> {
         Ok(Response::Stands(stands)) if asked.output.json() => print_line(&stands),
         Ok(Response::Stands(stands)) => {
             let mut out = io::stdout().lock();
+            let unknown = StandsSaid::from(Stands::Unknown);
             for session in &asked.sessions {
-                let stands = stands.get(session).unwrap_or(&Stands::Unknown);
+                let stands = stands.get(session).unwrap_or(&unknown);
                 let there = there.as_deref().unwrap_or_default();
                 writeln!(out, "{there}{} {stands}", session.escape_debug())?;
             }

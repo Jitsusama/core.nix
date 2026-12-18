@@ -9,7 +9,17 @@
 //! `mail/WORD` alone names too: `waiting`, how many pieces want him
 //! (unread, in the inbox and marked important by Gmail, as the shell
 //! lists them), `latest`, when the newest of those came, and `thread`,
-//! the conversation that one is of. Or it is one conversation,
+//! the conversation that one is of. Or it is one part of that mail,
+//! `mail/WORD/inbox/SORT`, with the same three fields over the pieces
+//! of that sort alone: `direct`, what one writer sent him, `list`,
+//! what came by a mailing list, `notice`, what a program sent, and
+//! `summary`, a meeting's notes sent after it. So a cell that answers
+//! people is woken by no program's mail, and one that reads a
+//! meeting's notes by nothing else. A piece's sort is what its
+//! headers say (../sorted.rs), but for `summary`, which is any piece
+//! from an address the machine names as sending such notes
+//! (senses.nix's `summarySenders`), whatever its headers. Or it is one
+//! conversation,
 //! `mail/WORD/threads/ID`, Gmail's own id of it said in capitals
 //! ([`thread`] says how): `messages`, how many pieces of it the daemon
 //! holds, `latest`, when the newest of those came, `from`, whether
@@ -21,10 +31,11 @@
 //!
 //! Only times, counts, those words and Gmail's ids leave: a line is
 //! built from a piece's own id, its conversation's, when it came,
-//! whether Joel sent it and whether it still wants him alone
-//! ([`Letter`] reads nothing else of one), so no sender, address,
-//! subject, file's name or word of a body is ever a field, a line for
-//! the node or a word in the journal.
+//! whether Joel sent it, whether it still wants him and which sort it
+//! is alone ([`Letter`] reads nothing else of one, and its sender's
+//! address only to tell that sort, keeping none), so no sender,
+//! address, subject, file's name or word of a body is ever a field, a
+//! line for the node or a word in the journal.
 //!
 //! Nothing is kept between rounds: the daemon's mail is the record.
 //! Known, and the price of asking Gmail nothing: the daemon holds what
@@ -36,6 +47,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
+
+use crate::sorted::Sort;
 
 /// The source, as its units open.
 pub const SOURCE: &str = "mail";
@@ -55,19 +68,31 @@ pub struct Letter {
     pub sent: bool,
     /// Whether it still wants him.
     pub waiting: bool,
+    /// Which sort of mail it is.
+    pub sort: Sort,
 }
 
 impl Letter {
     /// The piece `record` tells, or none where it tells none: a record
     /// of mail that wants Joel or did within the day (`mail`), or of
-    /// what he sent or read lately (`lately`).
-    pub fn read(record: &Value) -> Option<Self> {
+    /// what he sent or read lately (`lately`). Its sort is the one the
+    /// record says, a writer's own where it says none, or a meeting's
+    /// notes where it came from one of `summaries`, each an address,
+    /// whatever the letters' case.
+    pub fn read(record: &Value, summaries: &[String]) -> Option<Self> {
         let kind = record.get("kind").and_then(Value::as_str)?;
         if !matches!(kind, "mail" | "lately") {
             return None;
         }
         let told = record.get(kind)?;
         let done = told.get("done").is_some_and(|done| !done.is_null());
+        let said = |field: &str| told.get(field).and_then(Value::as_str);
+        let from = said("address").unwrap_or_default();
+        let sort = if summaries.iter().any(|each| each.eq_ignore_ascii_case(from)) {
+            Sort::Summary
+        } else {
+            said("sort").and_then(Sort::named).unwrap_or_default()
+        };
         Some(Self {
             id: told.get("id").and_then(Value::as_str)?.to_owned(),
             thread: told
@@ -78,6 +103,7 @@ impl Letter {
             at: told.get("at").and_then(Value::as_i64)?,
             sent: told.get("sent").and_then(Value::as_bool).unwrap_or(false),
             waiting: kind == "mail" && !done,
+            sort,
         })
     }
 }
@@ -101,6 +127,8 @@ pub fn thread(id: &str) -> Option<String> {
 pub enum Wanted {
     /// The mail that wants Joel.
     Inbox,
+    /// The mail of one sort that wants him.
+    Part(Sort),
     /// One conversation, by its id as a unit holds it.
     Thread(String),
 }
@@ -115,6 +143,9 @@ pub fn wanted(unit: &str, word: &str) -> Option<Wanted> {
     match of_word {
         "" | "/inbox" => Some(Wanted::Inbox),
         _ => {
+            if let Some(sort) = of_word.strip_prefix("/inbox/") {
+                return Sort::named(sort).map(Wanted::Part);
+            }
             let id = of_word.strip_prefix("/threads/")?;
             super::is_id(id).then(|| Wanted::Thread(id.to_owned()))
         }
@@ -140,7 +171,8 @@ pub fn lines(letters: &[Letter], units: &[String], word: &str) -> Vec<Value> {
     let mut said = BTreeSet::new();
     for unit in units {
         let (unit, fields) = match wanted(unit, word) {
-            Some(Wanted::Inbox) => (whole.as_str(), inbox(&held)),
+            Some(Wanted::Inbox) => (whole.as_str(), inbox(&held, None)),
+            Some(Wanted::Part(sort)) => (unit.as_str(), inbox(&held, Some(sort))),
             Some(Wanted::Thread(id)) => (unit.as_str(), conversation(&held, &id)),
             None => continue,
         };
@@ -162,9 +194,13 @@ fn count(most: usize) -> usize {
     most.min(999_999_999)
 }
 
-/// The inbox's own fields.
-fn inbox(held: &[&Letter]) -> Value {
-    let waiting: Vec<&&Letter> = held.iter().filter(|letter| letter.waiting).collect();
+/// The inbox's own fields, over every piece that wants him or over
+/// those of `sort` alone.
+fn inbox(held: &[&Letter], sort: Option<Sort>) -> Value {
+    let waiting: Vec<&&Letter> = held
+        .iter()
+        .filter(|letter| letter.waiting && sort.is_none_or(|sort| letter.sort == sort))
+        .collect();
     let mut fields = json!({"waiting": count(waiting.len())});
     if let Some(latest) = newest(waiting.into_iter()) {
         if let Some(came) = super::time(latest.at) {

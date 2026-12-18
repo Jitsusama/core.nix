@@ -367,7 +367,7 @@ pub fn landed(log: &str, now: i64) -> usize {
 
 /// The code-health measures its hourly read writes, each with its
 /// target, or none where no target is set yet; one naming no owner falls
-/// to `HEALTH`, code-health's own. Where it says which owner
+/// to cadence's keeper, code-health's too. Where it says which owner
 /// each gained file is, by folder, the files behind it are said with
 /// theirs, so a drag reaches who owns the code rather than code-health.
 ///
@@ -387,7 +387,7 @@ pub fn clean(text: &str) -> Vec<Measure> {
         .filter_map(|m| {
             let repo = m["repo"].as_str()?;
             let measure = m["measure"].as_str()?;
-            let owner = m["owner"].as_str().unwrap_or(HEALTH);
+            let owner = m["owner"].as_str().unwrap_or(KEEPER);
             if let (None, Some(why)) = (m["now"].as_f64(), m["unread"].as_str()) {
                 return Some(Measure::unjudged(
                     &format!("clean:{repo}:{measure}"),
@@ -445,8 +445,9 @@ fn unmarked(line: &str) -> String {
 /// a day, so it isn't this hour's.
 pub const CLEAN_UNREAD: &str = ", unread at its last read: ";
 
-/// Code-health's owner since Y9XISP ended, as the machine's routes say.
-const HEALTH: &str = "CGFUHT";
+/// Code-health's owner since Y9XISP ended: cadence's keeper, named in
+/// one place for all of cadence.
+const KEEPER: &str = crate::KEEPER;
 
 /// The key of the line saying code-health's figures are old.
 pub const CLEAN_OLD: &str = "clean-zones-old";
@@ -476,7 +477,7 @@ pub fn clean_age(text: &str, now: i64) -> Option<Measure> {
         says: "days since code-health last read the repositories".to_owned(),
         now: (hours_of(old) / 2.4).round() / 10.0,
         target: Some(CLEAN_OLD_DAYS),
-        owner: HEALTH.to_owned(),
+        owner: KEEPER.to_owned(),
         behind: Vec::new(),
     })
 }
@@ -513,7 +514,7 @@ pub fn clean_left_out(text: &str) -> Option<Measure> {
         says,
         now: count(names.len()),
         target: Some(CLEAN_LEFT_OUT_MOST),
-        owner: HEALTH.to_owned(),
+        owner: KEEPER.to_owned(),
         behind: Vec::new(),
     })
 }
@@ -1263,8 +1264,8 @@ mod tests {
         assert_eq!(read[1].past(), None, "no target is unjudged");
         assert_eq!(
             (read[0].owner.as_str(), read[1].owner.as_str()),
-            ("Y9XISP", "CGFUHT"),
-            "a measure's own owner wasn't kept, or one naming none didn't fall to code-health's"
+            ("Y9XISP", crate::KEEPER),
+            "a measure's own owner wasn't kept, or one naming none didn't fall to cadence's keeper"
         );
     }
 
@@ -1279,7 +1280,7 @@ mod tests {
         let old = clean_age(&read_ago(DAY + DAY / 2), NOW).expect("a line for an old read");
         assert_eq!(
             (old.key.as_str(), old.owner.as_str(), old.now, old.target),
-            (CLEAN_OLD, "CGFUHT", 1.5, Some(CLEAN_OLD_DAYS)),
+            (CLEAN_OLD, crate::KEEPER, 1.5, Some(CLEAN_OLD_DAYS)),
             "a read a day and a half old wasn't said so, in its target, to its keeper"
         );
         assert_eq!(old.past(), None, "a day and a half was past two days");
@@ -1315,8 +1316,13 @@ mod tests {
             .expect("a line for a read that left two out");
         assert_eq!(
             (out.key.as_str(), out.owner.as_str(), out.now, out.target),
-            (CLEAN_LEFT_OUT, "CGFUHT", 2.0, Some(CLEAN_LEFT_OUT_MOST)),
-            "two left out weren't counted against none, for code-health's keeper"
+            (
+                CLEAN_LEFT_OUT,
+                crate::KEEPER,
+                2.0,
+                Some(CLEAN_LEFT_OUT_MOST)
+            ),
+            "two left out weren't counted against none, for cadence's keeper"
         );
         let mixed = clean_left_out(&hour(serde_json::json!(["zone", 7, null])))
             .expect("a line for a list holding more than names");
@@ -1466,7 +1472,7 @@ mod tests {
             "a title's mark was left in a line said with no owner"
         );
         assert!(
-            by_owner(bare).is_empty() && bare.owner == HEALTH,
+            by_owner(bare).is_empty() && bare.owner == crate::KEEPER,
             "what followed a mark in a change's title was read as the owner to ask, \
              so the measure's own owner was asked of nothing: {:?}",
             by_owner(bare)

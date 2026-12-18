@@ -84,6 +84,21 @@ function fileAtEachLook(): string[] {
 	return seen;
 }
 
+/**
+ * The look every case here makes: osprey's, of the quest's notes, with
+ * no value known from elsewhere to hold a note for.
+ */
+function look(): ReturnType<typeof shareNotes> {
+	return shareNotes({
+		store: home,
+		quest: QUEST,
+		questDir,
+		machine: "osprey",
+		now: () => WRITTEN,
+		known: [],
+	});
+}
+
 describe("a look whose store changes under it", () => {
 	// The round on #2778, B: the file was withheld by what the store
 	// answered as held, which leaves out a fact invalidated since the
@@ -99,14 +114,7 @@ describe("a look whose store changes under it", () => {
 		});
 		const seen = fileAtEachLook();
 
-		const shared = await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		const shared = await look();
 
 		// Read after each write, the first among them.
 		expect(seen.length).toBeGreaterThan(1);
@@ -131,14 +139,7 @@ describe("a look whose store changes under it", () => {
 		});
 		const seen = fileAtEachLook();
 
-		await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		await look();
 
 		expect(seen.length).toBeGreaterThan(0);
 		expect(seen.join("\n")).not.toContain(TOKEN);
@@ -162,14 +163,7 @@ describe("a look whose store changes under it", () => {
 		});
 		const seen = fileAtEachLook();
 
-		const shared = await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		const shared = await look();
 
 		expect(seen.length).toBeGreaterThan(1);
 		expect(seen.join("\n")).not.toContain("another's tool");
@@ -195,14 +189,7 @@ describe("a look whose store changes under it", () => {
 		});
 		const seen = fileAtEachLook();
 
-		await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		await look();
 
 		expect(seen.length).toBeGreaterThan(0);
 		expect(seen.join("\n")).not.toContain("another's tool");
@@ -227,14 +214,7 @@ describe("a look whose store changes under it", () => {
 			});
 		const looks = vi.spyOn(home, "active");
 
-		const shared = await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		const shared = await look();
 
 		expect(shared, "the same look held it").toEqual({
 			kind: "held",
@@ -276,14 +256,7 @@ describe("a look whose store changes under it", () => {
 			return before;
 		});
 
-		const shared = await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		const shared = await look();
 
 		expect(shared).toEqual({ kind: "behind" });
 		const text = readFileSync(sharedNotesPath(questDir, "osprey"), "utf8");
@@ -313,14 +286,7 @@ describe("a look whose store changes under it", () => {
 				await home.hold([{ id: late.id, reason: "reads-others" }]);
 				return before;
 			});
-			const shared = await shareNotes({
-				store: home,
-				quest: QUEST,
-				questDir,
-				machine: "osprey",
-				now: () => WRITTEN,
-				known: [],
-			});
+			const shared = await look();
 			return { shared, late: late.id, looks: looks.mock.calls.length };
 		}
 
@@ -388,14 +354,7 @@ describe("a look whose store changes under it", () => {
 			return before;
 		});
 
-		const shared = await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		const shared = await look();
 
 		// Its third try's write taking the notes back fails once too:
 		// that write has a try of its own (the round on #2793, D).
@@ -429,14 +388,7 @@ describe("a look whose store changes under it", () => {
 			return before;
 		});
 
-		const shared = await shareNotes({
-			store: home,
-			quest: QUEST,
-			questDir,
-			machine: "osprey",
-			now: () => WRITTEN,
-			known: [],
-		});
+		const shared = await look();
 
 		expect(asks, "a second look").toBeGreaterThan(2);
 		expect(readFileSync(path, "utf8")).not.toContain("another's tool");

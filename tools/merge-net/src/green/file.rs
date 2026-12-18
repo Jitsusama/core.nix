@@ -9,8 +9,35 @@ use std::io::ErrorKind;
 
 use serde_json::{Value, json};
 
-use super::{Broken, Kept, Wait, path};
+use super::{ASIDE, Broke, Broken, Kept, UNHEARD, Wait, path, writing};
 use crate::state::{State, now};
+
+/// Each test kept as failed twice or as one nothing was heard of,
+/// with the head it is kept at and whether it failed there. The
+/// first round of a state no round was handed these in is handed
+/// them (`watch/handed.rs`), the one read of what is kept here that
+/// a round acts on. One that stalled twice or no longer evaluates
+/// isn't among them: no round runs it before what it is built from
+/// moves.
+pub fn left_red(state: &State) -> Vec<(String, String, bool)> {
+    let one = writing();
+    let red = |broken: &Broken| {
+        let failed = broken.how == Broke::Failed.word();
+        let unsure = [UNHEARD, ASIDE].contains(&broken.how.as_str());
+        (failed || unsure).then(|| (broken.test.clone(), broken.head.clone(), failed))
+    };
+    let of = |kept: &Kept| -> Vec<_> { kept.broken.iter().filter_map(&red).collect() };
+    match one.get(&state.root) {
+        Some((kept, _)) => of(kept),
+        // No file is nothing kept. One that doesn't read is said by
+        // the change that begins it again (`change`), and hands a
+        // round nothing: what it held as broken is forgotten with it.
+        None => Kept::read(state)
+            .ok()
+            .flatten()
+            .map_or_else(Vec::new, |kept| of(&kept)),
+    }
+}
 
 /// The words `kept` holds under `key`, where it holds a list of words
 /// and nothing else there.

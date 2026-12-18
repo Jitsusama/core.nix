@@ -137,7 +137,12 @@ from real data rather than by re-parsing CLI args.
   over the seven days ending with that day, to
   `counts/<day>/waits-on-one.json`, and the asks that reached
   the person on that day to `counts/<day>/asks-reached.json`,
-  where a run asked from another machine reads them. A marker beside the
+  where a run asked from another machine reads them, and
+  says beside the sums which of those it offered, written or
+  left out (`idle-day/<day>.offered`). A session keeps the
+  harness it began on, so the day before today is counted
+  again where its sign names fewer than a close now offers:
+  an older harness counted it. A marker beside the
   file claims a count under way, so sessions ending together
   start one; one half an hour old was left by a count that
   died and is taken over by one session alone, and after

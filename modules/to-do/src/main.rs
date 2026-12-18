@@ -1126,8 +1126,10 @@ fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
         acts.sending(sends::Sends::through(node.clone(), waking(tell)));
         acts.laying(laid::Lays::through(node.clone()));
     }
+    // Its sessions are asked for only what is read of one here, so a
+    // session's every beat is a few bytes to read (far/read.rs).
     let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
-    watch::follow(node.clone(), "session", sessions, tell.clone());
+    watch::follow_asking(node.clone(), far::read::asked(), sessions, tell.clone());
     // Its talks, where a session says how it took a done handed to it:
     // followed only where his done is sent at all.
     if acts.is_some() {

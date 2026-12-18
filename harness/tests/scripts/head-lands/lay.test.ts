@@ -191,6 +191,48 @@ describe("a writer's lay of its own head", SLOW, () => {
 	});
 });
 
+describe("a head his side must read, as the lay says it", SLOW, () => {
+	/** Main's list: a file whole, a folder, and a line with its mark. */
+	const LIST = `# what reaches the person\n${PACKAGE}/rings.ts\n${PACKAGE}/rows/\n\n${PACKAGE}/coming.ts ~\n`;
+	const listing = () =>
+		withRoad({
+			[RUN_ON_MAIN]: RUN_TEXT,
+			"tools/merge-net/his-side.txt": LIST,
+		});
+
+	it("lays the run and says to ask for the read now, naming the listed files the head moves", async () => {
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			[`${PACKAGE}/rings.ts`]: "rings\n",
+			[`${PACKAGE}/rows/laid.ts`]: "a row\n",
+			[`${PACKAGE}/coming.ts`]: "come\n",
+			// Neither counts under a folder of the list: a README and a test.
+			[`${PACKAGE}/rows/README.md`]: "rows\n",
+			[`${PACKAGE}/rows/tests/laid.test.ts`]: "a case\n",
+		});
+		const ended = await lay(on, head);
+		expect(laid(on)).toEqual([tagOf(head)]);
+		expect(ended.out).toContain(
+			`${head} moves 3 file(s) that main's tools/merge-net/his-side.txt lists: ${PACKAGE}/coming.ts ${PACKAGE}/rings.ts ${PACKAGE}/rows/laid.ts. The repository's gate says no yes of such a head until a his-side reader has read it.`,
+		);
+		expect(ended.out).toContain(
+			'ask for one NOW, while the run goes, by a need put to the mesh about "his-side read"',
+		);
+	});
+
+	it("says nothing of a read for a head that moves no listed file", async () => {
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			[`${PACKAGE}/rows/README.md`]: "rows\n",
+		});
+		const ended = await lay(on, head);
+		expect(laid(on)).toEqual([tagOf(head)]);
+		expect(ended.out).not.toContain("his-side");
+	});
+});
+
 describe("a head the lay refuses, laying nothing", SLOW, () => {
 	it("is one origin's branch isn't at", async () => {
 		const on = await holding();
@@ -360,6 +402,27 @@ describe("a lay's wait, as the road reads it", SLOW, () => {
 		await ended;
 		await until("the waiter to go", () => wordsOf(pid) === "", LONG);
 		expect(wordsOf(pid)).toBe("");
+	});
+
+	it("says a waiter anew where the one it said died under it", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		const saidNow = () =>
+			existsSync(waits) ? readFileSync(waits, "utf8").trim() : "";
+		await until("the lay to say its waiter", () => saidNow() !== "", LONG);
+		const first = saidNow();
+		process.kill(Number(first), "SIGKILL");
+		await until(
+			"the lay to say another waiter",
+			() => !["", first].includes(saidNow()),
+			LONG,
+		);
+		expect(wordsOf(saidNow())).toContain(tagOf(head));
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		expect(await ended).toBe(0);
+		expect(readdirSync(join(on.road, "waits"))).toEqual([]);
 	});
 
 	it("waits and ends as the run did where waits/ can't be written", async () => {

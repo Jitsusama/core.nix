@@ -3,7 +3,8 @@
 #
 # A change to mycelium's crate merges on its writers' gate
 # (mycelium/scripts/writers-gate.sh), which builds the library at the
-# head and runs its tests there, and on changed-checks' run, which
+# head and runs its tests there, but for a head that moves nothing
+# compiled (writers-gate-left.sh beside it), and on changed-checks' run, which
 # builds the crate three times more to run those tests again:
 # optimised, in dev and linked statically. Each of those chains is longer than
 # anything else the run builds. On 13 December 2026 the checks of

@@ -14,8 +14,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	CLOSE_OFFERS,
 	countingMarker,
 	idleDayPath,
+	offeredSign,
 } from "../../extensions/observability-workflow/idle-day.ts";
 import {
 	countHere,
@@ -454,6 +456,10 @@ describe("the count run to write a day's sums", () => {
 		expect(ran.out).toContain(
 			"- waits-on-one: left out: this machine's mesh is not the work realm's",
 		);
+		expect(
+			readFileSync(offeredSign(path), "utf8").trim().split("\n"),
+			"the sign names each section this close offers, left out or not",
+		).toEqual([...CLOSE_OFFERS]);
 	}, 30_000);
 
 	it("writes the day's waits on one cell or machine where another machine's run reads them", () => {

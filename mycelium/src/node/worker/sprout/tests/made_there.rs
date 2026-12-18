@@ -1,11 +1,11 @@
 //! A lane's own folder where its sessions run as another account than
-//! the node's, as a room's do. The node can't write that account's
-//! home, so a lane asked for with no repository began in the home
-//! itself, beside every other such lane of the room. A machine that
-//! declares the program that makes a sprout's own folder has it run
-//! within the lane's launcher, as the session's account, before the
-//! lane's command, which then begins in the folder made; where the
-//! program fails the command begins where it would have, and says so.
+//! the node's, as a worker's do. The node can't write that account's home,
+//! so a lane asked for with no repository began in the home itself, beside
+//! every other such lane of the machine. A machine that declares the
+//! program that makes a sprout's own folder has it run within the lane's
+//! launcher, as the session's account, before the lane's command, which
+//! then begins in the folder made; where the program fails the command
+//! begins where it would have, and says so.
 //!
 //! A worker's sprout with no repository on a room, 11 December 2026:
 //! its lane began in `/home/worker`, and the folder the room's book

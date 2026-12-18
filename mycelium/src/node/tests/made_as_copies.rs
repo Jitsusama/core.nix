@@ -10,12 +10,11 @@
 //! machine's. One its provider doesn't release still stands, so
 //! the book keeps it until its time, when it is let go in the book
 //! whatever the realm lists under the name, which the log says
-//! once the book does. The name is named no room, which the log
-//! says as it does of any ask refused, one that stood among the
-//! rooms from before is taken out as the node finds its make, or
-//! said to stay where the rooms can't be written again, and
-//! only the name as the node was told it, letter for letter, is one
-//! the ledgers never let go of.
+//! once the book does. The name is named no agents' machine, which the log
+//! says as it does of any ask refused, one that stood among the agents'
+//! machines from before is taken out as the node finds its make, or said to
+//! stay where the machines can't be written again, and only the name as the
+//! node was told it, letter for letter, is one the ledgers never let go of.
 //!
 //! The row of our own review of the change that guarded that name
 //! by the node's word of it (8 December 2026): the page said nothing

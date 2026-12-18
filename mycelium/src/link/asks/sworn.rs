@@ -10,10 +10,13 @@
 //! Three ends say something of it, each only to an end that says
 //! `swears`:
 //!
-//! - the end that made a worker, over its own dial of a name a make
-//!   of its node's booked ([`End::keeps_made`]), says it the key it
-//!   swears by, one of its name and of the way that dial went over,
-//!   as the link opens and again where the key changed;
+//! - the end that made a worker, over its own dial of a worker it
+//!   held to its name before the worker said one
+//!   ([`End::keeps_carries_told`]), says it the key it swears by, as
+//!   the link opens and again where the key changed: one of its
+//!   name and of the way that dial went over where a make of its
+//!   node's booked the name ([`End::keeps_made`]), and one of its
+//!   name alone where no make did and the place dialled is the name;
 //! - a worker's end says the worker beside it, one a pinned key
 //!   proved as a carry's arrival asks
 //!   ([`End::hears_a_proven_sibling`]), a sworn line of each carry
@@ -40,7 +43,7 @@ use tokio::io::AsyncWrite;
 use crate::link::tally::Counted;
 use crate::link::{Arrivals, End, Frame, send};
 use crate::share::exchange::Places;
-use crate::share::exchange::carried_beside::sworn::{self, SwornBy};
+use crate::share::exchange::carried_beside::sworn::{self, HeldBy, SwornBy};
 use crate::store::Store;
 
 /// What an end said over its link of a key to swear carries by and
@@ -84,7 +87,8 @@ impl<S: Store> End<S> {
 
     /// Says the other end what this end has to say of sworn carries
     /// where they differ from what it last said over this link: a
-    /// worker this machine made its key, a worker beside this one
+    /// worker this machine held to its name its key, a worker beside
+    /// this one
     /// the lines this machine swears of the carries that left it for
     /// that one, and the end that made this machine the lines kept
     /// here. Nothing to an end that doesn't say `swears`, nor where
@@ -96,7 +100,7 @@ impl<S: Store> End<S> {
         let Some(places) = self.places.clone().filter(|_| self.said.swears) else {
             return Ok(());
         };
-        if self.keeps_made() {
+        if self.keeps_carries_told() {
             return self.say_its_key(&places, writing).await;
         }
         let to_its_maker = self.arrivals == Arrivals::Keeps && self.made_by_other();
@@ -131,28 +135,37 @@ impl<S: Store> End<S> {
         send(writing, &Frame::Sworn { carries: lines }).await
     }
 
-    /// Says the other end, a worker this machine made, the key it
-    /// swears its carries by, where it differs from the one last
-    /// said over this link: so once a link, and again where this
-    /// machine lost its secret and made another. The key is of the
-    /// way this very dial went over, never of another make of the
-    /// worker's name, so a machine that stands under a name a newer
-    /// make took is said its own key still.
+    /// Says the other end, a worker this machine held to its name
+    /// ([`Self::keeps_carries_told`]), the key it swears its carries
+    /// by, where it differs from the one last said over this link:
+    /// so once a link, and again where this machine lost its secret
+    /// and made another. Where a make booked the name the key is of
+    /// the way this very dial went over, never of another make of
+    /// the worker's name, so a machine that stands under a name a
+    /// newer make took is said its own key still. Where none did,
+    /// the place dialled is the name, and the key is of that name
+    /// alone: this machine's book keeps no make of such a worker to
+    /// judge its lines by once it is gone.
     async fn say_its_key(
         &mut self,
         places: &Places,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let Some(way) = self.carrying_back.sworn.way.clone() else {
-            let why = format!(
-                "{} is said no key to swear its carries by, since {}'s dial of it names no way \
-                 its make booked it over",
-                self.other, self.here
-            );
-            self.say_unsworn(&why);
-            return Ok(());
+        let way = self.carrying_back.sworn.way.clone();
+        let held = match (self.keeps_made(), way.as_deref()) {
+            (true, Some(way)) => HeldBy::Make(way),
+            (false, _) => HeldBy::Place,
+            (true, None) => {
+                let why = format!(
+                    "{} is said no key to swear its carries by, since {}'s dial of it names \
+                     no way its make booked it over",
+                    self.other, self.here
+                );
+                self.say_unsworn(&why);
+                return Ok(());
+            }
         };
-        let key = match places.swears_by(&self.other, &way) {
+        let key = match places.swears_by(&self.other, held) {
             Ok(key) => key,
             Err(error) => {
                 let why = format!(
@@ -219,8 +232,9 @@ impl<S: Store> End<S> {
     }
 
     /// Keeps the sworn lines `carries` the other end says: those a
-    /// worker this machine made tells it of, under that worker's
-    /// name ([`Places::keep_sworn_told`]), and those a worker beside
+    /// worker this machine held to its name tells it of
+    /// ([`Self::keeps_carries_told`]), under that worker's name
+    /// ([`Places::keep_sworn_told`]), and those a worker beside
     /// this one, which a pinned key proved, swore of carries to this
     /// machine ([`Places::keep_sworn`]): an end nothing proved could
     /// fill what this machine keeps of the name it says. Any other
@@ -230,13 +244,14 @@ impl<S: Store> End<S> {
         let (here, other) = (&self.here, &self.other);
         let kept = match &self.places {
             None => Ok(()),
-            Some(places) if self.keeps_made() => places.keep_sworn_told(other, carries),
+            Some(places) if self.keeps_carries_told() => places.keep_sworn_told(other, carries),
             Some(places) if self.hears_a_proven_sibling() => {
                 places.keep_sworn(other, here, carries)
             }
             Some(_) => Err(format!(
-                "{other} told of sworn carries, which {here} hears only from a worker it made \
-                 and from a worker beside it that a pinned key proved"
+                "{other} told of sworn carries, which {here} hears only from a worker it \
+                 held to its name before its hello and from a worker beside it that a \
+                 pinned key proved"
             )),
         };
         if let Err(why) = kept {

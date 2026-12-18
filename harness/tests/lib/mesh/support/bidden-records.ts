@@ -1,8 +1,21 @@
 /**
  * What a node lists of the person's say on a post, for the tests of
  * its readers: one bidding on a change and one arrangement with its
- * author, each as a record that reads whole.
+ * author, each as a record that reads whole, and a stand-in node
+ * that lists them.
  */
+
+import { node } from "../../../support/worker-node.ts";
+
+/** A node that speaks the daemon interface and lists `held` by kind. */
+export const lists = (held: Record<string, object[]>) =>
+	node((asked) => {
+		if (asked.ask === "hello") return ['{"id":1,"domain":"node"}'];
+		const records = held[String(asked.kind)];
+		return records === undefined
+			? ['{"id":2,"error":{"code":"unknown-kind","message":"none such"}}']
+			: [JSON.stringify({ id: 2, records })];
+	});
 
 /** The change the records speak of, spelled as its page is. */
 export const CHANGE = "https://harbour.example/wren/oars/pull/12";

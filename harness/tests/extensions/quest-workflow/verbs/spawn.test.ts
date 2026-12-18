@@ -18,7 +18,7 @@ import {
 import { registerTerminalDriver } from "../../../../lib/terminal/index.ts";
 import { at } from "../../../support/at.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { fakeCtx } from "../_helpers.ts";
+import { fakeCtx, freeTip } from "../_helpers.ts";
 import { buildState, createQuest, fixture } from "../support/verbs.ts";
 
 describe("spawn verbs", () => {
@@ -30,6 +30,8 @@ describe("spawn verbs", () => {
 			action: "load",
 			id: a.id,
 		});
+		// Its own session leaves the tip, where a spawn starts no second.
+		freeTip(state.questDir, "sess-1");
 
 		const calls: {
 			layout: string;
@@ -84,6 +86,7 @@ describe("spawn verbs", () => {
 			action: "load",
 			id: a.id,
 		});
+		freeTip(state.questDir, "sess-1");
 
 		// Register a real tree directory in the quest frontmatter.
 		const treeDir = join(fixture.root, "work-tree");

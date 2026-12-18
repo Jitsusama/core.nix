@@ -43,8 +43,8 @@ function folder(): string {
 /** An approval as its session said it at {@link AT}, `over` its fields. */
 const approved = (over: object = {}) => ({
 	at: AT,
-	ref: "world#3101",
-	what: "Approved Harbour/world#3101",
+	ref: "wharf#3101",
+	what: "Approved Harbour/wharf#3101",
 	approval: {
 		change: "https://github.com/Harbour/wharf/pull/3101",
 		review: "77",
@@ -177,7 +177,7 @@ describe("an answer from away that names an approval", () => {
 		expect(marks).toEqual([{ stage: "failed", why: UNHEARD }]);
 	});
 
-	const merged = { at: AT, ref: "world#3101", what: "merged" };
+	const merged = { at: AT, ref: "wharf#3101", what: "merged" };
 
 	it.each([
 		[

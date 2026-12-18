@@ -1,11 +1,11 @@
 //! Stubs: how a home node, one that is nobody's worker, lets the sessions
 //! of a worker find those of every other machine it links. Each link
 //! carries only its own machine's sessions, so a session on a laptop never
-//! heard of one on a room the node lent, nor one room's of another's, and
-//! its harness refused to write to it. A home node says to each link a
-//! stub of each session living through another link, where either end is
-//! a worker: a worker's to a peer, and a peer's and another worker's to a
-//! worker, since two rooms seldom link each other and what one says to
+//! heard of one on a machine the node lent, nor one machine's of another's,
+//! and its harness refused to write to it. A home node says to each link a
+//! stub of each session living through another link, where either end is a
+//! worker: a worker's to a peer, and a peer's and another worker's to a
+//! worker, since two machines seldom link each other and what one says to
 //! the other crosses this node. Never a peer's to another peer, which
 //! link each other themselves, and never a stub again, so a stub is one
 //! hop. A stub told stands a while after the link that carried its
