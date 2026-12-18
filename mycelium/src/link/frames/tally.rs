@@ -627,6 +627,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Uses { .. } => "Uses",
         Frame::Sessions { .. } => "Sessions",
         Frame::Settle { .. } => "Settle",
+        Frame::LayAhead(_) => "LayAhead",
         Frame::Secret { .. } => "Secret",
         Frame::Take { .. } => "Take",
         Frame::Carry { .. } => "Carry",

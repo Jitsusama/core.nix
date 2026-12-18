@@ -131,13 +131,18 @@ pub enum Newer {
     /// ([`super::Settle`]), which one from before the ask can't read; a
     /// link that doesn't say is handed none.
     Settles,
+    /// Whether the link carries an ask that the machine it reaches
+    /// lay a pass ahead of a session's carry
+    /// ([`super::LayAhead`]), which one from before the ask can't
+    /// read; a link that doesn't say is handed none.
+    LaysAhead,
 }
 
 /// Each kind beside the word a link says it under, in the order it
 /// writes them after its machine. An end from before a kind reads
 /// the line by these words, so a kind keeps its word, and a kind
 /// with no row here is one no link says and no node reads.
-const WORDS: [(Newer, &str); 26] = [
+const WORDS: [(Newer, &str); 27] = [
     (Newer::Reopening, "reopens"),
     (Newer::Hypha, "hyphae"),
     (Newer::Senses, "senses"),
@@ -164,6 +169,7 @@ const WORDS: [(Newer, &str); 26] = [
     (Newer::MachineMoved, "machine_moved"),
     (Newer::Sessions, "sessions"),
     (Newer::Settles, "settles"),
+    (Newer::LaysAhead, "lays_ahead"),
 ];
 
 /// What a link says to its node as it connects

@@ -19196,6 +19196,51 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests, and `pi-carry`.
         "frame Settle"
+        # Another machine's node asking this machine's node to lay
+        # now the pass ahead of a session's scratch whose parts lie
+        # here, of a hypha and a session it names by id, or with
+        # `drop` to take away the landing laid here for that
+        # session. Each end says `lays_ahead` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and one for an
+        # end that never said it is answered by the asking end and
+        # never sent (`cannot_carry` of src/link/asks/older.rs). The
+        # end hands the ask to its node only where something proved
+        # which machine the other end is, it names a hypha and a
+        # session each by a folder's name of at most 128 bytes, and
+        # it runs beside a node (`lay_ahead` of
+        # src/link/asks/lay_ahead.rs); a refusal is in the end's own
+        # words, said once a reason in its log while the link
+        # stands. The node judges again (`lay_ahead_asked` of
+        # src/node/carried/lay_ahead_asked.rs): it answers only the
+        # end of its own link with the machine named, only for a
+        # hypha it shares with that machine, and only where no
+        # session of that id stands here or has a start in hand. It
+        # then runs the harness's `pi-carry ahead` with those two
+        # names, the asking machine's and `--dropped` where asked,
+        # and no other word (`runs_fixed` of
+        # src/node/carried/fixed_word.rs): never as its own account
+        # on a machine whose sessions run as another, but through
+        # the launcher this machine declares for the fence the ask
+        # says, raised to what this node's own book of starts says
+        # that session ran in here and to the agent fence there,
+        # one run a session at a time and with no bound on the run.
+        # It answers the pass that stands, its files and bytes, why
+        # none was laid cut to 240 bytes, and what came of the
+        # session's trees within 2048. So by this frame a proved
+        # machine can have laid here, or taken away, the landing of
+        # a session of a hypha this machine shares with it, before
+        # that session arrives: any such session not standing here,
+        # not only one whose own process asked, since the asking
+        # node's word of who asked is not this node's to read; and
+        # above the agent fence the fence is that machine's word
+        # until this node's book names the session. What the
+        # program lays, cuts or takes away is the harness's to
+        # hold, and is not held here. It crosses no link with the
+        # machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests, and `pi-carry`.
+        "frame LayAhead"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

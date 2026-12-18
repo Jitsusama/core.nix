@@ -12,6 +12,7 @@ mod ends;
 pub(super) mod feeding;
 mod from_beside;
 mod given;
+pub(super) mod lay_ahead;
 pub(super) mod lends;
 pub(super) mod measured;
 pub(super) mod older;

@@ -14,3 +14,7 @@ the same length.
 `alone.rs` holds whether a presence says its body alone, which
 the link asks of a worker's word of a session elsewhere, kept
 beside it for the same length.
+
+`said.rs` holds how a steer's surface and machine are read
+whatever shape an end says them in, a word in another shape
+costing its frame nothing, kept beside it for the same length.
