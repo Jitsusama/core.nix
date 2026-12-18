@@ -525,7 +525,8 @@ QtObject {
         const reach = Object.assign({}, phrases, {
             doneKept: "a done is kept and sent once its session is back in reach",
             doneOwed: "kept, its session is out of reach",
-            doneHanded: "handed to its session, which has said nothing of it" });
+            doneHanded: "handed to its session, which has said nothing of it",
+            doneResting: "kept for its hypha's next session" });
         const owned = (state, far) => folder({ owner: { address: "KTT752", state }, far });
         const unwatched = Object.assign({}, told, { watched: false });
         expect("an item says its owner's state at its side, by its word, where it is one he reads",
@@ -549,5 +550,10 @@ QtObject {
             ["kept, its session is out of reach \u00b7 done by you 14:02",
                 "handed to its session, which has said nothing of it \u00b7 done by you 14:02",
                 "done by you 14:02", "done by you 14:02"]);
+        // One whose session has ended reached nobody: plain, its row
+        // said delivered (DM2UB0, 2026-12-18).
+        expect("a done that rests for a session that ended says who it is kept for",
+            NeedsYou.doneSide("resting", reach, "done by you 14:02"),
+            "kept for its hypha's next session \u00b7 done by you 14:02");
     }
 }

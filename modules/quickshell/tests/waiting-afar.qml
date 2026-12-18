@@ -405,6 +405,17 @@ QtObject {
             [owes.far.done, Afar.weighed(none, [], [owes], {}),
                 Afar.weighed(none, [], [owes], done), Afar.owed(done, [owes], {})],
             [true, none, none, []]);
+        // One whose session has ended is told done though his done
+        // reached nobody: its record says it rests, or is owed the
+        // session that has its hypha loaded (acts/passed.rs).
+        const rests = { since: gave };
+        expect("a done that rests is read as resting, and one owed the hypha's holder as owed",
+            [answered({ state: "done", joel: his, resting: rests }),
+                answered({ state: "done", joel: his, resting: rests, awaiting: rests }),
+                answered({ state: "done", joel: his, owed: rests }),
+                answered({ state: "done", joel: his, resting: { since: "once" } })]
+                .map(one => [one.far.answered.stands, one.far.done]),
+            [["resting", true], ["resting", true], ["owed", true], ["", true]]);
 
         // A check its own session runs is a check in words, as the
         // daemon's own words say it (modules/to-do's worded.rs).

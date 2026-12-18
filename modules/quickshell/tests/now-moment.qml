@@ -7958,8 +7958,8 @@ ShellRoot {
         const at = Date.now();
         const far = (title, stands, ago) => Object.assign(toDo(title), {
             far: { done: true, answered: { at: at - ago * 60000, stands: stands } } });
-        WaitingOnYou.afarDone = [far("Adrift", "owed", 3), far("Handed", "handed", 2),
-            far("Taken", "", 1)];
+        WaitingOnYou.afarDone = [far("Ended", "resting", 4), far("Adrift", "owed", 3),
+            far("Handed", "handed", 2), far("Taken", "", 1)];
         const rows = now.historyRows().filter(row => row.key.startsWith("on:waiting:done:"));
         const plain = rows.find(row => row.name === "Taken")?.side ?? "";
         // Each side ends on when he said it, as the clock says that.
@@ -7970,9 +7970,10 @@ ShellRoot {
             rows.map(row => [row.name, led(row.side)]),
             [["Taken", said],
                 ["Handed", `handed to its session, which has said nothing of it \u00b7 ${said}`],
-                ["Adrift", `kept, its session is out of reach \u00b7 ${said}`]]);
+                ["Adrift", `kept, its session is out of reach \u00b7 ${said}`],
+                ["Ended", `kept for its hypha's next session \u00b7 ${said}`]]);
         expect("and counts them among the to-dos done, each saying when",
-            now.resolvedCount === 3 && plain.startsWith(`${said} `) && plain.length > said.length + 1,
+            now.resolvedCount === 4 && plain.startsWith(`${said} `) && plain.length > said.length + 1,
             JSON.stringify([now.resolvedCount, plain]));
         // One the folder holds too, as a session carried to another
         // machine leaves it, is the folder's: one row for one to-do.
@@ -7980,7 +7981,7 @@ ShellRoot {
         WaitingOnYou.settled = { done: { "Taken": at - 4 * 60000 } };
         const both = now.historyRows().filter(row => row.key === "on:waiting:done:Taken");
         expect("a far to-do the folder holds too has the folder's done row alone",
-            both.length === 1 && now.resolvedCount === 3,
+            both.length === 1 && now.resolvedCount === 4,
             JSON.stringify([both.length, now.resolvedCount]));
         WaitingOnYou.asked = [];
         WaitingOnYou.settled = {};
