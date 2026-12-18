@@ -4,13 +4,7 @@
  * the commit it stood at, and never one moved that stands here.
  */
 
-import {
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -26,7 +20,7 @@ import {
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { arrivals, fakeClock, SESSION } from "./support/arriving.ts";
+import { arrivals, fakeClock, heldBack, SESSION } from "./support/arriving.ts";
 import { leftOut } from "./support/bundled.ts";
 import {
 	bareOrigin,
@@ -658,11 +652,10 @@ describe("the other local branches of a tree that arrives", () => {
 		const log: string = done.sessionFile;
 		const sizes = { ...done.sizes, [log]: 20 * MIB, [bundle]: 100 * MIB };
 		writeFileSync(doneIn(from), JSON.stringify({ ...done, sizes }));
-		const away = (name: string) => join(from, "..", name);
-		for (const name of [log, bundle]) renameSync(join(from, name), away(name));
+		const lands = heldBack(from, [log, bundle]);
 		const clock = fakeClock((now) => {
-			if (now === 4 * 60_000) renameSync(away(log), join(from, log));
-			if (now === 30 * 60_000) renameSync(away(bundle), join(from, bundle));
+			if (now === 4 * 60_000) lands(log);
+			if (now === 30 * 60_000) lands(bundle);
 		});
 
 		const { whole, said } = await arriveAt(
