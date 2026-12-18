@@ -1558,32 +1558,6 @@ async fn only_a_carry_from_here_says_the_fence_a_session_ran_in_here() {
     );
 }
 
-/// Has skiff's node keep, in its record of orchestrations, that
-/// WCJQSG's session orchestrates HARBOR's quest and OSPREY's another,
-/// as each claimed to it.
-fn orchestrated(skiff: &mut Shared<Memory>, dir: &Path) {
-    skiff.orchestrations = dir.join("orchestrations.json");
-    let claim = |address: &str, quest: &str| chain::Claim {
-        address: address.to_owned(),
-        heads: format!("QEST-20261007-{address}"),
-        quests: [quest.to_owned()].into(),
-        at: jiff::Timestamp::now(),
-    };
-    let record = chain::Orchestrations {
-        sessions: [
-            (
-                "s-osprey".to_owned(),
-                claim("OSPREY", "QEST-20261120-KESTRL"),
-            ),
-            ("s-steward".to_owned(), claim("WCJQSG", QUEST)),
-        ]
-        .into(),
-    };
-    record
-        .keep(&skiff.orchestrations)
-        .expect("their claims are kept");
-}
-
 /// Keeps in skiff's record, as a node that stopped there left it, that
 /// the carry of HARBOR's session ordered at `began` failed at its push
 /// step, which said `why` where a node that keeps why kept it, and
@@ -1739,10 +1713,9 @@ fn started_by(skiff: &Shared<Memory>, starter: &str) {
     fs::write(&skiff.carries, written.join("\n") + "\n").expect("its record is written");
 }
 
-// A node's record of orchestrations names no cell that orchestrates
-// from another machine, so a session such a cell started rested closed
-// after a failed carry with nobody far told (a lead's row of 9
-// December 2026). The carry's own line keeps the cell this node's book
+// A session a cell on another machine started rested closed after a
+// failed carry with nobody far told (a lead's row of 9 December
+// 2026). The carry's own line keeps the cell this node's book
 // names as the session's starter, which is told wherever it runs, in
 // words that say it hears as the starter and no more.
 #[tokio::test]
@@ -4207,7 +4180,7 @@ async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
 mod both;
 // And the node every case here begins on, its carry's lines laid.
 mod begun;
-// And whom a failed carry that left a session closed is told to.
+// And whom a failed carry a stop left untold is told to.
 mod told;
 // And what a case waits on as its node fails a carry.
 mod waits;

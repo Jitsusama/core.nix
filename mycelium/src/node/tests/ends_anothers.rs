@@ -1,7 +1,7 @@
 //! No session ends a hold as another's orchestrator. A session ends
 //! the hold it runs in, and the hold this node's book says it
-//! started; any other is refused, whatever a record of
-//! orchestrations says of it, in words that end on a way it can
+//! started; any other is refused, whoever says it orchestrates
+//! the session there, in words that end on a way it can
 //! take, and the hold stands. An end for an ended starter's
 //! orchestrator, which a client from before this may still say at
 //! the socket, is read and refused so too, and asked of no machine.
@@ -24,8 +24,8 @@ fn stands(held: &Path, holder: u32, program: u32) -> bool {
     runs(holder) && runs(program) && held.join("e0d4.json").exists()
 }
 
-// WCJQSG orchestrates HARBOR by this node's record of orchestrations,
-// by the list of hyphae and by the mesh's groups. It neither runs in
+// WCJQSG orchestrates HARBOR by its own word to this node, by the
+// list of hyphae and by the mesh's groups. It neither runs in
 // HARBOR's hold nor started it, so it ends it no more than any other
 // session does.
 #[tokio::test]

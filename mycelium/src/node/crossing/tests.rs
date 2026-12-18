@@ -89,7 +89,6 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         carries: "/nowhere/carries.jsonl".into(),
         runs: run::Given::default(),
         hosts: "/nowhere/hosts".into(),
-        orchestrations: "/nowhere/orchestrations.json".into(),
         logs: "/nowhere/sessions".into(),
         words: crate::words::Book::at("/nowhere/said.jsonl".into()),
         declared: "/nowhere/declared.json".into(),

@@ -1251,18 +1251,14 @@ enum Action {
         /// The session's address.
         address: String,
     },
-    /// Records which hyphae a session orchestrates.
+    /// Says which hyphae a session orchestrates, to a node that keeps none.
     ///
-    /// Run by an orchestrator's session, from its own process, as it loads
-    /// the orchestrating hypha HEADS and whenever the hyphae below it
-    /// change; the node proves which session runs it and records the
-    /// claim, refusing a hypha another session holds. Bare, it prints
-    /// what the session claims, changing nothing; `--forget` forgets it,
-    /// as the session unloads or concludes.
-    ///
-    /// `--free QUEST`, from the person's own login, frees a hypha from
-    /// the session holding it, such as one another session took while its
-    /// orchestrator was away.
+    /// Kept for a harness from before this, which runs it as a session
+    /// loads the orchestrating hypha HEADS and whenever the hyphae below
+    /// it change. The node answers whoever asks, proves nothing and
+    /// records nothing. Bare, it prints what the session orchestrates,
+    /// which is none; `--forget` and `--free QUEST` are answered too,
+    /// and change nothing.
     #[command(
         after_help = "Example:\n  mycelium orchestrates --heads QEST-20261007-WCJQSG \
                       QEST-20261108-OSPHT4 QEST-20261115-HARBOR"
@@ -1274,10 +1270,10 @@ enum Action {
         /// The hyphae it orchestrates.
         #[arg(conflicts_with_all = ["free", "forget"])]
         quests: Vec<String>,
-        /// Forgets what the session claimed.
+        /// Says the session orchestrates no more.
         #[arg(long, conflicts_with = "free")]
         forget: bool,
-        /// A hypha to free from whichever session holds it, as the person.
+        /// A hypha to free, which no node holds for any session.
         #[arg(long)]
         free: Option<String>,
     },
@@ -4842,7 +4838,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(trees),
         hosts: place::hosts(),
-        orchestrations: state.join("orchestrations.json"),
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),

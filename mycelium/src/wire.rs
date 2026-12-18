@@ -650,11 +650,11 @@ pub enum Request {
         #[serde(flatten)]
         onward: crate::take::Onward,
     },
-    /// Records that the session asking, as the kernel and pi's records
-    /// prove it, heads the orchestrating quest `heads` and orchestrates
-    /// `quests`, in place of what it said before; with neither, forgets
-    /// what it said. Only that session hands a quest it holds on, so
-    /// another claiming it is refused.
+    /// Says that the session asking heads the orchestrating quest
+    /// `heads` and orchestrates `quests`, or with neither that it does
+    /// no more. No node keeps who orchestrates what: it is answered
+    /// [`Response::Orchestrated`] to whoever asks, changing nothing,
+    /// for a harness from before this that says it.
     Orchestrates {
         /// The orchestrating quest it has loaded.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -697,13 +697,13 @@ pub enum Request {
     /// What the program that made a machine did to it, said once at
     /// the node's own socket ([`MadeSaid`]).
     MadeSaid(MadeSaid),
-    /// What the session asking, as the kernel and pi's records prove it,
-    /// orchestrates by the node's record, changing nothing. Its own
-    /// request, so a node too old to know it refuses it rather than
-    /// reading it as an `Orchestrates` naming nothing, which forgets.
+    /// What the session asking orchestrates, which no node keeps: it
+    /// is answered [`Response::Orchestrating`] naming none, to whoever
+    /// asks, for a harness from before this that asks it. Its own
+    /// request, never read as an `Orchestrates` naming nothing.
     Orchestrating,
-    /// Frees `quest` from the session holding it by the node's record of
-    /// orchestrations, taken only from the person's own login.
+    /// Asks `quest` freed from whichever session orchestrates it, which
+    /// no node keeps: answered [`Response::Orchestrated`], freeing none.
     Free {
         /// The quest to free.
         quest: String,
@@ -1354,10 +1354,10 @@ pub enum Response {
     /// naming the machine it went to and each session started there.
     #[serde(deserialize_with = "words::word")]
     Carried(serde_json::Value),
-    /// The orchestrations asked for, recorded.
+    /// What a say of who orchestrates, or a free, is answered: none kept.
     Orchestrated,
-    /// What the session asking orchestrates by the node's record: the
-    /// quest it heads and those below it, or none where it claims none.
+    /// What the session asking orchestrates, as a node that keeps none
+    /// answers it: no quest it heads, and none below it.
     Orchestrating {
         /// The orchestrating quest it heads.
         #[serde(default, skip_serializing_if = "Option::is_none")]

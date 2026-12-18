@@ -39,7 +39,6 @@ mod answer;
 mod arrival;
 mod asked;
 pub mod cell;
-pub mod chain;
 pub mod ease;
 pub mod easing;
 pub mod ground;

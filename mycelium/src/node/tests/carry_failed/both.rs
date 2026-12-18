@@ -118,8 +118,7 @@ async fn fails_with_none_started(
 ) {
     let failed = (step.to_owned(), why.to_owned());
     let ended = Err(Some(&failed));
-    let failing =
-        skiff.carried_on_ended(skiff, sessions, (QUEST, "tern"), by, began, ended);
+    let failing = skiff.carried_on_ended(skiff, sessions, (QUEST, "tern"), by, began, ended);
     tokio::time::timeout(PATIENCE, Box::pin(failing))
         .await
         .expect("it ends with no start to wait on");
