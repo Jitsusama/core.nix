@@ -240,9 +240,11 @@ does"). Once it's in, no laying takes over seven seconds.
 
 Then it goes to its seat in one arc: turned about, out past its seat
 a pixel a frame, each stride's drawing kept over four of them
-(`Trots.PACES`), and turned to her as it sits, square on to him for one
-drawing of each turn and never held so (Joel, 2026-12-15: "he just
-starees at me"). At two pixels a drawing held four frames, a quarter of
+(`Trots.PACES`), and turned to her as it sits, stood square on to him
+for one drawing of each turn (`puppyFacing`, `Mail.turns`) and never
+held so (Joel, 2026-12-15: "he just starees at me"). That drawing was
+its front-on sit until 18 December, so it bobbed down and up through
+each turn. At two pixels a drawing held four frames, a quarter of
 her walk's pace, it was over two seconds from the row laid to its seat,
 a third of her whole walk between two windows (E6N55C, 2026-12-18:
 "slower than she is for no reason a dog has"). It
@@ -687,7 +689,11 @@ their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
-floor. A fall is for ground truly gone: a window closed. Taken back
+floor. A fall is for ground truly gone: a window closed. Her screen
+says `borne` in the turn it plans the ride, also where she was on a
+walk already (`Shown.borne`, by the plan's first beat until a frame
+steps it): said a turn late, the ledge heard the tiles moved first
+and the row fell as she rode. Taken back
 into a column it rides in the same, since her screen keeps the tiles
 that last held her window while niri parks its tile (a real niri,
 2026-12-18: letters and puppy as far out from her before, through and

@@ -22,6 +22,8 @@ import {
 	keepStrain,
 	MOST_FROM_ONE,
 	medianHeard,
+	NEED_PUT,
+	needPutInLog,
 	notOffered,
 	OFFERED_UNDER,
 	OVERLOADED_BY,
@@ -137,6 +139,25 @@ describe("what a cell was put, weighed against the other cells", () => {
 		expect(cell).toMatchObject({ heard: 3, asks: 2 });
 	});
 
+	it("names the three senders that put it the most, the most first", () => {
+		const cell = weighed(
+			[
+				...many(2, "TERN01", "KESTRL"),
+				...many(4, "SKIFF1", "KESTRL"),
+				...many(2, "OSPREY", "KESTRL"),
+				...many(1, "HARBOR", "KESTRL"),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell.most, "two that sent as many go by address").toEqual([
+			{ from: "SKIFF1", sent: 4 },
+			{ from: "OSPREY", sent: 2 },
+			{ from: "TERN01", sent: 2 },
+		]);
+	});
+
 	it("takes the median of the other cells, its own count left out", () => {
 		const cell = weighed(
 			[
@@ -179,6 +200,7 @@ describe("what a cell was put, weighed against the other cells", () => {
 			spread: 0,
 			asks: 0,
 			by: 0,
+			most: [],
 			median: 1,
 			cells: 0,
 		});
@@ -348,6 +370,12 @@ describe("what an overloaded cell's need says", () => {
 		median: 6,
 		by: 31,
 		asks: 20,
+		session: "01a2b3c4-kestrel",
+		most: [
+			{ from: "OSPREY", sent: 14 },
+			{ from: "SKIFF1", sent: 12 },
+			{ from: "TERN01", sent: 9 },
+		],
 	});
 
 	it("says the counts and whose harness put it, with nobody's word", () => {
@@ -365,9 +393,43 @@ describe("what an overloaded cell's need says", () => {
 		);
 	});
 
+	// The need gave its taker no lead: a started cell read a whole hour to
+	// learn who sent it, where the harness that put the need had counted.
+	it("names the cells that sent it the most, each with its count", () => {
+		expect(said).toContain(
+			"The most came from OSPREY (14), SKIFF1 (12) and TERN01 (9).",
+		);
+	});
+
+	it("names one sender alone where one alone sent it", () => {
+		const one = overloadSaid({
+			cell: "KESTRL",
+			heard: 73,
+			median: 6,
+			by: 1,
+			asks: 0,
+			session: "01a2b3c4-kestrel",
+			most: [{ from: "OSPREY", sent: 73 }],
+		});
+
+		expect(one).toContain("The most came from OSPREY (73).");
+	});
+
+	// One started cell could read 15 of the 60 put to the cell it was
+	// started for, and another none: the need never said where an hour
+	// is kept.
+	it("says where the hour it asks its taker to read is kept", () => {
+		expect(said).toContain(
+			"its own log holds it, `mycelium entries 01a2b3c4-kestrel --lean`, and where that is closed to you the mesh's record, `mycelium messages @KESTRL`",
+		);
+	});
+
 	it("asks for what feeds the flood before any of its load", () => {
 		expect(said).toContain(
-			"say once to KESTRL what feeds it, and to the cell whose rule or habit sends the most what would stop it",
+			"Say once to KESTRL which cells send it the most and for what, and to the cell whose rule or habit sends the most what would stop it",
+		);
+		expect(said).toContain(
+			"Where what is put to KESTRL is its own alone to answer, say that once and end: no cell can take it",
 		);
 		expect(said).not.toContain("where a part of its work wants a cell");
 	});
@@ -375,6 +437,47 @@ describe("what an overloaded cell's need says", () => {
 	it("offers and orders nothing, and asks no answer of its taker", () => {
 		expect(said).toContain("It is an offer and orders nothing");
 		expect(said).toContain("Send KESTRL nothing that only says you read this");
+	});
+});
+
+describe("a need a session's own log says its overload put", () => {
+	const put = (at: string, need = "KESTRL/mxq2rpv4.f92126a923a4") => ({
+		type: "custom",
+		customType: NEED_PUT,
+		data: { need, at },
+	});
+
+	it("stands for a day from when it was put", () => {
+		const log = [{ type: "message" }, put("2026-12-16T02:00:00Z")];
+
+		expect(needPutInLog(log, AT), "ten hours on").toBe(
+			Date.UTC(2026, 11, 16, 2),
+		);
+		expect(
+			needPutInLog(log, AT + 15 * 3_600_000),
+			"a day and an hour on",
+		).toBeUndefined();
+	});
+
+	it("reads the last of several, and none from a log that holds none", () => {
+		const log = [put("2026-12-15T09:00:00Z"), put("2026-12-16T11:00:00Z")];
+
+		expect(needPutInLog(log, AT)).toBe(Date.UTC(2026, 11, 16, 11));
+		expect(needPutInLog([{ type: "message" }], AT)).toBeUndefined();
+	});
+
+	it("reads none from an entry of another kind or one that says no time", () => {
+		const log = [
+			{
+				type: "custom",
+				customType: "another",
+				data: { at: "2026-12-16T11:00:00Z" },
+			},
+			put("when it was put"),
+			{ type: "custom", customType: NEED_PUT, data: "a word" },
+		];
+
+		expect(needPutInLog(log, AT)).toBeUndefined();
 	});
 });
 

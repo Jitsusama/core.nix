@@ -53,7 +53,10 @@ export function cutTreeDir(): string {
 
 /**
  * Who cut a tree a carry's arrival made, as its record says: no
- * broker's provider, so no sweep and no release takes it.
+ * broker's provider, so the tree sweep and the work tool's release
+ * never take it. Its hypha's sealing gives it back, and the
+ * sweeper's pass over carried trees once its sessions have ended
+ * (`lib/core/work/carried-swept.ts`).
  */
 export const CARRIED = "carried";
 

@@ -187,6 +187,7 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Sessions",
         "Settle",
         "LayAhead",
+        "SettleLanded",
         "Secret",
         "Take",
         "Carry",

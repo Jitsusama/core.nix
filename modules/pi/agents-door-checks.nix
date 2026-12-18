@@ -12,12 +12,13 @@
   ...
 }:
 {
-  # Where the machine lends builders whose keys it trusts, every host and
-  # conversation of nix-offload's own account names the agents' door as its
-  # Nix's store, so an agent's build goes to a lent builder, and a realm's
-  # own NIX_REMOTE still wins. None names it where none are lent, where the
-  # builders sign with no key the door would take their work by, or for an
-  # account the door, open to nix-offload's account alone, would refuse.
+  # Where the machine lends builders, every host and conversation of
+  # nix-offload's own account names the agents' door as its Nix's store,
+  # so an agent's build goes to a lent builder, whether the machine names
+  # a key the builders sign with or has root bring their work back, and a
+  # realm's own NIX_REMOTE still wins. None names it where none are lent,
+  # or for an account the door, open to nix-offload's account alone, would
+  # refuse.
   pi-hosts-build-through-the-agents-door =
     let
       runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
@@ -78,17 +79,21 @@
     in
     holds "pi-hosts-build-through-the-agents-door"
       (
-        "Where builders signing with a trusted key are lent, a pi host or conversation of "
-        + "nix-offload's account doesn't name the agents' door, ${door}, as its Nix's store, or "
-        + "names it over the realm's own NIX_REMOTE; or one names a door where none are lent, "
-        + "where they sign with no key, or for another account."
+        "Where builders are lent, a pi host or conversation of nix-offload's account doesn't "
+        + "name the agents' door, ${door}, as its Nix's store, whether or not the machine names "
+        + "a key they sign with, or names it over the realm's own NIX_REMOTE; or one names a "
+        + "door where none are lent, or for another account."
       )
       (
         lent.config.jitsusama.nix-offload.agentsDoor == door
         && every [ ''"NIX_REMOTE=unix://${door}"'' ] (named lent "one")
         && every [ ''"NIX_REMOTE=daemon"'' ] (named lent "own")
         && every [ ] (named (machine { lines = null; }) "one")
-        && every [ ] (named (machine { builderKeys = [ ]; }) "one")
+        # A machine that trusts no builder's key has root bring back what
+        # `there` built, so its agents' builds still leave it: on 18
+        # December the door hung on a key being named, and a machine
+        # about to untrust its builders' key would have built here again.
+        && every [ ''"NIX_REMOTE=unix://${door}"'' ] (named (machine { builderKeys = [ ]; }) "one")
         && every [ ] (named (machine { account = "another"; }) "one")
       );
 }

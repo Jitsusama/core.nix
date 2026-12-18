@@ -48,7 +48,8 @@ const LISTED_WITHIN: Duration = Duration::from_secs(60);
 /// writes without end.
 const LISTED_AT_MOST: u64 = 4 * 1024 * 1024;
 
-/// The most bytes kept of what a failing program wrote of why.
+/// The most bytes kept of what a program wrote on its error output:
+/// why, of one that failed.
 const WHY_AT_MOST: u64 = 4096;
 
 /// The most characters said of a line that doesn't read.
@@ -107,7 +108,7 @@ const STOPPED: &str = "stopped";
 /// short would read as machines gone, so none is taken from one that
 /// failed.
 pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
-    let listed = tokio::time::timeout(LISTED_WITHIN, written(program, &[], None))
+    let (listed, _beside) = tokio::time::timeout(LISTED_WITHIN, written(program, &[], None))
         .await
         .map_err(|_| {
             format!(
@@ -120,9 +121,15 @@ pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
 
 /// What `program` wrote when asked its list and ended well, read no
 /// further than [`LISTED_AT_MOST`]: a program that writes more is
-/// killed as this returns. It is asked `list` and the words `more`
-/// after it, told who asks only where an `asker` is given.
-async fn written(program: &str, more: &[&str], asker: Option<&str>) -> Result<Vec<u8>, String> {
+/// killed as this returns, and beside it the opening of what it
+/// wrote on its error output, [`WHY_AT_MOST`] of it. It is asked
+/// `list` and the words `more` after it, told who asks only where
+/// an `asker` is given.
+async fn written(
+    program: &str,
+    more: &[&str],
+    asker: Option<&str>,
+) -> Result<(Vec<u8>, Vec<u8>), String> {
     let unrun = |error: io::Error| format!("{program} list couldn't run: {error}");
     let mut command = tokio::process::Command::new(program);
     if let Some(asker) = asker {
@@ -179,7 +186,7 @@ async fn written(program: &str, more: &[&str], asker: Option<&str>) -> Result<Ve
             controls_escaped(said.trim())
         ));
     }
-    Ok(listed)
+    Ok((listed, why))
 }
 
 /// The machines `program` wrote as `text`, a JSON line each, one of a

@@ -1,7 +1,7 @@
 /**
  * What a guard refused for want of the person's word, and their yes
- * to it: held until their next line, theirs for each act held where
- * that line is a yes, and told to them; ended by any other line.
+ * to it: held until their next line, theirs for the first act held
+ * where that line is a yes; ended by any other line.
  */
 
 import {
@@ -17,6 +17,7 @@ import {
 	noteWanted,
 	rowsHoldPark,
 	tellHeldThrough,
+	waitsOnWord,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
 import {
@@ -79,14 +80,42 @@ describe("an act held for the person's word", () => {
 		expect(yesTo(SESSION, "merge:a#1", NOON + 12 * HOUR + MINUTE)).toBe("yes");
 	});
 
-	it("is answered with each other act held beside it, and they are told which", () => {
+	// Until 18 December one yes took every act held: it grants what
+	// was asked of them, which is the first.
+	it("is answered alone where another is held after it, and says which it took", () => {
 		noteWanted(SESSION, "merge:a#1", "merging a#1", NOON);
 		noteWanted(SESSION, "tend:a#1", "an edit of a#1", NOON);
-		types("yes", NOON + MINUTE, true);
 
+		const took = answerWanted(
+			SESSION,
+			true,
+			{ text: "yes", at: NOON + MINUTE },
+			false,
+		);
+
+		expect(took).toEqual(["merging a#1"]);
 		expect(yesTo(SESSION, "merge:a#1", NOON + MINUTE)).toBe("yes");
-		expect(yesTo(SESSION, "tend:a#1", NOON + MINUTE)).toBe("yes");
-		expect(told).toEqual(["Your yes takes: merging a#1; an edit of a#1."]);
+		expect(yesTo(SESSION, "tend:a#1", NOON + MINUTE)).toBeUndefined();
+		expect(waitsOnWord(SESSION, "tend:a#1"), "the next was let go").toBe(true);
+	});
+
+	it("is left as it stands by a yes to another thing the session asked them since", () => {
+		noteWanted(SESSION, "merge:a#1", "merging a#1", NOON);
+
+		const took = answerWanted(
+			SESSION,
+			true,
+			{ text: "yes", at: NOON + MINUTE },
+			false,
+			true,
+		);
+
+		expect(took).toEqual([]);
+		expect(yesTo(SESSION, "merge:a#1", NOON + MINUTE)).toBeUndefined();
+		expect(
+			waitsOnWord(SESSION, "merge:a#1"),
+			"the act still waits on their word",
+		).toBe(true);
 	});
 
 	// A build from before rows kept no word of whether a typed yes takes
@@ -344,13 +373,39 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 		expect(standing(), "a row stood for a wait that ended").toBeUndefined();
 	});
 
-	it("is the only way to an act held where no window stands: a typed yes neither takes nor lowers it", () => {
+	it("waits on its row through a line that is no yes, where it was held with no window standing", () => {
 		const { wants, standing, pick } = rows();
+		holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
+
+		types("where does this stand?", NOON + MINUTE, false);
+
+		expect(standing()?.said).toBe("Held for your word: merging a#1");
+		pick("Merge a#1");
+		expect(yesTo(SESSION, "merge:a#1", NOON + 2 * MINUTE)).toBeDefined();
+	});
+
+	// A line is heard only where a window stands, so one heard is typed
+	// in a window that has come to stand since the act was held.
+	it("is taken by a yes typed once a window stands, though it was held with none", () => {
+		const { wants, standing } = rows();
 		holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
 
 		types("yes", NOON + MINUTE, true);
 
-		expect(yesTo(SESSION, "merge:a#1", NOON + MINUTE)).toBeUndefined();
+		expect(yesTo(SESSION, "merge:a#1", NOON + MINUTE)).toBe("yes");
+		expect(standing(), "its row stood on, answered").toBeUndefined();
+	});
+
+	it("stands past its half day through a typed yes, for the answer on its row", () => {
+		const { wants, standing, pick } = rows();
+		holds(wants, "merge:a#1", "merging a#1", "Merge a#1");
+
+		types("yes", NOON + 12 * HOUR + 1, true);
+
+		expect(
+			yesTo(SESSION, "merge:a#1", NOON + 12 * HOUR + 1),
+			"a yes typed past its half day took it",
+		).toBeUndefined();
 		expect(standing()?.said).toBe("Held for your word: merging a#1");
 		pick("Merge a#1");
 		expect(yesTo(SESSION, "merge:a#1", NOON + 2 * MINUTE)).toBeDefined();

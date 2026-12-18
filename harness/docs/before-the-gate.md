@@ -157,7 +157,9 @@ git fetch -q origin main &&
 `ADDRESS` is the writer's own on the mesh, `HEAD_SHA` the head's
 whole sha and `BRANCH` its branch on origin. The program lays one
 run on a run machine and waits for its end. That run is the whole
-road: the harness's gate at what git makes of main and the head,
+road: first three of the repository's waiting lists, read at what
+git makes of main and the head in seconds, then the harness's gate
+at that same tree,
 beside the checks the change moved, and last the repository's own
 gate, `merge-net ready`, which writes its yes on the head. Where
 main moves under the run, the run weighs the move or gates again by
@@ -188,6 +190,19 @@ holds both programs. The writer does what the program's end says:
   be read. A writer whose machine has a road and no file naming it
   writes that file, as `scripts/head-lands/README.md` says; one on a
   machine with no road runs it from a session on one that has one.
+
+A head that takes a line out of a file, or gives a folder its note,
+may move a count one of the repository's lists holds (the entries
+under core's `tests/repository/stands-alone-waiting/`, the rows
+under core's `tests/repository/stands-alone-holds-waiting/` and the
+folders still waiting to say what they hold), and `rules-here.sh`
+runs none of those three rules. The run reads them before it builds anything, and
+where the head leaves one off it ends `RED` within the minute, its
+first line naming the list's file, what it holds, what the tree
+counts and what to write there: the writer writes that, pushes and
+runs the program at the new head. A list the run couldn't read is
+said on a line opening `lists unread: ` and judged at the run's end,
+as it was before.
 
 While it waits the program prints each step the run says, as the
 road carries it: a gate's end, a weighing of what main moved, and

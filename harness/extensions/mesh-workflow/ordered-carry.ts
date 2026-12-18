@@ -23,7 +23,9 @@
  * window open on its conversation (peer/ordered-holds.ts). Any of those
  * refuses at once, the run under way untouched. A run under way alone
  * is let finish the turn it is on, as Pause does, and any other run
- * that starts meanwhile is ended; once it has ended, what holds is
+ * that starts meanwhile is ended, though never while words wait in
+ * pi's queue for it, which an end moves into the editor unsent: it is
+ * let read them first. Once it has ended, what holds is
  * looked at again, a run's own leases now counting too. A run that
  * doesn't end within {@link ORDERED_WAIT_MS} refuses, as does a carry
  * that fails. Every refusal says why, writes it where mycelium reads it
@@ -186,6 +188,11 @@ export interface OrderedCarryHost {
 	readonly idle: () => boolean;
 	/** End the run in progress. */
 	readonly abort: () => void;
+	/**
+	 * Whether pi holds words queued for the run, which its end would move
+	 * into the editor, unsent: a run not yet carried is left to read them.
+	 */
+	readonly waiting?: () => boolean;
 	/**
 	 * What keeps it from the machine `going` names, judged with that
 	 * machine's word where its order holds one and with who the steer
@@ -764,9 +771,11 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		// session carried.
 		started() {
 			if (!underWay && !carried) return;
+			if (!carried && host.waiting?.() === true) return;
 			stopRun();
 		},
 		turnEnded() {
+			if (!carried && host.waiting?.() === true) return;
 			if ((underWay || carried) && !host.idle()) stopRun();
 		},
 		settled() {

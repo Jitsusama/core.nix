@@ -4,7 +4,10 @@
  *
  * Apart from `offer.ts` because a close ends a branch's work as a
  * merge does, and shares with the merge what is asked of the forge
- * before a branch goes (`endedChange` in offer-ends-branch.ts).
+ * before a branch goes (`endedChange` in offer-ends-branch.ts), and
+ * the checkout it goes in or comes back by (`checkoutToEndIn` there):
+ * the folder either act was asked in, where that is one of the
+ * change's repository, and else one the machine finds.
  */
 
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
@@ -15,7 +18,7 @@ import {
 } from "../../../lib/core/work/closed-ending.ts";
 import type { BranchEnding } from "../../../lib/core/work/merged-ending.ts";
 import { branchEndExec } from "../commands.ts";
-import { endedChange } from "./offer-ends-branch.ts";
+import { checkoutToEndIn, endedChange } from "./offer-ends-branch.ts";
 import type { hostedChange } from "./shared.ts";
 
 type Hosted = NonNullable<ReturnType<typeof hostedChange>>;
@@ -79,7 +82,7 @@ export async function endClosedBranchOf(
 	if (read.state !== "closed") return undefined;
 	return await endClosedBranch(
 		branchEndExec,
-		checkout,
+		await checkoutToEndIn(change, checkout),
 		closedChange(bound, change, read),
 	);
 }
@@ -102,7 +105,7 @@ export async function restoreBranchOf(
 	if (!read?.head || read.state !== "closed") return undefined;
 	return await restoreClosedBranch(
 		branchEndExec,
-		checkout,
+		await checkoutToEndIn(change, checkout),
 		closedChange(bound, change, read),
 	);
 }

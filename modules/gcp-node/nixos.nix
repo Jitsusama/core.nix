@@ -381,7 +381,13 @@ in
     # The group of mycelium and worker alone.
     users.groups.mesh.gid = cfg.meshGid;
 
-    environment.etc."mycelium/declared.json".text = builtins.toJSON cfg.declared;
+    # `lands_parked` is said only from worker.landsParked, by which its
+    # launchers take a parked arrival too: given here, it's refused.
+    environment.etc."mycelium/declared.json".text =
+      assert lib.assertMsg (!(cfg.declared ? lands_parked)) ''
+        gcp-node's declared says lands_parked: set jitsusama.gcp-node.worker.landsParked instead.
+      '';
+      builtins.toJSON (cfg.declared // lib.optionalAttrs cfg.worker.landsParked { lands_parked = true; });
 
     # The mycelium the link's key runs, by the system's path (node-keys
     # below), and the one a login as either account finds.

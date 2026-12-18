@@ -282,7 +282,7 @@ impl<S: Store> Shared<S> {
     /// work, as [`Self::session_may_be_carried`] says it: the judge
     /// is asked, and its answer kept, only where this machine is
     /// none made and `to` is none of the person's own.
-    fn carry_takes_nothing_unshown(&self, session: &str, to: &str) -> bool {
+    pub(in crate::node) fn carry_takes_nothing_unshown(&self, session: &str, to: &str) -> bool {
         self.is_made()
             || self.is_the_persons_own(to)
             || self.words_may_leave(Road::Carry, session).is_ok()

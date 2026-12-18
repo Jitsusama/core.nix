@@ -3,9 +3,11 @@
 # as its maker makes it, running the startup script the machine pins with
 # root's own key for its hook, from a disk of an image the machine allows,
 # in a project setting only what each builder overrides, with an audit log
-# holding its making alone, and says the host key the test gave the cloud;
-# but only when the token it's handed can be read, so a token the lines'
-# account can't read lends nothing, as gcloud's refusal would.
+# holding its making alone, and says the host key the test gave the cloud,
+# or this machine's own sshd's for the instance named a-builder-here, the
+# one builder the test can reach; but only when the token it's handed can
+# be read, so a token the lines' account can't read lends nothing, as
+# gcloud's refusal would.
 set -euo pipefail
 
 for argument in "$@"; do
@@ -49,5 +51,15 @@ case "$1 $2 $3" in
     }
   }]'
   ;;
-*) cat /etc/offload-lines/host-key ;;
+"compute instances get-guest-attributes")
+  if [[ $4 == a-builder-here ]]; then
+    cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
+  else
+    cat /etc/offload-lines/host-key
+  fi
+  ;;
+*)
+  printf 'gcloud stand-in: asked what it has no answer for: %s\n' "$*" >&2
+  exit 1
+  ;;
 esac

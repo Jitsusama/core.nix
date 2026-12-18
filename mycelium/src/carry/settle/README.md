@@ -10,6 +10,9 @@ and takes no line more:
   the carry is kept for good or a settling of it is under way, with
   what `pi-carry` said of each tree and scratch folder answered and
   the line the day's settling would keep kept for a whole carry.
+- `asked/`: what `asked.rs` keeps apart from itself: the scratch a
+  carry left taken, as the node of the machine its session landed
+  on asks.
 - `asks.rs`: `pi-carry` asked to settle a carry, run to its end
   with what it says beside sent to the node's log, and how it ended;
   what the day's settling makes of each way it can end; and the
@@ -20,6 +23,7 @@ and takes no line more:
   a newer carry of its session is kept.
 - `asks/recorded.rs`: what `pi-carry` said of the carry, as it
   ended, whole or not, kept a line a carry in `carried-whole.jsonl`,
+  a taking of a scratch left keeping one only where it says a record,
   and which carries are unwhole, no settling saying their session
   whole elsewhere, by those lines alone.
 - `ended.rs`: a carry whose hypha has ended at both ends of a link.

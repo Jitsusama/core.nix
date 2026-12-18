@@ -205,8 +205,9 @@ describe("wire validation", () => {
 				sprout: '{"v":1,"words":"mend the harbour"}',
 				env: { PI_SCREEN: "none" },
 			},
-			// The launcher's Orchestrate as an install older than 16 December
-			// sends it: the key is still taken, and read nowhere.
+			// The key that once asked for a session above others: nothing sends
+			// it, and it is still taken, and read nowhere, until a change to
+			// the protocol raises host/generation for a reason of its own.
 			{
 				v: 1,
 				id: "o",
