@@ -5,10 +5,14 @@
 //! one made ready by a check, which a start holds until that check
 //! first ends, included, one such that stood as the book began rises
 //! for nothing, and the journal is told of each as it is listed and as
-//! it leaves.
+//! it leaves; and a watch opened before the daemon's first telling is
+//! answered only once the to-dos stand, so no surface takes a start
+//! for every to-do rising.
 
 use std::collections::BTreeMap;
+use std::ffi::CString;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Stdio;
 
@@ -245,5 +249,41 @@ fn a_to_dos_record_says_why_it_rose_through_a_notice_a_put_off_and_a_start() {
         ],
         "the journal is told of each as it is listed and as it leaves, once, through \
          the start"
+    );
+}
+
+// A shell that opens its watch as the daemon starts was answered as
+// heard whole with nothing held, before the daemon had read a to-do,
+// and took each one told after as new. The daemon reads the file of
+// what it found before its first telling, so a pipe there holds it at
+// that point until the pipe is written.
+#[test]
+fn a_watch_opened_before_the_first_telling_is_answered_once_the_to_dos_stand() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("waiting")).unwrap();
+    waiting(&dir, &["stood"]);
+    let found = dir.join("verdicts.json");
+    let pipe = CString::new(found.as_os_str().as_bytes()).expect("a path");
+    // SAFETY: pipe is a C string that outlives the call, which keeps
+    // nothing of it.
+    let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+    assert_eq!(made, 0, "a pipe is made");
+    let daemon = served(&dir, "held");
+    let mut client = daemon.client();
+    client.send(&json!({"id": 1, "ask": "watch", "kind": "to-do"}));
+    // Opened to write, the pipe lets the daemon read it and go on to
+    // its first telling.
+    fs::write(&found, "{}").expect("the pipe is written");
+    let mut held = BTreeMap::new();
+    let first = client.heard();
+    take(&mut held, &first);
+    assert_eq!(
+        (
+            first["id"].clone(),
+            held.get(STOOD).map(|record| &record["state"])
+        ),
+        (json!(1), Some(&json!("now"))),
+        "a watch opened before the first telling was answered before the to-dos \
+         stood, so it held none of them: {first}"
     );
 }
