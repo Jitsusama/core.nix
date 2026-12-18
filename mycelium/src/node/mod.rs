@@ -31146,8 +31146,8 @@ esac
     }
 
     // KP0L6A (3043a61a): a starter that still stands keeps its start's
-    // end, so its orchestrator doesn't end it in its place, though the
-    // person still does.
+    // end, so its orchestrator doesn't end it in its place, and the
+    // starter's own ask does.
     #[tokio::test]
     async fn a_standing_starters_hold_is_not_passed_to_its_orchestrator() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -31172,19 +31172,14 @@ esac
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
 
-        asks_as_the_person(&socket);
-        let end = Request::End {
-            held: "e0d4".to_owned(),
-            tree: None,
-        };
         assert_eq!(
-            ask(socket.clone(), end).await,
+            ends_e0d4(&socket, P7004).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
                 ending: hold::end::Ending::Gently,
             }),
-            "the person ends it, saying nothing of its tree"
+            "KESTRL, which started it and stands, ends it by its own ask"
         );
         assert!(
             !runs(holder) && !runs(program),
