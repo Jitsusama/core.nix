@@ -296,7 +296,8 @@ would miss what another binds over it.
   name planted in the shared git folder.
 - **`fence-preflight-kept.ts`**: the checks that what makes git run
   code stays read-only: a main checkout's hooks and settings, and the
-  hooks of each store the machine's file keeps.
+  hooks of each store and each folder kept whole that the machine's
+  file names, a new file tried in each.
 - **`fence-hidden-broad.ts`**: a machine's rows held against what the
   fence lays under the home folder itself, so a row that would empty
   one of those places is refused in words as the rows are read. A row
@@ -394,10 +395,30 @@ would miss what another binds over it.
   every fenced command though it lies where commands write, read from
   `/etc/pi-sandbox/fence-keeps.json` under the same check: git folders
   whose settings, hooks and `info` are kept while their objects, refs
-  and logs stay as they were, and single files; an entry the fence
-  can't keep is left out and said while the rest stand, a store's
-  missing code is made empty before a command could make it, and a
-  place that hands no keeps is read the machine's.
+  and logs stay as they were, single files, and folders kept whole;
+  an entry the fence can't keep is left out and said while the rest
+  stand, a store's missing code is made empty before a command could
+  make it, and a place that hands no keeps is read the machine's. A
+  folder kept whole is for one whose names are themselves trusted,
+  as a folder of links to the programs an account runs, where a link
+  can't be named as a file and a file not there yet binds nothing:
+
+  ```json
+  { "folders": ["/srv/tideline/views"] }
+  ```
+
+  The agent fence binds it read-only last of what it binds, so no
+  writable bind inside it opens it again, and pins the folders above
+  it; strict writes nothing in it, and pi's file tools are refused
+  all it holds, there yet or not. One that isn't there is made empty
+  first where the folder that holds it stands, since a command
+  would else make it filled as it likes and every later fence would
+  keep that; the folder above it is the machine's to make, so until
+  that stands such a folder binds nothing. A folder that holds the
+  folder a session works in keeps that too, and its commands then
+  write nothing there. Not held: a session with no fence laid; the
+  same folder by another name the machine's mount table gives its
+  disk; and a Mac, whose seatbelt profile takes none of the keeps.
 - **`fence-git-code.ts`**: a git folder's entries by what they are to
   the fence: those that make git run code, kept read-only, and those a
   commit writes, bound back writable in a repository kept whole.

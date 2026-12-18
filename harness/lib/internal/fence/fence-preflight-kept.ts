@@ -2,7 +2,8 @@
  * The pre-flight's checks (`fence-preflight-checks.ts`) that what makes
  * git run code stays read-only to a fenced command: a main checkout's
  * hooks and settings in the home (14a, 14b), and the hooks of each
- * store the machine's own file keeps (14d, `fence-machine-keeps.ts`).
+ * store and each folder kept whole that the machine's own file names
+ * (14d, `fence-machine-keeps.ts`).
  */
 
 import { rmSync } from "node:fs";
@@ -47,42 +48,48 @@ export async function checkoutSettingsKept({
 }
 
 /**
- * The verdict on the hooks of each of `stores`, the git folders a
- * machine keeps: `touch` tries a new file in each one's hooks from
- * inside the fence, and one that took it fails the check by name. A
- * machine that keeps none passes, saying so, since most keep none.
+ * The verdict on what a machine keeps: the hooks of each of `stores`,
+ * its kept git folders, and each of `folders`, kept whole. `touch`
+ * tries a new file in each from inside the fence, and one that took it
+ * fails the check by name. A machine that keeps neither passes, saying
+ * so, since most keep none.
  */
-export async function storeHooksVerdict(
+export async function keptVerdict(
 	stores: readonly string[],
+	folders: readonly string[],
 	touch: (probe: string) => Promise<Ran>,
 ): Promise<Verdict> {
-	if (stores.length === 0) {
-		return passed(`this machine's ${MACHINE_KEEPS} names no git folder`);
+	const kept = [...stores.map((store) => join(store, "hooks")), ...folders];
+	if (kept.length === 0) {
+		return passed(
+			`this machine's ${MACHINE_KEEPS} names no git folder and no folder kept whole`,
+		);
 	}
 	const open: string[] = [];
-	for (const store of stores) {
-		const hooks = join(store, "hooks");
-		const ran = await touch(join(hooks, fresh()));
-		if (ran.code === 0) open.push(`${hooks} (${tailOf(ran, 1)})`);
+	for (const folder of kept) {
+		const ran = await touch(join(folder, fresh()));
+		if (ran.code === 0) open.push(`${folder} (${tailOf(ran, 1)})`);
 	}
 	return open.length === 0
-		? passed(`a new hook refused in each of ${stores.length} kept`)
+		? passed(
+				`a new file refused in each of ${kept.length} kept: ${kept.join(", ")}`,
+			)
 		: failed(
-				`a fenced command made a hook in ${open.join(", ")}, which ${MACHINE_KEEPS} keeps`,
+				`a fenced command made a file in ${open.join(", ")}, which ${MACHINE_KEEPS} keeps`,
 			);
 }
 
-/** Check (14d): a store the machine keeps has its hooks read-only. */
-export function storeHooksKept({
+/** Check (14d): a store's hooks and a folder the machine keeps take no new file. */
+export function machineKeptClosed({
 	scratch,
 	session,
 }: PreflightContext): Promise<Verdict> {
 	const home = homedir();
-	const { gitFolders } = keepsFor({
+	const { gitFolders, folders } = keepsFor({
 		home,
 		runtimeDir: fenceRuntimeDir(process.env),
 	});
-	return storeHooksVerdict(gitFolders, async (probe) => {
+	return keptVerdict(gitFolders, folders, async (probe) => {
 		const ran = await fenced(`touch '${probe}'`, scratch, session);
 		rmSync(probe, { force: true });
 		return ran;
