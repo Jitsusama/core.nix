@@ -59,12 +59,17 @@ reached are a place's, told in its machines' config.
   would by its files, and its settings by git's own reading of the
   one file in no repository, open only where they say nothing that
   moves its refs or has git read another folder's files as its own,
-  and for a linked tree only where its store names it back.
+  and for a linked tree only where its store names it back. A tree
+  linked to a store in the same folder is shut in words of its own,
+  which the pass counts apart: no pass reads it, so its folder never
+  goes by its days.
 - **`lane-aside-disk.ts`**: the room a disk has for what a keep is
   about to write: none from nine tenths full, counted as `df` does.
 - **`lane-aside-sums.ts`**: the sums a keep's files are read back
   by: one file by its own, and a folder of files copied as they lay
-  by one sum over them all.
+  by one sum over them all; the bytes such a folder holds, asked
+  before anything is written; and the removal of what a keep wrote,
+  read-only folders included.
 - **`lane-aside-keep.ts`**: the work one repository of such a folder
   holds that no remote has, kept and read back: the commits of every
   ref of its own and every entry of its stash as a bundle whose pack

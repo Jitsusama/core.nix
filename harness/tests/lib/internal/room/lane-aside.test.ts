@@ -217,13 +217,23 @@ describe("a folder set aside that a pass comes to take", () => {
 		});
 		const thirty = new Date(now + KEPT_FOR_MS).toISOString();
 
+		const first = await asideGoes(ask, rowAt(at, now));
+		const stood = lies(at.at);
 		const went = await asideGoes(ask, rowAt(at, now));
 
+		// The keep its note first names is written as it comes to go, so
+		// it stays that pass: its line stands a pass before it goes.
+		expect(first).toEqual({
+			went: false,
+			came: `its git work is kept whole at ${keep.at}, 512 bytes; that keep was written now, unlike any before, so it goes at a pass after this one`,
+		});
+		expect(stood).toBe("there");
 		expect(went).toEqual({
 			went: true,
 			came: `gone: quiet 7 of the 7 days it goes after, since ${at.note.quietSince}, and nobody asked for it back; its git work is kept at ${keep.at}, which nothing takes before ${thirty}`,
 		});
-		expect(asked).toEqual([`${at.at} ${at.stood} there`]);
+		const asking = `${at.at} ${at.stood} there`;
+		expect(asked).toEqual([asking, asking]);
 		expect(lies(at.at)).toBe("gone");
 		expect(lines).toHaveLength(2);
 		expect(lines[0]).toContain(
@@ -308,10 +318,9 @@ describe("a folder set aside that a pass comes to take", () => {
 		const at = room();
 		const now = MOVED + QUIET_FOR_MS;
 		const keep = keepIn(at);
-		const { ask } = going(at, now, {
-			journal: () => false,
-			work: async () => ({ files: 1, bytes: 27, repositories: 3, keep }),
-		});
+		const work = async () => ({ files: 1, bytes: 27, repositories: 3, keep });
+		await asideGoes(going(at, now, { work }).ask, rowAt(at, now));
+		const { ask } = going(at, now, { journal: () => false, work });
 
 		const went = await asideGoes(ask, rowAt(at, now));
 

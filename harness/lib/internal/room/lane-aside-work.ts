@@ -37,7 +37,17 @@
  * moved. A keep with no note of its own is one a pass cut short
  * left: it is removed before the next is made.
  *
- * Known wrong: nothing takes a keep yet, so each stands past its
+ * Two things keep a folder aside before any git is run: a name in
+ * the sweeper's own environment that has a git read another
+ * repository than the one it is run in, and a submodule's store
+ * lying in a repository's git folder with its files nowhere in the
+ * folder, which nothing found as a repository.
+ *
+ * Known wrong: a keep a pass cut short left that can't be removed
+ * is tried again at every pass and said by none; a repository whose
+ * only trace is a store under another's git folder keeps its folder
+ * aside for good, where keeping it as a repository with no files
+ * would let the folder go; nothing takes a keep yet, so each stands past its
  * days until a head that does; a repository whose branches a tree
  * elsewhere shares is asked for all of them where the folder holds
  * the store itself; a keep before, left where the fresh one
@@ -52,13 +62,13 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmdirSync,
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { messageOf } from "../carry/message.ts";
-import { tidyTree } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
 import { WRITING, writeWhole } from "../write-whole.ts";
 import { liesAt } from "./lane.ts";
@@ -73,6 +83,7 @@ import {
 	folderUnlike,
 	type KeptFile,
 	type KeptFolder,
+	keepTidied,
 } from "./lane-aside-sums.ts";
 import { innerOf } from "./lane-capture.ts";
 
@@ -143,6 +154,66 @@ export interface WorkAsking {
 	/** Why that disk has no room for `more` bytes of a keep now, or nothing. */
 	readonly room?: (more: number) => string | undefined;
 	readonly now?: () => number;
+	/** The environment the gits are started with; this process's own where unsaid. */
+	readonly env?: NodeJS.ProcessEnv;
+}
+
+/**
+ * What in a git's environment has it read another repository than
+ * the one it is run in, or another repository's files, index or
+ * objects as its own: with one set where the sweeper was started, as
+ * git sets them for a hook, each git of a keep would count and keep
+ * that other repository's work for every repository in the folder.
+ */
+const NAMES_ANOTHER = [
+	"GIT_DIR",
+	"GIT_WORK_TREE",
+	"GIT_COMMON_DIR",
+	"GIT_INDEX_FILE",
+	"GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+	"GIT_NAMESPACE",
+	"GIT_CONFIG_PARAMETERS",
+	"GIT_CONFIG_COUNT",
+];
+
+/** The shape of the name a keep's own folder has: the time it was made. */
+const STAMPED = /^\d{8}T\d{9}Z$/;
+
+/**
+ * Each store under `modules`, a repository's folder of its
+ * submodules' stores, however deep: a submodule's own lie under its
+ * store's `modules`, and a name with a slash in it is folders.
+ */
+function storesUnder(modules: string): string[] {
+	const stores: string[] = [];
+	const ahead = [modules];
+	for (let at = ahead.pop(); at !== undefined; at = ahead.pop()) {
+		if (!lstatSync(at, { throwIfNoEntry: false })?.isDirectory()) continue;
+		const names = new Set(readdirSync(at));
+		if (BARE.every((name) => names.has(name))) {
+			stores.push(at);
+			ahead.push(join(at, "modules"));
+		} else {
+			for (const name of names) ahead.push(join(at, name));
+		}
+	}
+	return stores;
+}
+
+/**
+ * The store of a submodule that lies in the git folder of one of
+ * `doors` and is the git folder of none: its files were taken out
+ * of the folder (a `submodule deinit`, a checkout of a commit
+ * without it) and its store left, so nothing found it as a
+ * repository and no git of the keep reads its commits or its stash.
+ */
+function storeAlone(doors: readonly DoorOpen[]): string | undefined {
+	const read = new Set(doors.map((door) => realpathSync(door.gitDir)));
+	return doors
+		.filter((door) => !door.linked && !door.bare)
+		.flatMap((door) => storesUnder(join(door.gitDir, "modules")))
+		.find((store) => !read.has(realpathSync(store)));
 }
 
 /** How a keep comes back, as its note says it. */
@@ -274,6 +345,15 @@ const heldBytes = (repositories: unknown): number =>
  * The keeps made before `made` in `place`, the folder's own among
  * the keeps, newest first: each that holds a note of its own. One
  * that holds none is what a pass cut short left, and is removed.
+ *
+ * That removing is right only because of who calls it: a pass that
+ * keeps holds the pass's lock over the room's work folder
+ * (`lanes-swept.ts`), so no other pass is part way through writing
+ * the folder it removes, and a pass that only lists stands down
+ * before any keep is asked for. A caller that holds no such lock
+ * must not call it. Only a folder named as a keep's own is removed,
+ * by the time it was made: anything else lying there is a person's,
+ * as a clone made beside a keep to bring it back into, and stays.
  */
 function keepsBefore(place: string, made: string): string[] {
 	if (!liesAt(place)) return [];
@@ -281,10 +361,11 @@ function keepsBefore(place: string, made: string): string[] {
 	for (const entry of readdirSync(place, { withFileTypes: true })) {
 		const at = join(place, entry.name);
 		if (at === made || !entry.isDirectory()) continue;
+		if (!STAMPED.test(entry.name)) continue;
 		if (liesAt(join(at, KEEP_NOTE))) {
 			before.push(at);
 		} else {
-			tidyTree(at);
+			keepTidied(at);
 		}
 	}
 	return before.sort().reverse();
@@ -358,6 +439,11 @@ async function keepInto(
 		}
 		doors.push(door);
 	}
+	const alone = storeAlone(doors);
+	if (alone !== undefined) {
+		const within = doors.find((door) => alone.startsWith(`${door.gitDir}/`));
+		return `the repository at ${dirname(within?.gitDir ?? alone)} holds a submodule's store at ${alone} whose files lie nowhere in the folder, so no git of the sweep keeps what it holds`;
+	}
 	for (const [at, rel] of clones.entries()) {
 		const door = doors[at];
 		if (door === undefined) continue;
@@ -422,7 +508,7 @@ export async function workKept(
 ): Promise<AsideWork | string> {
 	let into: string | undefined;
 	const unkept = (why: string): string => {
-		const left = into === undefined ? undefined : tidyTree(into);
+		const left = into === undefined ? undefined : keepTidied(into);
 		return left === undefined
 			? why
 			: `${why}; and what was written of its keep at ${into} couldn't be removed (${oneLine(left)})`;
@@ -430,6 +516,11 @@ export async function workKept(
 	try {
 		const { clones, ...loose } = looked(folder);
 		if (clones.length === 0) return loose;
+		const env = asking.env ?? process.env;
+		const names = NAMES_ANOTHER.find((name) => env[name] !== undefined);
+		if (names !== undefined) {
+			return `the sweeper's own environment sets ${names}, under which a git reads another repository than the one it is run in`;
+		}
 		const stamp = new Date((asking.now ?? Date.now)())
 			.toISOString()
 			.replace(/[-:.]/g, "");
@@ -442,7 +533,7 @@ export async function workKept(
 		const keep = await keepInto(asking, folder, note, clones, made);
 		if (typeof keep === "string") return unkept(keep);
 		if (keep === undefined) {
-			tidyTree(made);
+			keepTidied(made);
 			try {
 				// The folder's own place among the keeps, where it holds no other.
 				rmdirSync(dirname(made));
@@ -455,7 +546,7 @@ export async function workKept(
 		for (const one of new Set([note.kept?.at, ...earlier])) {
 			const before = sameBefore(one, keep);
 			if (before === undefined) continue;
-			tidyTree(made);
+			keepTidied(made);
 			return { ...loose, keep: before };
 		}
 		return {

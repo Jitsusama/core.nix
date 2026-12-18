@@ -43,7 +43,10 @@ of every session is here.
   living session
   gets it back, under the same lock, by the sweeper's
   `--session-folders-back=NAME`, and is read from then on as a
-  session of that folder. `scripts/pi-sweep.ts` runs it.
+  session of that folder. `scripts/pi-sweep.ts` runs it. Known
+  wrong: the file of who asked for which folder back keeps a row
+  for a folder that has since gone, and no pass drops one, so it
+  only grows, by a line a folder asked back.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end

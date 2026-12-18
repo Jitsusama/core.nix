@@ -51,6 +51,13 @@ machine reads it, and where its sessions keep the work tool's trees.
   kept aside, nothing left of the keep, where the door is shut, a
   git fails, a bundle is cut or written over, or the disk has no
   room for what a keep would write.
+- **`lane-aside-work-unseen.test.ts`**: what such a keep would pass
+  over unseen or handle wrongly, with real git: a file its index
+  says to skip, a submodule's store with no files, an environment
+  that names another repository, files moved aside that are a link,
+  past the bound or under a read-only folder, the disk asked for a
+  bundle's files twice over, a keep before whose copy of the moved
+  files changed, and a folder beside the keeps that is no keep.
 - **`lane-aside.test.ts`**: a folder set aside whole with its note:
   waiting until its machine's passes have counted seven quiet days,
   never due by its own age or by the clock alone, taken only by its note, its days begun again where

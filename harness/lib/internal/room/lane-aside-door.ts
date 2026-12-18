@@ -91,6 +91,14 @@ const TREES_OWN = "extensions.worktreeconfig";
 const ASKED =
 	"^(core\\.repositoryformatversion|core\\.worktree|core\\.bare|extensions\\..*)$";
 
+/**
+ * How the door's words open for a tree linked to a store that lay in
+ * the same folder: the one kind no pass will ever read, which a pass
+ * counts apart by these words (`lanes-pass.ts`).
+ */
+export const LINKED_WITHIN =
+	"it is a tree linked to a store that lay in the same folder";
+
 /** What a linked tree's `commondir` says, as git writes it. */
 const TO_STORE = "../..";
 
@@ -155,7 +163,7 @@ function readAs(
 			seenAt(spelled) === undefined
 		) {
 			return {
-				shut: `it is a tree linked to a store that lay in the same folder, and its .git names that store where the folder stood (${oneLine(spelled)}), so no git reads it where it lies now and no pass after this one will: only giving the folder back has it read again`,
+				shut: `${LINKED_WITHIN}, and its .git names that store where the folder stood (${oneLine(spelled)}), so no git reads it where it lies now and no pass after this one will: only giving the folder back has it read again`,
 			};
 		}
 		return {

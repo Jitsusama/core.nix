@@ -22,6 +22,7 @@ import {
 	closeSync,
 	cpSync,
 	fsyncSync,
+	lstatSync,
 	openSync,
 	readdirSync,
 	readlinkSync,
@@ -30,6 +31,44 @@ import {
 import { join } from "node:path";
 import { oneLine } from "../../mesh/one-line.ts";
 import { messageOf } from "../carry/message.ts";
+import { removeTree } from "../files/remove-tree.ts";
+
+/**
+ * Removes the folder at `path` that a keep wrote, a folder in it
+ * that lets nothing be written included, since files moved aside are
+ * copied with the modes they lay with. Answers why it was left, or
+ * nothing once it is gone. It never throws.
+ */
+export function keepTidied(path: string): string | undefined {
+	try {
+		removeTree(path, undefined, { evenReadOnly: true });
+		return undefined;
+	} catch (error) {
+		return messageOf(error);
+	}
+}
+
+/**
+ * The bytes the files under the folder `root` hold, by their sizes
+ * as they lie, no file opened: what a keep of them would write,
+ * asked before anything is. It throws where `root` is no real
+ * folder or a folder under it can't be listed.
+ */
+export function folderBytes(root: string): number {
+	if (!lstatSync(root).isDirectory()) {
+		throw new Error(`${root} is no real folder`);
+	}
+	let bytes = 0;
+	const ahead = [root];
+	for (let at = ahead.pop(); at !== undefined; at = ahead.pop()) {
+		for (const entry of readdirSync(at, { withFileTypes: true })) {
+			const lies = join(at, entry.name);
+			if (entry.isDirectory()) ahead.push(lies);
+			else if (entry.isFile()) bytes += lstatSync(lies).size;
+		}
+	}
+	return bytes;
+}
 
 /** A file of a keep, by its name there, its sum and its bytes. */
 export interface KeptFile {
@@ -130,7 +169,9 @@ function summed(root: string): Summed {
  * couldn't be kept whole: a folder holding more than `most` bytes,
  * or more than `room` says the disk has room for, an entry that is
  * no file, folder or link, or a copy whose sum is not the folder's.
- * It never throws.
+ * A `from` that is itself a link is refused by its caller, which
+ * asks {@link folderBytes} of it first: a copy would keep the link,
+ * and the sum would be of what it leads to. It never throws.
  */
 export function folderKept(
 	from: string,

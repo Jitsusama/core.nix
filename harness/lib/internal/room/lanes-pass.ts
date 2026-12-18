@@ -78,6 +78,7 @@ import {
 	quietDayCounted,
 	UNKEPT_CAME,
 } from "./lane-aside.ts";
+import { LINKED_WITHIN } from "./lane-aside-door.ts";
 import type { LaneWent } from "./lane-goes.ts";
 import {
 	type LaneJudged,
@@ -168,6 +169,12 @@ export interface LanesPassed {
 	readonly asideKept: number;
 	readonly asideKeptBytes: number;
 	readonly asideUnkept: number;
+	/**
+	 * Those of them kept aside for a tree linked to a store in the same
+	 * folder, which no pass reads until the folder is given back: the
+	 * one kind that never goes by its days.
+	 */
+	readonly asideUnkeptForGood: number;
 	/** Why the folders set aside couldn't be listed. */
 	readonly asideUnread?: string;
 	/** The ended sessions' folders a take left, and why the first was. */
@@ -518,6 +525,12 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	let asideKept = 0;
 	let asideKeptBytes = 0;
 	let asideUnkept = 0;
+	let asideUnkeptForGood = 0;
+	/** Counts a folder whose git work couldn't be kept, by why its row says. */
+	const unkept = (came: string | undefined) => {
+		asideUnkept += 1;
+		if (came?.includes(LINKED_WITHIN)) asideUnkeptForGood += 1;
+	};
 	for (const [at, listed] of asides.entries()) {
 		let row = listed;
 		if (ask.asides === undefined || unlisted !== undefined) break;
@@ -548,7 +561,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			row = kept.row;
 			asides[at] = row;
 			keptNow = true;
-			if (kept.work === undefined) asideUnkept += 1;
+			if (kept.work === undefined) unkept(row.came);
 			if (kept.fresh) {
 				asideKept += 1;
 				asideKeptBytes += kept.work?.keep?.bytes ?? 0;
@@ -580,7 +593,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			}),
 		);
 		asides[at] = { ...counted, came: went.came };
-		if (went.came.startsWith(UNKEPT_CAME)) asideUnkept += 1;
+		if (went.came.startsWith(UNKEPT_CAME)) unkept(went.came);
 		if (went.went) {
 			asideGone += 1;
 			asideGoneBytes += row.note?.bytes ?? 0;
@@ -611,6 +624,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 		asideKept,
 		asideKeptBytes,
 		asideUnkept,
+		asideUnkeptForGood,
 		...(aside.unread === undefined ? {} : { asideUnread: aside.unread }),
 		kept,
 		keptBytes,
@@ -647,7 +661,7 @@ export function lanesLine(passed: LanesPassed): string {
 			: `, which couldn't be listed (${passed.asideUnread})`;
 	return [
 		`session folders: ${passed.listed} listed in ${passed.listAt}: ${passed.ended} of ended sessions (${passed.taken} taken, holding ${passed.takenBytes} bytes; ${passed.asided} set aside whole with a note, holding ${passed.asidedBytes} bytes; ${passed.kept} kept by their take${kept}; ${passed.stood} with something standing in them)`,
-		`${passed.asideStood} set aside before this pass (${passed.asideKept} with git work kept whole now, in ${passed.asideKeptBytes} bytes; ${passed.asideUnkept} whose git work couldn't be kept; ${passed.asideGone} gone now after their quiet days, holding ${passed.asideGoneBytes} bytes)${asideUnread}`,
+		`${passed.asideStood} set aside before this pass (${passed.asideKept} with git work kept whole now, in ${passed.asideKeptBytes} bytes; ${passed.asideUnkept} whose git work couldn't be kept, ${passed.asideUnkeptForGood} of them for a tree no git reads until the folder is given back; ${passed.asideGone} gone now after their quiet days, holding ${passed.asideGoneBytes} bytes)${asideUnread}`,
 		`${passed.lives} of living sessions (${passed.told} told now)`,
 		`${passed.unknown} not known${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
 	].join(", ");

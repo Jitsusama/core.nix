@@ -22,7 +22,12 @@
  *   whole by git, into a folder of the keep's that is removed
  *   after: `git bundle verify` reads a bundle's heading alone and
  *   passes one cut in half or written over (run on git 2.56, 18
- *   December 2026), where `git bundle unbundle` reads every object;
+ *   December 2026), where `git bundle unbundle` reads every object.
+ *   That git is run through `env`, given only the two settings of
+ *   where it writes and reads objects: on a room the repository's
+ *   own settings are put aside for it as for any other git of the
+ *   keep, since the room's git reads past an `env` given settings
+ *   alone (`../carry/room-git.ts`);
  * - its uncommitted changes, files never added included, as a patch
  *   against its head (`../carry/changes.ts`), or against the empty
  *   tree where it has no commit: git reads the patch back in no
@@ -40,11 +45,24 @@
  * same way, since the entry that names it goes when the store next
  * prunes its gone trees.
  *
+ * A repository holding a file that stands though its index says to
+ * skip it keeps its folder aside: no status shows what was written
+ * to such a file and no patch takes it (`../carry/changes.ts`).
+ * What can refuse a keep cheaply is asked before anything is
+ * written: the bytes of its changed files, and of its files moved
+ * aside by their sizes as they lie, none of them opened.
+ *
  * Each git answers before its word is read: one that ends other than
  * well, or other than a plain no where it is asked yes or no, fails
  * the keep and says why, and the folder stays aside.
  *
- * Known wrong: the files git ignores are not kept; a bundle builds
+ * Known wrong: the files git ignores are not kept; a file its index
+ * says to skip keeps the folder aside though nothing was written to
+ * it, since nothing reads whether it changed; the gits of a keep
+ * are bound by a stall and not by the run, and the sums by no clock
+ * at all, so one large keep holds the pass's lock for as long as it
+ * takes, and the pass reads its own time only between folders; a
+ * bundle builds
  * on the commits a remote's branch held when the repository last
  * fetched, which the note names, so where the remote has let one go
  * since, the bundle comes back only into a repository that still
@@ -71,13 +89,15 @@ import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { oneLine } from "../../mesh/one-line.ts";
-import { patchChanges } from "../carry/changes.ts";
-import { tidyTree } from "../files/remove-tree.ts";
+import { passedOver, patchChanges } from "../carry/changes.ts";
+import { messageOf } from "../carry/message.ts";
 import type { DoorOpen } from "./lane-aside-door.ts";
 import {
+	folderBytes,
 	folderKept,
 	type KeptFile,
 	type KeptFolder,
+	keepTidied,
 	keptFile,
 } from "./lane-aside-sums.ts";
 import { gitSaid } from "./lane-capture.ts";
@@ -300,19 +320,53 @@ export async function repositoryKept(
 			why: `the repository at ${at} holds ${changedHold} bytes in files changed or never added, more than the ${PATCH_MOST} a keep takes as a patch`,
 		};
 	}
+	// A file that stands though its index says to skip it is in no
+	// status and no patch (`../carry/changes.ts`).
+	const unseen = door.bare ? undefined : await passedOver(exec, at);
+	if (unseen !== undefined) {
+		return {
+			why: `the repository at ${at} holds a file no patch of its changes takes (${oneLine(unseen)})`,
+		};
+	}
+	const aside = join(door.gitDir, MOVED_ASIDE);
+	let movedHold: number | undefined;
+	try {
+		movedHold =
+			lstatSync(aside, { throwIfNoEntry: false }) === undefined
+				? undefined
+				: folderBytes(aside);
+	} catch (error) {
+		return {
+			why: `the repository at ${at} holds files a history guard moved aside that couldn't be kept: ${oneLine(messageOf(error))}`,
+		};
+	}
+	if (movedHold !== undefined && movedHold > PATCH_MOST) {
+		return {
+			why: `the repository at ${at} holds ${movedHold} bytes in files a history guard moved aside, more than the ${PATCH_MOST} a keep takes of them`,
+		};
+	}
 	let bundle: KeptFile | undefined;
 	let heads: string[] = [];
 	let needs: string[] = [];
 	if (commits > 0) {
 		const file = `${name}.bundle`;
-		const weighed = await git("rev-list", "--disk-usage", ...unheld);
+		// Its commits with their files, as they lie in the store: a
+		// bundle of them is about as large.
+		const weighed = await git(
+			"rev-list",
+			"--objects",
+			"--disk-usage",
+			...unheld,
+		);
 		if (weighed.code !== 0 || !/^\d+$/.test(weighed.stdout.trim())) {
 			return failed(
 				"couldn't have its commits no remote holds weighed",
 				weighed,
 			);
 		}
-		const full = room?.(Number(weighed.stdout));
+		// Twice over: the read of its pack writes it once more, into a
+		// folder of the keep's that lies there until the read ends.
+		const full = room?.(2 * Number(weighed.stdout));
 		if (full !== undefined) return { why: full };
 		const made = await git("bundle", "create", join(into, file), ...unheld);
 		if (made.code !== 0) return failed("couldn't be bundled", made);
@@ -365,7 +419,7 @@ export async function repositoryKept(
 			"unbundle",
 			join(into, file),
 		]);
-		const left = tidyTree(readInto);
+		const left = keepTidied(readInto);
 		if (whole.code !== 0) {
 			return failed(
 				"was bundled, but git doesn't read the bundle's pack whole",
@@ -421,9 +475,8 @@ export async function repositoryKept(
 			};
 		}
 	}
-	const aside = join(door.gitDir, MOVED_ASIDE);
 	const moved =
-		lstatSync(aside, { throwIfNoEntry: false }) === undefined
+		movedHold === undefined
 			? undefined
 			: folderKept(aside, into, `${name}.${MOVED_ASIDE}`, PATCH_MOST, room);
 	if (moved !== undefined && "why" in moved) {

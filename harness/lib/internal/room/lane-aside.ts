@@ -52,7 +52,11 @@
  * that account, which could remove the folder by itself. The line
  * of a keep is said in the hypha's Journey once, as the keep is
  * made: where the Journey didn't take it, only the note and the line
- * that the folder goes say where the keep lies.
+ * that the folder goes say where the keep lies. The line that a
+ * folder goes is written in the Journey before its keep is told, so
+ * where the keep can't be told (its folder can't be written) the
+ * folder stays and the Journey holds a line saying it went, once a
+ * pass, until the keep can be written.
  */
 
 import {
@@ -547,7 +551,9 @@ export interface AsideWent {
  * machine still keeps that record. The work its repositories hold
  * that no remote has is kept afresh first ({@link asideKept}), and
  * the keep told when its folder went: a folder whose work couldn't
- * be kept, read back or noted stays aside. It never throws.
+ * be kept, read back or noted stays aside, and one whose keep was
+ * written at this very asking, unlike any before, stays a pass
+ * more. It never throws.
  */
 export async function asideGoes(
 	going: AsideGoing,
@@ -584,9 +590,19 @@ export async function asideGoes(
 					: `${stood}, and its note couldn't be written to begin its quiet days again (${unsaid})`,
 			);
 		}
-		const { work, row: asked } = await asideKept(going, fresh);
+		const { work, row: asked, fresh: named } = await asideKept(going, fresh);
 		if (work === undefined) {
 			return { went: false, came: asked.came ?? "kept aside" };
+		}
+		if (named) {
+			// The keep its note names was written now, unlike any before:
+			// something in the folder moved since, or no pass kept it
+			// yet. The line that says where it is kept stands a pass
+			// before the folder goes, as at the first keep.
+			return {
+				went: false,
+				came: `${asked.came ?? "its git work is kept whole"}; that keep was written now, unlike any before, so it goes at a pass after this one`,
+			};
 		}
 		const { note } = fresh;
 		// Its keep's thirty days begin again as the folder goes.

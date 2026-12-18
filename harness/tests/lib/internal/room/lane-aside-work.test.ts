@@ -13,7 +13,6 @@ import { randomBytes } from "node:crypto";
 import {
 	appendFileSync,
 	closeSync,
-	existsSync,
 	mkdirSync,
 	openSync,
 	readdirSync,
@@ -34,10 +33,7 @@ import {
 	PATCH_MOST,
 } from "../../../../lib/internal/room/lane-aside-keep.ts";
 import {
-	type AsideWork,
-	KEEP_NOTE,
 	type WorkAsking,
-	type WorkKeep,
 	workKept,
 } from "../../../../lib/internal/room/lane-aside-work.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -49,56 +45,12 @@ import {
 	folder,
 	removeAll,
 } from "../carry/support/machines.ts";
+import { asideIn, keepOf, keepsIn, NAME, NOTE, NOW } from "./support/aside.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const NAME = "abc123-1205082752-3b885b54";
-const NOW = Date.parse("2026-12-19T09:00:00Z");
-const NOTE = {
-	stood: `/room/trees/${NAME}`,
-	machine: "kestrel",
-	session: "01a24551-25de-7528-af05-ab00eba482f1",
-};
-
-/** A folder set aside holding a build, and a clone nine folders deep that holds what its origin does. */
-async function aside() {
-	const at = join(folder(made, "aside"), NAME);
-	mkdirSync(join(at, ".tmp"), { recursive: true });
-	writeFileSync(join(at, "build.bin"), "12345");
-	writeFileSync(join(at, ".tmp", "x"), "abc");
-	const origin = await bareOrigin(made);
-	const clone = await cloneAt(
-		origin,
-		join(at, "a", "b", "c", "d", "e", "f", "g", "h", "clone"),
-	);
-	const kept = join(folder(made, "kept"), ".lanes-kept");
-	const asking: WorkAsking = {
-		exec,
-		inNone: spawnExec({ cwd: "/" }),
-		kept,
-		now: () => NOW,
-	};
-	return { at, origin, clone, kept, asking, rel: "a/b/c/d/e/f/g/h/clone" };
-}
-
-/** The keep `work` names, as its note says it; it throws where the work wasn't kept. */
-function keepOf(work: AsideWork | string): WorkKeep & { at: string } {
-	if (typeof work === "string") throw new Error(work);
-	if (work.keep === undefined) throw new Error("no work was kept");
-	const note: WorkKeep = JSON.parse(
-		readFileSync(join(work.keep.at, KEEP_NOTE), "utf8"),
-	);
-	return { ...note, at: work.keep.at };
-}
-
-/** The keeps that lie in the place for them, each by its folder's name and its own. */
-const keepsIn = (kept: string): string[] =>
-	existsSync(kept)
-		? readdirSync(kept).flatMap((name) =>
-				readdirSync(join(kept, name)).map((one) => `${name}/${one}`),
-			)
-		: [];
+const aside = () => asideIn(made);
 
 /** A fresh clone of `origin`, to bring a keep back into. */
 const fresh = (origin: string) =>
@@ -379,6 +331,7 @@ describe("a tree in a folder set aside that is linked to a store elsewhere", () 
 			inNone: spawnExec({ cwd: "/" }),
 			kept: join(lanes, ".lanes-kept"),
 			now: () => NOW,
+			env: {},
 		};
 		return { store, stood, at, tree: join(at, "src"), asking };
 	}
@@ -588,7 +541,8 @@ describe("a folder set aside whose git work can't be kept whole", () => {
 		};
 
 		expect(await workKept({ ...asking, room }, at, NOTE)).toBe(full);
-		// First for the bytes its bundle would write, then for none once written.
+		// First for the bytes its bundle and the read of its pack would
+		// write, then for none once written.
 		expect(asked[0]).toBeGreaterThan(0);
 		expect(asked.slice(1)).toEqual([0]);
 		expect(keepsIn(kept)).toEqual([]);
