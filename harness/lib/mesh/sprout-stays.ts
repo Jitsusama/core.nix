@@ -30,9 +30,6 @@ import { knowsNo, type RunProgram } from "./sprout.ts";
 /** The flag mycelium takes a sprout's word that its session stays under. */
 const STAYS_FLAG = "--stays";
 
-/** The file's name of the program a sprout is asked of, however it is run. */
-const MYCELIUM = "mycelium";
-
 /** How many of `mycelium sprout`'s arguments stand before its flags. */
 const BEFORE_FLAGS = ["sprout", "-o", "json"].length;
 
@@ -83,7 +80,8 @@ export function sayingStays(
 	let unknown = false;
 	return {
 		run: async (program, args, options) => {
-			if (basename(program) !== MYCELIUM || args[0] !== "sprout") {
+			// By its file's name: the node's build is run by its whole path.
+			if (basename(program) !== "mycelium" || args[0] !== "sprout") {
 				return run(program, args, options);
 			}
 			const ran = await run(
