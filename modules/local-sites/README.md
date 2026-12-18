@@ -36,7 +36,17 @@ from before an act refuses it in words, which the map says whole. net's
 feed names one, `home`, for the home page: a device of the house set,
 pressed, or its app opened or closed, as the launcher's rows do, which
 the server writes as net's own ask, a door unlocked only once the page
-marks it sure at a second press. The
+marks it sure at a second press. Its line is `{"id", "ask": "act",
+"act": "home", "do", "device"}`, with `"control"` and `"to"` for a
+`set`, `"key"` for a `press` and `"app"` for an `open` or a `close`;
+each word is ASCII letters, digits and a few marks, refused by its
+field. The server drops the sure mark before it asks, since net opens a
+door for a program of his own, which the server is, and refuses one
+from a session's command. It answers `{"id", "acted": {"act": "home",
+"device"}}`, or net's error in net's own code and words. net has
+seventy-five seconds, since a thermostat's write and a TV's standby
+take many, and one act per device waits at a time; a server that
+proves no browser takes no `home`, as it takes no talk and no answer. The
 server keeps a line in its journal of each act asked, taken
 or not: the act, the session, the origin that asked and what came of
 it. A page's `hello` is answered with the acts it
