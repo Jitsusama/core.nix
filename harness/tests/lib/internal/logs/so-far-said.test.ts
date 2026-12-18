@@ -1,12 +1,4 @@
-import {
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readdirSync, rmSync, utimesSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	dropSoFar,
@@ -21,6 +13,7 @@ import {
 	sayingSoFar,
 	type WritingLine,
 } from "../../../../lib/internal/logs/so-far-said.ts";
+import { logsFolder, writeLog } from "../../../support/written-logs.ts";
 
 const BEGAN = Date.parse("2026-12-09T10:00:00.000Z");
 
@@ -48,9 +41,8 @@ const landing = () => ({
 });
 
 beforeEach(() => {
-	folder = mkdtempSync(join(tmpdir(), "so-far-said-"));
-	log = join(folder, "2026-12-09T10-00-00-000Z_s1.jsonl");
-	writeFileSync(log, "{}\n");
+	folder = logsFolder("so-far-said");
+	log = writeLog(folder, "2026-12-09T10-00-00-000Z_s1.jsonl", []);
 	now = BEGAN;
 	said = [];
 });

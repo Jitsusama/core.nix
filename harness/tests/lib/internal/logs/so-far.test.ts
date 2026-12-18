@@ -1,15 +1,12 @@
 import {
 	chmodSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
 	symlinkSync,
-	utimesSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -26,14 +23,14 @@ import {
 	soFarOf,
 	writeSoFar,
 } from "../../../../lib/internal/logs/so-far.ts";
+import { logsFolder, writeLog } from "../../../support/written-logs.ts";
 
 let folder: string;
 let log: string;
 
 beforeEach(() => {
-	folder = mkdtempSync(join(tmpdir(), "so-far-"));
-	log = join(folder, "2026-12-09T10-00-00-000Z_s1.jsonl");
-	writeFileSync(log, "{}\n", { mode: 0o640 });
+	folder = logsFolder("so-far");
+	log = writeLog(folder, "2026-12-09T10-00-00-000Z_s1.jsonl", []);
 	chmodSync(log, 0o640);
 });
 
@@ -212,12 +209,12 @@ describe("the mark a follower lays", () => {
 	it("is not laid through a link, which says nothing follows", () => {
 		const other = join(folder, "other");
 		writeFileSync(other, "theirs");
-		utimesSync(other, 1, 1);
+		const before = statSync(other).mtimeMs;
 		symlinkSync(other, markOf(log));
 
 		layMark(log, Date.parse("2026-12-09T10:00:00.000Z"));
 
-		expect(statSync(other).mtimeMs).toBe(1000);
+		expect(statSync(other).mtimeMs).toBe(before);
 		expect(followedUntil(log)).toBeUndefined();
 	});
 

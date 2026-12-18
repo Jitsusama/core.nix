@@ -3,16 +3,7 @@
  * stand-in, beside a log in a folder of the test's own.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import replySoFarWorkflow, {
 	WRITE_EVERY_MS,
@@ -26,6 +17,7 @@ import {
 	writeSoFar,
 } from "../../../lib/internal/logs/so-far.ts";
 import { type FakePi, fakePi } from "../../support/fake-pi.ts";
+import { logsFolder, writeLog } from "../../support/written-logs.ts";
 
 const BEGAN = Date.parse("2026-12-09T10:00:00.000Z");
 
@@ -54,9 +46,8 @@ const writing = (text: string) =>
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["Date"] });
 	vi.setSystemTime(BEGAN);
-	folder = mkdtempSync(join(tmpdir(), "reply-so-far-"));
-	log = join(folder, "2026-12-09T10-00-00-000Z_s1.jsonl");
-	writeFileSync(log, "{}\n");
+	folder = logsFolder("reply-so-far");
+	log = writeLog(folder, "2026-12-09T10-00-00-000Z_s1.jsonl", []);
 	pi = fakePi();
 	replySoFarWorkflow(pi);
 });
