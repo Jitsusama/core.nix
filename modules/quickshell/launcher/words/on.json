@@ -398,7 +398,8 @@
         "known": "Known done {how}.",
         "person": "Only you can say it's done.",
         "ready-to-deal": "I'm ready to deal with \"{title}\" now, if it's still valid. Check it's still true before you ask me anything.",
-        "saved-for-later": "The person saved this for later without answering: it is no yes and no no, and it stands in the person's Later. Go on by a road that does not need it, or ask anew only if what you ask changes."
+        "saved-for-later": "The person saved this for later without answering: it is no yes and no no, and it stands in the person's Later. Go on by a road that does not need it, or ask anew only if what you ask changes.",
+        "cleared": "The person cleared this without answering: it is no yes and no no. Go on by a road that does not need it. The same thing asked again in other words is not new: ask anew only if what you ask changes."
       },
       "said": {
         "first": "{title} \u00b7 {minutes} min",
@@ -431,9 +432,10 @@
         "laterFactToDo": "by you \u00b7 back when its owner says something new, or with ss",
         "laterFactToDoAt": "by you, {when} \u00b7 back when its owner says something new, or with ss",
         "laterChanged": "changed since you saved it: {title}",
-        "laterVisited": "back: you have been to its session",
-        "laterAged": "back after twelve hours",
+        "clearedChanged": "changed since you cleared it: {title}",
         "savedTold": "saved for later \u00b7 its session is told as this closes \u00b7 u brings it back",
+        "clearedTold": "cleared \u00b7 its session is told as this closes \u00b7 u brings it back",
+        "clearedToldBack": "cleared \u00b7 its session is told once it's back \u00b7 u brings it back",
         "broughtBack": "back in {menu} \u00b7 u undoes it",
         "backInLater": "back in Later",
         "bringsBack": "bring back",
@@ -523,6 +525,7 @@
         "outOfReach": "out of reach",
         "notReached": "not reached {seconds} s",
         "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
+        "notReachedClears": "its machine is out of reach \u00b7 dd clears it \u00b7 ss saves it for later",
         "sessionUnheard": "its session isn't heard just now",
         "sessionParked": "parked \u00b7 your answer wakes it",
         "sessionWaking": "its session is waking \u00b7 an answer now reaches it as it wakes",

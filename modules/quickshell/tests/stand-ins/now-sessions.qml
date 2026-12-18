@@ -13,9 +13,10 @@
 // a going there of Joel's is said as the real one says it (visit), by
 // Go To and by each steer as there;
 // and each Save It for Later asked is kept as its session's address and the
-// ask it names, which the case sets by address (knowns); the sessions
-// whose put-off ask he hasn't been to since are the case's
-// (wantsUnvisited), and each told been to is kept with until when (seen);
+// ask it names, which the case sets by address (knowns); each Clear It
+// asked is kept so too, its session leaving for those cleared, and the
+// names Agents' row held that were handed over to be carried are kept
+// (carried);
 // and what each session asks beside its first is the case's (beside).
 pragma Singleton
 import Quickshell
@@ -85,12 +86,6 @@ Singleton {
     // putOff says them; the case sets it.
     property var putOff: ({})
     property var knowns: ({})
-    property var wantsUnvisited: []
-    property var seen: []
-    function wantSeen(address, at) {
-        seen = seen.concat([[address, at]]);
-    }
-
     signal visited(string address)
     function visit(address) {
         visited(String(address).toUpperCase());
@@ -122,7 +117,72 @@ Singleton {
         return savedOf(address, one?.known)?.at ?? 0;
     }
     function everyAsked(address) {
-        return saved.filter(each => each.session.address === address).map(each => each.one);
+        return saved.concat(cleared).filter(each => each.session.address === address)
+            .map(each => each.one);
+    }
+    // Clearing an ask, as Sessions.qml's clearWant does, each listed as
+    // asked: for a case that says it `saves`, the session asking it
+    // leaves `wanting`, or `saved`, for `cleared`, each { session, one,
+    // told }, owed its telling, cleared at `savedClock`. Read back as the
+    // real one says them: the asks he cleared that stand, for History,
+    // and the sessions whose first ask is one. Its undoing, each listed,
+    // puts back what stood.
+    property var cleared: []
+    property var clearsAsked: []
+    property var clearsUndone: []
+    readonly property var clearedAsks: cleared.map(each => ({ session: each.session,
+        one: each.one }))
+    readonly property var clearedWanting: cleared.filter(each => each.one.beside !== true)
+        .map(each => each.session)
+    readonly property string clearedStanding: cleared
+        .map(each => `${each.session.address} ${each.one.known}`).join("\n")
+    function clearWant(address, known) {
+        clearsAsked = clearsAsked.concat([`${address} ${known}`]);
+        const was = { wanting: wanting, saved: saved, cleared: cleared };
+        const held = savedOf(address, known);
+        const session = held?.session ?? wanting.find(one => one.address === address) ?? null;
+        if (!saves || session === null)
+            return was;
+        wanting = wanting.filter(one => one !== session);
+        saved = saved.filter(each => each !== held);
+        cleared = cleared.concat([{ session, told: false, one: { known: String(known ?? ""),
+            wants: session.presence?.wants?.kind, since: session.presence?.wants?.since,
+            putOff: true, cleared: true, clearedAt: savedClock() } }]);
+        return was;
+    }
+    function wantUncleared(address, known, was) {
+        clearsUndone = clearsUndone.concat([`${address} ${known}`]);
+        wanting = was.wanting;
+        saved = was.saved;
+        cleared = was.cleared;
+    }
+    // Whether a clearing is told as the launcher closes: its session is
+    // among those running and its machine in reach, as the real one says.
+    function clearTellsNow(address) {
+        return running.some(one => one.address === address && notReached(one) === 0);
+    }
+    // The telling of each cleared ask owed one, as Sessions.qml's
+    // clearsTell does: sent as the machine's own line to one awake in
+    // reach, and marked told once put (`puts`).
+    readonly property string clearsOwedAwake: cleared.filter(each => !each.told
+        && clearTellsNow(each.session.address)).map(each => each.session.address).join(" ")
+    function clearsTell(words) {
+        for (const each of cleared.filter(one => !one.told
+                && clearTellsNow(one.session.address))) {
+            steerUnasked(each.session.address, { text: words, from: "machine" }, put => {
+                if (put)
+                    cleared = cleared.map(one => one === each
+                        ? Object.assign({}, one, { told: true }) : one);
+            });
+        }
+    }
+    // The names Agents' row held, handed over to be carried into Later
+    // as saved: kept as handed, and those that are no
+    // session's ask given back, as Sessions.qml's wantsCarry does.
+    property var carried: []
+    function wantsCarry(names) {
+        carried = carried.concat([names]);
+        return names.filter(name => !/^(cleared \d+ |visited )?want:/u.test(name));
     }
     function putOffWant(address, known) {
         putOffAsked = putOffAsked.concat([`${address} ${known}`]);

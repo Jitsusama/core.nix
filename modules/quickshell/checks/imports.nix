@@ -136,6 +136,7 @@
     "WantMoves.js"
     "WantRaisings.js"
     "WantTurns.js"
+    "WantsCleared.js"
     "WantsLeft.js"
     "WantsSaved.js"
     "launcher/Order.js"
@@ -215,8 +216,10 @@
     "Viewers.js"
     "WantRaisings.js"
   ];
+  "WantsCleared.js" = [ "WantsSaved.js" ];
   "WantsLeft.js" = [
     "WantSums.js"
+    "WantsCleared.js"
     "WantsSaved.js"
   ];
   "launcher/Accessories.qml" = [
@@ -439,10 +442,10 @@
     "launcher/ForYou.js"
     "launcher/ForYouAsks.js"
     "launcher/ForYouCells.js"
+    "launcher/ForYouClears.js"
     "launcher/ForYouDrawers.js"
     "launcher/ForYouFilter.js"
     "launcher/ForYouGone.js"
-    "launcher/ForYouKeys.js"
     "launcher/ForYouLater.js"
     "launcher/Here.js"
     "launcher/Keeping.js"

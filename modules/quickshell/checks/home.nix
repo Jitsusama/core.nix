@@ -148,7 +148,7 @@ in
   # each source keeps, and says what s saved, left or brought back, and
   # what d cleared or why it cleared nothing, as
   # modules/quickshell/tests/for-you.qml holds ForYou.js, ForYouAsks.js,
-  # ForYouClears.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js, ForYouLater.js,
+  # ForYouClears.js, ForYouDrawers.js, ForYouGone.js, ForYouLater.js,
   # LookForm.js, Looks.js and NotPresenting.js to it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
@@ -163,7 +163,6 @@ in
       cp ${../launcher/ForYouClears.js} ForYouClears.js
       cp ${../launcher/ForYouDrawers.js} ForYouDrawers.js
       cp ${../launcher/ForYouGone.js} ForYouGone.js
-      cp ${../launcher/ForYouKeys.js} ForYouKeys.js
       cp ${../launcher/ForYouLater.js} ForYouLater.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
@@ -493,7 +492,11 @@ in
   # and what the bell rings for, modules/quickshell/tests/wants-left.qml
   # holds WantsLeft.js to, with the WantSums.js it tells one sum from
   # another by; what a saved one is owed and what the journal says of it,
-  # modules/quickshell/tests/wants-saved.qml holds WantsSaved.js to.
+  # modules/quickshell/tests/wants-saved.qml holds WantsSaved.js to; and
+  # what one he cleared with dd is owed, that it stays out until what it
+  # asks changes and is never let go for room while it is served, and
+  # what Agents' row held is carried into, as
+  # modules/quickshell/tests/wants-cleared.qml holds WantsCleared.js to.
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js and
@@ -528,6 +531,7 @@ in
       cp ${../tests/folder-to-do.js} folder-to-do.js
       cp ${../tests/wants-left.qml} wants-left.qml
       cp ${../tests/wants-saved.qml} wants-saved.qml
+      cp ${../tests/wants-cleared.qml} wants-cleared.qml
       cp ${../tests/ask-life.qml} ask-life.qml
       cp ${../launcher/AskLife.js} AskLife.js
       ${copied [
@@ -551,6 +555,7 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-rises.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-saved.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-cleared.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
     '';

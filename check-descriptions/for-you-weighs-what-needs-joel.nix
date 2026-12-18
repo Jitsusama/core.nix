@@ -15,7 +15,7 @@
   it says what it did and lets it back once it says something new, keeps a row that holds
   rows out by the names of what it held, what it holds left out of the bands, a kind's back
   holding only what wasn't there, the rest out still, taken out again beside what it kept,
-  u putting back only what its d took, a session been to since staying been to, and a link
+  u putting back only what its d took, and a link
   one thing alone, of what it holds no more the newest two hundred names kept however much
   it holds, a name its source lists no more for half a minute of whole reads kept no more
   and one whose source isn't listed or says nothing of its read kept, a look, a to-do and a
@@ -25,15 +25,9 @@
   number none, an answer held to the thing its want names, one its session asks beside its
   first or else the first, a session that raised a look beside what it leads with read
   as led by that look,
-  a session's ask he was never seen at out twelve hours from his d, one back after
-  them left in as he's at its session, a d clearing a session's ask where it keeps one of
-  its it didn't keep, u after links leaving no record that keeps nothing, and one that is a
-  single thing back whole, a session's ask the same ask whenever it was raised until he has been
-  to that session and from then only the one that stood as he went, a window with the keys
-  being a session's only where no other is placed in it, and he having been at one only as
-  the keys leave it for another after staying, a layer taking them no leaving and its time
-  none in the window, the stay beginning again as he takes a row out, and an ask raised
-  after the keys left none he saw, one of Lately's rows by its
+  a name a row kept standing for itself alone and for no other ask of its session,
+  u after links leaving no record that keeps nothing, and one that is a
+  single thing back whole, one of Lately's rows by its
   critical notices the same way, each
   named by its id, when it came and when it was last raised, never its words, Sessions
   to Reopen by its sessions, each named by its id and the offer it came in, and left out as
@@ -44,5 +38,10 @@
   sessions wait on it or its hypha is the one driven, counted as that weight counts them,
   the one that has stood longest first, named by its session and since when so one
   standing anew is another, and never from a record out of shape; and what d says once it
-  cleared, one or several and how many it passed over, ends on how u brings them back
+  cleared, one or several and how many it passed over, ends on how u brings them back;
+  and dd clears a session's question or blocked run served with no answers and a look that
+  only shows, one served with answers, one a panel in its window holds and one this machine
+  only hears of each giving its own refusal, which says the word its row's Return goes by
+  and names no Return where its row has none, a question with no answers being a panel's
+  where its session is on a run and it was asked no earlier than that run began
 ''
