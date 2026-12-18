@@ -836,4 +836,29 @@ mod tests {
              and neither again for any of the three days"
         );
     }
+
+    // A folder opened is held for one hypha of one ask and let go
+    // with it, so a day rewritten between two asks is read as it
+    // stands at the second.
+    #[test]
+    fn a_day_of_a_journey_rewritten_between_two_asks_is_read_as_it_stands() {
+        let (dir, documents) = sharing(&[(KESTRL, OPEN)], None);
+        let day = "2026-12-01-kestrel.md";
+        journal(dir.path(), day, "The tide tables are copied.\n");
+
+        at_rest(&documents, false);
+        let (before, _) = said(&documents, ["harbour", "lantern"], false);
+        journal(dir.path(), day, "The harbour lantern is lit at dusk.\n");
+        let (after, _) = said(&documents, ["harbour", "lantern"], false);
+
+        assert!(
+            before.rows.is_empty(),
+            "no day says the words before one is rewritten: {before:?}"
+        );
+        assert_eq!(
+            (after.rows.iter().map(|row| &*row.document)).collect::<Vec<_>>(),
+            [format!("attachments/journey/{day}")],
+            "the day rewritten is read at the ask after: {after:?}"
+        );
+    }
 }
