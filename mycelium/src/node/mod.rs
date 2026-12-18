@@ -24437,6 +24437,8 @@ mod tests {
     mod stop_let_go;
     // And where the limits paced the start that brings its session back.
     mod paced_asked_again;
+    // And what a machine beside this one passes on of what it was fed.
+    mod passed_on;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
     // And what a node says of its record of carries as it starts.

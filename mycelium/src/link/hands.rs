@@ -414,6 +414,8 @@ mod tests {
     mod fed;
     /// What two links to one machine leave of each other's reasons.
     mod looks;
+    /// What a worker passes on, and what a lender says it would feed.
+    mod passed_on;
 
     #[test]
     fn a_lend_that_cant_be_read_leaves_the_hand_and_one_that_refuses_takes_it_back() {
