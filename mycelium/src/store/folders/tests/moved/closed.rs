@@ -25,7 +25,7 @@ use serde_json::json;
 
 use super::super::super::{Folders, moves};
 use super::super::{lay, shared, write_over};
-use super::{holds, put, sessions, title, until, watched};
+use super::{put, sessions, title, until, watched};
 use crate::store::{Changes, Store};
 
 /// A store whose presence folder its group may write in, with its
@@ -40,6 +40,11 @@ fn watched_shared() -> (tempfile::TempDir, Folders, Changes, PathBuf, PathBuf) {
 /// Gives `folder` the `mode`.
 fn set(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("its mode");
+}
+
+/// Whether `store`'s reading holds `session`.
+fn holds(store: &Folders, session: &str) -> bool {
+    sessions(store).iter().any(|one| one == session)
 }
 
 // Its own fault: a closed folder taken as one no watch hears, so
