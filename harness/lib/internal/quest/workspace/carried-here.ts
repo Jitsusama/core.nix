@@ -102,6 +102,7 @@ import { arrivedOf } from "../../carry/arrival-holds.ts";
 import { passedOver } from "../../carry/changes.ts";
 import { standsAs } from "../../carry/stands-as.ts";
 import { removeTreeOff } from "../../files/remove-tree.ts";
+import { MOVED_ASIDE } from "../../room/lane-aside-keep.ts";
 import { CARRIED, treeRecordDir } from "../../work-records.ts";
 
 /** How long one git call may take as a carried tree is judged or removed. */
@@ -340,7 +341,7 @@ const UNDER_WAY = [
 	"CHERRY_PICK_HEAD",
 	"REVERT_HEAD",
 	"BISECT_LOG",
-	"kept-aside",
+	MOVED_ASIDE,
 ];
 
 /** Whether anything stands at `path`, a link as itself. */
