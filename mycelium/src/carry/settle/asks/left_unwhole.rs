@@ -73,7 +73,7 @@ struct Left {
     at: String,
     /// When its session was seen back here, where it was and isn't
     /// seen elsewhere since.
-    back: Option<String>,
+    back: Option<jiff::Timestamp>,
 }
 
 /// What a line names the time its carry's session was seen back by.
@@ -92,15 +92,15 @@ pub enum Sighted {
 
 impl Left {
     /// The carry `line` keeps, by its id; none where it names no
-    /// carry, no session or no time. A mark that doesn't read as
-    /// when it was laid is no mark, and the carry is counted.
+    /// carry, no session or no time. A mark that reads as no time
+    /// is no mark, and the carry is counted.
     fn read(line: &str) -> Option<(String, Self)> {
         let line: Value = serde_json::from_str(line).ok()?;
         let said = |name: &str| line[name].as_str().filter(|said| !said.is_empty());
         let left = Self {
             session: said("session")?.to_owned(),
             at: said("at")?.to_owned(),
-            back: said(BACK_AT).map(str::to_owned),
+            back: said(BACK_AT).and_then(|back| back.parse().ok()),
         };
         Some((said("carry")?.to_owned(), left))
     }
@@ -109,7 +109,7 @@ impl Left {
     fn line(&self, carry: &str) -> String {
         let mut line = json!({"carry": carry, "session": self.session, "at": self.at});
         if let Some(back) = &self.back {
-            line[BACK_AT] = Value::from(back.as_str());
+            line[BACK_AT] = Value::from(back.to_string());
         }
         format!("{line}\n")
     }
@@ -241,7 +241,7 @@ impl LeftUnwhole {
     /// log, once, that it did: the carry let go is known nowhere
     /// after.
     fn gives_way(&mut self) -> bool {
-        let marked = |(carry, left): (&String, &Left)| Some((left.back.clone()?, carry.clone()));
+        let marked = |(carry, left): (&String, &Left)| Some((left.back?, carry.clone()));
         let Some((_, longest)) = self.carries.iter().filter_map(marked).min() else {
             return false;
         };
@@ -265,7 +265,7 @@ impl LeftUnwhole {
         let mut moved = false;
         for (carry, left) in &mut self.carries {
             let back = match (seen(carry, &left.session), &left.back) {
-                (Sighted::Back, None) => Some(now.to_string()),
+                (Sighted::Back, None) => Some(now),
                 (Sighted::Away, Some(_)) => None,
                 _ => continue,
             };
