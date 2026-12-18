@@ -8157,10 +8157,11 @@ Singleton {
     // `session` stands again for, if it does for one not weighed yet
     // (WantTurns.js's letGo and letRow): true where one was, whose bell
     // is then all the bell that thing has at this look. Once for each
-    // answer let go, kept in the file, and one bell for its row, which
-    // an answer turned back on that row has had already. A bell that
-    // ask had by itself is no bell of this: it rang before he answered,
-    // and what he is told of here came after.
+    // answer let go, kept in the file: a newer answer to the same row,
+    // let go in its turn, rings too, whatever that row rang for before,
+    // and one no newer than one weighed there rings for nothing. A bell
+    // that ask had by itself is no bell of this: it rang before he
+    // answered, and what he is told of here came after.
     function letWeighed(session, thing, shows) {
         const name = WantTurns.letRow(session.address, thing);
         if (name === "" || turnRows[name] !== undefined)
@@ -8175,7 +8176,7 @@ Singleton {
             : { met: false, pairs: turnsPaired };
         turnsPaired = pair.pairs;
         const what = pair.met ? "paired"
-            : WantTurns.weighed(turnRows[row] ?? 0, null, false, shows);
+            : WantTurns.letCame(WantTurns.letNewer(turnRows, row, gone.at), shows);
         turnsKeep(WantTurns.weighedAt(
             pair.met ? turnRows : WantTurns.again(turnRows, row, 1), [name]));
         turnCounts = WantTurns.letTallied(turnCounts, what, gone.by);
