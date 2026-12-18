@@ -362,6 +362,8 @@
         "unstartedRefused": "not started",
         "unstartedUnanswered": "unanswered",
         "unstartedLost": "never came up",
+        "leftThere": "you were there {time} \u00b7 still unread",
+        "leftGoes": "go to it, and it's read",
         "unread": "its node's answer couldn't be read",
         "empty": "say what the work is: a link or a few words",
         "unplaced": "that folder isn't a whole path",
