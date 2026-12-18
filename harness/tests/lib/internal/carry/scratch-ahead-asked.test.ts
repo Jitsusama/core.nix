@@ -499,7 +499,12 @@ describe("a landing named ahead that is dropped", () => {
 		const said = await drops(at, { trees: cuts.by });
 
 		expect(said.lines).toEqual([
-			{ kind: "ahead-dropped", session: SESSION, had: false, trees: { cut: 0 } },
+			{
+				kind: "ahead-dropped",
+				session: SESSION,
+				had: false,
+				trees: { cut: 0 },
+			},
 		]);
 		expect(cuts.asks).toEqual([{ quest: QUEST, session: SESSION, from: LEFT }]);
 	});
@@ -586,6 +591,18 @@ describe("a session's trees named beside its pass", () => {
 				not: "it packs and lays within two seconds of a move",
 			},
 		]);
+	});
+
+	it("keep no pass that held nothing of the scratch as landed", async () => {
+		const at = ends();
+		await sends(at, { how: small, trees: trees(NAMED).by });
+
+		const said = await landed(at, 1);
+		const next = await sends(at, { trees: trees(NAMED).by });
+
+		expect(said.code).toBe(1);
+		expect(said.lines).toMatchObject([{ kind: "failed" }]);
+		expect(next.lines).toMatchObject([{ pass: 2, after: 0, files: 3 }]);
 	});
 
 	it("are named anew in the file of a pass that stands, which its line says", async () => {
