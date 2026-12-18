@@ -254,10 +254,9 @@ impl<S: Store> Shared<S> {
             self.lock().beside.began();
         }
         run::journal(&self.runs.journal, &started);
-        Ok((
-            on,
-            run::journaled(self.runs.journal.clone(), (id, None), said),
-        ))
+        let let_go = self.stopped.let_go();
+        let said = run::journaled(self.runs.journal.clone(), (id, None), said, let_go);
+        Ok((on, said))
     }
 
     /// The address of the session that asks an act asked here, as

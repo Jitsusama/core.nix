@@ -604,20 +604,19 @@ fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
                  couldn't be read: reading ",
             ) && why.contains("info/attributes: ")
                 && why.ends_with(
-                    "the join.txt is at no fault and stays in the folder, and what the \
-                     reason names is mended for the read to be made",
+                    "; the join.txt stays in the folder, and what the reason names is \
+                     mended for the read to be made",
                 )
                 && !why.contains("no join is made in this repository")
-                && !why.contains("nothing is taken out")
         }),
         "a head whose repository's list of attributes couldn't be read was told that \
-         no join is made there, or to change nothing, or wasn't sent to the list: \
-         {unread:?}"
+         no join is made there, or something of the word's own fault, which nothing \
+         has shown, or wasn't sent to the list: {unread:?}"
     );
     assert!(
         differs.as_ref().is_err_and(|why| {
             why.contains("is no pass of it as it stands: its join.txt names the tree ")
-                && why.contains("git config --show-scope --show-origin --get-regexp renames")
+                && why.contains("--show-origin --get-regexp rename names each place")
                 && why.ends_with(
                     "with what is set taken out the join.txt is read as it stands, and \
                      where nothing is set the join.txt is taken out of the folder for a \
