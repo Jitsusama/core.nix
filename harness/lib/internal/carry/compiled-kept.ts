@@ -26,6 +26,12 @@
  * writing and is read by nothing. And a start that can't have or use
  * the folder goes on without, saying nothing: its caller reads what it
  * says, and the cache changes nothing it does.
+ *
+ * Any other form a session's own command starts inside a fence does
+ * write one there, about a tenth of a second that nothing reads back:
+ * a fence takes its mark off a command before it runs, so no start is
+ * told it is inside one. And the first start after a boot, or after a
+ * harness is laid, finds the folder empty and pays that tenth too.
  */
 
 import {
@@ -37,14 +43,17 @@ import {
 /** The forms a carry runs inside a session's fence. */
 const FENCED_FORMS: readonly string[] = ["reads", "packs"];
 
-/** Every pi's node's folder in the login's runtime folder, where it can be had. */
-function runtimeFolder(): string | undefined {
-	return runtimeCompileFolderOf(
-		"node",
-		process.env,
-		process.platform,
-		loginRuntimeFolder() ?? null,
-	);
+/**
+ * Every pi's node's folder in the runtime folder `env` names, where it
+ * is the login's own, `login`, and can be had private; and no other,
+ * pi's state least of all.
+ */
+export function runtimeFolder(
+	env: NodeJS.ProcessEnv = process.env,
+	platform: NodeJS.Platform = process.platform,
+	login: string | null = loginRuntimeFolder(platform) ?? null,
+): string | undefined {
+	return runtimeCompileFolderOf("node", env, platform, login);
 }
 
 /**
@@ -55,7 +64,7 @@ function runtimeFolder(): string | undefined {
 export function compiledKeptIn(
 	words: readonly string[],
 	env: NodeJS.ProcessEnv = process.env,
-	folder: () => string | undefined = runtimeFolder,
+	folder: () => string | undefined = () => runtimeFolder(env),
 ): string | undefined {
 	if (env[COMPILE_CACHE_VARIABLE] !== undefined) return undefined;
 	if (FENCED_FORMS.includes(words[0] ?? "")) return undefined;
