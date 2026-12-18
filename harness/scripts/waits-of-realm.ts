@@ -8,7 +8,8 @@
  * (`counts-shared.ts`). This asks each machine its node lists as
  * ready for the day's file, by a run of `cat` there in the one form
  * a session on a worker machine may ask a run in, reads its own
- * machine's file where it lies, and says the
+ * machine's file where it lies (asked first as a light read, which
+ * a busy machine and one still being made ready take), and says the
  * machines side by side and their sum: the waits that day on a named
  * cell or machine for an act any cell could safely do, the hours
  * sessions stood in them, and the same for the acts one place must
@@ -314,6 +315,9 @@ export interface NoFile {
 /** A machine keeps no file of the day. */
 const KEEPS_NONE = "it keeps no file of the day";
 
+/** A run on a machine ended for no cause this knows. */
+const NOT_READ = "its file could not be read there";
+
 /** A machine gave no file, and what asked it can't say why. */
 const GAVE_NONE = "it gave no file of the day, or no answer";
 
@@ -346,15 +350,37 @@ export function whyNone(timedOut: boolean, said: string): string {
 		return "it is being emptied and takes no run";
 	}
 	if (/\btolerates stepping\b/.test(said)) {
-		return "it takes only a run that tolerates stepping, which this read can't say";
+		return "it takes only a run that tolerates stepping, and took none from here";
 	}
 	if (/\bnowhere:/.test(said)) return "its node placed no run on it";
-	return "its file could not be read there";
+	return NOT_READ;
+}
+
+/**
+ * The words that ask a read as one core's work, on a machine that is
+ * stepping too: a read of one file is no heavy run, and it changes
+ * nothing on a machine still being made ready.
+ */
+const LIGHT = ["--need", "cores=1", "--tolerate", "stepping"];
+
+/**
+ * What a machine gave when asked through `run`, first as a light
+ * read and, where that ended for no cause this knows, again in the
+ * one form every node takes: a node from before a worker could say
+ * a run's cores or what it tolerates refuses the light words, each
+ * in words of its own.
+ */
+export async function lightFirst(
+	run: (more: readonly string[]) => Promise<string | NoFile>,
+): Promise<string | NoFile> {
+	const light = await run(LIGHT);
+	return typeof light !== "string" && light.none === NOT_READ ? run([]) : light;
 }
 
 /**
  * What `machine` answers when asked for its file of `day` for the
- * count `section`, or why it gave none. This machine is asked
+ * count `section`, or why it gave none: a run of `cat` there, asked
+ * as a light read first (`lightFirst`). This machine is asked
  * nothing: no run names the machine it is asked from.
  */
 export function fileAsked(
@@ -366,27 +392,33 @@ export function fileAsked(
 		return Promise.resolve(ownFile(day, section) ?? { none: KEEPS_NONE });
 	}
 	const file = `${COUNTS_IN_HOME}/${day}/${section}.json`;
-	return new Promise((resolve) => {
-		execFile(
-			"mycelium",
-			[
-				"run",
-				"--need",
-				`machine=${machine}`,
-				"--",
-				"sh",
-				"-c",
-				`cat "$HOME/${file}"`,
-			],
-			{
-				encoding: "utf8",
-				maxBuffer: ANSWER_MOST_BYTES,
-				timeout: ASKED_WITHIN_MS,
-			},
-			(failed, out, said) =>
-				resolve(failed ? { none: whyNone(failed.killed === true, said) } : out),
-		);
-	});
+	return lightFirst(
+		(more) =>
+			new Promise((resolve) => {
+				execFile(
+					"mycelium",
+					[
+						"run",
+						"--need",
+						`machine=${machine}`,
+						...more,
+						"--",
+						"sh",
+						"-c",
+						`cat "$HOME/${file}"`,
+					],
+					{
+						encoding: "utf8",
+						maxBuffer: ANSWER_MOST_BYTES,
+						timeout: ASKED_WITHIN_MS,
+					},
+					(failed, out, said) =>
+						resolve(
+							failed ? { none: whyNone(failed.killed === true, said) } : out,
+						),
+				);
+			}),
+	);
 }
 
 /**

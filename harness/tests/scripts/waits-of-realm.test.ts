@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
 	dayIn,
 	dayTold,
+	lightFirst,
 	readRealm,
 	readyIn,
 	realmSection,
@@ -134,7 +135,7 @@ describe("why a machine gave no file", () => {
 		[
 			false,
 			"mycelium: nowhere: tern takes only work that tolerates stepping, since not yet keyed and at main: ask again with --tolerate stepping",
-			"it takes only a run that tolerates stepping, which this read can't say",
+			"it takes only a run that tolerates stepping, and took none from here",
 		],
 		[
 			false,
@@ -156,6 +157,42 @@ describe("why a machine gave no file", () => {
 	it("passes on no word the machine wrote", () => {
 		const said = "mycelium: nowhere: a-word-of-its-own";
 		expect(whyNone(false, said)).not.toContain("a-word-of-its-own");
+	});
+});
+
+describe("a machine asked for its file", () => {
+	const LIGHT = ["--need", "cores=1", "--tolerate", "stepping"];
+
+	/** A run that answers each ask in turn, keeping the words it was asked in. */
+	function runs(...answers: (string | { none: string })[]) {
+		const asked: (readonly string[])[] = [];
+		const run = async (more: readonly string[]) => {
+			asked.push(more);
+			return answers[asked.length - 1] ?? { none: "asked too often" };
+		};
+		return { asked, run };
+	}
+
+	it("is asked once, as a light read, where that gives its file", async () => {
+		const { asked, run } = runs("a file");
+		expect(await lightFirst(run)).toBe("a file");
+		expect(asked).toEqual([LIGHT]);
+	});
+
+	it("is not asked again where the light read says why it gave none", async () => {
+		const none = { none: whyNone(false, "cat: x: No such file or directory") };
+		const { asked, run } = runs(none, "a file");
+		expect(await lightFirst(run)).toEqual(none);
+		expect(asked).toEqual([LIGHT]);
+	});
+
+	it("is asked again in the one form every node takes where the light read ended for no known cause", async () => {
+		const refused = {
+			none: whyNone(false, "mycelium: the worker socket takes no such ask"),
+		};
+		const { asked, run } = runs(refused, "a file");
+		expect(await lightFirst(run)).toBe("a file");
+		expect(asked).toEqual([LIGHT, []]);
 	});
 });
 
