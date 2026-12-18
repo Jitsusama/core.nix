@@ -272,6 +272,12 @@ function run(failures) {
         machine(`and with a d that lasts in ${room}`,
             resting("clear", { ends: "clear", lasts: true }, room), clearing);
     }
+    // At rest the foot writes an operator's key as it is pressed on one
+    // row, doubled; visual's says each once, and no other key is touched.
+    machine("an operator's key is written as pressed on one row, and once over rows chosen",
+        [Standing.pressed("d"), Standing.pressedOnce([["dd", "close"], ["yy", "copy"],
+            ["\u21b5", "open"], ["d", "close"]], { d: "ending", y: "copy" })],
+        ["dd", [["d", "close"], ["y", "copy"], ["\u21b5", "open"], ["d", "close"]]]);
     // The mark rides on d's own key, so nothing matches an ending to its
     // key by its word: two rows whose d says the same word differ by it.
     machine("d's key is marked only where its ending says it lasts",

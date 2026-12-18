@@ -8348,7 +8348,7 @@ def read_as(shown: Json, name: str) -> str:
 
 
 def foot_tells(act: str) -> Callable[[Json], bool]:
-    """Give the test that the selected row's foot tells this act, as "d put off"."""
+    """Give the test that the selected row's foot tells this act, as "dd put off"."""
     return lambda shown: act in (shown["selected"] or {}).get("told", [])
 
 
@@ -8374,7 +8374,7 @@ def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: S
         shell.step_in()
         shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
         shell.down_to("Leaving Quest")
-        shell.launcher_until(foot_tells("d put off"))
+        shell.launcher_until(foot_tells("dd put off"))
         shell.send_chars("dd")
         shell.launcher_until(
             lambda shown: shown["held"] == ["now", "For You", NEEDS] and gone_from(shown, fold)
@@ -8523,7 +8523,7 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         into_needs(shell)
         shell.normal()
         shell.down_to("Agents")
-        shell.launcher_until(foot_tells("d clear"))
+        shell.launcher_until(foot_tells("dd clear"))
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, fold))
         shell.send_chars("u")
@@ -9601,7 +9601,7 @@ def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shel
         shell.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
         shell.normal()
         shell.down_to("Sessions to Reopen")
-        shell.launcher_until(foot_tells("d put off"))
+        shell.launcher_until(foot_tells("dd put off"))
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
         shell.close_launcher()

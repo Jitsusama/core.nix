@@ -259,7 +259,7 @@ def test_return_goes_into_an_answer_with_parts_and_y_copies_it(shell: Shell) -> 
     shell.answer("memory")
     shell.launcher_until(lambda shown: "B used" in (shown["selected"] or {}).get("name", ""))
     shell.normal()
-    assert "y copy" in shell.showing()["selected"]["told"], shell.showing()["selected"]
+    assert "yy copy" in shell.showing()["selected"]["told"], shell.showing()["selected"]
     since = shell.mark()
     shell.send_chars("yy")
     shell.reported("yanked 1", lambda rest: rest == "", since)
@@ -4643,7 +4643,7 @@ def disconnect_from_its_switch(shell: Shell, *, held: bool = False) -> None:
         shell.launcher_until(
             lambda shown: (
                 "holds the switch" in shown["footer"]
-                and "d disconnect" not in shown["footer"]
+                and "dd disconnect" not in shown["footer"]
                 and ":disconnect" not in shown["footer"]
             )
         )
