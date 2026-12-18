@@ -38,7 +38,24 @@ pub(super) const ABOVE: &str = "above";
 /// worker is served the README of no more.
 const ABOVE_KEPT: usize = 16;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread's looks have read a hypha's
+    /// README to ask whose it says it is, so a test can tell a look
+    /// that read one from one that didn't.
+    pub(super) static READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Places {
+    /// Whether hypha `quest` says now that it is `realm`'s
+    /// ([`says_it_is_of`]), as a look asks it of each hypha kept
+    /// above one a worker writes.
+    fn says_ours(&self, quest: &str, realm: &str) -> bool {
+        #[cfg(test)]
+        READ.set(READ.get() + 1);
+        says_it_is_of(&self.quests, quest, realm)
+    }
+
     /// Keeps which quests stand above quest `id` as worker `worker`
     /// is newly given it to write or as a session, for one that holds
     /// this machine's gifts: the README alone of each is served that
@@ -211,7 +228,7 @@ impl Places {
                 continue;
             }
             for quest in kept {
-                let says = || says_it_is_of(&self.quests, &quest, &realm);
+                let says = || self.says_ours(&quest, &realm);
                 if !*ours.entry(quest.clone()).or_insert_with(says) {
                     break;
                 }
