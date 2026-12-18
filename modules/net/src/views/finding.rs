@@ -215,6 +215,12 @@ fn drawn(c: char) -> bool {
     )
 }
 
+/// The refusal of a `word` no device answered to, among `on` of them.
+fn missed(on: usize, word: &str) -> Failure {
+    Failure::new(Exit::NotFound, format!("no device is called {word}"))
+        .because(looked_among(on, word))
+}
+
 /// Why no device answered to `word`: how many were looked among, so a
 /// miss says what there is between what was asked and what to try
 /// (docs/commands.md, Errors). One device has only its name to miss by,
@@ -333,8 +339,7 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
         }
     }
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let failure = Failure::new(Exit::NotFound, format!("no device is called {word}"))
-        .because(looked_among(devices.len(), word));
+    let failure = missed(devices.len(), word);
     let near = flags::nearest(&word.to_lowercase(), &names).and_then(|near| {
         devices
             .iter()
