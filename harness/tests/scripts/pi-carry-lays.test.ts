@@ -2,8 +2,9 @@
  * pi-carry lays, run as it stands: a session's pi asks it, off its
  * own thread, to lay the archive of a scratch that landed after the
  * session started without it, and a hand asks it once what kept an
- * archive is mended. What it prints and exits with is all either
- * reads of it.
+ * archive is mended, and the machine's node asks it as the last
+ * part of a scratch lands. What it prints and exits with is all any
+ * of them reads of it.
  */
 
 import {
@@ -13,8 +14,11 @@ import {
 	rmSync,
 	statSync,
 	symlinkSync,
+	utimesSync,
+	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import { arrivalHomeOf } from "../../lib/internal/carry/arrival-home.ts";
 import { recordRead } from "../../lib/internal/carry/arrival-record.ts";
@@ -47,8 +51,11 @@ async function cameOn() {
 	return { ...one, lays };
 }
 
+/** What `pi-carry lays` says last, aside, where it ends in 75 or 1. */
+const lastOf = (stderr: string) => stderr.trimEnd().split("\n").at(-1) ?? "";
+
 describe("pi-carry lays", () => {
-	it("prints nothing and ends well while the archive hasn't landed, lays it once it has, and lays nothing twice", async () => {
+	it("exits 75 with a line aside while the archive hasn't landed, lays it once it has, and lays nothing twice", async () => {
 		const one = await cameOn();
 
 		const before = await one.lays();
@@ -58,9 +65,9 @@ describe("pi-carry lays", () => {
 		const again = await one.lays();
 
 		expect(before, "before it landed").toEqual({
-			code: 0,
+			code: 75,
 			stdout: "",
-			stderr: "",
+			stderr: `pi-carry: lays ${SESSION}: what its scratch lacks hasn't all landed yet, so nothing was laid\n`,
 		});
 		expect(laid.code, laid.stderr).toBe(0);
 		expect(linesOf(laid.stdout)).toEqual([
@@ -75,6 +82,62 @@ describe("pi-carry lays", () => {
 			existsSync(arrivalHomeOf(one.scratch, SESSION)),
 			"a word home from a machine that is no room",
 		).toBe(false);
+	});
+
+	it("exits 1 where it read the archive and couldn't lay it, its last line aside saying so in under 240 bytes", async () => {
+		const one = await cameOn();
+		one.lands();
+		writeFileSync(one.archive, "x".repeat(statSync(one.archive).size));
+
+		const tried = await one.lays();
+
+		expect(tried.code, tried.stderr).toBe(1);
+		expect(linesOf(tried.stdout)).toMatchObject([
+			{ kind: "scratch", session: SESSION, laid: false },
+		]);
+		expect(lastOf(tried.stderr)).toBe(
+			`pi-carry: lays ${SESSION}: its scratch was read and not laid whole; arrivals/${SESSION}.json says what stayed`,
+		);
+		expect(Buffer.byteLength(lastOf(tried.stderr))).toBeLessThan(240);
+	});
+
+	it("exits 0 with nothing said where no arrival of the session is recorded here", async () => {
+		const one = await cameOn();
+
+		const none = await one.lays(false, ["--session", "01a19111-came-nowhere"]);
+
+		expect(none).toEqual({ code: 0, stdout: "", stderr: "" });
+	});
+
+	it("waits while another laying holds the session's claim, and lays once that one gives it back", async () => {
+		const one = await cameOn();
+		one.lands();
+		const claim = join(one.scratch, "arrivals", `${SESSION}.laying`);
+		writeFileSync(claim, "another-laying");
+		const fresh = setInterval(() => {
+			const now = new Date();
+			utimesSync(claim, now, now);
+		}, 200);
+		let ended = false;
+
+		const asked = one.lays().finally(() => {
+			ended = true;
+		});
+		await later(2_500);
+		const before = ended;
+		const unlaid = !existsSync(join(one.scratch, "labs/out.txt"));
+		clearInterval(fresh);
+		rmSync(claim);
+		const laid = await asked;
+
+		expect(before, "ended while another held the claim").toBe(false);
+		expect(unlaid, "nothing laid while another held the claim").toBe(true);
+		expect(laid.code, laid.stderr).toBe(0);
+		expect(linesOf(laid.stdout)).toMatchObject([
+			{ kind: "scratch", session: SESSION, laid: true },
+			{ kind: "archive", session: SESSION, taken: true },
+		]);
+		expect(existsSync(claim), "its own claim, once it ended").toBe(false);
 	});
 
 	it("writes down which archive it held and took, and says of one it keeps why it stays, on a line and in the record", async () => {
