@@ -142,3 +142,131 @@ fn a_look_finds_a_ledger_another_process_first_kept_only_once_its_table_heard_it
         "and reads it"
     );
 }
+
+// What this process keeps of a ledger it keeps as read in the same
+// act, and what it ends it lets go of, so a look finds each at
+// once, before any watch could tell of it.
+#[test]
+fn a_look_finds_what_this_process_kept_of_a_ledger_though_its_table_heard_nothing() {
+    let (_dir, ledgers, table) = kept_and_told_by_hand();
+    looked(&ledgers, &table);
+    kept_notes(&ledgers, "two");
+    assert_eq!(
+        looked(&ledgers, &table),
+        Some(holding("two")),
+        "kept by this process, which keeps it as read"
+    );
+}
+
+#[test]
+fn a_look_finds_what_this_process_holds_back_of_a_ledger_though_its_table_heard_nothing() {
+    let (_dir, ledgers, table) = kept_and_told_by_hand();
+    looked(&ledgers, &table);
+    kept_soon(&ledgers, QUEST, "handover");
+    let _looking = table.looking();
+    let read = ledgers.look(QUEST).expect("looked");
+    assert!(
+        read.scratch.contains("handover"),
+        "held back unwritten by this process, which keeps it as read: {:?}",
+        read.scratch
+    );
+}
+
+#[test]
+fn a_look_finds_a_ledger_this_process_ended_gone_though_its_table_heard_nothing() {
+    let (_dir, ledgers, table) = kept_and_told_by_hand();
+    looked(&ledgers, &table);
+    ledgers.end(QUEST).expect("ended");
+    assert!(
+        !shared(&ledgers, &table),
+        "ended by this process, which keeps it as read no longer"
+    );
+    assert_eq!(
+        looked(&ledgers, &table),
+        None,
+        "and it is looked at as one that holds nothing"
+    );
+}
+
+#[test]
+fn a_look_finds_a_ledger_this_process_first_kept_though_its_table_heard_nothing() {
+    let (_dir, ledgers, table) = told_by_hand();
+    assert_eq!(looked(&ledgers, &table), None, "none is there yet");
+    assert!(!shared(&ledgers, &table), "so the quest is not shared");
+    kept_notes(&ledgers, "one");
+    assert!(
+        shared(&ledgers, &table),
+        "first kept by this process, which keeps it as read"
+    );
+    assert_eq!(
+        looked(&ledgers, &table),
+        Some(holding("one")),
+        "and the look reads it"
+    );
+}
+
+// Only a look is answered from the copy kept as read with no ask
+// of the disk: a hold changes the ledger, and a read is made by
+// what must not lag a watch.
+#[test]
+fn a_hold_and_a_read_made_within_a_look_ask_the_disk_of_a_ledger() {
+    let (dir, ledgers, table) = kept_and_told_by_hand();
+    looked(&ledgers, &table);
+    kept_elsewhere(dir.path(), "two");
+    let _looking = table.looking();
+    let read = ledgers.read(QUEST).expect("read");
+    assert_eq!(
+        read.files.get(NOTES),
+        Some(&holding("two")),
+        "a read asks the disk, whatever its thread's look was told"
+    );
+    kept_elsewhere(dir.path(), "three");
+    let held = ledgers.hold(QUEST).expect("held");
+    assert_eq!(
+        held.ledger.files.get(NOTES),
+        Some(&holding("three")),
+        "and so does a hold"
+    );
+}
+
+#[test]
+fn whatever_asks_outside_a_links_look_asks_the_disk_of_a_ledger() {
+    let (dir, ledgers, table) = kept_and_told_by_hand();
+    looked(&ledgers, &table);
+    kept_elsewhere(dir.path(), "two");
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        read.files.get(NOTES),
+        Some(&holding("two")),
+        "a look at a ledger that no link's look makes asks the disk"
+    );
+}
+
+// A look is answered of a ledger without the disk only while its
+// table can say what moved under the state the ledger is kept in.
+#[test]
+fn a_look_whose_table_hears_no_watch_asks_the_disk_of_each_ledger() {
+    let (dir, ledgers, _) = kept_and_told_by_hand();
+    let table = Moved::of(dir.path());
+    looked(&ledgers, &table);
+    kept_elsewhere(dir.path(), "two");
+    assert_eq!(
+        looked(&ledgers, &table),
+        Some(holding("two")),
+        "a table that watches nothing can't say that no ledger moved"
+    );
+}
+
+#[test]
+fn a_look_by_the_table_of_another_state_asks_the_disk_of_each_ledger() {
+    let (dir, ledgers, _) = kept_and_told_by_hand();
+    let other = tempfile::tempdir().expect("another folder of state");
+    let table = Moved::by_hand(other.path());
+    looked(&ledgers, &table);
+    kept_elsewhere(dir.path(), "two");
+    assert_eq!(
+        looked(&ledgers, &table),
+        Some(holding("two")),
+        "a table hears nothing of a state that isn't its own"
+    );
+}
