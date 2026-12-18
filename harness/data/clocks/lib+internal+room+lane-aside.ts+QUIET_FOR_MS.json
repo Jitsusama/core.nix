@@ -1,0 +1,7 @@
+{
+	"name": "QUIET_FOR_MS",
+	"where": "lib/internal/room/lane-aside.ts",
+	"number": 7,
+	"unit": "d",
+	"why": "How long an ended session's folder that holds more than a capture keeps stands set aside whole, counted from the later of its move and the last pass that found something standing in it, before the machine's sweep takes it: a week, as a tree set aside whole stands, so a living session told where it went by its hypha's Journey has the same week to ask for it back."
+}

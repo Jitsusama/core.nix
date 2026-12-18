@@ -7,15 +7,26 @@
  * folders for keeping their state apart from their account's. What
  * keeps a folder from a take whoever's it is: a mount lying in it,
  * and tree records that can't be read. And a pass that may take, made
- * alone under the room's lock.
+ * alone under the room's lock. And a folder set aside given back to
+ * a living session that asks: under that lock, who asked kept and
+ * read from then on as a session of the folder.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	askedBackAt,
 	heldUnread,
+	laneBack,
+	laneBackAsked,
 	lanesAsked,
 	mountedUnder,
 	passAlone,
@@ -25,6 +36,7 @@ import {
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import type { RecordSeen } from "../../../../lib/internal/quest/sessions/last-living.ts";
 import type { SessionRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
+import { setAside } from "../../../../lib/internal/room/lane-aside.ts";
 import type { LanesPassAsk } from "../../../../lib/internal/room/lanes-pass.ts";
 import { lies } from "../../../lib/internal/carry/support/machines.ts";
 import { writeHypha } from "../support/listed-hypha.ts";
@@ -68,6 +80,7 @@ function read(
 		unlisted: () => undefined,
 		records: () => ({ seen: [...seen], unreadAt }),
 		questsRoot: async () => root,
+		askedBack: () => new Map(),
 	});
 }
 
@@ -312,6 +325,136 @@ describe("a pass that may take, made alone under the room's lock", () => {
 
 		expect(lines).toHaveLength(1);
 		expect(lies(at.left)).toBe("there");
+	});
+});
+
+describe("a folder set aside, asked back by a session", () => {
+	const NAME = "aaaaaa-1205082752-3b885b54";
+
+	/** A room with one folder set aside, and the asking for it by RECORDED as the node says it stands. */
+	function setAsideRoom(stands: "runs" | "parked" | "ended" | "unknown") {
+		const trees = join(root, "trees");
+		const work = join(trees, ".pi-work");
+		const stood = join(trees, NAME);
+		mkdirSync(stood, { recursive: true });
+		writeFileSync(join(stood, "build.bin"), "whole\n");
+		const at = "2026-12-18T12:00:00.000Z";
+		const set = setAside(stood, join(work, ".lanes-aside"), NAME, {
+			stood,
+			machine: "kestrel",
+			session: LISTED,
+			whose: "its hypha has ended",
+			why: "more than 400 files lie in it",
+			movedAt: at,
+			quietSince: at,
+			back: "Ask for it by its name.",
+		});
+		if ("why" in set) throw new Error(set.why);
+		const backAt = join(root, "sweep-lanes-back.json");
+		const asking = {
+			work,
+			trees,
+			backAt,
+			name: NAME,
+			asker: RECORDED,
+			node: async () => new Map([[RECORDED, stands]]),
+		};
+		return { stood, set: set.at, backAt, asking };
+	}
+
+	it("is given back whole to a session the node says runs, who asked kept beside the list", async () => {
+		const at = setAsideRoom("runs");
+
+		const back = await laneBack(at.asking);
+
+		expect(back).toMatchObject({ given: true });
+		expect(back.line).toContain(
+			`session folders: ${at.stood} is given back whole to session ${RECORDED}`,
+		);
+		expect(readFileSync(join(at.stood, "build.bin"), "utf8")).toBe("whole\n");
+		expect(lies(at.set)).toBe("gone");
+		expect(askedBackAt(at.backAt)).toEqual(new Map([[at.stood, [RECORDED]]]));
+		expect(lies(join(at.asking.work, ".lanes-pass.lock"))).toBe("gone");
+	});
+
+	it.each(["ended", "unknown"] as const)(
+		"stays aside for a session the node says is %s, and nobody is kept as having asked",
+		async (stands) => {
+			const at = setAsideRoom(stands);
+
+			const back = await laneBack(at.asking);
+
+			expect(back).toMatchObject({ given: false });
+			expect(back.line).toContain(`${NAME} wasn't given back: session`);
+			expect(lies(at.set)).toBe("there");
+			expect(lies(at.stood)).toBe("gone");
+			expect(lies(at.backAt)).toBe("gone");
+		},
+	);
+
+	it("stays aside where the node's word can't be read", async () => {
+		const at = setAsideRoom("runs");
+
+		const back = await laneBack({
+			...at.asking,
+			node: async () => "no node's socket stands on this machine",
+		});
+
+		expect(back).toEqual({
+			given: false,
+			line: `session folders: ${NAME} wasn't given back: session ${RECORDED} is no living session here (no node's socket stands on this machine), and only a living session is given a folder back`,
+		});
+		expect(lies(at.set)).toBe("there");
+	});
+
+	it("stays aside while a pass holds the lock", async () => {
+		const at = setAsideRoom("runs");
+		writeFileSync(
+			join(at.asking.work, ".lanes-pass.lock"),
+			String(process.pid),
+		);
+
+		const back = await laneBack(at.asking);
+
+		expect(back).toMatchObject({ given: false });
+		expect(back.line).toContain("a pass over");
+		expect(lies(at.set)).toBe("there");
+	});
+
+	it("is read from then on as a folder its asker began in, so it stays while the asker lives", async () => {
+		const named = await sessionsNamed([FOLDER], {
+			unlisted: () => undefined,
+			records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
+			questsRoot: async () => root,
+			askedBack: () => new Map([[FOLDER, [RECORDED]]]),
+		});
+
+		expect(
+			typeof named === "string" ? named : named.beganIn.get(FOLDER),
+		).toEqual([{ id: RECORDED, harness: { hyphae: [] } }]);
+	});
+
+	it("leaves every folder not known where the file of who asked doesn't read", async () => {
+		const backAt = join(root, "sweep-lanes-back.json");
+		writeFileSync(backAt, "{ half a file");
+
+		const named = await sessionsNamed([FOLDER], {
+			unlisted: () => undefined,
+			records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
+			questsRoot: async () => root,
+			askedBack: () => askedBackAt(backAt),
+		});
+
+		expect(named).toMatch(
+			/^the file of who asked for a folder back, \S+, doesn't read/,
+		);
+		expect(askedBackAt(join(root, "none.json"))).toEqual(new Map());
+	});
+
+	it("is asked for by its name after the sweeper's argument", () => {
+		expect(laneBackAsked([`--session-folders-back=${NAME}`])).toBe(NAME);
+		expect(laneBackAsked(["--session-folders"])).toBeUndefined();
+		expect(lanesAsked([`--session-folders-back=${NAME}`])).toBeUndefined();
 	});
 });
 

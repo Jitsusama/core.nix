@@ -212,7 +212,7 @@ describe("the capture of what is only in a lane's folder", () => {
 		expect(patch).not.toContain("vendor");
 	});
 
-	it("fails, leaving nothing, where more files lie outside .tmp than it keeps", async () => {
+	it("fails, leaving nothing and saying it holds more than a capture keeps, where more files lie outside .tmp than it keeps", async () => {
 		const at = lane();
 		writeFileSync(join(at.folder, "one.md"), "1\n");
 		writeFileSync(join(at.folder, "two.md"), "2\n");
@@ -222,6 +222,7 @@ describe("the capture of what is only in a lane's folder", () => {
 		expect(said).toEqual({
 			ok: false,
 			why: "more than 1 file lies in it outside .tmp and outside any repository, which is as many as a capture keeps",
+			over: true,
 		});
 		expect(lies(at.into)).toBe("gone");
 	});
@@ -232,7 +233,7 @@ describe("the capture of what is only in a lane's folder", () => {
 
 		const said = await capture(at, { bounds: { bytes: 1024 } });
 
-		expect(said).toMatchObject({ ok: false });
+		expect(said).toMatchObject({ ok: false, over: true });
 		expect(!said.ok && said.why).toContain("1024 bytes");
 		expect(lies(at.into)).toBe("gone");
 	});
@@ -244,7 +245,7 @@ describe("the capture of what is only in a lane's folder", () => {
 
 		const said = await capture(at);
 
-		expect(said).toMatchObject({ ok: false });
+		expect(said).toMatchObject({ ok: false, over: true });
 		expect(!said.ok && said.why).toContain(
 			"a repository lies at a/b/c/d/e/f/app, deeper than the six levels a capture looks to",
 		);
@@ -257,7 +258,7 @@ describe("the capture of what is only in a lane's folder", () => {
 
 		const said = await capture(at, { bounds: { commits: 0 } });
 
-		expect(said).toMatchObject({ ok: false });
+		expect(said).toMatchObject({ ok: false, over: true });
 		expect(!said.ok && said.why).toContain(
 			"the repository at app holds 1 commit no remote's branch it views holds, more than the 0 a capture bundles",
 		);
@@ -273,6 +274,7 @@ describe("the capture of what is only in a lane's folder", () => {
 		const said = await capture(at);
 
 		expect(said).toMatchObject({ ok: false });
+		expect(said).not.toHaveProperty("over");
 		expect(!said.ok && said.why).toContain("the repository at fresh");
 		expect(lies(at.into)).toBe("gone");
 	});
@@ -288,6 +290,7 @@ describe("the capture of what is only in a lane's folder", () => {
 		const said = await capture(at, { exec: unread });
 
 		expect(said).toMatchObject({ ok: false });
+		expect(said).not.toHaveProperty("over");
 		expect(!said.ok && said.why).toContain("didn't read back");
 		expect(lies(at.into)).toBe("gone");
 	});

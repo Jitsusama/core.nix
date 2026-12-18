@@ -3,7 +3,11 @@
  * room's trees: every one listed with its sessions, what stands in it
  * and its bytes; an ended session's taken after its capture, moved
  * aside whole first; a living session's left and said to it once; one
- * whose session can't be told left as not known; none by age.
+ * whose session can't be told left as not known; none by age. And an
+ * ended session's folder that holds more than a capture keeps: set
+ * aside whole with its note, listed there, taken only once its quiet
+ * days have passed, its days begun again where something stands in
+ * it, and none of it while the pass stands down.
  */
 
 import {
@@ -16,11 +20,17 @@ import {
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Standing } from "../../../../lib/core/work/node-stands.ts";
+import {
+	asideGoes,
+	GOES_MARK,
+	noteAt,
+	noteRead,
+	QUIET_FOR_MS,
+} from "../../../../lib/internal/room/lane-aside.ts";
 import { laneGoes } from "../../../../lib/internal/room/lane-goes.ts";
 import type { LaneJudged } from "../../../../lib/internal/room/lanes-listed.ts";
 import {
 	asideSettled,
-	GOES_MARK,
 	type LanesPassAsk,
 	lanesLine,
 	lanesPass,
@@ -512,6 +522,210 @@ describe("the sweep's pass over the session folders under a room's trees", () =>
 		expect(passed).toMatchObject({ ended: 1, taken: 0, stood: 1 });
 		expect(listed(at).get(basename(at.ended))).toContain(
 			"stands in it: not read",
+		);
+	});
+});
+
+describe("an ended session's folder that holds more than a capture keeps, at the sweep's pass", () => {
+	const MOVED = Date.parse("2026-12-18T12:00:00Z");
+
+	/** A pass at `now` whose capture keeps no file, so the ended folder is one it refuses, with a place for such. */
+	function passOver(at: Room, now: number, over: Partial<LanesPassAsk> = {}) {
+		const place = join(at.trees, ".pi-work", ".lanes-aside");
+		const journey: string[] = [];
+		const journal = (_record: string, line: string) => {
+			journey.push(line);
+			return true;
+		};
+		const { ask } = pass(at, {
+			now: () => now,
+			take: (lane) =>
+				laneGoes({
+					exec,
+					folder: lane.folder,
+					session: lane.sessions[0]?.id ?? "",
+					trees: at.trees,
+					aside: at.aside,
+					made: () => true,
+					record: at.record,
+					ended: "the machine's sweep found its session ended",
+					machine: "kestrel",
+					standsIn: async () => undefined,
+					held: () => [],
+					journal,
+					staysUnsaid: true,
+					now: () => new Date(now),
+					bounds: { files: 0 },
+					overAside: {
+						place,
+						goes: "once seven quiet days have passed",
+						back: (name) => `A living session asks for ${name}.`,
+						...(lane.bytes === undefined ? {} : { bytes: lane.bytes }),
+					},
+				}),
+			asides: {
+				place,
+				goes: (row) =>
+					asideGoes(
+						{
+							place,
+							standsIn: async () => undefined,
+							journal,
+							remove: (from, name) => removeAll([join(from, name)]),
+							now: () => now,
+						},
+						row,
+					),
+			},
+			...over,
+		});
+		const set = join(place, basename(at.ended));
+		return { ask, place, set, journey };
+	}
+
+	it("is set aside whole with its note, and listed so, in place of staying at every pass", async () => {
+		const at = room();
+		const { ask, place, set } = passOver(at, MOVED);
+
+		const passed = await lanesPass(ask);
+
+		const note = noteAt(place, basename(at.ended));
+		expect(lies(at.ended)).toBe("gone");
+		expect(readFileSync(join(set, "notes.md"), "utf8")).toBe(
+			`only in ${basename(at.ended)}\n`,
+		);
+		expect(noteRead(note)).toMatchObject({ stood: at.ended, session: ENDED });
+		expect(listed(at).get(basename(at.ended))?.at(-1)).toMatch(
+			new RegExp(
+				`^set aside whole at ${set}, its note at ${note}: more than 0 files lie in it`,
+			),
+		);
+		expect(passed).toMatchObject({
+			ended: 1,
+			taken: 0,
+			asided: 1,
+			asidedBytes: 4096,
+			kept: 0,
+			asideStood: 0,
+		});
+		expect(lanesLine(passed)).toContain(
+			"1 set aside whole with a note, holding 4096 bytes; 0 kept by their take;",
+		);
+	});
+
+	it("is listed among the folders set aside at the passes after, and stays until seven days have passed", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const { ask, set } = passOver(at, MOVED + QUIET_FOR_MS - 1);
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(set)).toBe("there");
+		expect(passed).toMatchObject({ ended: 0, asideStood: 1, asideGone: 0 });
+		const text = readFileSync(ask.listAt, "utf8");
+		expect(text).toContain(
+			[
+				set,
+				"set aside",
+				"4096 bytes",
+				`whose: session ${ENDED}'s, stood at ${at.ended}, moved 2026-12-18T12:00:00.000Z since more than 0 files lie in it`,
+			].join("\t"),
+		);
+		expect(text).toContain("quiet 6 of the 7 days it goes after");
+	});
+
+	it("goes whole once seven quiet days have passed, said in its hypha's Journey and counted with its bytes", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const { ask, place, set, journey } = passOver(at, MOVED + QUIET_FOR_MS);
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(set)).toBe("gone");
+		expect(lies(noteAt(place, basename(at.ended)))).toBe("gone");
+		expect(journey.at(-1)).toContain("is taken whole now");
+		expect(passed).toMatchObject({
+			asideStood: 1,
+			asideGone: 1,
+			asideGoneBytes: 4096,
+		});
+		expect(lanesLine(passed)).toContain(
+			"1 set aside before this pass (1 gone now after their quiet days, holding 4096 bytes)",
+		);
+		expect(readFileSync(ask.listAt, "utf8")).toContain("\tgone: quiet 7 of");
+	});
+
+	it("stays, its quiet days begun again, where a process stands in it as they pass", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const due = MOVED + QUIET_FOR_MS;
+		const stood = passOver(at, due);
+
+		await lanesPass({ ...stood.ask, busy: async () => new Set([stood.set]) });
+		const before = await lanesPass(passOver(at, due + QUIET_FOR_MS - 1).ask);
+		const after = await lanesPass(passOver(at, due + QUIET_FOR_MS).ask);
+
+		expect([before.asideGone, after.asideGone]).toEqual([0, 1]);
+		expect(lies(stood.set)).toBe("gone");
+	});
+
+	it("clears a note and a removal's mark whose folder went whole as a pass was cut short", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const { ask, place, set } = passOver(at, MOVED + 1);
+		removeAll([set]);
+		writeFileSync(`${set}${GOES_MARK}`, "going\n");
+
+		await lanesPass(ask);
+
+		expect(readdirSync(place).filter((name) => name.startsWith("abc"))).toEqual(
+			[],
+		);
+	});
+
+	it("stays where the pass couldn't read which processes stand where", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const { ask, set } = passOver(at, MOVED + QUIET_FOR_MS, {
+			busy: async () => undefined,
+		});
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(set)).toBe("there");
+		expect(passed.asideGone).toBe(0);
+	});
+
+	it("neither sets one aside nor takes one set aside while it stands down", async () => {
+		const at = room();
+		const down = { standsDown: async () => "the person is on a call" };
+
+		const first = await lanesPass(passOver(at, MOVED, down).ask);
+		await lanesPass(passOver(at, MOVED).ask);
+		const later = passOver(at, MOVED + QUIET_FOR_MS, down);
+		const second = await lanesPass(later.ask);
+
+		expect(first).toMatchObject({ asided: 0, ended: 1 });
+		expect(second).toMatchObject({ asideStood: 1, asideGone: 0 });
+		expect(lies(later.set)).toBe("there");
+	});
+
+	it("leaves a folder in that place that no note names, however old, and lists it so", async () => {
+		const at = room();
+		const { ask, place } = passOver(at, MOVED + 400 * QUIET_FOR_MS, {
+			take: async () => ({ kind: "none" }),
+		});
+		const unnoted = join(place, "abc123-1207060905-9d93446a");
+		mkdirSync(unnoted, { recursive: true });
+		const long = new Date("2020-01-01T00:00:00Z");
+		utimesSync(unnoted, long, long);
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(unnoted)).toBe("there");
+		expect(passed).toMatchObject({ asideStood: 1, asideGone: 0 });
+		expect(readFileSync(ask.listAt, "utf8")).toContain(
+			"so it never goes by its days",
 		);
 	});
 });

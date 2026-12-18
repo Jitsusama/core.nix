@@ -39,6 +39,13 @@
  * its own list and the Journey takes only the line that a folder
  * goes.
  *
+ * A folder that holds more than a capture keeps would be refused the
+ * same at every pass. Where its caller names a place for such
+ * folders, as the sweep does, it is set aside there whole with a
+ * note in place of staying, said in the Journey with how it comes
+ * back, and goes by that note alone (`lane-aside.ts`). A capture
+ * that fails any other way keeps the folder as before.
+ *
  * Known wrong: a session that comes to stand in the folder between
  * the second asking and the removal finds it gone, its files in the
  * capture; a folder kept at a session's end is not asked after again
@@ -65,6 +72,7 @@ import { messageOf } from "../carry/message.ts";
 import { removeNamedIn, tidyTree } from "../files/remove-tree.ts";
 import { appendJourneyByPath } from "../quest/documents/append-journey.ts";
 import { giveTheGroupItsRead } from "../quest/group-read.ts";
+import { asideUndone, setAside } from "./lane-aside.ts";
 import {
 	CAPTURE_NOTE,
 	captureLane,
@@ -112,10 +120,29 @@ export interface LaneGoing {
 	 * where it stands unless given.
 	 */
 	readonly aside?: string;
+	/**
+	 * Where a folder that holds more than a capture keeps is set aside
+	 * whole with its note, and what the note and the Journey say of it;
+	 * left out, such a folder stays as any other a capture fails.
+	 */
+	readonly overAside?: OverAside;
 	/** That a stay is its caller's to say, so the Journey takes none. */
 	readonly staysUnsaid?: true;
 	readonly now?: () => Date;
 	readonly bounds?: Partial<LaneBounds>;
+}
+
+/** What a caller says of the folders it has set aside for holding more than a capture keeps. */
+export interface OverAside {
+	/** The folder, on the trees' own disk, that no fenced command writes. */
+	readonly place: string;
+	/** When such a folder goes, as a line ends "It goes whole". */
+	readonly goes: string;
+	/** How a living session asks for the folder of this name back, in a sentence. */
+	readonly back: (name: string) => string;
+	/** The bytes it holds as its caller counted them, and whether it holds more. */
+	readonly bytes?: number;
+	readonly more?: boolean;
 }
 
 /** What came of a session's lane. */
@@ -125,7 +152,14 @@ export type LaneWent =
 	/** The folder stays, with why, and whether the Journey took that. */
 	| { readonly kind: "stays"; readonly why: string; readonly said: boolean }
 	/** The folder is gone, and its capture lies here. */
-	| { readonly kind: "went"; readonly capture: string };
+	| { readonly kind: "went"; readonly capture: string }
+	/** The folder holds more than a capture keeps, and lies whole at `at` with its note. */
+	| {
+			readonly kind: "aside";
+			readonly why: string;
+			readonly at: string;
+			readonly note: string;
+	  };
 
 /**
  * The name of the lane a spawn made for the session, where the folder
@@ -213,7 +247,7 @@ async function capturedInto(
 	going: LaneGoing,
 	from: string,
 	into: string,
-): Promise<LaneCapture | { readonly why: string }> {
+): Promise<LaneCapture | { readonly why: string; readonly over?: true }> {
 	const bounds = { ...LANE_BOUNDS, ...going.bounds };
 	let stage: string | undefined;
 	try {
@@ -346,11 +380,47 @@ export async function laneGoes(going: LaneGoing): Promise<LaneWent> {
 	};
 	const into = freeAt(join(record, "attachments", "lanes", name));
 	const captured = await capturedInto(going, from, into);
-	if ("why" in captured) return staysBack(captured.why);
-	const since =
+	/** Who came to stand in it, or to hold a tree in it, since it was first asked. */
+	const stoodSince = async (): Promise<string | undefined> =>
 		heldByAnother(going) ??
 		(await standing(going)) ??
 		(from === folder ? undefined : await standing(going, from));
+	if ("why" in captured) {
+		const over = going.overAside;
+		if (captured.over !== true || over === undefined) {
+			return staysBack(captured.why);
+		}
+		const stoodNow = await stoodSince();
+		if (stoodNow !== undefined) return staysBack(stoodNow);
+		const at = (going.now ?? (() => new Date()))().toISOString();
+		const set = setAside(from, over.place, name, {
+			stood: folder,
+			machine,
+			session,
+			whose: going.ended,
+			record,
+			why: captured.why,
+			movedAt: at,
+			quietSince: at,
+			...(over.bytes === undefined ? {} : { bytes: over.bytes }),
+			...(over.more === true ? { more: true } : {}),
+			back: over.back(name),
+		});
+		if ("why" in set) return staysBack(`${captured.why}; and ${set.why}`);
+		const said = says(
+			`A spawn made the folder ${folder} on ${machine} for session ${session}, whose work there has ended (${going.ended}). Nothing of it is captured in this record, since ${captured.why}: it is moved aside whole to ${set.at}, on the same disk, with a note beside it at ${set.note} of where it stood and whose it was. It goes whole ${over.goes}. ${over.back(name)}`,
+		);
+		if (said) return { kind: "aside", why: captured.why, ...set };
+		const unput = asideUndone(set.at, set.note, folder);
+		const why =
+			"its hypha's Journey didn't take the line that it is moved aside";
+		return {
+			kind: "stays",
+			why: unput === undefined ? why : `${why}; ${unput}`,
+			said: false,
+		};
+	}
+	const since = await stoodSince();
 	if (since !== undefined) {
 		tidyTree(into);
 		return staysBack(since);
