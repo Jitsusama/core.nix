@@ -21,8 +21,9 @@
 # lands one, as `--arrive`, its three names, who ordered it and why
 # and `--parked` last, with no `--` and no word for pi, and the
 # launcher ends as that program ended, while a word more or fewer, a
-# letter of the script off, another name, another shell or a cut
-# before it is a plain run, today's arrival with `--parked` pasted on
+# letter of the script off, another name, another shell, or a cut,
+# an owning or a sprout's guard before it is a plain run, the guard
+# as it came, today's arrival with `--parked` pasted on
 # is today's arrival, and a launcher not told so runs the nine words
 # as any command; the node's pass that lays a scratch
 # ahead has the level's program that cuts trees ahead run first, as
@@ -301,6 +302,31 @@ plainly "a parked arrival behind a sprout's guard" sh -c guard sprout "${parked[
 from lands-parked elsewhere -- sh -lic x mycelium r k sh -c guard sprout "${parked[@]}"
 plainly "a held parked arrival behind a sprout's guard" sh -lic x mycelium r k sh -c guard \
   sprout "${parked[@]}"
+# Nor behind a tree's owning, as an arrival isn't.
+from lands-parked elsewhere -- sh -c x own "${here}/no-own" name "${parked[@]}"
+plainly "a parked arrival behind an owning" sh -c x own "${here}/no-own" name "${parked[@]}"
+from lands-parked elsewhere -- sh -c x own "${here}/no-own" name "${arrival[@]}"
+plainly "an arrival behind an owning" sh -c x own "${here}/no-own" name "${arrival[@]}"
+# Both arrivals are read behind each shape a hold's words come in,
+# the login shell's six and the plain run's eight, whose first word
+# is whatever shell the node names.
+for hold in 'sh -lc x mycelium r k' '/bin/sh -c x mycelium j h r k'; do
+  read -ra held <<<"${hold}"
+  from lands-parked elsewhere -- "${held[@]}" "${parked[@]}"
+  ((ended == 0)) || fail "ended ${ended} at a parked arrival behind ${hold}: $(<said)"
+  gave session-given "${landed[@]}"
+  gave as root
+  from lands-parked elsewhere -- "${held[@]}" "${arrival[@]}"
+  ((ended == 0)) || fail "ended ${ended} at an arrival behind ${hold}: $(<said)"
+  gave session-given strict --arrive QEST-1 kestrel s-1 -- 'carry on'
+  gave as root
+done
+# One nobody ordered comes with who and why empty, and is handed
+# each flag bare, which the session's program reads as nobody's.
+from lands-parked elsewhere -- "${parked[@]:0:7}" '' ''
+((ended == 0)) || fail "ended ${ended} at a parked arrival nobody ordered: $(<said)"
+gave session-given strict --arrive QEST-1 kestrel s-1 --by= --why= --parked
+gave as root
 # And so is a script any letter off mycelium's own: each row is that
 # script with one thing changed.
 unparked=${parks% --parked}

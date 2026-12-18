@@ -5,7 +5,8 @@
   hands a carried session's arrival to that program with its names, who ordered it and why and
   the word pi is told first, hands it a session at rest's parked arrival, mycelium's nine words
   and no others, with `--parked` last and no word for pi, only where it is told that program
-  lands one, ending as the program ended, and runs the level's program that cuts trees ahead,
+  lands one and behind no sprout's guard, whose check then runs as it came, ending as the
+  program ended, and runs the level's program that cuts trees ahead,
   as worker and before the pass itself, for the node's pass that lays a scratch ahead and for
   no other run: under timeout, standing in the root folder, given no input, and saying what it
   says to the journal and not to its asker
