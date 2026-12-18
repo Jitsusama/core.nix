@@ -125,7 +125,7 @@ impl<S: Store> End<S> {
             .and_then(Value::as_str)
             .map(str::to_owned);
         let Before {
-            held_before,
+            stood_in: held_before,
             returning,
             started_on,
         } = Before::stamped_in(&body);

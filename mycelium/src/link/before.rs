@@ -70,13 +70,9 @@ pub(super) const WHY_MOST: usize = 160;
 
 /// What a frame says of a session's holds beside its presence.
 #[derive(Debug)]
-#[expect(
-    clippy::struct_field_names,
-    reason = "each is named as the frame's own word for it is"
-)]
 pub(super) struct Before {
     /// The holds it stood in before, newest first.
-    pub(super) held_before: Vec<String>,
+    pub(super) stood_in: Vec<String>,
     /// How bringing it back stands.
     pub(super) returning: Option<Box<Returning>>,
     /// The holds on other machines its cell started, where the far
@@ -94,7 +90,7 @@ impl Before {
         started_on: StartedOnSaid,
     ) -> Self {
         Self {
-            held_before,
+            stood_in: held_before,
             returning,
             started_on: started_on.0.unwrap_or_default(),
         }
@@ -109,7 +105,7 @@ impl Before {
         fields.remove(mesh::RETURNING_AS);
         let held = held.filter(|held| hold::is_an_id(held));
         let mut before: Vec<String> = Vec::new();
-        for id in self.held_before {
+        for id in self.stood_in {
             let stands = held.is_some_and(|held| held != id);
             if stands && hold::is_an_id(&id) && !before.contains(&id) && before.len() < BEFORE_MOST
             {
@@ -167,7 +163,7 @@ impl Before {
             .get(mesh::RETURNING_AS)
             .and_then(|said| serde_json::from_value(said.clone()).ok());
         Self {
-            held_before: held_before
+            stood_in: held_before
                 .into_iter()
                 .flatten()
                 .filter_map(Value::as_str)
