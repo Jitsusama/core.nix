@@ -349,3 +349,57 @@ async fn a_word_of_a_session_a_worker_beside_is_left_untold_of_is_weighed_by_non
         "tern is told of cell00's word and of no other session's"
     );
 }
+
+// Which sessions a worker tells another turns on who lives on it.
+// A link that weighed one session's word alone has still to say
+// one that begins and one that ends.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_begins_or_ends_is_said_to_a_worker_beside_after_anothers_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let (mut lines, _far) = linked_with_a_worker_beside(&skiff, dir.path(), SESSIONS).await;
+    one_says_another_title(&skiff, &mut lines).await;
+
+    skiff.start_here("zed", json!({"session": "zed"}), true);
+    let begun = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+    assert_eq!(
+        said_of(&begun),
+        ["zed"],
+        "tern is told of the one that began, and of no other session with it"
+    );
+
+    skiff.start_here("cell01", cell(1, "a title"), false);
+    let ends = |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "cell01");
+    let ended = heard_until(&mut lines, ends).await;
+    assert_eq!(
+        said_of(&ended),
+        ["cell01"],
+        "and then of the one that ended, and of no other session with it"
+    );
+}
+
+// A session left untold past the most a worker tells another has
+// its place once one told ends, whatever word the link last
+// weighed alone: the end changes which sessions are told.
+#[tokio::test(start_paused = true)]
+async fn a_session_a_worker_beside_was_left_untold_of_is_told_once_one_it_was_told_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let mut lines = linked_beside_past_the_most(&skiff, dir.path()).await;
+
+    // One of those tern is told as who it is alone, so none it is
+    // told so comes to be told whole in its place.
+    skiff.start_here("cell99", cell(99, "a title"), false);
+    let heard = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+
+    let others: Vec<_> = said_of(&heard)
+        .into_iter()
+        .filter(|said| *said != "cell99")
+        .collect();
+    assert_eq!(
+        others,
+        ["zed"],
+        "cell99 ended, and tern is told of zed, which has its place, and of no session \
+         it was told before"
+    );
+}
