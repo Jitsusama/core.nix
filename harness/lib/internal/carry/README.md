@@ -19,7 +19,8 @@ its last session here and those it leaves, `along-placed.ts` for
 one of them that lies where no arrival takes a tree and the place
 its carry names it at, `handed-name.ts` for what a tree's files
 and such a place are named, `stayed-said.ts` for
-how a carry that went says what it left,
+how a carry that went says what it left and what its leaving
+removed,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
@@ -321,6 +322,22 @@ letting-go to rest on, `settle-scratch-here.ts` for that asking
 by this machine's own records, and `settle-landed-recorded.ts` for
 that asking with the session's record written as it ends, by the
 landing's word it was handed and the archive that word names),
+a tree a session released on the machine it is carried back from
+(`arrived-by.ts` for what an arrival writes down in the machine's
+state of the carry it came by and the trees it took, and that the
+session is back, by which a settle of the carry that took it away
+lets nothing go,
+`released.ts` for the note the work tool's release leaves there
+of a tree that arrival took, and what the session's next done file
+from there says of it, as `released`, by the tree's name and that
+carry, `harness/lib/internal/carry/left-by.ts` for what a carry
+writes down in the machine's state of each tree it took and the
+sum of each tree's patch, and `given-back.ts` for the machine the
+session came back to, whose arrival writes down each tree so named
+of the carry that machine itself wrote down, and whose next carry
+of the session lets go each such copy and carries it no further,
+by that settle of the one tree held to the machine's own word and
+to nothing in the handover),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,

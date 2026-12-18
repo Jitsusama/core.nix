@@ -1,6 +1,7 @@
 /**
- * How a carry that went says which trees it left: on the session's
- * screen where one takes it, and on standard error a line a tree.
+ * How a carry that went says which trees it left, and which its
+ * leaving removed: on the session's screen where one takes it, and
+ * on standard error a line a tree.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,10 +13,9 @@ import {
 
 afterEach(() => vi.restoreAllMocks());
 
-const STAYED = [
-	{ path: "/home/joel/src/a", why: "it is on no branch" },
-	{ path: "/home/joel/src/b", why: "it is gone" },
-];
+const ON_NO_BRANCH = { path: "/home/joel/src/a", why: "it is on no branch" };
+const ABSENT = { path: "/home/joel/src/b", why: "it is gone" };
+const STAYED = [ON_NO_BRANCH, ABSENT];
 
 describe("what a carry left here, of the trees it took up", () => {
 	it("is each tree refused or skipped with why, and each that went without some of its other branches with which", () => {
@@ -28,30 +28,93 @@ describe("what a carry left here, of the trees it took up", () => {
 		};
 
 		expect(
-			stayedOf([
-				...STAYED.map((one, at) => ({
-					kind: at === 0 ? ("refused" as const) : ("skipped" as const),
-					...one,
-				})),
-				{ kind: "carried", path: "/home/joel/src/c", tree },
-				{
-					kind: "carried",
-					path: "/home/joel/src/d",
-					tree: {
-						...tree,
-						others: {
-							branches: [],
-							stayed: '1 of its other local branches stayed: "far".',
+			stayedOf({
+				trees: [
+					...STAYED.map((one, at) => ({
+						kind: at === 0 ? ("refused" as const) : ("skipped" as const),
+						...one,
+					})),
+					{ kind: "carried", path: "/home/joel/src/c", tree },
+					{
+						kind: "carried",
+						path: "/home/joel/src/d",
+						tree: {
+							...tree,
+							others: {
+								branches: [],
+								stayed: '1 of its other local branches stayed: "far".',
+							},
 						},
 					},
-				},
-			]),
+				],
+			}),
 		).toEqual([
 			...STAYED,
 			{
 				path: "/home/joel/src/d",
 				why: 'It went, but 1 of its other local branches stayed: "far".',
 			},
+		]);
+	});
+});
+
+/** A tree the leaving removed, as `stayedOf` names it. */
+const GONE = {
+	path: "~/trees/given",
+	why: "This machine removed it and carried it no further, since the session released it on the machine it came back from; its branch is kept in its repository on this machine, where the work tool cuts a tree of it again.",
+	letGo: true as const,
+};
+
+describe("the trees a leaving removed, which the session had given back", () => {
+	it("are each one its settle let go, after those that stayed, and none it kept or said otherwise of", () => {
+		const said = stayedOf({
+			trees: [{ kind: "skipped", ...ABSENT }],
+			released: [
+				{ kind: "tree", path: "~/trees/given", did: "let go" },
+				{
+					kind: "tree",
+					path: "~/trees/held",
+					did: "kept",
+					why: "It holds work.",
+				},
+				{ kind: "tree", path: "~/trees/absent", did: "gone" },
+				{ kind: "settled", session: "s-1", let: 1 },
+				{ kind: "failed", why: "Nothing was carried." },
+			],
+		});
+
+		expect(said).toEqual([ABSENT, GONE]);
+	});
+
+	it("are told on the screen under words of their own, after those that stay", () => {
+		const shown: string[] = [];
+		const notify = (text: string) => void shown.push(text);
+		const removed =
+			"This machine removed these trees and carried them no further, since the session released each on the machine it came back from. Each one's branch is kept in its repository on this machine, where the work tool cuts a tree of it again:\n~/trees/given";
+
+		saidOnScreen({ hasUI: true, ui: { notify } }, "skiff", [
+			ON_NO_BRANCH,
+			GONE,
+		]);
+		saidOnScreen({ hasUI: true, ui: { notify } }, "skiff", [GONE]);
+
+		expect(shown).toEqual([
+			`Carried to skiff, but these trees stay here:\n/home/joel/src/a: it is on no branch\n${removed}`,
+			`Carried to skiff.\n${removed}`,
+		]);
+	});
+
+	it("are a line each on standard error, which says the tree is gone from here", () => {
+		const lines: string[] = [];
+		vi.spyOn(process.stderr, "write").mockImplementation((text) => {
+			lines.push(String(text));
+			return true;
+		});
+
+		saidUnseen("carry", "s-1", "skiff", [GONE]);
+
+		expect(lines).toEqual([
+			`carry: s-1: Carried to skiff, and this tree is gone from here: ~/trees/given: ${GONE.why}\n`,
 		]);
 	});
 });

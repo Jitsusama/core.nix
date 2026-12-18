@@ -2090,6 +2090,15 @@ then the release again. Where the work is kept and git then can't
 take the folder away, the tree stands held with that work staged,
 and the refusal says the commit and the removal to run.
 
+A release that goes through, whole or of the session's share
+alone, is noted for the session where its last arrival on this
+machine took that tree (`tools/answer.ts`,
+`lib/internal/carry/released.ts`), so its next carry from this
+machine says the tree was given back, as Carrying a Hypha to
+Another Machine says why. A tree cut here, which no carry sent,
+is noted by nobody; a refused release notes nothing; and a note
+that can't be written says nothing against the release.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -3350,6 +3359,61 @@ checkout of its own stays, being the person's. One line a tree,
 "kept", "why"?}`, then `{"kind": "settled", "session", "let"}`. It
 exits 1 when it kept them, and settling again finds each tree gone
 and settles.
+
+A session carried back inside that day finds its trees whole, and
+those it released where it had gone stood here all the same: on 18
+December a session released sixteen of twenty trees, came back to
+the machine that still held copies of all twenty, and its next
+carry from there took the sixteen along again. A release says
+something of the copy another machine holds only where that
+machine sent the tree released, so both ends go by the one carry.
+An arrival writes down, in the machine's state, the carry it came
+by and each tree it took (`lib/internal/carry/arrived-by.ts`); a
+release that goes through is noted for its session only of a tree
+so written, with that carry (`lib/internal/carry/released.ts`);
+and the session's next done file from there says, as `released`,
+each noted tree it doesn't hold as it leaves, by the name the
+carry that brought it gave it and that carry's own time. A tree an
+arrival refused, while an older one stood at its place, is then
+said by nobody. The machine the session comes back to reads that
+word as it arrives, outside every fence
+(`lib/internal/carry/given-back.ts`), and writes down each tree
+named of the very carry this machine itself wrote down as the
+session's last from here: a carry writes in the machine's state,
+as it places its done file, each tree as it named it and the
+SHA-256 of each tree's patch (`lib/internal/carry/left-by.ts`).
+The session's next carry from here reads those two records and
+nothing in the handover, where a fenced command of the hypha
+writes for as long as the session is away: each such tree the tree
+records name the session on, that the session didn't bring again,
+doesn't run in and that holds no other tree the carry takes, is
+asked of that same settle, the one tree alone, held to the
+machine's own word of its branch, its commit and the sum of its
+changes, and where it is let go it is carried no further and the
+session is told so beside the trees that stay. One holding
+anything since its carry, a checkout of the session's own, one
+whose word names another carry and every tree of a carry an older
+harness made, which wrote no word, are carried on as before. The
+same record of the arrival keeps a settle its node asks from
+taking what a session that came back at rest stands in: where the
+session's last arrival here is later than its last carry from
+here, nothing is let go, whether or not a pi runs it. Not mended by
+this: a release is said only to the next machine and only of the
+session's last carry, so a copy on a third stands until its node
+settles it; until the session next leaves, its list here still
+names the trees it gave back; a tree it took up again here,
+unchanged since its carry, goes with the rest; the trees go before
+the carry knows
+it will go, so a carry refused after has still let them go; a file
+git ignores, written in such a tree since the session came back,
+goes with it; the session's own pi, asked in a seat, sees only
+its seat's processes; a command that writes the other machine's
+done file before the arrival here reads it can say a tree was
+released that wasn't, and that tree is then let go where it stands
+exactly as it was carried; a patch is summed where it is staged,
+moments after git wrote it; and on a cloud room, where a session's
+commands write the machine's state, nothing here holds against
+them.
 
 ## What It Will Not Do
 

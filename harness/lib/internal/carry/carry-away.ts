@@ -46,6 +46,7 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
 import { BRANCHES_BUNDLE } from "./branches-along.ts";
 import type { RanBehind } from "./current-code.ts";
+import { givenBackHere, letGoGiven } from "./given-back.ts";
 import { nameFor } from "./handed-name.ts";
 import {
 	doneFileOf,
@@ -58,6 +59,7 @@ import {
 } from "./handover.ts";
 import { folderNamed, heldOnce } from "./held-once.ts";
 import { lastCopiesOf, type Pins, pinsOf } from "./last-copy.ts";
+import { leftNoted, leftOf } from "./left-by.ts";
 import { SHARE_TAKES } from "./log-copy.ts";
 import {
 	filesOfLog,
@@ -68,6 +70,7 @@ import {
 } from "./log-rolled.ts";
 import { neverAddedIn } from "./never-added.ts";
 import type { CarriedNote } from "./notes.ts";
+import { releasedSaid } from "./released.ts";
 import {
 	ownSettingsAsideOnRoom,
 	type RoomTrees,
@@ -76,6 +79,7 @@ import {
 import { packedLeaving } from "./scratch-ahead-packed.ts";
 import { wentThenLeft } from "./scratch-packed.ts";
 import { archivesOf, type Lays } from "./scratch-parts-packed.ts";
+import type { SettleLine } from "./settle.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import {
 	handedAs,
@@ -238,6 +242,12 @@ export interface CarriedAway {
 	readonly file: string;
 	readonly handover: Handover;
 	readonly trees: readonly TreeCarried[];
+	/**
+	 * What the settle said of each tree the session released where it
+	 * came back from, asked before the carry took any (given-back.ts):
+	 * one let go is among no tree carried. Absent where it asked of none.
+	 */
+	readonly released?: readonly SettleLine[];
 }
 
 /**
@@ -271,7 +281,32 @@ async function carryAll(
 	// each snapshot this carry doesn't take: a carry held so is tried
 	// again and again until a person acts. One it takes is tried, so git
 	// says whether it reads a tree there.
-	const paths = heldOnce(carrying.trees, home);
+	// Without those the session released where it came back from, each
+	// let go here first where it stands as its carry left it
+	// (given-back.ts). They go before this carry knows it will: one
+	// refused below has let them go all the same, as the session asked
+	// where it released them. Timed as a step of its own, and only
+	// where there is one to ask of.
+	const all = heldOnce(carrying.trees, home);
+	const asked = {
+		exec: carrying.exec,
+		home,
+		into,
+		quest: carrying.quest,
+		session: session.id,
+		trees: all,
+		stands: [
+			session.cwd,
+			...(carrying.start === undefined ? [] : [carrying.start.folder]),
+		],
+	};
+	const given = givenBackHere(asked);
+	const back =
+		given === undefined
+			? undefined
+			: await watch.step("released", () => letGoGiven(asked, given));
+	const paths =
+		back === undefined ? all : all.filter((tree) => !back.gone.has(tree));
 	const held = await lastCopiesOf(carrying.exec, pins, [], paths);
 	if (held.length > 0) throw new CarryNotWhole(held);
 	const logged = async () => {
@@ -349,6 +384,8 @@ async function carryAll(
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
 		...neverAddedIn(trees, carrying.start?.kept),
+		// Held against each tree it tried: one refused stands here still.
+		...releasedSaid(session.id, [...handed, ...trees], home),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...filesOfLog(log),
@@ -356,6 +393,9 @@ async function carryAll(
 			...(scratch?.placed ?? []),
 		]),
 	};
+	// Summed where they are staged, as this carry wrote them, for the
+	// machine's own word of what it took (left-by.ts).
+	const left = await leftOf(handed, stage.folder);
 	let handover = said;
 	return {
 		// Placing is the done step's, so its time and any failure land there.
@@ -378,10 +418,15 @@ async function carryAll(
 				...timedAs("handover", watch.stop()),
 			};
 			handover = written;
-			return stage.placeLast((folder) => writeHandover(folder, written));
+			const placed = stage.placeLast((folder) =>
+				writeHandover(folder, written),
+			);
+			leftNoted(session.id, carrying.quest, written.at, left);
+			return placed;
 		}),
 		handover,
 		trees,
+		...(back === undefined ? {} : { released: back.lines }),
 	};
 }
 
