@@ -538,6 +538,7 @@ fn orphaned_snapshots_and_finished_workspaces_are_offered() {
                 folders: Vec::new(),
                 quest: "QEST-20200101-ABCDEF".to_owned(),
             },
+            here: disk_guard::carried::Here::default(),
         }
     );
 }
