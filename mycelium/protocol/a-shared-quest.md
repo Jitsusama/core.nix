@@ -1638,11 +1638,22 @@ marked as taken from that worker for a carry, the file crosses
 with the rest of it. What a worker said of an ahead file before
 such a word stood is kept on their link, in memory, the newest of
 each session and 1,024 sessions at most, and heard at a whole look
-after it stands. Known wrong: a node begun again binds nothing
-until a pass is bound anew; an ahead file asked for under a mark
-that is laid again before it is sent is sent only once the new
-mark is found; and a worker that has stopped naming the quest on
-the link is asked for no ahead file of it.
+after it stands. A worker that holds the quest on the other's own
+word for a pass alone lets the quest go once its node has dropped
+the pass's parts: where its `on-its-word` file stands alone
+between the two, it keeps no word of the quest and another
+machine, no gift of it and no record, its ledger names no file
+outside that worker's own folder of the handover, and its scratch
+holds only ahead files and their marks there, it ends its share of
+the quest, takes those files, the folders left empty and the
+`on-its-word` file away, and writes no taking back, so the quest
+comes on that worker's word again. With anything more of the quest
+there it takes nothing away, and its log says what it holds. Known
+wrong: a node begun again binds nothing until a pass is bound
+anew; an ahead file asked for under a mark that is laid again
+before it is sent is sent only once the new mark is found; and a
+worker that has stopped naming the quest on the link is asked for
+no ahead file of it.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
@@ -2548,8 +2559,23 @@ A change found while hearing the other end is said at the next look:
   other files' pieces leave of the seven a quest may ask ahead,
   whatever files hold its turns,
   and the README and then the handover's files are asked before the
-  rest of the quest's, which go by name, since a session carried
-  there waits on them. With four of its handover's files asked, a
+  rest of the quest's, since a session carried there waits on them.
+  The handover's files and the rest each go in an order of the
+  link's own: by a hash of the other end's name, the quest's id and
+  the file's key, least first, each file taking its place as the
+  other end names it. One that waits again unnamed, as an ask
+  that lapsed does, is asked behind those, by name. Several ends
+  that name one quest to a machine that lacks it are so each asked
+  for other files, and a body crosses about once: twice only where
+  one link's turn comes to a file while another's ask for it is on
+  its way. A file
+  another link brought by its turn, held under the hash this link's
+  other end named, takes no turn and is asked of no end; it is said
+  held, in place of the ask, to the machine that made this one
+  alone. The asks made together are said by name, the handover's
+  and the rest each in the turns their kind took, so a quest with
+  as many files waiting as are asked at once, or fewer, is asked
+  for them by name. With four of its handover's files asked, a
   quest's turn goes to a file that is none of the handover's while
   one waits, so the files of its record wait on a turn and never
   on a handover's backlog, which keeps every carry made through

@@ -8,7 +8,8 @@
  * that is another's is done once a session for each. Both answers
  * here start from what is kept of the parked peers' hearing
  * (lib/mesh/parked-here.ts), so a landing that is no parked peer's
- * walks nothing.
+ * walks nothing; nor does news that answers nothing, which wakes
+ * nobody whoever hears it.
  */
 
 import { hosted } from "../../../lib/core/session/index.ts";
@@ -20,7 +21,11 @@ import {
 import { homeOf } from "../../../lib/mesh/group.ts";
 import { hearersOf, namesOneOf } from "../../../lib/mesh/hearers.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
-import { parkedAmong, wakeForCarriedIn } from "../../../lib/mesh/parked.ts";
+import {
+	couldWake,
+	parkedAmong,
+	wakeForCarriedIn,
+} from "../../../lib/mesh/parked.ts";
 import { parkedHere } from "../../../lib/mesh/parked-here.ts";
 import type { MeshState } from "./mesh.ts";
 
@@ -76,9 +81,10 @@ export function createElsewhere(
 	 */
 	const wakeFor = (message: Message): void => {
 		try {
-			// What is kept says only that it reaches no parked peer; one it
-			// may reach is judged afresh.
-			if (!parked.mayHear(message.to)) return;
+			// News that answers nothing wakes nobody, so nothing is read
+			// for it. What is kept says only that a message reaches no
+			// parked peer; one it may reach is judged afresh.
+			if (!couldWake(message) || !parked.mayHear(message.to)) return;
 			wakeForCarriedIn(
 				message,
 				// A plain pi lists the markers and stats each parked peer's
@@ -105,7 +111,8 @@ export function createElsewhere(
 		wakeFor,
 		/**
 		 * The minute's look: what is kept of the parked is read afresh, for
-		 * a presence rewritten under markers that stand as they were.
+		 * a presence rewritten under markers that stand as they were, and
+		 * a parked session still without one is from now heard by its marker.
 		 */
 		lookedAround: () => parked.forget(),
 	};

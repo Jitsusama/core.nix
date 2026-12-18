@@ -363,7 +363,7 @@ describe("letting the old place go", () => {
 	});
 
 	// A sparse checkout of a large repository lists nearly all of it as
-	// skipped: World's index, listed whole, ran to 284,626,480 characters
+	// skipped: Wharf's index, listed whole, ran to 284,626,480 characters
 	// on a cloud room, past what one command may say. The ceiling here
 	// is small and the tree's index wide, to the same effect.
 	it("lets go of a sparse tree whose index lists past what a command may say", async () => {

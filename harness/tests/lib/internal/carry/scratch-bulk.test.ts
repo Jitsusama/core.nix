@@ -8,6 +8,7 @@
 
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { keepStands } from "../../../../lib/internal/carry/scratch-ahead-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import {
@@ -43,15 +44,28 @@ describe("the folder a scratch's parts are kept in, right in a scratch", () => {
 		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "read\n" });
 	});
 
-	it("is passed over where it holds the parts of a pass sent ahead, and the folder one is laid in", async () => {
+	it("is passed over where it holds the parts of a pass sent ahead, and the folder this machine laid one in", async () => {
 		const at = places();
 		wrote(at.scratch, "notes.md", "read\n");
 		wrote(at.scratch, "bulk/kestrel/0199aaaa.ahead.3.1.tar", "a part\n");
 		wrote(at.scratch, "bulk/kestrel/0199aaaa.ahead.3.2.tar.partial", "half\n");
 		wrote(at.scratch, "bulk/osprey/0199bbbb.ahead/labs/a.bin", "laid\n");
+		const laid = { scratch: at.scratch, from: "osprey", session: "0199bbbb" };
+		keepStands(laid, { pass: 1, whole: true });
 
 		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
 		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "read\n" });
+	});
+
+	it("is named where it holds a folder named as one passes are laid in that this machine laid none in", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "read\n");
+		wrote(at.scratch, "bulk/osprey/0199bbbb.ahead/labs/a.bin", "its own\n");
+
+		expect(await packed(at)).toMatchObject({
+			files: 1,
+			stayed: [{ path: "bulk/", why: OTHERS, needed: true }],
+		});
 	});
 
 	it.each([

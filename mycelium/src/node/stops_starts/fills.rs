@@ -14,10 +14,11 @@
 //! own store knows. So the node whose look is the one to act reads
 //! its store, at each look and each reading between two, for the
 //! let-in of each machine it fills ([`Shared::to_fill`]): those
-//! root's arming file names, the makes of its own book and those
+//! root's arming file names, the makes of its own book, those
 //! a file of root's names to be filled and nothing else
-//! ([`super::fills_too`]), and no other, whatever name a link
-//! says.
+//! ([`super::fills_too`]) and those it started itself by the mark
+//! root's file names and dials still ([`super::marked`]), and no
+//! other, whatever name a link says.
 //!
 //! A let-in counts where the store says a link with that name was
 //! let in since this node began, by a key or a dial that proved
@@ -188,6 +189,9 @@ struct Turns {
     /// The machines its last look named to fill, none while it
     /// isn't the one to act.
     named: Option<Vec<String>>,
+    /// The machines it started by a mark and dials still, filled
+    /// beside those named.
+    marked: Vec<String>,
     /// Whether a turn is out, so no other begins.
     out: bool,
     /// What each machine was last filled for.
@@ -238,9 +242,18 @@ impl Fills {
     pub(super) fn named(&self, names: Option<Vec<String>>) {
         let mut kept = self.held();
         if let Some(names) = &names {
-            kept.last.retain(|machine, _| names.contains(machine));
+            let marked = std::mem::take(&mut kept.marked);
+            (kept.last).retain(|machine, _| names.contains(machine) || marked.contains(machine));
+            kept.marked = marked;
         }
         kept.named = names;
+    }
+
+    /// Lays the machines the node started by a mark and dials
+    /// still, `names`, which it fills beside those a look names
+    /// for as long as it is the one to act.
+    pub(super) fn marked(&self, names: Vec<String>) {
+        self.held().marked = names;
     }
 
     /// Lays the machines a look names to fill, `names`, where a file
@@ -264,11 +277,15 @@ impl Fills {
         ))
     }
 
-    /// The machines to read the let-ins of: those named, none while
-    /// a turn is out or the node isn't the one to act.
+    /// The machines to read the let-ins of: those named and those
+    /// started by a mark, each once, none while a turn is out or
+    /// the node isn't the one to act.
     fn read(&self) -> Option<Vec<String>> {
         let kept = self.held();
-        kept.named.clone().filter(|_| !kept.out)
+        let mut names = kept.named.clone().filter(|_| !kept.out)?;
+        let more = kept.marked.iter().filter(|one| !names.contains(one));
+        names.extend(more.cloned().collect::<Vec<_>>());
+        Some(names)
     }
 
     /// Begins a turn over the machines of `let_ins` due a filling
@@ -399,8 +416,10 @@ impl<S: Store> Shared<S> {
     /// over each machine named whose link's let-in is due one
     /// ([`Self::due_to_fill`]), by what root's file says as the
     /// turn begins. It is begun here and ends by itself, its lines
-    /// kept in `folder`.
+    /// kept in `folder`. The machines the node started by a mark
+    /// are laid beside those named first ([`Self::fills_marked`]).
     pub(super) fn fills_let_in(&self, hands: &Hands, folder: &Path) {
+        self.fills_marked(hands);
         let Some((turn, due)) = self.due_to_fill(&hands.filling, Instant::now()) else {
             return;
         };
@@ -410,6 +429,17 @@ impl<S: Store> Shared<S> {
             let with = said_now().await;
             this.fills_each(with, due, held, &folder).await;
         });
+    }
+
+    /// Lays the machines the node started by a mark and dials
+    /// still beside those its last look named to fill
+    /// ([`Fills::marked`]), its own machine never among them, so
+    /// one started since that look is filled at its link's let-in
+    /// and not a look later.
+    pub(super) fn fills_marked(&self, hands: &Hands) {
+        let mut marked = hands.starting.marking.to_fill();
+        marked.retain(|one| *one != self.machine);
+        hands.filling.marked(marked);
     }
 
     /// The machines due a filling as of `now`, the first let in

@@ -9,11 +9,11 @@
  *       [--by <address>|node@<machine> --why <reason>]
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
- *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path>]
+ *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path> | --landed]
  *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
- *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine>
+ *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine> [--dropped]
  *   node scripts/pi-carry.ts left [--session <id>]
  *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine> | --from <machine>
  *       (a scratch sent ahead of any carry: lib/internal/carry/scratch-ahead-asked.ts)
@@ -120,7 +120,6 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
@@ -164,6 +163,7 @@ import {
 	ASKED_WRONGLY,
 	asksForHelp,
 	CARRY_HELP,
+	carryWords,
 } from "../lib/internal/carry/help.ts";
 import * as lands from "../lib/internal/carry/lands-here.ts";
 import {
@@ -189,6 +189,7 @@ import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
 import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
+import { landedAsked } from "../lib/internal/carry/settle-scratch-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -241,27 +242,22 @@ if (asksForHelp(process.argv.slice(2))) {
 
 const asked = (() => {
 	try {
-		return parseArgs({
-			args: process.argv.slice(2),
-			allowPositionals: true,
-			options: {
-				to: { type: "string" },
-				from: { type: "string" },
-				session: { type: "string" },
-				tree: { type: "string" },
-				by: { type: "string" },
-				why: { type: "string" },
-				landed: { type: "string" },
-				whole: { type: "boolean" },
-				dropped: { type: "boolean" },
-				say: { type: "string", multiple: true },
-			},
-		});
+		return carryWords(process.argv.slice(2));
 	} catch (error) {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, whole: wholePass, dropped, ...values } = asked.values;
+const {
+	say: saying,
+	whole: wholePass,
+	dropped,
+	landed,
+	...told
+} = asked.values;
+const values = {
+	...told,
+	landed: typeof landed === "string" ? landed : undefined,
+};
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -269,7 +265,11 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
+// First: it takes --dropped, which a pass refuses of every other form.
+await treesAheadAsked(positionals, values, { whole: wholePass, dropped });
 await aheadAsked(positionals, values, { whole: wholePass, dropped });
+// After it, which refuses a settle that says a pass ahead's mark.
+await landedAsked(positionals, told, landed === true, process.pid);
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
@@ -279,7 +279,6 @@ if (positionals[0] === "lays") {
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
-await treesAheadAsked(positionals, values);
 
 const landing = positionals[0] === "lands";
 const settling = positionals[0] === "settle" || landing;
@@ -699,6 +698,7 @@ if (arriving) {
 				session,
 				{
 					...ended,
+					from,
 					...here.laid(),
 					...(unlaid === undefined ? {} : { unlaid }),
 					...(copied.length === 0 ? {} : { copied }),

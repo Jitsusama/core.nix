@@ -50,6 +50,7 @@ impl<S: Store> Shared<S> {
             unit: unit.to_owned(),
             why: String::new(),
             standing: Standing::WITHDRAWN,
+            starter: None,
         };
         let asks = format!(
             "{} asks {from} to take back the carry of {} to {} that it ordered",

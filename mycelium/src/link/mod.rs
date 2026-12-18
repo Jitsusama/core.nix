@@ -4220,7 +4220,7 @@ impl<S: Store> End<S> {
             its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
-            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.is_some()),
+            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.as_ref()),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A machine beside this one that something proved may ask
             // a regrow, judged again as it's handed on

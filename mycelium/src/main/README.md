@@ -73,6 +73,10 @@ than fewer, longer ones.
 - `node_awaited.rs`: how long a process a pinned key started waits
   on this machine's node, and what says no node serves at a socket
   yet.
+- `of_started.rs`: what a session on a worker machine asks of a
+  lane its cell sprouted, by the id its sprout was answered: its
+  end and its carry to another machine, each asked of the worker
+  socket its node named to it.
 - `opened_for.rs`: a session on another machine opened through this
   one for a key a hand pinned, of a machine that didn't make this
   one: only where this machine's node joins it by a provider's
@@ -126,6 +130,9 @@ than fewer, longer ones.
   the line to type alone.
 - `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
   command says of a node from before a sprout asked it.
+- `sprout_refused.rs`: how `mycelium sprout` refuses what it never
+  asks a node, or asks no more of one: as a failure, its refusal
+  printed first as a socket answers one where JSON is asked for.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the

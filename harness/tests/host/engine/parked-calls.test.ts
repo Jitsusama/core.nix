@@ -112,7 +112,7 @@ describe("whether a carried call still runs", () => {
 		},
 	);
 
-	// On 1 December two World pushes still in the machine's queue were
+	// On 1 December two Wharf pushes still in the machine's queue were
 	// read as ended here at their limit, their conversation woken, and the
 	// calls stopped having never run.
 	it.runIf(linux)(

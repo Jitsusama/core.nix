@@ -40,7 +40,8 @@ if [[ ${RED_FIRST_BOUND-} =~ ^[1-9][0-9]{0,2}$ ]] && ((RED_FIRST_BOUND < hung_af
   hung_after=${RED_FIRST_BOUND}
 fi
 
-# What stands open in cargo's words, the file named: nothing where no
+# What stands open in cargo's words, the file named, read as far as
+# the size named after it: nothing where no
 # test program is between its `running N tests` and its `test result:`,
 # and else a line `open` and each test cargo said had run for over 60
 # seconds that said no result since, as the line that said so and its
@@ -51,7 +52,7 @@ fi
 # libtest says between `test` and what follows it, a doc test's blanks
 # with it.
 standing() {
-  awk '
+  head -c "$(($2))" "$1" | awk '
     function named(line) {
       sub(/^test /, "", line)
       sub(/ has been running for over 60 seconds$/, "", line)
@@ -72,7 +73,7 @@ standing() {
       for (name in slow) print slow[name] " " name
       if (begun != "") print "0 " begun
     }
-  ' "$1" | sort -n
+  ' | sort -n
 }
 # Ends a process group: it is asked to end, and killed where any of
 # it stands yet two seconds on.
@@ -91,26 +92,37 @@ ended() {
 # `late` for a test past the bound after cargo's word of it and
 # `silent` for a program that said nothing for the bound, and ends the
 # group. It looks each second where the bound is under a minute.
+#
+# A look is one reading: it reads the clock once, as it opens, and
+# cargo's words only as far as the size it counted them at. Read
+# twice, a second that turned within a look, or words that landed
+# between its count and its reading of them, had the silence before
+# cargo's word of a test reach the bound in the look that first saw
+# that word, and the test was said as one its program had begun. A
+# look that comes before cargo's words have a file is none: the watch
+# would end on it and bound nothing.
 watch() {
-  local group=$1 words=$2 hung=$3 size=-1 now since=${SECONDS} open line name late
+  local group=$1 words=$2 hung=$3 size=-1 now at since=${SECONDS} open line name late
   local -A seen=()
   while sleep "$((hung_after < 60 ? 1 : 15))"; do
+    [[ -e ${words} ]] || continue
+    at=${SECONDS}
     now=$(wc -c < "${words}")
-    [[ ${now} == "${size}" ]] || size=${now} since=${SECONDS}
-    open=$(standing "${words}")
+    [[ ${now} == "${size}" ]] || size=${now} since=${at}
+    open=$(standing "${words}" "${now}")
     if [[ -z ${open} ]]; then
-      since=${SECONDS}
+      since=${at}
       continue
     fi
     late=""
     while read -r line name; do
       [[ ${line} =~ ^[1-9][0-9]*$ ]] || continue
-      [[ -n ${seen[${line}]:-} ]] || seen[${line}]=${SECONDS}
-      ((SECONDS - seen[${line}] < hung_after)) || late+=${name}$'\n'
+      [[ -n ${seen[${line}]:-} ]] || seen[${line}]=${at}
+      ((at - seen[${line}] < hung_after)) || late+=${name}$'\n'
     done <<< "${open}"
     if [[ -n ${late} ]]; then
       printf 'late\n%s' "${late}" > "${hung}"
-    elif ((SECONDS - since >= hung_after)); then
+    elif ((at - since >= hung_after)); then
       {
         echo silent
         sed -n 's/^[0-9][0-9]* //p' <<< "${open}"

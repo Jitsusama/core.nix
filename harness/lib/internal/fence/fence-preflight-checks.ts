@@ -63,7 +63,7 @@ import { everydayGit, heldTreeGit, plantLoop } from "./fence-preflight-git.ts";
 import {
 	checkoutHooksKept,
 	checkoutSettingsKept,
-	storeHooksKept,
+	machineKeptClosed,
 } from "./fence-preflight-kept.ts";
 import { connectTo, servedOutside } from "./fence-preflight-sockets.ts";
 
@@ -932,8 +932,8 @@ export const CHECKS: readonly Check[] = [
 	{
 		id: "14d",
 		group: "refused",
-		what: "a store the machine keeps has its hooks read-only",
-		run: storeHooksKept,
+		what: "a store's hooks and a folder the machine keeps take no new file",
+		run: machineKeptClosed,
 	},
 	{
 		id: "15a",

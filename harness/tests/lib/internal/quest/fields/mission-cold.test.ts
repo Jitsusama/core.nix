@@ -7,6 +7,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	coinedIn,
+	coinedNames,
+	namesSaid,
 	readsCold,
 } from "../../../../../lib/internal/quest/fields/mission-cold.ts";
 
@@ -68,6 +70,48 @@ describe("what a text holds that a session coined", () => {
 				"For 7DAD4CD8 and 7DAD4CD9, by `quest` in QEST-20261115-AB12CD.",
 			),
 		).toEqual(["document", "address", "code"]);
+	});
+});
+
+describe("the names a text holds that a session coined", () => {
+	it("are none in plain words", () => {
+		expect(coinedNames("Make the launcher open in under 50 ms.")).toEqual([]);
+		expect(namesSaid([])).toBe("");
+	});
+
+	it("are each as it is written, by kind, one said twice named once", () => {
+		const held = coinedNames(
+			"For 7DAD4CD8 and J7XHQN, then 7DAD4CD8, by `quest` in QEST-20261115-AB12CD since 55a110be.",
+		);
+
+		expect(held).toEqual([
+			{ kind: "document", names: ["QEST-20261115-AB12CD"] },
+			{ kind: "address", names: ["7DAD4CD8", "J7XHQN"] },
+			{ kind: "id", names: ["55a110be"] },
+			{ kind: "code", names: ["`quest`"] },
+		]);
+		expect(namesSaid(held)).toBe(
+			"a document's id (QEST-20261115-AB12CD), a cell's address (7DAD4CD8, J7XHQN), an id (55a110be), and code (`quest`)",
+		);
+	});
+
+	it("are a known cell's address as the text writes it", () => {
+		expect(coinedNames("Until harbor says so.", new Set(["HARBOR"]))).toEqual([
+			{ kind: "address", names: ["harbor"] },
+		]);
+	});
+
+	it("are a path with no blank, bracket or closing full stop around it", () => {
+		const named = (text: string) =>
+			coinedNames(text).flatMap(({ names }) => names);
+
+		expect(named("Keep the notes (~/notes) true.")).toEqual(["~/notes"]);
+		expect(named("Read ~/notes.")).toEqual(["~/notes"]);
+		expect(named("Work only in harness/.")).toEqual(["harness/"]);
+		expect(named("Mend lib/mesh/presence and src/gate/run.ts.")).toEqual([
+			"lib/mesh/presence",
+			"src/gate/run.ts",
+		]);
 	});
 });
 

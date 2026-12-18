@@ -9,11 +9,18 @@
  * a merge, with nothing of it on their machines, and no session's
  * memory of a rule stopped the next.
  *
- * So a quest says who asked for it as it is made ({@link
- * askerAtBirth}), and where a session means to conclude the quest it
- * has loaded, one of theirs, with something open, or to retire it,
- * nothing is sealed: the act is held for their word
- * (lib/guardian/wanted.ts). Their yes on its row, or a yes typed in
+ * So a quest says who asked for it as it is made
+ * (../sessions/asker-at-birth.ts): the person only where it is made
+ * in a run on a line of theirs, and else the quest its session is
+ * on, which closes it on its own word. One led by another that
+ * names no asker is that quest's work too, and never theirs
+ * (lib/internal/quest/fields/asker.ts), and one made before that
+ * names them is read again by its maker's log as it closes
+ * (../sessions/says-at-close.ts). Where a session means to
+ * conclude the quest it has loaded, one of theirs, with something
+ * open, or to retire it, nothing is sealed: the act is held for
+ * their word (lib/guardian/wanted.ts). Their yes on its row, or a
+ * yes typed in
  * the session's window while it is held, closes it by the same call;
  * leaving it keeps it open; and closing what was open needs no word
  * of theirs. A session that no longer wants the close takes its row
@@ -106,8 +113,8 @@
  * held as theirs all the same where a line of their own stands in
  * the log of the session that closes it: its record names the cell
  * for good, so work they took up after it was made would close on
- * the session's word, and the log is read as it closes, as it was
- * as the hypha was made. So are the logs of its other sessions
+ * the session's word, and the log is read as it closes. So are the
+ * logs of its other sessions
  * (lib/internal/quest/sessions/wrote-in-another.ts): the newest line
  * they typed in one holds it where it has no finished reply. One
  * this machine can't read says nothing either way, and a maybe is no
@@ -148,11 +155,8 @@ import {
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
-import { ASKER } from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
-import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
-import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import {
@@ -180,11 +184,6 @@ import {
 	whoseWork,
 } from "../../../lib/mesh/whose-work.ts";
 import { count } from "../../../lib/ui/count.ts";
-import { logOf } from "../lifecycle.ts";
-import {
-	cellAskedAtBirth,
-	cellSeededAtBirth,
-} from "../sessions/cell-asked-at-birth.ts";
 import { HELD_AS_THEIRS, namesNobody } from "../sessions/held-as-theirs.ts";
 import {
 	askedAnew,
@@ -195,6 +194,7 @@ import {
 	leftRefused,
 	yesForWhatItShowed,
 } from "../sessions/left-close.ts";
+import { journalMadeAside, saysAtClose } from "../sessions/says-at-close.ts";
 import {
 	heldByUnanswered,
 	heldByWriting,
@@ -252,28 +252,6 @@ function rowOffered(cellFirst: boolean): string {
 	return cellFirst
 		? `Where a cell asked for this hypha, say to that cell why it should close with that open and leave the hypha open, raising no row. ${row}.`
 		: `${row} that should close with that open. Where a cell asked for this hypha and its record doesn't say so, say your reason to that cell and leave the hypha open, raising no row.`;
-}
-
-/**
- * What a quest made now in `session`, whose loaded quest is `loaded`,
- * says of who asked for it: the person, where a line of theirs
- * stands in its log; else the quest the session is on, by its
- * address, since a session at work on one makes another for that
- * work; else the cell its node says asked the session's start, since
- * a hypha such a session makes with none loaded is that start's work
- * (../sessions/cell-asked-at-birth.ts), and never where the node may
- * say the person asked it; else, on a machine with no node to ask,
- * the cell its sprout's seed says it came from. Nothing where none
- * of them says, which is read as the person's: unsure is theirs.
- */
-export async function askerAtBirth(
-	session: ExtensionContext,
-	loaded: string | null | undefined,
-): Promise<Readonly<Record<string, string>>> {
-	if (personWroteIn(logOf(session))) return { [ASKER]: FROM_PERSON };
-	if (loaded) return { [ASKER]: questAddress(loaded) };
-	const cell = (await cellAskedAtBirth()) ?? cellSeededAtBirth(session);
-	return cell === undefined ? {} : { [ASKER]: cell };
 }
 
 /**
@@ -676,15 +654,20 @@ export function sealHeld(
 	// may have asked, or one where the newest line they typed in its
 	// session has no finished reply. The logs are read last.
 	// Whose it is goes by the one judge a session's own end reads too.
+	// A record that names them is read by its making first.
+	const record = saysAtClose(state, quest, session);
 	const judged = whoseWork({
-		says: recordSays(discoverQuests(state.questsRoot).index, quest),
+		says: record,
 		node: start,
 		told: told !== undefined,
 		wrote: () => heldByWriting(state, quest, session, onIt),
 		unanswered: () => heldByUnanswered(state, quest, session, onIt),
 		unread: HELD_AS_THEIRS.unread,
 	});
-	if (judged.whose === "cell") return goesOn();
+	if (judged.whose === "cell") {
+		journalMadeAside(state, record);
+		return goesOn();
+	}
 	// One that is nobody's has no why: it stays open, and nothing rings.
 	const why =
 		judged.whose === "nobody"

@@ -70,6 +70,36 @@ name.
   it frees itself: a pass reaching for room on the host is offered what the
   image holds too, by the host's band, and syncs the image before it
   measures (`backing.rs`). One that doesn't discard frees only itself.
+- **Steps.** A guard steps every five seconds: it measures each disk
+  and decides by what it reads. An account's guard eases to a step
+  every fifteen while every disk it watches reads healthy, measured
+  and a tenth of the disk or more clear of its first band, and is
+  back at five the step one reads nearer than that or has fallen as
+  fast as a hundredth of the disk in fifteen seconds since the read
+  before, a third of that over a wait of five; as it is after a step
+  that failed, one that left a disk it watches unmeasured and the
+  first to read a disk (`src/stepping.rs`). A disk falling slower
+  than that takes over two minutes to its band from there and is
+  stepped every five seconds for the last tenth of the way. Stepping
+  every five seconds on disks nowhere near a band cost one laptop's
+  account 19.4 s of processor an hour (18 December 2026). It never
+  waits longer than fifteen, and the machine's guard doesn't ease,
+  which answers a disk both watch no sooner: the reach and the
+  freeze are the account's, so a writer that takes a tenth of a small
+  disk inside one wait is answered up to ten seconds later than it
+  was. The room is of free bytes alone: a Btrfs disk short of room
+  for its metadata is read as critically full that much later too.
+  What was reasoned from looks five seconds apart keeps them: a guard
+  doesn't ease under a writers' hold, so a call's end settles over
+  as many looks as it did, nor after a step that itself took five
+  seconds or more, so two looks at the power are never further apart
+  than a guard's that doesn't ease and the charger's going is doubted
+  as it was. What an eased guard heeds up to ten seconds later than
+  it did is what a step reads from outside: a clear asked for, which
+  starts at the guard's next step, a writers' mark or a call
+  beginning, a notice put away on the desktop or refused by it, and
+  the charger's coming or going, which is taken at the second look
+  that reads it, up to thirty seconds on where it was ten.
 - **Order.** Below healthy a pass takes, in turn: waste (orphaned targets,
   oversized logs, Nix's leftover build directories, and what a killed git
   left staged in a repository no git works on now), Nix generations and
@@ -2333,7 +2363,51 @@ name.
   look asks every 4,096 lines whether the count is to stop and reads
   no further where it is. A list that stops
   reading under a count at rest ends the rest, and the count says
-  that and not that the lock let go. What ends a night's count ends one at rest within a second,
+  that and not that the lock let go.
+  A count rests too while the machine's work waits on its disks,
+  where the machine names a share to rest at
+  (`account.rests_while_stalled`, hundredths of the last minute, over
+  none and at most a hundred; `src/counting/stalls.rs`). A walk reads
+  folders as fast as the disk gives them, and on a quiet machine that
+  reading is most of what the kernel counts as all work kept waiting
+  on a disk: a walk of a cold disk of 13 million files waited on it
+  for seven tenths of its time. A machine that judges by that figure
+  whether it has room for more work, as one that runs builds for
+  others may at its door, would turn work away for a count alone. So
+  once a second at most the count reads the share of the last minute
+  that all work stood waiting (the `avg60` of the `full` line of
+  `/proc/pressure/io`), its own reading among it, and reads nothing
+  while that is at or past the machine's share, looking again each
+  second: alone it holds the figure about there, so a machine names a
+  share well under the one its door turns work away at, and beside
+  work that keeps the disks busy it stays out of the way. The rest
+  is what the share costs: a count alone reads for about the share
+  it is given over the share it would wait at full speed, a
+  fourteenth of its speed at a share of 5 on that cold disk, so a
+  walk of five and a half minutes takes about an hour and a quarter,
+  and a machine sets the span its count is given by that. Alone a
+  count so rests and reads by turns every few seconds a night
+  through, so it says that it rests, with both shares, the first time
+  it does, and after that how long it rested, at a rest an hour or
+  more after it last said so; it never says that it goes on. The
+  stall is asked after first and the locks once it is under the
+  share, so a lock taken while a count rests for a stall is rested
+  for as the stall ends, before anything is read. A kernel that
+  keeps no such word, a Mac's among them, rests no count, which is
+  said once as a warning, and so is a word that stops reading under
+  a rest: on the machine that asked for the rest the count then reads
+  at full speed, as it did before the machine could ask. Known and
+  left: a walk asks whether to rest once a folder and lists a folder
+  whole, so one wide cold folder is read through whatever the share;
+  the share is of all the machine's work, so any account that keeps
+  a disk busy past it holds every count at rest, and the locks a
+  count keeps, for as long as it does, as whoever may lock a file
+  named holds one; a count beside work that keeps the disks past the
+  share for its whole span ends at the span unfinished; and that a
+  count alone holds the kernel's slower figures under a door's is
+  the kernel's doing, which no case here shows: it is read on the
+  first machine that names a share.
+  What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
   in mind, its disk's lock and the lock its machine names
   (`account.reads_lock`), and the seconds it says it took hold the
@@ -4057,10 +4131,11 @@ name.
   another account's file says ends none. It ends once its file has
   said `off` at every look for fifteen seconds: calls-heard started
   again says so for its first two, mid-call too, and the guard looks
-  every five; a look at which the file says nothing starts the count
-  again, as a follower started twice says `off` twice with nothing
-  between. Each account's call is timed by itself, and one on
-  past four hours holds nothing more until it has ended once, so a
+  every five, a hold keeping it from easing («Steps»); a look at
+  which the file says nothing starts the count again, as a follower
+  started twice says `off` twice with nothing between. Each
+  account's call is timed by itself, and one on past four hours
+  holds nothing more until it has ended once, so a
   file that says `on` for good, which on a machine's guard any account
   can keep, holds the tidying four hours and ends no hold another
   account's call asks for. Five things are known

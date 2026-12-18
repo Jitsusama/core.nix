@@ -3,7 +3,8 @@
 //! holder's own, and a window it showed in may have closed long before,
 //! so what it said last can be read nowhere else. Forty pi sessions ended
 //! within minutes of each other one night with no trace in either
-//! journal, and why took an hour to find (2026-11-11).
+//! journal, and why took an hour to find (2026-11-11). A start that
+//! fails and leaves the program parked is said here too (`journal/`).
 //!
 //! On a machine with systemd's journal, each end is an entry of its own,
 //! with the fields `systemd` itself gives a unit's end (`EXIT_CODE`,
@@ -22,6 +23,10 @@ use std::process::ExitStatus;
 use std::time::Duration;
 
 use super::holder::{PARKED, RELEASED, UNASKED, UNASKED_BELOW, UNASKED_SIGNAL};
+pub use start_failed::{HeldBefore, StartFailed};
+
+mod start_failed;
+mod system;
 
 /// Where the journal takes entries in its own form.
 const JOURNAL_SOCKET: &str = "/run/systemd/journal/socket";
@@ -344,6 +349,9 @@ pub trait Journal: Send + Sync {
 
     /// Says the program was parked for quitting unasked too often.
     fn too_often(&self, parked: &TooOften);
+
+    /// Says a start of the program failed and left it parked.
+    fn start_failed(&self, failed: &StartFailed);
 }
 
 /// The machine's journal, or the holder's standard error where there is
@@ -394,24 +402,6 @@ impl SystemJournal {
         UnixDatagram::unbound()?
             .send_to(entry.as_bytes(), &self.socket)
             .map(drop)
-    }
-}
-
-impl Journal for SystemJournal {
-    fn ended(&self, ended: &Ended) {
-        if self.send(&ended.entry()).is_err() {
-            // Nothing is left to say it to when even standard error is
-            // gone. Said in one write, as the holder's own lines are
-            // (holder.rs's logs), so another holder's can't split it.
-            crate::lines::tell(said_instead(ended).trim_end_matches('\n'));
-        }
-    }
-
-    fn too_often(&self, parked: &TooOften) {
-        if self.send(&parked.entry()).is_err() {
-            // As with an end, standard error is all that's left.
-            said!("mycelium: {}", parked.line());
-        }
     }
 }
 

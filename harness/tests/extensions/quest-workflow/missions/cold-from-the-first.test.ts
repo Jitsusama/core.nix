@@ -23,6 +23,14 @@ const UNTIL = "the gate runs with nobody watching it";
 const UNREAD = "which nobody outside this cell can read.";
 const PLAINLY =
 	"Say it again in plain words: what each thing is, not its name.";
+const IN_REASON = "Only the word in `reason` keeps its names.";
+
+/**
+ * The most characters a refusal runs to where it names one thing, by
+ * the mycelium lead's ruling of 16 December 2026: a session in the
+ * middle of its work skims a longer one.
+ */
+const HELD_MOST = 240;
 
 /** The cells a machine's mesh knows, one of them by letters alone. */
 const known = () => new Set(["KESTRL"]);
@@ -62,7 +70,7 @@ describe("a mission stated in words its cell coined", () => {
 		);
 
 		expect(held.guidance).toBe(
-			`⊘ The purpose can't be kept: it holds a document's id and a path, ${UNREAD} ${PLAINLY}`,
+			`⊘ The purpose can't be kept: it holds a document's id (PLAN-20261201-AAAAA1) and a path (src/gate/run.ts), ${UNREAD} ${PLAINLY}`,
 		);
 		expect(stated()).not.toHaveProperty("purpose");
 	});
@@ -79,12 +87,12 @@ describe("a mission stated in words its cell coined", () => {
 		);
 
 		expect(held.guidance).toBe(
-			`⊘ What ends it can't be kept: it holds a cell's address, ${UNREAD} ${PLAINLY}`,
+			`⊘ What ends it can't be kept: it holds a cell's address (K3STR1), ${UNREAD} ${PLAINLY}`,
 		);
 		expect(stated()).not.toHaveProperty("purpose");
 	});
 
-	it("is refused the same on a new word from who asked, which is kept as said", async () => {
+	it("is refused the same on a new word from who asked, and told the word alone keeps its names", async () => {
 		const { run, stated } = await loadedHypha();
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
 
@@ -97,9 +105,40 @@ describe("a mission stated in words its cell coined", () => {
 		);
 
 		expect(held.guidance).toBe(
-			`⊘ The purpose can't be kept: it holds a path and code, ${UNREAD} ${PLAINLY}`,
+			`⊘ The purpose can't be kept: it holds a path (gates.ts) and code (\`gates.ts\`), ${UNREAD} ${PLAINLY} ${IN_REASON}`,
 		);
 		expect(stated()).toMatchObject({ purpose: PURPOSE, "mission-changes": 0 });
+	});
+
+	it("is kept on that word once each name is said as what it is, the word whole in the Journey", async () => {
+		const { run, stated } = await loadedHypha();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		const word = "K3STR1: «end once K3STR1 is told the gate is green»";
+
+		const held = refused(
+			await run({
+				action: "mission",
+				until: "K3STR1 is told the gate is green",
+				reason: word,
+			}),
+		);
+		const kept = succeeded(
+			await run({
+				action: "mission",
+				until: "the gate's keeper is told the gate is green",
+				reason: word,
+			}),
+		);
+
+		expect(held.guidance).toBe(
+			`⊘ What ends it can't be kept: it holds a cell's address (K3STR1), ${UNREAD} ${PLAINLY} ${IN_REASON}`,
+		);
+		expect(held.guidance.length).toBeLessThanOrEqual(HELD_MOST);
+		expect(kept.message).toContain("K3STR1: «end once K3STR1 is told");
+		expect(stated()).toMatchObject({
+			"done-when": "the gate's keeper is told the gate is green",
+			"mission-changes": 1,
+		});
 	});
 
 	it("is refused for a cell named by an address of letters alone, where the mesh knows it", async () => {
@@ -114,7 +153,7 @@ describe("a mission stated in words its cell coined", () => {
 		const held = refused(say(known));
 
 		expect(held.guidance).toBe(
-			`⊘ The purpose can't be kept: it holds a cell's address, ${UNREAD} ${PLAINLY}`,
+			`⊘ The purpose can't be kept: it holds a cell's address (KESTRL), ${UNREAD} ${PLAINLY}`,
 		);
 		expect(stated()).not.toHaveProperty("purpose");
 		// A word of capitals alone is a word where no cell goes by it.

@@ -121,7 +121,7 @@ const rows = () =>
  * the record then saying the cell that sprouted it.
  */
 async function heldThenSplit() {
-	onQuest();
+	onQuest(false);
 	const started = await ending(await node([asker], []));
 	await started.end({ undelivered: "The ferry timetable page is not live." });
 	const readme = join(fixture.paths.quests, QUEST, "README.md");
@@ -200,7 +200,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("lays one row for the person's say where no cell is live on its mission, and puts nothing yet", async () => {
-		onQuest();
+		onQuest(false);
 		const { end, fire, quits } = await ending();
 
 		expect(await end()).toContain("`undelivered`");
@@ -229,7 +229,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("takes a cell above whose process is gone as no cell live on its mission", async () => {
-		onQuest();
+		onQuest(false);
 		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"], { gone: true });
 		const { end } = await ending();
 
@@ -238,8 +238,23 @@ describe("a session ending itself over the mesh", () => {
 		expect(sentOut().filter((one) => isRemainsSaid(one.text))).toEqual([]);
 	});
 
-	it("takes only the person's own answer to the row as their say", async () => {
+	// Their say stays on the hypha that leads it.
+	it("lays no row for the person where another hypha leads its own, whose record names no asker", async () => {
 		onQuest();
+		const { end, quits } = await ending();
+
+		const said = await end();
+
+		expect(said).toMatch(
+			/^Nothing ended: its remains could not be put to the network as a need/u,
+		);
+		expect(said).not.toContain("`undelivered`");
+		expect(rows()).toEqual([]);
+		expect(quits).toEqual([]);
+	});
+
+	it("takes only the person's own answer to the row as their say", async () => {
+		onQuest(false);
 		// A node that knows this cell alone: its need is asked, and lost.
 		const { end, wait, fire, quits } = await ending(await node([asker], []));
 		const folder = fixture.paths.waiting ?? "";
@@ -464,7 +479,7 @@ describe("a session ending itself over the mesh", () => {
 
 describe("the to-dos a session's last presence says it still holds", () => {
 	it("lack the row the person's yes settled, which it held while it waited on them", async () => {
-		onQuest();
+		onQuest(false);
 		const { end, fire, quits } = await ending(await node([asker], []));
 		const folder = fixture.paths.waiting ?? "";
 		await end({ undelivered: "The ferry timetable page is not live." });

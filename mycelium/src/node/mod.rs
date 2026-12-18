@@ -2630,7 +2630,7 @@ where
     let saying_unread = tokio::spawn(shared.clone().say_unread());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
-    let looking = tokio::spawn(shared.clone().looks_to_stop_and_start(looking));
+    let looking = tokio::spawn(shared.clone().looks_and_asks(looking));
     // Before a link takes an agents' machine's asks, so one that links
     // while the person's stop of agents' starts stands is stopped as it
     // links.
@@ -6121,11 +6121,10 @@ fn whole_or_unsaid(unsaid: &mut Vec<String>, kind: &str, folder: &Path) -> PathB
 /// then, wherever it stands when asked, and one that can't be said is
 /// in the node's own log from its start, not only in what a later asker
 /// is refused. One folder is said as its state, where its realm and
-/// claims are kept and its shares keep their ledgers. With them goes
-/// `copies`, the name its store says it is told the machine that
-/// keeps copies says, and the name it is told that machine says
-/// where it dials this one, which a link that comes in learns here
-/// alone.
+/// claims are kept and its shares keep their ledgers. With them go
+/// the names its store says the machine that keeps copies says,
+/// dialled and dialling, and whether it relays, as nobody's worker
+/// does: what a link that comes in learns here alone.
 ///
 /// # Errors
 ///
@@ -6172,6 +6171,7 @@ fn folders_said(
             .map(|holds| whole_or_unsaid(&mut unsaid, "machines held off", holds)),
         copies: copies.0,
         copies_in: copies.1,
+        relays: given.worker.is_none(),
     };
     if unsaid.is_empty() {
         Ok(keeps)
@@ -22773,7 +22773,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
         Ok(of) if joins::back::is_one(&of) => shared.joined_or_used(of).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
-        Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
+        Ok(of) if asked_carry::is_one(&of) => shared.carry_said(of).await.into(),
         Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
         Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
@@ -44888,7 +44888,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": dir.path().join("told").join("steer"),
                 "waiting": dir.path().join("told").join("waiting"),
                 "parked": parked,
-                "held": held,
+                "held": held, "relays": true,
                 "mesh": socket.with_file_name("mesh"),
                 "state": socket.with_file_name("state"),
                 "shares": {
@@ -44956,7 +44956,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": told.0,
                 "waiting": "/nowhere/waiting",
                 "parked": told.1,
-                "held": told.2,
+                "held": told.2, "relays": true,
                 "mesh": socket.with_file_name("mesh"),
                 "state": socket.with_file_name("state"),
             }}}),
@@ -45011,7 +45011,7 @@ exec sleep 30 >/dev/null 2>&1
                 "steers": whole("steers"),
                 "waiting": whole("waiting"),
                 "parked": whole("parked"),
-                "held": whole("held"),
+                "held": whole("held"), "relays": true,
                 "mesh": whole("mesh"),
                 "state": whole("state"),
                 "shares": {

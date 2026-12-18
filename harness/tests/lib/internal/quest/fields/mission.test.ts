@@ -50,12 +50,41 @@ describe("one text of a mission", () => {
 		});
 	});
 
-	it("is kept at the bound and refused a byte past it, with the bound and its own bytes", () => {
+	it("is kept at the bound and refused a byte past it, with its own bytes and how far past", () => {
 		const most = "é".repeat(MISSION_MOST_BYTES / 2);
 
 		expect(missionLine(most)).toEqual({ line: most });
 		expect(missionLine(`${most}x`)).toEqual({
-			refused: `it is ${MISSION_MOST_BYTES + 1} bytes on one line, and the most a node reads is ${MISSION_MOST_BYTES}; say it in one shorter sentence`,
+			refused:
+				"it is 241 bytes on one line, 1 past the most a node reads, 240; say it in one shorter sentence",
+		});
+		expect(missionLine(`${most}é.`)).toEqual({
+			refused:
+				"it is 243 bytes on one line, 3 past the most a node reads, 240; say it in one shorter sentence",
+		});
+	});
+
+	it("is kept without its closing full stop where that alone is past the bound", () => {
+		const words = "x".repeat(MISSION_MOST_BYTES - 1);
+
+		expect(
+			missionLine(`${words}.`),
+			"a sentence at the bound keeps its full stop",
+		).toEqual({ line: `${words}.` });
+		expect(
+			missionLine(`${words}y.`),
+			"one whose full stop is the byte past it is kept whole in words",
+		).toEqual({ line: `${words}y` });
+		expect(
+			missionLine(`${words} .`),
+			"a blank its full stop stood after goes with it",
+		).toEqual({ line: words });
+		expect(
+			missionLine(`${words}yz.`),
+			"one past the bound in its words is refused as it was said",
+		).toEqual({
+			refused:
+				"it is 242 bytes on one line, 2 past the most a node reads, 240; say it in one shorter sentence",
 		});
 	});
 

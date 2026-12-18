@@ -22,7 +22,11 @@ import {
 	PASS_ELSEWHERE,
 	type TreesAhead,
 } from "../../../../lib/internal/carry/scratch-ahead-asked.ts";
-import { standsIn } from "../../../../lib/internal/carry/scratch-ahead-laid.ts";
+import {
+	folderHeld,
+	standsIn,
+} from "../../../../lib/internal/carry/scratch-ahead-laid.ts";
+import { packsHeld } from "../../../../lib/internal/carry/scratch-ahead-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { wrote } from "./support/scratch-archive.ts";
 
@@ -281,7 +285,7 @@ describe("a pass asked laid on the machine it is sent to", () => {
 			code: 0,
 		});
 		const lands = { scratch: join(at.landing, QUEST), from: LEFT };
-		expect(standsIn({ ...lands, session: SESSION })).toEqual({
+		expect(standsIn({ ...lands, session: SESSION })).toMatchObject({
 			pass: 1,
 			whole: true,
 		});
@@ -677,7 +681,7 @@ describe("a session's trees cut where its pass is laid", () => {
 		expect(said.lines).toMatchObject([
 			{ kind: "ahead-laid", whole: true, trees: { not: "no room for a tree" } },
 		]);
-		expect(standsAt(at)).toEqual({ pass: 1, whole: true });
+		expect(standsAt(at)).toMatchObject({ pass: 1, whole: true });
 	});
 
 	it("are not asked cut where the pass wasn't laid", async () => {
@@ -693,5 +697,51 @@ describe("a session's trees cut where its pass is laid", () => {
 
 		expect(said.lines).toMatchObject([{ kind: "failed", wholeNext: true }]);
 		expect(cuts.asks).toEqual([]);
+	});
+});
+
+describe("an ask refused while another process holds the session's passes", () => {
+	/** The session's passes on the machine it runs on, held by another. */
+	const heldLeft = (at: Ends) =>
+		packsHeld({ scratch: at.scratch, machine: LEFT, session: SESSION });
+
+	/** The folder its passes are laid in at the landing, held by another. */
+	const heldLanding = (at: Ends) =>
+		folderHeld({
+			scratch: join(at.landing, QUEST),
+			from: LEFT,
+			session: SESSION,
+		});
+
+	it.each([
+		["a pass", heldLeft, (at: Ends) => sends(at)],
+		["a pass kept as landed", heldLeft, (at: Ends) => landed(at, 1)],
+		["a pass laid", heldLanding, (at: Ends) => lays(at)],
+		["a landing dropped", heldLanding, (at: Ends) => drops(at)],
+	])(
+		"says %s is held, and is answered once it is let go",
+		async (_, held, ask) => {
+			const at = ends();
+			await sends(at);
+			crossed(at);
+			const letGo = held(at);
+
+			const refused = await ask(at);
+			letGo?.();
+			const again = await ask(at);
+
+			expect(refused.code).toBe(1);
+			expect(refused.lines).toMatchObject([{ kind: "failed", held: true }]);
+			expect(again.code).toBe(0);
+		},
+	);
+
+	it("says no ask is held that failed for another reason", async () => {
+		const at = ends();
+
+		const said = await landed(at, 1);
+
+		expect(said.code).toBe(1);
+		expect(said.lines[0]).not.toHaveProperty("held");
 	});
 });

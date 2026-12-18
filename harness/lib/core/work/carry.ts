@@ -123,7 +123,7 @@ function leftOut(status: string): string[] {
 }
 
 /** What every remote holds, as the words a bundle leaves it out by. */
-const REMOTES: readonly string[] = ["--remotes"];
+export const REMOTES: readonly string[] = ["--remotes"];
 
 /** What git said, one a line, each once. */
 const linesOf = (said: string | undefined): string[] => [
@@ -155,7 +155,7 @@ interface Lost {
 }
 
 /** As for any machine that fetches: no store asked, or none of use. */
-const AS_FETCHED: LeftOut = { out: REMOTES };
+export const AS_FETCHED: LeftOut = { out: REMOTES };
 
 /** The branch a store's ref `ref` is of: its own, or its view of a remote's. */
 const branchOf = (ref: string): string | undefined =>
@@ -173,7 +173,7 @@ const remoteOf = (ref = ""): string | undefined =>
  * read as one, the machine it arrives on is told of nothing to fetch
  * first, and refuses the tree for what it lacks after it has left.
  */
-async function needed(
+export async function needed(
 	exec: Exec,
 	treePath: string,
 	left: LeftOut,
@@ -501,7 +501,7 @@ async function stoodAt(
  * reading of what it holds; one that views none is refused, and so
  * is one whose views then name no branch of origin's for a need.
  */
-async function neededFrom(
+export async function neededFrom(
 	exec: Exec,
 	treePath: string,
 	commit: string,
