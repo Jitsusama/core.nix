@@ -4,8 +4,8 @@
  * asks as a run begins.
  *
  * An arrival that lacks only its scratch's archive waits a minute,
- * or as long as the pace of its other files gives it, then starts
- * its session without, told the size it lacks (crossing.ts). A slow
+ * however slowly its other files came, then starts its session
+ * without, told the size it lacks (crossing.ts). A slow
  * share brings the archive minutes later, and nothing looked for it
  * after: the session worked on without its notes and labs, and its
  * arrival's word said for good that its scratch wasn't laid.

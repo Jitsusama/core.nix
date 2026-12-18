@@ -53,14 +53,19 @@
 # then holds what is asked open and unread: nothing here reads another
 # machine's record.
 #
-# What is typed here stays here. A maker's node tells a machine it
-# made any unit its table names, the made machine's own table being
-# the only judge of what it asks, and that table is the made machine's
-# sessions' to change. So this machine's own word is said to stay
-# (`stays`, senses.nix): its node answers a unit beneath it shut to
-# every machine it made, whatever fence is said, and keeps nothing of
-# it for one. The words said for other machines are never among those
-# that stay, or their nodes would be refused their own.
+# What is typed here is told elsewhere only of the realm's work. A
+# maker's node tells a machine it made any unit its table names, the
+# made machine's own table being the only judge of what it asks, and
+# that table is the made machine's sessions' to change. So this
+# machine's own word is said to stay (`stays`, senses.nix): its node
+# tells a machine it made a line beneath it only where its judge of
+# what leaves this machine shows the session the line names to be
+# the realm's work, and leaves every other line out. A machine that
+# keeps a person's own sessions beside the realm's so tells no other
+# machine when they typed to one of those. A node from before it
+# asked that judge answers a unit beneath the word shut to every
+# machine it made. The words said for other machines are never among
+# those that stay, or their nodes would be judged for their own.
 {
   config,
   lib,
@@ -154,7 +159,7 @@ in
       many characters it holds, a sum that names that one line, keyed
       by a secret the reader keeps on this machine, whether it was
       typed at the session or said to it from outside, and the last
-      part of its quest's id, or NONE. Never a word of the line, and
+      part of its hypha's id, or NONE. Never a word of the line, and
       the sum is no sha256 of them: the same words typed again say
       another, and it compares with nothing the harness or another
       machine says of a line. None by default, and with none nothing
@@ -192,8 +197,9 @@ in
     };
   };
 
-  # This machine's own word stays: a line typed here is told to no
-  # machine this one made.
+  # This machine's own word stays: a line typed here is told to a
+  # machine this one made only of a session the node shows to be the
+  # realm's work.
   stays = lib.mkIf said { typed = [ word ]; };
 
   # Whether a cell may sense a line typed to a session read here.

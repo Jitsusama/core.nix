@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "daemon-client"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "daemon-serve"
 version = "0.1.0"
 dependencies = [
@@ -96,6 +103,7 @@ dependencies = [
 name = "system"
 version = "0.1.0"
 dependencies = [
+ "daemon-client",
  "daemon-serve",
  "serde_json",
  "terminal-kit",

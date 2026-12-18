@@ -141,7 +141,9 @@ commits its bundle left out,
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
 twice gives a folder, `origin-view.ts`, `room-tree.ts`,
-`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
+`room-store.ts`, `room-takes.ts`, `left-here.ts` for a branch that
+stands where its session's own leaving of this machine left it,
+which gives way to the one that comes back, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
 a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `tree-mark.ts` for the mark a room's tree bears in its folder, naming
@@ -213,7 +215,9 @@ an ended hypha's scratch taken away where its node couldn't empty it
 owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
-`above.ts`)
-and what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
-`timings.ts`). Split into folders, the leaving and arriving sides
+`above.ts`),
+what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
+`timings.ts`)
+and where pi-carry keeps its own compiled code between its starts
+(`compiled-kept.ts`). Split into folders, the leaving and arriving sides
 would each need the other's folder to read what the done file holds.

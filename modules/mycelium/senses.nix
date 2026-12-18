@@ -45,10 +45,12 @@ let
         this node then tells it a unit that any of the three lists
         names, unless its machine says the cell runs strictly fenced,
         or says nothing of its fence: then it is told only what the
-        table opens to a strictly fenced cell. It is told no unit
-        that `jitsusama.mycelium.stays` keeps here. From the lock at
-        5e529f18 the node takes that word of a fence from two kinds
-        of machine it did not make, each reached by a provider's
+        table opens to a strictly fenced cell. Of a unit that
+        `jitsusama.mycelium.stays` keeps here it is told a line only
+        where the node shows the session it names to be the realm's
+        work. From the lock at 5e529f18 the node takes that word of
+        a fence from two kinds of machine it did not make, each
+        reached by a provider's
         program this node runs: one reached at a place that is the
         machine's own name letter for letter, as the PLACE of an
         entry of `vias` can be, and one whose name any machine said
@@ -223,14 +225,23 @@ in
       For a source `senses.sources` says, the words whose units stay
       on this machine: a unit of that source whose first part is one
       of them is told to this machine's own cells, as `senses` opens
-      it, and to no machine this one made, whatever fence that machine
-      says its cell runs in. Without it a made machine is told any
-      unit one of the three lists names, its own table being the only
-      judge of what it asks, and that table is the made machine's to
-      change. So a module that reads something of the person where
-      they sit, as that they typed a line or were on a call, says its
-      word here. Each word is one a first part of a shape of its
-      source may be, and a word two modules say is written once.
+      it, and its second part is the address of a session here. A
+      machine this one made may ask of it by its fence as of any
+      unit, and is told a line of it only where the node's judge of
+      what leaves this machine shows every session that goes by that
+      address to be the realm's work, as it is asked before a
+      session's words are sent: a line of any other session is left
+      out, the unit staying taken, and each answer is a line of the
+      node's day record of what leaves, under the road `sense`. A
+      node from before it asked that judge of a sense answers every
+      such unit shut. Without the word a made machine is told any
+      unit one of the three lists names, its own table being the
+      only judge of what it asks, and that table is the made
+      machine's to change. So a module that reads something of the
+      person where they sit, as that they typed a line or were on a
+      call, says its word here. Each word is one a first part of a
+      shape of its source may be, and a word two modules say is
+      written once.
 
       The table says `stays` only for a source named here, and a
       mycelium built before it read the word takes no table that says

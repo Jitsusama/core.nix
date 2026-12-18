@@ -1,6 +1,7 @@
 //! What a worker machine's node tells of a hypha a sprout gave the
-//! worker machine beside it, as a node from before this kept it:
-//! a line of each gift that stood, in a file beside its carries.
+//! worker machine beside it, as a node from before this kept it,
+//! of its asker's own hypha: a line of each gift that stood, in
+//! the file beside its carries a node keeps a sprout's gifts in.
 //!
 //! The machine that made both gives the hypha there by the carries
 //! a worker machine it made tells it left it, and what a session
@@ -51,10 +52,10 @@ fn told_given(skiff: &Shared<Memory>) -> Vec<(String, String, String)> {
         .collect()
 }
 
-// A sprout gives no hypha now, and a node keeps no line of one. A
-// line a node from before this kept is of a session that may write
-// its hypha yet on the machine beside, so it is told for its day
-// as it was.
+// A sprout gives no machine the hypha its asker works now. A line
+// a node from before this kept of one is of a session that may
+// write its hypha yet on the machine beside, so it is told for its
+// day as it was.
 #[tokio::test]
 async fn pin_that_a_gift_a_node_before_this_kept_is_told_the_newest_of_each_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");

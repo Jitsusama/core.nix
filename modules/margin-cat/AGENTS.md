@@ -1365,7 +1365,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "he lands beside her a quarter of a second"
 - Held by `margin-cat-rounds.qml`: "he lands clear of her by his own width"
 - Held by `margin-cat-rounds.qml`: "he lays the pile out again in one shove"
-- Held by `margin-cat-rounds.qml`: "is held out again inside 2.4 seconds"
+- Held by `margin-cat-rounds.qml`: "is held out again inside 2.6 seconds"
 - Held by `margin-cat-follows.qml`: "he packs in one rake and stands, his bag on"
 - Held by `margin-cat-follows.qml`: "he runs after her along the tops"
 - Held by `margin-cat-follows.qml`: "never within 62 pixels of her as she walks"
@@ -1404,7 +1404,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "and it ends: read at its end it's done"
 - Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose"
 - Held by `margin-cat-letters.qml`: "the theme's slowdown stretches every drawing's hold"
-- Held by `margin-cat-rounds.qml`: "no way in is over five seconds there"
+- Held by `margin-cat-rounds.qml`: "no way in is over six seconds there"
 - Held by `margin-cat-rounds.qml`: "far off he goes at her chase's pace, further off he bolts"
 - Held by `margin-cat-rounds.qml`: "past 240 pixels he gallops, his four drawings in turn"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and

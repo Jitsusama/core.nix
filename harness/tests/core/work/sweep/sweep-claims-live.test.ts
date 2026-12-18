@@ -471,7 +471,7 @@ describe("trees a live quest claims until spent", () => {
 
 	it("leaves another provider's tree that is no snapshot, claimed until spent, held for good", async () => {
 		const { memory, lockPath, elsewhereTree } = await setUp();
-		const world = elsewhereTree("world");
+		const world = elsewhereTree("wharf");
 		settleFolder(world);
 
 		const outcome = await sweepEndedTrees({

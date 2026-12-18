@@ -35,7 +35,11 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
+const MERGE = {
+	action: "merge",
+	person: "The bar keeps its branch.",
+	wrong: "none",
+} as const;
 
 const KEY = "delta:quay/world";
 /** That no gate ran, as a pattern: why none was read turns on the folder asked from. */
@@ -44,6 +48,10 @@ const UNGATED = `No merge gate is named for ${KEY} in this machine's config, and
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =
 	"revert deadbeefcafe on main, with -m 1 where it is a merge commit";
+
+/** What a merge says of who is told of its landing, as a pattern. */
+const SAID_ONCE =
+	"The mesh tells the repository's network of it once, with the commit, what undoes it and what you said is known wrong\\. Write no landing line of your own: tell by address only a cell whose work one of those wrongs changes, and only that\\.";
 
 /** A backend whose merge ends as `ending` says, keeping each merge it was asked for. */
 function backend(ending: "merged" | "enqueued") {
@@ -125,7 +133,7 @@ describe("a change that merged where its attachment can't be let go", () => {
 		expect(merges, "it merged once").toHaveLength(1);
 		expect(text).toMatch(
 			new RegExp(
-				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
+				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it\\. ${SAID_ONCE} It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
 				"u",
 			),
 		);

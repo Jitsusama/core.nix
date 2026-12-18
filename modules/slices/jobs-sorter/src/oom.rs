@@ -100,7 +100,13 @@ impl Raised {
         }
         let mut left = HashMap::with_capacity(work.len());
         for (pid, cgroup) in work {
-            if self.left.get(pid) == Some(cgroup) || put(proc, *pid, cgroup, order, bases, warned) {
+            // A cgroup a walk still lists is the path it shared before,
+            // which saves matching its letters for each process in it.
+            let stays = self
+                .left
+                .get(pid)
+                .is_some_and(|left| Rc::ptr_eq(left, cgroup) || left == cgroup);
+            if stays || put(proc, *pid, cgroup, order, bases, warned) {
                 left.insert(*pid, Rc::clone(cgroup));
             }
         }
