@@ -91,10 +91,14 @@ import {
 import { isLiveStatus } from "../../lib/internal/quest/status.ts";
 import { rosterHolds } from "../../lib/internal/session/host-holds.ts";
 import { questAddress } from "../../lib/mesh/address.ts";
+import { machinesRunAt, reachKept } from "../../lib/mesh/code-run.ts";
+import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
+import type { ReachKept } from "../../lib/mesh/own-record.ts";
 import { createPresences } from "../../lib/mesh/presence.ts";
 import { missionKey } from "../../lib/mesh/presence-mission.ts";
 import type { QuestSession } from "../../lib/quest/index.ts";
 import type { TerminalProbe } from "../../lib/terminal/index.ts";
+import { changesListed, type ListedChanges } from "./desktop/changes.ts";
 import { writeWhenChanged } from "./desktop/file.ts";
 import { emptyOrchestrators } from "./desktop/orchestrators.ts";
 import { loadRecords } from "./sessions/records.ts";
@@ -133,6 +137,11 @@ export interface QuestIndexEntry {
 	 * reader takes as the person's.
 	 */
 	readonly asker?: string;
+	/**
+	 * How the changes it proposed stand (desktop/changes.ts): left out
+	 * where it proposed none still standing.
+	 */
+	readonly changes?: ListedChanges;
 	readonly kind: string;
 	/**
 	 * The kind again, under a name the node leaves alone: it serves every
@@ -217,11 +226,15 @@ let again = false;
  * fails for it. Each pass asks the node once which quests it took up
  * from worker machines, so the open list says which of them were left
  * behind; a pass the node gives no answer to keeps the marks the list
- * holds, since another session's pass may have been answered.
+ * holds, since another session's pass may have been answered. It asks
+ * once too what the person's machines are built from (`reach`), so
+ * the open list says how far each hypha's landings came; with no
+ * answer it says only how many are on trunk.
  */
 export function keepDesktopListsCurrent(
 	questsRoot: string,
 	takenUp: () => Promise<TakenUp | undefined> = askTakenUp,
+	reach: () => Promise<ReachKept | undefined> = askReach,
 ): Promise<void> {
 	if (running) {
 		again = true;
@@ -248,6 +261,8 @@ export function keepDesktopListsCurrent(
 				);
 				const records = loadRecords();
 				const taken = await takenUp();
+				const held = await reach().catch(() => undefined);
+				const looks = ownChangesBeside(stateDir("looks"));
 				writeWhenChanged(questIndexPath(), {
 					quests: questsIn(
 						index,
@@ -258,6 +273,7 @@ export function keepDesktopListsCurrent(
 						(session) => presences.of(session)?.at,
 						taken,
 						taken ? undefined : marksHeld(),
+						changesListed(looks, held),
 					),
 				});
 				writeWhenChanged(endedQuestsPath(), {
@@ -276,6 +292,14 @@ export function keepDesktopListsCurrent(
 		running = undefined;
 	});
 	return running;
+}
+
+/** How long a pass waits on the node to say what the machines are built from. */
+const REACH_WAIT_MS = 2_000;
+
+/** What the person's machines are built from, as the node says it now. */
+function askReach(): Promise<ReachKept | undefined> {
+	return reachKept(() => machinesRunAt(undefined, REACH_WAIT_MS));
 }
 
 /** The marks the written open list holds, or none where it can't be read. */
@@ -308,6 +332,8 @@ export function questsIn(
 	 * stands, except on a quest a session runs on here.
 	 */
 	held?: ReadonlyMap<string, LeftBehind>,
+	/** How each quest's changes stand, where it proposed any. */
+	changesOf: (id: string) => ListedChanges | undefined = () => undefined,
 ): QuestIndexEntry[] {
 	const found: QuestIndexEntry[] = [];
 	const seen = new Set<string>();
@@ -354,6 +380,7 @@ export function questsIn(
 				const resume = reopened && { ...reopened, ...(at ? { at } : {}) };
 				const swarm = fm.aliases.find((alias) => alias.type === "swarm")?.value;
 				const asker = askerSaid(index, id);
+				const changes = changesOf(id);
 				const left = taken
 					? leftBehind(taken, id)
 					: running.length === 0
@@ -368,6 +395,7 @@ export function questsIn(
 					...(summary ? { summary } : {}),
 					...missionKey(missionFrom(fm._extra)),
 					...(asker ? { asker } : {}),
+					...(changes ? { changes } : {}),
 					kind: fm.kind,
 					"quest.kind": fm.kind,
 					status: fm.status,
