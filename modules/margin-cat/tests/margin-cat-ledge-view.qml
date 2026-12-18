@@ -1025,7 +1025,8 @@ ShellRoot {
             column = foot;
             home = null;
             doing = does({ place: { x: 250, y: 136 }, heard: false, tiles: [foot] });
-            after(300, () => {
+            // Longer than the blink and the wait for the tiles together: held by no clock.
+            after(600, () => {
                 expect("her seat unsaid as she sits, its tile hers no longer: every tile is "
                     + "asked for, and the row lies as it lay, nothing packed",
                     [ledge.scouts, ledge.lie.length, ledge.about, ledge.showing === null, blank],
@@ -1178,7 +1179,72 @@ ShellRoot {
             after(400, () => {
                 expect("she's away, her seat unsaid for longer than a blink: the row is "
                     + "gone with her", [ledge.about, ledge.lie.length], [false, 0]);
-                ends();
+                strands();
+            });
+        });
+    }
+
+    // Her window is taken into a column as he runs the last of his way to
+    // her (a real niri under load, 2026-12-17): told at the screen's foot
+    // until niri has laid the column out, she sat with no seat said. On
+    // main he was gone in that frame; then he ran on, hailed and stood
+    // where no window was until she moved. Sat unsaid she has changed
+    // nothing: his top standing, his run plays on; gone, he falls where he
+    // is, bag on, onto what's under him, and is held there while she sits.
+    function strands(): void {
+        column = east;
+        home = { x: 474, y: 336 };
+        tile = { id: 2, column: 2, row: 1, left: 396, top: 400, width: 344, height: 200 };
+        doing = does({ tiles: [west, east] });
+        until("laid out on the east window", () => rests(2), () => {
+            doing = does({ sitting: false, departing: true, bound });
+            until("his run to the west window planned", () => (ledge.showing?.steps ?? [])
+                .some(step => step.beat === "follows" && step.way), () => {
+                column = west;
+                home = { x: 98, y: 336 };
+                tile = { id: 1, column: 1, row: 1, left: 20, top: 400, width: 344, height: 200 };
+                doing = does({});
+                until("in the air over the gap to her", () => ledge.lifted > 0,
+                    () => until("down and running on her top", () => ledge.lifted === 0
+                        && ledge.beat === "follows" && ledge.puppyAt < 110, stranded));
+            });
+        });
+    }
+
+    function stranded(): void {
+        const [run, sat] = [ledge.showing, { x: 98, y: 336 }];
+        seen = [];
+        blank = 0;
+        column = foot;
+        home = null;
+        doing = does({ place: sat, heard: false, tiles: [foot] });
+        after(50, () => {
+            doing = does({ place: sat, tiles: [west, east, foot] });
+            after(120, () => {
+                expect("her seat unsaid as she sits and his top standing: every tile is "
+                    + "asked for and his run plays on, not cut and not held in a stride",
+                    [ledge.showing === run, ledge.beat, ledge.scouts, ledge.puppyAt < 85],
+                    [true, "follows", true, true]);
+                const at = ledge.puppyAt;
+                doing = does({ place: sat, tiles: [east, foot] });
+                // The ledge settles in the turn after her screen's word, a stride on at the most.
+                after(40, () => {
+                    const from = ledge.puppyAt;
+                    expect("his top gone from the glass: he falls at once where he is, his "
+                        + "bag on, in his drop",
+                        [ledge.beat, ledge.pose, at - from >= 0 && at - from <= 2, ledge.showing],
+                        ["falls", "puppyPostingDroppingA", true, null]);
+                    until("landed on the floor under him", () => ledge.showing === null
+                        && ledge.beat === "" && ledge.drawnAt.y === 536, () => after(700, () => {
+                        expect("he lands on the floor under him, stood with his bag on, and "
+                            + "is held there for as long as she sits unsaid: never gone, and "
+                            + "never by the screen's top",
+                            [ledge.pose, ledge.puppyAt, ledge.drawnOn.floors, ledge.lifted,
+                                blank, flew()],
+                            ["puppyPostingB", from, true, 0, 0, false]);
+                        ends();
+                    }));
+                });
             });
         });
     }

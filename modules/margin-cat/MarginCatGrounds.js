@@ -77,12 +77,13 @@ function lands(tiles, spans, level, ground) {
 }
 
 // Whether the puppy is all there is of a row, as the ledge `stands`:
-// packed, its bag on, on its feet on the ledge's own level, as it is on
-// its way after her (a real niri under load, 2026-12-17: her window was
-// taken into a column as it ran the last of its way to her, and it ran
-// on, hailed and stood where no window was).
+// packed, its bag on, stood or in a stride on the ledge's own level,
+// nothing laid and no bag down, as it is on its way after her (a real
+// niri under load, 2026-12-17: her window was taken into a column as it
+// ran the last of its way to her, and it ran on, hailed and stood where
+// no window was).
 function afoot(stands) {
-    return stands.puppy?.set === "laden" && (stands.puppy.lifted ?? 0) === 0
+    return ["laden", "afoot"].includes(stands.puppy?.set) && (stands.puppy.lifted ?? 0) === 0
         && stands.lie.length === 0 && stands.bag === null;
 }
 
@@ -191,8 +192,11 @@ function falls(fall, at) {
     // Beside her it's at her height and no lower: its own fall would edge
     // it past her a turn and back the next.
     const own = at.her ?? begun.from + Ways.fallen(speed, (at.clock - begun.at) / 1000);
-    const y = Math.min(at.to, Math.max(at.y, own));
-    return { y, landed: y >= at.to - 0.5, fall: { from: begun.from,
+    const down = Math.min(at.to, Math.max(at.y, own));
+    // Landed, it's on its ground to the pixel, not the half a pixel short it was let land at.
+    const landed = down >= at.to - 0.5;
+    const y = landed ? at.to : down;
+    return { y, landed, fall: { from: begun.from,
         at: at.clock - lasted(speed, y - begun.from) * 1000 } };
 }
 

@@ -235,16 +235,18 @@ QtObject {
         const packed = (pose, lifted) => Object.assign(Mail.bare(), { side: -1,
             puppy: Object.assign(Mail.posed(pose, 120, "laden", -1), { lifted, past: 1 }) });
         const strides = packed("puppyPostingDOn", 0);
+        strides.puppy.set = "afoot";
         expect("packed with its bag on, on its feet on the ledge's level and nothing laid, "
             + "it's afoot: its own square is all its row, and it falls from a stand where it "
             + "was in its stride and is stood there as it lands",
-            [Grounds.afoot(strides), Grounds.afoot(packed("puppyPostingTucked", 6)),
+            [[strides, packed("puppyPostingB", 0)].map(Grounds.afoot),
+                Grounds.afoot(packed("puppyPostingTucked", 6)),
                 Grounds.afoot(sat), Grounds.afoot(Object.assign({}, strides, { bag: 51 })),
                 Grounds.taken({ middle: 432, side: -1, pixel: 2 }, null, 64, strides.puppy),
                 Grounds.halted(strides).puppy, Grounds.halted(sat) === sat,
                 Grounds.aloft(Grounds.halted(strides), 400).puppy.pose,
                 Grounds.thuds(Grounds.halted(strides), { slowdown: 1, ends: 400 }).done.puppy.pose],
-            [true, false, false, false,
+            [[true, true], false, false, false,
                 { from: 128, to: 192 },
                 { pose: Mail.DRAWN.posts[Trots.STOOD], x: 120, faces: -1, set: "laden", past: 1 },
                 true, "puppyPostingDroppingA", Mail.DRAWN.posts[Trots.STOOD]]);

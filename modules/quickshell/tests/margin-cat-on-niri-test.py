@@ -2502,6 +2502,27 @@ def rounds_a_stack(shell: Shell, upper: Json, lower: Json) -> list[str]:
     return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
 
 
+def falls_as_its_top_goes(shell: Shell, lower: Json) -> bool:
+    """Take her window into the column beside it and say whether the puppy's row fell.
+
+    She has just sat on that window and the puppy is on its way to her along its top, or by a
+    slow machine has halted there and begun to lay the pile out. niri says her window at the
+    screen's foot until it has laid the column out, she sat with no seat said, and nothing is
+    left where its top was. On main the ledge took her for gone once that lasted over a tenth
+    of a second, and pile and puppy vanished (two other writers' checks, 2026-12-17, on busy
+    machines); held through it, the puppy ran on, hailed and stood where no window was. It
+    falls where it is, or the row with it, and from where it lands it goes to her and lays the
+    pile out on the lower row.
+    """
+    since = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-left")
+    heard(shell, flush_on_a_lower_row(lower), since)
+    laid_beside(shell, lower, since, letters=2)
+    said, _ = shell.said_since(since)
+    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    return any(at is not None and at["ledge"]["beat"] == "falls" for at in seen)
+
+
 def laid_on_the_floor(letters: int) -> Callable[[str], bool]:
     """Say whether a report has her sat on the floor, this many letters laid, the puppy by."""
 
@@ -2656,10 +2677,10 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     since = shell.mark()
     lower = shell.opened("a row the puppy follows her down to")
     sits_over(shell, lower, since)
-    since = shell.mark()
-    shell.as_account("niri msg action consume-or-expel-window-left")
-    heard(shell, flush_on_a_lower_row(lower), since)
-    laid_beside(shell, lower, since, letters=2)
+    assert falls_as_its_top_goes(shell, lower), (
+        "her window went into the column beside it and the puppy never fell: it stood where "
+        "no window was"
+    )
     over += rounds_a_stack(shell, first, lower)
     assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
     wake(shell)
