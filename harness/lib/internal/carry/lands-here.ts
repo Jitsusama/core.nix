@@ -145,6 +145,7 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 			records: treeRecordDir(),
 			machine: thisMachine(),
 			handover: handoverOf(asked.workspaces, asked.hypha, named.from),
+			leftFrom: handoverOf(asked.workspaces, asked.hypha, thisMachine()),
 			room: roomShared(),
 			fenceFor: arrivalFence,
 			// As an arrival asks: a record that can't be read counts as running.

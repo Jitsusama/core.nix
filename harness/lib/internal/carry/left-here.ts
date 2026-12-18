@@ -106,6 +106,19 @@ export type GivesWay = (
 	local: string,
 ) => Promise<GaveWay>;
 
+/**
+ * Why a branch standing at `local` in the tree at `path` would stay
+ * where the carried `tree` came, or nothing where it may give way.
+ * It reads and writes nothing down, so a machine asked before a
+ * carry is made asks it too ([`lands.ts`](lands.ts)).
+ */
+export type StaysHere = (
+	git: ViewGit,
+	tree: Pick<HandedTree, "branch">,
+	path: string,
+	local: string,
+) => Promise<string | undefined>;
+
 /** What an arrival is handed of this machine that says whether a branch here is its session's own to move. */
 export interface LeftArriving {
 	/**
@@ -273,6 +286,30 @@ async function keptBefore(
 }
 
 /**
+ * What says whether a branch here would stay for the arrival `left`
+ * is handed for, whose records `holding` names, before anything is
+ * kept; nothing where the arrival knows no leaving of this machine
+ * or writes no tree down, so every such branch stays.
+ */
+export function staysHere(
+	left: LeftArriving,
+	holding: Holding | undefined,
+): StaysHere | undefined {
+	const { leftFrom } = left;
+	if (leftFrom === undefined || holding === undefined) return undefined;
+	const asked: LeftHere = { ...left, leftFrom, holding };
+	return async (git, tree, path, local) => {
+		const stays =
+			notLeftSo(asked, path, tree.branch, local) ?? notOwnAlone(asked, path);
+		if (stays !== undefined) return stays;
+		return (await git.said("symbolic-ref", "-q", "--short", "HEAD")) ===
+			tree.branch
+			? undefined
+			: "the tree there is on another branch, and a branch it isn't on may be another tree's";
+	};
+}
+
+/**
  * What asks a branch here to give way for the arrival `left` is
  * handed for, whose records `holding` names; nothing where the
  * arrival knows no leaving of this machine or writes no tree down, so
@@ -282,9 +319,8 @@ export function givesWay(
 	left: LeftArriving,
 	holding: Holding | undefined,
 ): GivesWay | undefined {
-	const { leftFrom } = left;
-	if (leftFrom === undefined || holding === undefined) return undefined;
-	const asked: LeftHere = { ...left, leftFrom, holding };
+	const judged = staysHere(left, holding);
+	if (judged === undefined || holding === undefined) return undefined;
 	const notes = left.aside?.notes ?? join(stateDir("work"), ASIDE_CHECKOUTS);
 	const now = left.aside?.now ?? Date.now;
 	// What the sweep's git is held to, which runs fenced whoever asks.
@@ -294,17 +330,8 @@ export function givesWay(
 		trees: left.trees ?? cutTreeDir(),
 	};
 	return async (git, tree, path, local) => {
-		const stays =
-			notLeftSo(asked, path, tree.branch, local) ?? notOwnAlone(asked, path);
+		const stays = await judged(git, tree, path, local);
 		if (stays !== undefined) return { stays };
-		if (
-			(await git.said("symbolic-ref", "-q", "--short", "HEAD")) !== tree.branch
-		) {
-			return {
-				stays:
-					"the tree there is on another branch, and a branch it isn't on may be another tree's",
-			};
-		}
 		const checkout = checkoutOf(path, holding.home);
 		if (refusedIn(checkout, sweeps) === undefined) {
 			try {
