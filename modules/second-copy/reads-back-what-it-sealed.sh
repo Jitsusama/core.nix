@@ -5,13 +5,17 @@
 # as sshd does, with keys made here. A full copy is fetched sealed and
 # signed, a day later a differential, a file reads back out of each byte
 # for byte once a restore is asked and the keeper brings its copies, the
-# older differential goes only once a newer is counted, a root past its
-# bound is left out and said, a forged copy is refused by both ends, a
-# copy signed by another key is not kept, a call rests the copy and a
-# silent machine stands the keeper down, a stale copy fails the check, a
-# line of either list no run wrote and an ask in other words reach no
-# shell, a machine that lost its own list makes and removes nothing, and
-# roots too large or a keeper with no room get nothing.
+# older differential goes only once a newer is counted, a folder past a
+# root's bound is taken apart as far down as the settings say, so what
+# is small in it is carried and only what is itself past the bound is
+# left out, status names what the newest copy carried and left out with
+# the bytes of each, a full is made anew once the roots are chosen
+# otherwise, a forged copy is refused by both ends, a copy signed by
+# another key is not kept, a call rests the copy and a silent machine
+# stands the keeper down, a stale copy fails the check, a line of either
+# list no run wrote and an ask in other words reach no shell, a machine
+# that lost its own list makes and removes nothing, and roots too large
+# or a keeper with no room get nothing.
 #   bash reads-back-what-it-sealed.sh SECOND_COPY SECOND_COPY_KEEP
 set -euo pipefail
 
@@ -21,7 +25,7 @@ here=$(mktemp -d)
 home=${here}/home
 far=${here}/far
 mkdir -p "${home}/Documents/deep" "${home}/Pictures" "${home}/big" "${home}/checkouts" \
-  "${home}/.keys" "${home}/.browser/Cache"
+  "${home}/.keys" "${home}/.browser/Cache" "${home}/mixed/within/deep" "${home}/mixed/within/Cache"
 
 fail() {
   echo "reads-back-what-it-sealed: $*" >&2
@@ -50,6 +54,16 @@ echo "fetched again" >"${home}/.browser/Cache/blob"
 echo "a bookmark" >"${home}/.browser/Bookmarks"
 echo "held by a remote" >"${home}/checkouts/code"
 head -c 300000 /dev/urandom >"${home}/big/film"
+# A folder past a root's bound that holds small things beside large ones,
+# one, two and three folders down.
+echo "small, beside something large" >"${home}/mixed/small.txt"
+echo "small, and hidden" >"${home}/mixed/.hidden"
+echo "small, two folders down" >"${home}/mixed/within/small.txt"
+echo "small, three folders down" >"${home}/mixed/within/deep/small.txt"
+echo "fetched again, two folders down" >"${home}/mixed/within/Cache/blob"
+for large in mixed mixed/within mixed/within/deep; do
+  head -c 300000 /dev/urandom >"${home}/${large}/large"
+done
 # tar keeps the time of its list to the second, and copies again whatever
 # was written within that second, so the files age past one before a copy.
 sleep 2
@@ -57,12 +71,13 @@ sleep 2
 settings=${here}/settings.json
 settings_with() {
   jq -n --arg here "${here}" --arg recipient "$(age-keygen -y "${here}/identity")" \
-    --arg signer "$(cut -d' ' -f1,2 "${here}/signer.pub")" --argjson full_most "$1" '{
+    --arg signer "$(cut -d' ' -f1,2 "${here}/signer.pub")" --argjson full_most "$1" \
+    --argjson root_depth "${2:-2}" '{
       home: ($here + "/home"), state: ($here + "/state"), machine: "a-machine",
       keeper: "its-keeper", bounds: [],
       roots: [".keys", ".browser", ".gone"], plain: true, leaveOut: ["checkouts"],
-      without: [".browser/Cache"],
-      rootMost: 200000, fullMost: $full_most, writesMost: 1000000,
+      without: [".browser/Cache", "mixed/within/Cache"],
+      rootMost: 200000, rootDepth: $root_depth, fullMost: $full_most, writesMost: 1000000,
       everyHours: 24, fullEveryDays: 30, staleDays: 7, fetchesMost: 64,
       recipients: [$recipient], identities: ["/nowhere/identity", ($here + "/identity")],
       rate: null, sign: { key: ($here + "/signer"), agent: null, signer: $signer },
@@ -131,8 +146,30 @@ keeps_with "${here}/signer" 4000000
 full=$(find "${far}" -name '*-full.tar.zst.age')
 [[ -n ${full} && -s ${full}.sig ]] || fail "the full copy or its signature is missing: $(ls "${far}")"
 ! grep -q "a letter kept nowhere else" "${full}" || fail "the full copy holds a file's words unsealed"
-grep -q "left out big" "${here}/said" || fail "the run didn't say it left out the root past its bound: $(<"${here}/said")"
-"${program}" status "${settings}" | grep -q "big (" || fail "status doesn't name the root left out"
+grep -q "left out big/film" "${here}/said" || fail "the run didn't say it left out the file past a root's bound: $(<"${here}/said")"
+
+# Status names what that copy carried and what it left out, each with
+# its bytes as tar writes it: a folder past a root's bound is taken
+# apart two folders down, what is under the bound there is a root of
+# its own, a file past it is left out, a folder past it two down is
+# left out whole, and what the settings leave out is neither.
+said_of_it() { "${program}" status "${settings}"; }
+says() { grep -qxF -- "$1" <<<"$(said_of_it)"; }
+says "The newest copy carried 8 roots of 10752 bytes in all, each as tar writes it whole, before it is packed and sealed:" ||
+  fail "status doesn't count the roots the copy carried and their bytes: $(said_of_it)"
+for carried in "Documents (2048 bytes)" "note.txt (1024 bytes)" ".keys (1536 bytes)" \
+  ".browser (1536 bytes)" "mixed/small.txt (1024 bytes)" "mixed/.hidden (1024 bytes)" \
+  "mixed/within/small.txt (1024 bytes)"; do
+  says "  ${carried}" || fail "status doesn't name ${carried} among what the copy carried: $(said_of_it)"
+done
+says "Left out of it, each past a root's bound of 200000 bytes; a folder past it is taken apart 2 deep and no further:" ||
+  fail "status doesn't say what was left out, or how far down a folder is taken apart: $(said_of_it)"
+for left_out in "big/film (300544 bytes)" "mixed/large (300544 bytes)" \
+  "mixed/within/large (300544 bytes)" "mixed/within/deep (302080 bytes)"; do
+  says "  ${left_out}" || fail "status doesn't name ${left_out} among what was left out: $(said_of_it)"
+done
+! grep -qE "^  (big|mixed|mixed/within|mixed/within/Cache|checkouts) \(" <<<"$(said_of_it)" ||
+  fail "status names a folder taken apart, or one the settings leave out, as a root: $(said_of_it)"
 [[ -e ${far}/HOW-TO-OPEN.txt ]] || fail "no note beside the copies says how to open one"
 [[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check failed with a copy kept as sent: $(<"${here}/said")"
 
@@ -162,7 +199,11 @@ read_back Documents/deep/letter.txt -on-
 read_back note.txt -full
 read_back .keys/id -full
 read_back .browser/Bookmarks -full
-for kept_out in .browser/Cache/blob checkouts/code big/film; do
+read_back mixed/small.txt -full
+read_back mixed/.hidden -full
+read_back mixed/within/small.txt -full
+for kept_out in .browser/Cache/blob checkouts/code big/film mixed/large mixed/within/large \
+  mixed/within/deep/small.txt mixed/within/Cache/blob; do
   asks_back "${kept_out}"
   [[ ! -e ${here}/back ]] || fail "${kept_out} is in a copy, though the settings leave it out"
   "${program}" status "${settings}" | grep -q "no kept copy" || fail "status doesn't say no copy holds ${kept_out}"
@@ -176,8 +217,20 @@ first=$(find "${far}" -name '*-on-*.age')
 sleep 1
 echo "another picture" >"${home}/Pictures/two.jpg"
 echo "the note, written again" >"${home}/note.txt"
+# And a folder taken apart can hold more entries than a reader wants a
+# line each of: 45 more here, so 53 roots, of which status names the 40
+# largest and sums the rest.
+for more in $(seq 45); do
+  echo "one of many" >"${home}/mixed/many-${more}"
+done
 [[ $(fetches) == 0 ]] || fail "the second differential's run failed: $(<"${here}/said")"
 [[ $(copies) == 2 && ! -e ${first} ]] || fail "the older differential is still there, or more went than it: $(ls "${far}")"
+says "The newest copy carried 53 roots of 57856 bytes in all, each as tar writes it whole, before it is packed and sealed:" ||
+  fail "status doesn't count the roots of a folder taken apart into many: $(said_of_it)"
+says "  and 13 smaller, of 13312 bytes between them" || fail "status doesn't sum the roots past the 40 it names: $(said_of_it)"
+[[ $(grep -c '^  .* ([0-9]* bytes)$' <<<"$(said_of_it)") == 44 ]] ||
+  fail "status names other than the 40 largest roots carried and the 4 left out: $(said_of_it)"
+read_back mixed/many-45 -on-
 read_back Pictures/two.jpg -on-
 read_back note.txt -on-
 read_back Documents/deep/letter.txt -on-
@@ -222,6 +275,36 @@ days_pass 30
 [[ $(copies) == 1 && ! -e ${full} ]] || fail "after a second full the keeper holds more than it: $(ls "${far}")"
 read_back Documents/deep/letter.txt -full
 
+# A full made by a second-copy from before a copy kept what chose its
+# roots, as the first one after this program replaces that one, is not
+# built on: a file that is a root only now, older than that full, would
+# be in neither copy. A new full replaces it.
+jq -c 'del(.chosen)' "${here}/state/kept.jsonl" >"${here}/aged"
+mv "${here}/aged" "${here}/state/kept.jsonl"
+older=$(find "${far}" -name '*-full.tar.zst.age')
+days_pass 2
+sleep 1
+[[ $(fetches) == 0 ]] || fail "the run over a full that kept no word of its roots failed: $(<"${here}/said")"
+grep -q "chosen otherwise" "${here}/said" || fail "the machine didn't say why a full is made anew: $(<"${here}/said")"
+[[ $(copies) == 1 && ! -e ${older} ]] || fail "a full that kept no word of its roots was built on, not replaced: $(ls "${far}")"
+
+# So is one made with the roots chosen otherwise: here no folder past a
+# root's bound is taken apart, so each is left out whole, and nothing in
+# one is held.
+settings_with 1000000 0
+older=$(find "${far}" -name '*-full.tar.zst.age')
+days_pass 2
+sleep 1
+[[ $(fetches) == 0 ]] || fail "the run after the roots were chosen otherwise failed: $(<"${here}/said")"
+[[ $(copies) == 1 && ! -e ${older} ]] || fail "a full whose roots were chosen otherwise was built on, not replaced: $(ls "${far}")"
+says "Left out of it, each past a root's bound of 200000 bytes; a folder past it is taken apart 0 deep and no further:" ||
+  fail "status doesn't say that no folder is taken apart: $(said_of_it)"
+says "  big (301056 bytes)" || fail "status doesn't name a root left out whole: $(said_of_it)"
+! grep -q "^  mixed/" <<<"$(said_of_it)" || fail "a root was taken apart though the settings say none is: $(said_of_it)"
+asks_back mixed/small.txt
+[[ ! -e ${here}/back ]] || fail "mixed/small.txt is in a copy, though its root is left out whole"
+read_back Documents/deep/letter.txt -full
+
 # A line in either list of what is kept that no run wrote reaches no
 # shell, and neither does an ask in words of another's.
 for list in "${here}/state/kept.jsonl" "${far}/kept.jsonl"; do
@@ -258,6 +341,8 @@ settings_with 100
 days_pass 2
 [[ $(fetches) == 1 ]] || fail "roots past the full's bound were sent: $(<"${here}/said")"
 [[ $(copies) == 1 ]] || fail "a refused copy changed what the keeper holds"
+grep -q "The roots, the largest first: Pictures (2560 bytes), Documents (2048 bytes), " "${here}/said" ||
+  fail "the machine didn't name the roots past the bound with the bytes of each: $(<"${here}/said")"
 [[ $(ends "${program}" check "${settings}") == 1 ]] || fail "the check passed with roots past the bound"
 
 echo "reads-back-what-it-sealed: every case holds"

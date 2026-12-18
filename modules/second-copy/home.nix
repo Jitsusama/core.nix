@@ -29,6 +29,10 @@
 #     signer = "...";
 #   };
 #
+# and, in `sshAlso`, whatever more its ssh needs to reach that machine,
+# as the account there where it is named otherwise. Which ssh asks is
+# this module's to say: on a Mac Apple's, which `asksBy` below says why.
+#
 # With neither, nothing runs. The keeper can open a copy only where one
 # of the recipients' keys is its own, so leave its key out and it holds
 # what it can't read. It could still lay a copy of its own making beside
@@ -46,6 +50,15 @@
 # The keeper holds one full and the newest differential, removes an older
 # copy only once the machine counts a newer one whose sum the keeper read
 # for itself, and takes nothing that would put its folder past `most`.
+#
+# A copy is made of roots, each no larger than `rootMost`: a folder past
+# it is taken apart, `rootDepth` folders down at most, so the small
+# things beside a large one are carried and only what is itself past the
+# bound is left out, and `status` names the roots the newest copy
+# carried and each it left out, with their bytes. All of them together
+# past `fullMost` and no copy is made, which the hourly look then fails
+# on. Where the settings that choose the roots change, the next copy is
+# a full, since a differential passes by a file that is newly a root.
 #
 # No command of it is on the path. On the machine copied,
 # `systemctl --user cat second-copy` names the program and its settings,
@@ -91,6 +104,7 @@ let
         identities
         fullMost
         rootMost
+        rootDepth
         writesMost
         everyHours
         fullEveryDays
@@ -125,30 +139,31 @@ let
           if keep.folder != null then keep.folder else ".local/state/second-copy/${machine}"
         );
         key = fromHome (if keep.key != null then keep.key else ".ssh/second-copy-${machine}");
-        # The one host key the machine is taken by, so the keeper asks it
-        # or nothing.
-        ssh = keep.ssh ++ [
-          "-o"
-          "UserKnownHostsFile=${pkgs.writeText "second-copy-${machine}-host-key" "${keep.from} ${keep.hostKey}\n"}"
-          "-o"
-          "GlobalKnownHostsFile=/dev/null"
-          "-o"
-          "StrictHostKeyChecking=yes"
-        ];
+        ssh = keep.asks;
       }
     )
   ) cfg.keeps;
+  # The ssh a keeper asks by. On a Mac it is Apple's, by its path, and
+  # not the one nix builds, which is on the keeper's path: that one is
+  # signed ad hoc, by no team, and from a Mac it reaches no machine of the
+  # home network, saying «ssh: connect to host <the machine> port 22: No
+  # route to host» to the machine's name and to its address alike, where
+  # /usr/bin/ssh reaches the same port at once (a keeper's first run, 18
+  # December 2026; that macOS keeps the local network from a program
+  # signed so is our reading of it, not read in Apple's source). `-F
+  # /dev/null` has Apple's read no configuration file, the account's or
+  # the Mac's, so a run asks by the words written here and no others.
+  asksBy =
+    if isDarwin then
+      [
+        "/usr/bin/ssh"
+        "-F"
+        "/dev/null"
+      ]
+    else
+      [ "ssh" ];
   plainName = lib.types.strMatching "[A-Za-z0-9._-]+";
   publicKey = lib.types.strMatching "[a-z0-9@.-]+ [A-Za-z0-9+/=]+( [A-Za-z0-9@. -]+)?";
-  # What a machine that sent its copies over ssh said, read by nothing
-  # since the keeper fetches; each goes once no machine says it.
-  retired =
-    type:
-    lib.mkOption {
-      type = lib.types.nullOr type;
-      default = null;
-      visible = false;
-    };
 in
 {
   options.jitsusama.second-copy = {
@@ -258,9 +273,29 @@ in
       default = 2 * gibibyte;
     };
     rootMost = lib.mkOption {
-      description = "The most bytes one root may hold; one past it is left out, and status names it.";
+      description = ''
+        The most bytes one root may hold. A file past it is left out, and
+        a folder past it is taken apart as `rootDepth` says; status names
+        what a copy carried and what it left out, each with its bytes.
+      '';
       type = lib.types.ints.positive;
       default = gibibyte;
+    };
+    rootDepth = lib.mkOption {
+      description = ''
+        How many folders down a root past `rootMost` is taken apart, each
+        entry in it weighed as a root of its own: one under the bound is
+        carried, and one past it is taken apart in its turn, or left out
+        where it is a file or this far down. Two, so that a large folder
+        costs the copy that folder alone where the small things beside
+        it lie in a folder that holds nothing else; each one more
+        carries the small entries of the large folders within, which
+        can be most of what the bound was keeping out. At 0 a root past
+        the bound is left out whole. A change of it has the next copy
+        made as a full.
+      '';
+      type = lib.types.ints.unsigned;
+      default = 2;
     };
     writesMost = lib.mkOption {
       description = "The bytes a copy's making may write to this machine's drive before it stops itself.";
@@ -356,74 +391,118 @@ in
       description = "The machines this one keeps the copies of, each by its name.";
       default = { };
       type = lib.types.attrsOf (
-        lib.types.submodule {
-          options = {
-            from = lib.mkOption {
-              description = "The machine, as this account's ssh reaches it.";
-              type = plainName;
+        lib.types.submodule (
+          { name, config, ... }:
+          {
+            options = {
+              from = lib.mkOption {
+                description = "The machine, as this account's ssh reaches it.";
+                type = plainName;
+              };
+              hostKey = lib.mkOption {
+                description = "The machine's sshd's host key, kind and key: the keeper asks no other.";
+                type = publicKey;
+              };
+              signer = lib.mkOption {
+                description = "The key the machine signs each copy with, kind and key, as it names its `sign.signer`.";
+                type = publicKey;
+              };
+              key = lib.mkOption {
+                description = ''
+                  The file of the key this machine asks with, from the home
+                  down, which a run makes where it is missing and says the
+                  public half of. Left out, it is .ssh/second-copy-<machine>.
+                '';
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+              };
+              folder = lib.mkOption {
+                description = ''
+                  The folder the copies are kept in, from the home down: one
+                  nothing syncs elsewhere and no keeper of the disk clears.
+                  Left out, it is .local/state/second-copy/<machine>.
+                '';
+                type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._/-]+");
+                default = null;
+              };
+              most = lib.mkOption {
+                description = "The most bytes that folder may hold: a copy that would pass it is not kept.";
+                type = lib.types.ints.positive;
+                default = 8 * gibibyte;
+              };
+              minute = lib.mkOption {
+                description = "The minute of each hour this machine asks at.";
+                type = lib.types.ints.between 0 59;
+                default = 43;
+              };
+              ssh = lib.mkOption {
+                description = ''
+                  The ssh a run asks the machine with, and what it is asked
+                  with whichever machine it is. On a Mac it is Apple's, by
+                  its path and reading no configuration file, since the ssh
+                  nix builds reaches no machine of the home network from
+                  one; elsewhere it is the ssh nix builds. What one pair of
+                  machines needs beside it goes in `sshAlso`, so that this
+                  stays the module's to say.
+                '';
+                type = lib.types.listOf lib.types.str;
+                default = asksBy ++ [
+                  "-o"
+                  "BatchMode=yes"
+                  "-o"
+                  "ConnectTimeout=10"
+                  "-o"
+                  "ServerAliveInterval=30"
+                  "-o"
+                  "ServerAliveCountMax=4"
+                ];
+                defaultText = lib.literalMD ''
+                  `/usr/bin/ssh -F /dev/null` on a Mac and `ssh` elsewhere, with `-o BatchMode=yes
+                  -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=4`
+                '';
+              };
+              sshAlso = lib.mkOption {
+                description = ''
+                  What that ssh is asked with beside, for this machine alone:
+                  the account it copies, where that is named otherwise than
+                  this one, or the kind of address that reaches it.
+                '';
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [
+                  "-l"
+                  "someone"
+                  "-o"
+                  "AddressFamily=inet"
+                ];
+              };
+              asks = lib.mkOption {
+                description = ''
+                  Every word a run asks the machine with, but the key and the
+                  ask itself, which the run adds: `ssh`, `sshAlso` and the
+                  one host key the machine is taken by.
+                '';
+                type = lib.types.listOf lib.types.str;
+                readOnly = true;
+              };
             };
-            hostKey = lib.mkOption {
-              description = "The machine's sshd's host key, kind and key: the keeper asks no other.";
-              type = publicKey;
-            };
-            signer = lib.mkOption {
-              description = "The key the machine signs each copy with, kind and key, as it names its `sign.signer`.";
-              type = publicKey;
-            };
-            key = lib.mkOption {
-              description = ''
-                The file of the key this machine asks with, from the home
-                down, which a run makes where it is missing and says the
-                public half of. Left out, it is .ssh/second-copy-<machine>.
-              '';
-              type = lib.types.nullOr lib.types.str;
-              default = null;
-            };
-            folder = lib.mkOption {
-              description = ''
-                The folder the copies are kept in, from the home down: one
-                nothing syncs elsewhere and no keeper of the disk clears.
-                Left out, it is .local/state/second-copy/<machine>.
-              '';
-              type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._/-]+");
-              default = null;
-            };
-            most = lib.mkOption {
-              description = "The most bytes that folder may hold: a copy that would pass it is not kept.";
-              type = lib.types.ints.positive;
-              default = 8 * gibibyte;
-            };
-            minute = lib.mkOption {
-              description = "The minute of each hour this machine asks at.";
-              type = lib.types.ints.between 0 59;
-              default = 43;
-            };
-            ssh = lib.mkOption {
-              description = "The ssh a run asks the machine with, and what it is asked with.";
-              type = lib.types.listOf lib.types.str;
-              default = [
-                "ssh"
+            # The one host key the machine is taken by, so the keeper asks it
+            # or nothing.
+            config.asks =
+              config.ssh
+              ++ config.sshAlso
+              ++ [
                 "-o"
-                "BatchMode=yes"
+                "UserKnownHostsFile=${pkgs.writeText "second-copy-${name}-host-key" "${config.from} ${config.hostKey}\n"}"
                 "-o"
-                "ConnectTimeout=10"
+                "GlobalKnownHostsFile=/dev/null"
                 "-o"
-                "ServerAliveInterval=30"
-                "-o"
-                "ServerAliveCountMax=4"
+                "StrictHostKeyChecking=yes"
               ];
-            };
-          };
-        }
+          }
+        )
       );
     };
-    to = {
-      host = retired lib.types.str;
-      folder = retired lib.types.str;
-      sum = retired lib.types.str;
-    };
-    most = retired lib.types.ints.positive;
-    ssh = retired (lib.types.listOf lib.types.str);
   };
 
   config = lib.mkMerge [
