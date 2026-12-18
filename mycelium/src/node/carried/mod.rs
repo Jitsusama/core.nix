@@ -46,8 +46,8 @@
 //! - `told_beside.rs`: a carry a worker this node made told it of,
 //!   made to a worker beside it: the session on its quest the node
 //!   gives the worker it went to, each minute, by the marks.
-//! - `gave_beside.rs`: a quest a sprout of this node's gave the
-//!   worker beside it, kept and told as a carry that left for it.
+//! - `gave_beside.rs`: a hypha a sprout of a node from before this
+//!   gave the worker beside it, told as a carry that left for it.
 //! - `sworn_beside.rs`: the same gift by the line a worker swore of
 //!   its carry, told by the worker it went to, where the one that
 //!   left is gone before this node heard it.

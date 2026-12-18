@@ -21,6 +21,11 @@ impl<S: Store> Shared<S> {
     /// read from the disk; what that reading drops is said in the
     /// node's log and stops no start.
     pub(super) async fn start_said_behind(&self, mut asked: Start) -> Reply {
+        // A new pi told to load a hypha a session here extends
+        // would be that hypha's second session.
+        if let Some(why) = self.loads_extended(&asked) {
+            return Err(why);
+        }
         if std::mem::take(&mut asked.behind).nobody() {
             return self.start(asked).await;
         }
