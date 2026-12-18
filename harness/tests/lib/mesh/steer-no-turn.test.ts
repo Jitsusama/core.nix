@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { steerWakes, wakingSteers } from "../../../lib/mesh/parked.ts";
 import { isPersonsTalk, steerFrom } from "../../../lib/mesh/steer.ts";
+import { heldAfter } from "../../../lib/mesh/steer-held.ts";
 import { asksVouch } from "../../../lib/mesh/steer-vouch.ts";
 
 const AT = "2026-12-18T06:40:00.000Z";
@@ -98,6 +99,17 @@ describe("a steer of words that says no_turn", () => {
 		expect(steerWakes(steer), "a peer nobody holds").toBe(false);
 		expect(steerWakes(steer, true), "a peer its person holds").toBe(false);
 		expect(wakingSteers([steer], undefined), "among what waits").toEqual([]);
+	});
+
+	it("lifts no hold, a cell's or the person's", () => {
+		const steer = read({ text: WORD, from: "machine", no_turn: true });
+		if (steer === undefined) throw new Error("read as no steer");
+
+		expect(heldAfter(steer, "cell")).toBe("cell");
+		expect(heldAfter(steer, "person")).toBe("person");
+		expect(
+			heldAfter(read({ text: WORD, from: "machine" }) ?? {}, "cell"),
+		).toBeUndefined();
 	});
 
 	// Pins: what stood before, and stands beside it.

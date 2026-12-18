@@ -33,13 +33,14 @@ import { automatedHeader } from "../../../lib/internal/automated.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import type { TurnOver } from "../../../lib/internal/session/turn-end.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
+import { isAddressShaped } from "../../../lib/mesh/address.ts";
 import {
 	inboxOf,
 	NOT_THE_PERSONS_STEER,
 	type Steer,
 } from "../../../lib/mesh/steer.ts";
 import { FROM_MACHINE } from "../../../lib/mesh/steer-who.ts";
-import { sayTalk, type TalkEvent } from "../../../lib/mesh/talk.ts";
+import { isTalkId, sayTalk, type TalkEvent } from "../../../lib/mesh/talk.ts";
 import type { MeshState } from "./mesh.ts";
 import { counts } from "./steer-counts.ts";
 
@@ -59,14 +60,19 @@ interface Kept {
 	readonly id?: string;
 }
 
-/** What a log entry keeps of the word it handed over, where it is one. */
+/**
+ * What a log entry keeps of the word it handed over, where it is one.
+ * Its address and id name a talk's file, so each is held to its shape
+ * here as it was when the steer was read.
+ */
 function keptIn(entry: Record<string, unknown>): Kept | undefined {
 	if (entry.type !== "custom_message" || entry.customType !== WORD) {
 		return undefined;
 	}
 	const { file, address, id } = isRecord(entry.details) ? entry.details : {};
 	if (typeof file !== "string" || typeof address !== "string") return undefined;
-	return { file, address, ...(typeof id === "string" ? { id } : {}) };
+	if (!isAddressShaped(address)) return undefined;
+	return { file, address, ...(isTalkId(id) ? { id } : {}) };
 }
 
 /** The file of the word a log entry says was heard, where it says one. */
