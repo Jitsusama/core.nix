@@ -101,9 +101,11 @@ if [[ ${said} != *"The run said last:"*"running 1 test"* ]]; then
 fi
 rm "${STAYS}/deaf"
 
-# What is no test hung: a build, which says nothing for minutes, and a
-# test that ran long and ended inside the bound.
-stays_run 1 "(a build)" "test tests::holds ... FAILED" "(ends)"
+# What is no test hung: a build, which says nothing for minutes, as
+# that of the doc tests after a test program that died and said no
+# result, and a test that ran long and ended inside the bound.
+stays_run 1 "running 1 test" "error: test failed, to rerun pass \`--lib\`" \
+  "   Doc-tests stand-in" "(a build)" "test tests::holds ... FAILED" "(ends)"
 if ((got != 0)) || [[ ${said} != *"red: holds"* ]]; then
   echo "FAIL a build that says nothing for longer than the bound is bounded by nothing: it" \
     "exited ${got}, saying: ${said}" >&2
