@@ -56,9 +56,10 @@ senses, so the words say a change's host as the node knows it
 (`github.com`, and `delta` for World). The node judges a
 want at its next gathering, so `want` waits up to 45 seconds
 for its record: one the node refused or ended is said at the
-want, with why, and lowered again, where it once came only as
-a later wait's result (a host misspelt on 6 December read as
-taken for a minute); one it says nothing of in time is said as
+want, with why, where it once came only as a later wait's
+result (a host misspelt on 6 December read as taken for a
+minute), and lowered again unless the node says the refusal
+can pass, below; one it says nothing of in time is said as
 not yet judged, and a wait that failed is said with why. A
 node that keeps the tray and can't wait on it is read in the
 wait's place, a quarter minute apart. A wait already under way
@@ -164,3 +165,31 @@ refused his mail and sent there: "how many times do I need to say
 that cloud machines need the same level of access?!". A wait's word
 is kept short, so its word of a refusal ends on saying that `read`
 says the way on.
+
+A want the node refuses only as things stand is kept
+([`extensions/mesh-workflow/tools/sense-refused.ts`](../tools/sense-refused.ts)).
+The node says `shut` on the record of a sound sense whose unit no
+row of its table opens to the cell, whose cell's fence it can't
+tell, or that the machine that made it shuts, and judges every
+sense a presence holds again at each gathering: as a presence
+changes, as its table's file is rewritten, as its maker opens a
+unit and as it starts. Until 18 December such a want was lowered
+at its answer, so once the table was opened nothing asked again
+and the cell read the unit itself for good; Joel, that day, wants
+every source "easily connected to any cell that needs it". So the
+want stays in the presence, one of the 64 a cell may hold, and
+`read` shows it as refused for now with the node's reason. The
+cell keeps which wants it was told stand so: the same refusal at a
+new number, as a node that started again writes it, ends no wait,
+and the first record that says the want taken ends one, or is said
+at the next `read`, once, as taken now that its unit is open, with
+what the unit holds where the node has read it. A wait on wants
+refused for now alone stands, where one on wants that can't change
+ends at once. The need for whoever keeps the table is told once a
+unit, at its first refusal, and a later refusal, read or want of
+that unit says to send none again. Both are carried with a wait
+and kept in the session's log beside what the units held, so a
+start again wakes no cell for a refusal it was told and tells no
+need twice. A refusal with no `shut`, as of a line its source can
+never answer or from a node that doesn't say it yet, is lowered at
+the want as before.
