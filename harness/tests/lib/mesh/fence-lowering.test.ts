@@ -61,9 +61,9 @@ describe("a node's answer to an ask to lower a session's fence", () => {
 				lowered: {
 					was: "fence",
 					at: "2026-12-18T09:00:00Z",
-					by: "session",
+					by: "agent",
 					asker: "TERN02",
-					asking_session: "019a0000-0000-7000-8000-000000000009",
+					asker_session: "019a0000-0000-7000-8000-000000000009",
 					why: "it drives the desktop",
 				},
 			}),
@@ -74,9 +74,9 @@ describe("a node's answer to an ask to lower a session's fence", () => {
 			lowered: {
 				was: "fence",
 				at: "2026-12-18T09:00:00Z",
-				by: "session",
+				by: "agent",
 				asker: "TERN02",
-				asking_session: "019a0000-0000-7000-8000-000000000009",
+				asker_session: "019a0000-0000-7000-8000-000000000009",
 				why: "it drives the desktop",
 			},
 		});
