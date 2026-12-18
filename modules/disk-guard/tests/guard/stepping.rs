@@ -12,7 +12,7 @@ use disk_guard::stepping::{Eases, Waits};
 use std::cell::Cell;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -52,28 +52,11 @@ fn after((waits, now): &mut (Eases, Rc<Cell<Duration>>), left: Option<&Status>, 
     wait.as_secs()
 }
 
-/// A healthy disk of a thousand bytes at `path` with `free` of them
-/// free, as a status says one a step measured.
+/// A healthy disk of a thousand gibibytes at `path` with `free` of
+/// them free, as a status says one a step measured.
 fn disk(path: &str, free: u64) -> FilesystemStatus {
-    FilesystemStatus {
-        waiting: false,
-        held: false,
-        unmeasured: None,
-        read: Moment::default(),
-        path: PathBuf::from(path),
-        band: Band::Healthy,
-        free,
-        total: 1000,
-        size: 1000,
-        used: 1000 - free,
-        forecast: None,
-        fill_per_hour: None,
-        full_at: None,
-        nix_floor: None,
-        floor_at: None,
-        says: String::new(),
-        exhausted: false,
-    }
+    let mut said = crate::notices::status(&[(path, Band::Healthy, free)], None);
+    said.filesystems.remove(0)
 }
 
 /// The status a step left that read `disks`.
@@ -224,6 +207,30 @@ fn halved() -> (Eases, Rc<Cell<Duration>>) {
     timed(&config("user", "50%", r#""sources": {},"#))
 }
 
+/// The seconds of each wait the loop asked for over `guard`, easing
+/// as `halved` does, and what it said of its steps. The clock moves
+/// through each wait; `ends` is then told how many waits there have
+/// been and handed the clock, and says whether the loop ends there.
+fn looped(
+    guard: &mut Guard,
+    mut ends: impl FnMut(usize, &Cell<Duration>) -> bool,
+) -> (Vec<u64>, String) {
+    let (eases, now) = halved();
+    let (mut waits, mut err) = (Vec::new(), Vec::new());
+    steps(
+        guard,
+        eases,
+        |wait: Duration| {
+            waits.push(wait.as_secs());
+            now.set(now.get() + wait);
+            ends(waits.len(), now.as_ref())
+        },
+        &mut Fake::default(),
+        &mut err,
+    );
+    (waits, String::from_utf8_lossy(&err).into_owned())
+}
+
 // Through the loop itself, over a guard whose disk reads what the case
 // says: a hundred megabytes, its first band at half of it. The clock
 // moves only as the case waits, so a step takes the time it says.
@@ -232,34 +239,23 @@ fn the_loop_waits_as_its_guard_eases_after_each_step_s_own_read_and_time() {
     let dir = tempfile::tempdir().unwrap();
     let (mut guard, free) = short_of_room(dir.path());
     free.store(90, Ordering::Relaxed);
-    let (eases, now) = halved();
-    let (mut waits, mut err) = (Vec::new(), Vec::new());
-    steps(
-        &mut guard,
-        eases,
-        |wait: Duration| {
-            waits.push(wait.as_secs());
-            now.set(now.get() + wait);
-            // What the step after this wait reads and takes: two
-            // megabytes fewer free after the third, five seconds after
-            // the fifth, and under sixty free after the seventh.
-            match waits.len() {
-                3 => free.store(88, Ordering::Relaxed),
-                5 => now.set(now.get() + Duration::from_secs(5)),
-                7 => free.store(55, Ordering::Relaxed),
-                _ => {}
-            }
-            waits.len() == 8
-        },
-        &mut Fake::default(),
-        &mut err,
-    );
+    let (waits, said) = looped(&mut guard, |waited, now| {
+        // What the step after this wait reads and takes: two
+        // megabytes fewer free after the third, five seconds after
+        // the fifth, and under sixty free after the seventh.
+        match waited {
+            3 => free.store(88, Ordering::Relaxed),
+            5 => now.set(now.get() + Duration::from_secs(5)),
+            7 => free.store(55, Ordering::Relaxed),
+            _ => {}
+        }
+        waited == 8
+    });
     assert_eq!(
         waits,
         [5, 15, 15, 5, 15, 5, 15, 5],
         "the loop didn't wait as an easing guard does after what each step read and \
-         how long it took: {}",
-        String::from_utf8_lossy(&err)
+         how long it took: {said}"
     );
 }
 
@@ -272,27 +268,16 @@ fn the_loop_keeps_its_step_after_one_that_failed_whatever_the_one_before_read() 
     let (mut guard, free) = short_of_room(dir.path());
     free.store(90, Ordering::Relaxed);
     let status = dir.path().join("status.json");
-    let (eases, now) = halved();
-    let (mut waits, mut err) = (Vec::new(), Vec::new());
-    steps(
-        &mut guard,
-        eases,
-        |wait: Duration| {
-            waits.push(wait.as_secs());
-            now.set(now.get() + wait);
-            // The third step measures a band, so it writes its status,
-            // whose place is a directory by then.
-            if waits.len() == 2 {
-                free.store(10, Ordering::Relaxed);
-                fs::remove_file(&status).unwrap();
-                fs::create_dir_all(status.join("x")).unwrap();
-            }
-            waits.len() == 3
-        },
-        &mut Fake::default(),
-        &mut err,
-    );
-    let said = String::from_utf8(err).unwrap();
+    let (waits, said) = looped(&mut guard, |waited, _| {
+        // The third step measures a band, so it writes its status,
+        // whose place is a directory by then.
+        if waited == 2 {
+            free.store(10, Ordering::Relaxed);
+            fs::remove_file(&status).unwrap();
+            fs::create_dir_all(status.join("x")).unwrap();
+        }
+        waited == 3
+    });
     assert_eq!(
         (waits, said.lines().count()),
         (vec![5, 15, 5], 2),
@@ -352,19 +337,7 @@ fn with_a_disk_unread(root: &Path) -> Guard {
 fn the_loop_keeps_its_step_while_a_disk_its_guard_watches_was_never_measured() {
     let dir = tempfile::tempdir().unwrap();
     let mut guard = with_a_disk_unread(dir.path());
-    let (eases, now) = halved();
-    let (mut waits, mut err) = (Vec::new(), Vec::new());
-    steps(
-        &mut guard,
-        eases,
-        |wait: Duration| {
-            waits.push(wait.as_secs());
-            now.set(now.get() + wait);
-            waits.len() == 3
-        },
-        &mut Fake::default(),
-        &mut err,
-    );
+    let (waits, said) = looped(&mut guard, |waited, _| waited == 3);
     assert_eq!(
         (
             waits,
@@ -373,7 +346,6 @@ fn the_loop_keeps_its_step_while_a_disk_its_guard_watches_was_never_measured() {
         ),
         (vec![5, 5, 5], 2, 1),
         "the loop eased while a disk its guard watches had never been measured, or \
-         the guard doesn't watch two disks with one of them in its status: {}",
-        String::from_utf8_lossy(&err)
+         the guard doesn't watch two disks with one of them in its status: {said}"
     );
 }
