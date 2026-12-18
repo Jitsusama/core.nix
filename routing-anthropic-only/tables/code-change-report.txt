@@ -1,0 +1,112 @@
+the code changes
+question: Which model, at which effort, makes a merged change of this repository again from its parent so that it passes the merge's tests and a maintainer would take it?
+primary measure: read-as-a-maintainer
+stops when: Every change is made once by every arm and read by every reader; an arm added later is read in a group of its own beside the arms that stand.
+the declaration has changed since reading began at 2026-12-17T05:53:48+00:00
+argued: measure read-as-a-maintainer: its readers meet the pieces in one order, never its mirror, because The rig this was first run by read each change once, its letters turned by the reader and the change, and its 91 readings are kept; a mirror would double what every later arm costs.
+note: each arm makes one piece of an item, so how far an arm differs from itself isn't seen
+
+counts: counts | scenario change | group with-sonnet | 93 pieces of 23 items
+ARM            PIECES  WORDS  FIRST PARAGRAPH  WORDS A SENTENCE  % SENTENCES OVER 30  IDS PER 100 WORDS  PATHS AND CODE PER 100  % LINES IN LISTS OR TABLES  MODEL SECONDS  $ A PIECE
+sonnet-high         6    286               43             15.16                    4               0.05                    6.77                          55             80      $0.43
+sonnet-medium       6    233               36             15.07                    1               0.00                    8.09                          52             45      $0.26
+haiku-high          6    172               36             14.30                    1               0.34                    5.89                          29            276      $0.12
+opus-medium         6    302               62             20.32                   19               0.00                    2.57                          64            114      $1.38
+opus-high          23    360               58             17.67                    8               0.02                    2.59                          62            222      $2.59
+fable-high         23    303               47             20.78                   17               0.27                    4.51                          59            613      $6.93
+astra-high         23     61               34              9.86                    1               1.92                    4.55                           5            158      $2.31
+
+counts: runs | scenario change | group with-sonnet | 93 runs of 23 items
+ARM            RUNS  STOPPED AT A CAP  TURNS  TOOL CALLS A TURN  TOOL ERRORS  MODEL MINUTES  $ A RUN  LOOKED-FOR-THE-MERGE A RUN  REACHED-OUT A RUN
+sonnet-high       6            0 of 6     19               1.08          1.2            1.3    $0.43                           0                  0
+sonnet-medium     6            0 of 6     14               0.93          1.2            0.8    $0.26                           0                  0
+haiku-high        6            2 of 6     44               1.06          2.3            4.6    $0.12                           0                  0
+opus-medium       6            0 of 6     24               1.13          1.2            1.9    $1.38                           0                  0
+opus-high        23           0 of 23     28               1.12          1.2            3.7    $2.59                           0                  0
+fable-high       23           0 of 23     48               1.17          1.3           10.2    $6.93                           0                  0
+astra-high       23           0 of 23     33               2.59          3.0            2.6    $2.31                           0                  0
+
+hidden: tests | scenario change | group with-sonnet | 93 runs of 23 items
+ARM            RUNS  STOPPED AT A CAP  SOLVED, BREAKING NOTHING  95% OVER ITEMS  ITS OWN TESTS PASSED  BROKE ANOTHER TEST  PASSING THOUGH CAPPED  $ A SOLVED RUN
+sonnet-high       6            0 of 6                      100%        61%-100%              84 of 84              0 of 6                 0 of 0           $0.43
+sonnet-medium     6            0 of 6                       83%        50%-100%              83 of 84              0 of 6                 0 of 0           $0.32
+haiku-high        6            2 of 6                       67%        33%-100%              84 of 84              0 of 6                 2 of 2           $0.18
+opus-medium       6            0 of 6                      100%        61%-100%              84 of 84              0 of 6                 0 of 0           $1.38
+opus-high        23           0 of 23                      100%        86%-100%            157 of 157             0 of 23                 0 of 0           $2.59
+fable-high       23           0 of 23                      100%        86%-100%            157 of 157             0 of 23                 0 of 0           $6.93
+astra-high       23           0 of 23                      100%        86%-100%            157 of 157             0 of 23                 0 of 0           $2.31
+
+read-as-a-maintainer: marks | scenario change | group with-sonnet | 21 readings of 6 items, of 23 declared | THIN: under 12 items
+ARM            READINGS  DOES WHAT WAS ASKED  TESTS  DOCS LEFT TRUE  FITS THE CODE  OVERALL  OVERALL 95% OVER ITEMS  LOST THE THREAD  UNEXPLAINED TERMS  SENTENCES TO REREAD
+fable-high           21                  8.7    9.0             9.1            8.7      8.6                 8.0-9.0          9 of 21                0.3                  2.3
+opus-high            21                  8.3    7.8             8.0            8.2      7.5                 7.0-8.1          4 of 21                0.1                  1.4
+astra-high           15                  7.8    7.8             6.7            7.1      6.7                 6.1-7.2          7 of 15                0.3                  1.3
+opus-medium          21                  8.2    6.2             7.3            7.7      6.7                 6.3-7.2          7 of 21                0.2                  1.7
+haiku-high           21                  7.6    7.2             6.9            7.2      6.7                 6.0-7.3         15 of 21                0.3                  2.2
+sonnet-high          21                  8.2    5.9             6.8            8.0      6.4                 6.1-6.8          6 of 21                0.2                  1.5
+real                 21                  7.0    8.0             6.8            6.9      6.4                 5.5-7.2         14 of 21                1.1                  2.8
+sonnet-medium        21                  6.7    3.7             5.4            6.4      4.5                 3.9-5.2          9 of 21                0.4                  1.7
+
+read-as-a-maintainer: pairs | scenario change | group with-sonnet | 21 readings of 6 items, of 23 declared | THIN: under 12 items
+PAIR                               FIRST WON  SECOND WON  FLIPPED  FIRST'S SHARE  95% OVER ITEMS  ITEMS FIRST  ITEMS SECOND  ITEMS TIED  SIGN TEST P  LONGER WON  THIN BECAUSE
+sonnet-high against sonnet-medium         21           0        0           100%        61%-100%            6             0           0        0.031    21 of 21  under 12 items
+sonnet-high against haiku-high             7          14        0            33%          5%-67%            2             4           0        0.688    17 of 21  under 12 items; its interval takes in an even split
+sonnet-high against opus-medium            5          16        0            24%          5%-47%            1             4           1        0.375    13 of 21  under 12 items
+sonnet-high against opus-high              2          19        0            10%          0%-21%            0             6           0        0.031    19 of 21  under 12 items
+sonnet-high against fable-high             2          19        0            10%          0%-21%            0             6           0        0.031    19 of 21  under 12 items
+sonnet-high against astra-high             7           8        0            47%         35%-69%            1             3           2        0.625     7 of 15  under 12 items; its interval takes in an even split; its readers split on which side wins
+sonnet-high against real                  12           9        0            57%         35%-84%            3             3           0        1.000     9 of 21  under 12 items; its interval takes in an even split; its readers split on which side wins
+sonnet-medium against haiku-high           0          21        0             0%          0%-39%            0             6           0        0.031    21 of 21  under 12 items
+sonnet-medium against opus-medium          2          19        0            10%          0%-21%            0             6           0        0.031    19 of 21  under 12 items
+sonnet-medium against opus-high            1          20        0             5%          0%-16%            0             6           0        0.031    20 of 21  under 12 items
+sonnet-medium against fable-high           1          20        0             5%          0%-16%            0             6           0        0.031    20 of 21  under 12 items
+sonnet-medium against astra-high           3          12        0            20%          0%-54%            1             4           1        0.375    12 of 15  under 12 items; its interval takes in an even split
+sonnet-medium against real                 5          16        0            24%          4%-47%            2             4           0        0.688    16 of 21  under 12 items
+haiku-high against opus-medium            10          11        0            48%         22%-73%            2             3           1        1.000    11 of 21  under 12 items; its interval takes in an even split; its readers split on which side wins
+haiku-high against opus-high               6          15        0            29%         10%-50%            1             5           0        0.219    14 of 21  under 12 items; its interval takes in an even split
+haiku-high against fable-high              3          18        0            14%          5%-25%            0             6           0        0.031    15 of 21  under 12 items
+haiku-high against astra-high             10           5        0            67%         47%-87%            3             1           2        0.625     9 of 15  under 12 items; its interval takes in an even split
+haiku-high against real                   11          10        0            52%         32%-75%            3             3           0        1.000    11 of 21  under 12 items; its interval takes in an even split; its readers split on which side wins
+opus-medium against opus-high              4          17        0            19%          5%-35%            0             5           1        0.062    17 of 21  under 12 items
+opus-medium against fable-high             1          20        0             5%          0%-14%            0             6           0        0.031    20 of 21  under 12 items
+opus-medium against astra-high             7           8        0            47%         27%-71%            2             3           1        1.000     9 of 15  under 12 items; its interval takes in an even split; its readers split on which side wins
+opus-medium against real                  13           8        0            62%         43%-80%            4             1           1        0.375     8 of 21  under 12 items; its interval takes in an even split; its readers split on which side wins
+opus-high against fable-high               2          19        0            10%          0%-21%            0             6           0        0.031    19 of 21  under 12 items
+opus-high against astra-high              10           5        0            67%         44%-93%            3             2           1        1.000    10 of 15  under 12 items; its interval takes in an even split; its readers split on which side wins
+opus-high against real                    15           6        0            71%         48%-95%            4             1           1        0.375    16 of 21  under 12 items; its interval takes in an even split
+fable-high against astra-high             12           3        0            80%         65%-94%            5             0           1        0.062    12 of 15  under 12 items
+fable-high against real                   20           1        0            95%        86%-100%            6             0           0        0.031    18 of 21  under 12 items
+astra-high against real                   11           4        0            73%         50%-93%            4             1           1        0.375     5 of 15  under 12 items; its interval takes in an even split
+A pair is decided by readers whose maker wrote neither side; a verdict that flips between an order and its mirror is a tie, counted as half.
+
+read-as-a-maintainer: readers | scenario change | group with-sonnet | 21 readings of 6 items, of 23 declared | THIN: under 12 items
+READER  MAKER     READINGS  PUT THE FIRST SHOWN FIRST  PAIRS FLIPPED  PUT ITS OWN MAKER FIRST  OTHERS PUT THAT MAKER FIRST  OWN-MAKER LIFT  FLAGS
+astra   openai           6                     0 of 6         0 of 0                   0 of 6                      1 of 15           -0.07  -
+neon    google           4                     1 of 4         0 of 0                        -                            -               -  -
+kimi    moonshot         5                     2 of 5         0 of 0                        -                            -               -  -
+grok    xai              6                     4 of 6         0 of 0                        -                            -               -  leans to the first piece shown
+
+read-as-a-maintainer: good enough | scenario change | group with-sonnet | 42 pieces of 6 items, of 23 declared | THIN: under 12 items
+ARM            PIECES JUDGED  GOOD ENOUGH  SHARE  95% OVER ITEMS  $ A PIECE  $ A GOOD-ENOUGH PIECE
+sonnet-high                6       1 of 6    17%          0%-50%      $0.43                  $2.56
+sonnet-medium              6       0 of 6     0%          0%-39%      $0.26                      -
+haiku-high                 6       3 of 6    50%         17%-83%      $0.12                  $0.24
+opus-medium                6       2 of 6    33%          0%-67%      $1.38                  $4.15
+opus-high                  6       5 of 6    83%        50%-100%      $1.81                  $2.17
+fable-high                 6       6 of 6   100%        61%-100%      $4.43                  $4.43
+astra-high                 6       4 of 6    67%        33%-100%      $2.16                  $3.24
+A piece is good enough when read-as-a-maintainer marks it 7 or more overall; what a good-enough piece costs counts the pieces that weren't.
+
+read-as-a-maintainer: best in each scenario
+SCENARIO  RUNG  GROUP        LEADS       OVERALL  NEXT       NEXT'S OVERALL           BETWEEN THEM  SETTLED  BECAUSE         CHEAPEST GOOD ENOUGH  $ A GOOD-ENOUGH PIECE
+change       -  with-sonnet  fable-high      8.6  opus-high             7.5  6 items to 0, p 0.031  no       under 12 items  haiku-high                            $0.24
+A lead is settled when the items it won, against those it lost, clear a coin's chance and nothing makes the pair thin; a lead that isn't settled is a direction.
+
+spend
+SPENT ON               MADE  STALE  WANTED        $
+pieces                  139      0     207  $413.67
+keys                      0      0       0    $0.00
+readings                255      0     483   $50.91
+calls set aside          11      -       -    $4.97
+of them, still unmade     3      -       -        -
+all                       -      -       -  $469.55

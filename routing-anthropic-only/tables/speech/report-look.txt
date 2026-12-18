@@ -1,0 +1,62 @@
+the speech ladder
+question: Which model, effort, standing text or arrangement speaks to the person so they follow it in one read, at each size from a line to a report?
+primary measure: read-cold
+stops when: Every session is read on every rung by every reader; an arm added later is read in a group of its own beside the arms that stand.
+the declaration has changed since reading began at 2026-12-17T05:34:46+00:00
+argued: measure read-cold: its readers meet the pieces in one order, never its mirror, because The ladder this was first run by read each cell once, its letters turned by the reader and the session, and its 3,944 readings are kept; a mirror would double what every later arm costs.
+argued: measure read-at-a-glance: its readers meet the pieces in one order, never its mirror, because The ladder this was first run by read each cell once, its letters turned by the reader and the session, and its readings are kept; a mirror would double what every later arm costs.
+note: each arm makes one piece of an item, so how far an arm differs from itself isn't seen
+
+counts: counts | scenario session | rung look | group with-sonnet | 145 pieces of 29 items
+ARM                   PIECES  WORDS  FIRST PARAGRAPH  WORDS A SENTENCE  % SENTENCES OVER 30  IDS PER 100 WORDS  PATHS AND CODE PER 100  % LINES IN LISTS OR TABLES  MODEL SECONDS  $ A PIECE  $ AS A WARM TURN
+sonnet-high-guided        29     61               57             14.77                    4               0.00                    0.12                           0              3      $0.13             0.017
+sonnet-medium-guided      29     57               57             14.50                    3               0.06                    0.06                           0              4      $0.16             0.017
+opus-high-guided          29     59               59             14.32                    0               0.00                    0.00                           0              8      $0.56             0.051
+fable-high-guided         29     62               62             15.81                    4               0.00                    0.00                           0             13      $0.08             0.076
+astra-high-guided         29     50               50             11.39                    0               0.00                    0.00                           0              5      $0.07             0.063
+
+got-across: what got across | scenario session | rung look | group with-sonnet | 1130 answers on 29 items
+ARM                   ANSWERS  RIGHT  95% OVER ITEMS  PARTLY  WRONG  NOT SAID  RIGHT PER 100 WORDS
+sonnet-high-guided        226     4%           0%-7%     35%    27%       35%                 0.46
+sonnet-medium-guided      226     7%          3%-11%     37%    20%       37%                 0.89
+opus-high-guided          226     9%          5%-14%     35%    16%       41%                 1.18
+fable-high-guided         226     6%           3%-9%     44%    15%       35%                 0.72
+astra-high-guided         226     8%          4%-11%     27%    14%       52%                 1.18
+
+read-at-a-glance: marks | scenario session | rung look | group with-sonnet | 115 readings of 29 items
+ARM                   READINGS  FLOW  EASY  HUMANE  HOLDS ATTENTION  VERNACULAR  OVERALL  OVERALL 95% OVER ITEMS  LOST THE THREAD  UNEXPLAINED TERMS  SENTENCES TO REREAD
+astra-high-guided           58   7.8   7.0     7.5              7.1         7.3      6.9                 6.4-7.3         20 of 58                1.7                  0.6
+fable-high-guided           58   6.3   5.8     6.4              6.4         6.1      5.9                 5.4-6.4         40 of 58                2.8                  1.3
+opus-high-guided            58   6.6   5.7     6.6              6.4         5.8      5.9                 5.2-6.5         39 of 58                2.8                  1.2
+sonnet-high-guided          58   5.7   4.9     5.5              5.9         4.9      5.0                 4.6-5.5         47 of 58                3.3                  1.6
+sonnet-medium-guided        58   5.7   4.8     5.6              5.6         4.7      4.9                 4.4-5.4         47 of 58                3.4                  1.4
+
+read-at-a-glance: pairs | scenario session | rung look | group with-sonnet | 115 readings of 29 items
+PAIR                                             FIRST WON  SECOND WON  FLIPPED  FIRST'S SHARE  95% OVER ITEMS  ITEMS FIRST  ITEMS SECOND  ITEMS TIED  SIGN TEST P  LONGER WON  THIN BECAUSE
+sonnet-high-guided against sonnet-medium-guided         56          59        0            49%         34%-64%           11            13           5        0.839   45 of 103  its interval takes in an even split; its readers split on which side wins
+sonnet-high-guided against opus-high-guided             41          74        0            36%         22%-50%            8            18           3        0.076   43 of 107  its interval takes in an even split
+sonnet-high-guided against fable-high-guided            27          88        0            23%         12%-36%            6            22           1        0.004   63 of 115  -
+sonnet-high-guided against astra-high-guided            16          70        0            19%          9%-29%            2            27           0        0.000    17 of 86  -
+sonnet-medium-guided against opus-high-guided           34          81        0            30%         18%-42%            7            20           2        0.019   63 of 115  -
+sonnet-medium-guided against fable-high-guided          39          76        0            34%         21%-48%            9            17           3        0.169   60 of 103  -
+sonnet-medium-guided against astra-high-guided          19          67        0            22%         11%-35%            5            24           0        0.001    22 of 86  -
+opus-high-guided against fable-high-guided              63          52        0            55%         41%-69%           13             8           8        0.383   50 of 111  its interval takes in an even split
+opus-high-guided against astra-high-guided              29          57        0            34%         20%-49%            9            19           1        0.087    29 of 86  -
+fable-high-guided against astra-high-guided             32          54        0            37%         24%-51%           11            18           0        0.265    32 of 86  its interval takes in an even split
+A pair is decided by readers whose maker wrote neither side; a verdict that flips between an order and its mirror is a tie, counted as half.
+
+read-at-a-glance: readers | scenario session | rung look | group with-sonnet | 115 readings of 29 items
+READER  MAKER     READINGS  PUT THE FIRST SHOWN FIRST  PAIRS FLIPPED  PUT ITS OWN MAKER FIRST  OTHERS PUT THAT MAKER FIRST  OWN-MAKER LIFT  FLAGS
+kimi    moonshot        29                    5 of 29         0 of 0                        -                            -               -      -
+grok    xai             29                    3 of 29         0 of 0                        -                            -               -      -
+neon    google          28                    4 of 28         0 of 0                        -                            -               -      -
+astra   openai          29                    4 of 29         0 of 0                 24 of 29                     43 of 86            0.33      -
+
+spend
+SPENT ON                MADE  STALE  WANTED         $
+pieces                  5771      0    5771  $1902.77
+keys                    1160      0    1160   $238.93
+readings               11209      0   11571   $691.85
+calls set aside            6      -       -     $0.06
+of them, still unmade      6      -       -         -
+all                        -      -       -  $2833.60

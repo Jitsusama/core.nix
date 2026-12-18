@@ -27,6 +27,9 @@ sessions = ["opus-high", "fable-high", "fable-medium", "astra-high", "neon-high"
 # A small model beside the two it would be weighed against: made and read through this tool
 # on 17 December 2026, on one change, to show the trial runs whole.
 with-haiku = ["haiku-high", "fable-high", "opus-high"]
+# The models an Anthropic-only machine can name, beside the two picks they are weighed
+# against: made on the six harness changes (h1 to h4, x1, x2) on 17 December 2026.
+with-sonnet = ["sonnet-high", "sonnet-medium", "haiku-high", "opus-medium", "opus-high", "fable-high", "astra-high"]
 
 # Turns, tool calls, dollars and minutes of each session.
 [[measure]]

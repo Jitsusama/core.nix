@@ -89,3 +89,16 @@ input = 0.084
 output = 0.42
 cache_read = 0.008
 cache_write = 0.105
+
+# Added on 17 December 2026 for the routing round's Anthropic-only table.
+[models.sonnet]
+maker = "anthropic"
+api = "anthropic-messages"
+url = "http://127.0.0.1:7427/apis/anthropic/v1/messages"
+id = "claude-sonnet-5-5"
+
+[models.sonnet.usd_per_million]
+input = 1.26
+output = 6.3
+cache_read = 0.063
+cache_write = 1.575
