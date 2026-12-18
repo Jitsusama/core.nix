@@ -15,7 +15,8 @@
 //! thread stalls too long for a keystroke's pace.
 //!
 //! Only an end that dialled this link hands the ask on, and only
-//! where something proved which machine the other end is: the stream
+//! where more than the name it dialled proved which machine the
+//! other end is: the stream
 //! it starts runs a command on that machine by its link key, and
 //! types into a session what a window there types.
 
@@ -130,7 +131,11 @@ impl<S: Store> End<S> {
     /// ([`Self::proved`]): the node starts a stream to that machine
     /// by the way it dials it, so an end the other machine dialled
     /// has none to start, and a name nothing proved may be any
-    /// machine's. Nor is one handed on whose words are shaped as
+    /// machine's. The name this node dialled is not proof enough
+    /// where it is all there is ([`Self::by_the_word_alone`]): it
+    /// pins no key, a run over it is a fenced agent's at the least,
+    /// and the stream types into a session as the person does. Nor
+    /// is one handed on whose words are shaped as
     /// other than a machine's name, a hold's id and a window's token
     /// ([`wire::JoinBack::shaped`]): each is a word of a command the
     /// stream runs. A refusal is said in this end's own words and
@@ -166,6 +171,12 @@ impl<S: Store> End<S> {
                 "{here} joins a window back only over a link whose far end is proved, and \
                  this one's isn't"
             )))
+        } else if self.by_the_word_alone() {
+            Err(format!(
+                "{here} joins a window back only over a link a line of its SSH file proved \
+                 the other end of, and the name it dialled is all that proved this one; \
+                 join it by the words `mycelium sessions` gives"
+            ))
         } else if !join.shaped() {
             Err(format!(
                 "{here} joins a window back only by a machine's name, a hold's id and a \
