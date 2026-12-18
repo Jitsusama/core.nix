@@ -4,7 +4,7 @@
 //! and what it says of a text another link laid before its turn.
 
 use super::beside_record::{lacked_by_tern, link_home, made_two};
-use super::held_already::{asked_at_a_look, asks_in, heard_each, named_by, sent_in};
+use super::held_already::{asked_at_a_look, asks_in, heard_each, keys_of, named_by, sent_in};
 use super::*;
 
 /// As many texts as twelve rounds of asks take: enough that two
@@ -21,8 +21,7 @@ fn texts() -> Vec<String> {
 
 /// The keys the texts are kept under.
 fn text_keys() -> Vec<String> {
-    let names = texts();
-    names.iter().map(|name| format!("record/{name}")).collect()
+    keys_of(texts())
 }
 
 /// Passes what each end says to the other until neither has more to

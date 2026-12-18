@@ -5931,7 +5931,7 @@ impl Exchange {
         if self.left.get(&staged) != theirs.hash.as_ref() {
             self.left.remove(&staged);
         }
-        self.named_as(staged, theirs);
+        self.named_as(id, &key, theirs);
         self.to_want.entry(id.to_owned()).or_default().insert(key);
     }
 
@@ -11292,6 +11292,7 @@ impl Exchange {
     /// every other link here, as it finds the quest shared no longer.
     fn asks_none(&mut self, id: &str) {
         self.to_want.remove(id);
+        self.left.forget(id);
         self.wanted.retain(|(quest, _), _| quest != id);
         self.unanswered.retain(|(quest, _)| quest != id);
         self.forgets_places(id);
@@ -11360,7 +11361,8 @@ impl Exchange {
             return Vec::new();
         };
         let now = Instant::now();
-        let (mut wants, mut turns) = (Vec::new(), self.left.turns(&self.places, id));
+        let maker = self.made == Made::ByTheOther;
+        let (mut wants, mut turns) = (Vec::new(), self.left.turns(&self.places, id, maker));
         while asked + wants.len() < ASKED_AT_ONCE {
             let Some((key, staged)) = turns.next_of(queued, carried < HANDOVER_AT_ONCE) else {
                 break;
@@ -13281,41 +13283,6 @@ fn in_handover(key: &str) -> bool {
 /// record's files waited behind all of it, for which the first cut
 /// of this order was taken back the day it landed, 7 December 2026.
 const HANDOVER_AT_ONCE: usize = ASKED_AT_ONCE / 2;
-
-/// Takes the next of `queued` to ask of the other end: the quest's
-/// README; then, where `handover` says fewer of its handover's files
-/// are asked than go ahead of the rest ([`HANDOVER_AT_ONCE`]), a
-/// file of its handover ([`in_handover`]) and, with none, the first
-/// by name; otherwise the first by name that is none of the
-/// handover's and, with none, the handover's next, so no turn
-/// stands free while a file waits. Asked by name alone, a quest's
-/// record and each scratch folder named before its handover went
-/// ahead of what a session carried here waits on: on 7 December 2026
-/// the first file of such a session's landed three minutes after its
-/// start. The README stays first, since a session that starts loads
-/// its quest by it.
-fn next_asked(queued: &mut BTreeSet<String>, handover: bool) -> Option<String> {
-    if queued.remove(README) {
-        return Some(README.to_owned());
-    }
-    let from = format!("scratch/{HANDOVER}/");
-    // The first key past every one under the handover: `0` follows `/`.
-    let past = format!("scratch/{HANDOVER}0");
-    let carried = queued.range(from..).next();
-    let carried = carried.filter(|key| in_handover(key));
-    let others = || {
-        let before = queued.first().filter(|key| !in_handover(key));
-        before.or_else(|| queued.range(past..).next())
-    };
-    let next = if handover {
-        carried.or_else(others)
-    } else {
-        others().or(carried)
-    };
-    let key = next.cloned()?;
-    queued.remove(&key);
-    Some(key)
-}
 
 /// How many bytes a piece sent as `body`, in base64, holds: to the
 /// byte, where [`sent_len`] may say two more.
@@ -18726,23 +18693,19 @@ mod tests {
     #[test]
     fn an_ask_keeps_its_turn_while_the_other_end_still_answers() {
         const SMALL: &str = "QEST-20261122-WRENAA";
-        const LARGE: &str = "record/attachments/0-large.bin";
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         skiff.write("README.md", "# Many\n");
         for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The large file is the one of them this link says first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let heavy = held_already::said_first("skiff", notes, ASKED_AT_ONCE - 1);
+        let heavy = heavy.as_str();
+        let at = heavy.strip_prefix("record/").expect("of the record");
         let large = vec![b'l'; usize::try_from(2 * PIECE).expect("two pieces fit")];
-        fs::write(
-            skiff
-                .places
-                .quests
-                .join(QUEST)
-                .join("attachments/0-large.bin"),
-            large,
-        )
-        .expect("a large file written");
+        fs::write(skiff.places.quests.join(QUEST).join(at), large).expect("a large file written");
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -18756,7 +18719,7 @@ mod tests {
         // Skiff answers one of them, late but within the wait.
         let first = wants
             .iter()
-            .position(|say| matches!(say, Say::Want { file, .. } if file != LARGE))
+            .position(|say| matches!(say, Say::Want { file, .. } if file != heavy))
             .expect("a file asked");
         for answer in near.hear(wants.remove(first)).expect("skiff hears") {
             far.hear(answer).expect("kestrel hears");
@@ -18772,7 +18735,7 @@ mod tests {
         let since = Instant::now();
         let large = wants
             .iter()
-            .position(|say| matches!(say, Say::Want { file, .. } if file == LARGE))
+            .position(|say| matches!(say, Say::Want { file, .. } if file == heavy))
             .expect("the large file asked");
         for answer in near.hear(wants.remove(large)).expect("skiff hears") {
             far.hear(answer).expect("kestrel hears");
@@ -18810,12 +18773,12 @@ mod tests {
         // turn taken: it waits for one, and counts as an answer still.
         assert!(
             far.unanswered
-                .contains(&(QUEST.to_owned(), LARGE.to_owned()))
+                .contains(&(QUEST.to_owned(), heavy.to_owned()))
         );
         let since = far.wanted.values().copied().max().expect("asked");
         let piece = Say::Want {
             quest: QUEST.to_owned(),
-            file: LARGE.to_owned(),
+            file: heavy.to_owned(),
             at: Some(0),
         };
         for answer in near.hear(piece).expect("skiff hears") {
@@ -18879,10 +18842,11 @@ mod tests {
             ASKED_AT_ONCE + 1,
             "what was let go waits for the next Holds, as an unanswered ask always has"
         );
+        let notes = (0..20).map(|n| format!("attachments/{n:02}.md"));
         assert_eq!(
-            kestrel.read("attachments/19.md").as_deref(),
-            Some("note 19\n"),
-            "each one taken asked the next, to the last"
+            notes.filter(|note| kestrel.read(note).is_some()).count(),
+            20 - (ASKED_AT_ONCE - 1),
+            "each one taken asked the next, to the last of those not let go"
         );
     }
 
@@ -19541,13 +19505,16 @@ mod tests {
     fn a_late_piece_waits_for_a_turn_when_none_is_free() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let big = "attachments/00-big.md";
         let length = usize::try_from(2 * PIECE).expect("a size");
         skiff.write("README.md", "# Many\n");
-        skiff.write(big, &"x".repeat(length));
-        for n in 1..20 {
+        for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The big file is the one of them this link asks first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let key = held_already::asked_first("skiff", notes);
+        let big = key.strip_prefix("record/").expect("of the record");
+        skiff.write(big, &"x".repeat(length));
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -19555,7 +19522,6 @@ mod tests {
         for say in near.look().expect("skiff looks") {
             wants.extend(far.hear(say).expect("kestrel hears"));
         }
-        let key = format!("record/{big}");
         let want = wants
             .into_iter()
             .find(|say| matches!(say, Say::Want { file, .. } if *file == key))
@@ -22196,9 +22162,11 @@ mod tests {
                 mode: None,
             })
             .expect("an answer taken");
+        let waiting = (7..15).map(|n| format!("record/attachments/b{n:02}.md"));
+        let next_up = held_already::asked_first("tern", waiting);
         assert_eq!(
             asked(&next),
-            [(QUEST, "record/attachments/b07.md")],
+            [(QUEST, next_up.as_str())],
             "the answered file's turn goes to the next waiting"
         );
         assert!(
@@ -22333,13 +22301,18 @@ mod tests {
     fn a_first_piece_passes_over_an_ask_and_a_file_begun_keeps_its_turn() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let big = "attachments/00-big.md";
         let length = usize::try_from(4 * PIECE).expect("a size");
         skiff.write("README.md", "# Many\n");
-        skiff.write(big, &"x".repeat(length));
-        for n in 1..20 {
+        for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The big file is the one of them this link says first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let key = held_already::said_first("skiff", notes, ASKED_AT_ONCE - 1);
+        skiff.write(
+            key.strip_prefix("record/").expect("of the record"),
+            &"x".repeat(length),
+        );
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -22349,7 +22322,6 @@ mod tests {
         }
         wants.retain(|say| matches!(say, Say::Want { .. }));
         let asked = wanted_of(wants.clone());
-        let key = format!("record/{big}");
         let at = asked.iter().position(|file| *file == key);
         let at = at.expect("the big file is among the first asked");
         assert!(
@@ -22459,13 +22431,18 @@ mod tests {
     fn a_large_file_among_many_keeps_one_piece_asked() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let big = "attachments/00-big.md";
         let length = usize::try_from(4 * PIECE).expect("a size");
         skiff.write("README.md", "# Many\n");
-        skiff.write(big, &"x".repeat(length));
-        for n in 1..20 {
+        for n in 0..20 {
             skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
         }
+        // The big file is the one of them this link says first.
+        let notes = (0..20).map(|n| format!("record/attachments/{n:02}.md"));
+        let key = held_already::said_first("skiff", notes, ASKED_AT_ONCE - 1);
+        skiff.write(
+            key.strip_prefix("record/").expect("of the record"),
+            &"x".repeat(length),
+        );
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         near.watch.hear_anything();
@@ -22474,7 +22451,6 @@ mod tests {
             wants.extend(far.hear(say).expect("kestrel hears"));
         }
         assert_eq!(far.asked_of(QUEST), ASKED_AT_ONCE, "every turn is asked");
-        let key = format!("record/{big}");
         // Answered in the order asked, as an end answers them: what was
         // asked before the big file is answered before it, its turn
         // going to the quest's next.
@@ -22966,22 +22942,36 @@ mod tests {
         let folder = kestrel.places.state.join("pieces").join("skiff");
         fs::create_dir_all(&folder).expect("made");
         let piece = usize::try_from(PIECE).expect("a piece fits");
-        let key = |name: &str| format!("record/attachments/{name}");
-        for name in ["7.bin", "8.bin"] {
-            let staged = format!("{}-{hash}", Pieces::name_of(QUEST, &key(name)));
+        let key = |name: &&str| format!("record/attachments/{name}");
+        // Left staged are the two of them this link asks last.
+        let turns = held_already::asked_in_turn("skiff", names.iter().map(key));
+        let (first, last) = turns.split_at(7);
+        for key in last {
+            let staged = format!("{}-{hash}", Pieces::name_of(QUEST, key));
             fs::write(folder.join(staged), &whole[..piece]).expect("staged");
         }
+        let bare = |key: &String| key.strip_prefix("record/attachments/").map(str::to_owned);
+        let mut first: Vec<String> = first.iter().filter_map(bare).collect();
+        let mut last: Vec<String> = last.iter().filter_map(bare).collect();
+        first.sort();
+        last.sort();
+        let [begun, on] = last.as_slice() else {
+            panic!("two wait: {last:?}");
+        };
 
         let (mut near, mut far, asks) = linked_anew(&skiff, &kestrel);
         assert_eq!(
             asked_from(&asks),
-            names[..7].iter().map(|name| (*name, 0)).collect::<Vec<_>>(),
+            first
+                .iter()
+                .map(|name| (name.as_str(), 0))
+                .collect::<Vec<_>>(),
             "they and the README take the quest's turns, and the two left staged wait"
         );
         let start = near
             .hear(Say::Want {
                 quest: QUEST.to_owned(),
-                file: key("7.bin"),
+                file: format!("record/attachments/{begun}"),
                 at: Some(0),
             })
             .expect("skiff sends its first piece");
@@ -22995,7 +22985,7 @@ mod tests {
         let next = far.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert_eq!(
             asked_from(&next),
-            [("7.bin", 0), ("8.bin", PIECE)],
+            [(begun.as_str(), 0), (on.as_str(), PIECE)],
             "in its turn, the one begun on this link is asked from its start"
         );
     }
@@ -38311,14 +38301,15 @@ mod tests {
         let quest = QUEST.to_owned();
         near.hear(Say::Holds { quest, files })
             .expect("skiff hears what tern holds");
-        // The first eight asks lapse, the first of them late-0's, and
-        // the other eight take their turns.
+        // The first eight asks lapse, among them the one this link
+        // asks first, and the other eight take their turns.
+        let late = held_already::asked_first("tern", (0..2 * ASKED_AT_ONCE).map(name));
         let next = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert_eq!(next.len(), ASKED_AT_ONCE, "the rest are asked: {next:?}");
         let sent = |near: &mut Exchange, at: usize| {
             near.hear(Say::Piece {
                 quest: QUEST.to_owned(),
-                file: name(0),
+                file: late.clone(),
                 state: holding(&body),
                 at: u64::try_from(at).expect("fits"),
                 len: 2 * PIECE,
@@ -38337,14 +38328,14 @@ mod tests {
         );
         assert!(
             said.iter()
-                .any(|line| line.contains("late-0.bin") && line.contains("waits its turn")),
+                .any(|line| line.contains(&late) && line.contains("waits its turn")),
             "but as one whose ask waits its turn: {said:?}"
         );
         let again = near.ask_in_turn_at(Instant::now() + ANSWERED_WITHIN);
         assert!(
             matches!(
                 &again[..],
-                [Say::Want { file, at: Some(0), .. }] if *file == name(0)
+                [Say::Want { file, at: Some(0), .. }] if *file == late
             ),
             "and it is asked again from its start in its turn: {again:?}"
         );
