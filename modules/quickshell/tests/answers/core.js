@@ -252,7 +252,9 @@ function run(failures) {
     }
     // At rest Tab in gives way first, then d and y, so - up and the colon
     // outlast them; a d that lasts, as For You's Clear It does, gives way
-    // after the colon instead, and still before - up.
+    // after the colon instead, and still before - up. What gives way names
+    // each of a row's own keys by the key itself, read here by its word.
+    const worded = order => order.map(one => Array.isArray(one) ? one[1] : one);
     const restKeys = verb => [["\u21b5", "open"], ["Tab", "in"], ["-", "up"], ["d", verb],
         ["y", "copy"], [":", "commands"], ["Space ?", "keys"]];
     const dAndY = (verb, ending) => [Standing.endingKey("d", verb, ending), ["y", "copy"]];
@@ -292,14 +294,42 @@ function run(failures) {
         Standing.endingKey("d", "clear", { lasts: true }).slice(2, 4)
             .map(hue => hue === undefined), [true, true]);
     machine("a d that lasts gives way after y and the colon",
-        Standing.restYielding("in", dAndY("clear", { lasts: true }), "commands"),
+        worded(Standing.restYielding("in", dAndY("clear", { lasts: true }), "commands")),
         ["in", "copy", "commands", "clear"]);
     machine("one that doesn't leaves the colon out of what gives way",
-        Standing.restYielding("in", dAndY("clear", {}), "commands"), ["in", "clear", "copy"]);
+        worded(Standing.restYielding("in", dAndY("clear", {}), "commands")),
+        ["in", "clear", "copy"]);
     machine("and so does a row with no d at all",
-        Standing.restYielding("in", [["y", "copy"]], "commands"), ["in", "copy"]);
+        worded(Standing.restYielding("in", [["y", "copy"]], "commands")), ["in", "copy"]);
     machine("and words a place leaves unsaid are left out",
-        Standing.restYielding(undefined, [["d", "close"]], undefined), ["close"]);
+        worded(Standing.restYielding(undefined, [["d", "close"]], undefined)), ["close"]);
+    // ss, the one way to save an entry for later, outlasts the colon as
+    // well and gives way just before a d that lasts (Y2YBTS, 2026-12-18:
+    // first to go, a look's foot at 1.5 named no way to save it). Each of
+    // a row's own keys gives way by itself and never by its word, since
+    // an ask's d and its s both say "later".
+    const saving = Standing.savingKey("ss", "later");
+    const lasting = Standing.endingKey("dd", "later", { lasts: true });
+    const owned = [lasting, saving, ["yy", "copy"]];
+    machine("a save gives way after y and the colon, and before a d that lasts",
+        Standing.restYielding("in", owned, "commands"),
+        ["in", ["yy", "copy"], "commands", saving, lasting]);
+    machine("and after the colon where no d lasts",
+        Standing.restYielding("in", [["dd", "close"], saving], "commands"),
+        ["in", ["dd", "close"], "commands", saving]);
+    machine("a save's mark names no colour for its key or its word",
+        saving.slice(2, 4).map(hue => hue === undefined), [true, true]);
+    const asks = [["\u21b5", "answer"], ["Tab", "in"], ["-", "up"]].concat(owned,
+        [[":", "commands"], ["Space ?", "keys"]]);
+    for (const [room, kept] of [
+        [68, "\u21b5 - dd ss : Space ?"],
+        [59, "\u21b5 - dd ss Space ?"],
+        [47, "\u21b5 - dd Space ?"],
+        [37, "\u21b5 - Space ?"]
+    ]) {
+        machine(`an ask's keys at rest in ${room}`, Standing.keysFitted(asks, keysWide, room,
+            Standing.restYielding("in", owned, "commands")).map(key => key[0]).join(" "), kept);
+    }
     // The foot is told the selected row's d and y again only where
     // they'd say something new.
     const notes = { name: "Notes" };
