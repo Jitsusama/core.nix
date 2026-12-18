@@ -238,6 +238,9 @@ QtObject {
                 ? runs.slice(0, -1).concat([runs[runs.length - 1] + frames])
                 : runs.concat([frames]);
         }, []).slice(1);
+        expect("TMP", [each.join(""), Trots.lasts(far), ways, Trots.lasts(Trots.way(1920, 46,
+            { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, stops: true, slowdown: 1,
+                glass: 1.5 }))], []);
         expect("his trot keeps its beat where two paces meet: three frames a drawing, then four",
             [Math.min(...each), Math.max(...each), each.indexOf(4) === each.lastIndexOf(3) + 1],
             [3, 4, true]);
@@ -494,6 +497,8 @@ QtObject {
         const wide = Array.from({ length: 34 }, (_, at) => 60 + 20 * at);
         const longest = gap => Math.max(...wide.map(ends => whole(screened(gap, 32, { ends }))));
         const dropped = at => way(came(at)).way[0].y > 8;
+        expect("TMP2", [[140, 300, 688].map(ends => whole(Object.assign({}, Ledge.pace,
+            { ends }))), [0, 32, 384].map(longest)], []);
         expect("no coming's news is over 8.5 s wherever she sits: a long way along her top is run, "
             + "in at his gallop and out at it, and never a drop where her top reaches the edge",
             [[0, 32, 384].map(gap => longest(gap) <= 8500),

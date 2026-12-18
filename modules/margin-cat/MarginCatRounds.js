@@ -14,9 +14,9 @@
 .import "MarginCatTrots.js" as Trots
 
 // The longest its way in or out by the end on her other side may take, in
-// ms at the theme's pace: any longer, it takes the end on the pile's
-// side, which the ledge is laid to keep near (Letters.laid).
-const LONGEST = 5000;
+// ms at the theme's pace, raised with Comes.LONGEST: any longer, it takes
+// the end on the pile's side, which the ledge is laid to keep near.
+const LONGEST = 6000;
 
 // Letters going into the bag, a drawing at a time: where each of `lie`
 // that's still out begins, the top one first, down to none. The outermost

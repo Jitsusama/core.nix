@@ -32,8 +32,10 @@ const EACH = 6;
 // its pace, past which it drops in beside her as it did. With the
 // laying out after it, under two and a half seconds however many the
 // letters, the last of them lies still inside the eight and a half
-// seconds no coming's news may take.
-const LONGEST = 5000;
+// seconds no coming's news may take. Five seconds at ten pixels a
+// frame; at the six it runs at now the far end of his laptop's widest
+// top and his desk's are over that, so six (E6N55C, 2026-12-18).
+const LONGEST = 6000;
 // How long, in ms, its way in or out waits on her screen to say every
 // top on the glass (seeks()): a daemon slow to answer leaves it the way
 // it had before, and a coming's news inside its eight and a half seconds.

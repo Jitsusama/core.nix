@@ -336,37 +336,38 @@ QtObject {
             [14, 14, 8, 6, 0]);
         const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
         const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
-        expect("TMP in", [strides.slice(0, 30).join(" "), ran.slice(0, 31).map(on =>
-            on.pose.replace(/^puppy(Posting|Bolting|Rushing|Bearing)/, "")).join(" ")], []);
+        // How many frames the briefest drawing of some frames is in, but their last's.
+        const briefest = all => Math.min.apply(null, all.reduce((runs, on, nth) =>
+            (on.pose === all[nth - 1]?.pose ? runs.slice(0, -1).concat(runs[runs.length - 1] + 1)
+                : runs.concat(1)), []).slice(0, -1));
+        const eased = [air[air.length - 1].x - ran[0].x].concat(strides);
         expect("he lands into his gallop with no drawing held, and eases along her top from "
-            + "the pace he flew at: no frame a stop, none faster than the one before",
-            [ran.some(on => on.pose.includes("Landing")), ran[0].x < 304, strides[0],
-                strides.every(size => size > 0),
-                strides.every((size, nth) => nth === 0 || size <= strides[nth - 1])],
-            [false, true, 7, true, true]);
+            + "the ten pixels a frame he flew at, eight, then seven, then his run's five: no "
+            + "frame a stop, none faster than the one before, no drawing under three frames",
+            [ran.some(on => on.pose.includes("Landing")), ran[0].x < 304, eased.slice(0, 3),
+                eased.every(size => size > 0), eased.every((size, nth) =>
+                    size <= (nth === 0 ? paces[paces.length - 1] : eased[nth - 1])),
+                briefest(ran)],
+            [false, true, [8, 7, 5], true, true, 3]);
         const to = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
             screen: lies.screen };
         const sat = Posts.shows(Mail.bare(), Ledge.want(1, false), to).done;
         const went = Ledge.drawn(Posts.shows(sat, Ledge.want(0, false), Object.assign(
             { chase: { exits: Comes.exits(lies, at, [tiles.lone]) } }, to)));
         const aloft = flown(went);
-        const before = went.filter(on => on.beat === "goes").map(on => on.stands.puppy.x)
-            .filter(x => x <= aloft[0].x);
         const outs = went.filter(on => on.beat === "goes").map(on => on.stands.puppy);
         const lift = outs.findIndex(on => aired.test(on.pose));
-        expect("TMP out", [outs.slice(Math.max(1, lift - 30), lift + 2).map((on, nth) =>
-            on.x - outs[Math.max(1, lift - 30) + nth - 1].x).join(" "),
-            outs.slice(Math.max(0, lift - 30), lift + 2).map(on => on.pose.replace(
-                /^puppy(Posting|Bolting|Rushing|Bearing)/, "")).join(" ")], []);
-        expect("out is its mirror: at his bolt by her top's end, off it in a small rise, "
-            + "then falling away to go out over the edge 100 pixels under her top's level, "
-            + "42 frames from where his stride left him, never up to the screen's top",
-            [aloft.length, aloft[0].x - before[before.length - 2], ups(aloft).indexOf(11),
+        expect("out is its mirror: at his run by her top's end and pushed off it into the "
+            + "ten he flies at, from a drawing he's in three frames at the least, in a small "
+            + "rise, then falling away to go out over the edge 100 pixels under her top's "
+            + "level, 42 frames from where his stride left him, never up to the screen's top",
+            [aloft.length, outs[lift - 1].x - outs[lift - 2].x, outs[lift].x - outs[lift - 1].x,
+                briefest(outs.slice(lift - 30, lift).reverse()), ups(aloft).indexOf(11),
                 aloft[aloft.length - 1].up, aloft[aloft.length - 1].x > 700,
                 ["Rising", "Leaping", "Tucked", "Reaching", "Falling"]
                     .map(pose => held(aloft, pose)),
                 went.some(on => on.stands.puppy.pose.includes("Springing"))],
-            [42, 10, 8, -100, true, [0, 6, 8, 14, 14], false]);
+            [42, 5, 10, 3, 8, -100, true, [0, 6, 8, 14, 14], false]);
         const far = sought("third", 704, ["third"]);
         const third = flown(brought("third", ["third"], { seat: 704, count: 1 }).to);
         expect("within 502 pixels of the glass and 54 frames at his gallop: a third alone on "

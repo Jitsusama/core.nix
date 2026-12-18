@@ -298,11 +298,9 @@ function jumps(to, steps, gaps, bears) {
         const down = Rounds.held(to, Rests.spread(to, Rounds.AIRS.lands, 1),
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
         // One drawing of its gallop's before and after, the one it was in.
-        const up = run.slice(0, off);
-        for (let nth = off - 1; nth >= 0 && run[nth].pose === run[off - 1].pose; nth -= 1) {
-            up[nth] = Object.assign({}, run[nth], { pose: calmed(run[nth].pose) });
-        }
-        const rest = run.slice(on);
+        const up = Trots.launched(run.slice(0, off), calmed, tick);
+        const rest = Trots.alit(run.slice(on), long ? land : null,
+            { tick, glass: to.glass ?? 1 });
         for (let nth = 0; nth < rest.length && rest[nth].pose !== calmed(rest[nth].pose);
             nth += 1) {
             rest[nth] = Object.assign({}, rest[nth], { pose: gathers });

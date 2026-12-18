@@ -21,8 +21,9 @@ const TICK = 1000 / 60;
 // moves further than this between two drawings.
 const STEP = 2;
 const HOLDS = 4;
-// The frames each of those drawings is held as it hurries after her (near()).
-const BRISK = 2;
+// The frames each of those drawings is held as it hurries after her (near()): no
+// stride's drawing is shown under 50 ms, as none of hers is (E6N55C, 2026-12-18).
+const BRISK = 3;
 // How many of a trot's eight drawings there are, and the two a stop and a start are
 // counted from: it stops in the stride before the one its stand takes the place of
 // (Puppy.STOOD), so the stand is its next step, and sets off in the stride after it.
@@ -80,8 +81,8 @@ const HURRIES = 64;
 // from where it faces, the same strides in the other order. It stops in ARRIVES, or
 // backing in LEAVES; going on, it strides from `first`. `brisk`, it hurries after her
 // (Joel, 2026-12-15: "follow after the kitty when I move windows"): the same steps,
-// each drawing held two frames and its first and last three, so it sets off and
-// stops a little slower than it goes, a pixel a frame between.
+// each drawing held three frames and its first and last four, so it sets off and
+// stops a little slower than it goes.
 function near(from, to, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
@@ -403,6 +404,56 @@ function aired(share, peak, frames) {
 // How long a way takes, in ms.
 function lasts(steps) {
     return steps.reduce((ms, step) => ms + step.ms, 0);
+}
+
+// The run `up` to where a jump leaves the ground (Follows.jumps), ending in a whole
+// drawing: one it had been in under TURNS frames of `tick` is the one before's, so none
+// flickers by as it takes off, and that last drawing is `calmed`, one it can leave the
+// ground from.
+function launched(up, calmed, tick) {
+    const out = up.slice();
+    const last = out.length - 1;
+    const begins = at => {
+        let from = at;
+        while (from > 0 && out[from - 1].pose === out[at].pose) {
+            from -= 1;
+        }
+        return from;
+    };
+    let from = last < 0 ? 0 : begins(last);
+    const short = from > 0 && lasts(out.slice(from)) < (TURNS - 0.5) * tick;
+    const pose = last < 0 ? null : out[short ? from - 1 : last].pose;
+    from = short ? begins(from - 1) : from;
+    for (let at = from; at <= last; at += 1) {
+        out[at] = Object.assign({}, out[at], { pose: calmed(pose) });
+    }
+    return out;
+}
+
+// The run `rest` from where a jump lands. From a long bound, landed at `land`, it
+// eases out of the pace it flew at (E6N55C, 2026-12-18: "ease 10, 8, 6 and on down
+// to his halt, no frame faster than the one before"): the ground of its first frame
+// goes to the two after, the first of them EASES of the glass's pixels where there's
+// that much, since the frame it landed in was whatever was left of a stride, a pixel
+// or five. And a drawing it lands in for under TURNS frames is the next one's.
+const EASES = 8;
+function alit(rest, land, how) {
+    let out = rest.slice();
+    const single = at => out[at].ms < 1.5 * how.tick;
+    if (land !== null && out.length > 3 && single(0) && single(1) && single(2)) {
+        out = out.slice(1);
+        const total = land - out[1].x;
+        const first = Math.max(Math.ceil(total / 2),
+            Math.min(Math.round(EASES * how.glass), total - (out[1].x - out[2].x)));
+        out[0] = Object.assign({}, out[0], { x: land - first });
+    }
+    const ends = out.findIndex(step => step.pose !== out[0].pose);
+    if (ends > 0 && lasts(out.slice(0, ends)) < (TURNS - 0.5) * how.tick) {
+        for (let at = 0; at < ends; at += 1) {
+            out[at] = Object.assign({}, out[at], { pose: out[ends].pose });
+        }
+    }
+    return out;
 }
 
 // Where he is `t` ms into a way's `steps` (way()): his `pose`, `x`, `y` and `facing`,
