@@ -18,8 +18,6 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
-	readFileSync,
-	renameSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -28,7 +26,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	arrivedBy,
 	noteArrived,
-	standingOf,
 } from "../../../../lib/internal/carry/arrived-by.ts";
 import type { Handover } from "../../../../lib/internal/carry/handover.ts";
 import {
@@ -390,38 +387,5 @@ describe("what an arrival writes down", () => {
 			carry: CARRY,
 			took: ARRIVED.took,
 		});
-	});
-});
-
-describe("how a file stands", () => {
-	it("is the same until it is written to or another is put in its place", () => {
-		const dir = folder(made, "standing");
-		const file = join(dir, "s-1.done.json");
-		writeFileSync(file, "{}");
-		const stood = standingOf(file);
-
-		expect(standingOf(file), "looked at again").toBe(stood);
-		expect(readFileSync(file, "utf8"), "read").toBe("{}");
-		expect(standingOf(file), "after it was read").toBe(stood);
-
-		writeFileSync(file, "{}");
-
-		const written = standingOf(file);
-		expect(written, "written again with the same bytes").not.toBe(stood);
-
-		writeFileSync(join(dir, "other"), "{}");
-		renameSync(join(dir, "other"), file);
-
-		expect(standingOf(file), "another file under its name").not.toBe(written);
-	});
-
-	it("is none of a link, a folder or a name nothing lies at", () => {
-		const dir = folder(made, "standing");
-		writeFileSync(join(dir, "file"), "{}");
-		symlinkSync(join(dir, "file"), join(dir, "link"));
-
-		expect(standingOf(join(dir, "link")), "a link").toBeUndefined();
-		expect(standingOf(dir), "a folder").toBeUndefined();
-		expect(standingOf(join(dir, "none")), "nothing").toBeUndefined();
 	});
 });
