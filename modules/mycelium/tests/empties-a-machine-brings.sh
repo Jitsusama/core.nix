@@ -5,7 +5,8 @@
 # as one that may be needed or one that stays by design, the rows it
 # keeps of those that may be needed and what it says of letting the
 # machine go, and a move that is not whole where the scratch was
-# brought and not laid, or is said in a way that doesn't read. How a
+# brought and not laid, or is said in a way that doesn't read, but
+# for a session that came on ahead of its scratch's archive. How a
 # session is moved is held in empties-a-machine.sh, and whom it asks
 # in empties-a-machine-asks.sh.
 #
@@ -210,6 +211,61 @@ ends 1 "$case"
 row skiff "all of it" "stayed: its scratch wasn't laid on osprey"
 keeps "$case"
 closes "$bars all of 1 session's scratch stayed there, of skiff" "$case"
+
+# A session comes on ahead of its scratch's archive where that is
+# all it lacks, and its own pi lays the archive once it lands. Its
+# arrival names that archive, by the session's own id, among what
+# stayed and may be needed: such a session moved, the next is asked,
+# and the row kept of the archive bars the machine left until a run
+# reads it laid (empties-a-machine-laid-late.sh).
+absent="the archive isn't here, 428.4 MiB by its done file"
+ahead() {
+	jq -nc --arg path "$1" --arg why "$absent" --argjson more "${2:-[]}" '
+		{laid: false, files: 0, bytes: 0,
+			stayed: ([{path: $path, why: $why}] + $more)}'
+}
+case="a scratch whose archive is still to land"
+brings "$(ahead id-skiff.scratch.tar '[{"path": "big.bin", "why": "w"}]')"
+ends 0 "$case"
+never_says "STOPS" "$case"
+says "moved skiff to osprey in" "$case"
+closes "of skiff's scratch the archive is still to land on osprey, where the session's pi \
+lays it (0 files, 0 bytes laid there)" "$case"
+closes "of skiff's scratch, $may: id-skiff.scratch.tar ($absent)" "$case"
+closes "of skiff's scratch, $may: big.bin (w)" "$case"
+row skiff id-skiff.scratch.tar "stayed: $absent"
+row skiff big.bin "stayed: w"
+row tern "all of it" "$nothing"
+keeps "$case"
+closes "$bars 2 paths that may be needed and all of 1 session's scratch stayed there, of \
+skiff, tern" "$case"
+closes "$goes" "$case"
+closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+	"$case"
+# The end counts it apart from a scratch that came.
+closes "of their scratch: that of 0 came, of 1 its arrival's file says nothing, of 1 the \
+archive is still to land, and 2 paths stayed on kestrel" "$case"
+ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO" "$case"
+
+# Any other archive it names is no word that its own follows: another
+# session's, one it says stays by design, and one named past the
+# sixty-four paths that are read stop the run as a scratch not laid.
+stops_at() {
+	case="a scratch not laid that names $1"
+	brings "$2"
+	ends 1 "$case"
+	closes "left: skiff (Q-ONE): on osprey, its scratch not laid there" "$case"
+	never_says "moved skiff to osprey" "$case"
+	never_says "still to land" "$case"
+	ordered "share Q-ONE carry Q-ONE" "$case"
+}
+stops_at "another session's archive" "$(ahead id-tern.scratch.tar)"
+stops_at "a file under a folder named as its archive is" "$(ahead notes/id-skiff.scratch.tar)"
+stops_at "its archive as one that stays by design" \
+	"$(jq -c '.stayed[0].needed = false' <<<"$(ahead id-skiff.scratch.tar)")"
+stops_at "its archive past the paths that are read" "$(jq -nc --arg why "$absent" '
+	{laid: false, files: 0, bytes: 0, stayed: ([range(1; 65) | {path: "p\(.)", why: "w"}]
+		+ [{path: "id-skiff.scratch.tar", why: $why}])}')"
 
 # What doesn't read as a scratch is no word that it came: the run
 # stops at 1 there too, whichever way it doesn't read.
