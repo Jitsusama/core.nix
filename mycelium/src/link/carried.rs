@@ -154,6 +154,9 @@ enum Carried {
     Settle(super::settle::Trees),
     LayAhead(crate::wire::LayAheadAsked),
     SettleLanded(super::settle::landed::Arrival),
+    Moves {
+        hours: u16,
+    },
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -224,6 +227,7 @@ impl Carried {
             Asked::Settle(of) => Self::Settle(of),
             Asked::LayAhead(asked) => Self::LayAhead(asked),
             Asked::SettleLanded(of) => Self::SettleLanded(of),
+            Asked::Moves { hours } => Self::Moves { hours },
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -302,6 +306,7 @@ impl Carried {
             Self::Settle(of) => Asked::Settle(of),
             Self::LayAhead(asked) => Asked::LayAhead(asked),
             Self::SettleLanded(of) => Asked::SettleLanded(of),
+            Self::Moves { hours } => Asked::Moves { hours },
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

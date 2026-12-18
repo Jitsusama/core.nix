@@ -259,6 +259,8 @@ pub(super) enum Asked {
     LayAhead(crate::wire::LayAheadAsked),
     /// Take there the scratch a carry left of a session that runs here.
     SettleLanded(super::settle::landed::Arrival),
+    /// Say the moves it holds a line of over the last `hours`.
+    Moves { hours: u16 },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

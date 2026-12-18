@@ -442,6 +442,10 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub settles_landed: bool,
+    /// Whether it hands its node an ask of the moves this machine holds
+    /// ([`Frame::Moves`](super::Frame::Moves)); an end from before it is asked none.
+    #[serde(default)]
+    pub moves: bool,
 }
 
 /// Which machines a node links with.
@@ -581,6 +585,7 @@ impl Membership for Realm {
             joins_back: true,
             lays_ahead: true,
             settles_landed: true,
+            moves: true,
         }
     }
 
