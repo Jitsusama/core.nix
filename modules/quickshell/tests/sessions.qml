@@ -1373,6 +1373,13 @@ ShellRoot {
         const carriedIn = stands(other.known).concat([carried,
             [Sessions.wantsLeft.LIVE01?.cleared, Sessions.wantsLeft.LIVE01?.told,
                 Sessions.clearsOwedAwake, Sessions.wantsOwedAwake]]);
+        // The daemon, holding as many as it keeps for later, answers the
+        // shell's own asking for it later-full. Only his own press lets
+        // an ask go for that (wantUnkept): the record keeps this one in
+        // Later, ringing nothing, and the journal says what the daemon
+        // answered (sessions-heard.sh).
+        Sessions.wantsHeard("LIVE01", other.known, { error: { code: "later-full", most: 64 } });
+        const full = stands(other.known);
         // Its session asks it no more before the record is emptied: let
         // go while the ask stood, the one carried was said back as
         // asking something new, which nothing here asked.
@@ -1413,6 +1420,9 @@ ShellRoot {
             JSON.stringify(carriedIn) === JSON.stringify([false, [], true, 1,
                 ["look:harbour", "desktop:9"], [undefined, undefined, "", ""]]),
             JSON.stringify(carriedIn));
+        expect("one carried in that the daemon, full, answers it keeps none of stays in "
+            + "Later by the record here alone and rings nothing",
+            JSON.stringify(full) === JSON.stringify([false, [], true, 1]), JSON.stringify(full));
     }
 
     // His u takes back the one clearing it names (a council,

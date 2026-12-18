@@ -27,7 +27,8 @@
   machine's own line by no going there of his, one listed no more owed still, the daemon
   asked for its hour alone and never to save it, and an ask Agents' row held carried into
   those saved for later, none cleared and its session owed no telling, the names of no ask
-  given back; and two
+  given back, kept there by the shell's record alone and ringing nothing where the daemon
+  holds none of it or, full, answers that it keeps none; and two
   asks put off a moment apart are written one at a time, the second following the first
   with no wait on the disk and no write let go unheard, and the next shell starts with both,
   read before anything asks; and an ask he put off that the daemon says is put off no longer

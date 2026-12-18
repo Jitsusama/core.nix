@@ -406,7 +406,9 @@ heard "a not-now the daemon wouldn't do, said with its code" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (not-an-ask), so"
 heard "a not-now the daemon wouldn't do that says no code, said so" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (no code said), so"
-heard "a not-now refused, the two above and no other" 2 \
+heard "a save of an ask carried in that the daemon, full, kept none of, said with its code" 1 \
+  "sessions: the agents daemon wouldn't put off an ask of LIVE01 (later-full), so"
+heard "a not-now refused, the three above and no other" 3 \
   "sessions: the agents daemon wouldn't put off an ask of "
 # A save the daemon put off and did not keep for later, as one from before
 # it kept any answers, is said once, and one it kept says nothing.
