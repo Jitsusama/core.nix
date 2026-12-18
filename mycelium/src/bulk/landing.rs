@@ -5,12 +5,14 @@
 //! It takes a part only where a done file this machine already holds,
 //! in the handover of the machine the key proved, names it with those
 //! bytes and that sum: so no machine drops a file here that a carry
-//! didn't say first, by the share. It reads the disk before it takes
-//! a byte, stages what comes beside where the part is to lie, a chunk
-//! at a time and only once the chunk's sum holds, and hashes the part
-//! whole from the disk before it moves it in. Whatever ends the
-//! stream, what is staged stays, and the next stream goes on from
-//! there.
+//! didn't say first, by the share. A file an act handed its asker is
+//! no carry's, and is taken only where a session of the scratch
+//! wrote that it awaits it ([`super::awaited`]). It reads the disk
+//! before it takes a byte, stages what comes beside where the part
+//! is to lie, a chunk at a time and only once the chunk's sum holds,
+//! and hashes the part whole from the disk before it moves it in.
+//! Whatever ends the stream, what is staged stays, and the next
+//! stream goes on from there.
 //!
 //! The same landing is the dialling end's where it fetched
 //! ([`super::fetching`]): the end it reached says the sender's lines
@@ -32,7 +34,7 @@ use super::lines::{
     self, Answered, Chunk, Landed, Part, Said, Sent, hex, is_name, names_a_part, sum_of,
 };
 use super::refusals::{self, hundredths};
-use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST};
+use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST, awaited};
 use crate::carry::through::short_host;
 
 /// The folder of a quest's scratch its parts lie in, outside the
@@ -286,7 +288,8 @@ struct Laying {
 impl Laying {
     /// Begins laying `part`, which `from` sent, on `ground`'s machine,
     /// or says in a refusal's words why it isn't: no done file held
-    /// names it so, its bulk folder is no real folder owned as
+    /// names it so, or no session awaits it where an act handed it
+    /// ([`told`]), its bulk folder is no real folder owned as
     /// expected, or the disk would be too full.
     fn of(ground: &impl Ground, from: &str, part: Part) -> Result<Begun, String> {
         let here = ground.here();
@@ -296,7 +299,7 @@ impl Laying {
         }
         let scratch = Folder::at(ground.scratch()).map_err(|_| unnamed())?;
         let quest = scratch.within(&part.quest).map_err(|_| unnamed())?;
-        let largest = named_by_a_done_file(&quest, from, &part).ok_or_else(unnamed)?;
+        let largest = told(here, &quest, from, &part)?;
         let folder = bulk_folder(ground, &quest, from, &part.quest)?;
         let unwritten =
             |error: io::Error| refusals::unwritten(here, &part.file, &error.to_string());
@@ -424,6 +427,26 @@ impl Laying {
                 Answered::Refused(refusals::unwritten(here, &part.file, &error.to_string()))
             }
         }
+    }
+}
+
+/// The bytes of the largest part this machine, `here`, was told to
+/// expect with `part`, which `from` sent into the scratch `quest`: as
+/// a done file names a session's parts ([`named_by_a_done_file`]),
+/// or, for a file an act handed, its own bytes where a session of
+/// the scratch wrote that it awaits it and takes that many
+/// ([`awaited::most`]); else the words it is refused in.
+fn told(here: &str, quest: &Folder, from: &str, part: &Part) -> Result<u64, String> {
+    if !part.handed() {
+        let unnamed = || refusals::no_done_file(here, from, &part.file);
+        return named_by_a_done_file(quest, from, part).ok_or_else(unnamed);
+    }
+    match awaited::most(quest, from, &part.session) {
+        None => Err(refusals::not_awaited(here, from, &part.file)),
+        Some(most) if part.bytes > most => {
+            Err(refusals::past_awaited(here, &part.file, part.bytes, most))
+        }
+        Some(_) => Ok(part.bytes),
     }
 }
 

@@ -21,7 +21,14 @@ use crate::share::exchange::Say;
 /// [`asked`] refuses any ask not named here, so one added to [`Asked`]
 /// is never served unlisted: it is refused until it is named here, and
 /// naming it lists it in [`acts`].
-pub const ASKS: [&str; 5] = ["link", "attach", "attach-hosted", "attach-on", "bulk"];
+pub const ASKS: [&str; 6] = [
+    "link",
+    "attach",
+    "attach-hosted",
+    "attach-on",
+    "bulk",
+    "attach-back",
+];
 
 /// Each kind of act a pinned key reaches on this machine, a line each:
 /// each ask it may make as `ask NAME`, each kind of line it may say on
@@ -85,6 +92,12 @@ pub enum Asked {
     Link,
     /// Joining the session held here by this id.
     Attach(String),
+    /// Joining the session held here by this id for a terminal on
+    /// another machine, through a pipe: what the asker sends goes to
+    /// its holder as it came, and what the holder shows goes back
+    /// ([`crate::hold::piped`]). An attach by name, so a key that may
+    /// join a hold may join it so.
+    AttachPiped(String),
     /// Joining a conversation a pi host here holds, by the host's key and
     /// the conversation's session id.
     AttachHosted {
@@ -105,6 +118,11 @@ pub enum Asked {
     /// of a carried session's scratch, landed where this machine
     /// keeps them ([`crate::bulk`]).
     Bulk,
+    /// Joining back the window that waits here by this token, for
+    /// the machine that dialled this one's link: what the asker
+    /// sends goes to the window as it came, and what the window says
+    /// goes back ([`crate::hold::back`]).
+    AttachBack(String),
 }
 
 impl Asked {
@@ -113,10 +131,11 @@ impl Asked {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Link => "link",
-            Self::Attach(_) => "attach",
+            Self::Attach(_) | Self::AttachPiped(_) => "attach",
             Self::AttachHosted { .. } => "attach-hosted",
             Self::AttachOn { .. } => "attach-on",
             Self::Bulk => "bulk",
+            Self::AttachBack(_) => "attach-back",
         }
     }
 }
@@ -127,7 +146,9 @@ impl Asked {
 /// A node asks `mycelium link --realm REALM` for a link and `mycelium
 /// --realm REALM attach ID` to join a session, or `holds ID attach` as
 /// it is spelt now, or `attach --host KEY --session ID` for a
-/// conversation within a pi host, which may end in `--by person` or
+/// conversation within a pi host, or `attach --piped ID` to join a
+/// session for a terminal elsewhere, or `attach --back TOKEN` to join
+/// back a window that waits here; the hosted one may end in `--by person` or
 /// `--by agent` ([`by`]), each word plain,
 /// since those are all that a node dials with, and a person's `mycelium
 /// attach --through` asks `attach --on MACHINE ID`, a session held on
@@ -172,6 +193,14 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         }
         [program, "bulk", "--realm", asked] if is_mycelium(program) => {
             realm_is(asked).map(|()| Asked::Bulk)
+        }
+        // Ahead of an attach here, whose id would else read `--piped`.
+        [program, "--realm", asked, "attach", "--piped", id] if is_mycelium(program) => {
+            realm_is(asked).and_then(|()| piped(id))
+        }
+        // Ahead of an attach here, whose id would else read `--back`.
+        [program, "--realm", asked, "attach", "--back", token] if is_mycelium(program) => {
+            realm_is(asked).and_then(|()| back(token))
         }
         // Ahead of an attach here, whose id would else read `--on`.
         [
@@ -261,6 +290,28 @@ fn held(id: &str) -> Result<Asked, String> {
         Err(format!("{id:?} names no session held in this realm"))
     } else {
         Ok(Asked::Attach(id.to_owned()))
+    }
+}
+
+/// Joining the session held as `id` through a pipe, if it is shaped as
+/// a holder's id: the one word of the asker's that picks what is
+/// joined, so it is let be nothing else.
+fn piped(id: &str) -> Result<Asked, String> {
+    if shaped_as_a_holds_id(id) {
+        Ok(Asked::AttachPiped(id.to_owned()))
+    } else {
+        Err(format!("{id:?} is shaped as no hold's id"))
+    }
+}
+
+/// Joining back the window that waits by `token`, if it is shaped as
+/// a window's token: the one word of the asker's that picks a socket,
+/// so it is let be nothing else.
+fn back(token: &str) -> Result<Asked, String> {
+    if crate::hold::back::is_a_token(token) {
+        Ok(Asked::AttachBack(token.to_owned()))
+    } else {
+        Err(format!("{token:?} is shaped as no window's token"))
     }
 }
 

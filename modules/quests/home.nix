@@ -23,7 +23,7 @@ in
 lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && realm != null) {
   systemd.user.services.quests = {
     Unit = {
-      Description = "Makes Quests' rows ready for the launcher";
+      Description = "Makes Hyphae's rows ready for the launcher";
       X-SwitchMethod = "restart";
       # Its socket is systemd's, handed to it as it starts.
       Requires = [ "quests.socket" ];
@@ -58,7 +58,7 @@ lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && realm != null) {
   # shell asking while it starts, or starts again, waits on it rather than
   # finding no socket.
   systemd.user.sockets.quests = {
-    Unit.Description = "Where the launcher asks for Quests' rows";
+    Unit.Description = "Where the launcher asks for Hyphae's rows";
     Socket = {
       ListenStream = "%t/daemons/quests.sock";
       SocketMode = "0600";

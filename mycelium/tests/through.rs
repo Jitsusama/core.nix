@@ -1,9 +1,8 @@
-//! A session opened through the room beside the machine that holds it,
-//! each end run as its own process against a stand-in node: the room's,
-//! as SSH runs it for a pinned key that asks `attach --on MACHINE ID`,
-//! and the asker's, `mycelium attach --through ROOM CELL`; and the
-//! room's as a provider's program runs it, a plain command that says
-//! `--through-here`.
+//! A session opened through the machine beside the one that holds it, each
+//! end run as its own process against a stand-in node: the machine's, as
+//! SSH runs it for a pinned key that asks `attach --on MACHINE ID`, and the
+//! asker's, `mycelium attach --through ROOM CELL`; and the machine's as a
+//! provider's program runs it, a plain command that says `--through-here`.
 //!
 //! Long because both ends ask one stand-in node and run its stand-in
 //! programs, which a second file would have to lay out again.

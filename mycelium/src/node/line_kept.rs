@@ -14,10 +14,10 @@
 //! holds sessions stand in then ([`Shared::keep_sessions_lines`]), by the
 //! seating the look itself keeps them by ([`Shared::session_holds`]):
 //! one session in a hold, or the one session a hold's command
-//! resumes that no hold seats ([`Shared::resumed_alone`]). It rides
-//! the judgement the store's own change brought and waits on no
-//! clock. A judgement that finds every seat and hold as they stood,
-//! or fewer, writes nothing and reads no line.
+//! resumes that no hold places ([`Shared::resumed_alone`]). It rides the
+//! judgement the store's own change brought and waits on no clock. A
+//! judgement that finds every place and hold as they stood, or fewer,
+//! writes nothing and reads no line.
 //!
 //! It keeps a line only of a session no other line names. One an
 //! older line names, as a session found in a newer hold than the
@@ -35,8 +35,8 @@
 //! away or marks its hold's end, and it mends what a judgement
 //! missed: a line that couldn't be written then, which no later
 //! judgement tries again, the line of a session found in another
-//! hold, and what a line says besides its seat (an address, a
-//! quest, a fence), which moves no judgement to keep it.
+//! hold, and what a line says besides its place (an address, a quest, a
+//! fence), which moves no judgement to keep it.
 //!
 //! One keeps lines at a time ([`JudgedBefore::keeping`]), the look or a
 //! judgement: a line is written under one other name before it

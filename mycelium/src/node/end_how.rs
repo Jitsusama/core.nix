@@ -9,11 +9,11 @@
 //! hold it knows the session last stood in, and says which way it
 //! knew that hold:
 //!
-//! - its seat, where this machine's sessions run as another account
-//!   than the node's and it keeps seats ([`super::ended::seats`]);
+//! - its place, where this machine's sessions run as another account than
+//!   the node's and it keeps places ([`super::ended::seats`]);
 //! - the hold it last saw the session running in as its own, where
-//!   sessions have no seats ([`super::ended::lost`]), which a node
-//!   started since doesn't know;
+//!   sessions have no places ([`super::ended::lost`]), which a node started
+//!   since doesn't know;
 //! - where it knows neither, the newest hold begun before the end
 //!   was noted whose command takes the session up
 //!   ([`crate::hold::turn::resumes`]): a command is what its starter

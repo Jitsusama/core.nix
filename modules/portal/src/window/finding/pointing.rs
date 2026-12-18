@@ -154,12 +154,13 @@ impl<Out: Write> Window<Out> {
     /// machine, where nothing of the look is handed to an opener
     /// here and the node holds that cell: the one Return on such a
     /// look shows. A session's own question leads to its cell too,
-    /// which is all it points at.
+    /// and so does what it waits on him to do: its cell is all
+    /// either points at.
     pub(in crate::window) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
         let leads = match look.kind {
             Kind::There => !copied,
-            Kind::Asked => true,
+            Kind::Asked | Kind::ToDo => true,
             _ => false,
         };
         let address = look.address.as_deref().filter(|_| leads)?;
@@ -423,6 +424,9 @@ impl<Out: Write> Window<Out> {
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
             Err(Unsent::Gone) if drawn.kind == Kind::Asked => {
                 "that question is gone: nothing was sent".to_owned()
+            }
+            Err(Unsent::Gone) if drawn.kind == Kind::ToDo => {
+                "that to-do is gone: nothing was sent".to_owned()
             }
             Err(Unsent::Gone) => "that look is gone: nothing was sent".to_owned(),
             Err(Unsent::Another) => format!("{by} asks something else now: nothing was sent"),

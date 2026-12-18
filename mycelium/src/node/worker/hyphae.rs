@@ -1,4 +1,4 @@
-//! The quests its node's store holds, as a room's session reads them
+//! The quests its node's store holds, as a worker's session reads them
 //! where it can't open the node's own socket: a page of the index, one
 //! quest's record, or one document of one quest, each the first and
 //! only ask of a connection of its own. It is the node's own answer
@@ -22,13 +22,12 @@
 //! realm, and it is asked by a session in a hold that reads the realm,
 //! as every read here is: a strict hold is refused it, and so is a
 //! process in no hold, which nothing here yet tells from one that left
-//! a hold behind. A room that hangs from a machine asks that machine
-//! for a view even of a quest its own index holds: that machine holds
-//! the quest whole and knows who works on it, where a room's copy may
-//! be old and its node knows only its own sessions. What it answers
-//! isn't remembered as a quest read elsewhere ([`read_from`]): a
-//! reader that walks every quest's view would turn out what the
-//! room's sessions read by name.
+//! a hold behind. A worker that hangs from a machine asks that machine for
+//! a view even of a quest its own index holds: that machine holds the quest
+//! whole and knows who works on it, where a worker's copy may be old and
+//! its node knows only its own sessions. What it answers isn't remembered
+//! as a quest read elsewhere ([`read_from`]): a reader that walks every
+//! quest's view would turn out what the machine's sessions read by name.
 //!
 //! An answer is capped: a page holds at most [`MOST_LISTED`] records
 //! and [`LISTED_BYTES`] of them, whole records only, and says how many
@@ -38,16 +37,15 @@
 //! ([`Hyphae::turn`]), and the log is told of each reader no more
 //! than the index says of one in a minute ([`Hyphae::told_of`]).
 //!
-//! A room's node holds the quests its room was given and no others.
-//! One its index doesn't hold is asked of the machine the node hangs
-//! from (`--lends-from`), over the link that machine dialled, and
-//! answered as that machine answers it ([`elsewhere`]): which quests
-//! it answers this room for is that machine's to say, by its own
-//! record of what it gave the room, and never this node's. A node
-//! that hangs from no machine answers as before, that its index holds
-//! no such quest, unless a link reaches it, as below.
-//! Only an id shaped as a quest's or the tag one ends in, and a
-//! document named as an index could list one, is asked of it, and
+//! A worker's node holds the quests its machine was given and no others.
+//! One its index doesn't hold is asked of the machine the node hangs from
+//! (`--lends-from`), over the link that machine dialled, and answered as
+//! that machine answers it ([`elsewhere`]): which quests it answers this
+//! machine for is that machine's to say, by its own record of what it gave
+//! the machine, and never this node's. A node that hangs from no machine
+//! answers as before, that its index holds no such quest, unless a link
+//! reaches it, as below. Only an id shaped as a quest's or the tag one ends
+//! in, and a document named as an index could list one, is asked of it, and
 //! the log names a quest only once that machine has answered for it.
 //! A tag is answered by the index of the machine that holds its
 //! quest, and the record read says the whole id ([`tagged`]).
@@ -58,15 +56,14 @@
 //! ([`far`]): only those a
 //! link here reaches that this machine's own record, the word of the
 //! machine that made it, says were given the quest ([`beside`]). Any
-//! machine a room links could answer a record for a quest it was
-//! never given, so while the maker's word can be had none is asked
-//! on its own, and a record that can't be looked at names none. What
-//! one of them answers is its own
-//! copy of the quest, as that room holds it. A room is told who else
-//! was given the quests it is served itself and, of those it reaches
-//! and isn't served, the first 256 by id, so this reads a quest the
-//! room was given whose files haven't come or can't be read, and a
-//! quest under one it was given from the room that holds it.
+//! machine a worker links could answer a record for a quest it was never
+//! given, so while the maker's word can be had none is asked on its own,
+//! and a record that can't be looked at names none. What one of them
+//! answers is its own copy of the quest, as that machine holds it. A worker
+//! is told who else was given the quests it is served itself and, of those
+//! it reaches and isn't served, the first 256 by id, so this reads a quest
+//! the machine was given whose files haven't come or can't be read, and a
+//! quest under one it was given from the machine that holds it.
 //!
 //! A machine whose record names no machine for a quest, and that
 //! can't ask the machine it hangs from at all or is told by it that

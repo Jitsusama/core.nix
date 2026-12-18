@@ -10,6 +10,7 @@ mod proxy;
 mod record;
 mod starting;
 mod twice;
+mod waking;
 
 use std::fs;
 use std::io;
@@ -50,6 +51,7 @@ pub use proxy::agents_proxy_here;
 use record::{Joined, Record, Sat};
 use starting::{not_started, starting};
 use twice::{keeps, keeps_twice};
+use waking::woken_within;
 
 /// How many pieces of output a joined terminal may fall behind by before
 /// it misses some; one that does is drawn whole again (`serve`).
@@ -832,7 +834,8 @@ pub async fn hold(
                 let mut woke = None;
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
-                    let waking = told.before(woken_within(parked, &terminal, &files, again));
+                    let waking =
+                        told.before(woken_within(holding.id, parked, &terminal, &files, again));
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
                     let Some(woken) = joining_until(waking, &socket, &mut joined, &serving).await
@@ -1124,28 +1127,6 @@ fn stands_parked(record: &Record, shown: &Shown, line: &'static [u8]) {
     record.parks();
     shown.show(FOCUS_ON);
     shown.stands(line);
-}
-
-/// Waits as [`woken`] does, or until `after` has passed, if given: a
-/// program whose pi host is gone tries again by itself, as the host may
-/// be back. What woke it, or nothing where it tries again by itself,
-/// which is no resume.
-async fn woken_within(
-    parked: watch::Receiver<bool>,
-    terminal: &Terminal,
-    files: &Files,
-    after: Option<Duration>,
-) -> Option<Woke> {
-    let Some(after) = after else {
-        return Some(woken(parked, terminal, &files.waking, &files.steering).await);
-    };
-    tokio::select! {
-        woke = woken(parked, terminal, &files.waking, &files.steering) => Some(woke),
-        () = tokio::time::sleep(after) => {
-            terminal.parked.send_replace(false);
-            None
-        }
-    }
 }
 
 /// Says to the holding's journal that the run of `command` as `pid` ended
@@ -2381,6 +2362,7 @@ mod tests {
     mod resumes;
     mod unattended;
     mod viewers;
+    mod woke_said;
 
     use std::cell::RefCell;
     use std::path::PathBuf;

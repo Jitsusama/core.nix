@@ -28,6 +28,11 @@
 //! through the machine that made a worker, taken where the worker
 //! can name the machine no other way, and no more: an act from any
 //! other machine runs here or nowhere.
+//!
+//! An act whose row says it hands a file has that file sent to the
+//! machine that asked, by the bulk road ([`handed`]).
+
+mod handed;
 
 use tokio::sync::mpsc;
 
@@ -217,13 +222,22 @@ impl<S: Store> Shared<S> {
             (self.lets_its_hypha(&declared, &name, (cell.as_deref(), by), &started))
                 .inspect_err(|why| refused(why))?;
             let (words, apart) = (declared.runs, declared.apart_s);
+            // Where its file goes is settled before it is held as
+            // running, so one that could reach nobody holds nothing.
+            let handing = (declared.hands)
+                .then(|| self.hands(&name, (asked.from.as_deref(), cell.as_deref()), &started))
+                .transpose()
+                .inspect_err(|why| refused(why))?;
             let held = (self.acts)
                 .begin(&name, &who(cell.as_deref(), by), &self.machine, apart)
                 .inspect_err(|why| refused(why))?;
             started["command"] = serde_json::json!(run::kept_command(&words));
             let (ran, said) = mpsc::channel(run::BACKLOG);
             tokio::spawn(async move {
-                run::declared(words, ran).await;
+                match handing {
+                    Some(handing) => handing.ran(words, ran).await,
+                    None => run::declared(words, None, ran).await,
+                }
                 drop((held, lent));
             });
             said

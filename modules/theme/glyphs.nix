@@ -2542,6 +2542,24 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingSquatting;
   };
+  # His wind-up before his first stride with his pack on, and with his pack and a letter
+  # waited (Joel, 2026-12-17 23:10Z: "timing, sizing, animation quality"): the jump's squat
+  # held there read as a nod. His head is his stand's, on its rows; his back and the bag on
+  # it are two rows down, his haunch low and out behind hind feet tucked under it, his chest
+  # one slope from his jaw to forelegs four rows long. His feet are two columns forward of
+  # his stand's, so laid two pixels back they stay where he stood.
+  puppyPostingGathering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingGathering;
+  };
+  puppyBearingGathering = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingGathering;
+  };
   # And over the gap from the screen's edge to her top's end where that's about
   # his own length: one bound with nothing on, as his gallop's second drawing is
   # with his bag.

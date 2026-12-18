@@ -65,6 +65,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.
+- `kind.rs`: the kind of work a sprout hands over, one small word,
+  as a sprout says it and its start's seed holds it, and how that
+  word is read or refused; a module of `sprout.rs`.
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
   that lays one, the word that asks of one laid before, and the one
   line each is answered.

@@ -392,6 +392,14 @@ export function biddingSockets(
 	);
 }
 
+/** What a node said when asked for a kind: its line, and who could have said it. */
+export interface Said {
+	/** The node's answer, one line. */
+	readonly line: string;
+	/** Whether a command of this account could listen there in the node's place. */
+	readonly replaceable: boolean;
+}
+
 /**
  * The first of `sockets` whose node lists `kind`, as its answer line,
  * and whether a command of this account could listen there in the
@@ -405,7 +413,7 @@ async function listed(
 	fields: readonly string[],
 	patience: number,
 	older?: readonly string[],
-): Promise<{ line: string; replaceable: boolean } | undefined> {
+): Promise<Said | undefined> {
 	for (const socket of sockets) {
 		const line = await listAt(socket, kind, fields, patience);
 		if (line === undefined) continue;
@@ -473,13 +481,28 @@ export async function biddingAt(
 	change: string,
 	patience: number = BIDDINGS_PATIENCE_MS,
 ): Promise<BiddingHeard> {
-	const listing = await listed(
-		sockets,
-		"bidding",
-		BIDDING_FIELDS_MARKED,
-		patience,
-		BIDDING_FIELDS,
-	);
+	return biddingHeardIn(await saidAt("bidding", sockets, patience), change);
+}
+
+/**
+ * What a node lists of the person's biddings or arrangements, as the
+ * first of `sockets` that lists the kind says it.
+ */
+export function saidAt(
+	kind: "bidding" | "arrangement",
+	sockets: readonly string[],
+	patience: number = BIDDINGS_PATIENCE_MS,
+): Promise<Said | undefined> {
+	return kind === "bidding"
+		? listed(sockets, kind, BIDDING_FIELDS_MARKED, patience, BIDDING_FIELDS)
+		: listed(sockets, kind, ARRANGEMENT_FIELDS, patience);
+}
+
+/** What the person bid on `change`, as a node's `listing` of biddings holds it. */
+export function biddingHeardIn(
+	listing: Said | undefined,
+	change: string,
+): BiddingHeard {
 	if (listing === undefined || biddingUnread(listing.line, change)) {
 		return { heard: false };
 	}
@@ -505,12 +528,14 @@ export async function arrangementAt(
 	of: Arranged,
 	patience: number = BIDDINGS_PATIENCE_MS,
 ): Promise<Arrangement | undefined> {
-	const listing = await listed(
-		sockets,
-		"arrangement",
-		ARRANGEMENT_FIELDS,
-		patience,
-	);
+	return arrangementSaidIn(await saidAt("arrangement", sockets, patience), of);
+}
+
+/** What the person arranged for `of`, as a node's `listing` of arrangements holds it. */
+export function arrangementSaidIn(
+	listing: Said | undefined,
+	of: Arranged,
+): Arrangement | undefined {
 	if (listing === undefined) return undefined;
 	const arrangement = arrangementFrom(listing.line, of);
 	return listing.replaceable && arrangement?.mode === "post"

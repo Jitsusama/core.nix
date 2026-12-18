@@ -257,6 +257,186 @@ fn the_memory_is_read_after_the_battery_and_the_tick() {
     );
 }
 
+/// Where an account's manager keeps the test call's service in the
+/// cgroup tree, as the run's own line names it.
+const SERVICE: &str =
+    "/user.slice/user-1000.slice/user@1000.service/app.slice/call-under-load.service";
+
+/// That service's stall in the kernel's lines, with the totals read
+/// by hand at 02:37:11 UTC on 18 December, while the run lived.
+const PRESSURE: &str = "some avg10=0.00 avg60=0.11 avg300=0.02 total=9114\n\
+                        full avg10=0.00 avg60=0.10 avg300=0.02 total=8989\n";
+
+/// Writes `lines` as the kernel's word on the cgroups this runs in,
+/// under `root`.
+fn cgroup(root: &Path, lines: &str) {
+    fs::create_dir_all(root.join("proc/self")).unwrap();
+    fs::write(root.join(CGROUP), lines).unwrap();
+}
+
+/// Where the stall of the cgroup at `path` is kept under `root`.
+fn stall_file(root: &Path, path: &str) -> PathBuf {
+    root.join(CGROUPS)
+        .join(path.trim_start_matches('/'))
+        .join(STALL)
+}
+
+/// Writes `says` as the memory stall of the cgroup at `path` under `root`.
+fn stall(root: &Path, path: &str, says: &str) {
+    let file = stall_file(root, path);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, says).unwrap();
+}
+
+#[test]
+fn a_run_says_the_stall_on_memory_of_the_unit_it_runs_in() {
+    let root = stand_in("stalled");
+    cgroup(&root, &format!("0::{SERVICE}\n"));
+    stall(&root, SERVICE, PRESSURE);
+    assert_eq!(
+        stalled(&root),
+        "the run's own memory stall since call-under-load.service began: some 9114 µs, \
+         full 8989 µs; app.slice's some holds its some",
+        "the test call's own service, in his apps' slice"
+    );
+    // Another unit's stall beside it, which a name written in would read.
+    let other = "/system.slice/measure.service";
+    cgroup(&root, &format!("1:name=systemd:/elsewhere\n0::{other}\n"));
+    stall(
+        &root,
+        other,
+        "some avg10=1.50 avg60=0.40 avg300=0.09 total=120\n\
+         full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n",
+    );
+    assert_eq!(
+        stalled(&root),
+        "the run's own memory stall since measure.service began: some 120 µs, full 0 µs; \
+         system.slice's some holds its some",
+        "a run in another service, in another slice"
+    );
+    cgroup(&root, "0::/lone.service\n");
+    stall(&root, "/lone.service", PRESSURE);
+    let said = stalled(&root);
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        said, "the run's own memory stall since lone.service began: some 9114 µs, full 8989 µs",
+        "a service under the root, which keeps no stall of its own to hold it"
+    );
+}
+
+#[test]
+fn the_unit_a_run_is_in_comes_from_its_own_line_of_the_cgroup_tree() {
+    assert_eq!(
+        service(&format!("0::{SERVICE}\n")),
+        Ok(SERVICE),
+        "a line shaped as a unit's of an account's manager"
+    );
+    assert_eq!(
+        service(&format!(
+            "12:memory:/user.slice\n1:name=systemd:/user.slice\n0::{SERVICE}\n"
+        )),
+        Ok(SERVICE),
+        "the one tree's line among an older kernel's others"
+    );
+    for (case, lines, why) in [
+        (
+            "only an older kernel's trees",
+            "12:memory:/user.slice\n1:name=systemd:/user.slice\n",
+            "the kernel names the run no cgroup of the one tree (cgroup v2)",
+        ),
+        (
+            "nothing at all",
+            "",
+            "the kernel names the run no cgroup of the one tree (cgroup v2)",
+        ),
+        (
+            "a terminal's scope, which holds more than the run",
+            "0::/user.slice/user-1000.slice/session-3.scope\n",
+            "the run is in /user.slice/user-1000.slice/session-3.scope, no service of its own",
+        ),
+        (
+            "a slice",
+            "0::/user.slice\n",
+            "the run is in /user.slice, no service of its own",
+        ),
+        (
+            "the root",
+            "0::/\n",
+            "the run is in /, no service of its own",
+        ),
+    ] {
+        assert_eq!(service(lines), Err(why.to_owned()), "{case}: {lines:?}");
+    }
+}
+
+#[test]
+fn a_run_that_can_t_read_its_own_stall_says_why_in_a_line() {
+    let root = stand_in("unstalled");
+    let unread = |why: String| format!("the run's own memory stall is unread: {why}");
+    let missing = "can't be read (No such file or directory (os error 2))";
+    let named = root.join(CGROUP);
+    assert_eq!(
+        stalled(&root),
+        unread(format!("{} {missing}", named.display())),
+        "a machine that names no cgroup of the run's"
+    );
+    cgroup(&root, "12:memory:/user.slice\n");
+    assert_eq!(
+        stalled(&root),
+        unread("the kernel names the run no cgroup of the one tree (cgroup v2)".to_owned()),
+        "a kernel with no cgroup v2"
+    );
+    cgroup(&root, "0::/user.slice/user-1000.slice/session-3.scope\n");
+    stall(
+        &root,
+        "/user.slice/user-1000.slice/session-3.scope",
+        PRESSURE,
+    );
+    assert_eq!(
+        stalled(&root),
+        unread(
+            "the run is in /user.slice/user-1000.slice/session-3.scope, no service of its own"
+                .to_owned()
+        ),
+        "a run under no unit of its own said a terminal's stall as its own"
+    );
+    cgroup(&root, &format!("0::{SERVICE}\n"));
+    let file = stall_file(&root, SERVICE);
+    assert_eq!(
+        stalled(&root),
+        unread(format!("{} {missing}", file.display())),
+        "a kernel that keeps no stall"
+    );
+    for (case, says) in [
+        ("nothing at all", ""),
+        (
+            "no full line",
+            "some avg10=0.00 avg60=0.00 avg300=0.00 total=9114\n",
+        ),
+        (
+            "no some line",
+            "full avg10=0.00 avg60=0.00 avg300=0.00 total=8989\n",
+        ),
+        ("no totals", "some avg10=0.00\nfull avg10=0.00\n"),
+        (
+            "a total that's no count",
+            "some total=lots\nfull total=8989\n",
+        ),
+        (
+            "only longer names",
+            "somewhat total=9114\nfuller total=8989\n",
+        ),
+    ] {
+        stall(&root, SERVICE, says);
+        assert_eq!(
+            stalled(&root),
+            unread(format!("{} names no some and full totals", file.display())),
+            "{case}: {says:?}"
+        );
+    }
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn a_rest_that_can_t_be_kept_fails_the_run_before_its_memory_is_read() {
     let root = stand_in("unkept");

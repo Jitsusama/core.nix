@@ -19,11 +19,11 @@
 //! the way can be put in another's place between the look and the
 //! make.
 //!
-//! A machine whose launcher runs a start as another account, as a room
-//! does, has a home this node's account can't write, and its launcher
-//! begins each session with no tree in that home whatever folder it
-//! names. There this node makes nothing. Where the machine declares
-//! the program that makes a sprout's own folder
+//! A machine whose launcher runs a start as another account, as an agents'
+//! machine does, has a home this node's account can't write, and its
+//! launcher begins each session with no tree in that home whatever folder
+//! it names. There this node makes nothing. Where the machine declares the
+//! program that makes a sprout's own folder
 //! ([`crate::declared::Trees::own`]), the launcher of a start held
 //! strict that names one runs it as that account before the command,
 //! which begins in the folder made ([`super::cut::within_own`]), and

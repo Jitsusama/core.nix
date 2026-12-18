@@ -41,6 +41,7 @@ import {
 	type PullSaid,
 } from "./judge.ts";
 import type { SaidOf } from "./node-said.ts";
+import { NO_NAME, rowOf, unlistedBy } from "./push-at-home.ts";
 import {
 	draftFrom,
 	ENDS,
@@ -67,7 +68,7 @@ export type Asked =
 
 /** How the words are written, said where they are in no shape. */
 const SHAPE =
-	"its words are --host NAME [--host NAME]... PAGE, the page a pull's, as https://HOST/OWNER/NAME/pull/NUMBER";
+	"its words are --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE, the page a pull's, as https://HOST/OWNER/NAME/pull/NUMBER";
 
 /** A pull's page, and nothing after its number. */
 const PULL_PAGE =
@@ -75,37 +76,33 @@ const PULL_PAGE =
 
 /**
  * The words read: the row's, then the page last. `does` says what
- * this machine does on a listed host for another machine.
+ * this machine does on a listed host for another machine. A row that
+ * names repositories, each as OWNER/NAME or OWNER/* for every one of
+ * an owner's, holds the act to them; one that names none lets it go
+ * to any repository on a listed host.
  */
 export function asked(
 	words: readonly string[],
 	does = "a review is posted on",
 ): Asked {
-	const hosts: string[] = [];
-	const rows = words.slice(0, -1);
-	for (let at = 0; at < rows.length; at += 2) {
-		const value = rows[at + 1];
-		if (rows[at] !== "--host" || !value) return { ok: false, why: SHAPE };
-		hosts.push(value.toLowerCase());
-	}
+	const row = rowOf(words.slice(0, -1));
 	const page = words.at(-1) ?? "";
 	const [, host, owner, repo, number] = PULL_PAGE.exec(page) ?? [];
 	if (
-		hosts.length === 0 ||
+		row === undefined ||
 		host === undefined ||
 		owner === undefined ||
 		repo === undefined ||
-		number === undefined
+		number === undefined ||
+		NO_NAME.test(owner) ||
+		NO_NAME.test(repo)
 	) {
 		return { ok: false, why: SHAPE };
 	}
-	if (!hosts.includes(host)) {
-		return {
-			ok: false,
-			why: `${host} is not on this machine's list of hosts ${does} for another machine`,
-		};
-	}
-	return { ok: true, page, host, owner, repo, number };
+	const why = unlistedBy(row, host, owner, repo, `${does} for another machine`);
+	return why === undefined
+		? { ok: true, page, host, owner, repo, number }
+		: { ok: false, why };
 }
 
 /** A text `value` holds under `key`, or nothing. */

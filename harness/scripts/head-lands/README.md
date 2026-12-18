@@ -17,7 +17,8 @@ them and what to do with each answer.
   While it waits it says so in the road's folder, `waits/` and the
   run's name, holding the pid of a live program named for the run: a
   road that reads that file says nothing on the mesh of an end a
-  writer's own program is about to read.
+  writer's own program is about to read. A waiter that dies under
+  the lay is started again and said anew.
 - `laid-run.sh`: the run it lays, as that run's `run.sh`, which runs
   on the run machine in its own folder. It runs the harness's whole gate (`../hgate-run.sh`, as
   origin's main holds it) at what git makes of main and the head,
