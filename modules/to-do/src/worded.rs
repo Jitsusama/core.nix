@@ -21,7 +21,7 @@
 //! - `drawer`: its title, its facts and its body, its steps numbered then
 //!   why only Joel can do it; each fact names its id, so the agents
 //!   daemon lays its own (weight, where, session) among them in place;
-//! - `acts`: Mark It Done and Put It Off, each an ask back on this socket
+//! - `acts`: Mark It Done and Save It for Later, each an ask back on this socket
 //!   under its verb's own key, which the shell words (ready-rows.md's
 //!   `{key, ask}`), the ask carrying which to-do.
 //!

@@ -17,6 +17,7 @@
   "launcher/ForYouGone.js"
   "launcher/ForYouKeys.js"
   "launcher/ForYouKinds.js"
+  "launcher/ForYouLater.js"
   "launcher/Letter.qml"
   "launcher/LetterPile.qml"
   "launcher/Letters.js"

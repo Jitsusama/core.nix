@@ -2560,7 +2560,7 @@ def in_for_you(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
 
 
-# Two of For You's four menus, by the names their rows say (launcher/words/on.json).
+# Two of For You's five menus, by the names their rows say (launcher/words/on.json).
 NEEDS = "Needs You"
 INTEREST = "Might Interest You"
 
@@ -5422,6 +5422,7 @@ def walked_open_of_an_unwritten_copy_is_refused(shell: Shell, title: str) -> Non
 UNREACHED = STATE / "agents/answers-ungiven.json"
 ENDED_ASK = "Ended Before It Heard"
 SENT_ASK = "Sent and Never Seen"
+UNREACHED_ASKS = (ENDED_ASK, SENT_ASK)
 
 
 def unreached_answers_laid() -> None:
@@ -5497,23 +5498,24 @@ def unreached_standing(shown: Json) -> list[str]:
     A row that leaves under his cursor stays where it was, dimmed, until he steps away, so
     a cleared one is still among the rows, and only what each row is says it went.
     """
-    ours = (ENDED_ASK, SENT_ASK)
     pairs = zip(shown["rows"], shown["things"], strict=False)
-    return [name for name, one in pairs if name in ours and not one["gone"]]
+    return [name for name, one in pairs if name in UNREACHED_ASKS and not one["gone"]]
 
 
-def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_return(
+def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_dd(
     shell: Shell,
 ) -> None:
-    """An answer that reached nobody is a row to read, and Return clears it at the daemon.
+    """An answer that reached nobody is a row to read, and dd clears it at his side alone.
 
     The agents daemon serves each such answer as a record with no row of its own, and until
     core#14340 no shell drew one: he had answered, it reached nobody, and only the journal
     knew. Each is a row under To Read in Might Interest You, by the title its ask said. It
     asks nothing, so Needs You holds none. One the daemon marks as on its way says it may
-    not have arrived, on its row and over its why. Return clears the row he rests on by
-    asking the daemon, which writes its file before it answers; the other stands. The
-    cleared row dims where it is, and is gone once To Read is stepped into again.
+    not have arrived, on its row and over its why. Return goes to its session and clears
+    nothing. His dd clears the row he rests on, the other standing, and the daemon is
+    asked nothing, so it keeps both: one may hold words he typed. The cleared row dims
+    where it is, u brings it back, and cleared again it is gone once To Read is stepped
+    into again.
     """
     since = shell.mark()
     try:
@@ -5523,20 +5525,26 @@ def test_an_answer_that_reached_nobody_is_read_in_to_read_and_cleared_by_return(
         assert SENT_ASK not in rows, f"Needs You holds an answer that asks nothing: {rows}"
         shell.close_launcher()
         in_to_read_holding(shell, ENDED_ASK)
+        shell.normal()
         rested_on_unreached(
             shell, SENT_ASK, "it may not have arrived", "Why It May Not Have Arrived"
         )
         row = rested_on_unreached(shell, ENDED_ASK, "it reached nobody", "Why It Reached Nobody")
-        assert row["verb"] == "clear", f"Return on an unreached answer says {row['verb']!r}"
-        shell.send_key("ret")
+        assert row["verb"] == "go to", f"Return on an unreached answer says {row['verb']!r}"
+        shell.launcher_until(foot_tells("dd clear"))
+        shell.send_chars("dd")
         shell.launcher_until(lambda shown: unreached_standing(shown) == [SENT_ASK])
-        kept = [one["ask"]["title"] for one in json.loads(UNREACHED.read_text())["answers"]]
-        assert kept == [SENT_ASK], f"the daemon still keeps {kept} once one was cleared"
         journal_says(
             shell,
             since,
             "answers of his that reached nobody, shown as a row: 2; cleared by him: 1",
         )
+        shell.send_chars("u")
+        shell.launcher_until(lambda shown: len(unreached_standing(shown)) == len(UNREACHED_ASKS))
+        shell.send_chars("dd")
+        shell.launcher_until(lambda shown: unreached_standing(shown) == [SENT_ASK])
+        kept = [one["ask"]["title"] for one in unreached_kept()]
+        assert ENDED_ASK in kept, f"the daemon keeps {kept}, the one he cleared let go"
         shell.close_launcher()
         in_to_read_holding(shell, SENT_ASK)
         rows = shell.showing()["rows"]
@@ -8556,57 +8564,133 @@ def read_as(shown: Json, name: str) -> str:
 
 
 def foot_tells(act: str) -> Callable[[Json], bool]:
-    """Give the test that the selected row's foot tells this act, as "d put off"."""
+    """Give the test that the selected row's foot tells this act, as "dd later"."""
     return lambda shown: act in (shown["selected"] or {}).get("told", [])
 
 
-def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: Shell) -> None:
-    """D on what a session asks takes it out of For You, and only a new ask brings it back.
+def on_an_ask_in_agents(shell: Shell, name: str) -> None:
+    """Rest on the session of this name inside Agents in Needs You, where its ask stands."""
+    in_needs(shell)
+    shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+    shell.normal()
+    shell.down_to("Agents")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
+    shell.down_to(name)
 
-    Every row asking for Joel in For You goes on one key and stays gone until the thing itself
-    changes (Joel, 2026-12-06: rows "that are not removable"). A session's ask stands inside
-    Agents there; its foot says d puts it off, dd does, and with its last row gone the launcher
-    steps back out to For You, Agents dimmed where it left, rather than keeping the step as it
-    was as though the key had done nothing. The same ask laid again stays out; one asked anew
-    is back. That it stays out past the agents daemon's hour is held where Sessions is
-    (tests/sessions.qml), since no case here waits an hour.
+
+def agents_left_by(shell: Shell, keys: str) -> None:
+    """Press these on Agents' last row, and see the launcher step out to Needs You, it dimmed."""
+    shell.send_chars(keys)
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["now", "For You", NEEDS]
+            and gone_from(shown, "on:waitingOnYou:kind:agent")
+        )
+    )
+
+
+def test_dd_clears_a_question_a_session_asks_and_its_session_is_told(shell: Shell) -> None:
+    """Dd clears a question a session asks, and its session is told so by the machine.
+
+    A session's ask stands inside Agents in Needs You. A question that offers no answers says
+    dd clears it and ss saves it for later on its foot; dd does, the foot says its session is
+    told and u brings it back, and with its last row gone the launcher steps back out to Needs
+    You, Agents dimmed where it left. Its session is told once the launcher closes, by a line
+    in its inbox that says the machine wrote it. The same ask laid again stays out of Needs
+    You and of Later, and asking something new it needs him again. That it stays out past the
+    agents daemon's own keeping is held where Sessions is (tests/sessions.qml).
     """
-    fold = "on:waitingOnYou:kind:agent"
-    wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship it?"}
+    inbox = STEER / "LEAVES"
+    steered = set(inbox.glob("*.json"))
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
     lay("LEAVES", "Leaving Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        in_needs(shell)
-        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
-        shell.normal()
-        shell.down_to("Agents")
-        shell.step_in()
-        shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
-        shell.down_to("Leaving Quest")
-        shell.launcher_until(foot_tells("d put off"))
-        shell.send_chars("dd")
-        shell.launcher_until(
-            lambda shown: shown["held"] == ["now", "For You", NEEDS] and gone_from(shown, fold)
-        )
+        on_an_ask_in_agents(shell, "Leaving Quest")
+        shell.launcher_until(foot_tells("dd clear"))
+        shell.launcher_until(foot_tells("ss later"))
+        agents_left_by(shell, "dd")
+        said = shell.showing()["operated"]
+        assert said.endswith("its session is told as this closes \u00b7 u brings it back"), said
         shell.close_launcher()
-        # The same ask laid again, its quest only named anew, stays out: Agents finds the
-        # new name, so the shell has heard it, and For You holds no Agents.
+        deadline = time.monotonic() + 10
+        while not set(inbox.glob("*.json")) - steered:
+            assert time.monotonic() < deadline, "its session was told nothing of the clear"
+            time.sleep(0.1)
+        told = [json.loads(one.read_text()) for one in set(inbox.glob("*.json")) - steered]
+        assert [one["from"] for one in told] == ["machine"], told
+        assert told[0]["text"].startswith("The person cleared this without answering"), told
+        # The same ask laid again, its quest only named anew, stays out of Needs You and of
+        # Later: Agents finds the new name, so the shell has heard it.
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
-        # A put-off has no undo, so one put off by a slip is still found: typing finds its
-        # session in Agents, whose row still says what it asks, its Return going to it as
-        # an asking session's does, though it shouts for him no longer.
         slipped = found(shell, "leaving still", "Leaving Still Quest")
-        assert (slipped["note"], slipped["verb"]) == ("May I ship it?", "go to"), slipped
+        assert (slipped["note"], slipped["verb"]) == ("Which way?", "go to"), slipped
         shell.close_launcher()
         in_needs(shell)
         assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
-        # Asked anew, it needs him again, while For You is still open.
-        anew = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+        shell.close_launcher()
+        in_for_you(shell)
+        in_menu(shell, "Later")
+        assert "Leaving Still Quest" not in shell.showing()["rows"], shell.showing()["rows"]
+        # Asking something new, it needs him again, while For You is still open.
+        anew = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": anew})
+        shell.close_launcher()
+        in_needs(shell)
         shell.launcher_until(lambda shown: "Agents" in shown["rows"])
     finally:
         (PRESENCE / "leaves.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-leaves")
+
+
+def test_dd_leaves_a_call_its_panel_holds_and_ss_saves_it_until_he_brings_it_back(
+    shell: Shell,
+) -> None:
+    """Dd leaves a call a panel in its session's window holds, and ss saves it for later.
+
+    Only its window answers a call asked for, so dd on it is refused, the row standing and the
+    foot saying why and that ss saves it. ss does, and it stands in For You's Later, where its
+    foot says ss brings it back; ss does, and it needs him again.
+    """
+    wants = {"kind": "approval", "since": datetime.now(UTC).isoformat(), "said": "May I ship?"}
+    lay("PANELS", "Panel Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        on_an_ask_in_agents(shell, "Panel Quest")
+        shell.send_chars("dd")
+        # The foot opens on its mark, so the sentence is looked for within it.
+        shell.launcher_until(
+            lambda shown: "only its window answers this \u00b7" in shown["operated"]
+        )
+        refused = shell.showing()
+        assert refused["operated"].endswith("ss saves it for later"), refused["operated"]
+        assert [one["gone"] for one in refused["things"] if one["is"] == "agent:PANELS"] == [
+            False
+        ], refused["things"]
+        agents_left_by(shell, "ss")
+        shell.close_launcher()
+        # It stands in Later, listed by itself, and ss there brings it back to Needs You.
+        in_for_you(shell)
+        in_menu(shell, "Later")
+        shell.launcher_until(lambda shown: "Panel Quest" in shown["rows"])
+        shell.normal()
+        shell.down_to("Panel Quest")
+        shell.launcher_until(foot_tells("ss bring back"))
+        shell.send_chars("ss")
+        # Its row dims where it stood, or with Later's last row gone the launcher steps out.
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] != ["now", "For You", "Later"]
+                or any(one["gone"] for one in shown["things"])
+            )
+        )
+        shell.close_launcher()
+        in_needs(shell)
+        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+    finally:
+        (PRESENCE / "panels.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-panels")
 
 
 def to_do_now(shell: Shell) -> int:
@@ -8618,29 +8702,10 @@ def to_do_now(shell: Shell) -> int:
     return to_do_said(shell.showing())
 
 
-def still_out(shell: Shell, out: int) -> None:
-    """See For You count `out` to do and hold no Agents row, as with the row taken out."""
-    to_do_now(shell)
-    shell.launcher_until(lambda shown: to_do_said(shown) == out)
-    into_needs(shell)
-    assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
-    shell.close_launcher()
-
-
 def to_do_said(shown: Json) -> int:
     """Give how many the selected row's side says are to do, none where it says none."""
     side = str((shown["selected"] or {}).get("side", ""))
     return int(side.split(" to do", maxsplit=1)[0]) if " to do" in side else 0
-
-
-def asking_in_agents(shell: Shell, typed: str, name: str) -> tuple[str, str]:
-    """Find a session in Agents by typing, and give its row's note and hue."""
-    shell.as_account(shell.ipc("collection", "agents"))
-    shell.launcher_ready()
-    shell.type_in(typed, selecting=name)
-    found = cast("Json", shell.showing()["selected"])
-    shell.close_launcher()
-    return (str(found["note"]), str(found["hue"]))
 
 
 def heard_leave(shell: Shell, *addresses: str) -> None:
@@ -8695,16 +8760,16 @@ def test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out(shell:
         left_the_node("s-named")
 
 
-def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(shell: Shell) -> None:
-    """D on Agents in For You takes the row out, what it holds off the count, until a new ask.
+def test_dd_on_agents_in_for_you_clears_nothing_and_each_ask_inside_is_cleared_by_itself(
+    shell: Shell,
+) -> None:
+    """Dd on Agents in For You clears nothing, and dd on an ask inside it clears that one.
 
-    Every row at For You's top goes on one key and stays gone (Joel, 2026-12-06), a row that
-    holds rows too: its foot says d clears it, dd takes it out with nothing it holds ended, and
-    For You's row counts what it held no longer, since a count he can't clear demands him as
-    the row did. u puts it back. Out, it stays out through the shell's restart, and each session
-    is still found in Agents, asking as it was. A session that wasn't there asking brings the
-    row back holding that one alone, and the count is one more: what he cleared stays out,
-    whoever else asks (WCJQSG, 2026-12-07).
+    Agents' row in Needs You holds rows, so dd on it is refused as on any menu: its foot says
+    dd clears an entry, not a menu, and the row stands holding what it held. Inside it dd
+    clears the ask he rests on, the other standing, and For You's row counts one fewer. The
+    one cleared stays out through the shell's restart, its session still found in Agents
+    saying what it asks.
     """
     fold = "on:waitingOnYou:kind:agent"
     since = datetime.now(UTC).isoformat()
@@ -8731,39 +8796,38 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         into_needs(shell)
         shell.normal()
         shell.down_to("Agents")
-        shell.launcher_until(foot_tells("d clear"))
         shell.send_chars("dd")
-        shell.launcher_until(lambda shown: gone_from(shown, fold))
-        shell.send_chars("u")
-        shell.launcher_until(on_agents("2"))
+        refusal = "dd clears an entry, not a menu \u00b7 \u21b5 in"
+        shell.launcher_until(lambda shown: shown["operated"].endswith(refusal))
+        assert on_agents("2")(shell.showing()), shell.showing()["selected"]
+        shell.step_in()
+        shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
+        shell.down_to("Out One Quest")
         shell.send_chars("dd")
-        shell.launcher_until(lambda shown: gone_from(shown, fold))
+        shell.launcher_until(lambda shown: gone_from(shown, "agent:OUTONE"))
+        left = shell.showing()["things"]
+        assert [one["gone"] for one in left if one["is"] == "agent:OUTTWO"] == [False], left
         shell.close_launcher()
-        still_out(shell, both - 2)
-        # The row out is kept through the shell's restarts, as a switch restarts it: started
-        # again, it hears the sessions asking as they were, found in Agents by typing, so
-        # nothing it held is ended, and For You still counts neither and holds no Agents.
+        # The clear is kept through the shell's restarts, as a switch restarts it: started
+        # again, it hears the session asking as it was, found in Agents by typing, and For
+        # You counts the one left and holds it alone in Agents.
         shell.restart()
-        found = asking_in_agents(shell, "out one", "Out One Quest")
-        assert found == ("Which one?", "alert"), found
-        still_out(shell, both - 2)
-        # A third asks, one that wasn't there: the row is back with it alone, and it's counted.
-        in_needs(shell)
-        lay("OUTMORE", "Out More Quest", wanting("Which more?"))
-        shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+        cleared = found(shell, "out one", "Out One Quest")
+        assert cleared["note"] == "Which one?", cleared
+        shell.close_launcher()
+        to_do_now(shell)
+        shell.launcher_until(lambda shown: to_do_said(shown) == both - 1)
+        into_needs(shell)
         shell.normal()
         shell.down_to("Agents")
         shell.launcher_until(on_agents("1"))
-        shell.close_launcher()
-        back = to_do_now(shell)
-        assert back == both - 1, (both, back)
     finally:
-        for laid in ("outone", "outtwo", "outmore"):
+        for laid in ("outone", "outtwo"):
             (PRESENCE / f"{laid}.json").unlink(missing_ok=True)
         shell.close_launcher()
-        for laid in ("outone", "outtwo", "outmore"):
+        for laid in ("outone", "outtwo"):
             left_the_node(f"s-{laid}")
-        heard_leave(shell, "OUTONE", "OUTTWO", "OUTMORE")
+        heard_leave(shell, "OUTONE", "OUTTWO")
 
 
 def node_holds(session: str) -> None:
@@ -9419,7 +9483,8 @@ def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chos
 
     The daemon keeps it as an answer that reached nobody, by the sentence a turning back is
     said in and no word of its kind. Its row, by the ask's `title`, says what he `chose`,
-    which the daemon was told as the node took the answer, and his Return clears it there.
+    which the daemon was told as the node took the answer, and his dd clears it at his side,
+    the daemon keeping it.
     """
     ours = [one for one in unreached_kept() if one["address"] == address]
     whys = [(one.get("answerRefused"), one.get("answerRefusedBy")) for one in ours]
@@ -9432,8 +9497,9 @@ def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chos
     assert side == f"you answered {chose} \u00b7 it reached nobody", (
         f"his answer turned back says {side!r} at its side"
     )
-    assert row["verb"] == "clear", f"Return on his answer turned back says {row['verb']!r}"
-    shell.send_key("ret")
+    assert row["verb"] == "go to", f"Return on his answer turned back says {row['verb']!r}"
+    shell.normal()
+    shell.send_chars("dd")
     shell.launcher_until(
         lambda shown: all(
             one["gone"]
@@ -9442,7 +9508,7 @@ def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chos
         )
     )
     kept = [one["address"] for one in unreached_kept()]
-    assert address not in kept, f"the daemon still keeps {kept} once his was cleared"
+    assert address in kept, f"the daemon keeps {kept}, his own let go at his dd"
 
 
 def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_be(
@@ -9462,7 +9528,7 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
     nothing of it unless the node's word of the talk and of the session reached it in one
     waking, which no case can arrange: it keeps the talk of an ask that left and reads
     it after (modules/agents/src/wants/kept/turned/parted.rs). No ask is left to bear that
-    one, so it is a row to read that says what he chose, and his Return clears it.
+    one, so it is a row to read that says what he chose, and his dd clears it.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
@@ -10085,20 +10151,25 @@ def test_let_them_start_under_healths_starts_asks_the_daemon_at_his_own_return(
         shell.launcher_left_closed()
 
 
-def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shell) -> None:
-    """D on Sessions to Reopen in For You takes it out, as its Not Now does, and it stays out.
+def test_dd_on_sessions_to_reopen_in_for_you_clears_its_row(shell: Shell) -> None:
+    """D on Sessions to Reopen in For You clears its row, u brings it back, and it stays out.
 
-    Its foot says d puts it off, dd asks the agents daemon to put the last boot's off, the row
-    dims where it stood, and For You opened next holds none (Joel, 2026-12-06: every row asking
-    for him there is removable). Last in this file, since the last boot's stay put off for the
-    rest of the run and the cases above list them.
+    Its foot says dd clears it, the row dims where it stood, u puts it back, and cleared again
+    For You opened next holds none (Joel, 2026-12-06: every row asking for him there is
+    removable). Its Not Now, which puts the last boot's off with no way back, is no longer what
+    dd does there. Last in this file, since the row stays out for the rest of the run and the
+    cases above list it.
     """
     try:
         in_needs(shell)
         shell.launcher_until(lambda shown: "Sessions to Reopen" in shown["rows"])
         shell.normal()
         shell.down_to("Sessions to Reopen")
-        shell.launcher_until(foot_tells("d put off"))
+        shell.launcher_until(foot_tells("dd clear"))
+        shell.send_chars("dd")
+        shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
+        shell.send_chars("u")
+        shell.launcher_until(foot_tells("dd clear"))
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, "agents:to-reopen"))
         shell.close_launcher()

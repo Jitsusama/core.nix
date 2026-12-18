@@ -53,6 +53,11 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  # His put-off on a far to-do taken back, read by WaitingOnYou.qml.
+  "WaitingAfarBack.js"
+  # What each to-do asked as its last notice was given, read by WaitingRises.js.
+  "WaitingAsked.js"
+  "WaitingCleared.js"
   # When a to-do's notice is given, read by WaitingOnYou.qml.
   "WaitingRises.js"
   # The dones their sessions turned back, read by WaitingWord.js.
@@ -64,7 +69,11 @@
   # The one bell of an ask whose answer was turned back, read by Sessions.qml.
   "WantTurns.js"
   "WantSums.js"
+  # What an ask he cleared is owed and says, read by both.
+  "WantsCleared.js"
   "WantsLeft.js"
+  # What an ask he saved for later says of its telling, read by both.
+  "WantsSaved.js"
   "launcher/SessionRow.js"
   "launcher/Shows.js"
   "launcher/Landed.js"

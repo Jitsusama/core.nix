@@ -114,10 +114,10 @@ def the_modes_look_as_vims(desktop: Desktop) -> None:
     first = min(facts, key=lambda fact: fact[1])
     assert first[0] == "clock", facts
     assert first in now_facts, (facts, laid["foot"])
-    # The answer holds more, so Return goes in, and y, the one way left to copy it, comes
-    # after it; the key list's stays just before Return.
+    # The answer holds more, so Return goes in, and yy, the one way left to copy it, comes
+    # after it, written as it is pressed; the key list's stays just before Return.
     told = desktop.showing()["selected"]["told"]
-    assert told[:2] == ["\u21b5 open", "y copy"], told
+    assert told[:2] == ["\u21b5 open", "yy copy"], told
     assert "Tab in" not in told, told
     assert told[-2:] == [": commands", "Space ? keys"], told
     assert not any("\u2192" in text for text in told), told

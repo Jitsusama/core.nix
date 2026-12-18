@@ -681,7 +681,7 @@ TRYING = (
     " and its branch should stay."
 )
 TRYING_REST = "It asks first, so a slip of the keys loses nothing."
-# The one of For You's four menus that holds To Try, by the name its row says.
+# The one of For You's five menus that holds To Try, by the name its row says.
 INTEREST = "Might Interest You"
 LANDINGS = [
     {"at": "2026-11-07T11:31:00Z", "ref": "core.nix#2140", "what": STOPPED,

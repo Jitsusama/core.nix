@@ -1,8 +1,8 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
-// modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js,
-// ForYouKeys.js,
-// LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
+// modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouClears.js, ForYouDrawers.js,
+// ForYouGone.js, ForYouLater.js, LookForm.js, Looks.js, MeshAddress.js, NotPresenting.js,
+// Order.js and Raised.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
@@ -15,9 +15,10 @@
 // only one that changed parsed again, and one waiting three days gone quiet;
 // what other sources give For You, as Passwords' one to-do, is gathered into
 // what waits and what's done, and weighed beside the rest; one of those he
-// took out stays out while it says what it did; and Later's
-// drawer says what each waits for and how long, and History's how many each
-// source keeps; and a session its node says stands not presenting is
+// took out stays out while it says what it did; what s saves for later
+// and what it says where it saves nothing; what d says where it clears
+// nothing and once it cleared; History's drawer says how many
+// each source keeps; and a session its node says stands not presenting is
 // listed only where its record's weight says others wait on it or its
 // quest is driven, named by since when it has stood.
 // How each stands under its cell is for-you-cells.qml's.
@@ -29,9 +30,10 @@
 import QtQuick
 import "ForYou.js" as ForYou
 import "ForYouAsks.js" as Asks
+import "ForYouClears.js" as Clears
 import "ForYouDrawers.js" as Drawers
 import "ForYouGone.js" as Gone
-import "ForYouKeys.js" as Keys
+import "ForYouLater.js" as Later
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "NotPresenting.js" as NotPresenting
@@ -227,6 +229,196 @@ QtObject {
         expect("one nobody waits on says no count, and one session is said as one",
             [NotPresenting.toDo(alone, words).holds, NotPresenting.toDo(single, words).holds],
             [undefined, "1 session"]);
+    }
+
+    // What s does on a row of For You (ForYouLater.js): which act saves
+    // it, what the foot says where it saves nothing, in that row's own
+    // words, what it says once some were saved or brought back, and how
+    // an entry kept for later says so at its side (O3RDTN's design,
+    // 2026-12-18).
+    function laterHolds(expect) {
+        const ran = [];
+        const run = name => () => ran.push(name);
+        const save = { name: "Save It for Later", command: "snooze", run: run("save") };
+        const back = { name: "Bring It Back", command: "snooze", saves: "bring back",
+            back: true, tells: "back in Needs You", run: run("back") };
+        const go = { name: "Go To", command: "buffer", run: run("go") };
+        const named = { saves: () => ({ name: "By Name", run: run("named") }) };
+        expect("s does the row's snooze, the row itself where it is one, or what it says saves "
+            + "it, and nothing where it has none or one with nothing to run",
+            [Later.saveOf({}, [go, save]), Later.saveOf(save, []), Later.saveOf(named, [save]).name,
+                Later.saveOf({}, [go]), Later.saveOf({}, [{ command: "snooze" }])],
+            [save, save, "By Name", null, null]);
+        expect("the foot says a save's own word for s, else its verb",
+            [Later.savesSaid(save, "later"), Later.savesSaid(back, "back")],
+            ["later", "bring back"]);
+        const rows = [{ at: 0, row: {} }, { at: 1, row: save }, { at: 2, row: named }];
+        expect("over rows taken, each one's save with its place, rows with none left out",
+            Later.savesIn(rows, () => [go]).map(one => [one.at, one.action.name]),
+            [[1, "Save It for Later"], [2, "By Name"]]);
+        const forYou = { key: "on:waitingOnYou", verb: "more" };
+        const menu = { key: "on:waitingOnYou:menu:later", verb: "more" };
+        const history = { key: "on:waiting:history", verb: "more" };
+        const holder = { key: "on:waitingOnYou:kind:look", verb: "more", nested: true,
+            forYou: { kind: "look" } };
+        const entry = { key: "on:waiting:item:Sign In", verb: "more", forYou: { kind: "todo" } };
+        const words = { noSave: "nothing to save for later", unsaved: {
+            menu: "not a menu", kept: "done with", act: "from its own line",
+            owner: "waits for {waits}", when: "not ready: {waits}",
+            unready: "not ready yet" } };
+        const saves = row => row === entry;
+        const says = (trail, taken) => Later.said(trail, taken, saves, words);
+        expect("s on a menu, a row holding entries, a History entry and an act's row each says "
+            + "why it saves nothing there, and For You's own row is a menu too",
+            [says([forYou], [menu]), says([forYou, menu], [holder]),
+                says([forYou, history], [{ key: "on:waiting:done:x" }]),
+                says([forYou, menu, entry], [go]), says([], [forYou])],
+            ["not a menu", "not a menu", "done with", "from its own line", "not a menu"]);
+        expect("an entry its owner keeps says what it waits for, in its owner's words, by a "
+            + "sign, or neither",
+            [says([forYou, menu], [{ unsaved: "owner", waits: "the dock" }]),
+                says([forYou, menu], [{ unsaved: "when", waits: "once the dock is seen" }]),
+                says([forYou, menu], [{ unsaved: "unready" }])],
+            ["waits for the dock", "not ready: once the dock is seen", "not ready yet"]);
+        expect("several rows taken, a row met with no step into For You and an act of an "
+            + "entry that saves nothing say only that nothing was saved",
+            [says([forYou], [menu, history]), says([], [menu]),
+                says([forYou, menu, holder], [go])],
+            ["nothing to save for later", "nothing to save for later",
+                "nothing to save for later"]);
+        expect("what an owner's words for a wait hold is said as they are",
+            says([forYou, menu], [{ unsaved: "owner", waits: "$& and {waits}" }]),
+            "waits for $& and {waits}");
+        const done = { saved: "{count} saved", savedOne: "saved", backMany: "{count} back",
+            savedSome: "{count} saved, {passed} not" };
+        expect("once saved the foot says one act's own line, else how many, how many were "
+            + "passed over where any was, and brought back where every one was",
+            [Later.doneSaid([save], 0, done), Later.doneSaid([back], 0, done),
+                Later.doneSaid([save, save, save], 0, done), Later.doneSaid([save, back], 1, done),
+                Later.doneSaid([back, back], 0, done), Later.doneSaid([back], 2, done)],
+            ["saved", "back in Needs You", "3 saved", "2 saved, 1 not", "2 back",
+                "1 saved, 2 not"]);
+        expect("u says a bring-back's own word for being taken back, alone",
+            [Later.undoneSaid([{ undone: "back in Later" }]), Later.undoneSaid([{}]),
+                Later.undoneSaid([{ undone: "back in Later" }, { undone: "back in Later" }])],
+            ["back in Later", "", ""]);
+        const sides = { laterYours: "later \u00b7 by you",
+            laterYoursAt: "later \u00b7 by you {when}",
+            laterWaits: "later \u00b7 waits for {waits}", laterWhen: "later \u00b7 {when}",
+            laterUnready: "later \u00b7 not ready yet" };
+        const say = { day: at => at < 1000 ? "Tuesday" : "", time: () => "14:02" };
+        const side = kept => Later.side(kept, 5000, say, sides);
+        expect("one kept for later says by whom at its side: by him with its time today, its "
+            + "day before, or neither; by its owner what it waits for, a sign, or neither",
+            [side({ by: "you", at: 2000 }), side({ by: "you", at: 500 }),
+                side({ by: "you", at: 0 }),
+                side({ by: "owner", waits: "the dock", when: "" }),
+                side({ by: "owner", waits: "", when: "once it is seen" }),
+                side({ by: "owner", waits: "", when: "" })],
+            ["later \u00b7 by you 14:02", "later \u00b7 by you Tuesday", "later \u00b7 by you",
+                "later \u00b7 waits for the dock", "later \u00b7 once it is seen",
+                "later \u00b7 not ready yet"]);
+        expect("and which refusal its owner's keeping gives",
+            [Later.ownersRefusal({ waits: "the dock" }), Later.ownersRefusal({ when: "seen" }),
+                Later.ownersRefusal({})], ["owner", "when", "unready"]);
+        // What he saved by its name is kept by name and when, the last
+        // saved last, and read back from its file, anything else none.
+        const two = Later.kept(Later.kept({}, "look:a", 1), "look:b", 2);
+        expect("saved by name with when, one saved again moved last, and one taken back gone",
+            [two, Object.keys(Later.kept(two, "look:a", 3)), Later.without(two, "look:a"),
+                Later.without(two, "look:c") === two],
+            [{ "look:a": 1, "look:b": 2 }, ["look:b", "look:a"], { "look:b": 2 }, false]);
+        expect("its file is read back as kept, and one that is no such record as none",
+            [Later.read(JSON.stringify(two)), Later.read("[1]"), Later.read("no"),
+                Later.read('{"look:a":"soon","look:b":2}')],
+            [two, {}, {}, { "look:b": 2 }]);
+        let many = {};
+        for (let at = 0; at < 501; at += 1)
+            many = Later.kept(many, `look:${at}`, at);
+        expect("at most five hundred are remembered, the newest",
+            [Object.keys(many).length, many["look:0"], many["look:500"]], [500, undefined, 500]);
+    }
+
+    // What d says on a row of For You (ForYouClears.js): where it clears
+    // nothing, why, in that row's own words, and once it cleared, that it
+    // did and how u brings it back (O3RDTN's design, 2026-12-18).
+    function clearsHold(expect) {
+        const forYou = { key: "on:waitingOnYou", verb: "more" };
+        const menu = { key: "on:waitingOnYou:menu:needs", verb: "more" };
+        const history = { key: "on:waiting:history", verb: "more" };
+        const entry = { key: "on:waiting:item:Sign In", verb: "more", forYou: { kind: "todo" } };
+        const words = { nothing: "nothing to end", unended: { menu: "not a menu",
+            kept: "History keeps this", act: "from its own line", saved: "kept for later",
+            unclearedSave: "no way to clear this \u00b7 ss saves it",
+            unclearedOpen: "no way to clear this \u00b7 open",
+            question: "a clear can't close it \u00b7 \u21b5 {verb} \u00b7 ss saves it" } };
+        const says = (trail, taken) => Clears.said(trail, taken, row => row === entry, words);
+        expect("d on a menu, a History entry and an act's row each says why it clears nothing",
+            [says([forYou], [menu]), says([forYou, history], [{ key: "on:waiting:done:x" }]),
+                says([forYou, menu, entry], [{ key: "verb:go" }])],
+            ["not a menu", "History keeps this", "from its own line"]);
+        expect("a to-do the to-do daemon gives no way to clear says so, ending on what he can "
+            + "press, and an ask he saved that it is kept",
+            [says([forYou, menu], [{ unended: "unclearedSave" }]),
+                says([forYou, menu], [{ unended: "unclearedOpen" }]),
+                says([forYou, menu], [{ unended: "saved" }])],
+            ["no way to clear this \u00b7 ss saves it", "no way to clear this \u00b7 open",
+                "kept for later"]);
+        expect("no row says it waits on its owner or that only Return clears it",
+            [says([forYou, menu], [{ unended: "owner", waits: "the dock" }]),
+                says([forYou, menu], [{ unended: "returned" }])],
+            ["nothing to end", "nothing to end"]);
+        // What dd clears of what a session asks him, and which refusal it
+        // gives where it clears none (DM2UB0's terms, 2026-12-18).
+        expect("dd clears a session's question or blocked run served with no answers and a "
+            + "look that only shows; one served with answers, one a panel in its window "
+            + "holds and one this machine only hears of each give their own refusal",
+            [{ kind: "question" }, { kind: "blocked" }, { kind: "approval", shows: true },
+                { kind: "question", answers: true }, { kind: "approval" }, { kind: "secret" },
+                { kind: "question", far: true },
+                { kind: "approval", far: true, answers: true },
+                { kind: "question", panel: true }].map(Clears.askRefusal),
+            ["", "", "", "question", "guard", "guard", "stub", "stub", "guard"]);
+        // A question is a panel's while its session is mid-run and it
+        // began in that run, or the run says no beginning; one that
+        // stood before the run is a reply's, and so is any once the
+        // run is over. No other kind is weighed so.
+        const ran = { busy: true, since: "2026-12-18T10:00:00Z" };
+        expect("a question asked in the run its session is on is held by a panel; one that "
+            + "stood before that run, or whose session runs nothing, is not, nor a block",
+            [Clears.heldByPanel(ran, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "question", "2026-12-18T10:00:00Z"),
+                Clears.heldByPanel({ busy: true }, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "question", undefined),
+                Clears.heldByPanel(ran, "question", "2026-12-18T09:59:59Z"),
+                Clears.heldByPanel({ busy: false, since: ran.since }, "question",
+                    "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(undefined, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "blocked", "2026-12-18T10:00:05Z")],
+            [true, true, true, true, false, false, false, false]);
+        expect("a refusal that names the way on says the word its row's Return goes by, and "
+            + "names no Return where its row has none",
+            [says([forYou, menu], [{ unended: "question", unendedVerb: "go to" }]),
+                says([forYou, menu], [{ unended: "question", unendedVerb: "in" }]),
+                says([forYou, menu], [{ unended: "question", unendedVerb: "" }]),
+                says([forYou, menu], [{ unended: "question" }])],
+            ["a clear can't close it \u00b7 \u21b5 go to \u00b7 ss saves it",
+                "a clear can't close it \u00b7 \u21b5 in \u00b7 ss saves it",
+                "a clear can't close it \u00b7 ss saves it",
+                "a clear can't close it \u00b7 ss saves it"]);
+        const done = { cleared: "{count} cleared", clearedOne: "cleared",
+            clearedSome: "{count} cleared, {passed} not" };
+        const clear = { cleared: true };
+        const told = { cleared: true, tells: "cleared, its session told" };
+        expect("once cleared the foot says one clear's own line, else that it cleared, how "
+            + "many, and how many rows were passed over where any was",
+            [Clears.doneSaid([clear], 0, done), Clears.doneSaid([told], 0, done),
+                Clears.doneSaid([clear, told, clear], 0, done),
+                Clears.doneSaid([clear, told], 1, done)],
+            ["cleared", "cleared, its session told", "3 cleared", "2 cleared, 1 not"]);
+        expect("an ending that is no clear is the launcher's to say",
+            [Clears.doneSaid([clear, { tells: "saved" }], 0, done), Clears.doneSaid([{}], 0, done)],
+            [null, null]);
     }
 
     function run() {
@@ -1501,31 +1693,10 @@ QtObject {
             "Read the plan");
         expect("only things to try, none", ForYou.heaviest([], undefined), "");
 
-        // Later's and History's drawers, each a place's, saying what their
-        // row can't: Later's what each item waits for by its whole name,
-        // since its note names them and says no more, and History's how
-        // many it keeps of each source, since its side counts them all
+        // History's drawer, a place's, saying what its row can't: how many
+        // it keeps of each source, since its side counts them all
         // (docs/design.md, Every Row Says a Little More; seen with none on
         // 27 Nov).
-        const waitingLater = [
-            { name: "End or restart session QTL7G8", waits: "session ended",
-                waited: "waiting 5 h" },
-            { name: "Plug in the dock", waits: "once the dock is seen", waited: "" },
-            { name: "Read the plan", waits: "", waited: "waiting 2 d" },
-            { name: "Says nothing", waits: "", waited: "" }
-        ];
-        expect("Later's drawer: what each waits for and how long, by its whole name",
-            Drawers.laterDrawer("Later", waitingLater, "place"), { eyebrow: "place", title: "Later",
-                facts: [
-                    { label: "End or restart session QTL7G8",
-                        value: "session ended \u00b7 waiting 5 h" },
-                    { label: "Plug in the dock", value: "once the dock is seen" },
-                    { label: "Read the plan", value: "waiting 2 d" }
-                ] });
-        expect("none saying what it waits for or how long, none of Later's own",
-            Drawers.laterDrawer("Later", waitingLater.slice(3), "place"), null);
-        expect("Later holding none, none", Drawers.laterDrawer("Later", undefined, "place"),
-            null);
         const keptOf = [{ name: "To-Dos", count: 3 }, { name: "Looks", count: 0 },
             { name: "Mail", count: 12 }, { name: "Desktop", count: 862 }];
         expect("History's drawer: how many of each source, one keeping none left out",
@@ -1588,38 +1759,18 @@ QtObject {
                 Gone.holdsOnly(folded, agents, ["item:Sign In"])], [true, true]);
         expect("not once it holds one that wasn't there",
             Gone.holdsOnly(folded, agents, ["item:Sign In", "look:x"]), false);
-        // A session's ask is the same ask whenever it was raised: pi's
-        // harness stamps a new since each time a session takes a turn and
-        // ends wanting him again, and held to it the row was back at each.
-        // Judged by what For You leaves out of what the row holds.
+        // A row that holds rows keeps each thing by its own name: a
+        // session's ask is kept out by the record of asks he cleared
+        // (WantsCleared.js), never by a row's, so one named here stands
+        // for itself alone and neither his being at its session nor the
+        // clock changes what a row holds.
         const stays = (gone, names) => names.map(name =>
             Gone.hiddenBy(gone, { [agents]: [name] })[name] === true);
-        expect("a session he cleared stays out however often it asks again",
-            stays(folded, ["want:A:question:2", "want:A:question:3", "want:A:question:4"]),
-            [true, true, true]);
-        expect("another kind of ask of its, or another session's, is one that wasn't there",
-            stays(folded, ["want:A:approval:1", "want:B:question:1"]), [false, false]);
-        // He goes to it as its second ask stands: that one he has seen,
-        // and what it asks after he was there is new.
-        const been = Gone.visited(folded, agents, "a", ["want:A:question:2", "item:Sign In"]);
-        expect("been to, the ask standing as he went stays out, and the next is back",
-            stays(been, ["want:A:question:2", "want:A:question:3", "want:A:question:1",
-                "item:Sign In"]), [true, false, false, true]);
-        const beenIdle = Gone.visited(folded, agents, "A", ["item:Sign In"]);
-        expect("been to while it asks nothing, the ask he cleared is the one that stays out",
-            stays(beenIdle, ["want:A:question:1", "want:A:question:2"]), [true, false]);
-        expect("going to one the row never held, to one been to, or with no row out is nothing",
-            [Gone.visited(folded, agents, "B", ["want:B:question:1"]) === folded,
-                Gone.visited(been, agents, "A", ["want:A:question:3"]) === been,
-                Gone.visited(out, agents, "A", []) === out], [true, true, true]);
-        expect("only those not been to are watched for",
-            [Gone.unvisited(folded, agents), Gone.unvisited(been, agents),
-                Gone.unvisited(out, agents)], [["A"], [], []]);
+        expect("a name a row kept stands for itself alone, and for no other ask of its "
+            + "session",
+            stays(folded, ["want:A:question:1", "want:A:question:2", "want:B:question:1"]),
+            [true, false, false]);
         // A since is a time, with colons of its own.
-        const stamped = Gone.heldTaken(out, agents,
-            [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z")]);
-        const spells = ["2026-12-07T15:21:00.000Z", "2026-12-07T15:52:00.000Z"]
-            .map(since => Asks.wantNamed("A", "blocked", since));
         expect("a name says its session in capitals, the kind and since when",
             [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Asks.wantNamed("a")],
             ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
@@ -1739,99 +1890,6 @@ QtObject {
                 Asks.beside(servedYet, asksTwo.presence).length,
                 Asks.beside(servedYet, { wants: asksTwo.presence.wants }).length],
             [0, 1, 1]);
-        expect("a since read whole: each later spell stays out, and been to at one, only it",
-            [stays(stamped, spells),
-                stays(Gone.visited(stamped, agents, "A", [spells[0]]), spells)],
-            [[true, true], [true, false]]);
-        // A fail-safe for a session he answered by a way nothing here
-        // sees: never been to, it stays out twelve hours from his d,
-        // whenever its ask was first raised, and its next raising is new.
-        // A name kept before a d's moment was is held to its own since.
-        const dAt = Date.parse("2026-12-07T19:00:00.000Z");
-        const raised = when => Asks.wantNamed("A", "blocked", `2026-12-${when}:00.000Z`);
-        const timed = Gone.heldTaken(out, agents, [raised("07T08:00")], dAt);
-        expect("a cleared ask he was never seen at stays out twelve hours from his d",
-            [Gone.heldThen(timed, agents),
-                stays(timed, [raised("07T20:00"), raised("08T07:00"), raised("08T07:01")]),
-                stays(stamped, [raised("08T02:34"), raised("08T02:35")])],
-            [[`cleared ${dAt} ${raised("07T08:00")}`], [true, true, false], [true, false]]);
-        expect("taken out again while it's out, it keeps the moment of his first d; been "
-            + "to, it's marked as any is",
-            [Gone.heldTaken(timed, agents, [raised("07T20:00")], dAt + 1),
-                Gone.heldThen(Gone.visited(timed, agents, "A", [raised("07T20:00")]), agents),
-                Gone.unvisited(timed, agents)],
-            [timed, [`visited ${raised("07T20:00")}`], ["A"]]);
-        // Back after its twelve hours, an ask is one he never cleared:
-        // being at its session leaves it in. And the very ask he cleared
-        // is out whatever time it says, a since being a session's to write.
-        const lapsed = Gone.visited(timed, agents, "A", [raised("08T07:01")]);
-        expect("being at a session whose ask came back after the twelve hours leaves it "
-            + "in; the ask he cleared is out though it says a time far ahead",
-            [Gone.heldThen(lapsed, agents), stays(lapsed, [raised("08T07:01")]),
-                stays(Gone.heldTaken(out, agents, [raised("09T08:00")], dAt),
-                    [raised("09T08:00")])],
-            [[`visited ${raised("07T08:00")}`], [false], [true]]);
-        // The twelve hours a visit judges by run from his d too, and a
-        // moment that reads as no number is none.
-        const misread = ["cleared x ", "cleared  ", "cleared "].map(mark => Gone.heldKept(out,
-            agents, [`${mark}${Asks.wantNamed("A", "blocked", "2026-12-07T14:34:00.000Z")}`]));
-        expect("been to within twelve hours of his d, the ask standing is the one marked; "
-            + "a name whose moment is no number is held to its own since",
-            [Gone.heldThen(Gone.visited(timed, agents, "A", [raised("08T06:00")]), agents),
-                misread.map(kept => stays(kept, [raised("08T02:34"), raised("08T02:35")]))],
-            [[`visited ${raised("08T06:00")}`], [[true, false], [true, false], [true, false]]]);
-        // Agents' d begins the keys' stay again only where it cleared an
-        // ask of the window's own session: another kind of ask of its, or
-        // one raised after the twelve hours, is one that d cleared too.
-        const dCleared = (was, name, address) => Gone.clearedAnew(agents, was[agents],
-            Gone.heldTaken(was, agents, [name], dAt + 1)[agents], address);
-        expect("a d cleared a session's ask where it kept one of its it didn't keep before",
-            [dCleared(out, raised("07T08:00"), "a"),
-                dCleared(timed, Asks.wantNamed("A", "approval", "1"), "A"),
-                dCleared(timed, raised("08T07:01"), "A"),
-                dCleared(timed, Asks.wantNamed("B", "blocked", "1"), "A"),
-                dCleared(timed, raised("07T20:00"), "A")],
-            [true, true, true, false, false]);
-        // The keys in a window say he's at a session only where the
-        // window is that session's alone.
-        const windowed = [{ address: "a", window: { id: 7 } }, { address: "b", window: null },
-            { address: "c", window: { id: 9 } }, { address: "d", window: { id: 9 } }];
-        expect("a window is one session's where no other is placed in it",
-            [Keys.windowsOwner(windowed, 7), Keys.windowsOwner(windowed, 9),
-                Keys.windowsOwner(windowed, 8), Keys.windowsOwner([], 7)], ["A", "", "", ""]);
-        // He was at a window once the keys leave it for another having
-        // stayed. A layer taking them is no leaving and its time is none
-        // in the window: the stay goes on as they come back, and ended
-        // as the layer took them where they go on to another window.
-        const keysIn = Keys.keysMoved(Keys.keysNowhere(), 7, 1000);
-        const leaving = (keys, at) => Keys.keysMoved(keys, 5, at).left;
-        expect("the first window seen is left by none, and one stayed in is the one left",
-            [keysIn.left, keysIn.keys.window, leaving(keysIn.keys, 4000)], [null, 7, 7]);
-        expect("a window the keys only crossed is none he was at",
-            leaving(keysIn.keys, 3999), null);
-        const layered = Keys.keysMoved(keysIn.keys, null, 2000);
-        const onward = Keys.keysMoved(layered.keys, 5, 9000);
-        expect("gone on from a layer, the stay ended as the layer took the keys",
-            [layered.left, onward.left, onward.at], [null, null, 2000]);
-        const longer = Keys.keysMoved(Keys.keysMoved(keysIn.keys, null, 5000).keys, 5, 60000);
-        expect("and one stayed in till then is left as of then", [longer.left, longer.at],
-            [7, 5000]);
-        const returned = Keys.keysMoved(layered.keys, 7, 8000);
-        expect("come back from a layer, the stay goes on from where it stood",
-            [returned.left, leaving(returned.keys, 9999), leaving(returned.keys, 10000)],
-            [null, null, 7]);
-        // He took a row out: the stay in the window he pressed d from
-        // begins again, whether the launcher takes him on or shuts.
-        const cleared = Keys.keysCleared(Keys.keysMoved(keysIn.keys, null, 50000).keys, 51000);
-        const shutOver = Keys.keysMoved(cleared, 7, 52000).keys;
-        expect("a row taken out, the window he pressed d from counts only if he stays on",
-            [leaving(cleared, 90000), leaving(shutOver, 54999), leaving(shutOver, 55000),
-                leaving(Keys.keysCleared(keysIn.keys, 50000), 52999),
-                leaving(Keys.keysCleared(keysIn.keys, 50000), 53000)], [null, null, 7, null, 7]);
-        expect("an ask raised after the keys left its window is none he saw there",
-            Asks.stoodBy(["item:Sign In", "want:A:question:1", spells[0], spells[1]],
-                Date.parse("2026-12-07T15:30:00.000Z")),
-            ["item:Sign In", "want:A:question:1", spells[0]]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
                 Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],
@@ -1843,20 +1901,14 @@ QtObject {
             { "item:Sign In": true });
         expect("holding one that wasn't there, what he took out is left out still",
             Gone.hiddenBy(folded, { [agents]: ["item:Sign In", "look:x", "want:A:question:9"] }),
-            { "item:Sign In": true, "want:A:question:9": true });
+            { "item:Sign In": true });
         expect("and a kind's row is never let go by what arrives in it",
             Gone.heldStanding(folded, { [agents]: ["item:Sign In", "look:x"] }), folded);
         // Taken out again holding what arrived, it keeps both: only what
-        // wasn't there is new to it, and a session's ask he has been to
-        // gives its place to the one he clears now.
-        const widened = Gone.heldTaken(folded, agents,
-            ["item:Sign In", "want:A:question:2", "look:x"]);
+        // wasn't there is new to it.
+        const widened = Gone.heldTaken(folded, agents, ["item:Sign In", "look:x"]);
         expect("taken out again, the row keeps what it held beside what arrived",
             Gone.heldThen(widened, agents), ["want:A:question:1", "item:Sign In", "look:x"]);
-        const recleared = Gone.heldTaken(Gone.visited(folded, agents, "a", ["want:A:question:2"]),
-            agents, ["want:A:question:3", "item:Sign In"]);
-        expect("an ask raised since he was at its session takes that session's place",
-            Gone.heldThen(recleared, agents), ["item:Sign In", "want:A:question:3"]);
         const lookNames = Array.from({ length: 250 }, (_one, at) => `look:n${at}`);
         const keptRead = Gone.heldTaken({}, toRead, lookNames);
         const fewer = Gone.heldThen(Gone.heldTaken(keptRead, toRead, ["look:z"]), toRead);
@@ -1871,16 +1923,6 @@ QtObject {
             [Gone.heldUntaken(widened, agents, folded[agents], widened[agents]),
                 Gone.anyHeld(Gone.heldUntaken(folded, agents, undefined, folded[agents]))],
             [folded, false]);
-        // What changed since that d stays: a session he has been to, and
-        // the ask an earlier d kept, which that d's took the place of.
-        const wasBeen = Gone.visited(folded, agents, "a", ["want:A:question:2"]);
-        expect("u leaves a session been to since been to, and gives back the ask its d replaced",
-            [Gone.heldThen(Gone.heldUntaken(Gone.visited(widened, agents, "A", []), agents,
-                folded[agents], widened[agents]), agents),
-                Gone.heldThen(Gone.heldUntaken(recleared, agents, wasBeen[agents],
-                    recleared[agents]), agents)],
-            [["visited want:A:question:1", "item:Sign In"],
-                ["visited want:A:question:2", "item:Sign In"]]);
         // Links put back what a d kept or what it kept before: u gives
         // back nothing he asked for by its link, and leaves no record
         // that keeps nothing.
@@ -2020,6 +2062,8 @@ QtObject {
                 "look:x", "", "", 0]);
         stampsHold(expect);
         standsHold(expect);
+        laterHolds(expect);
+        clearsHold(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)

@@ -535,6 +535,7 @@ QtObject {
             backTurned: "its session turned your done back",
             backTurnedChanged: "its session turned your done back, and {changed} changed"
                 + " since you said done",
+            changedUnanswered: "{changed} changed since it first asked",
             askTitle: "its title", askSteps: "its steps", askAt: "its time",
             askDeadline: "its deadline", askDone: "how it's known done",
             askAnd: "{all} and {last}" };
@@ -602,6 +603,22 @@ QtObject {
         expect("one that isn't back says nothing of it",
             [NeedsYou.note(folder({}), phrases, told), NeedsYou.backWhy(null, phrases),
                 NeedsYou.backWhy(undefined, phrases)], ["waiting 15 h", "", ""]);
+        // One he never answered whose ask changed as it stood says what
+        // changed, where a return says why it is back (WaitingAsked.js
+        // keeps which things): it rang for each, and a bell with no row
+        // that says why would read as a bell for nothing.
+        const changed = names => Object.assign({ changed: names }, told);
+        expect("one never answered whose ask changed leads with what changed, by name, never"
+            + " a lead word; one back says its return alone; one unchanged says nothing",
+            [NeedsYou.note(folder({}), phrases, changed(["steps"])),
+                NeedsYou.changedWhy(["title", "steps", "done"], phrases),
+                NeedsYou.note(back[0].item, phrases, changed(["title"])),
+                NeedsYou.note(folder({}), phrases, changed([])),
+                NeedsYou.changedWhy(undefined, phrases)],
+            ["its steps changed since it first asked \u00b7 waiting 15 h",
+                "its title, its steps and how it's known done changed since it first asked",
+                "back \u00b7 its steps and its deadline changed since you put it off"
+                    + " \u00b7 waiting 15 h", "waiting 15 h", ""]);
 
         // One a session on another machine says, whose session can't be
         // got to just now (the to-do daemon's `unheard`), says so at

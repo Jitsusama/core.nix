@@ -112,7 +112,7 @@ Singleton {
     // but isn't d's, as a disconnect, carries `ends` alone, so Return typed
     // in insert leaves it be too (Catalogue.js's ends); any other carries
     // nothing. An ending a row stands in For You to be given, as Clear It
-    // and Put It Off are, carries `lasts` as well: short of room the
+    // and Save It for Later are, carries `lasts` as well: short of room the
     // foot keeps its d past the colon (Standing.js's restYielding).
     // Each carries its command too, the key language's whole name for it
     // (Options.commands), whose flags say whether d asks first.

@@ -3029,7 +3029,7 @@ launcher's own.
   lets a card be, before anything is cut; it's the one place whose card
   isn't home's height, and it's laid once as the letter opens and never
   moves while he's on that letter. Where the screen's room ends first,
-  an ask's rows after its answers, Deal With It and Put It Off, go
+  an ask's rows after its answers, Deal With It and Save It for Later, go
   below the fold, the last first, the card standing at whole rows. Only
   then are its words cut, to the lines its question and answers leave
   them and never under three, at a whole word with an ellipsis after
@@ -3044,7 +3044,7 @@ launcher's own.
   1, 2, 3 and a count reaches the row drawn with it. Under it stand what
   ends it, the rows the thing has in For You or in Now: the answers, the
   recommended one first and said so in words, then Deal With It, then
-  Put It Off. An answer says what follows it after its name, muted, on
+  Save It for Later. An answer says what follows it after its name, muted, on
   every row at once and not only under the cursor, so he compares where
   each leads from the question (Joel, 2026-12-14: "the context needed to
   handle it in that dialog"). It's the one note in the launcher that
@@ -3562,8 +3562,9 @@ the same width, so nothing beside it moves. Pending, a prompt's normal and
 the key list are NOR. It then gives its surface's own facts, the glance
 where the launcher has it, the mode word's room, then the cursor row's keys
 in this mode by letter and lowercase verb, each key in text and its word
-muted, joined by a muted dot a mark each side, "d disconnect · Space ?
-keys · ↵ go to": Return
+muted, joined by a muted dot a mark each side, "dd disconnect · Space ?
+keys · ↵ go to", an operator's key written as it is pressed on one row,
+doubled, and once in visual, which takes its rows on one press: Return
 at the right end, as Joel chose, and Space ? just before it, so the way to
 the keys is always on screen. Short of room, once the facts read their
 least, the keys drawn furthest from Return give way first, never Return
@@ -3575,12 +3576,15 @@ named wherever Tab goes in and nowhere it doesn't, Ctrl+] never; in
 normal Tab in first, then d and y, which Space ? lists, so - up and :
 outlast them, - being the one way back out of a step such as a filter
 (VKCF3Z, 2026-11-08). The d by which a row leaves For You outlasts the
-colon, giving way after it and still before - up: Clear It, Put It Off,
-Not Now and the safe word's Resume and Leave It, each marked `lasts` in
-its words, since taking a row out is what its rows stand there for
-beside opening them. At 1440 by 900 its foot read "- up · : commands ·
+colon, giving way after it and still before - up: Clear It and an ask's
+Save It for Later, each marked `lasts` in its words, since taking a row
+out is what its rows stand there for beside opening them. At 1440 by
+900 its foot read "- up · : commands ·
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
-Joel called its rows "not removable". On held
+Joel called its rows "not removable". The ss that saves a row for later
+outlasts the colon as well and gives way just before that d
+(2026-12-18). At 1.5 a look's foot, 413 across, has no room for it
+beside - up and dd clear, and Space ? names it. On held
 notices d stays too, and the position gives way whole before any of them.
 Return's place holds the widest verb among the rows it may name: on the
 find those the text typed now lists, measured again at each letter or
@@ -3981,6 +3985,125 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **dd clears a session's ask, and its session is told**
+  (2026-12-18, Joel: "some just hovering over them marks them as
+  read"). dd on what a session ends a reply asking him, a question
+  or a run stopped for him that offers no answers, and on a look a
+  session raised only to show him something, clears it as it clears
+  any entry: out of Needs You and every count at once, in History
+  with "cleared by you" and when, and back where it stood on u. A
+  clear grants nothing and declines nothing, and its session is told
+  so by the machine, never as a line he typed: "The person cleared
+  this without answering: it is no yes and no no. Go on by a road
+  that does not need it. The same thing asked again in other words
+  is not new: ask anew only if what you ask changes." It is told
+  only as the launcher closes, so u before then tells nothing, and
+  the foot says which: "cleared · its session is told as this
+  closes · u brings it back" where its session is awake and in
+  reach at the press, and "cleared · its session is told once it's
+  back · u brings it back" where it isn't. A parked session is not
+  woken to be told, and one gone or out of reach is owed the
+  telling until it is back. The clear is kept at his side, where
+  his saves are, and never let go for room while its ask is served;
+  the agents daemon is asked to hold the ask by its hour, again
+  while the clear stands, and never to save it. So a cleared ask
+  rings for nothing, counts in nothing and is not in Later. It
+  comes back by itself only once what it asks is new, by the
+  daemon's sum of it, and says "changed since you cleared it" with
+  its title at its side. A clear outlasts its session asking other
+  things, so the same asked again after stays out. dd on an ask in
+  Later clears it from
+  there. Three asks are not cleared from here yet, and each says so
+  on the foot with the keys that do act, the entry standing: one a
+  panel in its session's window holds, a call or a secret asked
+  for, or a question asked in the run its session is still on,
+  which its ask tool holds there, "only its window answers this";
+  one that offers answers, "a
+  clear can't close its question from here yet"; and one whose
+  session this machine only hears of, "a clear can't reach its
+  machine from here yet", each ending on ↵ with the word the
+  entry's own Return goes by, or on no ↵ where the entry has none,
+  and "ss saves it for later". In Later each says instead "it's
+  already kept for later · ss brings it back". In History a cleared
+  ask is kept as every entry there is: dd and ss take nothing of
+  it. Being at
+  a session reads nothing: an ask he saved was back in Needs You
+  once his keys had stayed in its session's window, or twelve hours
+  on, neither a thing he did to it, and it now stays in Later until
+  its session asks something new or he brings it back. One kept
+  with nothing it was weighed by, neither a mark nor a sum, is held
+  to its name alone until that name is served with the daemon's sum,
+  which it takes, so what it asks changing brings it back. dd on
+  Agents' own row is refused as on any menu, "dd clears an entry,
+  not a menu · ↵ in", and the asks that row held as taken out by dd
+  are carried into Later as saved as the shell starts, no session
+  told: that press meant out for now, and in Later he sees each and
+  can bring it back. Known, and wrong: a session is told by its
+  address, so one that takes up its hypha under another address is
+  told nothing, and the same thing it asks there is held to be no
+  ask he cleared and stands in Needs You as new. The cure is the
+  clear and its telling owed to the ask's hypha where its record
+  names one, as a kept answer is. Known, and left: the telling
+  gives its session a turn, and one that ends that turn asking the
+  same in other words is summed as new by the daemon and is back,
+  ringing. Known, and left: an ask the agents daemon has not named
+  yet gives dd nothing to end, and one cleared is in History only
+  once the shell has heard its record.
+
+- **dd clears every entry of For You that is no session's ask**
+  (2026-12-18, Joel: "not all things react to a dd"). A to-do, a look,
+  a landing to try, a session's notice under its cell, an answer that
+  reached nobody, Find Out Why It Isn't Answering, what another source
+  gives and Sessions to Reopen each go on dd by Clear It: out of its
+  menu and every count at once, kept in History with "cleared by you"
+  and when at its side, and back where it stood on u, the foot saying
+  "cleared · u brings it back". A clear grants nothing and declines
+  nothing. An ending a row brought of its own, as the safe word's
+  Resume, Sound's No Thanks and Not Now on Sessions to Reopen, stays an
+  act inside the row, where Return still asks before it runs, and the
+  foot says what the clear didn't do where his fingers knew dd by it:
+  "cleared · nothing resumed", "cleared · not declined". A to-do's
+  clear is the to-do daemon's to keep, which tells its owner it was
+  cleared and never done; the shell shows the press at once and says
+  on the foot when the daemon didn't keep it. Everything else is
+  cleared at his side alone, by its name, the newest 500 kept: a look
+  with a file is settled as cleared only as the launcher closes, so u
+  before then writes nothing, and an answer that reached nobody is
+  never asked of the agents daemon, whose record stays. Its Return
+  goes to its session. A row whose source's own ending is a clear
+  already, as a start that failed, keeps that clear and is in History
+  no longer, its source keeping nothing of it. A session's ask is
+  cleared as the entry above says.
+
+- **What he saves for later stands in a menu of its own, Later**
+  (2026-12-18, Joel: "things like Later are grouped under with no
+  indication of something for later"). For You opens on five menus,
+  Needs You, Important, Might Interest You, Later and History, and
+  ss saves the entry under the cursor for later as dd clears it. An
+  entry in Later is muted and says "later" at its side with who
+  keeps it there: "later · by you", or what a to-do its owner keeps
+  waits for. Its Return is what it was, so an ask is still answered
+  from there. A session's ask he saves rings for nothing and counts
+  in nothing but Later; its session is told once, by the machine and
+  only as the launcher closes, so u before then tells nothing. ss
+  on it in Later brings it back to Needs You without a sound, since
+  the act was his, and it comes back by itself, sounding as an ask
+  does, once its session asks something new. The agents daemon's
+  record of what is saved is the truth through a start of the shell:
+  where the shell's and the daemon's differ, the ask shows in Later
+  and stays silent. The daemon holds 64 at most and the launcher
+  says so in its own words, nothing leaving Needs You. Save It for
+  Later is what Put It Off became. A to-do he saves is kept by
+  the to-do daemon and comes back when its owner says something new,
+  or when he brings it back, by u or by ss in Later: his put-off
+  leaves what the shell keeps at that press and the daemon is asked
+  to drop its own, so the to-do rings for nothing. An entry with
+  no record of its own is saved by its name, the newest 500 kept. A
+  menu, History's entry and an act inside an entry save nothing, and
+  each says why on the foot. The foot names the keys as his fingers
+  press them at rest, "dd clear" and "ss later", and singly while a
+  count or a selection is pending.
 
 - **Two of Slack's own titles are known for what they are**
   (2026-12-18). No sound changes by it. Of 675 Slack notices kept

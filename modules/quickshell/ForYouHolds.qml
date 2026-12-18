@@ -109,7 +109,7 @@ Singleton {
         return asked === undefined ? 0 : Sessions.besideNotReached(led, asked);
     }
     // The daemon's name for the ask the look `one` raised beside a first came in, which its
-    // Put It Off names: put off by its session's own name, the first went in its place.
+    // Save It for Later names: put off by its session's own name, the first went in its place.
     function knownBeside(one) {
         const led = ledBeside.find(each => each.address === one.want.address);
         return String((led ? askedBeside(led, one.shows) : undefined)?.known ?? "");

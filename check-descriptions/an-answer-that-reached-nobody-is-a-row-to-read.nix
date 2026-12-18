@@ -10,11 +10,9 @@
   or a word this shell doesn't know, is said as one that may not have arrived, on its
   side, its drawer's eyebrow and the heading over its why, by that mark and never by the
   why's sentence, and one with no mark or one of the daemon's five words for an answer
-  let go as one that reached nobody; a clear the daemon read every key of says nothing
-  on the foot, one it read fewer of, refused with its why, or wasn't there for leaves the
-  row and says which, never reading more than were sent; and the shell counts each key it
-  showed as a row once and each the daemon read cleared; and Agents' view, by its source,
-  names the kind in a paced watch of its own and in no other, which a daemon that knows no
-  such kind would refuse whole, says that watch refused once a hello with the daemon's
-  own why, and clears by the ruled ask with the keys as given
+  let go as one that reached nobody; and the shell counts each key it showed as a row
+  once, each he cleared, and one less for a clear he took back, never below none; and
+  Agents' view, by its source, names the kind in a paced watch of its own and in no
+  other, which a daemon that knows no such kind would refuse whole, and says that watch
+  refused once a hello with the daemon's own why
 ''

@@ -227,33 +227,18 @@ function holdsOnly(gone, key, names) {
     return then !== null && names.length > 0 && names.every(Asks.thereIn(then));
 }
 
-// Those taken out once he has been to the session at `address`, the row
-// `key` holding `names` now: each ask of that session's the row held as
-// he took it out is marked (ForYouAsks.js's marked). The same where the
-// row isn't out or held nothing of that session's he hadn't been to.
-function visited(gone, key, address, names) {
-    const then = heldThen(gone, key) ?? [];
-    const next = Asks.marked(then, address, names);
-    return next === then ? gone : heldKept(gone, key, next);
-}
-
-// The key Agents' row is kept out of For You by.
+// The key Agents' row was kept out of For You by, while dd on it took
+// out what it held: its record keeps the names of what it held then,
+// and those of sessions' asks are carried out of it into Later as
+// saved (heldWithout; Now.qml's heldCarried).
 function agentsKey() {
     return `${HELD}agent`;
 }
 
-// The addresses of the sessions whose asks the row `key` held as he took
-// it out and that he hasn't been to since, for what watches where he goes
-// to ask of those alone.
-function unvisited(gone, key) {
-    return Asks.unvisitedIn(heldThen(gone, key) ?? []);
-}
-
-// Whether one d on the row `key` cleared an ask of the session at
-// `address`, `was` what the row said before that d and `took` after.
-function clearedAnew(key, was, took, address) {
-    const [before, after] = [was, took].map(kept => heldThen({ [key]: kept }, key) ?? []);
-    return Asks.clearedOf(before, after, address);
+// Those taken out with the row `key` keeping only `left` of the names
+// it held, and kept no more where that is none.
+function heldWithout(gone, key, left) {
+    return left.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, left);
 }
 
 // Whether a key is a row's that holds rows, a kind's or one of Lately's,
@@ -274,16 +259,14 @@ function heldKept(gone, key, names) {
     return taken(gone, { key, forYou: { says: JSON.stringify(names) } });
 }
 
-// Those taken out with the row `key`, holding `names`, taken out too at
-// `at`, in milliseconds. A kind's row keeps what it held before beside
-// them: of `names` only those that weren't there are new to it, a
-// session's ask among them saying when he cleared it and taking the
-// place of the one kept for that session. Of what it kept, what it
+// Those taken out with the row `key`, holding `names`, taken out too.
+// A kind's row keeps what it held before beside them: of `names` only
+// those that weren't there are new to it. Of what it kept, what it
 // holds no more goes first, the oldest of those dropped past the most.
-function heldTaken(gone, key, names, at) {
+function heldTaken(gone, key, names) {
     const before = partly(key) ? heldThen(gone, key) ?? [] : [];
     const there = Asks.thereIn(before);
-    const fresh = names.filter(name => !there(name)).map(name => Asks.clearedAt(name, at));
+    const fresh = names.filter(name => !there(name));
     const [anew, live] = [Asks.among(fresh), Asks.among(names)];
     const kept = before.filter(old => !anew(old));
     const left = kept.filter(old => !live(old));
@@ -294,8 +277,8 @@ function heldTaken(gone, key, names, at) {
 // Those taken out with what one d took of the row `key` put back, `was`
 // what the row said before that d and `took` what it said after: what u
 // puts back. Of a kind's row only what that d added leaves, and what it
-// took the place of returns, so a session he has been to since, or a
-// look a link put back, stays as it is now, the row's whole record
+// took the place of returns, so a
+// look a link put back stays as it is now, the row's whole record
 // where links put back all of it. Left keeping nothing, the row is kept
 // no more, as a link leaves it. Any other row is as it was.
 function heldUntaken(gone, key, was, took) {

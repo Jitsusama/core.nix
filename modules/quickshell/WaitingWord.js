@@ -83,6 +83,20 @@ function doingOf(item) {
     return JSON.stringify([item.title ?? null, item.steps ?? null, doneWord(item)]);
 }
 
+// Which of what an item asks Joel to do reads otherwise than `was`,
+// that text as it was kept, by the names asksOtherwise gives them: none
+// where it reads the same, or where what was kept can't be read.
+function doingOtherwise(was, item) {
+    const now = JSON.parse(doingOf(item));
+    try {
+        const then = JSON.parse(was);
+        return ["title", "steps", "done"]
+            .filter((_name, at) => JSON.stringify(then[at]) !== JSON.stringify(now[at]));
+    } catch (_unread) {
+        return [];
+    }
+}
+
 // Which of what an item asks reads otherwise than when Joel's `word` was
 // given on it, by name, in ASKS' order and then `done`: none while it
 // asks the same, so his word stands; null where what was kept can't be
@@ -174,12 +188,17 @@ function named(key, who) {
 
 // His word in the journal's words.
 function wordSaid(how) {
-    return how === "done" ? "done" : "put-off";
+    return how === "done" ? "done" : how === "clear" ? "clear" : "put-off";
 }
 
 // Each thing a to-do asks, in the journal's words.
 const ASKED = { title: "its title", steps: "its steps", at: "its time",
     deadline: "its deadline", done: "how it is known done" };
+
+// Some of the things a to-do asks, as the journal lists them.
+function askedSaid(things) {
+    return things.map(one => ASKED[one] ?? one).join(", ");
+}
 
 // Which return a to-do back under his word is, at `now`: "a", raised
 // anew; "c", put off and the time it is for moved to one that has
@@ -255,7 +274,7 @@ function backLine(name, item, told) {
             + ` (${told.which}), ${bell}`;
     }
     const asks = back.changed.length === 0 ? "what it asked then can't be read"
-        : back.changed.map(one => ASKED[one] ?? one).join(", ");
+        : askedSaid(back.changed);
     return `${name} ${waits}, asking otherwise than the person's ${wordSaid(back.how)} was`
         + ` given on: ${asks} (${told.which}), ${bell}`;
 }

@@ -24,6 +24,9 @@ let
       "WaitingOnYou.qml" = ../WaitingOnYou.qml;
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
+      "WaitingAfarBack.js" = ../WaitingAfarBack.js;
+      "WaitingAsked.js" = ../WaitingAsked.js;
+      "WaitingCleared.js" = ../WaitingCleared.js;
       "WaitingRises.js" = ../WaitingRises.js;
       "WaitingTurned.js" = ../WaitingTurned.js;
       "WaitingWord.js" = ../WaitingWord.js;
@@ -108,12 +111,13 @@ in
 
   # An answer of his that was let go with no ask left to bear it is said by the
   # agents daemon's record of it alone (kind `answer-ungiven`, with no `row`):
-  # which records are one, what its row and drawer say, what came of his
-  # clearing it and the shell's count of those shown and cleared, as
+  # which records are one, what its row and drawer say, and the shell's
+  # count of those shown and cleared, as
   # modules/quickshell/tests/answers-ungiven.qml holds launcher/AnswersUngiven.js
   # to in Qt's own engine, and reads from Agents' own source, copied beside it,
-  # that a paced watch of its own names the kind and clears by the ruled ask. Its row in
-  # For You, uncounted and unrung, is held by the-launcher-shows-the-moment-in-now.
+  # that a paced watch of its own names the kind and nothing asks the daemon to
+  # drop one. Its row in For You, uncounted and unrung, cleared by his d at his
+  # side alone, is held by the-launcher-shows-the-moment-in-now.
   an-answer-that-reached-nobody-is-a-row-to-read =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -142,8 +146,10 @@ in
   # may not have gone, and gathers what other sources give it, as
   # Passwords' one to-do, weighed beside the rest or done, and has Later's
   # drawer say what each waits for and how long, and History's how many
-  # each source keeps, as modules/quickshell/tests/for-you.qml holds
-  # ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js, ForYouKeys.js,
+  # each source keeps, and says what s saved, left or brought back, and
+  # what d cleared or why it cleared nothing, as
+  # modules/quickshell/tests/for-you.qml holds ForYou.js, ForYouAsks.js,
+  # ForYouClears.js, ForYouDrawers.js, ForYouGone.js, ForYouLater.js,
   # LookForm.js, Looks.js and NotPresenting.js to it in Qt's own engine.
   for-you-weighs-what-needs-joel =
     let
@@ -155,9 +161,10 @@ in
       cp ${../tests/for-you.qml} for-you.qml
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/ForYouAsks.js} ForYouAsks.js
+      cp ${../launcher/ForYouClears.js} ForYouClears.js
       cp ${../launcher/ForYouDrawers.js} ForYouDrawers.js
       cp ${../launcher/ForYouGone.js} ForYouGone.js
-      cp ${../launcher/ForYouKeys.js} ForYouKeys.js
+      cp ${../launcher/ForYouLater.js} ForYouLater.js
       cp ${../launcher/LookForm.js} LookForm.js
       cp ${../launcher/Looks.js} Looks.js
       cp ${../launcher/MeshAddress.js} MeshAddress.js
@@ -309,17 +316,16 @@ in
         exit 1
       fi
       # The shell's own count of his answers that reached nobody, said as each
-      # moves: three shown as rows, then one cleared by him. And no line of the
-      # shell's says a word of what he answered, which only the row and its
-      # drawer may: the case's answer in his own words opens with two words no
-      # other line holds.
+      # moves: three shown as rows, then one cleared by him, and a walk's
+      # clear refused by the key it named. And no line of the shell's says a
+      # word of what he answered, which only the row and its drawer may: the
+      # case's answer in his own words opens with two words no other line
+      # holds.
       for wanted in \
         'launcher: answers of his that reached nobody, shown as a row: 3; cleared by him: 0' \
         'launcher: answers of his that reached nobody, shown as a row: 3; cleared by him: 1' \
-        "launcher: an answer that reached nobody wasn't cleared: the agents daemon read 0 of 1" \
-        "launcher: an answer that reached nobody wasn't cleared: \"no such answer is kept\"" \
-        "launcher: an answer that reached nobody wasn't cleared: the agents daemon wasn't there to ask" \
-        "launcher: an answer that reached nobody wasn't cleared: it was asked from outside"; do
+        "launcher: an answer that reached nobody wasn't cleared: \"answer-ungiven:agents:GONEC:" \
+        "was asked from outside, and only the person's own dd on its row clears one"; do
         if ! grep -a -F -- "$wanted" said.log; then
           echo "the journal didn't say: $wanted"
           echo "what the launcher said of them:"
@@ -357,7 +363,8 @@ in
     test = ../tests/now-retime.qml;
   };
 
-  # A look Joel acts on shows so at once; one the to-do daemon refuses to
+  # A look Joel clears leaves For You at once and is settled as the
+  # launcher shuts; one the to-do daemon refuses to
   # settle is put back as it read and said in the journal, and one it
   # settles stays as its stream then tells it, the same look in the
   # daemon's own words leaving the act's text, and a served look whose
@@ -500,17 +507,29 @@ in
   # For You's to-dos hold only what Joel can do, now or later, in the order he
   # does them, and a session's want is his only while it's true, as
   # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js and Rides.js to the agents'
-  # own files, as the mycelium node serves them. What he put off, and what
-  # the bell rings for, modules/quickshell/tests/wants-left.qml holds
-  # WantsLeft.js to, with the WantSums.js it tells one sum from another by.
+  # own files, as the mycelium node serves them. What he saved for later,
+  # and what the bell rings for, modules/quickshell/tests/wants-left.qml
+  # holds WantsLeft.js to, with the WantSums.js it tells one sum from
+  # another by; what a saved one is owed and what the journal says of it,
+  # modules/quickshell/tests/wants-saved.qml holds WantsSaved.js to; and
+  # what one he cleared with dd is owed, that it stays out until what it
+  # asks changes and is never let go for room while it is served, and
+  # what Agents' row held is carried into, as
+  # modules/quickshell/tests/wants-cleared.qml holds WantsCleared.js to.
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
-  # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
+  # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js and
+  # WaitingAfarBack.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
-  # holds WaitingWord.js and launcher/NeedsYou.js to. A to-do's notice is
-  # given as its row rises on his list, once, as
-  # modules/quickshell/tests/waiting-rises.qml holds WaitingRises.js to.
+  # holds WaitingWord.js and launcher/NeedsYou.js to. One he cleared is in
+  # no list of his and stands in History until it asks otherwise, his
+  # press showing before the to-do daemon answers, as
+  # modules/quickshell/tests/waiting-cleared.qml holds WaitingCleared.js
+  # to. A to-do's notice is given as its row rises on his list, once, and
+  # once more for each change of what one he never answered asks him to
+  # do, as modules/quickshell/tests/waiting-rises.qml holds
+  # WaitingRises.js and WaitingAsked.js to.
   # And an ask the agents
   # daemon serves that stands on no row of his list is said once past its
   # bound, as modules/quickshell/tests/ask-life.qml holds
@@ -525,16 +544,20 @@ in
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
       cp ${../tests/waiting-afar.qml} waiting-afar.qml
       cp ${../tests/waiting-word.qml} waiting-word.qml
+      cp ${../tests/waiting-cleared.qml} waiting-cleared.qml
       cp ${../tests/waiting-rises.qml} waiting-rises.qml
       cp ${../tests/far-record.js} far-record.js
       cp ${../tests/folder-to-do.js} folder-to-do.js
       cp ${../tests/wants-left.qml} wants-left.qml
+      cp ${../tests/wants-saved.qml} wants-saved.qml
+      cp ${../tests/wants-cleared.qml} wants-cleared.qml
       cp ${../tests/ask-life.qml} ask-life.qml
       cp ${../launcher/AskLife.js} AskLife.js
       ${copied [
         "Rides.js"
         "Waiting.js"
         "WaitingAfar.js"
+        "WaitingAfarBack.js"
         "WaitingRises.js"
         "WantSums.js"
         "WantsLeft.js"
@@ -547,8 +570,11 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-on-you.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-cleared.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-rises.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-saved.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-cleared.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
     '';
@@ -583,16 +609,24 @@ in
   # one raised anew already rung. One back that he answers is told as
   # answered as it leaves, and the folder's, on which the stand-in daemon
   # keeps no word of his, is told in the second run as waiting on and
-  # back no longer. Three runs more, each over a state folder of its
+  # back no longer. A put-off he takes back, a far one's and the
+  # folder's, leaves what the shell keeps at that press and is asked of
+  # the daemon. One he clears is asked of the daemon by its record's own
+  # ask and listed as cleared at once, taken back it waits again, and a
+  # clear the stand-in daemon refuses is said, its row standing again.
+  # Three runs more, each over a state folder of its
   # own, hold when a notice is given: one told gone and back at once
   # doesn't ring, one that left his list, was forgotten and rises again
   # does, one said again while its row stands doesn't, and one its
   # session renamed doesn't, whose notice the stand-in for the notices
-  # is told stands. Every run is made before any is judged, so
-  # each case that fails is read on its own, but the second over the
-  # one state folder, which is not made where the first failed: it
-  # would be read over half a state. The journal's lines are held to
-  # their words after each.
+  # is told stands. Two runs more over one state folder hold one he
+  # never answered whose ask changes: its steps changing rings once and
+  # its row is told what changed, its deadline alone rings nothing, and
+  # retitled while no shell ran it rings as the next begins. Every run
+  # is made before any is judged, so each case that fails is read on
+  # its own, but the second over a state folder two share, which is not
+  # made where the first failed: it would be read over half a state.
+  # The journal's lines are held to their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -634,6 +668,13 @@ in
       ${ran "left" "left"}
       ${ran "resaid" "resaid"}
       ${ran "renamed" "renamed"}
+      ${ran "changed" "changed"}
+      case "$failed" in
+      *changed*) echo "the restarted run wasn't made: the changed, whose state it is, failed" ;;
+      *)
+        ${ran "changed" "restarted"}
+        ;;
+      esac
       ${ran "state" "first"}
       case "$failed" in
       *first*) echo "the again run wasn't made: the first, whose state it starts over, failed" ;;
@@ -653,6 +694,10 @@ in
       ${said "renamed" "no notice was given for a to-do slack:house of this machine's folder, one row"}
       ${said "renamed" "renamed: it took the place of a to-do slack:home of this machine's folder and asks"}
       ${said "renamed" "a notice was given for a to-do slack:garden of this machine's folder, new on the"}
+      ${said "changed" "for a to-do slack:home of this machine's folder that stands unanswered"}
+      ${saidTimes "changed" 1 "unanswered, since what it asks the person to do changed: its steps"}
+      ${saidTimes "changed" 1 "what it asks the person to do changed"}
+      ${saidTimes "restarted" 1 "since what it asks the person to do changed: its title"}
       ${said "first" "heard here for the first time, and the 1 that stood is remembered as said"}
       ${said "first" "a notice was given for a to-do QEST-20261215-KTT752:review of the session KTT752,"}
       ${said "first" ":anew of the session KTT752, back under the person's done (a)"}
@@ -663,6 +708,7 @@ in
       ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
       ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
+      ${said "first" "the person's taking back of a put-off on a to-do of the session KTT752 was kept by"}
       ${said "first" "serves 5 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
       ${said "first" "of the session KTT752, an end left unfinished, is held back from For You while"}
       ${said "first" "ask stood, is drawn in For You now with no notice of its own: the ask was that"}
@@ -679,6 +725,8 @@ in
       ${said "first" "slack:home of this machine's folder waits again, raised anew since the person's"}
       ${said "first" "given on it (a), a new ask, so it rings once"}
       ${said "first" "of the session KTT752, back (a), rings nothing after all: that session's ask, which"}
+      ${said "first" "the to-do daemon didn't keep the person's clear on a to-do"}
+      ${said "first" ":last of the session KTT752 (changed), so its row stands again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "again" "slack:home of this machine's folder, back (a), stood"}
       ${said "again" " s and waits on, no longer back under the person's word"}

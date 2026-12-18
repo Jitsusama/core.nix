@@ -86,11 +86,14 @@ modules/quickshell/WantMoves.js
 modules/quickshell/WantRaisings.js
 modules/quickshell/WantSums.js
 modules/quickshell/WantsLeft.js
+modules/quickshell/WantsCleared.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
+modules/quickshell/WaitingCleared.js ?
 modules/quickshell/WaitingOnYou.qml
 modules/quickshell/WaitingRises.js
 modules/quickshell/WaitingTurned.js
+modules/quickshell/WaitingAsked.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?

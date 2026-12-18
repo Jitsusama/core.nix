@@ -25,8 +25,12 @@ Singleton {
     function seen() {
         marked += 1;
     }
-    function mark(id, read) {
+    // Each mark asked, [id, read, how], for a case that reads how one
+    // was read.
+    property var marks: []
+    function mark(id, read, how) {
         marked += 1;
+        marks = marks.concat([[id, read, how ?? null]]);
     }
 
     function senderWindow(app) {

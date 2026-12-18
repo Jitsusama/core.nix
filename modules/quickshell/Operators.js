@@ -6,7 +6,7 @@
 .pragma library
 
 // The operators, by their key, and the act each does over the rows it takes.
-const operators = { d: "ending", y: "copy" };
+const operators = { d: "ending", y: "copy", s: "snooze" };
 
 // The moves an operator takes as its motion, each linewise on the rows,
 // as Vim's j k gg G H M L are on lines. Ctrl+D, Ctrl+U and the screens
@@ -376,7 +376,7 @@ function asks(actions, commands) {
 function undoable(actions) {
     return actions
         .filter(action => typeof action.undo === "function")
-        .map(action => ({ redo: doing(action), undo: action.undo }));
+        .map(action => ({ redo: doing(action), undo: action.undo, undone: action.undone }));
 }
 
 // The last change again, as Vim's . does it: as it was, or with the count
@@ -419,7 +419,7 @@ function pending(standing) {
 // word for that. `hit` is { typed, act, verb, name, count }, its verb
 // null for nothing.
 function pendingSays(hit, words) {
-    const nothing = hit.act === "copy" ? words.noCopy : words.nothing;
+    const nothing = { copy: words.noCopy, snooze: words.noSave }[hit.act] ?? words.nothing;
     const what = hit.verb === null ? nothing
         : (hit.count > 1 ? words.hits : words.hit)
             .replace("{verb}", hit.verb)
