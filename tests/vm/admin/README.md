@@ -20,6 +20,7 @@ a folder.
 | `cores-kept-from-their-owner.nix`, `-vm-test.py` | a crash's core kept from its owner, a pi's or a node's removed six hours on |
 | `fenced-runs.nix`, `-vm-test.py`                 | an agent's run reaching no socket, secret or home past its fence |
 | `firmware-asks.nix`, `-vm-test.py`               | writing firmware asking an administrator, even at the seat       |
+| `frozen-hold.nix`, `-vm-test.py`                 | a holder freezing its parked program where it stands, a wake running the same process on, and the program ending with its hold |
 | `kswapd-wakes.nix`, `-vm-test.py`                | what kswapd was woken for, over a page, said from its own tracing instance |
 | `libvirt.nix`, `-vm-test.py`                     | libvirt's daemon stopping at once while its udev thread waits    |
 | `locked-node-recalls.nix`, `-vm-test.py`         | the locked node answering a recall by the reader pi hands it     |

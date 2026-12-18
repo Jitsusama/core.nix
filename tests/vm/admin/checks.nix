@@ -114,6 +114,10 @@ onLinux {
   # Whether an agent's run reaches nothing its fence keeps out shows only
   # with a live user bus, runtime folder and the kernel's Landlock.
   vm-a-fenced-run-stays-fenced = import ./fenced-runs.nix { inherit self pkgs; };
+  # Whether a holder freezes its parked program and a wake runs it on
+  # shows only with a user manager that delegates a scope and a kernel
+  # that stops a control group's processes.
+  vm-a-parked-program-is-frozen-and-thawed = import ./frozen-hold.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the work slices shows only
   # with polkit and systemd.
   vm-admins-tune-the-work-slices = import ./work-slices.nix { inherit self pkgs; };
