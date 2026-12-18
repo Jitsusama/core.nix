@@ -35,7 +35,13 @@
 //! was laid and nothing needed stayed. One whose scratch was laid
 //! only later landed short, mended or not. A file that still says it
 //! is arriving, one another carry left and no file at all are not
-//! known, counted apart from whole and from short.
+//! known, counted apart from whole and from short. Of a carry its
+//! node told of, whose arrival's file may come home by no road, the
+//! machine it landed on says the same word of the same file beside
+//! the sworn line it tells this one's node, which keeps it
+//! (`moves/landed.rs`). That word names its carry and a file names
+//! none, so the word is the move's where it was said; a move no
+//! file and no such word says of is not known.
 //!
 //! Software began a move where its line names the node as who ordered
 //! it, `node@<machine>`: a program asked the carry of the node, or the
@@ -314,15 +320,7 @@ fn arrival(
     };
     let timed = serde_json::from_value::<Timed>(said["timed"]["arrive"].clone()).ok();
     let timed = timed.as_ref().map(kept);
-    if said["arriving"] == true || !said["whole"].is_boolean() {
-        return (Landed::Unknown, timed);
-    }
-    let scratch = &said["scratch"];
-    let laid = scratch.is_null()
-        || (scratch["laid"] != false && scratch["stayedNeeded"].as_u64().unwrap_or(0) == 0);
-    let whole = said["whole"] == true && laid && said["scratchLate"].is_null();
-    let landed = if whole { Landed::Whole } else { Landed::Short };
-    (landed, timed)
+    (landed::by_record(&said), timed)
 }
 
 /// How `carry` ended.
@@ -440,7 +438,9 @@ fn laid(scratch: &Path) -> Vec<(PathBuf, Carry)> {
 /// a line of: the carries its own timings keep, each another machine
 /// laid in a quest's outbox that was taken home, and each another
 /// machine's node told this one's of ([`told::carries`]), a move
-/// said twice counted once ([`told::Told::joins`]). Such a line is
+/// said twice counted once ([`told::Told::joins`]) and one the
+/// machine it went to told of landing as that machine said
+/// ([`landed::Heard`]), whatever a file says. Such a line is
 /// that machine's claim, so it is taken as from the machine its
 /// folder names and only of the quest whose scratch it came home to.
 /// Every such line is read before a move is made of one, in the hour
@@ -476,12 +476,18 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
     for (quest, carry) in taken.iter().filter(|(_, carry)| within(carry)) {
         moves.extend(moves_of(carry, quest, held.machine, known(carry), &legs));
     }
+    let mut heard = landed::Heard::kept_in(held.landed, held.machine);
     for told in &told {
         let carry = &told.carry;
         if within(carry) {
             let quest = held.scratch.join(&carry.record.subject);
-            for one in moves_of(carry, &quest, held.machine, known(carry), &legs) {
-                told.joins(&mut moves, one);
+            // A file of an arrival names no carry, and the word does.
+            let word = told.landed(&mut heard);
+            for mut one in moves_of(carry, &quest, held.machine, known(carry), &legs) {
+                if word != Landed::Unknown {
+                    one.landed = word;
+                }
+                told.joins(&mut moves, one, word);
             }
         }
     }

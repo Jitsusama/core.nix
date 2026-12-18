@@ -1535,6 +1535,39 @@ nothing needed left; `short` where it says otherwise or says
 `arriving` or no file of this carry is there. Software began a move
 whose line's `by` opens `node@`; any other was asked.
 
+No file of an arrival comes home of a carry between two machines
+this one made, of a quest one of them began. Such a carry, one a
+machine told of, lands as the machine it went to said beside the
+sworn line it tells this machine's node of it (`Sworn`, A Link):
+`"landed": {"at", "whole"}`, the same reading of the same record,
+which that node keeps in `landed-told/<machine>` of its state. A
+file of an arrival names no carry, and whose it is goes by its
+stamp alone; the word names its own carry, and is how the move
+landed wherever it was said, whatever a file says. It is read only
+from the file named for the machine the carry went to, of the carry
+whose `from`, `to`, `quest`, `session` and `at` its entry says, the
+first 200 entries of a file, and only one stamped from when the
+carry was ordered until a minute after it ended. It is that
+machine's bare claim, sworn by nobody, and nothing gives, lets go,
+settles, counts or stops a machine by it. A move another line says
+too lands by the word as well. Such a move reads `unknown` where
+nothing said the word and no file says how, which is no fault of
+the move:
+
+- the machine it went to runs a node from before the key, or was
+  gone before the catch-up after its record was written, a minute
+  at the most;
+- the machine it left kept no key to swear by, or no link to the
+  machine it went to that a pinned key proved, so it swore no line;
+- the machine it went to let the sworn line go for another: it keeps
+  one line a quest of one machine, 32 of one machine and 64 of all,
+  so of two carries of one quest between the same two machines the
+  later one's line stands, and the earlier says how it landed only
+  where its word was told first;
+- the clock of the machine it left ran ahead of the other's by more
+  than the carry took, so the record of its arrival reads as one
+  written before it was ordered, an earlier carry's.
+
 It prints one line, then a line a move, the oldest first, and nothing
 where there were none:
 

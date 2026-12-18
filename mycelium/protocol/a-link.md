@@ -4960,6 +4960,53 @@ The lines are:
     machine told over one link is let go as the next under its
     name opens. What its node gives by them is in Carrying a
     Quest. From any other end the frame is let go.
+    A line a made machine tells the end kept as having made it,
+    and no line it swears a made machine beside it, says one key
+    more where the record of that carry's arrival on it says how
+    the carry landed: `"landed": {"at", "whole"}`, when the
+    record was written, as the line's `at` writes a time, and
+    whether it came whole, its scratch laid with nothing needed
+    left, as `timings --moves` reads a record (Carrying a Quest).
+    It says none where the record is absent, says `arriving` or
+    no `whole`, or says an `at` before the line's `at`: a record
+    names no carry, and that one is an earlier carry's, so a
+    clock ahead on the machine a session left costs a carry its
+    word and never gives it another's. Once a line has its word
+    a record that says another `at` is a later arrival's, and
+    changes nothing said of the line. The key is outside
+    the hash and sworn by nobody: the made machine's bare claim
+    of a file a session of that quest can write. That machine
+    looks at the record of each line it tells, so at 64 files a
+    telling at the most, and reads one, 1 MiB at the most and
+    following no link, only where its size, the time it was
+    written or its number in its folder moved since it last
+    read it; a record that is absent is looked for at every
+    telling, and one it said `false` of is looked at at none. A
+    `false` takes the place of a `true` it said and a `true`
+    never that of a `false`, since a record that says nothing of
+    a scratch reads as laid until the scratch is laid late. The
+    end that keeps a telling keeps each such word apart from the
+    lines, under the made machine's name (`landed-told/<machine>`
+    of its node's state), as the line's five words and the key:
+    only of a telling it kept, of a line that names that machine
+    as `to`, with an `at` that reads in 64 bytes at the most, at
+    the line's `at` or after it, and a `whole` that is `true` or
+    `false`. A `landed` that reads
+    otherwise costs the key alone, and its line is kept; so does
+    a word its node can't write, which its log says once a link.
+    The first word it hears of a carry stands, but that `false`
+    takes the place of `true`; a telling without the key, or of
+    none, takes no word away, and the file is written only where
+    a word is new or turned `false`, whole and moved into place
+    with no sync, since a word lost in a crash costs one move
+    its landing and nothing else. It keeps 200 carries of one
+    machine, each name 100 bytes at the most, the oldest ordered
+    going first, and as it writes one machine's file it lets go
+    of the files last written more than seven days before, 64 at
+    a write. Nothing is given, let go, settled, counted or
+    stopped by a word kept so: `timings --moves` alone reads it,
+    when it is asked. An end from before the key keeps the line
+    and reads past the key.
 46. `{"Sessions": {"ask"}}`: say the other end's machine's own
     sessions, answered by `Started` with `{"SessionsOn":
     [session]}`, what that machine's node answers of its own
