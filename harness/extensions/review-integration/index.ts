@@ -62,6 +62,7 @@ import { guardPublishes } from "./guard-publish.ts";
 import { watchQueued } from "./queued.ts";
 import { endsLandedBranch } from "./queued-ending.ts";
 import { refuseShellPosts } from "./shell-posts.ts";
+import { keepStartBehind } from "./start-behind.ts";
 import { settleModule } from "./tools/ask-tool.ts";
 import { watchWithdrawals } from "./tools/draft-approved.ts";
 import {
@@ -490,6 +491,9 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 				`[review-integration] what a start was handed couldn't be kept in its log: ${why}\n`,
 			);
 		}
+		// Who its node says is behind this start, kept in the log too, so
+		// a session carried to another machine is still theirs there.
+		void keepStartBehind(pi, ctx);
 		// Which session this is, from the only thing that knows. What a
 		// session has attached is scoped by it, and a session that cannot
 		// say who it is shares a directory with every other one.
