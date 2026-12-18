@@ -31,7 +31,11 @@
 //! An ask's other fetch, of main's name (`stands.rs`), is made
 //! through this file too ([`again`]): a fetch that failed by a cause
 //! that passes is made again, and what those causes are is kept in
-//! one place for both.
+//! one place for both. One is a remote that never served the fetch.
+//! On 18 December GitHub refused about four connects in ten from
+//! every machine for a time, and answered 503 to others: an ask
+//! whose every term had passed, 26 minutes of one head's, said no
+//! yes on its last fetch of main.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -129,7 +133,8 @@ fn missing(listed: &str) -> Result<Vec<String>, String> {
 /// with the folders under any folder it names but no file's contents
 /// beside the ones named.
 fn fetch(repo: &Path, objects: &[String]) -> Result<(), String> {
-    fetch_given(repo, objects, (ENDS_IT, WITHIN))
+    let fetch = || fetch_given(repo, objects, (ENDS_IT, WITHIN));
+    again(&fetch, &pause, &|line| eprintln!("merge-net: {line}"))
 }
 
 /// [`fetch`], ended by the program `ends_it` where it isn't done
@@ -275,9 +280,15 @@ const PAUSE: u64 = 3;
 /// couldn't, a 5xx. Neither says anything of what the remote holds.
 /// What the remote says of the fetch itself, a 4xx among it, is said
 /// at once: asked again, it answers the same.
-fn unserved(_why: &str) -> bool {
-    // Not yet read: the cases beside this file say what it is to be.
-    false
+fn unserved(why: &str) -> bool {
+    const SAID: [&str; 5] = [
+        "Failed to connect to",
+        "Could not connect to server",
+        "Couldn't connect to server",
+        "Connection refused",
+        "The requested URL returned error: 5",
+    ];
+    SAID.iter().any(|said| why.contains(said))
 }
 
 /// The wait before a fetch the remote never served is made again.
