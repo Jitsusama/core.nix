@@ -18,7 +18,14 @@ const RELAY = "/run/relay-door";
 const DOOR = { name: "relay", folder: RELAY };
 
 const RUNTIME = "/run/user/1001";
-const place = { home: "/home/worker", runtimeDir: RUNTIME, doors: [DOOR] };
+
+/**
+ * A home no machine holds: the fence reads the repository homes a home's
+ * own settings name from the home itself (`fence-repository-homes.ts`),
+ * so the running account's own would bring in what its machine named.
+ */
+const HOME = "/home/someone";
+const place = { home: HOME, runtimeDir: RUNTIME, doors: [DOOR] };
 
 /** A disk where every path is a folder but those in `absent`. */
 function disk(absent: readonly string[] = []): Disk {
@@ -92,7 +99,7 @@ describe("a machine's door in the agent fence", () => {
 	});
 
 	it("leaves a machine without one as it was", () => {
-		const without = { home: "/home/worker", runtimeDir: RUNTIME };
+		const without = { home: HOME, runtimeDir: RUNTIME };
 		expect(fenceArgs(without, disk())).not.toContain(RELAY);
 		expect(fenceRules(without)).toEqual(
 			fenceRules(place).filter(
