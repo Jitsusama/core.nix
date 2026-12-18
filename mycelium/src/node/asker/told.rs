@@ -2,9 +2,16 @@
 //! its forebears say, as a listing of the machine's tools tells
 //! them where the kernel keeps no folder of its processes, and
 //! whether one told so may speak as the person.
+//!
+//! A listing's forebears say too little of a process whose starter
+//! ended, which a Mac gives to launchd: so where a Mac's kernel
+//! tells the job a process runs in, one its forebears tell as the
+//! person's is read by its job as well ([`agents_job`]).
 
 use std::collections::HashMap;
+use std::path::Path;
 
+use super::unit::{agents_job, job};
 use super::{Asked, FOREBEARS, PI, PI_HOST};
 
 /// What a machine tells of the process that asks.
@@ -19,16 +26,44 @@ pub(super) enum Told {
     /// The machine's tool wasn't asked of it, or couldn't be heard
     /// ([`Asked::Unasked`]): untold for now, by the node's own lack.
     Unasked,
+    /// It outlived the process launchd started its job with, as a
+    /// Mac's kernel tells it: not the person's, since nothing tells the
+    /// person's shell there from what an agent's session left.
+    Outlived,
 }
 
-/// What a machine that tells of its processes by its tools tells of
-/// process `pid`, by what came of asking its `ps` for each process's
-/// id, parent and name.
-pub(super) fn told_as_listed(pid: i32, listed: Asked) -> Told {
+/// What a refusal says of an asker told as [`Told::Outlived`], before
+/// what it can't do.
+pub(super) const OUTLIVED: &str = "this asks from a shell that outlived the program that \
+                                   started it, so it isn't read as the person's";
+
+/// How a refusal of an asker told as [`Told::Outlived`] ends: on what
+/// is read as the person's.
+pub(super) const READ_AS_THE_PERSONS: &str = "a new terminal window is read as the person's own";
+
+/// What a machine that tells of its processes by its tools, found
+/// under `root`, tells of process `pid`, by what came of asking its
+/// `ps` for each process's id, parent and name; and, of one those
+/// tell as the person's where the machine's kernel tells jobs, by
+/// the job it runs in.
+pub(super) fn told_as_listed(root: &Path, pid: i32, listed: Asked) -> Told {
     match listed {
         Asked::Wrote(listed) => {
             let listed = listing(&String::from_utf8_lossy(&listed));
-            forebears(pid, |process| listed.get(&process).cloned())
+            let told = forebears(pid, |process| listed.get(&process).cloned());
+            if told != Told::Person || !job::tells_jobs(root) {
+                return told;
+            }
+            match agents_job::whose(root, pid, &listed) {
+                agents_job::Whose::Persons => Told::Person,
+                agents_job::Whose::Agents(job) => Told::Agent(job),
+                agents_job::Whose::Untold => Told::Untold,
+                agents_job::Whose::Outlived => {
+                    let program = listed.get(&pid).map(|(name, _)| name.as_str());
+                    agents_job::says_outlived(root, pid, program);
+                    Told::Outlived
+                }
+            }
         }
         Asked::Nothing => Told::Untold,
         Asked::Unasked => Told::Unasked,
@@ -50,6 +85,9 @@ pub(super) fn says_as(told: Told) -> Result<bool, String> {
              be told from an agent and can't speak as the person: ask again"
                 .to_owned(),
         ),
+        Told::Outlived => Err(format!(
+            "{OUTLIVED} and can't speak as the person: {READ_AS_THE_PERSONS}"
+        )),
     }
 }
 

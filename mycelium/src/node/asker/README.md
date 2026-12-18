@@ -41,8 +41,9 @@ What `../asker.rs` keeps apart from itself:
   runs as that label.
 - `told.rs`: what a machine tells of the process that asks, an
   agent's, the person's or neither, as its forebears say and as a
-  listing of the machine's tools tells them; and whether one told
-  so may speak as the person.
+  listing of the machine's tools tells them, with what the job it
+  runs in adds on a Mac; and whether one told so may speak as the
+  person.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
   and whether a command had that manager start it; and the login a
@@ -53,11 +54,17 @@ What `../asker.rs` keeps apart from itself:
   whether launchd itself started it, the program it runs and the
   label its own memory holds, by which a surface is proved there;
   and that number by itself, by which the process at a connection
-  is told from one that took its number since.
+  is told from one that took its number since; and the job a
+  process runs in, with the processes launchd itself started in it.
 - `unit/launchd.rs`: the process launchd itself says it runs as a
   label in the account's login, asked by its own tool and read for
   the one line that names it and the one that says launchd runs the
   job, since a process's memory holds whatever label was laid there
   as it began.
+- `unit/agents_job.rs`: whose job an asker runs in on a Mac, as the
+  processes launchd started in it tell: an agent's where a pi host
+  or a node began it, and outlived where none of them still runs;
+  and the one line the log says of each asker that outlived its
+  job.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't
   taken, each reason held whole.

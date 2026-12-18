@@ -10,8 +10,9 @@
 //! pi's hosts, each held session's scope, the scope that holds each run
 //! an agent laid, and the queues their commands wait in. A process with
 //! pi among its forebears is an agent's too, as a session started in a
-//! terminal rather than held is, and on a Mac, which has no control
-//! groups, that is all there is to tell.
+//! terminal rather than held is. A Mac has no control groups: there
+//! its kernel tells the job a process runs in, and what a pi host or
+//! a node began is an agent's (`asker/unit/agents_job.rs`).
 //!
 //! This is a fence against habit and mistakes, not a boundary. Within one
 //! account every check a process could make of another is forged by one
@@ -591,16 +592,15 @@ impl Processes {
 
     /// What is told of process `pid`. Where the machine's tools list
     /// its processes, as on a Mac, no unit is read, so it is told by
-    /// its forebears alone ([`forebears`]), and a `ps` that can't be
-    /// run, or goes on past its time ([`ran`]), tells nothing. That
-    /// is the Mac's known limit: a process an agent leaves behind,
-    /// its parent gone and process 1 its parent now, has no pi among
-    /// its forebears and is told as the person. Nothing there tells
-    /// the person's own shell from such an orphan in a way a process
-    /// of the account can't forge, and a mark that would (a terminal
-    /// it leads, say) would refuse what the person starts from no
-    /// terminal. On Linux the agents' unit is read first, so one
-    /// left behind is still an agent's while it stays in its unit.
+    /// its forebears ([`forebears`]), and a `ps` that can't be run,
+    /// or goes on past its time ([`ran`]), tells nothing. A process
+    /// an agent leaves behind, its parent gone and process 1 its
+    /// parent now, has no pi among them, so one they tell as the
+    /// person's is read by the job it runs in too, where the kernel
+    /// tells jobs ([`unit::agents_job`]): it stays in the job its
+    /// session's host or holder began, as on Linux it stays in its
+    /// unit. Where the kernel tells none, such a process is told as
+    /// the person's.
     fn tell(&self, pid: i32) -> Told {
         self.told(pid, &Tools::of_ps())
     }
@@ -637,7 +637,7 @@ impl Processes {
                     return Told::Untold;
                 };
                 ps.args(["-axo", "pid=,ppid=,comm="]);
-                told_as_listed(pid, asks(ps, tools, read_apart))
+                told_as_listed(root, pid, asks(ps, tools, read_apart))
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
         }
@@ -3202,8 +3202,8 @@ fn hosts_session(hosts: &Path, key: &str, pid: i32, ticks: u64, session: &str) -
 /// will. So there an agent's say marked as the person's can reach a
 /// session of that machine. It stands as a habit of a Mac's, not a fence:
 /// refusing it would refuse the person's own words while `ps` is
-/// slow, and stop no agent, since one left behind by its pi already
-/// reads there as the person (`Processes::tell`).
+/// slow, and stop no agent set on it, which can end `ps` badly at
+/// will (`Processes::tell`).
 ///
 /// A `ps` that was never asked is no such doubt and is refused,
 /// saying to ask again: the node has as many `ps` asked as it may
@@ -3695,7 +3695,8 @@ pub fn charged(asker: Option<i32>, processes: &Processes, claims: &[Claim]) -> O
 /// node may, or it sees other mounts. An agent runs in the strictest
 /// fence above it, at least the agent fence, and strictly fenced where
 /// none is claimed. An asker nothing can be told of is a strictly fenced
-/// agent too, so a doubt only ever makes a run stricter.
+/// agent too, and so is one that outlived its job's first process on a
+/// Mac, so a doubt only ever makes a run stricter.
 ///
 /// Like [`may_say`], this fences habit, not an agent set on it.
 #[must_use]
@@ -3714,7 +3715,7 @@ pub fn judge(asker: Option<i32>, processes: &Processes, above: &[Option<Kind>]) 
     match processes.tell(pid) {
         Told::Person => {}
         Told::Agent(_) => return By::Agent(fence),
-        Told::Untold | Told::Unasked => return By::Agent(Kind::Strict),
+        Told::Untold | Told::Unasked | Told::Outlived => return By::Agent(Kind::Strict),
     }
     if let Processes::Folder(procs) = processes.kernel()
         && (gains_less(procs, pid) || mounts_otherwise(procs, pid))
@@ -3778,6 +3779,7 @@ pub fn unclaimed_because(asker: Option<i32>, processes: &Processes) -> &'static 
     match processes.told(pid, &Tools::of_ps().at_once()) {
         Told::Agent(_) => return "an agent's unit, or pi or a pi host above it, runs it",
         Told::Untold | Told::Unasked => return UNTOLD,
+        Told::Outlived => return persons::OUTLIVED_ITS_JOB,
         Told::Person => {}
     }
     if let Processes::Folder(procs) = processes.kernel() {
@@ -6012,10 +6014,12 @@ mod tests {
 
     #[test]
     fn a_ps_never_asked_refuses_what_claims_the_person_and_one_cut_off_gives_leave() {
-        assert_eq!(told_as_listed(58, Asked::Unasked), Told::Unasked);
-        assert_eq!(told_as_listed(58, Asked::Nothing), Told::Untold);
+        let none = Path::new("/none");
+        assert_eq!(told_as_listed(none, 58, Asked::Unasked), Told::Unasked);
+        assert_eq!(told_as_listed(none, 58, Asked::Nothing), Told::Untold);
         assert_eq!(
             told_as_listed(
+                none,
                 58,
                 Asked::Wrote(b"   58     1 zsh\n    1     0 launchd\n".to_vec())
             ),
