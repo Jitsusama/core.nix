@@ -263,6 +263,36 @@ async fn a_unit_is_named_refused_for_an_hour_after_a_cell_was_last_refused_it() 
     );
 }
 
+// A unit is shut at a fence, and a cell held more loosely was never
+// shut out. That a strict cell away was refused it refuses a looser
+// one nothing its maker didn't.
+#[test]
+fn a_looser_cell_that_comes_while_the_one_refused_is_away_senses_the_unit() {
+    let sensing = Sensing::at(None);
+    let strict = || vec![sensing_it("AAAAAA", Kind::Strict)];
+    assert_eq!(gathered(&sensing, strict(), 1_000), [true], "asked");
+    let at = BTreeMap::from([(TWELVE.to_owned(), Kind::Strict)]);
+    assert!(
+        sensing.shut_by_maker("osprey", &[TWELVE.to_owned()], &at),
+        "shut at the strict fence, it is kept"
+    );
+    assert_eq!(
+        gathered(&sensing, strict(), 2_000),
+        [false],
+        "so the strict cell is refused"
+    );
+    assert_eq!(
+        gathered(&sensing, Vec::new(), 3_000),
+        [false; 0],
+        "the strict cell is away"
+    );
+    assert_eq!(
+        gathered(&sensing, vec![sensing_it("BBBBBB", Kind::None)], 4_000),
+        [true],
+        "a looser cell that comes meanwhile senses it, and its maker is asked"
+    );
+}
+
 #[test]
 fn a_cell_refused_a_unit_stays_refused_as_it_comes_back_beside_a_looser_one() {
     let sensing = Sensing::at(None);
