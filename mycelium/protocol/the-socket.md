@@ -66,6 +66,7 @@ keyed, and costs its ask that word alone.
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"UsesOn": {"machine", "sessions"}}` | `{"Uses": {session: uses}}`, what each session named uses on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine from its own holds; a session its machine says no `uses` of is left out, and it is refused in words that open with the machine's name (the daemon interface, below) |
+| `{"JoinBack": {"machine", "held", "token", "from"?}}` | `{"JoiningBack": {"from"}}`: a stream is being started from the machine `from` to the window that waits by `token`, for the session held as `held` on `machine`. A window says the first three and its node asks `machine` over the link that machine dialled; the end of a link this node dialled says `from` too, the machine the window waits on, and this node starts the stream itself (the daemon interface, below) |
 | `{"SessionsOn": {"machine"}}` | `{"SessionsOn": [session]}`, each of `machine`'s own sessions as its own node says them, 512 at most: who it is, how it stands, kinds and instants, none of its words, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine itself; `{"SessionsOn": "older"}` where a build on the way to that machine is from before this ask, so it was asked nothing; refused in words that open with the machine's name (the `end` kind, below) |
 | `{"Fared": {"machine", "lines": [[id, fare]], "made", "stuck"?}}` | `"Noted"`: how lines fared on its link with `machine`, in a word made at `made`, said by an end that runs apart from the node, and refused from a process that doesn't hold that machine's claim, or on a Mac isn't judged the person's. `stuck` is what that end heard `machine` say each of its sessions is stuck on, `{session: word}`, all of them in each word: `{}` says none is, a word without the key says nothing of them, and one past a bound is read as without it, the lines noted all the same (A Link) |
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
@@ -149,7 +150,7 @@ keyed, and costs its ask that word alone.
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -795,6 +796,10 @@ can't read a `Settle`, and to one that doesn't the node answers that
 ask itself as `<machine>'s link here is from before this ask, so
 <machine> was asked nothing and let no tree go; ask again once that
 link is made afresh`.
+A link says `joins_back` as it connects too, since one from before
+it can't read a `JoinBack`, and to one that doesn't the node answers
+that ask itself as `<machine>'s link here is too old to carry an ask
+to join a window back`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
