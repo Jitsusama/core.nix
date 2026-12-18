@@ -16,7 +16,9 @@
 # answers that it counts the new copy, does an older one go: one this
 # run's own list names and the other machine no longer counts. Where the
 # other machine waits on a restore, the run brings it each kept copy,
-# the newest first, until one is read.
+# the newest first, until it says one is read: a restore of everything
+# there holds the differential so brought until its full comes after
+# it, and reads both in the one run.
 #
 # It ends 0 when a copy landed or none was owed, 75 when it stood down
 # (the other machine silent or resting, another run going), and 1 when
@@ -141,17 +143,28 @@ asked() {
   fi
 }
 
+# The note beside the copies that says how to open one by hand, for the
+# day the other machine is lost. A run writes it anew before it asks
+# anything, wherever a copy is kept, so the note an older keeper laid is
+# put right by the first run of a newer one, the other machine silent or
+# not, and not only once a copy is fetched.
 how_to_open() {
   cat >"${folder}/HOW-TO-OPEN.txt" <<EOF
 These are sealed copies of folders on ${machine}, kept here in case its
 drive is lost. This machine can't open them unless it holds a key they
-are sealed to. Each is tar, packed with zstd, sealed with age:
+are sealed to. Each is tar, packed with zstd, sealed with age, and is
+opened into a folder INTO that is there already:
 
-  age --decrypt -i IDENTITY NAME | zstd -d | tar --extract --directory INTO
+  age --decrypt -i IDENTITY NAME | zstd -d |
+    tar --extract --file=- --listed-incremental=/dev/null --directory INTO
 
 A name ending -full holds everything; one ending -on-STAMP holds what
-moved since the full of that stamp, so unpack the full first and the
-newest -on- of its stamp over it, both with tar's --listed-incremental=/dev/null.
+moved since the full of that stamp. So open the full first, and then
+the newest -on- of its stamp into the same folder, each by that line:
+what was renamed or removed within a folder since the full is then as
+the newer copy found it. The tar is GNU's, which a Mac's own is not,
+and --file=- has it read the copy and not a tape drive, whatever TAPE
+names.
 NAME.sig is ${machine}'s signature over the line "second-copy NAME SHA256":
 check it with ssh-keygen -Y verify before trusting a copy, against the
 key ${machine}'s own configuration names as its signer, and never against
@@ -230,6 +243,8 @@ retire() {
 
 # Brings the other machine each kept copy, the newest first, until it
 # reads what its restore asked for out of one or has tried them all.
+# The order is the other machine's to count on: a restore of everything
+# holds the differential until its full, the older, comes after it.
 bring() {
   local name said ended
   jq -rs 'reverse | .[].name' "${kept}" >"${work}/newest-first"
@@ -267,6 +282,7 @@ run() {
     ssh-keygen -q -t ed25519 -N '' -C "${host} fetches ${machine}'s second copy" -f "${key}"
     say "made ${key}, which ${machine} lets in once its configuration names the public half: $(<"${key}.pub")"
   fi
+  [[ ! -s ${kept} ]] || how_to_open
   asked sizes
   ! grep -qx wanted "${work}/answer" || bring
   if grep -qx rest "${work}/answer"; then

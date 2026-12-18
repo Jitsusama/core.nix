@@ -68,12 +68,17 @@
 # and with them:
 #
 #   <program> status <settings>
+#   <program> restore <settings> /tmp/read-back
 #   <program> restore <settings> Documents/a-file /tmp/read-back
 #
 # A restore there is read when the keeper next asks, since the machine
-# dials nothing. With the machine lost, a copy is opened on any machine
-# holding one of the recipients' keys, as HOW-TO-OPEN.txt beside the
-# copies says.
+# dials nothing. One that names no path reads all the newest copy holds
+# in that one run, the full and its differential over it; one that
+# names a path has the keeper bring a whole copy for that path alone,
+# so many paths are many copies over the line. With the machine lost, a
+# copy is opened on any machine holding one of the recipients' keys, as
+# HOW-TO-OPEN.txt beside the copies says, which each run of the keeper's
+# writes anew.
 #
 # The machine copied is Linux, where an answer is made in a unit of
 # systemd's; the keeper is a launchd agent on a Mac and a timer on Linux.

@@ -15,8 +15,9 @@
 #   second-copy status SETTINGS   what the keeper holds, what the newest
 #                                 copy carried and left out, and what a
 #                                 restore waits on
-#   second-copy restore SETTINGS PATH INTO
-#                                 ask for PATH out of the newest copy
+#   second-copy restore SETTINGS [PATH] INTO
+#                                 ask for all the newest copy holds, or
+#                                 for PATH alone out of the newest copy
 #                                 holding it, into the new folder INTO
 #
 # The keeper asks four things, and nothing else is answered:
@@ -32,7 +33,7 @@
 #                   tar | zstd | age, so nothing of it, plain or sealed,
 #                   is written here.
 #   signature NAME  this machine's signature over that copy's name and sum.
-#   bring NAME      its input is a kept copy, read for the path a restore
+#   bring NAME      its input is a kept copy, read for what a restore
 #                   here asked for; the answer is `restored`, `next` or
 #                   `none`. The copy lies sealed in the state folder
 #                   while it is read, and is opened only once its sum is
@@ -40,7 +41,20 @@
 #
 # A full copy is followed by differentials against it, each holding all
 # that moved since that full, so a restore reads the full and the newest
-# differential and nothing between. The keeper can't open what it holds
+# differential and nothing between. One that names no path reads both
+# in one run of the keeper's, which brings the newest first: the
+# differential is held sealed in the state folder until its full comes,
+# the full is unpacked, and the differential over it, each as tar's
+# incremental kind. So a folder renamed since the full is under its new
+# name, a file under two names is one file under both, and what was
+# removed from a folder since is gone. Two things come back as the full
+# held them: a root gone since, which no differential names, and what
+# the newest copy left out that its full carried. It costs room for
+# both copies, sealed, beside what they unpack to. A restore of one
+# path has the keeper bring a whole copy for it, and reads the path out
+# of one copy as that copy names it: a file not changed since the full,
+# in a folder renamed since, is asked for by the folder's older name,
+# and a file under two names by the one tar wrote it under. The keeper can't open what it holds
 # unless a recipient's key is its own, and can't forge one: each copy's
 # name and sum are signed here, and neither the keeper nor a restore
 # takes a copy whose signature or sum is wrong. What the keeper says it
@@ -89,14 +103,15 @@ USAGE
   second-copy serve SETTINGS
   second-copy check SETTINGS
   second-copy status SETTINGS
-  second-copy restore SETTINGS PATH INTO
+  second-copy restore SETTINGS [PATH] INTO
 
 COMMANDS
   serve    answer the keeper's ask, as sshd runs it
   check    fail where an ask found something wrong
   status   what is kept, the roots the newest copy
            carried and left out, and what is waited on
-  restore  ask for PATH out of the newest copy holding
+  restore  ask for all the newest copy holds, or for
+           PATH alone out of the newest copy holding
            it, into the new folder INTO
 
 EXIT
@@ -142,6 +157,8 @@ machine=$(setting .machine)
 keeper=$(setting .keeper)
 kept=${state}/kept.jsonl
 pending=${state}/pending
+# The differential a restore of everything holds, sealed, for its full.
+held=${state}/held.part
 mkdir -p "${state}/signatures"
 [[ -e ${kept} ]] || : >"${kept}"
 work=$(mktemp -d)
@@ -661,19 +678,23 @@ signature() {
   fi
 }
 
-# What a restore came to, where status reads it, and the ask is over.
-# The keeper hears $2, which names no path of the home.
+# What a restore came to, where status reads it, and the ask is over:
+# nothing waits, and no differential is held for a full. The keeper
+# hears $2, which names no path of the home.
 restored() {
   jq -cn --arg said "$1" --argjson at "$(date +%s)" '{said: $said, at: $at}' >"${state}/restored.json"
-  rm -f "${state}/wanted.json"
+  rm -f "${state}/wanted.json" "${held}"
   say "$2"
 }
 
-# Unpacks the path $2 into the folder $3 out of the sealed copy in the
-# file $1.
+# Unpacks the sealed copy in the file $1 into the folder $2: the path $3
+# alone where one is given, and otherwise all of it, as tar's
+# incremental kind, which a full is unpacked as and a differential over
+# its full.
 unpacked() {
   local identity
-  local -a open=(age --decrypt)
+  local -a open=(age --decrypt) what=(--listed-incremental=/dev/null)
+  [[ $# -lt 3 ]] || what=(--no-unquote -- "$3")
   while read -r identity; do
     if [[ -r ${identity} ]]; then
       open+=(--identity "${identity}")
@@ -682,39 +703,159 @@ unpacked() {
   : >"${work}/age.err"
   : >"${work}/tar.err"
   "${open[@]}" <"$1" 2>"${work}/age.err" | zstd -dc 2>/dev/null |
-    tar --extract --file=- --no-unquote --directory="$3" -- "$2" 2>"${work}/tar.err"
+    tar --extract --file=- --directory="$2" "${what[@]}" 2>"${work}/tar.err"
 }
 
-# Reads the path a restore asked for out of the kept copy on the input,
-# once this machine's own signature is good over the sum it sent it with.
-# The copy is laid in the state folder first, a byte past its counted
-# length at most, and nothing opens or unpacks it until its sum is the
-# signed one: tar reads no stream this machine didn't make. It costs room
-# for one copy while a restore runs.
+# Says why a copy is not read for a restore, and keeps it for the
+# restore's own word of how it ended, which status reads. It names no
+# path of the home, since the keeper hears it.
+refused() {
+  say "$1"
+  echo "$1" >"${work}/refused"
+}
+
+# The sum the kept copy $1 was sent with, answered only where this
+# machine counts that copy and its own signature is good over the sum;
+# where not, why is said and nothing answered.
+signed_sum() {
+  local name=$1 sha
+  sha=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .sha256 // empty' "${kept}")
+  echo "second-copy $(setting .sign.signer)" >"${work}/signers"
+  if [[ -z ${sha} ]]; then
+    refused "${name} is no copy this machine counts on ${keeper}; nothing of it is unpacked"
+  elif ! signed_line "${name}" "${sha}" | ssh-keygen -q -Y verify -f "${work}/signers" \
+    -I second-copy -n second-copy -s "${state}/signatures/${name}.sig" >&2; then
+    refused "${name} carries no good signature of ${machine}'s over its sum ${sha}; nothing of it is unpacked"
+  else
+    echo "${sha}"
+  fi
+}
+
+# Ends 0 where the file $1 is there and sums to $2.
+as_sent() { [[ -s $1 && $(sha256sum <"$1" | cut -d' ' -f1) == "$2" ]]; }
+
+# Lays the kept copy $1, which is on the input, sealed in the file $2, a
+# byte past its counted length at most, and ends 0 where what was laid
+# sums to $3, the sum signed here. What doesn't is removed unopened.
+laid() {
+  local name=$1 file=$2 bytes
+  bytes=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .bytes // 0' "${kept}")
+  rm -f "${file}"
+  if head -c "$((bytes + 1))" >"${file}" && as_sent "${file}" "$3"; then
+    return 0
+  fi
+  rm -f "${file}"
+  refused "${name} as ${keeper} brought it is not as it was sent; nothing of it is opened"
+  return 1
+}
+
+# Whatever of a copy brought is unread is read off, so the keeper's end
+# closes on an answer and not on a broken stream.
+read_off() { cat >/dev/null || true; }
+
+# Ends 0 where the differential $1 is held here, for its full, as it
+# was sent: its sum is read anew before it is opened, since it has lain
+# in the state folder since the ask that brought it.
+held_as_sent() {
+  local sha
+  sha=$(signed_sum "$1")
+  [[ -n ${sha} ]] && as_sent "${held}" "${sha}"
+}
+
+# Reads all the newest copy holds, for a restore that named no path,
+# into the folder $2: out of the full this machine counts, and the
+# differential it counts on that full over it. $1 is the kept copy on
+# the input, and the keeper brings the newest first, so the
+# differential comes before its full: it is held sealed in the state
+# folder, and the answer is `next`, as it is to a copy that is neither.
+# The full is unpacked when it comes, and the differential held over
+# it. One that wasn't brought as it was sent is not held, nor is one
+# opened that changed as it lay, and the full is then read alone, which
+# the restore says: what the full holds is worth more than nothing. A full that isn't read whole, or a
+# differential that is as it was sent and doesn't open over it, ends
+# the restore with nothing read, since no other copy holds the rest.
+for_everything() {
+  local name=$1 into=$2 full stamp over='' sha got=''
+  full=$(jq -rs 'map(select(.kind == "full")) | last | .name // empty' "${kept}")
+  stamp=${full%-full.tar.zst.age}
+  [[ -z ${full} ]] ||
+    over=$(jq -rs --arg on "-on-${stamp##*-}.tar.zst.age" \
+      'map(select(.kind == "differential" and (.name | endswith($on)))) | last | .name // empty' "${kept}")
+  if [[ ${name} != "${full}" ]]; then
+    if [[ ${name} == "${over}" ]]; then
+      sha=$(signed_sum "${name}")
+      [[ -z ${sha} ]] || laid "${name}" "${held}" "${sha}" || true
+    fi
+    read_off
+    echo next
+    return 0
+  fi
+  rm -rf "${into}.part"
+  mkdir -p "${into}.part"
+  sha=$(signed_sum "${name}")
+  if [[ -z ${sha} ]] || ! laid "${name}" "${brought}" "${sha}"; then
+    :
+  elif ! unpacked "${brought}" "${into}.part"; then
+    refused "${name} doesn't open"
+  elif [[ -z ${over} ]]; then
+    got="all of ${name} into ${into}"
+  elif ! held_as_sent "${over}"; then
+    say "${over} is not held as it was sent, so ${name} is read alone"
+    got="all of ${name} into ${into}, and nothing that moved since it was made: ${over}, the differential on it, was not held as it was sent when its full came"
+  elif ! unpacked "${held}" "${into}.part"; then
+    refused "${over} doesn't open over ${name}"
+  else
+    got="all of ${name}, and ${over} over it, into ${into}"
+  fi
+  if [[ -n ${got} && -e ${into} ]]; then
+    refused "the folder the restore reads into is there now, so nothing is read over it"
+    got=''
+  fi
+  if [[ -n ${got} ]]; then
+    mv "${into}.part" "${into}"
+    rm -f "${brought}"
+    restored "read ${got}" "read all the restore asked for out of ${name}"
+    echo restored
+    return 0
+  fi
+  read_off
+  rm -rf "${into}.part"
+  rm -f "${brought}"
+  restored "nothing was read into ${into}: $(<"${work}/refused"). $(tail -qn 1 "${work}/age.err" "${work}/tar.err" | tr '\n' ' ')" \
+    "the restore read nothing out of ${name}"
+  echo none
+}
+
+# Reads what a restore asked for out of the kept copy on the input, once
+# this machine's own signature is good over the sum it sent it with. The
+# copy is laid in the state folder first, a byte past its counted length
+# at most, and nothing opens or unpacks it until its sum is the signed
+# one: tar reads no stream this machine didn't make. It costs room for
+# one copy while a restore of a path runs, and for the full and its
+# differential while a restore of everything does.
 bring() {
-  local name=$1 path into sha bytes
+  local name=$1 path into sha
   if [[ ! -s ${state}/wanted.json ]]; then
     say "no restore waits here, so ${name} is not read"
     exit 1
   fi
-  path=$(jq -r .path "${state}/wanted.json")
+  path=$(jq -r '.path // empty' "${state}/wanted.json")
   into=$(jq -r .into "${state}/wanted.json")
-  sha=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .sha256 // empty' "${kept}")
-  bytes=$(jq -rs --arg name "${name}" 'map(select(.name == $name)) | last | .bytes // 0' "${kept}")
   brought=${state}/brought.part
   rm -f "${brought}"
-  echo "second-copy $(setting .sign.signer)" >"${work}/signers"
+  : >"${work}/refused"
+  : >"${work}/age.err"
+  : >"${work}/tar.err"
+  if [[ -z ${path} ]]; then
+    for_everything "${name}" "${into}"
+    return 0
+  fi
   rm -rf "${into}.part"
   mkdir -p "${into}.part"
-  if [[ -z ${sha} ]]; then
-    say "${name} is no copy this machine counts on ${keeper}; nothing of it is unpacked"
-  elif ! signed_line "${name}" "${sha}" | ssh-keygen -q -Y verify -f "${work}/signers" \
-    -I second-copy -n second-copy -s "${state}/signatures/${name}.sig" >&2; then
-    say "${name} carries no good signature of ${machine}'s over its sum ${sha}; nothing of it is unpacked"
-  elif ! head -c "$((bytes + 1))" >"${brought}" ||
-    [[ $(sha256sum <"${brought}" | cut -d' ' -f1) != "${sha}" ]]; then
-    say "${name} as ${keeper} brought it is not as it was sent; nothing of it is opened"
-  elif ! unpacked "${brought}" "${path}" "${into}.part"; then
+  sha=$(signed_sum "${name}")
+  if [[ -z ${sha} ]] || ! laid "${name}" "${brought}" "${sha}"; then
+    :
+  elif ! unpacked "${brought}" "${into}.part" "${path}"; then
     say "${name} doesn't both open and hold what the restore asked for"
   elif [[ -e ${into} ]]; then
     say "the folder the restore reads into is there now, so nothing is read over it"
@@ -725,9 +866,7 @@ bring() {
     echo restored
     return 0
   fi
-  # Whatever of the copy is unread is read off, so the keeper's end
-  # closes on an answer and not on a broken stream.
-  cat >/dev/null || true
+  read_off
   rm -rf "${into}.part"
   rm -f "${brought}"
   jq -c --arg name "${name}" '.tried += [$name] | .tried |= unique' "${state}/wanted.json" >"${work}/wanted"
@@ -804,7 +943,7 @@ status() {
     named "${state}/left-out"
   fi
   if [[ -s ${state}/wanted.json ]]; then
-    echo "A restore of $(jq -r .path "${state}/wanted.json") waits for ${keeper} to bring its copies."
+    echo "A restore of $(jq -r '.path // "all the newest copy holds"' "${state}/wanted.json") waits for ${keeper} to bring its copies."
   elif [[ -s ${state}/restored.json ]]; then
     echo "The last restore: $(jq -r .said "${state}/restored.json")."
   fi
@@ -812,21 +951,33 @@ status() {
 
 # This machine can't reach its copies, so a restore is asked for here and
 # read when the keeper next asks, which brings each kept copy, the newest
-# first, until one both opens and holds the path.
+# first: until one both opens and holds the path, or, where no path is
+# named, until the full has come after its differential. A path is as a
+# copy holds it, from the home down, so one from the root down is a
+# folder to read into with nothing after it, and is refused.
 restore() {
-  local path=${1:-} into=${2:-}
-  if [[ -z ${path} || ${into} != /* || -e ${into} ]]; then
-    say "restore takes a path as the copy holds it, from the home down, and a folder that isn't there yet to read it into, from the root down"
+  local path=${1:-} into=${2:-} everything='' what
+  if (($# == 1)); then
+    everything=1
+    into=${path}
+    path=''
+  fi
+  if (($# > 2)) || [[ -z ${everything}${path} || ${path} == /* || ${into} != /* || -e ${into} ]]; then
+    say "restore takes a folder that isn't there yet to read into, from the root down, and before it, to read one path alone, that path as the copy holds it, from the home down"
     exit 64
   fi
+  what=${path:-all the newest copy holds}
   if [[ ! -s ${kept} ]]; then
-    say "${keeper} has fetched no copy yet, so there is nothing to read ${path} out of"
+    say "${keeper} has fetched no copy yet, so there is nothing to read ${what} out of"
     exit 1
   fi
+  # With no path in it where all is asked for, which is how bring tells
+  # the two apart.
   jq -cn --arg path "${path}" --arg into "${into}" --argjson at "$(date +%s)" \
-    '{path: $path, into: $into, at: $at, tried: []}' >"${state}/wanted.json"
-  rm -f "${state}/restored.json"
-  echo "Asked: ${keeper} brings its copies when it next asks, within the hour, and ${path} is read into ${into} then. status says once it is."
+    '{path: $path, into: $into, at: $at, tried: []} | if .path == "" then del(.path) else . end' \
+    >"${state}/wanted.json"
+  rm -f "${state}/restored.json" "${held}"
+  echo "Asked: ${keeper} brings its copies when it next asks, within the hour, and ${what} is read into ${into} then. status says once it is."
 }
 
 case "${verb}" in
