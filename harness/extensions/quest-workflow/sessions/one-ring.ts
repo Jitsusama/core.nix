@@ -11,8 +11,10 @@
  * want, reading it as that ask said again
  * (modules/quickshell/WantRaisings.js). So each row a call raises
  * after its first is said that far past the row the call raised
- * before it (`WantMore.past`, lib/internal/session/wants.ts). Every
- * row still stands in their list, each to be answered.
+ * before it (`WantMore.past`, lib/internal/session/wants.ts). The
+ * first row is the one their list shows, and each of the rest comes
+ * up, under that count, as the one before it is answered
+ * (lib/guardian/rows-in-order.ts).
  *
  * Where it stops: their daemon's notices go by what an ask says, not
  * by its count, so each row may be told there as it was; and a

@@ -73,6 +73,7 @@ import {
 	type Posting,
 	postingOn,
 } from "../../lib/core/review/posting/posting.ts";
+import { behindTold, heldBehind } from "../../lib/guardian/held-behind.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
 	afterTheirYes,
@@ -281,13 +282,19 @@ const ROW_YES = {
 	shared: `their yes is their word for it, and for anything else done to the change ${SHORT_OF}`,
 };
 
-/** What a refusal adds where the act is on a row beside the window's telling. */
-const rowToo = (yes: string) =>
-	`It stands on a row in their launcher too, where ${yes}: you are told at once, and do it then by the same call.`;
+/**
+ * What a refusal adds where the act is on a row beside the window's
+ * telling: one that stands, or one held behind `ahead` others.
+ */
+const rowToo = (yes: string, ahead: number) =>
+	`${ahead > 0 ? behindTold(ahead) : "It stands on a row in their launcher too"}, where ${yes}: you are told at once, and do it then by the same call.`;
 
-/** What a refusal adds where the session has no window and the row is all. */
-const rowDoes = (yes: string) =>
-	`The person was told so on a row in their launcher, where ${yes}: you are told at once, and do it then by the same call. Until then carry on with what doesn't wait on it, and don't ask them another way.`;
+/**
+ * What a refusal adds where the session has no window and the row is
+ * all: one that stands, or one held behind `ahead` others.
+ */
+const rowDoes = (yes: string, ahead: number) =>
+	`${ahead > 0 ? behindTold(ahead) : "The person was told so on a row in their launcher"}, where ${yes}: you are told at once, and do it then by the same call. Until then carry on with what doesn't wait on it, and don't ask them another way.`;
 
 /** What a refusal adds once the person has left the act on its row. */
 const LEFT =
@@ -310,7 +317,9 @@ const LEFT =
  * rows to them: a pi with no interface and no mesh says its rows to
  * nobody. An act they left on its row is said as left. Any other
  * that is said as held names the door by which its session takes it
- * back once it no longer wants it (wanted.ts).
+ * back once it no longer wants it (wanted.ts). One held while
+ * another act of the session waits on them stands behind that one,
+ * and is said so, with how many it waits behind (held-behind.ts).
  */
 function heldForYes(
 	session: ExtensionContext,
@@ -340,9 +349,10 @@ function heldForYes(
 		return window ? ` ${typed} ${door}` : "";
 	}
 	const yes = own ? ROW_YES.own : ROW_YES.shared;
+	const ahead = heldBehind(session, key);
 	return window
-		? ` ${typed} ${rowToo(yes)} ${door}`
-		: ` ${rowDoes(yes)} ${NO_YES_READ} ${door}`;
+		? ` ${typed} ${rowToo(yes, ahead)} ${door}`
+		: ` ${rowDoes(yes, ahead)} ${NO_YES_READ} ${door}`;
 }
 
 /** The most of a host's own failure a refusal passes on. */

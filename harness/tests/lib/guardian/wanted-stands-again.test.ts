@@ -355,12 +355,13 @@ describe("a row held for the person's word, through a start of its session", () 
 
 		const { standing, pick } = startsAgain();
 
-		expect(standing(), "the newer row is another ask").toEqual(was);
-		expect(pick("Merge a#1"), "the newer row's pick was taken").toBe(true);
+		expect(standing(), "the first held is another ask").toEqual(was);
 		expect(standing()?.said).toBe(
 			"Held for your word: concluding the hypha Calm Water",
 		);
 		expect(pick("Conclude It"), "the older row's pick was taken").toBe(true);
+		expect(standing()?.said).toBe("Held for your word: merging a#1");
+		expect(pick("Merge a#1"), "the newer row's pick was taken").toBe(true);
 		expect(standing()).toBeUndefined();
 		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toBeDefined();
 		expect(yesTo(SESSION, "merge:a#1", clock)).toBeDefined();

@@ -143,12 +143,10 @@ import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
-import { saidSeal } from "../../../lib/core/quest/said.ts";
 import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
 	leftOnItsRow,
-	takeBackDoor,
 	waitsOnWord,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
@@ -156,6 +154,7 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
+import { heldCloseTold } from "../../../lib/internal/quest/held-close-told.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
@@ -791,7 +790,7 @@ export function sealHeld(
 			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
-	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh || reads ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
+	const held = heldCloseTold(session, key, action, fresh || reads);
 	return refuse(
 		action === "conclude"
 			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`

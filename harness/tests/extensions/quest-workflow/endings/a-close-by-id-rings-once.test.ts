@@ -6,8 +6,9 @@
  * is a new ask to whatever rings. So each row a call raises after its
  * first is said as that ask said again, a start's count past it,
  * which the bell of their shell lets by unrung
- * (modules/quickshell/WantRaisings.js). The rows all stand in their
- * list, each to be answered.
+ * (modules/quickshell/WantRaisings.js). The first row raised is the
+ * one their list shows, and each of the rest comes up as the one
+ * before it is answered (lib/guardian/rows-in-order.ts).
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -71,11 +72,11 @@ describe("a close by id that names several hyphae held for their word", () => {
 
 		await retires(ids);
 
-		expect(row()?.said).toContain("Far Gate");
-		const second = count();
-		expect(keeps(), "the second row took no answer").toBe(true);
 		expect(row()?.said).toContain("Calm Water");
-		expect(second - count()).toBeGreaterThanOrEqual(A_START_APART);
+		const first = count();
+		expect(keeps(), "the first row took no answer").toBe(true);
+		expect(row()?.said).toContain("Far Gate");
+		expect(count() - first).toBeGreaterThanOrEqual(A_START_APART);
 	});
 
 	it("says each row after the first that far past the one before it", async () => {
@@ -87,23 +88,28 @@ describe("a close by id that names several hyphae held for their word", () => {
 
 		await retires(ids);
 
-		const third = count();
+		const first = count();
 		keeps();
 		const second = count();
 		keeps();
-		expect(third - second).toBeGreaterThanOrEqual(A_START_APART);
-		expect(second - count()).toBeGreaterThanOrEqual(A_START_APART);
+		expect(second - first).toBeGreaterThanOrEqual(A_START_APART);
+		expect(count() - second).toBeGreaterThanOrEqual(A_START_APART);
 	});
 });
 
 describe("a close by id in a call after one that raised a row", () => {
 	it("raises its row as a new ask, which rings as ever", async () => {
-		const { ids, retires, count } = await putDown(["Calm Water", "Far Gate"]);
+		const { ids, retires, count, keeps } = await putDown([
+			"Calm Water",
+			"Far Gate",
+		]);
 		await retires(ids.slice(0, 1));
 		const first = count();
 
 		await retires(ids.slice(1));
 
+		// It waits behind the first, and comes up once that is answered.
+		keeps();
 		expect(count()).toBeGreaterThan(first);
 		expect(count() - first).toBeLessThan(A_START_APART);
 	});

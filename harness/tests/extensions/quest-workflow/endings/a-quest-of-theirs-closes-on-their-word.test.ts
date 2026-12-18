@@ -344,6 +344,20 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		expect(state.questStatus).toBe("active");
 	});
 
+	it("says of a close held behind another how many it waits behind, and promises no row they can't see", async () => {
+		const { plans, concludes, retires, row } = await quest();
+		await plans("- [ ] open item");
+		await retires();
+
+		const held = refusal(await concludes());
+
+		expect(held).toContain(
+			"The autolyse is held behind 1 other act this session holds for the person's word, since their launcher shows them one such act of a session at a time: the person sees it on a row of its own once that one is answered, and you are told their answer at once",
+		);
+		expect(held).not.toContain("is held on a row in their launcher");
+		expect(row()?.said).toContain("regressing the hypha");
+	});
+
 	it("lowers the row of a retire once the hypha concludes with nothing open", async () => {
 		const { state, retires, concludes, row } = await quest();
 		await retires();
@@ -361,8 +375,10 @@ describe("a hypha the person asked for, closed by its own session", () => {
 	it("lowers the row of a conclude once the hypha retires on their yes", async () => {
 		const { state, plans, concludes, retires, row, picks } = await quest();
 		await plans("- [ ] open item");
-		await concludes();
+		// The retire is held first, so it is the row they answer, and the
+		// conclude waits behind it.
 		await retires();
+		await concludes();
 		expect(picks("Regress It"), "the pick was taken").toBe(true);
 
 		expect(await retires()).toMatchObject({ ok: true });

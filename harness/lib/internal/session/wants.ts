@@ -97,6 +97,7 @@ import { firstSinceOf, marksOf, type WantMarks } from "./first-since.ts";
 import type { FromAway, GivenAnswer } from "./given.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
+import { placeRaising } from "./raising-place.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
 import { type Took, tookAs, UNNAMED, UNREAD } from "./took.ts";
 import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
@@ -192,6 +193,11 @@ export interface WantMore extends WantMarks {
 	 * under. Nothing to a want that such a raising began or moved.
 	 */
 	readonly through?: true;
+	/**
+	 * The raising this one waits behind, named by what lowers it
+	 * (raising-place.ts): nothing where that one stands no more.
+	 */
+	readonly behind?: () => void;
 }
 
 /**
@@ -721,11 +727,7 @@ interface Raising extends WantMarks {
  * pick always answers what the person read (council 000035, C), and a
  * raising lowered gives the want back to the one beneath it: a look
  * raised beside a gate's approval, once answered, leaves the gate's line
- * and choices (council 000024, B). In order: the raisings that only
- * show something, oldest first; those raised beneath, newest first; the
- * rest, oldest first. A launcher lists a want that only shows something
- * among the person's looks and its session as wanting nothing, so one
- * raised over a gate's approval hid the gate from him (8 December).
+ * and choices (council 000024, B). Their order is raising-place.ts's.
  */
 interface Standing {
 	/** When it began, or the start an ask kept through a start brought. */
@@ -986,16 +988,12 @@ export function createWants(from = Date.now()): Wants {
 			raised: countOf(more),
 			...(more?.unanswered && before?.under ? { under: before.under } : {}),
 		};
-		// Over those that only show, which stand first, and under the rest.
-		// A held call goes there too: nobody can answer it until back, so
-		// over an approval somebody can answer now it would make the whole
-		// want read as held (its council, three reviewers).
 		const unread = want.raisings.length > 0 && want.raisings.every(isAnswer);
 		if (unread && !answer) want.anew = now.toISOString();
-		const beneathIt = want.raisings.filter((one) => one.shows).length;
-		if (beneath || raising.shows || held) {
-			want.raisings.splice(beneathIt, 0, raising);
-		} else want.raisings.push(raising);
+		// A held call goes beneath, as raising-place.ts says with the rest.
+		const ahead = more?.behind && places.get(more.behind);
+		const after = ahead && ahead.want === want ? ahead.raising : undefined;
+		placeRaising(want.raisings, raising, beneath || held, after);
 		standing.set(kind, want);
 		if (current === undefined || !sameSaid(before, saidBy(want))) {
 			sayStanding(kind, want);
