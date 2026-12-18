@@ -1526,7 +1526,9 @@ impl Kept {
     /// What it says is what his Not Now meant (`how`): put off, and
     /// saved for later too where he saved it (`later`, there only
     /// then); or, brought back, neither, so it needs him again. One
-    /// refused for the most saved says nothing new.
+    /// for an hour leaves a thing saved as it is, since only his word
+    /// that it is back ends a save, and one refused for the most saved
+    /// says nothing new.
     pub fn put_off(&mut self, known: &str, how: NotNow) -> bool {
         if how == NotNow::Full {
             return false;
@@ -1549,7 +1551,9 @@ impl Kept {
         thing["putOff"] = json!(how != NotNow::Back);
         if how == NotNow::Later {
             thing["later"] = json!(true);
-        } else if let Some(said) = thing.as_object_mut() {
+        } else if how == NotNow::Back
+            && let Some(said) = thing.as_object_mut()
+        {
             let _ = said.remove("later");
         }
         self.unwritten = true;
@@ -3390,20 +3394,20 @@ mod tests {
                 NotNow::Later,
                 NotNow::Full,
                 NotNow::Hour,
-                NotNow::Later,
-                NotNow::Back
+                NotNow::Back,
+                NotNow::Hour,
             ]
             .map(&mut says),
             [
                 (true, json!(true), json!(true)),
                 (false, json!(true), json!(true)),
-                (true, json!(true), Value::Null),
                 (true, json!(true), json!(true)),
                 (true, json!(false), Value::Null),
+                (true, json!(true), Value::Null),
             ],
             "whether the unheard ask was found, and whether it then says it is put off \
              and saved for later: saved, refused for the most saved, put off for an \
-             hour, saved again, and brought back"
+             hour, which leaves it saved, brought back, and put off for an hour"
         );
         let names = |kept: &Kept| -> Vec<String> {
             let known = |record: &Value| record["known"].as_str().map(str::to_owned);

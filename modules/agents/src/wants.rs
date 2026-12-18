@@ -305,7 +305,8 @@ impl Wants {
     /// refused where it says two things at once. One to save an ask for
     /// later, with `SAVED_AT_MOST` of the things served saved already
     /// and this none of them, means only that it is refused for that
-    /// (`NotNow::Full`).
+    /// (`NotNow::Full`). One for an hour on a thing saved already means
+    /// it stays saved: only his word that it is back ends a save.
     pub fn put_off(&self, said: &Value) -> Option<Result<(String, String, NotNow), String>> {
         if said["ask"] != "not-now" {
             return None;
@@ -344,15 +345,14 @@ impl Wants {
                 ))
             },
             |one| {
-                Ok((
-                    seen.to_owned(),
-                    one["sum"].as_str().unwrap_or("").to_owned(),
-                    if full && one["later"] != true {
-                        NotNow::Full
-                    } else {
-                        how
-                    },
-                ))
+                let saved = one["later"] == true;
+                let how = match how {
+                    NotNow::Later if full && !saved => NotNow::Full,
+                    NotNow::Hour if saved => NotNow::Later,
+                    how => how,
+                };
+                let sum = one["sum"].as_str().unwrap_or("");
+                Ok((seen.to_owned(), sum.to_owned(), how))
             },
         ))
     }
@@ -888,9 +888,9 @@ fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
 /// (`take_back`), and once no ask stands that it holds, made of a
 /// session now or kept through its silence (`let_go_unasked`): he
 /// answered it, its session took it back, or it asks something new
-/// under its name. A session that is only away keeps its save, since
-/// wants/kept.rs keeps what it asks however long it is away, and the
-/// same ask said on its return is the one he saved. So there are
+/// under its name. A session that is only unheard keeps its save,
+/// since wants/kept.rs keeps what it asks however long it is unheard,
+/// and the same ask said on its return is the one he saved. So there are
 /// never more saved than things asked of him that stand, which that
 /// keep bounds.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -917,9 +917,9 @@ impl PutOff {
     /// What `path` keeps at `now_ms`, each with an hour held at most an
     /// hour from then whatever the file says or the clock did, or none
     /// put off when it isn't there or can't be read whole; what each
-    /// entry is read as, `entry` says. The cases' alone: it says nothing of what it left
-    /// out, and the daemon's start reading through it again would be
-    /// silent with nothing red (a council, 2026-12-12).
+    /// entry is read as, `entry` says. The cases' alone: it says nothing
+    /// of what it left out, and the daemon's start reading through it
+    /// again would be silent with nothing red (a council, 2026-12-12).
     #[cfg(test)]
     pub fn read(path: &Path, now_ms: u128) -> Self {
         Self::read_noting(path, now_ms).0
@@ -1013,7 +1013,10 @@ impl PutOff {
 
     /// Keeps the want `known`, which sums as `sum`, put off `until`,
     /// from `now_ms`, letting go those whose hour is over, with the
-    /// line `put` says of.
+    /// line `put` says of. An hour never shortens what he saved for
+    /// later under the same name and sum, which stays saved: put off
+    /// for the hour in its place, a save left with no word of his
+    /// that it was back and no line of the journal's.
     fn keep(&mut self, known: &str, sum: &str, until: Until, now_ms: u128) -> Option<String> {
         self.0.retain(|_, (until, _)| until.holds(now_ms));
         // A sum that is no sum as one is written is kept as none: kept
@@ -1021,6 +1024,12 @@ impl PutOff {
         // and was left out of the reading after, so his press held for
         // less than its hour (a council, 2026-12-12).
         let kept = Some(sum).filter(|sum| summed::is_sum(sum)).unwrap_or("");
+        let saved = |(held, as_sum): &(Until, String)| *held == Until::Later && as_sum == kept;
+        let until = if self.0.get(known).is_some_and(saved) {
+            Until::Later
+        } else {
+            until
+        };
         self.0.insert(known.to_owned(), (until, kept.to_owned()));
         let how_long = match until {
             Until::Hour(_) => "for the hour",
@@ -1103,7 +1112,7 @@ impl PutOff {
     /// address in capitals, asks it no more; or its session is unheard
     /// and the keep let its ask go.
     ///
-    /// One whose session is only away is never let go here: parked,
+    /// One whose session is only unheard is never let go here: parked,
     /// moving, out of reach or between two harnesses, what it asks is
     /// kept, and the same ask said on its return is the one he saved,
     /// which nothing but his word brings back to what needs him
@@ -4212,16 +4221,19 @@ mod tests {
                 meant(&most, "KELP", json!({"later": true})),
                 meant(&most, "BUOY", json!({"later": true})),
                 meant(&most, "KELP", json!({})),
+                meant(&most, "BUOY", json!({})),
                 meant(&most, "BUOY", json!({"back": true})),
             ],
             [
                 Some(Ok(NotNow::Full)),
                 Some(Ok(NotNow::Later)),
                 Some(Ok(NotNow::Hour)),
+                Some(Ok(NotNow::Later)),
                 Some(Ok(NotNow::Back)),
             ],
             "with the most saved: what a Not Now means that saves one more, saves one \
-             saved already, puts one off for the hour, and brings one back"
+             saved already, puts one off for the hour, puts one saved already off for \
+             the hour, which stays saved, and brings one back"
         );
         let count = u64::try_from(SAVED_AT_MOST).unwrap_or(0);
         assert_eq!(
@@ -4245,8 +4257,9 @@ mod tests {
     /// says it again under another name; its session asks it no more;
     /// or, its session unheard, the keep let its ask go. One a later
     /// start says again stands, as does one whose ask is kept through
-    /// its session's silence. Let go by a clock, or with its session
-    /// only away, the same ask said again came back to what needs him.
+    /// its session's silence, and one put off for an hour since stays
+    /// saved. Let go by a clock, or with its session only unheard, the
+    /// same ask said again came back to what needs him.
     #[test]
     fn a_save_leaves_by_his_word_or_with_its_ask_and_says_which() {
         let sum = "00000000000000a1";
@@ -4267,6 +4280,8 @@ mod tests {
         }
         let _ = put_off.save("H q-1", "", 1_000);
         let _ = put_off.put("I q-1", sum, 1_000);
+        // An hour on one saved already, which stays saved.
+        let _ = put_off.put("G q-1", sum, 1_500);
         let mut first = thing("B q-1", other);
         first["also"] = json!([thing("C q-2", sum), thing("H q-1", other)]);
         let standing = [
@@ -4314,8 +4329,8 @@ mod tests {
             .map(|name| put_off.holds(name, sum, 1_000 + day)),
             [true, true, true, true, false, false],
             "whether each is put off a day on: a later start's saying of one saved, that \
-             one, one that sums as it did, one saved by its name alone, one put off for \
-             an hour, and one let go"
+             one, one that sums as it did and was put off for an hour since he saved \
+             it, one saved by its name alone, one put off for an hour, and one let go"
         );
         let none = put_off.let_go_unasked(standing.iter(), &answered, |_| true);
         assert_eq!(
