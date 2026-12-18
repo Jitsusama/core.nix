@@ -309,3 +309,158 @@ fn a_why_of_a_pass_not_laid_is_cut_at_240_bytes_on_a_character() {
     assert!(!within("w".repeat(241)), "and one past it is not");
     assert!(LaidAhead::default().said_within(), "nor is no why too long");
 }
+
+/// What tern's node asks of skiff for HARBOR's session, with the
+/// arrival file it read: the end of the link says tern asks.
+fn landed(arrival: &serde_json::Value) -> serde_json::Value {
+    json!({"SettleLanded": {"session": "s-harbour", "arrival": arrival, "from": "tern"}})
+}
+
+// The node of the machine a carried session landed on hands the
+// machine it left the session's arrival file, as it was written:
+// whatever the file holds is written back as it was read, since the
+// harness there judges it and the node judges nothing of it.
+#[test]
+fn an_ask_to_take_a_scratch_left_is_read_and_written_with_the_arrival_as_it_was_said() {
+    let said = landed(&json!({
+        "session": "s-harbour", "at": "2026-11-28T20:00:41Z", "whole": true,
+        "scratch": {"laid": true, "files": 3, "bytes": 4096, "stayed": [], "stayedNeeded": 0},
+        "from_later": [1, null, {"deep": "word"}],
+    }));
+    assert_eq!(
+        asked_back(&said),
+        said,
+        "wanted the arrival written as it was read, each key of it"
+    );
+}
+
+// Who asks decides whose scratch may go, so an ask that says no
+// machine, or one that is no text, is no ask at all and is never
+// read as one a client made; nor is one whose arrival is no object.
+#[test]
+fn an_ask_to_take_a_scratch_left_with_no_machine_or_no_object_for_an_arrival_is_refused_whole() {
+    let read = |said: &serde_json::Value| {
+        serde_json::from_value::<crate::wire::Request>(said.clone()).map_err(|why| why.to_string())
+    };
+    let whole = landed(&json!({"whole": true}));
+    assert!(
+        read(&whole).is_ok(),
+        "an ask that says its session, an arrival and a machine reads: {:?}",
+        read(&whole)
+    );
+    for (what, said) in [
+        (
+            "no machine",
+            json!({"SettleLanded": {"session": "s-harbour", "arrival": {"whole": true}}}),
+        ),
+        (
+            "a machine that is no text",
+            json!({"SettleLanded": {"session": "s-harbour", "arrival": {"whole": true},
+                                    "from": 7}}),
+        ),
+        (
+            "no arrival",
+            json!({"SettleLanded": {"session": "s-harbour", "from": "tern"}}),
+        ),
+        ("an arrival that is a text", landed(&json!("whole"))),
+        (
+            "an arrival that is a list",
+            landed(&json!([{"whole": true}])),
+        ),
+    ] {
+        assert!(
+            read(&said).is_err(),
+            "{what}: wanted {said} refused whole, and it read as {:?}",
+            read(&said)
+        );
+    }
+}
+
+// What the harness says of each entry right in a scratch left is
+// answered under a member of its own, beside the trees and the
+// temporary folders, in its words, a word from later among them;
+// an answer that speaks of none has no such member.
+#[test]
+fn a_settled_answer_says_each_entry_of_a_scratch_left_in_pi_carrys_words() {
+    let taken = json!({"Settled": {
+        "trees": [],
+        "scratch_left": [
+            {"path": "/scratch/harbour/notes", "did": "let go", "bytes": 4096},
+            {"path": "/scratch/harbour/runs", "did": "listed", "bytes": 512},
+            {"path": "/scratch/harbour/handover", "did": "stays",
+             "why": "a process stands in it"},
+            {"path": "/scratch/harbour/lab", "did": "burnt"},
+        ],
+        "let": 0,
+    }});
+    assert_eq!(
+        answered_back(&taken),
+        taken,
+        "wanted each entry written as it was read"
+    );
+    assert!(
+        settled(&taken).said_within(),
+        "such rows are no more than a settling says"
+    );
+    let long = json!({"Settled": {
+        "trees": [],
+        "scratch_left": [{"path": "/scratch/harbour/notes", "did": "b".repeat(65)}],
+        "let": 0,
+    }});
+    assert!(
+        !settled(&long).said_within(),
+        "an entry's word past 64 bytes is more than a settling says"
+    );
+}
+
+// A scratch is read as taken only by its rows, and what was let go
+// is gone by the time the answer is read. So rows that can't be read,
+// or more of them than an answer names, read as rows not said, whole:
+// the trees and folders the answer names stand, and nothing reads as
+// a scratch taken.
+#[test]
+fn a_scratch_left_said_misshapen_or_past_1024_rows_reads_as_not_said_and_the_rest_stands() {
+    let row = json!({"path": "/scratch/harbour/notes", "did": "let go"});
+    let trees = json!([{"path": "w/harbour", "did": "let go"}]);
+    let said = |left: serde_json::Value| json!({"Settled": {"trees": trees, "scratch_left": left, "let": 1}});
+    let most = said(json!(vec![row.clone(); 1024]));
+    assert_eq!(answered_back(&most), most, "1024 rows are read, each");
+    for (what, left) in [
+        ("1025 rows", json!(vec![row.clone(); 1025])),
+        ("a text", json!("taken")),
+        ("a row that names no entry", json!([row, {"did": "let go"}])),
+        (
+            "a row whose entry is no text",
+            json!([{"path": 7, "did": "let go"}]),
+        ),
+        (
+            "a row with no word",
+            json!([{"path": "/scratch/harbour/notes"}]),
+        ),
+    ] {
+        assert_eq!(
+            answered_back(&said(left)),
+            json!({"Settled": {"trees": trees, "let": 1}}),
+            "{what}: wanted no row of the scratch read, and the rest as it was said"
+        );
+    }
+}
+
+// A link says to its node, as it connects, whether it carries the ask
+// that a scratch left be taken, under a word of its own: a link from
+// before the ask says none and is handed none.
+#[test]
+fn a_link_says_under_a_word_of_its_own_that_it_carries_an_ask_to_take_a_scratch_left() {
+    let said = asked_back(&json!({"Carry": {"machine": "osprey", "settles_landed": true}}));
+    assert_eq!(
+        said["Carry"]["settles_landed"],
+        json!(true),
+        "wanted the word written as it was read: {said}"
+    );
+    let bare = asked_back(&json!({"Carry": {"machine": "osprey"}}));
+    assert_eq!(
+        bare["Carry"]["settles_landed"],
+        json!(false),
+        "a link that doesn't say the word carries no such ask: {bare}"
+    );
+}
