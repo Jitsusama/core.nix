@@ -19,6 +19,14 @@
 //! week as the file was read, one that has passed its week since
 //! among them until the file next moves.
 //!
+//! What is kept of each is the text of its presence, with the id
+//! its pi names it by ([`Written`]), and not the values it reads
+//! as, which took seven times the text: a node that kept 4,443
+//! sessions so, of 13.2 MB of text, held 92.5 MiB of them. Who asks
+//! a session's id, its machine, when it went or its pi's id reads
+//! no presence, and who asks what one says reads that one, into
+//! values of its own.
+//!
 //! A session let go is laid at the end of its machine's file, and
 //! the file is written whole only now and then ([`written`]): so a
 //! file may say a session twice, hold one past its week, and be
@@ -28,36 +36,52 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::rows::Rows;
 use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, gone_told, now, safe};
-use crate::store::{LetGo, Presence};
+use crate::store::{LetGo, Written};
 
 mod written;
 
-/// A session another machine ran, as kept once let go here.
+/// A session another machine ran, as its machine's file says it once
+/// let go here: what a writer of the file reads and writes.
 #[derive(Debug, Deserialize, serde::Serialize)]
 pub(super) struct Gone {
     /// When it was let go, in milliseconds since the epoch.
     at: i64,
     /// Its presence, as its machine last wrote it: read as any word
-    /// another program said is, and shared by every ask it answers.
-    #[serde(deserialize_with = "heard")]
-    presence: Arc<Value>,
+    /// another program said is ([`crate::heard::word`]).
+    #[serde(deserialize_with = "crate::heard::word")]
+    presence: Value,
 }
 
-/// A presence as a file of sessions gone holds it, read by the
-/// crate's one reader of a heard word ([`crate::heard::word`]).
-fn heard<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Arc<Value>, D::Error> {
-    crate::heard::word(said).map(Arc::new)
+/// A session another machine ran, as kept between asks once let go
+/// here.
+#[derive(Debug)]
+pub(super) struct Held {
+    /// When it was let go, in milliseconds since the epoch.
+    at: i64,
+    /// What its presence says, shared by every ask it answers.
+    written: Written,
 }
 
-/// The sessions one machine's file says, by their ids.
-pub(super) type Said = BTreeMap<String, Gone>;
+impl<'de> Deserialize<'de> for Held {
+    /// Read as a writer reads one ([`Gone`]), a session at a time, so
+    /// the values of one presence stand only while its text is
+    /// written from them.
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        let Gone { at, presence } = Gone::deserialize(said)?;
+        let written = Written::of(&presence);
+        Ok(Self { at, written })
+    }
+}
+
+/// The sessions one machine's file says, by their ids, as kept
+/// between asks.
+pub(super) type Said = BTreeMap<String, Held>;
 
 /// The sessions gone of a claims folder, kept between asks.
 pub(super) type Kept = Rows<Said>;
@@ -81,14 +105,10 @@ impl Folders {
             let machine = name.strip_suffix(GONE).unwrap_or(name);
             let lately = said.iter().filter(|(_, one)| one.at > since);
             gone.extend(lately.map(|(session, one)| LetGo {
-                presence: Presence {
-                    session: session.clone(),
-                    body: Arc::clone(&one.presence),
-                    elsewhere: Some(machine.to_owned()),
-                    lives: false,
-                    unreachable_since: None,
-                },
+                session: session.clone(),
+                machine: machine.to_owned(),
                 at: one.at,
+                written: one.written.clone(),
             }));
         });
         gone
@@ -111,7 +131,7 @@ impl Folders {
     pub(super) fn keep_gone(&self, session: &str, machine: &str, body: Value) -> io::Result<()> {
         let file = format!("{}{GONE}", safe(machine)?);
         let level = gone_told(&self.claims, "").is_ok();
-        let (at, presence) = (now(), Arc::new(body));
+        let (at, presence) = (now(), body);
         let laid = written::keep(&self.claims, &file, session, Gone { at, presence })?;
         let told = match laid {
             Some(end) if level => end

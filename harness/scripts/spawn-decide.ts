@@ -17,11 +17,6 @@
  *   node --no-warnings scripts/spawn-decide.ts --start
  *     [--model PROVIDER/ID[:LEVEL]]
  *
- * `--orchestrate` is taken beside `--start` and changes nothing: the
- * launcher's Orchestrate entry passes it until that entry is taken out,
- * and until 16 December it asked the host to mark the session's hypha.
- * It goes once the launcher passes it no more.
- *
  * Or, before a start this machine decides nothing of, as one on another
  * machine, with QUEST_WORKFLOW_AUTOLOAD_ID set, only who holds the hypha:
  *
@@ -74,8 +69,6 @@ const { values } = parseArgs({
 		"session-id": { type: "string" },
 		start: { type: "boolean" },
 		holder: { type: "boolean" },
-		// Taken and unread, for the launcher's Orchestrate entry (see above).
-		orchestrate: { type: "boolean" },
 		model: { type: "string" },
 	},
 });

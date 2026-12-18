@@ -287,6 +287,7 @@ beforeEach(() => {
 		"pi:review-started-ask",
 		"pi:person-behind",
 		"pi:held-for-the-persons-word",
+		"pi:typed-yes-met-held-acts",
 		"agentic-harness.pi/first-prompt",
 	]) {
 		delete (globalThis as Record<symbol, unknown>)[Symbol.for(kept)];

@@ -159,6 +159,86 @@ mod tests {
     }
 
     #[test]
+    fn only_a_file_of_entries_is_joined_under_a_count_said_above() {
+        let ours = state(Some("a"), &Version::default().changed_on("skiff"));
+        let above = ours.version.changed_on("skiff").changed_on("kestrel");
+        let theirs = state(Some("b"), &above);
+        let day = "attachments/journey/2026-12-18-from-tern.md";
+        for path in ["JOURNEY.md", "harness.log", day] {
+            assert!(
+                said_above(&record(path), "skiff", &ours, &theirs),
+                "{path} is entries, and skiff's count of it is said above its own"
+            );
+            assert!(
+                !said_above(&record(path), "kestrel", &theirs, &ours),
+                "{path}: kestrel's own count is said no higher than it holds"
+            );
+            let scratch = Shared {
+                place: Place::Scratch,
+                path: path.to_owned(),
+            };
+            assert!(
+                !said_above(&scratch, "skiff", &ours, &theirs),
+                "{path} in a scratch folder is no such file"
+            );
+        }
+        for path in ["README.md", "attachments/notes.md"] {
+            assert!(
+                !said_above(&record(path), "skiff", &ours, &theirs),
+                "{path} is no file of entries"
+            );
+        }
+        let journey = record("JOURNEY.md");
+        let (gone, alike) = (state(None, &above), state(Some("a"), &above));
+        assert!(
+            !said_above(&journey, "skiff", &ours, &gone),
+            "a deletion is taken as it was"
+        );
+        assert!(
+            !said_above(&journey, "skiff", &state(None, &ours.version), &theirs),
+            "and so is a copy of a file deleted here"
+        );
+        assert!(
+            !said_above(&journey, "skiff", &ours, &alike),
+            "one text under two counts is one file"
+        );
+    }
+
+    #[test]
+    fn entries_are_joined_by_the_shape_of_their_file() {
+        let log = ("2026-12-18T10:00:01Z one\n", "2026-12-18T10:00:02Z two\n");
+        assert_eq!(
+            entries_joined(&record("harness.log"), log.1, log.0),
+            Some(format!("{}{}", log.0, log.1)),
+            "a harness log by line, in the order of their times"
+        );
+        let journey = (
+            "# J\n\n- **2026-12-17**: one\n",
+            "# J\n\n- **2026-12-18**: two\n",
+        );
+        assert_eq!(
+            entries_joined(&record("JOURNEY.md"), journey.0, journey.1).as_deref(),
+            Some("# J\n\n- **2026-12-18**: two\n- **2026-12-17**: one\n"),
+            "a journey by entry, newest first"
+        );
+        let day = record("attachments/journey/2026-12-18-from-skiff.md");
+        let (one, two) = (
+            "- **2026-12-18 05:10 -05:00**: one\n",
+            "- **2026-12-18 06:25 -05:00**: two\n",
+        );
+        assert_eq!(
+            entries_joined(&day, one, two),
+            Some(format!("{two}{one}")),
+            "a day's journal by entry, newest first by its time"
+        );
+        assert_eq!(
+            entries_joined(&day, "one\n", "two\n"),
+            None,
+            "and none where text that is no entry would be lost"
+        );
+    }
+
+    #[test]
     fn a_readme_written_apart_is_merged_by_its_entries() {
         let (_, here, there) = versions();
         assert_eq!(

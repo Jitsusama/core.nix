@@ -15,8 +15,10 @@
 //! asks its maker of each at once. No time rests in it, since every
 //! unit taken up is due to be asked of as the node starts.
 //!
-//! A unit no cell is refused rests nowhere, and is forgotten by a
-//! start as it always was. The file is written only as what it holds
+//! A unit named as refused to no cell rests nowhere, and is forgotten
+//! by a start as it always was; one stays named for an hour after a
+//! cell was last refused it, so it rests while its cell is only away.
+//! The file is written only as what it holds
 //! moves and is not waited on to its disk
 //! ([`rest::written_unsynced`]): one lost as a machine falls over
 //! costs a cell one sense taken and refused again, which is what

@@ -2,7 +2,8 @@
 //! (`JoelCan`), and whether the one want its presence leads with is his to
 //! answer (`asks_joel`), which the row and how a session stands read
 //! through `Session::asks`, and the want records read bare; and whether that
-//! want only shows him something (`only_shows`). Ported from the shell's
+//! want only shows him something (`only_shows`); and whether what it
+//! asks is a rehearsal's, none of his (`rehearsed`). Ported from the shell's
 //! Waiting.js, whose cases these tests carry; apart from session.rs since
 //! the rule changes with the kinds of want, not with a session's record.
 
@@ -13,8 +14,10 @@ use serde_json::Value;
 
 use crate::address::{capitals, shaped};
 use crate::session::{Session, is_set, loaded, said_id};
+use rehearsed::Rehearsed;
 use unnamed::unnamed_lines;
 
+pub mod rehearsed;
 mod unnamed;
 
 /// Who has something Joel can do now, by every name a session's presence
@@ -343,7 +346,17 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// the session's drawer alone says what it waits for. The harness keeps
 /// the kind out of the one want a presence leads with; were one to lead
 /// with it, what else the session asks would wait unseen behind it.
-pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
+///
+/// Nor is a rehearsal's ask his: one of a session the node's row says
+/// was started as a rehearsal (`rehearsal`, the row's own word, never
+/// its presence's), each thing it asks him saying so too
+/// (`rehearsed::judged`). It runs the road an ask takes at home and
+/// stands on no list of his. Where the two words disagree all of it
+/// is his as ever.
+pub fn asks_joel(presence: Option<&Value>, rehearsal: bool, joel_can: &JoelCan) -> bool {
+    if rehearsed::judged(rehearsal, presence) == Rehearsed::Marked {
+        return false;
+    }
     let Some(presence) = presence else {
         return false;
     };

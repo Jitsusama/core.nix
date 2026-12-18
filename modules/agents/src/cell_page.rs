@@ -143,19 +143,14 @@ impl Says {
     fn words(said: impl Into<String>) -> Self {
         Self::Words(said.into())
     }
+}
 
-    /// What spend-watch says of a span: its words, none where it says
-    /// it in no words, unread for the cause `why` gives, and nothing at
-    /// all while shared.
-    fn of(span: Span, why: impl FnOnce() -> String) -> Self {
-        match span {
-            Span::Hidden => Self::Unsaid,
-            Span::Unread => Self::Waits(why()),
-            Span::Said(said, _) => Self::words(said),
-            Span::Short("", _) => Self::Floor(String::new()),
-            Span::Short(said, _) => Self::Floor(cell_spend::floored(said)),
-        }
-    }
+/// How much an amount in the watch's words is, "about $1,590" as
+/// 1590: what a floor its harness counts is weighed against where
+/// the book that said the words holds no number beside them.
+fn amount_of(said: &str) -> Option<f64> {
+    let digits = said.trim_start_matches("about ").strip_prefix('$')?;
+    digits.replace(',', "").parse().ok()
 }
 
 /// A page being made: the realm, the cell and the place's name.
@@ -260,6 +255,26 @@ impl<'a> Page<'_, 'a> {
         row
     }
 
+    /// What spend-watch says of a span over `period`: its words, none
+    /// where it says it in no words, unread with why, and nothing at
+    /// all while shared. What its session spent, more than its quest's
+    /// book holds, is a floor whose drawer says that it is.
+    fn said(&self, span: Span, period: &str) -> Says {
+        match span {
+            Span::Hidden => Says::Unsaid,
+            Span::Unread => Says::Waits(self.unspent()),
+            Span::Said(said, _) => Says::words(said),
+            Span::Short("", _) => Says::Floor(String::new()),
+            Span::Short(said, _) => Says::Floor(cell_spend::floored(said)),
+            Span::Session(said, _) => {
+                let spend = &self.words().spend;
+                let span = spend.word(own_cost::span_word(period));
+                let why = spend.fill("sessionMore", &[("span", span)]);
+                Says::Noted(cell_spend::floored(said), why)
+            }
+        }
+    }
+
     /// Why a span the watch gives no words of waits: the watch has no
     /// reading that may be shown, or its reading says no such figure of
     /// the cell, which is all that can be told of one it names for
@@ -277,16 +292,38 @@ impl<'a> Page<'_, 'a> {
     /// in its drawer after why the watch says none. A span its harness
     /// counts nothing over, or says nothing of, waits on the watch:
     /// what the cell's runs cost is unknown, never nothing, and the
-    /// drawer says which of the two its harness says.
-    fn own_over(&self, period: &str) -> Says {
+    /// drawer says which of the two its harness says. A floor that is
+    /// a span's inside this one, being more than this one's own count,
+    /// says last whose count it is.
+    ///
+    /// `day` is what the watch says of today in words, where it says
+    /// so and today is inside the span: the span is never said below
+    /// it, so where its harness says no floor, or one that is less, it
+    /// says the watch's today as a floor, and that it is.
+    fn own_over(&self, period: &str, day: Option<&str>) -> Says {
         let spend = &self.words().spend;
         let span = spend.word(own_cost::span_word(period));
         let with = |key: &str| {
             let word = spend.fill(key, &[("span", span)]);
             Spoken::dotted(&[self.unspent(), word])
         };
-        match own_cost::over(&self.presence()["usage"], period, self.realm.now_ms) {
-            Own::Floor(cost) => Says::Noted(Self::about(cost, true), with("ownCalls")),
+        let (usage, now) = (&self.presence()["usage"], self.realm.now_ms);
+        let own = own_cost::floor(usage, period, now);
+        // Words whose amount can't be read are weighed against no
+        // floor its harness says, which then stands.
+        let more = |said: &str| own.is_none_or(|own| amount_of(said).is_some_and(|day| day > own));
+        if let Some(said) = day.filter(|said| more(said)) {
+            return Says::Noted(cell_spend::floored(said), with("watchWithin"));
+        }
+        let within = || {
+            let inner = spend.word(own_cost::span_word(own_cost::within(usage, period, now)?));
+            Some(spend.fill("ownWithin", &[("span", span), ("within", inner)]))
+        };
+        match own_cost::over(usage, period, now) {
+            Own::Floor(cost) => {
+                let why = [with("ownCalls"), within().unwrap_or_default()];
+                Says::Noted(Self::about(cost, true), Spoken::dotted(&why))
+            }
             Own::Nothing => Says::Waits(with("ownNone")),
             Own::Older => Says::Waits(with("harnessOlder")),
             Own::Unsaid => Says::Waits(self.unspent()),
@@ -456,7 +493,7 @@ impl<'a> Page<'_, 'a> {
             figure("last-turn", "last-turn", last),
             figure("turns", "turns", Says::words(self.usage("turns"))),
             context,
-            figure("rebuilt", "rebuilt", Says::of(rebuilt, || self.unspent())),
+            figure("rebuilt", "rebuilt", self.said(rebuilt, own_cost::TODAY)),
             figure("model", "model", Says::words(self.usage("model"))),
             figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
             figure("since", "since", stood),
@@ -814,6 +851,8 @@ impl<'a> Page<'_, 'a> {
     /// the machine stands. Its name is said at the row's right, as every
     /// other part of the page says its value: a note is drawn on the
     /// chosen row alone, so said there the row said nothing at rest.
+    /// It is said as its node calls it (called.rs), while its `thing`,
+    /// its place and what the row holds keep its whole name.
     fn machine(&self) -> Vec<Value> {
         let words = self.words();
         let name = self.session().machine();
@@ -827,7 +866,7 @@ impl<'a> Page<'_, 'a> {
             "name": words.names.word("machine"),
             "depth": 0,
             "thing": format!("machine:{name}"),
-            "side": [{"said": name, "keep": 1}],
+            "side": [{"said": self.realm.called(name), "keep": 1}],
             "glyph": words.part_glyphs.word("machines"),
             "hue": "machine",
             "acts": [cells_place::step(&ready::named(&["machine", name])),
@@ -868,11 +907,17 @@ impl<'a> Page<'_, 'a> {
         let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
         // Where the watch says a figure of the cell it alone speaks;
         // where it says none, the cell's own harness may.
+        // Today is inside the week and the month, so neither is said
+        // below what the watch says of it, its session's among it.
+        let day = match cell_spend::over(inputs, quiet, who, "today") {
+            Span::Said(said, _) | Span::Session(said, _) if !said.is_empty() => Some(said),
+            _ => None,
+        };
         let over = |period: &str| match cell_spend::over(inputs, quiet, who, period)
             .floor(short(period))
         {
-            Span::Unread => self.own_over(period),
-            span => Says::of(span, || self.unspent()),
+            Span::Unread => self.own_over(period, day.filter(|_| period != "hour")),
+            span => self.said(span, period),
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
@@ -1316,6 +1361,7 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     let needs = |quest: &str| inputs.needs(quest);
     let today = clock::date_of(realm.now_ms);
     let quiet = |id: &str| realm.quiet(id);
+    let called = |name: &str| realm.called(name).to_owned();
     let known = drawer::Known {
         needs: &needs,
         spend: inputs.spend.as_ref(),
@@ -1324,6 +1370,7 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         today: &today,
         now_ms: realm.now_ms,
         quiet: &quiet,
+        called: &called,
     };
     let mut whole = drawer::drawer(cell.session, false, words, &known);
     // What he asked and its answer lead, as today's rows have them.
@@ -1375,9 +1422,11 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         Some(fold) => fold.extend(used),
         None => drawn["nerd"] = json!(used),
     }
-    // The eyebrow is the word he calls the cell by, then where it runs:
-    // its address alone where no machine is known.
-    let (address, machine) = (cell.session.address(), cell.session.machine());
+    // The eyebrow is the word he calls the cell by, then where it runs,
+    // as its machine is said everywhere (called.rs): its address alone
+    // where no machine is known.
+    let address = cell.session.address();
+    let machine = realm.called(cell.session.machine());
     let eyebrow = [address, machine].map(|said| json!({"said": said}));
     let eyebrow = eyebrow.iter().filter(|part| part["said"] != "");
     drawn["eyebrow"] = json!(Tally::said(&eyebrow.cloned().collect::<Vec<_>>()));

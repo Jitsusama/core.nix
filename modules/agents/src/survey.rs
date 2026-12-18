@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::Value;
 
 use crate::address;
+use crate::called::Called;
 use crate::clock;
 use crate::health::Signs;
 use crate::own_cost;
@@ -169,9 +170,32 @@ pub struct Survey<'a> {
     /// once when first asked: leave it empty, and never change `cells`
     /// after asking.
     pub found: OnceCell<HashMap<String, usize>>,
+    /// What each of `machines` is said as (called.rs), read of them
+    /// all when first asked: leave it empty, as `found` is.
+    pub called: OnceCell<Called>,
 }
 
 impl<'a> Survey<'a> {
+    /// What the machine going by `name` is said as: the name its node
+    /// says a person can say, where that names it alone, else `name`.
+    #[must_use]
+    pub fn called<'n>(&'n self, name: &'n str) -> &'n str {
+        self.names().said(name)
+    }
+
+    /// The name of the machine going by `name` that its row doesn't
+    /// say and is still found by (the row's `keywords`): its whole one
+    /// where it is said as called, and what it is called where another
+    /// is called alike.
+    #[must_use]
+    pub fn found_by<'n>(&'n self, name: &'n str) -> Option<&'n str> {
+        self.names().found_by(name)
+    }
+
+    fn names(&self) -> &Called {
+        self.called.get_or_init(|| Called::among(&self.machines))
+    }
+
     /// The machine going by `name`, as the node last said it.
     #[must_use]
     pub fn machine(&self, name: &str) -> Option<&'a Value> {
@@ -731,6 +755,7 @@ pub(crate) mod fixture {
                 map: self.records["map"].as_str(),
                 now: NOW,
                 found: OnceCell::new(),
+                called: OnceCell::new(),
             }
         }
     }

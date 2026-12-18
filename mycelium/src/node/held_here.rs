@@ -5,6 +5,7 @@
 //! and the bytes its session's log and work trees hold.
 
 use std::collections::BTreeMap;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -32,6 +33,37 @@ impl<S: Store> Shared<S> {
             self.trees_laid(&mut sessions);
         }
         sessions
+    }
+
+    /// The line that answers a list of the sessions: the bytes
+    /// [`Self::sessions_listed`] says, written whole as the answer.
+    /// Only a session a laying may say the uses of
+    /// ([`hold::uses::lays_on`]), or that says some as it is held, is
+    /// copied, laid on as that list lays and written anew. Every
+    /// other is the very one held, read and never changed, and is
+    /// written from the line kept of it while it stands
+    /// ([`super::session_made::written`]).
+    ///
+    /// # Errors
+    ///
+    /// When a session can't be written as JSON.
+    pub(super) fn sessions_line(&self) -> io::Result<Vec<u8>> {
+        let held = self.lock().state.shared_sessions();
+        let mut laid: Vec<(usize, Session)> = Vec::new();
+        if let Processes::Folder(procs) = self.processes.kernel() {
+            let lays =
+                |one: &Session| one.uses.is_some() || hold::uses::lays_on(one, &self.machine);
+            let (places, mut copies): (Vec<usize>, Vec<Session>) = (held.iter().enumerate())
+                .filter(|(_, one)| lays(one))
+                .map(|(place, one)| (place, crate::state::copied(one)))
+                .unzip();
+            self.uses_laid(&mut copies, procs);
+            self.trees_laid(&mut copies);
+            laid = places.into_iter().zip(copies).collect();
+        }
+        #[cfg(test)]
+        super::line_begins();
+        self.sessions_made.written.line(&held, &laid)
     }
 
     /// Lays on each of `sessions` what its hold uses, as the kernel

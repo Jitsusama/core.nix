@@ -13,9 +13,13 @@
  * Only a run a line of the person's started or joined is read again,
  * since a run a peer or a finished job woke writes to nobody waiting,
  * and only a reply of some length that closes on no line a harness
- * reads. When such a run comes to its end, the session is asked once,
- * in a message kept out of sight, to read its draft as its reader will
- * and write it again; the second reply is the one the person reads.
+ * reads. Never in a hosted conversation, whose agent does not go on
+ * to the second reply: the ask stood there unanswered and the run
+ * settled as one that said nothing.
+ *
+ * When such a run comes to its end, the session is asked once, in a
+ * message kept out of sight, to read its draft as its reader will and
+ * write it again; the second reply is the one the person reads.
  * Until that reply is written no tool runs: the ask changes words and
  * nothing else.
  *
@@ -225,6 +229,10 @@ export function registerReread(pi: ExtensionAPI, ids: SessionIds): void {
 		typedAt = undefined;
 		reader = undefined;
 		if (!READ_MODES.has(ctx.mode)) return;
+		// A host's agent ends the run where pi's would go on: on 18 December
+		// two asks in a hosted conversation got no second reply, and the
+		// run settled on no words, which kept an answered ask on a list.
+		if (hosted() !== undefined) return;
 		const named = noteSwitch(switchText(SWITCH), ids(ctx));
 		reader = named.reader;
 		const unread = named.unread;

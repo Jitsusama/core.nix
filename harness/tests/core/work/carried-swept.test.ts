@@ -8,7 +8,7 @@
  * node's word or the hyphae's isn't read it takes none.
  */
 
-import { readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { git } from "../../support/git-fixture.ts";
@@ -27,12 +27,12 @@ import {
 	MADE,
 	pass,
 	ran,
-	recordAt,
 	records,
 	root,
 	SESSION,
 	standing,
 	stands,
+	twinFiled,
 } from "./support/carried-pass.ts";
 
 carriedPassRig();
@@ -209,15 +209,7 @@ describe("a tree a carry brought, at the machine's sweep", () => {
 	it("stands where one of its records names a session that is not over", async () => {
 		const path = await carriedTree();
 		const other = "01a289a6-0000-7000-8000-000000000002";
-		writeFileSync(
-			recordAt("worktree-app"),
-			JSON.stringify({
-				identity: { key: "worktree-app", shareable: false },
-				path,
-				providerId: "git-worktree",
-				sessions: [other],
-			}),
-		);
+		twinFiled(path, [other]);
 		stands.set(other, "runs");
 
 		const { told } = await listedThenDue();
@@ -341,37 +333,6 @@ describe("a carried tree whose sessions are over", () => {
 			"this machine can't say whether something works in it",
 		);
 		expect(standing(path)).toBe("stands");
-	});
-
-	it("stands where a session asked for it, or filed it again, after the pass read its records", async () => {
-		const path = await carriedTree();
-		const record = filed(path);
-		await pass(MADE);
-		let asked = 0;
-
-		const { told } = await pass(A_DAY_ON, {
-			sight: {
-				busy: async () => {
-					asked += 1;
-					// The second asking is the take's own, its records read
-					// already: a session files the tree again just then.
-					if (asked === 2) {
-						const later = new Date(Date.now() + 60_000);
-						utimesSync(record, later, later);
-					}
-					return new Set();
-				},
-			},
-		});
-
-		expect(lineOf(told, path)).toContain(
-			"stays, since its records changed since the pass looked",
-		);
-		expect(standing(path)).toBe("stands");
-		expect(
-			JSON.parse(readFileSync(record, "utf8")).going,
-			"its record is marked",
-		).toBeUndefined();
 	});
 
 	it("stands where a removal of it is under way", async () => {

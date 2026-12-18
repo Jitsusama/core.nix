@@ -349,6 +349,8 @@ pub(super) struct Starting {
     /// it, and what the node holds of those starts.
     pub(super) mark: Option<Mark>,
     pub(super) marking: Marking,
+    /// What the node believes of the machines' own words.
+    pub(super) believes: super::believes::Believes,
 }
 
 impl Starting {

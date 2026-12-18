@@ -46,7 +46,7 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 use super::super::Shared;
-use super::fixed_word::{Ended, Unrun, Word};
+use super::fixed_word::{Ended, OUT_MOST, Unrun, Word};
 use crate::carry::PI_CARRY;
 use crate::store::Store;
 use crate::wire::{LaidAhead, LayAheadAsked, Reply, Response};
@@ -324,6 +324,8 @@ impl<S: Store> Shared<S> {
             quest: &asked.quest,
             from: Some(from),
             named: ("ahead", &asked.session),
+            stdin: None,
+            keeps: OUT_MOST,
         };
         // A run that was lost may have laid something before it was.
         let (ran, unrun) = match self.runs_fixed(word).await {

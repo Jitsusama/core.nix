@@ -69,6 +69,11 @@ const ROOM_WORDS: usize = 4;
 #[derive(Clone, Debug, Default)]
 pub(super) struct Store {
     last: Option<String>,
+    /// Whether it is a keep's that holds no answer of his
+    /// (`Kept::read_apart`), which the manager is never handed: the
+    /// manager holds one store by one name, and a second keep that
+    /// took back what it held would lose every answer of his owed.
+    apart: bool,
 }
 
 impl PartialEq for Store {
@@ -83,6 +88,16 @@ impl Store {
     pub(super) fn holding(said: Option<&Value>) -> Self {
         Self {
             last: said.map(held),
+            apart: false,
+        }
+    }
+
+    /// The store of a keep that holds no answer of his: nothing is
+    /// handed the manager for it, and nothing taken back.
+    pub(super) fn apart() -> Self {
+        Self {
+            last: None,
+            apart: true,
         }
     }
 
@@ -109,7 +124,7 @@ impl Store {
     fn keep_at(&mut self, socket: &OsStr, said: &Value, stamp: u64) -> io::Result<()> {
         let answers = &said["answers"];
         let text = held(said);
-        if self.last.as_deref() == Some(text.as_str()) {
+        if self.apart || self.last.as_deref() == Some(text.as_str()) {
             return Ok(());
         }
         let to = manager(socket)?;

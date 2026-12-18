@@ -84,6 +84,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/lent-check-errors.ts"),
 	"scripts/lent-check-failed.ts": () =>
 		import("../../../scripts/lent-check-failed.ts"),
+	"scripts/lent-check-left.ts": () =>
+		import("../../../scripts/lent-check-left.ts"),
 	"scripts/lint.ts": () => import("../../../scripts/lint.ts"),
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
@@ -142,6 +144,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
+	"scripts/strains-of-realm.ts": () =>
+		import("../../../scripts/strains-of-realm.ts"),
 	"scripts/talk-sorted.ts": () => import("../../../scripts/talk-sorted.ts"),
 	"scripts/hyphae-standing.ts": () =>
 		import("../../../scripts/hyphae-standing.ts"),

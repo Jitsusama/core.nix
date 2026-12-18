@@ -9,7 +9,10 @@ import { hosted } from "../../../lib/core/session/host.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { journeyLinesHolding } from "../../../lib/internal/quest/documents/journey.ts";
-import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
+import {
+	questRecordFor,
+	questsRootHere,
+} from "../../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { reachKept } from "../../../lib/mesh/code-run.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
@@ -38,6 +41,7 @@ import {
 	type StartAsked,
 	startAsked,
 } from "../../../lib/mesh/started-own.ts";
+import { heldPutDown, hyphaStands } from "../../../lib/mesh/told-put-down.ts";
 import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
 import { isLaid, unlaidAsked } from "../../../lib/mesh/waiting-laid.ts";
 import {
@@ -240,6 +244,41 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 }
 
 /**
+ * What a call answers this session where the person's say holds it
+ * for a hypha it has put down (lib/mesh/told-put-down.ts), read as
+ * things stand at the call: the hyphae this machine holds, and the
+ * census a send reads for who extends one now. A parked session
+ * still extends its hypha, so it counts.
+ */
+function heldDownOf(
+	at: Local,
+	quest: string | undefined,
+): NonNullable<OwnEnding["heldDown"]> {
+	return () =>
+		heldPutDown({
+			dir: flowFolder(),
+			session: at.peer.session,
+			quest,
+			stands: async (hypha) => {
+				try {
+					const quests = at.quests ?? (await questsRootHere());
+					return hyphaStands(questsListed(quests), hypha);
+				} catch {
+					// Hyphae that can't be read are not known to be sealed or gone.
+					return "open";
+				}
+			},
+			extendedByAnother: async (hypha) =>
+				(await peers(at)).present.some(
+					(one) =>
+						one.session !== at.peer.session &&
+						one.ended === undefined &&
+						one.quest === hypha,
+				),
+		});
+}
+
+/**
  * What this session's own end reads and does, from the mesh it is on:
  * its record and its web as they stand now, and `own` for what only
  * its pi holds: what its log says of the person having written in it
@@ -356,5 +395,6 @@ export async function endingOf(
 			journeyLinesHolding(left.dir, (kept) => kept.includes(line)).length > 0,
 		close: own.close,
 		stay: own.stay,
+		heldDown: heldDownOf(at, quest),
 	};
 }

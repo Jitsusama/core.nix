@@ -233,11 +233,8 @@ shipped and tested.
   and a pass the node gives no answer to keeps the `leftBehind` the
   list holds, except on a hypha a session runs on here. What a
   session is doing stays in presence. A session started with
-  `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its hypha and marks
-  nothing, as any start does: the variable is taken out of its
-  environment and read by nothing. The launcher's Orchestrate
-  still sets it until the launcher drops that entry.
+  nothing: no start asks for a session above others.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one hypha). Loading a hypha, and each start on one,
@@ -687,9 +684,7 @@ shipped and tested.
   person's own sessions move only by their choice. The launcher asks
   `scripts/spawn-decide.ts --start [--model M]` in the
   hypha's folder with the hypha to load, with the same lines and exits
-  as a spawn's. Its Orchestrate entry asks the same with
-  `--orchestrate`, which the script takes and reads nowhere until
-  the launcher drops the entry. A start goes to the host only with the setting on and
+  as a spawn's. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its hypha,
   marked as nothing whichever started it, told nothing, since the
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
@@ -1490,7 +1485,20 @@ while it waits its turn leaves without running.
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held for their word. A conclude that gives no
+  the act is held for their word. No item of a sporulated plan
+  is counted, nor of an aborted one once a change of the hypha's
+  is known to be on a machine of theirs, since on 18 December a
+  conclude was held for the one box an aborted plan was made
+  with; the close then says in its Journey line and its answer
+  that the plan was aborted, why, and what was delivered in its
+  place. With nothing delivered an aborted plan does not make
+  its hypha landed: its items hold the conclude, and the session
+  is pointed at regress, which asks them once. A conclude
+  refused for a plan's items tells its session, and never their
+  row, the plan by its id, the first unchecked item by its
+  number and first words, how many more follow and the ways on
+  (`lib/internal/quest/documents/plan-at-close.ts`). A
+  conclude that gives no
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was
