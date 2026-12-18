@@ -31,7 +31,11 @@ import {
 
 vi.mock("node:fs", async (original) => {
 	const fs = await original<typeof import("node:fs")>();
-	return { ...fs, copyFileSync: vi.fn(fs.copyFileSync) };
+	return {
+		...fs,
+		copyFileSync: vi.fn(fs.copyFileSync),
+		utimesSync: vi.fn(fs.utimesSync),
+	};
 });
 
 const made: string[] = [];
@@ -116,12 +120,28 @@ describe("the copy of its index a carry adds to", () => {
 			expect(await patchChanges(watching, tree, into, "app")).toEqual({
 				kind: "clean",
 			});
-			// One microsecond lost in truncation, at most one more in utimes.
+			// Allow a microsecond each for truncation, the margin and utimes.
 			expect(copied).toBeLessThanOrEqual(written);
-			expect(copied).toBeGreaterThanOrEqual(written - 2_000n);
+			expect(copied).toBeGreaterThanOrEqual(written - 3_000n);
 			expect(statSync(index, { bigint: true }).mtimeNs).toBe(written);
 		},
 	);
+
+	it("still takes the tree when the fractional stamp rounds up", async () => {
+		const { tree, into } = await treeAndFolder();
+		const index = join(tree, ".git", "index");
+		const second = 1_700_000_000;
+		utimesSync(index, second + 0.25, second + 0.25);
+		const { utimesSync: stamp } =
+			await vi.importActual<typeof import("node:fs")>("node:fs");
+		vi.mocked(utimesSync).mockImplementationOnce((path) => {
+			stamp(path, second + 0.250001, second + 0.250001);
+		});
+
+		expect(await patchChanges(exec, tree, into, "app")).toEqual({
+			kind: "clean",
+		});
+	});
 
 	// Node treats a negative number given to utimes as now, unlike a Date.
 	it("refuses a copy stamped later than the original", async () => {
@@ -131,7 +151,8 @@ describe("the copy of its index a carry adds to", () => {
 
 		expect(await patchChanges(exec, tree, into, "app")).toEqual({
 			kind: "refused",
-			reason: expect.stringContaining("newer than the original"),
+			reason:
+				"the copy of its index is newer than the original even after rounding down",
 		});
 	});
 

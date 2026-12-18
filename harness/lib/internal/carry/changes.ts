@@ -323,17 +323,24 @@ async function copyIndex(
 	}
 	try {
 		copyFileSync(from, to);
-		// Give utimes whole microseconds as seconds. Both the conversion
-		// to a number and the scratch disk can round, so check what stuck.
-		const seconds = Number(written / 1_000n) / 1_000_000;
-		utimesSync(to, seconds, seconds);
-		if (statSync(to, { bigint: true }).mtimeNs > written) {
-			return refused("copy its index", "the copy is newer than the original");
+		// Leave a microsecond for rounding in the conversion to seconds.
+		// If the disk still rounds up, fall back to the start of that
+		// second: git may read more files but won't miss an edit.
+		const micros = written / 1_000n;
+		const whole = Math.floor(Number(micros) / 1_000_000);
+		const fraction = Math.max(whole, Number(micros - 1n) / 1_000_000);
+		for (const seconds of [fraction, whole]) {
+			utimesSync(to, seconds, seconds);
+			if (statSync(to, { bigint: true }).mtimeNs <= written) return undefined;
 		}
+		return {
+			kind: "refused",
+			reason:
+				"the copy of its index is newer than the original even after rounding down",
+		};
 	} catch (error) {
 		return refused("copy its index", messageOf(error));
 	}
-	return undefined;
 }
 
 function refused(what: string, stderr: string): Patched {
