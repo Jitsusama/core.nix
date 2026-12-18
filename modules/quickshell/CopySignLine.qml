@@ -80,21 +80,17 @@ PanelWindow {
         moment.shown();
     }
 
-    // A sign takes the line, the first as it shows or another copy's
-    // while one does, and its moment begins afresh: no frame of it has been
-    // seen, so one is asked for.
-    Connections {
-        target: CopySign
-
-        function onRaisedChanged() {
-            sign.seenBy = "";
-            // Read once as it's raised, so there's nothing for a notify to
-            // update.
-            sign.after = sign.FramePresentation.framesBegun; // qmllint disable stale-property-read
-            moment.afresh();
-            sign.FramePresentation.ask();
-            reported.changed();
-        }
+    // How many signs have been put up (CopySign.qml). A sign takes the
+    // line, the first as it shows or another copy's while one does, and
+    // its moment begins afresh: no frame of it has been seen, so one is
+    // asked for.
+    readonly property int raised: CopySign.raised
+    onRaisedChanged: {
+        seenBy = "";
+        after = sign.FramePresentation.framesBegun;
+        moment.afresh();
+        sign.FramePresentation.ask();
+        reported.changed();
     }
 
     Moment {
