@@ -1644,12 +1644,17 @@ the pass's parts: where its `on-its-word` file stands alone
 between the two, it keeps no word of the quest and another
 machine, no gift of it and no record, its ledger names no file
 outside that worker's own folder of the handover, and its scratch
-holds only ahead files and their marks there, it ends its share of
-the quest, takes those files, the folders left empty and the
-`on-its-word` file away, and writes no taking back, so the quest
-comes on that worker's word again. With anything more of the quest
-there it takes nothing away, and its log says what it holds. Known
-wrong: a node begun again binds nothing until a pass is bound
+holds only ahead files and their marks there, a `tmp` that holds
+nothing and a `bulk` of machines' folders that hold nothing, it
+ends its share of the quest, takes those files, the folders left
+empty and the `on-its-word` file away, and writes no taking back,
+so the quest comes on that worker's word again. With anything more
+of the quest there, a part of another session's pass among it, it
+takes nothing away, and its log says what it holds. Known wrong:
+an ahead file of another session of that worker's, no part of
+whose pass lies there, goes with the quest, and is sent again at
+that session's next binding; a node begun again binds nothing
+until a pass is bound
 anew; an ahead file asked for under a mark that is laid again
 before it is sent is sent only once the new mark is found; and a
 worker that has stopped naming the quest on the link is asked for
