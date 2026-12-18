@@ -12,6 +12,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
@@ -46,10 +47,18 @@ import {
 } from "../../../../lib/internal/carry/scratch-parts-packed.ts";
 import {
 	keptSaid,
+	takeLaid,
 	takenBefore,
 } from "../../../../lib/internal/carry/scratch-taken.ts";
 import { QUEST, SESSION, scratchOf } from "./support/arriving.ts";
-import { AFTER, iso, laidFrom, recorded } from "./support/laid-from.ts";
+import { cameWithout } from "./support/came-without.ts";
+import {
+	AFTER,
+	doneAnew,
+	iso,
+	laidFrom,
+	recorded,
+} from "./support/laid-from.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import {
 	heldIn,
@@ -94,6 +103,23 @@ const formsIn = (from: string) =>
 /** The staging folder beside `scratch`, where a landing unzips. */
 const stagingOf = (scratch: string) =>
 	join(dirname(scratch), ".carrying", QUEST);
+
+/**
+ * Puts a plain file where the staging folder beside `scratch` stands,
+ * so no copy's folder can be made there, as inside a session's fence;
+ * answers what puts the folder back.
+ */
+const unmade = (scratch: string) => {
+	const staging = stagingOf(scratch);
+	const stood = existsSync(staging);
+	if (stood) renameSync(staging, `${staging}-aside`);
+	else mkdirSync(dirname(staging), { recursive: true });
+	writeFileSync(staging, "");
+	return () => {
+		unlinkSync(staging);
+		if (stood) renameSync(`${staging}-aside`, staging);
+	};
+};
 
 /** Each unzipped copy's folder that stands beside `scratch`. */
 const copiesBeside = (scratch: string) =>
@@ -155,10 +181,35 @@ describe("a scratch's archive, leaving for a machine that says its arrival unzip
 		);
 
 		expect(went?.placed).toEqual(["goer.scratch.tar"]);
-		expect(went?.said).toMatchObject({ file: "goer.scratch.tar", files: 1 });
+		expect(went?.said).toMatchObject({
+			file: "goer.scratch.tar",
+			files: 1,
+			gzippedNot: expect.stringMatching(/^its gzipping failed: EEXIST/),
+		});
 		expect(pathsHeldIn(join(at.into, "goer.scratch.tar"))).toEqual([
 			"notes.md",
 		]);
+	});
+
+	it("goes plain, said why, where it gzips no smaller", async () => {
+		const at = placesIn(folder(made, "goes"), QUEST);
+		// Bytes nothing makes smaller, as a file already compressed holds.
+		writeFileSync(join(at.scratch, "model.bin"), randomBytes(8 * 1024 * 1024));
+
+		const went = await packedWhole(
+			{ scratch: at.scratch, session: { id: "goer" }, gzipped: true },
+			at.into,
+			[[], []],
+		);
+
+		expect(went?.placed).toEqual(["goer.scratch.tar"]);
+		expect(went?.said).toMatchObject({
+			file: "goer.scratch.tar",
+			gzippedNot: "it gzips no smaller",
+		});
+		expect(readdirSync(at.into).filter((name) => name.endsWith(".gz"))).toEqual(
+			[],
+		);
 	});
 
 	it("takes away the other form an earlier carry of its session left beside its done file", async () => {
@@ -259,6 +310,53 @@ describe("a scratch's archive that crossed gzipped, where its session arrives", 
 		expect(copiesBeside(scratchOf(from))).toEqual([]);
 	});
 
+	it("is told as not laid, and the arrival ends whole, where no folder can be made for its copy", async () => {
+		const { from } = await carried(undefined, {
+			scratch: left(),
+			gzipped: true,
+		});
+		unmade(scratchOf(from));
+
+		const { whole, told } = await arriving(from);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(told).toEqual([
+			notLaid(
+				expect.stringMatching(
+					/^the archive wasn't unzipped: no folder could be made for it \(/,
+				),
+			),
+		]);
+		expect(formsIn(from), "the file that crossed").toEqual([CROSSED]);
+	});
+
+	it("is left as it was found by a `pi-carry lays` that can make no folder for its copy, as one inside a session's fence, and laid by the next that can", async () => {
+		const one = await cameWithout({
+			workspaces: folder(made, "workspaces"),
+			left: left(),
+			held: folder(made, "held"),
+			session: SESSION,
+			quest: QUEST,
+			came: CAME,
+			gzipped: true,
+		});
+		one.lands();
+		const { workspaces, scratch } = one;
+		const lays = () =>
+			laysLate({ workspaces, session: SESSION, now: LANDED, room: false });
+		const before = recorded(scratch);
+		const back = unmade(scratch);
+
+		const fenced = lays();
+		const after = recorded(scratch);
+		back();
+		const late = lays();
+
+		expect(fenced, "where no folder can be made").toBeUndefined();
+		expect(after, "its record").toEqual(before);
+		expect(late).toMatchObject({ did: "read", late: { laid: { laid: true } } });
+	});
+
 	it("takes away the copy a process that is gone left beside its scratch, and no copy of one that runs", async () => {
 		const { from } = await carried(undefined, {
 			scratch: left(),
@@ -270,13 +368,15 @@ describe("a scratch's archive that crossed gzipped, where its session arrives", 
 		const [gone, runs] = [ended, 1].map(
 			(pid) => `unzipped-${hostname()}_${pid}_left`,
 		);
-		for (const name of [gone, runs]) {
+		// Another machine's, whose name opens as this one's does.
+		const others = `unzipped-${hostname()}_${ended}_1_left`;
+		for (const name of [gone, runs, others]) {
 			wrote(staging, `${name}/${ARCHIVE}`, "a copy left\n");
 		}
 
 		await arriving(from);
 
-		expect(copiesBeside(scratchOf(from))).toEqual([runs]);
+		expect(copiesBeside(scratchOf(from)).sort()).toEqual([runs, others].sort());
 	});
 });
 
@@ -329,13 +429,55 @@ describe("a scratch's archive that crossed gzipped, once its scratch is laid fro
 		expect(took?.taken, "taken").toBe(false);
 		expect(existsSync(one.archive), "the file that crossed").toBe(true);
 		const record = recorded(one.scratch);
-		expect(keptSaid(SESSION, record, one.scratch)?.said).toContain(
+		// By its record's word, whatever stands beside its done file now.
+		unlinkSync(one.archive);
+		expect(record.scratchKept).toMatchObject({ file: CROSSED });
+		expect(keptSaid(SESSION, record)?.said).toContain(
 			`stays where it landed, handover/kestrel/${CROSSED} in that scratch,`,
 		);
-		expect(keptSaid(SESSION, record)?.said, "no scratch named").toContain(
+		const { file: _, ...unnamed } = record.scratchKept as { file: string };
+		expect(
+			keptSaid(SESSION, { ...record, scratchKept: unnamed })?.said,
+			"a record that names no file",
+		).toContain(
 			`stays where it landed, handover/kestrel/${ARCHIVE} in that scratch,`,
 		);
 		expect(copiesBeside(one.scratch)).toEqual([]);
+	});
+
+	it("is neither taken nor kept by an asking that can make no folder for its copy, as one inside a session's fence", async () => {
+		const one = await laidGzipped();
+		const before = recorded(one.scratch);
+		unmade(one.scratch);
+
+		const took = one.take();
+
+		expect(took, "what it took").toBeUndefined();
+		expect(existsSync(one.archive), "the file that crossed").toBe(true);
+		expect(recorded(one.scratch), "its record").toEqual(before);
+	});
+
+	it("is left where its done file names the other form since it was found, which is a later carry's", async () => {
+		const one = await laidGzipped();
+		const stands = one.standing(true);
+		if (stands === undefined) throw new Error("no archive stands");
+		const before = recorded(one.scratch);
+		doneAnew(one.archive, (done) => ({
+			...done,
+			scratch: { ...(done.scratch as object), file: ARCHIVE },
+			sizes: { [ARCHIVE]: one.bytes },
+		}));
+		// What that carry placed, under the name its done file gives.
+		writeFileSync(
+			join(dirname(one.archive), ARCHIVE),
+			readFileSync(one.archive),
+		);
+
+		const took = takeLaid(stands, SESSION, { now: AFTER });
+
+		expect(took, "what it took").toBeUndefined();
+		expect(formsIn(dirname(one.archive)).sort()).toEqual([ARCHIVE, CROSSED]);
+		expect(recorded(one.scratch), "its record").toEqual(before);
 	});
 
 	it("is kept, said why, where it no longer unzips", async () => {
