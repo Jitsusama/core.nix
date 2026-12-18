@@ -385,7 +385,7 @@ chmod 0700 "${state}/ssh"
 
 # The host key the first link read is kept, whatever the VM says after.
 kept=$(cat "${places}/${place}/known_hosts")
-[[ "$(grep -c "^compute	instances	get-guest-attributes	" "${ASKED}")" = 1 ]] ||
+[[ "$(grep -c "^compute	instances	get-guest-attributes	.*--query-path=hostkeys/" "${ASKED}")" = 1 ]] ||
   fail "it read the host key again after the first link"
 HOST_KEY=AAAAC3NzaC1lZDI1NTE5AAAAIACellsOwnHostKeyACellsOwnHostKeyACellsOwn \
   "${provider}" link --realm work "${place}" </dev/null || fail "its second link failed"
@@ -1639,8 +1639,12 @@ for asker in Some-Agent_7 person; do
   after=$(date +%s)
   ((ends >= before + 900 && ends <= after + 900)) ||
     fail "its start for ${asker} kept the end ${ends}, not the run the VM keeps past the start"
-  [[ "$(since_asked "${lines}" "${place}" "${asker}")" =~ ^[0-9-]+T[0-9:]+Z\ "${place} ${asker} started"$ ]] ||
-    fail "its start for ${asker} wasn't written down once in stops"
+  # The start is said once its boot says it answers, which the
+  # stand-in's does at the first read after the start.
+  [[ "$(since_asked "${lines}" "${place}" "${asker}" |
+    sed -E 's/^[0-9-]+T[0-9:]+Z /T /; s/ [0-9]+\.[0-9]{3} s / N s /')" = "T ${place} ${asker} boot answered N s after the start was asked
+T ${place} ${asker} started" ]] ||
+    fail "its start for ${asker} wasn't written down once in stops, after its boot answered"
   MYCELIUM_ASKER=${asker} "${provider}" stop "${place}" || fail "it refused ${asker} a stop of a VM started again"
 done
 # A start the cloud failed, whose VM it doesn't describe as stopped

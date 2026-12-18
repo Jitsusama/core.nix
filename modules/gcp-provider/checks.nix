@@ -206,6 +206,27 @@ let
       "clone_within=6\n"
       "ask_every=1\n"
     ] text;
+  # The provider's script with a start's wait on its boot cut to three
+  # seconds, read each second, so the case of a boot that never says
+  # it answers sees the start give it up in seconds, and the case of a
+  # boot said late sees it read again. Refused when either is no longer
+  # written as it is here.
+  hastyBoot =
+    script:
+    let
+      text = builtins.readFile script;
+      written = [
+        "boot_within=240\n"
+        "boot_every=7\n"
+      ];
+    in
+    assert lib.assertMsg (lib.all (
+      wait: writtenIn wait text
+    ) written) "provider.sh no longer holds each wait the check hurries: boot_within and boot_every";
+    lib.replaceStrings written [
+      "boot_within=3\n"
+      "boot_every=1\n"
+    ] text;
   # The provider's script with one word more in its create than the
   # API's body holds a translation of (create-body.jq), as a make
   # comes to say one before that program learns it, so the case sees
@@ -233,11 +254,12 @@ let
   '';
   # The check's commands for a start and a stop by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
-  # token program, and `spot`'s own, which names none.
+  # token program, and `spot`'s own, which names none, each with its
+  # start's wait on the boot hurried.
   starts = script: ''
     ${lib.getExe pkgs.bash} ${./a-start-reaches-the-cloud-by-its-api.sh} \
-      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
-      ${lib.getExe (provider script)}
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hastyBoot script))} \
+      ${lib.getExe (provider (hastyBoot script))}
   '';
   # The check's commands for a make by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
@@ -645,10 +667,12 @@ onLinux {
 
   # A provider built with a program that says the agents' account's
   # token starts and stops a place by Compute Engine's API and starts no
-  # gcloud: one token, the VM and its boot disk read by two GETs, the
-  # start asked by one POST and its operation waited out, each guard
-  # held on what the API said, how long after the ask the cloud heard
-  # written down, a stop's label laid before its stop; where no token
+  # gcloud: one token, the VM, its boot disk and its boot's word read by
+  # three GETs, the start asked by one POST and its operation waited
+  # out, each guard held on what the API said, how long after the ask
+  # the cloud heard written down, the start said only once the new boot
+  # says it answers or its bound is past, a stop's label laid before
+  # its stop; where no token
   # is said, or the API answers a read, an ask or the wait on one with
   # anything but what it asked for, it goes by gcloud as it stood and
   # says why in `stops`; a start or stop the cloud took and ended with

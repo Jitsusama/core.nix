@@ -98,9 +98,15 @@
 # `describe within`, and `describe with input` when it was left an input
 # other than /dev/null, which is its caller's own; and while
 # $DESCRIBE_TIMED_OUT is set it ends 124 having said only its notice, as
-# a describe that `timeout` cut off does. get-guest-attributes answers
-# with a host key, or with $HOST_KEY once that's set, as a cell on the VM could
-# write it. Each VM's id is its name's and zone's checksum, as create
+# a describe that `timeout` cut off does. get-guest-attributes answers,
+# asked for hostkeys/ssh-ed25519, with a host key, or with $HOST_KEY once
+# that's set, as a cell on the VM could write it; asked for room/boot,
+# with the word of the VM's last boot, an id of its count of boots, one
+# at its make and one more at each start, kept while it is stopped as
+# the cloud may keep it: the boot before's for the first $BOOT_LATE
+# reads after a start, as a boot not yet said, and none at all, failing
+# as gcloud does of an attribute not there, while $BOOT_UNSAID is set.
+# Each VM's id is its name's and zone's checksum, as create
 # says it, unless $INSTANCE_ID says another, as of a VM made again under
 # the name, or $REMADE_AFTER_KEY is set and its host key was read already;
 # its boot disk is the disk of its name, or $DISK_SOURCE, or the disk
@@ -887,6 +893,10 @@ start)
     printf 'start of a place written down\n' >>"${ASKED}"
   rm -f "${CLOUD}-beside/${name}.stopped"
   touch "${CLOUD}-beside/${name}.started"
+  boots=1
+  [[ ! -s "${CLOUD}-beside/${name}.boots" ]] || boots=$(<"${CLOUD}-beside/${name}.boots")
+  printf '%s\n' "$((boots + 1))" >"${CLOUD}-beside/${name}.boots"
+  : >"${CLOUD}-beside/${name}.boot-reads"
   if [[ -n "${START_CROSSES_A_SECOND:-}" ]]; then
     asked=$(date +%s)
     until answered=$(date +%s) && ((answered > asked)); do
@@ -947,7 +957,8 @@ describe)
   elif [[ "${REMADE:-}" = "${name}" ]]; then
     id=1
   elif [[ -n "${REMADE_AFTER_KEY:-}" ]] &&
-    grep -qP "^compute\tinstances\tget-guest-attributes\t${name}\t" "${ASKED}"; then
+    grep -P "^compute\tinstances\tget-guest-attributes\t${name}\t" "${ASKED}" |
+    grep -qF -- --query-path=hostkeys/ssh-ed25519; then
     id=1
   else
     id=$(instance_id "${name}" "${zone}")
@@ -1009,6 +1020,25 @@ add-labels)
   ;;
 get-guest-attributes)
   [[ -f "${CLOUD:?}/${name}" ]] || exit 1
+  path=$(flag query-path "$@")
+  if [[ "${path}" = room/boot ]]; then
+    [[ -z "${BOOT_UNSAID:-}" ]] || {
+      printf 'ERROR: (gcloud.compute.instances.get-guest-attributes) The resource was not found\n' >&2
+      exit 1
+    }
+    boots=1
+    [[ ! -s "${CLOUD}-beside/${name}.boots" ]] || boots=$(<"${CLOUD}-beside/${name}.boots")
+    # Counted only once a start has begun the count, and while the VM
+    # runs, so a read before a start says the last boot's word.
+    if [[ -e "${CLOUD}-beside/${name}.boot-reads" && ! -e "${CLOUD}-beside/${name}.stopped" ]]; then
+      printf 'read\n' >>"${CLOUD}-beside/${name}.boot-reads"
+      reads=$(wc -l <"${CLOUD}-beside/${name}.boot-reads")
+      ((reads > ${BOOT_LATE:-0})) || boots=$((boots - 1))
+    fi
+    ((boots > 0)) || exit 1
+    printf '%08d-0000-4000-8000-000000000000\n' "${boots}"
+    exit 0
+  fi
   if [[ -n "${KEY_ONCE_STARTED:-}" && -e "${CLOUD}-beside/${name}.started" ]]; then
     printf '%s\n' "${KEY_ONCE_STARTED}"
     exit 0

@@ -7,13 +7,18 @@
 # cloud behind both, and is asked itself only where the API road is
 # left.
 #
-# - A start asks for one token, reads the VM and its boot disk by two
-#   GETs, asks the start by one POST and waits its operation out, for
-#   as long as the cloud says it still runs: no gcloud is started, and
-#   nothing but the token and the two reads comes before the start. Its
-#   place is marked and its `start asked` written before the cloud
-#   hears, how long after the ask the cloud heard is written down, and
-#   the place keeps its end and the second it started.
+# - A start asks for one token, reads the VM, its boot disk and its
+#   boot's word by three GETs, asks the start by one POST and waits its
+#   operation out, for as long as the cloud says it still runs: no
+#   gcloud is started, and nothing but the token and the three reads
+#   comes before the start. Its place is marked and its `start asked`
+#   written before the cloud hears, how long after the ask the cloud
+#   heard is written down, and the place keeps its end and the second
+#   it started.
+# - A start is said, to its node and in `stops`, only once the VM's
+#   boot says another word than the one read before the start, read
+#   again until it does; a boot that says none within its bound still
+#   has its start said, and `stops` says the boot said nothing.
 # - An answer said on many lines is read as one said on one.
 # - Each guard holds on what the API said: a VM running, one made again
 #   under the name, a boot disk of another id or detached since, and a
@@ -21,7 +26,7 @@
 #   a disk the place adopted starts, read by its own name, and is
 #   refused once attached again; at the most nothing is started.
 # - Where the places alone reach the most, the list a start counts by
-#   is asked of the API beside its two reads, in the one curl, of its
+#   is asked of the API beside its three reads, in the one curl, of its
 #   own zone, though no place short of its end keeps it, and each one
 #   does, of gcloud not at all, with make's lock let go, and kept; one
 #   place short of the most none is asked. A start within ten
@@ -128,6 +133,14 @@ token_asked="token	auth	print-access-token	--impersonate-service-account=${accou
 vm_read="curl	GET	${at}/instances/${place}?prettyPrint=false&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint"
 disk_read="curl	GET	${at}/disks/${place}?prettyPrint=false&fields=id,lastAttachTimestamp,lastDetachTimestamp"
 start_asked="curl	POST	${at}/instances/${place}/start?prettyPrint=false"
+boot_read="curl	GET	${at}/instances/${place}/getGuestAttributes?prettyPrint=false&variableKey=room%2Fboot"
+# How many times the boot's word was read, of the API or of gcloud.
+boot_reads() {
+  {
+    grep -xF -- "${boot_read}" "${ASKED}" || true
+    grep "^compute	instances	get-guest-attributes	${place}	" "${ASKED}" | grep -F -- --query-path=room/boot || true
+  } | wc -l
+}
 
 # A stop by the API: the VM and its disk read, the label laid, and then
 # the stop asked with its local disks dropped and waited out.
@@ -166,28 +179,32 @@ FAR_ANSWERS=${other} MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
 [[ "$(wrote)" = "${place} ${owner} stopped on ${other}" ]] ||
   fail "its stop on another system wrote: $(wrote)"
 
-# A start by the API: one token, the two reads, the start and its
-# operation waited out twice, the cloud saying first that it still runs.
+# A start by the API: one token, the three reads, the start and its
+# operation waited out twice, the cloud saying first that it still runs,
+# and the boot's word read again, which its new boot says at once.
 afresh
 export OP_RUNS_ONCE=${work}/ran-once
 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} by the API"
 unset OP_RUNS_ONCE
 [[ ! -e "${CLOUD}-beside/${place}.stopped" ]] || fail "its start by the API left the VM stopped"
-waited=$(tail -n 1 "${ASKED}")
+waited=$(tail -n 2 "${ASKED}" | head -n 1)
 [[ "${waited}" = "curl	POST	${at}/operations/operation-start-"*"/wait?prettyPrint=false" ]] ||
-  fail "its start by the API didn't end on a wait for its operation"
+  fail "its start by the API didn't wait for its operation before it read the boot's word"
 [[ "$(<"${ASKED}")" = "${token_asked}
 ${vm_read}
 ${disk_read}
+${boot_read}
 ${start_asked}
 ${waited}
-${waited}" ]] || fail "its start asked for more, or less, than one token, the two reads, the start and its operation's end, asked twice"
+${waited}
+${boot_read}" ]] || fail "its start asked for more, or less, than one token, the three reads, the start, its operation's end, asked twice, and the boot's word"
 [[ "$(sort -u "${ASKED}.cloud" | grep '^start of a place')" = "start of a place its start holds
 start of a place marked
 start of a place written down" ]] ||
   fail "the cloud heard its start by the API before the place was marked, its mark held and its asking written down"
 [[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start asked
 ${place} ${owner} start heard by the cloud N s after it was asked
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start by the API wrote: $(wrote)"
 started=$(<"${places}/${place}/started")
 [[ "$(<"${places}/${place}/ends")" = "$((started + 600))" ]] ||
@@ -202,6 +219,43 @@ afresh
 API_PRETTY=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
   fail "it didn't start ${place} by an API saying its bodies on many lines"
 ! grep -q '^compute	' "${ASKED}" || fail "it asked gcloud where the API said its bodies on many lines"
+
+# A boot not yet said holds the start, to its node and in `stops`,
+# until the new boot says it answers: the cloud says the word of the
+# boot before for two reads after the start, and the node, a stand-in
+# writing down how many times the word was read when it heard, hears
+# the start only after the third.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} before a late boot"
+mkdir -p "${work}/node"
+{
+  printf '#!%s\n' "${BASH}"
+  # shellcheck disable=SC2016 # the stand-in's own words, expanded as it runs.
+  printf '%s\n' 'printf "%s %s\n" "${*: -1}" "$(grep -c getGuestAttributes "${ASKED}")" >>"${ASKED}.node"'
+} >"${work}/node/mycelium"
+chmod +x "${work}/node/mycelium"
+afresh
+PATH=${work}/node:${PATH} BOOT_LATE=2 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+  fail "it didn't start ${place} whose boot said it answers late"
+[[ "$(boot_reads)" = 4 ]] ||
+  fail "its start read the boot's word $(boot_reads) times, not once before the start and three times after"
+[[ "$(<"${ASKED}.node")" = "started 4" ]] ||
+  fail "its node heard the start before the new boot said it answers: $(<"${ASKED}.node")"
+[[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /' | tail -n 2)" = "${place} ${owner} boot answered N s after the start was asked
+${place} ${owner} started" ]] || fail "its start whose boot answered late wrote: $(wrote)"
+rm -f "${ASKED}.node"
+
+# A boot that never says it answers holds the start no longer than its
+# bound, three seconds here: the start is said all the same, since its
+# VM runs, and `stops` says the boot said nothing.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} before a silent boot"
+afresh
+began=$(date +%s)
+BOOT_UNSAID=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+  fail "it didn't say ${place} started though its boot said nothing"
+(($(date +%s) - began < 10)) || fail "its start held $(($(date +%s) - began)) s for a boot that said nothing, past its bound"
+(($(boot_reads) >= 3)) || fail "its start read the boot's word only $(boot_reads) times in its bound"
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot said nothing within 3 s of the start being asked
+${place} ${owner} started" ]] || fail "its start whose boot said nothing wrote: $(wrote)"
 
 # Each refusal asks for no start, of the API or of gcloud, and is
 # written down once as $1, the start asked with the words after it.
@@ -222,14 +276,16 @@ refused() {
 refused RUNNING
 [[ "$(kinds)" = "token auth
 curl GET
-curl GET" ]] || fail "its refusal of a running VM asked more than a token and the two reads"
+curl GET
+curl GET" ]] || fail "its refusal of a running VM asked more than a token and the three reads"
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 refused "not the VM made here" INSTANCE_ID=1
 refused "not the VM made here" DISK_ID=77
 refused "not the VM made here" DETACHED_AT=2026-12-08T08:30:00.000-08:00
 [[ "$(kinds)" = "token auth
 curl GET
-curl GET" ]] || fail "its refusal of a disk detached since asked more than a token and the two reads"
+curl GET
+curl GET" ]] || fail "its refusal of a disk detached since asked more than a token and the three reads"
 
 # A swapped disk no record names is refused; adopted, it starts, read
 # by its own name; attached again since, it is refused.
@@ -261,7 +317,7 @@ plant "${first_attach}"
 
 # At the most nothing is started: 44 places short of their end beside
 # it, none of which the cloud lists as stopped. The list that says so
-# is asked of the API beside the two reads, and of gcloud not at all.
+# is asked of the API beside the three reads, and of gcloud not at all.
 full() {
   local n
   for n in $(seq "$1"); do
@@ -295,11 +351,12 @@ refused "at the most"
 [[ "$(kinds)" = "token auth
 curl GET
 curl GET
-curl GET" && "$(sed -n 4p "${ASKED}")" = "${list_read}" ]] ||
-  fail "its refusal at the most asked more, or less, than a token, the two reads and the list beside them"
+curl GET
+curl GET" && "$(sed -n 5p "${ASKED}")" = "${list_read}" ]] ||
+  fail "its refusal at the most asked more, or less, than a token, the three reads and the list beside them"
 ! listed_by_gcloud || fail "its refusal at the most asked gcloud for the list the API gave"
-[[ "$(<"${ASKED}.calls")" = 3 ]] ||
-  fail "its refusal at the most asked its list in another curl than its two reads: $(tr '\n' ',' <"${ASKED}.calls")"
+[[ "$(<"${ASKED}.calls")" = 4 ]] ||
+  fail "its refusal at the most asked its list in another curl than its three reads: $(tr '\n' ',' <"${ASKED}.calls")"
 
 # Each zone a place here keeps is listed, in the one curl, and the
 # lists are taken whole or not at all: with one zone unanswered the
@@ -312,10 +369,11 @@ refused "at the most"
 curl GET
 curl GET
 curl GET
-curl GET" ]] || fail "its refusal with places in two zones didn't ask two lists beside the two reads: $(kinds | tr '\n' ',')"
+curl GET
+curl GET" ]] || fail "its refusal with places in two zones didn't ask two lists beside the three reads: $(kinds | tr '\n' ',')"
 grep -qxF -- "${list_read}" "${ASKED}" || fail "its refusal with places in two zones didn't list ${zone}"
 grep -qxF -- "${other_list}" "${ASKED}" || fail "its refusal with places in two zones didn't list the other zone"
-[[ "$(<"${ASKED}.calls")" = 4 ]] || fail "its refusal with places in two zones asked its lists in more than the one curl"
+[[ "$(<"${ASKED}.calls")" = 5 ]] || fail "its refusal with places in two zones asked its lists in more than the one curl"
 [[ -s "${kept_list}" ]] || fail "the lists of two zones weren't kept as one"
 rm -f "${kept_list}"
 afresh
@@ -364,6 +422,7 @@ MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start 
 [[ "$(before_the_start)" = "token auth
 curl GET
 curl GET
+curl GET
 curl GET" ]] || fail "its start at exactly the most asked no list beside its reads: $(before_the_start | tr '\n' ',')"
 ! listed_by_gcloud || fail "its start at exactly the most asked gcloud for a list"
 [[ "$(wrote)" = *"after it was asked, list fresh"$'\n'* ]] || fail "its start at exactly the most wrote: $(wrote)"
@@ -379,6 +438,7 @@ MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start 
 [[ ! -e "${places}/.asked.old" ]] ||
   fail "its start one short of the most left what a verb cut off two hours ago"
 [[ "$(before_the_start)" = "token auth
+curl GET
 curl GET
 curl GET" ]] || fail "its start one short of the most asked a list: $(before_the_start | tr '\n' ',')"
 [[ "$(wrote)" != *", list "* ]] || fail "its start one short of the most says it read a list: $(wrote)"
@@ -430,16 +490,18 @@ MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null ||
 [[ "$(before_the_start)" = "token auth
 curl GET
 curl GET
-curl GET" && "$(sed -n 4p "${ASKED}")" = "${list_read}" ]] ||
+curl GET
+curl GET" && "$(sed -n 5p "${ASKED}")" = "${list_read}" ]] ||
   fail "a kept list finding no room wasn't followed by a fresh one before the start: $(before_the_start | tr '\n' ',')"
 ! grep -q '^compute	' "${ASKED}" || fail "its start past a kept list asked gcloud"
 ! listed_by_gcloud || fail "its start past a kept list asked gcloud for a list"
 [[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start asked
 ${place} ${owner} start heard by the cloud N s after it was asked, list fresh
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start past a kept list wrote: $(wrote)"
 
 # A stop asks the list afresh once its VM has stopped, and the start
-# after it counts by that: nothing but the token and the two reads
+# after it counts by that: nothing but the token and the three reads
 # comes before the start, it says how old the list it read was, and it
 # asks the list afresh behind its own wait, with its place's mark
 # closed to the asking.
@@ -467,11 +529,13 @@ MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start 
 rmdir "${places}/.asked.new"
 [[ "$(before_the_start)" = "token auth
 curl GET
-curl GET" ]] || fail "its start by a kept list asked more before the start than a token and the two reads: $(before_the_start | tr '\n' ',')"
+curl GET
+curl GET" ]] || fail "its start by a kept list asked more before the start than a token and the three reads: $(before_the_start | tr '\n' ',')"
 ! grep -q '^compute	' "${ASKED}" || fail "its start by a kept list asked gcloud"
 ! listed_by_gcloud || fail "its start by a kept list asked gcloud for a list"
 [[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /; s/ kept [0-9]+ s$/ kept N s/')" = "${place} ${owner} start asked
 ${place} ${owner} start heard by the cloud N s after it was asked, list kept N s
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start by a kept list wrote: $(wrote)"
 grep -qxF -- "${list_read}" "${ASKED}" || fail "its start by a kept list asked no list behind its wait"
 (($(sed -n 1p "${kept_list}") > listed_at)) ||
@@ -497,7 +561,8 @@ refused "at the most"
 [[ "$(kinds)" = "token auth
 curl GET
 curl GET
-curl GET" ]] || fail "a start refused past a kept list asked other than a token, the two reads and a fresh list: $(kinds | tr '\n' ',')"
+curl GET
+curl GET" ]] || fail "a start refused past a kept list asked other than a token, the three reads and a fresh list: $(kinds | tr '\n' ',')"
 
 # A recount the API gives no list for is gcloud's, and a line says so:
 # the second place's VM stopped by another hand, the kept list finds
@@ -510,6 +575,7 @@ listed_by_gcloud || fail "a recount the API gave no list for asked gcloud for no
 [[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start counts by gcloud, the cloud's API answered 503 of the VMs in ${zone}
 ${place} ${owner} start asked
 ${place} ${owner} start heard by the cloud N s after it was asked, list fresh by gcloud
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start recounted by gcloud wrote: $(wrote)"
 
 # A list older than ten minutes, torn or of a second to come is read
@@ -526,6 +592,7 @@ for stale in "$(($(date +%s) - 601))" torn "$(($(date +%s) + 60))"; do
   printf '%s\n%s\tTERMINATED\t%s\n' "${stale}" "${second}" "${second_id}" >"${kept_list}"
   refused "at the most"
   [[ "$(kinds)" = "token auth
+curl GET
 curl GET
 curl GET
 curl GET" ]] || fail "its refusal with a kept list of ${stale} asked no fresh list beside its reads: $(kinds | tr '\n' ',')"
@@ -601,8 +668,9 @@ by_gcloud_for() {
     fail "it didn't start ${place} by gcloud where ${why}"
   by_gcloud start || fail "it asked gcloud for no start where ${why}"
   [[ ! -e "${CLOUD}-beside/${place}.stopped" ]] || fail "its start by gcloud left the VM stopped where ${why}"
-  [[ "$(wrote)" = "${place} ${owner} start goes by gcloud, ${why}
+  [[ "$(wrote | sed -E 's/ [0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start goes by gcloud, ${why}
 ${place} ${owner} start asked
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start by gcloud (${why}) wrote: $(wrote)"
   MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 }
@@ -618,7 +686,7 @@ by_gcloud_for "what was said for the cloud's API is no token" 'TOKEN_SAID=too-fe
 by_gcloud_for "what was said for the cloud's API is no token" 'TOKEN_SAID=a-token-long-enough-but-for-the-"-in-it'
 by_gcloud_for "the cloud's API answered 401 of the VM and 401 of its disk" TOKEN_SAID=another-token-than-the-agents-accounts
 by_gcloud_for "the cloud's API answered 503 of the VM and 200 of its disk" 'API_UNAVAILABLE=^GET instances/'
-by_gcloud_for "the cloud's API answered 000 of the VM and 000 of its disk (curl: (28) Operation timed out curl: (28) Operation timed out)" 'API_SILENT=^GET '
+by_gcloud_for "the cloud's API answered 000 of the VM and 000 of its disk (curl: (28) Operation timed out curl: (28) Operation timed out curl: (28) Operation timed out)" 'API_SILENT=^GET '
 
 # With no token said the API is asked nothing.
 afresh
@@ -639,8 +707,9 @@ asked_of_gcloud_for() {
   by_gcloud start || fail "it asked gcloud for no start where ${why}"
   ! by_gcloud describe || fail "it asked gcloud to describe a VM the API had read where ${why}"
   [[ ! -e "${CLOUD}-beside/${place}.stopped" ]] || fail "its start by gcloud left the VM stopped where ${why}"
-  [[ "$(wrote | grep -v ' start heard by the cloud ')" = "${place} ${owner} start asked
+  [[ "$(wrote | grep -v ' start heard by the cloud ' | sed -E 's/ [0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start asked
 ${place} ${owner} start goes by gcloud, ${why}
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "its start by gcloud (${why}) wrote: $(wrote)"
   MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 }
@@ -740,12 +809,21 @@ fi
 [[ "$(wrote)" = "${place} ${owner} stop failed" ]] || fail "its refused stop wrote: $(wrote)"
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 
-# A provider with no token program asks gcloud and says nothing of it.
+# A provider with no token program asks gcloud and says nothing of it:
+# the boot's word is read of gcloud before the start is asked, and
+# after it until the new boot says another.
 afresh
-MYCELIUM_ASKER=${owner} "${plain}" start "${place}" || fail "a provider with no token program didn't start ${place}"
+BOOT_LATE=1 MYCELIUM_ASKER=${owner} "${plain}" start "${place}" ||
+  fail "a provider with no token program didn't start ${place}"
 by_gcloud start || fail "a provider with no token program asked gcloud for no start"
 ! grep -qE '^(token|curl)	' "${ASKED}" || fail "a provider with no token program asked for a token, or the API"
-[[ "$(wrote)" = "${place} ${owner} start asked
+[[ "$(grep -E "^compute	instances	(start|get-guest-attributes)	${place}	" "${ASKED}" | cut -f 3)" = "get-guest-attributes
+start
+get-guest-attributes
+get-guest-attributes" ]] ||
+  fail "a provider with no token program didn't read the boot's word of gcloud before its start and until a new one"
+[[ "$(wrote | sed -E 's/ [0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start asked
+${place} ${owner} boot answered N s after the start was asked
 ${place} ${owner} started" ]] || fail "a provider with no token program wrote: $(wrote)"
 
 # The token was held in memory alone: no file the provider or a
