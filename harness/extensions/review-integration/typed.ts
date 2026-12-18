@@ -26,7 +26,10 @@
  * anything. What a session writes itself is never read.
  *
  * The same hearing keeps his yes to an act held for it
- * (lib/guardian/wanted.ts).
+ * (lib/guardian/wanted.ts), and says what a plain yes did where the
+ * session holds one (lib/guardian/typed-yes.ts): to him at once
+ * where it took the act, to the session in the run his line begins,
+ * and in the session's log.
  */
 
 import type {
@@ -51,6 +54,16 @@ import {
 	keepTypedLine,
 } from "../../lib/guardian/typed-lines.ts";
 import {
+	askHeard,
+	forgetTypedYes,
+	runBegins,
+	TYPED_YES,
+	toldSession,
+	toldThem,
+	yesOver,
+	yesTyped,
+} from "../../lib/guardian/typed-yes.ts";
+import {
 	answerWanted,
 	forgetWanted,
 	theirRunEnded,
@@ -65,6 +78,10 @@ import {
 	forgetStartedAsk,
 	takeStartedAsk,
 } from "../../lib/internal/session/started-ask.ts";
+import { onWants } from "../../lib/internal/session/wants.ts";
+
+/** What tells a session of a plain yes typed where it holds an act. */
+const YES_TOLD = `${TYPED_YES}-told`;
 
 /** Whether a window here is a person's: one to show in and type in. */
 export function hasPersonsWindow(ctx: ExtensionContext): boolean {
@@ -145,12 +162,25 @@ function isStartPrompt(state: Heard, text: string): boolean {
  * long the run under way is on a line of theirs: until it ends.
  */
 export function hearTypedWords(pi: ExtensionAPI): void {
+	// The session this load last heard of: the bus hands a want over
+	// with no context, and it is the session's own.
+	let own: ExtensionContext | undefined;
+	// What the session asks of them, and in which run, tells a yes to
+	// an act it holds from a yes to another thing it asked since.
+	onWants(pi.events, (want) => {
+		if (own !== undefined) askHeard(own, want);
+	});
+	pi.on("agent_start", (_event, ctx) => {
+		own = ctx;
+		runBegins(ctx);
+	});
 	// Only a run that ended on a reply has told the person anything, so
 	// a yes they type after another ("go ahead") is for something else.
 	pi.on("agent_end", (event, ctx) =>
 		theirRunEnded(ctx, endedOnReply(event.messages)),
 	);
 	pi.on("input", (event, ctx) => {
+		own = ctx;
 		// The first words of a start the person asked are their ask, as
 		// the session's node says.
 		if (event.source !== "interactive") {
@@ -178,12 +208,40 @@ export function hearTypedWords(pi: ExtensionAPI): void {
 		const lines = linesOf(state);
 		lines.push({ text, at: Date.now() });
 		if (lines.length > LINES_MOST) lines.shift();
-		// A yes is their word for what a tool held for it (wanted.ts); a
+		// A yes is their word for what a tool held for it (wanted.ts), and
+		// ends no yes before it: on 18 December they typed four. Any other
 		// line read into the run a yes began ends it only by a no.
-		const plain = saysPlainYes(text);
-		const ends = event.streamingBehavior === undefined || saysPlainNo(text);
-		answerWanted(ctx, plain, { text, at: Date.now() }, ends);
+		const into = event.streamingBehavior !== undefined;
+		if (saysPlainYes(text)) {
+			saidOfYes(pi, ctx, yesTyped(ctx, { text, at: Date.now() }), into);
+			return;
+		}
+		const ends = !into || saysPlainNo(text);
+		if (ends) yesOver(ctx);
+		answerWanted(ctx, false, { text, at: Date.now() }, ends);
 	});
+}
+
+/**
+ * Say what `met`, a plain yes typed where the session holds an act,
+ * did: to the person at once where it took the act, in the session's
+ * log, and to the session, with their line where it begins a run or
+ * `into` the run under way. Nothing of a yes that met no act held.
+ */
+function saidOfYes(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	met: ReturnType<typeof yesTyped>,
+	into: boolean,
+): void {
+	if (met === undefined) return;
+	const took = toldThem(met);
+	if (took !== undefined) ctx.ui.notify(took, "info");
+	pi.appendEntry(TYPED_YES, met);
+	pi.sendMessage(
+		{ customType: YES_TOLD, content: toldSession(met), display: true },
+		{ deliverAs: into ? "steer" : "nextTurn" },
+	);
 }
 
 /**
@@ -210,6 +268,7 @@ export function forgetTypedWords(session: ExtensionContext): void {
 	forgetStartedAsk(session);
 	forgetTypedLines(session);
 	forgetWanted(session);
+	forgetTypedYes(session);
 }
 
 /**

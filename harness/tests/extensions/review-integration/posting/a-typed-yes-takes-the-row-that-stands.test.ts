@@ -196,6 +196,24 @@ describe("a refusal that holds an act for the person's word", () => {
 		expect(refused).toContain(
 			"A plain yes typed in this session's window takes one act, the one held first, which is merging Harbour/wharf#87",
 		);
+		expect(told.at(-1)).toContain(
+			"Held for your word: an edit of Harbour/wharf#87. A yes here does first what is held before it, merging Harbour/wharf#87; the next yes does this",
+		);
+	});
+
+	it("says a yes does this one where the act held before it has waited past twelve hours, and one typed then does", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { offer, yes } = await begun([98, 99]);
+		await offer(98, { ...MERGE });
+		vi.setSystemTime(Date.now() + 12 * HOUR + 1);
+
+		const refused = await offer(99, { ...MERGE });
+		yes();
+
+		expect(refused).toContain(A_YES_DOES);
+		expect(told.at(-1)).toBe(
+			"Your yes takes: merging Harbour/wharf#99. 1 more act still waits on your word.",
+		);
 	});
 });
 
@@ -211,9 +229,7 @@ describe("a yes typed where several acts are held", () => {
 			"Your yes takes: merging Harbour/wharf#88. 1 more act still waits on your word.",
 		);
 		expect(await offer(88, { ...MERGE })).not.toContain("wrote this change");
-		expect(row()?.said).toBe(
-			"Held for your word: an edit of Harbour/wharf#88",
-		);
+		expect(row()?.said).toBe("Held for your word: an edit of Harbour/wharf#88");
 		expect(await offer(88, { ...EDIT })).toMatch(REFUSED);
 	});
 
@@ -254,7 +270,7 @@ describe("a yes typed after the session asked the person another thing", () => {
 		expect(told.filter((line) => line.startsWith("Your yes"))).toEqual([]);
 		expect(row()).toEqual(was);
 		expect(tellings()).toEqual([
-			'The person typed a plain yes in this session\'s window. The harness read it as their answer to what this session asked them after it held merging Harbour/wharf#91 ("Needs you: shall I post the summary?"), and as their word for no held act. Say in one sentence of this reply that merging Harbour/wharf#91 still waits on their word, and that its answer is on its row in their launcher. Don\'t try it on this yes.',
+			"The person typed a plain yes in this session's window. The harness read it as their answer to what this session asked them after it held merging Harbour/wharf#91 (\"Needs you: shall I post the summary?\"), and as their word for no held act. Say in one sentence of this reply that merging Harbour/wharf#91 still waits on their word, and that its answer is on its row in their launcher. Don't try it on this yes.",
 		]);
 		expect(await offer(91, { ...MERGE })).toMatch(REFUSED);
 	});
@@ -328,7 +344,7 @@ describe("a typed yes that an act held cannot take", () => {
 	it("is told as one they left on its row, where they had", async () => {
 		const { offer, yes, picks, tellings } = await begun([97]);
 		await offer(97, { ...MERGE });
-		expect(picks("Leave It")).toBe(true);
+		expect(picks("Leave It"), "their Leave It is on its row").toBe(true);
 
 		yes();
 

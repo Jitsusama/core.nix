@@ -75,6 +75,15 @@ import {
 } from "../../lib/core/review/posting/posting.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import {
+	afterTheirYes,
+	heldRefused,
+	heldTold,
+	NO_YES_READ,
+	yesMet,
+	yesOver,
+	yesSaid,
+} from "../../lib/guardian/typed-yes.ts";
+import {
 	dropWanted,
 	leftOnItsRow,
 	noteWanted,
@@ -286,21 +295,18 @@ const LEFT =
 	"The person left it undone on its row, so it stays undone: don't try it again or ask them another way, and carry on with what doesn't wait on it. It is theirs to ask for, in a line of their own.";
 
 /**
- * What a refusal adds once the person's yes, typed here, does the
- * act. A merge and a close are the acts to try first, each held for a
- * yes of its own; no comment is, so none is named.
- */
-const YES_DOES =
-	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge or close you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
-
-/**
  * Keep `act` on `change` as held for the person's word (wanted.ts),
  * tell them so in their window the first time, and answer what its
  * refusal adds. Joel, 11 December, typed "you have my word" to a
  * refusal and was refused again. It is a row of the session's own as
  * well, which they answer wherever the session runs; where `session`
- * has no window of theirs a yes can't be typed, so none is promised
- * and the row is all. A session started with no person is laid none,
+ * has no window of theirs a yes can't be typed, so none is promised,
+ * the row is all and the refusal says typing is no road. What it
+ * says of a typed yes is read where a typed yes is taken
+ * (typed-yes.ts): that one typed now takes this act, or the act
+ * held before it. One a typed yes has met and that is refused still
+ * is held no more anew: its refusal says what became of the yes,
+ * and the road. A session started with no person is laid none,
  * and a row is promised only where something shows the session's
  * rows to them: a pi with no interface and no mesh says its rows to
  * nobody. An act they left on its row is said as left. Any other
@@ -316,27 +322,28 @@ function heldForYes(
 	const what = `${HELD[act]} ${change.label}`;
 	const key = yesKey(act, change.url ?? change.label);
 	const own = takesItsOwnYes(act);
+	const met = yesMet(session, key);
+	if (met !== undefined) return ` ${afterTheirYes(met)}`;
 	const fresh = noteWanted(session, key, what, Date.now(), {
 		yes: `${YES_SAYS[act]} ${change.label}`,
 		typed: window,
 		...(own ? {} : { more: ROW_COVERS }),
 	});
+	heldRefused(session, key);
+	const typed = yesSaid(session, key);
 	if (fresh && window) {
 		const more = own ? "" : `, and anything else done to it ${SHORT_OF}`;
-		session.ui.notify(
-			`Held for your word: ${what}. A yes as your next line here does it${more}.`,
-			"info",
-		);
+		session.ui.notify(heldTold(session, key, what, more), "info");
 	}
 	if (!fresh && leftOnItsRow(session, key)) return ` ${LEFT}`;
 	const door = takeBackDoor(key);
 	if (noPersonHere() || !wantsShown()) {
-		return window ? ` ${YES_DOES} ${door}` : "";
+		return window ? ` ${typed} ${door}` : "";
 	}
 	const yes = own ? ROW_YES.own : ROW_YES.shared;
 	return window
-		? ` ${YES_DOES} ${rowToo(yes)} ${door}`
-		: ` ${rowDoes(yes)} ${door}`;
+		? ` ${typed} ${rowToo(yes)} ${door}`
+		: ` ${rowDoes(yes)} ${NO_YES_READ} ${door}`;
 }
 
 /** The most of a host's own failure a refusal passes on. */
@@ -660,11 +667,10 @@ function actingAs(
 	const acting = heldOrLet(change, proposal, asked);
 	if (acting.may && proposal) {
 		const { label, url } = spelled(change, proposal);
-		dropWanted(
-			asked.session,
-			yesKey(asked.act, url ?? label),
-			`${HELD[asked.act]} ${label}`,
-		);
+		const key = yesKey(asked.act, url ?? label);
+		dropWanted(asked.session, key, `${HELD[asked.act]} ${label}`);
+		// Their yes is spent on it: no refusal after speaks of it.
+		yesOver(asked.session, key);
 	}
 	return acting;
 }

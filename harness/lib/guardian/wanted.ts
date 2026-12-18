@@ -26,7 +26,7 @@
  * act held is a row of the session's own as well ({@link HeldRow}),
  * raised as an approval their launcher lists wherever the session
  * runs. Its yes is named for the act and the change, is their word
- * for that one act alone, where a typed yes takes every act held, and
+ * for that one act alone, as a typed yes is for the first held, and
  * the session is told at once, which starts it on the act. Leaving it
  * leaves it undone, and it is not asked again while it waits. A line
  * they type lowers the rows of what it answers. An act held where no
@@ -143,7 +143,7 @@ import {
 } from "./kept-rows.ts";
 
 /** How long an act waits for their word before it is asked anew, in ms. */
-const HELD_FOR_MS = 12 * 60 * 60 * 1000;
+export const HELD_FOR_MS = 12 * 60 * 60 * 1000;
 
 /**
  * How long a session's file of rows lies unwritten before another
@@ -688,9 +688,9 @@ function standChanged(
  * evening is theirs to answer after a start the next day. One they
  * left is held as left and raises nothing. A row this process holds,
  * as after a reload, is left as it stands, but one a park lowered,
- * which stands again. A row of a process before this one is
- * answered on its row alone: the window that was told of it went
- * with that process, so a yes typed in this one is no word for it.
+ * which stands again. A row of a process before this one waits
+ * through any line typed in this one but a yes: on 18 December
+ * four typed to such a row took nothing (typed-yes.ts).
  * A session that carries on from another, as after its log rolled
  * onto a fresh one, takes that one's rows first, named by `before`.
  * The file is written only where what stands differs from what it
@@ -784,35 +784,37 @@ function raiseKept(
 }
 
 /**
- * The person typed `line`, a yes or not. A yes is their word for
- * each act held as they type it, and they are told which; any other
- * line ends the wait. Their line also ends each yes before it where
- * it `ends` them: one that begins other work or takes a yes back,
- * not one that speaks to the run a yes began. An act held where no
- * window stands waits on: its row answers it, or a line of theirs
- * read in its log does ({@link answeredInLine}). An act that is
- * one ask ({@link HeldRow.asks}) and that the line does not take is
- * kept as left: by this line, or as they left it on its row. One
- * left that awaits their yes ({@link awaitTheirYes}) is taken by
- * this line where it is one, and awaits none after it. The line is
- * kept as theirs for the run it began or came into
- * ({@link theirRunEnded}).
+ * The person typed `line`, a yes or not. A yes is their word for the
+ * first act held that it takes, however its row came to stand, and
+ * for none where they were asked another thing since (`over`); any
+ * other line ends the wait, but of a row no window of this process
+ * told them of. Answers what it took. Their line also ends each yes
+ * before it where it `ends` them: one that begins other work or
+ * takes a yes back, not one that speaks to the run a yes began. An
+ * act that is one ask ({@link HeldRow.asks}) and that the line does
+ * not take is kept as left: by this line, or as they left it on its
+ * row. One left that awaits their yes ({@link awaitTheirYes}) is
+ * taken by this line where it is one, and awaits none after it. The
+ * line is kept as theirs for its run ({@link theirRunEnded}).
  */
 export function answerWanted(
 	session: ExtensionContext,
 	yes: boolean,
 	line: { text: string; at: number },
 	ends: boolean,
-): void {
+	over = false,
+): string[] {
 	const state = wanted(session);
 	state.theirLine = line.text;
 	if (ends) state.yeses.clear();
 	const took: string[] = [];
 	let answered = false;
 	for (const [key, held] of [...state.held]) {
-		if (held.typed === false) continue;
+		if (yes ? over || took.length > 0 : held.typed === false) continue;
 		const oneAsk = held.row?.asks !== undefined;
 		const inside = held.at > line.at - HELD_FOR_MS;
+		// Past its half day a row stands on: its own answer takes it at any age.
+		if (yes && !inside && held.lower !== undefined) continue;
 		if (oneAsk && held.left) {
 			// Left already, and one ask: their answer stands, but for the
 			// one line after its session told them a yes takes it.
@@ -842,9 +844,7 @@ export function answerWanted(
 		took.push(held.what);
 	}
 	if (answered) keepRows(idOf(session), state);
-	if (took.length > 0) {
-		session.ui.notify(`Your yes takes: ${took.join("; ")}.`, "info");
-	}
+	return took;
 }
 
 /**
