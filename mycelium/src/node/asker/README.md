@@ -52,7 +52,8 @@ What `../asker.rs` keeps apart from itself:
   is told from one that took its number since.
 - `unit/launchd.rs`: the process launchd itself says it runs as a
   label in the account's login, asked by its own tool and read for
-  the one line that names it, since a process's memory holds
-  whatever label was laid there as it began.
+  the one line that names it and the one that says launchd runs the
+  job, since a process's memory holds whatever label was laid there
+  as it began.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't
   taken, each reason held whole.

@@ -8206,9 +8206,10 @@ launchd itself names it as the process it runs as that label in the
 account's login, and the kernel's own number for the process is the
 same before those four are read and after. Launchd is asked by
 `launchctl print` of the label in that login's domain. What the
-command writes holds the login's environment, so the node reads its
-one line that names the job's process and keeps, logs and sends
-nothing else of it. That program answers for each
+command writes holds the login's environment, so the node reads two
+of its lines, the one that says launchd runs the job and the one that
+names the job's process, and keeps, logs and sends nothing else of
+it. That program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
@@ -8246,7 +8247,8 @@ DECLARED, which this machine declares as proving its surfaces, but
 launchd didn't start it itself`; `launchd names no process that it
 runs as DECLARED, which this machine declares as proving its
 surfaces`, where that command can't be run, ends badly, as it does
-of a label launchd knows no job of, or names no one process; `its
+of a label launchd knows no job of, or names no one process of a
+job launchd says it runs; `its
 asker holds launchd's label DECLARED, which this machine declares
 as proving its surfaces, but launchd runs another process as that
 label`. FOUND and LED are written with

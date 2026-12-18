@@ -11,7 +11,7 @@ label of launchd's stands where a unit of a service manager does.
 
 `launchd.rs` holds launchd's own word of a label: the process it
 says it runs as that job in the account's login, asked by
-`launchctl print` and read for the one line that names it. A
-process's memory holds whatever label was laid there as it began,
+`launchctl print` and read for the one line that names it and the
+one that says launchd runs the job. A process's memory holds whatever label was laid there as it began,
 so the label `job.rs` reads is held to this. What the tool writes
 holds the login's environment, and nothing else of it is kept.
