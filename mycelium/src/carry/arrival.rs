@@ -3,11 +3,30 @@
 
 mod parked;
 
-pub use self::parked::parked_arriving;
-pub(crate) use self::parked::{arrives_ordered, parked_arrival};
-use super::{Done, Ordered, PI_CARRY, carry_on};
+pub(crate) use self::parked::{arrives_ordered, parked_arrival, parked_arriving};
+use super::{Done, Hands, Ordered, PI_CARRY, carry_on};
 use crate::placement::{Need, Work};
 use crate::wire::Start;
+
+/// The start `one` arrives by on `to`, carried there from `from`: the
+/// one that lands it parked and starts no pi ([`parked_arriving`])
+/// where its carry was `ordered`, its `hands` say it lands so
+/// ([`Hands::lands_parked`]) and that start can say the order; the
+/// one that wakes it ([`arriving`]) in every other case. The hands
+/// are asked of no carry nobody ordered, the person's, whose sessions
+/// land awake, and never of the hypha's own done file, which names
+/// no session to park.
+pub(super) fn chosen(
+    hands: &mut impl Hands,
+    (quest, from, to): (&str, &str, &str),
+    one: &Done,
+    ordered: Option<&Ordered>,
+) -> Start {
+    ordered
+        .filter(|_| one.session != quest && hands.lands_parked(one, to))
+        .and_then(|order| parked_arriving(quest, from, to, one, order))
+        .unwrap_or_else(|| arriving(quest, from, to, one, ordered))
+}
 
 /// The start of `one` again on `to`: in its home there, where `pi-carry
 /// arrive` waits for its handover, fetches its trees and puts its file

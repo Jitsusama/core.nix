@@ -43,10 +43,9 @@ fn rides(by: &str, why: &str) -> bool {
 /// name it is asked under, its own, so it joins no waking arrival
 /// of the same session. None where the shape can't say it: the
 /// hypha's own trees, which no pi starts for either way, or an
-/// order whose who or why wouldn't be read back (`parked_arrival`),
-/// the person's among them; its caller asks the waking arrival. The
-/// node a session leaves asks it, so it is said to the crate's users.
-pub fn parked_arriving(
+/// order whose who or why wouldn't be read back ([`parked_arrival`]),
+/// the person's among them; its caller asks the waking arrival.
+pub(crate) fn parked_arriving(
     quest: &str,
     from: &str,
     to: &str,
