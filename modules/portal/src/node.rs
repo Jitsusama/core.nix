@@ -623,8 +623,11 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// Whether the session runs `here` is the node's own word of it,
 /// by which a file it points at is one of this machine's; the
 /// machine its presence says it was relayed from is said of one
-/// this machine only hears of, whose asks are answered there.
-pub const LINES: [&str; 15] = [
+/// this machine only hears of, whose asks are answered there. The
+/// last six are what a to-do is read from (looks/todos.rs): what
+/// its session waits on him to do, which of them it holds still,
+/// the quest it has loaded and whether it runs, sleeps or ended.
+pub const LINES: [&str; 21] = [
     "here",
     "presence.strip",
     "presence.looks",
@@ -640,6 +643,12 @@ pub const LINES: [&str; 15] = [
     "wants.ask.recommended",
     "wants.panel",
     "presence.relayedFrom",
+    "presence.toDos",
+    "presence.toDosHeld",
+    "presence.quest",
+    "presence.state",
+    "presence.ended",
+    "state",
 ];
 
 /// Every session the node holds, each with the three lines it keeps

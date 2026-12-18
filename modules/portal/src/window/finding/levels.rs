@@ -54,16 +54,18 @@ fn keys(typed: &str) -> Vec<Found> {
 }
 
 impl<Out: Write> Window<Out> {
-    /// What cells point him at, newest first: it is in what the node
-    /// last listed of its sessions, each named by its session's cell
-    /// among `all` where the node holds one.
+    /// What cells point him at, newest first, with what they wait
+    /// on him to do among it (looks/todos.rs): it is in what the
+    /// node last listed of its sessions, each named by its
+    /// session's cell among `all` where the node holds one.
     pub(super) fn pointed(&self, all: &[Cell]) -> Vec<looks::Look> {
         let by = |id: &str| {
             let cell = all.iter().find(|cell| cell.session == id)?;
             Some((cell.address.clone(), cell.name.clone()))
         };
         let listed = self.finding.lines.as_deref().unwrap_or_default();
-        looks::among(listed, cells::now(), by)
+        let now = cells::now();
+        looks::todos::beside(looks::among(listed, now, by), listed, now, by)
     }
 
     /// The rows of what cells point him at that answer the words

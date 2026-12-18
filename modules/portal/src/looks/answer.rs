@@ -38,7 +38,7 @@ use crate::opener::Opened;
 
 /// The most a raising counts to: the harness counts in JavaScript,
 /// whose whole numbers are exact only this far.
-const RAISED_MOST: u64 = (1 << 53) - 1;
+pub(super) const RAISED_MOST: u64 = (1 << 53) - 1;
 
 /// The most letters a look's id is taken to have.
 const ID_MOST: usize = 128;
@@ -60,7 +60,8 @@ const SEEN: &str = "seen";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Names {
     /// A want, as the harness names one: its kind, an `@` and since
-    /// when, to the thousandth of a second.
+    /// when, to the thousandth of a second; or a to-do, by its
+    /// quest and its id (todos.rs), which is answered as a want is.
     Want(String),
     /// A look no want stands behind, by the id its session's
     /// presence gives it.

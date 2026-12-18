@@ -16,13 +16,15 @@
 //! saying he read. The harness takes that word for any to-do, at
 //! the saying named.
 //!
-//! One is listed where its session runs still, the node holds its
-//! cell, the quest it waits for is the one that session says it
-//! has loaded, and that session still holds it where it says what
-//! it holds (`presence.toDosHeld`): a list that lacks its key says
-//! it is settled, and one not said says nothing. It stands until
-//! then, however long: none is cleared by its age. One a quest's
-//! sessions all say is listed once, by the first that says it.
+//! One is listed where its session runs still or only sleeps, the
+//! node holds its cell, the quest it waits for is the one that
+//! session says it has loaded, and that session still holds it
+//! where it says what it holds (`presence.toDosHeld`): a list that
+//! lacks its key says it is settled, and one not said says nothing.
+//! It stands until then, however long: none is cleared by its age.
+//! One a quest's sessions all say is listed once, by the first
+//! that says it. One he said is done stays listed until its
+//! session says it no more.
 //!
 //! Its words are its session's own: each is drawn on one line of
 //! bounded length, as far as the harness says them, and what names
@@ -30,8 +32,156 @@
 //! heard of here offers no pick (elsewhere.rs).
 
 use serde_json::Value;
+use terminal_kit::layout::one_line;
 
-use super::Look;
+use super::answer::{Names, RAISED_MOST};
+use super::offers::{Choice, Offers};
+use super::{Kind, Look, elsewhere};
+use crate::cells;
+
+/// The most to-dos a presence says, as the harness holds them: one
+/// that lists more is read no further.
+const MOST: usize = 16;
+
+/// The most listed in all, as many as sixteen presences say.
+const MOST_IN_ALL: usize = MOST * MOST;
+
+/// The most letters of what names a to-do, of its title and of each
+/// thing said of it but why, and the most of why, as the harness
+/// holds them.
+const NAME_MOST: usize = 200;
+const WHY_MOST: usize = 400;
+
+/// The most steps one says.
+const STEPS_MOST: usize = 8;
+
+/// What opens a to-do's title in the list, which tells it from a
+/// look beside it.
+const TITLED: &str = "To do: ";
+
+/// The one answer of his that a to-do takes, as his launcher sends
+/// it, and what it reads as.
+const DONE: (&str, &str) = ("done", "Done");
+
+/// What the first row of a to-do's list does, where a look's opens
+/// it.
+const GOES: &str = "go to its cell";
+
+/// What `said` says on one line, less the space round it and cut
+/// to `most` letters; nothing where it says no words.
+fn line(said: &Value, most: usize) -> String {
+    let whole = one_line(said.as_str().unwrap_or(""));
+    whole.trim().chars().take(most).collect()
+}
+
+/// What `said` names, whole: words on one plain line no longer than
+/// a name is said. None for anything else, since a name cut or
+/// mended would be another's.
+fn name(said: &Value) -> Option<&str> {
+    let name = said.as_str()?;
+    let plain = name.trim() == name && !name.chars().any(crate::journal::unseen);
+    let sized = !name.is_empty() && name.chars().count() <= NAME_MOST;
+    (plain && sized).then_some(name)
+}
+
+/// Whether a session's record says it is gone for good: its
+/// presence says it ended, or the node does of one whose presence
+/// doesn't say it only sleeps, which a line of his wakes.
+fn gone(session: &Value) -> bool {
+    let presence = &session["presence"];
+    let sleeps = presence["state"] == "parked";
+    presence["ended"].is_string() || (session["state"] == "ended" && !sleeps)
+}
+
+/// What a to-do says of itself under its title: why it waits on
+/// him; how long it takes, where it is done and that it isn't
+/// ready, as far as it says them; and its steps, numbered, after a
+/// break where anything stands over them.
+fn told(item: &Value) -> Vec<String> {
+    let mut told = Vec::new();
+    let why = line(&item["why"], WHY_MOST);
+    told.extend(Some(why).filter(|why| !why.is_empty()));
+    let minutes = item["minutes"].as_u64().filter(|minutes| *minutes > 0);
+    let machine = Some(line(&item["machine"], NAME_MOST)).filter(|on| !on.is_empty());
+    let unready = (item["ready"] == Value::Bool(false)).then(|| {
+        match line(&item["when"], NAME_MOST).as_str() {
+            "" => "not ready yet".to_owned(),
+            when => format!("not ready yet: {when}"),
+        }
+    });
+    let facts = [
+        minutes.map(|minutes| format!("about {minutes} min")),
+        machine.map(|on| format!("on {on}")),
+        unready,
+    ];
+    let facts: Vec<String> = facts.into_iter().flatten().collect();
+    told.extend(Some(facts.join(" \u{b7} ")).filter(|facts| !facts.is_empty()));
+    let steps = item["steps"].as_array().into_iter().flatten();
+    let steps = steps.take(STEPS_MOST).map(|step| line(step, NAME_MOST));
+    let steps: Vec<String> = steps.filter(|step| !step.is_empty()).collect();
+    if !steps.is_empty() && !told.is_empty() {
+        told.push(String::new());
+    }
+    let numbered = steps.iter().enumerate();
+    told.extend(numbered.map(|(nth, step)| format!("{}. {step}", nth + 1)));
+    told
+}
+
+/// The to-do `item` of a session's presence as a row, where that
+/// session has the quest `quest` loaded and `holds` its key, and
+/// its cell is `address`, called `by`: none where it names another
+/// quest, names itself or its saying unplainly, or says nothing to
+/// do.
+fn row(
+    item: &Value,
+    quest: &str,
+    holds: impl Fn(&str) -> bool,
+    (address, by): (&str, &str),
+    now: i64,
+) -> Option<Look> {
+    let id = name(&item["id"])?;
+    if name(&item["quest"])? != quest || !holds(&format!("{quest}:{id}")) {
+        return None;
+    }
+    let title = Some(line(&item["title"], NAME_MOST)).filter(|title| !title.is_empty())?;
+    // A saying from before they were numbered is none to name.
+    let saying = match &item["said"] {
+        Value::Null => None,
+        said => Some(said.as_u64().filter(|count| *count <= RAISED_MOST)?),
+    };
+    let key = format!("to-do:{quest}:{id}");
+    let done = Choice {
+        value: DONE.0.to_owned(),
+        label: DONE.1.to_owned(),
+        follows: None,
+    };
+    let offers = Offers {
+        choices: vec![done],
+        words: false,
+        act: Some(GOES.to_owned()),
+        told: told(item),
+        names: Some((Names::Want(key.clone()), saying.filter(|count| *count > 0))),
+        left: 0,
+    };
+    let at = cells::instant(item["raisedAt"].as_str().unwrap_or(""));
+    let waited = at.as_deref().and_then(|at| cells::waited(at, now));
+    Some(Look {
+        key,
+        address: Some(address.to_owned()),
+        by: by.to_owned(),
+        title: format!("{TITLED}{title}"),
+        kind: Kind::ToDo,
+        target: String::new(),
+        whole: None,
+        text: None,
+        cut: false,
+        asks: true,
+        offers: Box::new(offers),
+        answer: None,
+        ago: waited.unwrap_or_default(),
+        at,
+    })
+}
 
 /// The looks `looks` with every to-do the node's `sessions` say
 /// waits on him among them, the newest first as the looks are, and
@@ -40,11 +190,40 @@ use super::Look;
 /// seconds since 1970.
 pub fn beside(
     looks: Vec<Look>,
-    _sessions: &[Value],
-    _now: i64,
-    _cell: impl Fn(&str) -> Option<(String, String)>,
+    sessions: &[Value],
+    now: i64,
+    cell: impl Fn(&str) -> Option<(String, String)>,
 ) -> Vec<Look> {
-    looks
+    let mut all = looks;
+    let mut room = MOST_IN_ALL;
+    for session in sessions.iter().filter(|session| !gone(session)) {
+        let id = session["key"]
+            .as_str()
+            .and_then(|key| key.strip_prefix("session:"));
+        let Some((address, by)) = id.and_then(&cell) else {
+            continue;
+        };
+        let presence = &session["presence"];
+        let Some(quest) = presence["quest"].as_str() else {
+            continue;
+        };
+        // The keys it still holds are the whole list or not said.
+        let held = presence["toDosHeld"].as_array();
+        let holds = |key: &str| held.is_none_or(|keys| keys.iter().any(|one| one == key));
+        let said = presence["toDos"].as_array().into_iter().flatten();
+        for item in said.take(MOST) {
+            let Some(look) = row(item, quest, holds, (&address, &by), now) else {
+                continue;
+            };
+            if room == 0 || all.iter().any(|one| one.key == look.key) {
+                continue;
+            }
+            room -= 1;
+            all.push(elsewhere::listed(session, look));
+        }
+    }
+    all.sort_by(|one, other| (&other.at, &one.key).cmp(&(&one.at, &other.key)));
+    all
 }
 
 #[cfg(test)]
@@ -218,6 +397,22 @@ mod tests {
         // Nobody is told of one whose session the node holds no cell for.
         let nobody = beside(Vec::new(), &[saying(&items)], NOW, |_| None);
         assert_eq!(nobody, [], "one with no cell");
+    }
+
+    #[test]
+    fn one_of_a_session_that_only_sleeps_is_listed_and_one_that_says_it_ended_is_none() {
+        let items = json!([item("sign-in", 0)]);
+        // The node says a session that parked ended, and it only
+        // sleeps: a line of his wakes it.
+        let mut asleep = session("s1", &json!({"toDos": items, "state": "parked"}));
+        asleep["state"] = json!("ended");
+        assert_eq!(listed(&[asleep]).len(), 1, "one of a session that sleeps");
+        let over = json!({"toDos": items, "ended": "2026-12-14T01:00:00.000Z"});
+        assert_eq!(
+            listed(&[session("s1", &over)]),
+            [],
+            "one that says it ended"
+        );
     }
 
     #[test]
