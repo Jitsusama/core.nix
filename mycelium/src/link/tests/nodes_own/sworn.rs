@@ -20,6 +20,8 @@ use super::*;
 // And what a link says and keeps of them where its far end is a
 // worker at a place of its name that no make booked.
 mod placed;
+// And which far ends are said no key and have no telling kept.
+mod held;
 
 /// The secret of the machine that made skiff and those beside it.
 const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -326,12 +328,12 @@ async fn a_worker_whose_dial_names_no_way_is_said_no_key_which_the_log_says_once
     );
 }
 
-// A key is said over this node's own dial of a name a make of its
-// own booked, and to no other end: a worker by its hello, by a key,
-// or by a way's first name could be any machine, and an end from
-// before the word skips the frame.
+// A key is said over this node's own dial of a worker it held to
+// its name before the worker said one, and to no other end: a
+// worker by its hello, by a key, or by a way's first name could be
+// any machine, and an end from before the word skips the frame.
 #[tokio::test(start_paused = true)]
-async fn a_key_is_said_to_no_end_but_a_worker_a_make_booked_that_says_the_word() {
+async fn a_key_is_said_to_no_end_held_to_no_name_nor_to_one_from_before_the_word() {
     let unbooked: [(Far, Shaped, bool); 4] = [
         (MADE, dialled_by_a_program, true),
         (MADE, dialled_by_a_line, true),
