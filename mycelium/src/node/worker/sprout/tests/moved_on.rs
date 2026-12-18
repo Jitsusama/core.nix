@@ -1,12 +1,14 @@
 //! A lane sprouted beside whose session a carry moved to another
 //! machine: the cell that sprouted it ends it by the id its sprout
 //! was answered, and its node asks the machine it hears that session
-//! stand on now, in the hold heard there. Skiff holds the cell, tern
+//! stand on now, in the hold heard there, and tells the cell that
+//! lane no more once it ended there. Skiff holds the cell, tern
 //! began the lane and kestrel is where a carry took it.
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
 use super::ended::{answers_to, asks_socket};
+use super::sprouted_own::{lanes, told};
 use super::*;
 use crate::hold::end::Asker;
 
@@ -86,6 +88,38 @@ async fn a_cell_ends_the_lane_it_sprouted_beside_on_the_machine_a_carry_took_it_
     assert!(
         skiff.lost.end_relayed("kestrel", "0b0b0b0b"),
         "the end kestrel took is noted, so the cell is told of no loss"
+    );
+}
+
+// On 18 December 2026 a cell on a worker sprouted a lane on the
+// worker beside it, carried it to a third and ended it there. Its
+// node noted the end of the hold the lane stood in on the third, and
+// nothing of the machine and the id its book keeps the lane by, so
+// each read after told the cell that lane still, with no address.
+// An end answered where a carry took the lane is kept of the
+// machine it began on and the id its sprout was answered too.
+#[tokio::test]
+async fn a_cell_is_told_no_more_of_a_lane_it_ended_where_a_carry_took_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _terns) = sprouted_on_tern(dir.path()).await;
+    let _kestrels = skiff.asks.ending_as("kestrel", "0b0b0b0b", None);
+    heard_in(&skiff, LANE, "kestrel", "0b0b0b0b");
+    let living = told(&skiff).await;
+    assert_eq!(
+        living["Ok"]["SproutedOwn"]["lanes"][0]["held"], "7e7e7e7e",
+        "moved and living, it is told by the id its sprout was answered: {living}"
+    );
+
+    let ended = asks_socket(&skiff, &end_of_its_lane()).await;
+    assert_eq!(
+        ended["Ok"]["Ended"]["machine"], "kestrel",
+        "it ends where the carry took it: {ended}"
+    );
+
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "ended where the carry took it, it is told to its cell no more"
     );
 }
 
