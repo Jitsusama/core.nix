@@ -70,6 +70,8 @@ says what crosses between machines and how clients speak to a node.
   before this», and a head that changes what a page describes
   changes the page with it.
 - A page's prose wraps at 72; a link or a code line may run past.
+  The gate refuses a head that adds a time word or a prose line
+  past 72 to a page (`nix/counts.sh`).
 - A refusal is under 240 characters, names its machine first and
   ends on a way that works.
 - A row in a table many heads add to goes where its subject stands,
