@@ -630,6 +630,16 @@
 # the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
+# A cell he left is read by a line he types in its own window, by when
+# its session says he last wrote, and the foot says what Return on its
+# row does: that the shell follows its file as another writes it, that
+# For You lists the cell again and that the time a session's record
+# says reads it show only with a real shell, its file and that record;
+# what a stay records and says is in the shell's unit cases. VM tests'
+# lines are held 26 higher, at 52209: what
+# jitsusama/typed-line-reads-left-cell adds to the one file
+# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
+# more, so the room main had stays what it was.
 # On 18 December 83 crates' packages, which said each its own source
 # cut, took it from one builder, modules/crate-source, and a fleet's
 # activity phrases went to the one place that says them, so main counted
@@ -648,7 +658,8 @@
 # tests/desktop/launcher/desktop-launcher-waits-on-joel-vm-test.py and
 # 5 where a foot's key, now written as it is pressed, wraps a line in
 # three desktop tests beside it, and no more, so the room main had stays
-# what it was.
+# what it was. With that raise and the typed line's 26 both in, they are
+# held at 52248.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -665,7 +676,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52222;
+    vm-test-lines = 52248;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
