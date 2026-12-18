@@ -328,7 +328,11 @@ holds, let go once its landing says it holds all of it,
 letting-go to rest on, `settle-scratch-here.ts` for that asking
 by this machine's own records, and `settle-landed-recorded.ts` for
 that asking with the session's record written as it ends, by the
-landing's word it was handed and the archive that word names),
+landing's word it was handed and the archive that word names, and
+`settle-arrive-apart.ts` for the marks that keep a settle and an
+arrival of one session from working this machine at once: a settle
+lets nothing go while an arrival is under way, and an arrival waits
+for a settle to end),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,

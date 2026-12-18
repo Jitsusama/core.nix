@@ -1,0 +1,7 @@
+{
+	"name": "SWEPT_MS",
+	"where": "lib/internal/carry/settle-arrive-apart.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long a mark may lie unfreshened before whoever next reads the session's marks takes it away: far past any while a mark still stands, so nothing that counts is removed, and the folder holds no more than an hour's killed runs."
+}

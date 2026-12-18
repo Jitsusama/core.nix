@@ -193,6 +193,7 @@ import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
+import { arrivingApartHere } from "../lib/internal/carry/settle-arrive-apart.ts";
 import { landedAsked } from "../lib/internal/carry/settle-landed-recorded.ts";
 import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
@@ -370,6 +371,9 @@ if (arriving) {
 		process.stdout.write(said === "" ? "" : `${said}\n`);
 		process.exit(0);
 	}
+	// First, before a tree or the scratch is read: a settle of this
+	// session that is under way here ends before this arrival begins.
+	process.on("exit", await arrivingApartHere(quest, session));
 	// Why the READMEs above its quest weren't laid, kept in its record.
 	let unlaid: string | undefined;
 	// How long each step of arriving took, once it ended, said home too.
