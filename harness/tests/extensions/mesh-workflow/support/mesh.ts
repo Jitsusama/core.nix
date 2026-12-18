@@ -470,7 +470,13 @@ export function cellIn(
 	session: string,
 	address: string,
 	groups: string[],
-	over: { state?: "parked" | "paused"; gone?: boolean; joined?: string[] } = {},
+	over: {
+		state?: "parked" | "paused";
+		gone?: boolean;
+		joined?: string[];
+		/** The hypha it extends, by its long id. */
+		quest?: string;
+	} = {},
 ) {
 	createPresences(join(fixture.paths.mesh, "presence")).publish({
 		session,
@@ -480,6 +486,7 @@ export function cellIn(
 		...(over.state ? { state: over.state } : {}),
 		worksOn: "",
 		owns: [],
+		...(over.quest ? { quest: over.quest } : {}),
 		busy: false,
 		...(over.gone ? { owner: { pid: process.pid, startedAt: 1 } } : {}),
 		at: new Date().toISOString(),

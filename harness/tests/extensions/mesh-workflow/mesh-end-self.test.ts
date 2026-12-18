@@ -94,11 +94,12 @@ async function ending(env?: Parameters<typeof startSession>[0]) {
 
 /**
  * The session with its remains put to the cell live above its quest
- * and answered by it: its next mesh_end ends it.
+ * and answered by it: its next mesh_end ends it. The cell's presence
+ * names the hypha it extends where `quest` is given.
  */
-async function answered() {
+async function answered(quest?: string) {
 	onQuest();
-	cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
+	cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"], quest ? { quest } : {});
 	const started = await ending();
 	await started.end();
 	const put = sentOut().find((one) => isRemainsSaid(one.text));
@@ -197,6 +198,33 @@ describe("a session ending itself over the mesh", () => {
 			put_to: ["5GV2AH"],
 			his_say: 0,
 		});
+	});
+
+	it("keeps in its own record that it draws from the hypha of the cell that answered", async () => {
+		const { end } = await answered("QEST-20261021-5GV2AH");
+
+		const last = await end();
+
+		const tie =
+			"and holds them. Its record keeps the tie that says so: it draws from QEST-20261021-5GV2AH, the hypha 5GV2AH extends.";
+		expect(last).toContain(tie);
+		expect(journey()).toContain(tie);
+		expect(
+			readFileSync(join(fixture.paths.quests, QUEST, "README.md"), "utf8"),
+		).toMatch(/^ties:\n {2}- cause: draws\n {4}to: QEST-20261021-5GV2AH$/mu);
+	});
+
+	it("keeps no tie for a cell that answered and extends no hypha, its Journey saying so", async () => {
+		const { end } = await answered();
+
+		await end();
+
+		expect(journey()).toContain(
+			"and holds them. 5GV2AH extends no hypha, so its record keeps no tie that says who carries them.",
+		);
+		expect(
+			readFileSync(join(fixture.paths.quests, QUEST, "README.md"), "utf8"),
+		).not.toContain("ties:");
 	});
 
 	it("lays one row for the person's say where no cell is live on its mission, and puts nothing yet", async () => {

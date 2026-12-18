@@ -117,7 +117,12 @@ there, since nothing here says which hypha it is. `tie` and
 `show` say such a tie as kept and unread here. It is not
 broken, and `untie` with the same long id takes it off. A
 cell that carries another hypha's open work says so this
-way, on its own hypha, wherever it runs.
+way, on its own hypha, wherever it runs. One tie is
+written for you: a cell that ends itself once a cell
+answered its remains has `draws` to that cell's hypha
+written in its own record as it ends. Remains that went
+to the network as a need get none, so a cell that takes
+those up ties `nourishes` to the ended hypha itself.
 
 Tie when a reader of one hypha would be lost without the
 other: work that feeds a larger effort, work that waits on
