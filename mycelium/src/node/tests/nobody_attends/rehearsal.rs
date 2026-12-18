@@ -1,6 +1,8 @@
 //! The tests of a start that says its session is a rehearsal: the
 //! word goes every road the word that nobody attends a session
-//! goes, on the one carriage, and neither takes the other's place.
+//! goes, on the one carriage, and neither takes the other's place;
+//! but it is kept only of a start that makes its own hypha, and of
+//! a session the book keeps so as it is carried or begun again.
 //!
 //! A rehearsal runs the true road by which a session asks the
 //! person and must never reach them, so its node alone says which
@@ -18,6 +20,8 @@ const WORD: &str = "rehearsal";
 /// session on another machine.
 const WRITTEN_AS: &str = "rehearsalAs";
 
+// Which starts are kept as one.
+mod its_own_hypha;
 // What a node says of a rehearsal once it runs.
 mod row;
 
@@ -46,6 +50,10 @@ fn words_of(lines: &[Value]) -> Vec<Option<&Value>> {
     lines.iter().map(|line| line.get(WORD)).collect()
 }
 
+/// What an arrival that says the word is told it is, where the line
+/// this node kept of its carry says nothing of a rehearsal.
+const SAYS_NONE: &str = "is the arrival of a carry whose line here says no such thing";
+
 /// A start of pi for tern, asked as an agent's session asks one.
 async fn asks_tern(skiff: &Shared<Memory>, command: &[&str]) -> Reply {
     let asked = Start {
@@ -56,32 +64,6 @@ async fn asks_tern(skiff: &Shared<Memory>, command: &[&str]) -> Reply {
     let agent = By::Agent(crate::declared::Kind::None);
     let by = (agent, Some("s-asker".to_owned()));
     skiff.counted(by, asked, 0, Whither::Placed, None).await
-}
-
-// The word only makes a start stricter, so a machine keeps it of
-// any relay, proved or not, and a start that says nothing of it is
-// booked with no such word.
-#[tokio::test]
-async fn a_start_saying_it_is_a_rehearsal_is_booked_so_whichever_relay_says_it() {
-    for (marked, says) in [
-        ((MAKER, true, true), true),
-        ((BESIDE, true, false), true),
-        ((MAKER, false, true), true),
-        ((MAKER, true, true), false),
-    ] {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
-        let plain = declaring_none(&fenced);
-        let said = if says { a_rehearsal(&plain) } else { plain };
-        let began = relayed_as(&link, dir.path(), marked, said).await;
-        assert!(began.is_ok(), "{marked:?}'s relay begins: {began:?}");
-        let booked = booked_last(dir.path());
-        assert_eq!(
-            booked.get(WORD),
-            says.then_some(json!(true)).as_ref(),
-            "{marked:?}'s relay, saying the word where {says}, as it is booked: {booked}"
-        );
-    }
 }
 
 // A rehearsal's own lanes are rehearsals: the node says the word
@@ -119,56 +101,6 @@ async fn a_sprout_that_says_it_is_a_rehearsal_is_booked_so_from_a_hold_that_is_n
     );
 }
 
-// A start asked at the node's own socket from a rehearsal's hold is
-// relayed saying so, a gate asked from it says nothing, since it
-// begins no session, and once a newer start of that hold says
-// nothing a start asked from it says nothing.
-#[tokio::test]
-async fn a_start_asked_from_a_rehearsals_hold_is_relayed_saying_so_and_a_gate_is_not() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, relayed) = asked_from_a_hold(dir.path()).await;
-    booked_here(&skiff, &booked_just_now(true));
-    let began = asks_tern(&skiff, &["pi"]).await;
-    assert!(began.is_ok(), "tern's node answers the start: {began:?}");
-    drop(asks_tern(&skiff, &["nix-offload", "answer", QUEST, COMMIT]).await);
-    booked_here(&skiff, &booked_just_now(false));
-    let began = asks_tern(&skiff, &["pi"]).await;
-    assert!(began.is_ok(), "and the one after: {began:?}");
-    let relayed = relayed.lock().expect("no test panicked holding it").clone();
-    assert_eq!(
-        words_of(&relayed),
-        [Some(&json!(true)), None, None],
-        "a start from a rehearsal's hold, a gate from it, and a start once the hold is \
-         none: {relayed:?}"
-    );
-}
-
-// A fork of a rehearsal is a rehearsal, whoever asks it: what it
-// would put to the person is what its source would have.
-#[tokio::test]
-async fn a_fork_of_a_session_in_a_rehearsals_hold_is_booked_as_one() {
-    for said in [true, false] {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        logged(dir.path(), "s-here");
-        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
-        booked_here(&skiff, &booked_just_now(said));
-        let held = Some(HELD.to_owned());
-        let source = Session {
-            held,
-            ..listed(&skiff, "s-here")
-        };
-        skiff.lock().state.set_sessions(vec![source]);
-        let brief = Duration::from_millis(20);
-        let (_, forked, _let_go) = forked_held(&skiff, dir.path(), fork_of("s-here"), brief).await;
-        let booked = booked_as(dir.path(), &forked);
-        assert_eq!(
-            booked.get(WORD),
-            said.then_some(json!(true)).as_ref(),
-            "the fork of a session in a hold booked as a rehearsal where {said}: {booked}"
-        );
-    }
-}
-
 // A carry's line keeps the word as this node's book says it of the
 // hold its session leaves, and as no caller's word: one handed in
 // makes no session a rehearsal and takes the word from none.
@@ -203,7 +135,9 @@ async fn a_carrys_line_keeps_that_its_session_is_a_rehearsal_as_the_book_says_it
 // The start a carry asks where its session lands is made anew. The
 // node that asks it reads the word off the carry's line it kept;
 // one whose line says nothing says nothing; and an arrival that
-// says the word itself is relayed saying it.
+// says the word itself, its carry's line saying nothing, is
+// refused: the word is the book's of the session carried, and no
+// asker's of work that stands.
 #[tokio::test]
 async fn an_arrival_sent_afar_says_it_is_a_rehearsal_where_its_carrys_line_does() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -225,17 +159,22 @@ async fn an_arrival_sent_afar_says_it_is_a_rehearsal_where_its_carrys_line_does(
     for (by, start) in [
         ((agents, Some("s-asker".to_owned())), ferry),
         ((By::Person, None), kelp.clone()),
-        ((By::Person, None), a_rehearsal(&kelp)),
     ] {
         let began = skiff.counted(by, start, 0, Whither::Placed, None).await;
         assert!(began.is_ok(), "tern's node answers it: {began:?}");
     }
+    let said = a_rehearsal(&kelp);
+    let began = (skiff.counted((By::Person, None), said, 0, Whither::Placed, None)).await;
+    assert!(
+        began.as_ref().is_err_and(|why| why.contains(SAYS_NONE)),
+        "an arrival that says the word its carry's line doesn't is refused: {began:?}"
+    );
     let relayed = relayed.lock().expect("no test panicked holding it").clone();
     assert_eq!(
         words_of(&relayed),
-        [Some(&json!(true)), None, Some(&json!(true))],
-        "the arrival of a carry whose line says so, of one whose line says nothing, and \
-         one that says it itself: {relayed:?}"
+        [Some(&json!(true)), None],
+        "the arrival of a carry whose line says so and of one whose line says nothing, \
+         and never the one that says it itself: {relayed:?}"
     );
 }
 
@@ -352,14 +291,16 @@ async fn a_line_laid_as_a_hold_resumes_keeps_that_its_session_is_a_rehearsal() {
     );
 }
 
-// Neither word stands in for the other: a start that says both is
-// booked with both, and one that says either alone with that one.
+// Neither word stands in for the other: a sprout's start that says
+// both is booked with both, and one that says either alone with
+// that one.
 #[tokio::test]
 async fn a_start_that_says_both_words_is_booked_with_both_and_either_alone_with_itself() {
     for (unattended, rehearsal) in [(true, true), (true, false), (false, true)] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
         let mut said = serde_json::to_value(declaring_none(&fenced)).expect("a start is JSON");
+        said["command"] = json!(its_own_hypha::a_sprouts(&json!({})));
         for (word, says) in [("unattended", unattended), (WORD, rehearsal)] {
             if says {
                 said[word] = json!(true);
@@ -383,11 +324,12 @@ async fn a_start_that_says_both_words_is_booked_with_both_and_either_alone_with_
 
 // Where no person works, the arrival of a carry home told on a
 // link's word is taken as the person's only where it is word for
-// word the start that carry asks. That it says its session is a
-// rehearsal only makes the start stricter, so one that says it is
-// taken as the person's all the same, and booked with the word.
+// word the start that carry asks. One that says its session is a
+// rehearsal, where the line kept of its carry says nothing of one,
+// is refused whoever it is taken as: the word is never an asker's
+// to say of a session that stands.
 #[tokio::test]
-async fn an_arrival_home_that_says_it_is_a_rehearsal_is_still_taken_as_the_persons() {
+async fn an_arrival_home_that_says_it_is_a_rehearsal_is_refused_where_its_line_says_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();
@@ -395,11 +337,16 @@ async fn an_arrival_home_that_says_it_is_a_rehearsal_is_still_taken_as_the_perso
     let told = steered(&socket, "HARBOR", carried_to("tern"), true).await;
     assert!(told.is_ok(), "the carry home is told: {told:?}");
     let home = a_rehearsal(&arrival_of("s-harbour", "tern"));
-    let (_, booked) = asked_and_booked(&socket, home, "rehearsal").await;
-    assert_eq!(
-        (&booked["by"], booked.get(WORD)),
-        (&json!("Person"), Some(&json!(true))),
-        "the arrival home that says it is a rehearsal is booked as the person's: {booked}"
+    let (answered, booked) = asked_and_booked(&socket, home, "rehearsal").await;
+    assert!(
+        answered.as_ref().is_err_and(|why| why.contains(SAYS_NONE)),
+        "the arrival home that says it is a rehearsal is refused: {answered:?}"
+    );
+    assert!(
+        booked["refused"]
+            .as_str()
+            .is_some_and(|why| why.contains(SAYS_NONE)),
+        "and the book keeps it as refused: {booked}"
     );
 }
 

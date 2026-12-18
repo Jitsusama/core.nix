@@ -71,6 +71,33 @@ async fn a_sprout_below_its_hold_is_booked_as_one_nobody_attends_only_where_it_s
     }
 }
 
+// A rehearsal makes its own hypha, so a sprout that says the word
+// and names the hypha its lane works, with or without a gift of it,
+// or an id for its hypha to be made under, starts nothing and is
+// told which it is: its asks would be kept from the person, and no
+// node can tell an id nobody made from one that stands.
+#[tokio::test]
+async fn a_sprout_that_says_it_is_a_rehearsal_and_names_a_hypha_starts_nothing() {
+    let hypha = "QEST-20261107-HARBOR";
+    let works = "names the hypha its session works";
+    let cases = [
+        (json!({"quest": hypha}), works),
+        (json!({"quest": hypha, "give": true}), works),
+        (json!({"quest_as": hypha}), "names an id for its hypha"),
+    ];
+    for (mut asked, is) in cases {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (machine, given, _) = a_machine(dir.path(), "skiff");
+        (asked["words"], asked["rehearsal"]) = (json!(["hello"]), json!(true));
+        let began = sprouts(&machine, asked.clone()).await;
+        assert!(
+            began.as_ref().is_err_and(|why| why.contains(is)),
+            "the sprout {asked} is refused as one that {is}: {began:?}"
+        );
+        assert!(!given.exists(), "and no holder was begun for {asked}");
+    }
+}
+
 // The word that a lane is a rehearsal rides the sprout as the word
 // that nobody attends it does: said, the start a worker beside is
 // asked says it and the book keeps it of a lane below; unsaid,
