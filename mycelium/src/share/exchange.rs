@@ -5144,7 +5144,7 @@ impl Exchange {
         let named = shares.keys().filter(|id| !self.above_alone(id));
         let quests = named.cloned().collect();
         self.cuts.found.clear();
-        for (id, mut names) in self.places.given_beside(&self.other, &quests) {
+        for (id, mut names) in self.given_beside(&quests) {
             if names.len() > MOST_SIBLINGS {
                 names = self.cuts.keep((0, &id, &self.other), names, &linked);
             }
@@ -5223,7 +5223,7 @@ impl Exchange {
         let Some(judge) = self.judge else {
             return BTreeMap::new();
         };
-        let beside = self.places.given_each(&self.other);
+        let beside = self.given_each();
         let unserved: BTreeSet<&String> = beside.values().flatten().collect();
         let unserved = unserved.into_iter().filter(|id| !shares.contains_key(*id));
         let unserved: Vec<&String> = unserved.collect();

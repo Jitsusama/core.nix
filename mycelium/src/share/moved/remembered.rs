@@ -44,7 +44,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
-use super::{Moved, What};
+use super::{Moved, What, Whole};
 use crate::store::folders::plain::Named;
 
 /// What this process writes of one state's gifts, counted.
@@ -155,6 +155,9 @@ pub(in crate::share) struct Marks {
     given: HashMap<String, Given>,
     /// The machines that have a folder of gifts.
     machines: Option<Arc<Named>>,
+    /// Who was given what, every machine's marks in one table,
+    /// where a look made it ([`Whole`]).
+    whole: Option<Arc<Whole>>,
     /// The marks of hyphae workers began that were found standing.
     begun: HashSet<PathBuf>,
     /// Whether a person's stop of each hypha asked of is marked.
@@ -257,6 +260,16 @@ impl Marks {
     /// Remembers `named` as the machines with a folder of gifts.
     pub(in crate::share) fn keep_machines(&mut self, named: Arc<Named>) {
         self.machines = Some(named);
+    }
+
+    /// Who was given what, whole, where remembered.
+    pub(in crate::share) fn whole(&self) -> Option<Arc<Whole>> {
+        self.whole.clone()
+    }
+
+    /// Remembers `whole` as who was given what.
+    pub(in crate::share) fn keep_whole(&mut self, whole: Arc<Whole>) {
+        self.whole = Some(whole);
     }
 
     /// Whether the mark at `mark`, of a hypha a worker began, is
@@ -396,5 +409,11 @@ impl Asking {
         if (marks.at, marks.forgotten) == (self.at, self.forgotten) {
             keep(&mut marks);
         }
+    }
+
+    /// Has `keep` remember what the disk answered this ask of
+    /// who was given what, as [`Self::keep`] does.
+    pub(in crate::share) fn keep_gifts(self, keep: impl FnOnce(&mut Marks)) {
+        self.keep(keep);
     }
 }
