@@ -604,6 +604,10 @@ pub struct Machine {
         deserialize_with = "emptied_by::heard"
     )]
     pub emptied_by: Option<String>,
+    /// How many sessions it carried off that no settling says whole
+    /// elsewhere: its own node's word alone.
+    #[serde(skip)]
+    pub carried_unwhole: Option<u32>,
     /// How much each of its own cells that holds a subject talked
     /// lately, by the address a session is reached at, in capitals:
     /// the count its node orders a subject's fits by
@@ -1127,6 +1131,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the record it reads for itself.
         made_by: None,
         emptied_by: None,
+        carried_unwhole: None,
         talked: None,
         // Only a node says it, of the file it is told of.
         here_mark: None,

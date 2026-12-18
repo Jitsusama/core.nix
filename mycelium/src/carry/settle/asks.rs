@@ -12,6 +12,8 @@ use super::{Outcome, Settler, judged, said_beside};
 use crate::carry::PI_CARRY;
 use crate::carry::kept::Kept;
 
+mod recorded;
+
 /// How asking `pi-carry` to settle a carry ended.
 pub(super) enum Ran {
     /// It was asked nothing, since what the carry names can't be
