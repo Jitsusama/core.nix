@@ -27,7 +27,7 @@ export const READ_AGAIN_MS = 15_000;
 
 /** How each host this harness reads changes under spells a unit. */
 export const CHANGE_UNITS =
-	"A unit is matched letter for letter against what this machine's node senses: a World change is changes/delta/shop/world/NUMBER and a GitHub one changes/github.com/OWNER/NAME/NUMBER.";
+	"A unit is matched letter for letter against what this machine's node senses: a GitHub change is changes/github.com/OWNER/NAME/NUMBER and a World one changes/delta/OWNER/NAME/NUMBER, OWNER and NAME as its pull request's address has them.";
 
 /** Let `ms` pass, or less once `signal` fires. */
 export const letPass = (ms: number, signal: AbortSignal): Promise<void> =>

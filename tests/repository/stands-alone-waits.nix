@@ -28,7 +28,9 @@
 { lib, pkgs }:
 let
   leaving = [
-    "shop/world"
+    # In two halves, so that a scan for the spelling finds no line of this
+    # list saying it.
+    ("shop" + "/world")
     "world/trees"
     "world trees"
     "v2s-gcp-provider"
