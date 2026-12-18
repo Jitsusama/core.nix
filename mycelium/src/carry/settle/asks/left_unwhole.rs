@@ -47,6 +47,21 @@ const LEFT_UNWHOLE: &str = "left-unwhole.jsonl";
 /// The most carries the file keeps.
 pub const KEPT_MOST: usize = 256;
 
+/// What a line names the time its carry's session was seen back by.
+#[cfg(test)]
+const BACK_AT: &str = "back_at";
+
+/// Where a count sees the session of a carry written down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sighted {
+    /// Back on the machine it left.
+    Back,
+    /// Running on another machine.
+    Away,
+    /// Neither, which changes nothing of its carry.
+    Nowhere,
+}
+
 /// The most bytes of the file a node reads: far past what
 /// [`KEPT_MOST`] lines hold.
 const READ_MOST: u64 = 1 << 20;
@@ -193,6 +208,17 @@ impl LeftUnwhole {
         };
         self.wrote(&written);
         true
+    }
+
+    /// Stands in for the marking of each carry held whose session
+    /// `seen` says is back here: it marks none.
+    pub fn sight(&mut self, _seen: impl FnMut(&str, &str) -> Sighted, _now: jiff::Timestamp) {}
+
+    /// How many carries held are counted: every one, while none is
+    /// marked back.
+    #[must_use]
+    pub fn counted(&self) -> usize {
+        self.carries.len()
     }
 
     /// Lets go each carry held that `gone` says has left, by its id
@@ -432,6 +458,104 @@ mod tests {
             written,
             [json!("s-harbour"), json!("s-quay")],
             "and its write keeps the one the failed write lost too"
+        );
+    }
+
+    // A carry seen back is marked in its line and counted no more,
+    // which a node started afresh reads; seen away after, its mark
+    // is taken off; and a sighting that moves no mark writes nothing.
+    #[test]
+    fn a_carry_seen_back_is_marked_and_one_seen_away_after_is_not() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let (harbour, quay) = (carry_of("s-harbour", 2), carry_of("s-quay", 1));
+        let now = jiff::Timestamp::now();
+        let line = |carry: &Kept| {
+            let session = carry.said("session");
+            json!({"carry": carry.id, "session": session, "at": now.to_string()})
+        };
+        let mut left = LeftUnwhole::read(file.clone());
+        assert!(left.add(&harbour, now) && left.add(&quay, now), "both held");
+        assert_eq!(left.counted(), 2, "and both counted");
+        let harbours = |_: &str, session: &str| match session {
+            "s-harbour" => Sighted::Back,
+            _ => Sighted::Nowhere,
+        };
+        left.sight(harbours, now);
+        assert_eq!(left.counted(), 1, "the one seen back isn't counted");
+        let mut marked = line(&harbour);
+        marked[BACK_AT] = json!(now.to_string());
+        assert_eq!(
+            lines(&file),
+            vec![marked, line(&quay)],
+            "and its line says when it was seen back"
+        );
+        let afresh = LeftUnwhole::read(file.clone());
+        assert_eq!(afresh.counted(), 1, "a node started afresh reads the mark");
+        fs::remove_file(&file).expect("the file goes");
+        left.sight(harbours, now);
+        left.sight(|_, _| Sighted::Nowhere, now);
+        assert!(
+            !file.exists(),
+            "a sighting that moves no mark writes nothing"
+        );
+        left.sight(|_, _| Sighted::Away, now);
+        assert_eq!(left.counted(), 2, "seen away, it is counted again");
+        assert_eq!(
+            lines(&file),
+            vec![line(&harbour), line(&quay)],
+            "its mark taken off its line"
+        );
+    }
+
+    // Where the file holds all it keeps, the carry marked back the
+    // longest gives way to one found left, then the next; with none
+    // marked, one found left is refused as it was.
+    #[test]
+    fn where_all_are_kept_the_carry_marked_back_longest_gives_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let now = jiff::Timestamp::now();
+        let earlier = now - jiff::SignedDuration::from_hours(1);
+        let mut left = LeftUnwhole::read(file.clone());
+        let carries: Vec<Kept> = (0..KEPT_MOST + 3)
+            .map(|one| carry_of(&format!("s-{one}"), 1))
+            .collect();
+        let (kept, found) = carries.split_at(KEPT_MOST);
+        for carry in kept {
+            assert!(left.add(carry, now), "{} is within the most kept", carry.id);
+        }
+        let only = |back: &'static str| {
+            move |_: &str, session: &str| match session {
+                seen if seen == back => Sighted::Back,
+                _ => Sighted::Nowhere,
+            }
+        };
+        left.sight(only("s-5"), now);
+        left.sight(only("s-3"), earlier);
+        assert!(left.add(&found[0], now), "one found left is held");
+        assert!(
+            !left.holds(&kept[3].id) && left.holds(&kept[5].id),
+            "in the place of the one marked back the longest"
+        );
+        assert!(left.add(&found[1], now), "and the next found left is held");
+        assert!(!left.holds(&kept[5].id), "in the place of the other");
+        assert!(
+            !left.add(&found[2], now),
+            "with none marked, one is refused"
+        );
+        assert_eq!(
+            crate::lines::said_holding("gives way").len(),
+            1,
+            "and the log says once that one gave way"
+        );
+        let written = lines(&file);
+        assert_eq!(written.len(), KEPT_MOST, "the file keeps as many");
+        assert!(
+            written.contains(
+                &json!({"carry": found[1].id, "session": "s-257", "at": now.to_string()})
+            ),
+            "those held in their place among them"
         );
     }
 }
