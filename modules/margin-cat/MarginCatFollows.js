@@ -271,7 +271,8 @@ function jumps(to, steps, gaps, bears) {
         // (Trots.arcs): flat, it was a thing fired along a wire. It lands
         // into its gallop's gather, no drawing held, so it never stops.
         const long = gap.to - gap.from > Rounds.LEAPS + 0.5;
-        const pace = long && run.length > 1 ? fastest(run, tick)
+        const pace = long && run.length > 1
+            ? Math.max(fastest(run, tick), Trots.FLIES * (to.glass ?? 1))
             : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
         const ground = from - land;
         const most = Math.round(2 * Math.sqrt((2 * LEAPS.rises) / LEAPS.gravity) * 60);

@@ -186,9 +186,9 @@ function enters(lies, at, tiles) {
 // BOUND.most and no longer in the air at its gallop than BOUND.frames,
 // its drawing whole on her top as it lands.
 function bounds(lies) {
-    const bolt = Math.round((Trots.BOLTS * Trots.hers(lies.pixel)) / Trots.STEP);
+    const flies = Math.round((Trots.FLIES * Trots.hers(lies.pixel)) / Trots.STEP);
     return lies.ends >= Letters.REACH && lies.screen.ends * lies.pixel <= BOUND.most
-        && (lies.screen.ends + Letters.SQUARE) / bolt <= BOUND.frames;
+        && (lies.screen.ends + Letters.SQUARE) / flies <= BOUND.frames;
 }
 
 // Whether the ledge as it `lies` has its room on her own top and that

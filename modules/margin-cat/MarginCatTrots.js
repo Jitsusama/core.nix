@@ -41,9 +41,12 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
 // His laptop's top is 1,280 of her pixels, where no way is over five seconds at
 // that; his monitor's is 3,840 of them, finer ones, and a window across it would
-// keep him eleven. So past FURTHER it bolts, ten pixels a frame, which is under seven
-// of the laptop's to the eye, quickening over QUICKENS: six seconds from the end of
-// that widest top. At those paces it gallops (galloped()), in the four drawings the
+// keep him eleven. So past FURTHER it bolts, quickening over QUICKENS: six pixels a
+// frame, 360 a second, its fastest over the ground (E6N55C, 2026-12-18; at ten its
+// drawings turned too slowly for the ground under them, Joel, 2026-12-17: "way less
+// care and attention than the kitty in so many ways, timing, sizing, animation
+// quality"). A bound flies at its own pace, FLIES, pushed off into and eased out
+// of. At those paces it gallops (galloped()), in the four drawings the
 // theme has of it with its bag on, or with a letter in its jaws too.
 const NEAR = 12;
 const EASE = 16;
@@ -52,7 +55,8 @@ const SLOWS = 24;
 const FURTHER = 480;
 const QUICKENS = 42;
 const RUNS = Math.round((Runs.PACE * MarginCat.FINE * TICK) / Runs.MS);
-const BOLTS = 10;
+const BOLTS = 6;
+const FLIES = 10;
 // Her walk's pace in its pixels a frame, each `pixel` that many of the screen's: two
 // on his laptop's own screen and three on his desk's, where a pixel of its is two
 // thirds of one (Joel, 2026-12-15: "follow after the kitty"). It trails her at that,
