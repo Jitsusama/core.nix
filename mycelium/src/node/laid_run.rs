@@ -19,7 +19,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tokio::sync::mpsc;
 
-use super::{GoingBeside, Shared, run_asked, run_at_commit, run_beside};
+use super::{GoingBeside, Shared, run_asked, run_beside};
 use crate::acts::TELLS;
 use crate::hold::start::Starter;
 use crate::run::fed::Pieces;
@@ -48,17 +48,8 @@ type Begun = (Vec<String>, Folder, (Option<String>, Option<PathBuf>));
 /// whether it is a worker machine beside's, counted and bounded.
 type Asked = (By, &'static [&'static str], bool);
 
-/// Where what a run says goes, its place among a worker machine
-/// beside's runs, and the scratch made for it alone where one was.
-type Held = (
-    mpsc::Sender<Ran>,
-    Option<GoingBeside>,
-    Option<run_at_commit::Laid>,
-);
-
 /// The command `asked` lays, where it is laid, made the run's own so
 /// it is judged and placed as any run's; nothing where it isn't laid.
-/// Whose code it runs is said one way first ([`Run::says_alike`]).
 ///
 /// # Errors
 ///
@@ -67,7 +58,6 @@ type Held = (
 /// own beside the one it lays or none to lay, says a life of no seconds or past
 /// [`laid::LIFE_MOST`], or a word that is none.
 pub(super) fn named(asked: &mut Run) -> Result<(), String> {
-    asked.says_alike();
     let Some(laid) = asked.laid.as_deref() else {
         return Ok(());
     };
@@ -134,29 +124,22 @@ impl<S: Store> Shared<S> {
     /// in the record of runs, says, and which is answered its one
     /// line once its holder holds it. A worker machine beside's keeps
     /// its place among that machine's runs, `beside`, until it ends,
-    /// and is given no longer a life than such a run goes for. The
-    /// scratch made for the run alone, `own`, is answered back for
-    /// a run its asker waits on, to be held until that run ends. A
-    /// laid run's is kept beside its record for as long as its
-    /// holder lives ([`laid::scratch`]), and is held here until this
-    /// node sees the run ended, past the one line its laying is
-    /// answered; where this ask laid nothing in it, it goes at
-    /// once.
+    /// and is given no longer a life than such a run goes for.
     pub(super) fn begins(
         &self,
         laid: Option<Box<Laid>>,
         (words, folder, told): Begun,
         (by, unset, bounds): Asked,
         input: Option<Pieces>,
-        (ran, beside, own): Held,
+        (ran, beside): (mpsc::Sender<Ran>, Option<GoingBeside>),
         started: &mut serde_json::Value,
-    ) -> Option<run_at_commit::Laid> {
+    ) {
         let Some(laid) = laid else {
             tokio::spawn(async move {
                 run::fed::here(words, folder, told, by, (unset, bounds), input, ran).await;
                 drop(beside);
             });
-            return own;
+            return;
         };
         let life = laid.life.unwrap_or(laid::LIFE_UNSAID);
         let life = if bounds { run_beside::life(life) } else { life };
@@ -182,22 +165,10 @@ impl<S: Store> Shared<S> {
             self.realm.clone(),
             self.machine.clone(),
         );
-        let scratch = own.as_ref().and_then(run_at_commit::Laid::strangers_own);
-        let scratch = scratch.map(std::path::Path::to_path_buf);
         tokio::spawn(async move {
-            let laid = lays(holders, (&realm, &machine, &kept), (record, scratch));
-            let laid = laid.lay(words, folder, told, by, unset, &ran).await;
-            // Nothing this ask laid begins in its scratch where it
-            // laid none, or was answered one laid before.
-            let (name, own) = match laid {
-                Some((name, true)) => (name, own),
-                other => {
-                    run_at_commit::released(own).await;
-                    let Some((name, _)) = other else {
-                        return;
-                    };
-                    (name, None)
-                }
+            let laid = lays(holders, (&realm, &machine, &kept), record);
+            let Some(name) = laid.lay(words, folder, told, by, unset, &ran).await else {
+                return;
             };
             drop(ran);
             // Its place is kept until it ends, which its life bounds.
@@ -206,10 +177,8 @@ impl<S: Store> Shared<S> {
             };
             let within = Duration::from_secs(life) + run::GRACE * 3;
             laid::stands_once_ended(&kept, &machine, letters, within).await;
-            run_at_commit::released(own).await;
             drop(beside);
         });
-        None
     }
 
     /// Answers `asked`, an ask of a run laid before ([`Run::ran`]), as
@@ -317,28 +286,24 @@ impl<S: Store> Shared<S> {
 }
 
 /// What lays a run on this machine: how its holder is started, the
-/// realm, the machine and where its runs are kept, its record, and
-/// the scratch made for it alone, where one was.
+/// realm, the machine and where its runs are kept, and its record.
 struct Lays<'a> {
     starter: Option<Arc<Starter>>,
     places: (&'a str, &'a str, &'a std::path::Path),
     record: Kept,
-    scratch: Option<PathBuf>,
 }
 
-/// A run to lay as `record` says, its holder told `scratch`, by
-/// `starter`, in the realm, on the machine and kept in the folder
-/// `places` names.
+/// A run to lay as `record` says, by `starter`, in the realm, on the
+/// machine and kept in the folder `places` names.
 fn lays<'a>(
     starter: Option<Arc<Starter>>,
     places: (&'a str, &'a str, &'a std::path::Path),
-    (record, scratch): (Kept, Option<PathBuf>),
+    record: Kept,
 ) -> Lays<'a> {
     Lays {
         starter,
         places,
         record,
-        scratch,
     }
 }
 
@@ -346,8 +311,7 @@ impl Lays<'_> {
     /// Lays `words` and tells `ran` how that went, as a run's output
     /// and end: its one line and 0; the words of a machine that holds
     /// its most and [`laid::ASK_AGAIN`]; or that it failed, and why.
-    /// Answers the name it was laid under, and whether this ask laid
-    /// it: one laid before under its word was laid by another.
+    /// Answers the name it was laid under.
     async fn lay(
         self,
         words: Vec<String>,
@@ -356,7 +320,7 @@ impl Lays<'_> {
         by: By,
         unset: &[&str],
         ran: &mpsc::Sender<Ran>,
-    ) -> Option<(String, bool)> {
+    ) -> Option<String> {
         let (realm, machine, kept) = self.places;
         let Some(starter) = self.starter else {
             let why =
@@ -371,13 +335,12 @@ impl Lays<'_> {
             kept,
             record: self.record,
         };
-        let scratch = self.scratch.as_deref();
-        match laid::lay_in(laying, scratch, words, folder, told, by, unset).await {
-            Ok((laid, anew)) => {
+        match laid::lay(laying, words, folder, told, by, unset).await {
+            Ok(laid) => {
                 let line = laid::line(&laid).unwrap_or_default();
                 let _ = ran.send(Ran::Out(piece(&line))).await;
                 let _ = ran.send(Ran::Exited(laid::ENDED_WELL)).await;
-                Some((laid.laid, anew))
+                Some(laid.laid)
             }
             Err(Unlaid::Full(why)) => {
                 ends_saying(ran, &why, laid::ASK_AGAIN).await;

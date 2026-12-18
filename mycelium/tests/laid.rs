@@ -392,6 +392,10 @@ fn a_laying_takes_no_input_and_a_life_only_where_it_is_laid() {
             "'--lay' cannot be used with '--commit",
         ),
         (
+            &["run", "--lay", "--stranger", "--", "true"],
+            "'--lay' cannot be used with '--stranger'",
+        ),
+        (
             &["run", "--life", "90", "--", "true"],
             "not provided: --lay",
         ),
@@ -417,44 +421,4 @@ fn a_laying_takes_no_input_and_a_life_only_where_it_is_laid() {
         );
         assert!(said.stdout.is_empty(), "{args:?}: {}", text(&said.stdout));
     }
-}
-
-// A stranger's run a worker's session asked was a child of the
-// session's own node's ask, cut each time that node started again,
-// and the command refused to lay one. It lays one through the
-// session's worker socket, under the key a stranger's laying rides
-// under, which a node from before the key refuses unread.
-#[test]
-fn a_session_lays_a_strangers_run_through_its_worker_socket_under_a_key_of_its_own() {
-    let name = "tern:abcdefghijklmnop";
-    let laid = json!({"laid": name, "machine": "tern", "began_at": 1_796_000_000});
-    let home = home();
-    let worker = home.path().join("worker.sock");
-    let asks = stood(&worker, ran_saying(&laid, 0));
-    let need = ["--need", "machine=tern"];
-    let lays = [
-        "run",
-        "--lay",
-        "--stranger",
-        "--life",
-        "90",
-        need[0],
-        need[1],
-    ];
-    let args = [&lays[..], &["--", "nix", "build"]].concat();
-    let lay = mycelium(home.path(), &args)
-        .env("MYCELIUM_WORKER_SOCKET", &worker)
-        .env("MYCELIUM_REALM", "work")
-        .current_dir(home.path())
-        .output()
-        .expect("mycelium runs");
-    assert_eq!(lay.status.code(), Some(0), "{}", text(&lay.stderr));
-    assert_eq!(text(&lay.stdout), format!("{laid}\n"), "its one line");
-    let asks = asks.lock().expect("the asks kept");
-    let strangers = json!({"command": ["nix", "build"], "life": 90});
-    assert_eq!(
-        asks.as_slice(),
-        [json!({"Run": {"on": "tern", "laid_stranger": strangers}})],
-        "asked once of the worker socket: the machine, and its laying under its own key"
-    );
 }
