@@ -39,13 +39,6 @@ async fn listed_lines(socket: &Path) -> Vec<Message> {
     all
 }
 
-/// A node over `store` that has read none of its messages, as one
-/// that starts is.
-fn started_over(dir: &Path, store: &Memory) -> Shared<Memory> {
-    let processes = Processes::Folder("/nowhere/proc".into());
-    holding_skiff(dir, store.clone(), None, processes)
-}
-
 /// The line from `from` that `node` holds.
 fn held_from(node: &Shared<Memory>, from: &str) -> Message {
     let inner = node.lock();
@@ -177,7 +170,7 @@ async fn a_file_that_says_a_proved_lines_id_is_read_without_the_key() {
     store.miss(&laid, forged);
 
     let whole = tempfile::tempdir().expect("a temporary folder");
-    let node = started_over(whole.path(), &store);
+    let node = read_abreast::skiff_over(whole.path(), &store);
     node.read_messages();
     assert_eq!(
         held_from(&node, "OSPHT4").rest.get(KEY),
@@ -185,7 +178,7 @@ async fn a_file_that_says_a_proved_lines_id_is_read_without_the_key() {
         "read with the store whole, it kept a key no node wrote"
     );
     let alone = tempfile::tempdir().expect("a temporary folder");
-    let node = started_over(alone.path(), &store);
+    let node = read_abreast::skiff_over(alone.path(), &store);
     node.read_message(&laid);
     assert_eq!(
         held_from(&node, "OSPHT4").rest.get(KEY),
@@ -215,7 +208,7 @@ async fn a_line_a_node_marked_is_read_without_the_key_by_a_node_started_after() 
     let after = Memory::default();
     after.miss(&own.id, kept);
     let started = tempfile::tempdir().expect("a temporary folder");
-    let node = started_over(started.path(), &after);
+    let node = read_abreast::skiff_over(started.path(), &after);
     node.read_messages();
     assert_eq!(
         held_from(&node, "HARBOR").rest.get(KEY),
@@ -243,7 +236,7 @@ async fn a_proved_lines_file_that_says_a_word_more_is_read_without_the_key() {
     again[KEY] = json!(true);
     store.miss(&own.id, again);
     let started = tempfile::tempdir().expect("a temporary folder");
-    let node = started_over(started.path(), &store);
+    let node = read_abreast::skiff_over(started.path(), &store);
     node.read_messages();
     let held = held_from(&node, "HARBOR");
     assert_eq!(
@@ -278,7 +271,7 @@ async fn a_proved_line_past_the_most_a_node_keeps_is_read_without_the_key() {
     }
 
     let started = tempfile::tempdir().expect("a temporary folder");
-    let node = started_over(started.path(), &store);
+    let node = read_abreast::skiff_over(started.path(), &store);
     node.read_messages();
     let key_of = |id: &str| {
         let inner = node.lock();
