@@ -7,6 +7,18 @@
  * role there is a model of the provider `role`, so the log says the
  * role with nothing more written.
  *
+ * A session may be handed a kind of work in its seed instead, and
+ * names no model at all (lib/roles/handed.ts). Its log opens on the
+ * model its machine starts any session on, and says the role in the
+ * entry its move writes before its first request (`ROLE_ENTRY`): the
+ * kind's role, whether or not the machine had a model for it. So a
+ * first `model_change` that names a model settles nothing, and the
+ * log is read on to that entry or to the first answer. Only an entry
+ * that says the kind which chose the role is read so: a start on a
+ * role writes one too, saying no kind, and a session started again
+ * on a role may write it after its answers, where a roll would carry
+ * it ahead of them.
+ *
  * A log that continues another's, as a rolled log or a fork does, opens
  * with that one's entries, its first `model_change` among them. So it
  * says the role its history was started under, and a turn both logs
@@ -14,7 +26,9 @@
  *
  * A role is said only by what a session was started on. A log whose
  * first `model_change` comes after an answer is of a session moved to
- * another model part way, and that session was started under no role.
+ * another model part way, and that session was started under no role;
+ * so was one that names a role in a later `model_change`, with no
+ * entry of its start.
  *
  * One log can say a role its history does not: where the log it
  * continues held an answer before any `model_change`, as a pi from
@@ -24,7 +38,7 @@
  */
 
 import { isRecord } from "../internal/record.ts";
-import { ROLE_PROVIDER } from "../roles/index.ts";
+import { ROLE_ENTRY, ROLE_PROVIDER } from "../roles/index.ts";
 
 /**
  * A role's name. What a log says is kept in the ledger and printed in
@@ -40,6 +54,19 @@ function roleNamed(entry: Record<string, unknown>): string | null {
 	const { provider, modelId } = entry;
 	if (provider !== ROLE_PROVIDER || typeof modelId !== "string") return null;
 	return ROLE_NAME.test(modelId) ? modelId : null;
+}
+
+/**
+ * The role the entry of a start that was handed a kind names, or null
+ * where the entry is no such entry, says no kind, or its word is not
+ * shaped as a name.
+ */
+function roleKept(entry: Record<string, unknown>): string | null {
+	if (entry.type !== "custom" || entry.customType !== ROLE_ENTRY) return null;
+	const { data } = entry;
+	if (!isRecord(data) || typeof data.kind !== "string") return null;
+	const { role } = data;
+	return typeof role === "string" && ROLE_NAME.test(role) ? role : null;
 }
 
 /** A log's line as an entry, or nothing where it will not read as one. */
@@ -61,8 +88,10 @@ function isAnswer(entry: Record<string, unknown>): boolean {
 /**
  * The role the session of a log was started under, from the log's
  * lines in order: its name, null where it was started under none, and
- * nothing where the lines don't say. It reads no further than the
- * first `model_change` or the first answer, whichever comes first.
+ * nothing where the lines don't say. It reads no further than a
+ * first `model_change` of the provider of roles, the entry of a start
+ * handed a kind, or the first answer, whichever comes first. Only the
+ * first `model_change` is read for a role: a later one is a move.
  *
  * A line that will not read as an entry ends the reading with nothing
  * said. It may have been the start itself, and the `model_change`
@@ -72,11 +101,20 @@ function isAnswer(entry: Record<string, unknown>): boolean {
 export function roleStartedUnder(
 	lines: Iterable<string>,
 ): string | null | undefined {
+	let started = false;
 	for (const line of lines) {
 		if (line.trim() === "") continue;
 		const entry = entryOf(line);
 		if (entry === undefined) return undefined;
-		if (entry.type === "model_change") return roleNamed(entry);
+		if (entry.type === "model_change" && !started) {
+			// A start on the provider of roles says its role here or none: no
+			// kind was handed a session that named one.
+			if (entry.provider === ROLE_PROVIDER) return roleNamed(entry);
+			started = true;
+			continue;
+		}
+		const kept = roleKept(entry);
+		if (kept !== null) return kept;
 		if (isAnswer(entry)) return null;
 	}
 	return undefined;

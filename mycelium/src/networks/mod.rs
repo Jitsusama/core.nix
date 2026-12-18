@@ -370,9 +370,9 @@ pub struct Cell {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
     /// The other living sessions working on a session's quest, by id,
-    /// where more than one does: flagged, never refused, as the node that
-    /// made it holds them ([`doubled`]). Boxed, as each of ten thousand
-    /// cells pays for its room and few are doubled.
+    /// where more than one does, and what a line tells it from them by,
+    /// as the node that made it holds them ([`doubled`]). Boxed, as each
+    /// of ten thousand cells pays for the field and few are doubled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doubles: Option<Box<Doubles>>,
     /// The cell that started a session, by its address: the one its

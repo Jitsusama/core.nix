@@ -31,6 +31,15 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   moved since the whole this store wrote, or written whole where
   that can't be said, what is older first. Both are written whole
   as the machine's claim is taken and as it is let go.
+- `lagged.rs`: what a far session's machine last said of it that its
+  file doesn't hold yet. A word that moved only its `at` and what it
+  says of its run and of the work it shows is held in memory, read
+  in the file's place and the file touched; the file is written
+  whole as any other word moves, as its state moves to parked or
+  from it, and once it has been five minutes behind, at its
+  machine's next word or its link's next keep. The
+  one list of the words that may stand behind is here. Its cases are
+  in `tests/lagged.rs`.
 - `laid.rs`: messages where another account may write in `messages/`.
   What the node's account put is read from its own copy; a file with
   no copy is judged once, taken by a message's mark where it is the

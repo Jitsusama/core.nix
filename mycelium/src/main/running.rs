@@ -17,7 +17,7 @@ use mycelium::run::{at_commit, stranger};
 use mycelium::wire::{Request, Response, Run};
 
 use super::asking::Asked;
-use super::{asked_once, read_reply, run_below, run_once, sessions_machine, taken};
+use super::{asked_once, read_reply, run_below, run_once, taken};
 
 #[derive(clap::Args)]
 pub(super) struct Running {
@@ -94,13 +94,53 @@ pub(super) fn unasked_a_strangers(
     }
 }
 
-/// The run of `command` on `machine` a session asks of its worker
-/// socket, said a stranger's where it is one.
-pub(super) fn below(machine: &str, command: &[String], stranger: bool) -> serde_json::Value {
-    marked(
-        serde_json::json!({"on": machine, "command": command}),
-        stranger,
-    )
+/// The machine `asked` names where it is a run a machine's session
+/// asks of the machine beside its own: one that needs that machine
+/// and at most the cores it says, would rather nothing, may not
+/// wait, says no time it lasts and names no folder, which is all a
+/// node takes of a run on its worker socket. What it tolerates goes
+/// with it ([`counted`]).
+pub(super) fn sessions_machine(asked: &Running) -> Option<String> {
+    let work = &asked.work;
+    let plain =
+        work.prefers.is_empty() && !work.may_wait && work.lasts.is_none() && asked.folder.is_none();
+    match work.needs.as_slice() {
+        [Need::Machine(machine)]
+        | [Need::Machine(machine), Need::Cores(_)]
+        | [Need::Cores(_), Need::Machine(machine)]
+            if plain =>
+        {
+            Some(machine.clone())
+        }
+        _ => None,
+    }
+}
+
+/// `ask`, a run as a worker socket takes one, saying the cores
+/// `work` needs and each taint it tolerates: one that says neither
+/// writes neither key, so a node from before them reads it as it
+/// did, and one from before them refuses a run that says either
+/// rather than run it counted as it was not asked.
+pub(super) fn counted(mut ask: serde_json::Value, work: &Asked) -> serde_json::Value {
+    let cores = work.needs.iter().find_map(|need| match need {
+        Need::Cores(cores) => Some(*cores),
+        _ => None,
+    });
+    if let Some(cores) = cores {
+        ask["cores"] = serde_json::json!(cores);
+    }
+    if !work.tolerates.is_empty() {
+        ask["tolerates"] = serde_json::json!(work.tolerates);
+    }
+    ask
+}
+
+/// The run `asked` on `machine` a session asks of its worker socket,
+/// with what it says of cores and taints ([`counted`]), said a
+/// stranger's where it is one.
+pub(super) fn below(machine: &str, asked: &Running) -> serde_json::Value {
+    let ask = serde_json::json!({"on": machine, "command": asked.command});
+    marked(counted(ask, &asked.work), asked.stranger)
 }
 
 /// `ask`, a run as a worker socket takes one, said a stranger's
@@ -135,7 +175,7 @@ pub(super) fn run_at_commit(
     {
         return match at_commit::asked_below(&machine, at, &asked.command) {
             Ok(ask) => {
-                let ask = marked(ask, asked.stranger);
+                let ask = marked(counted(ask, &asked.work), asked.stranger);
                 run_below(worker, &ask, ("mycelium", "took a run at a commit"))
             }
             Err(why) => unasked(why),

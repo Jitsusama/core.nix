@@ -29,6 +29,10 @@ add a level every import then names.
   right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
+- `no-turn.ts`: a steer's words that ask no turn, handed over with
+  none, and each said heard once a model call has read it.
+- `fill-prompt.ts`: a steer's fill, the person's words put in the
+  prompt unsent.
 - `steer-counts.ts`: what the session's log counts of an answer
   from outside: the ask their words went on to, and an answer that
   named none.

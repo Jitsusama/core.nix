@@ -189,6 +189,21 @@ describe("a held pi names the command that carries its record on", () => {
 		await pi.ends();
 	});
 
+	it.each([
+		["for another's, which names for itself", "reload"],
+		["for a quit, which may be a start made again", "quit"],
+	])("names nothing once its runtime ended %s", async (_what, reason) => {
+		const hold = await held(["pi", ...STARTED_AS]);
+		writeFileSync(record, "{}\n");
+		const pi = begun(STARTED_AS);
+
+		await pi.fire("session_start", { reason: "startup" });
+		await pi.fire("session_shutdown", { reason });
+
+		await quietFor(50);
+		expect(hold.begins()).toEqual(["pi", ...STARTED_AS]);
+	});
+
 	it("names nothing for a sprout's first pi, whose hold's command names no session", async () => {
 		const hold = await held(["pi", SEED]);
 		const pi = begun([SEED]);

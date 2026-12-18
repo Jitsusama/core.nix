@@ -15,6 +15,14 @@
 //! reads what it built, and let go by no clock: as a later run at a
 //! commit begins here, those that ended longer ago than
 //! [`KEPT`] go, and the oldest past [`KEPT_MOST`].
+//!
+//! A stranger's run that names no commit is told a scratch made
+//! for it alone too, and begins there ([`Shared::strangers_own`]):
+//! it began where every run asked from its machine begins, and
+//! wrote there, so a later run of the person's own code began
+//! beside what it left. Nothing of that scratch is kept: it goes as
+//! the run ends, and one a node that stopped left goes as the next
+//! stranger's run begins.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -38,6 +46,11 @@ use crate::{repositories, run};
 /// id holds a dot, so none is a quest's scratch.
 const SCRATCH: &str = "commit.";
 
+/// What opens the name of a scratch made for a stranger's run that
+/// names no commit, the nanosecond it began after it: no quest's id
+/// either.
+const STRANGERS: &str = "stranger.";
+
 /// The most of the last line the words that lay a commit said that
 /// a refusal says after them.
 const LAST_SAID: usize = 240;
@@ -54,13 +67,15 @@ pub(super) struct Laid {
     machine: String,
     /// The scratch made for the run.
     scratch: PathBuf,
-    /// The folder in it the commit was laid in.
-    folder: PathBuf,
+    /// The folder in it the commit was laid in; none where it was
+    /// made for a stranger's run that names no commit, of which
+    /// nothing is kept.
+    folder: Option<PathBuf>,
 }
 
 impl Laid {
     /// Counts the scratch `scratch` as one whose run goes.
-    fn going(machine: String, scratch: PathBuf, folder: PathBuf) -> Self {
+    fn going(machine: String, scratch: PathBuf, folder: Option<PathBuf>) -> Self {
         let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
         going.insert(scratch.clone());
         Self {
@@ -73,11 +88,47 @@ impl Laid {
 
 impl Drop for Laid {
     fn drop(&mut self) {
-        // Its end, where the scratch is still there to keep one.
-        let ended = std::fs::File::open(&self.scratch);
-        let _ = ended.and_then(|scratch| scratch.set_modified(SystemTime::now()));
+        if self.folder.is_some() {
+            // Its end, where the scratch is still there to keep one.
+            let ended = std::fs::File::open(&self.scratch);
+            let _ = ended.and_then(|scratch| scratch.set_modified(SystemTime::now()));
+        } else {
+            gone(&self.scratch);
+        }
         let mut going = GOING.lock().unwrap_or_else(PoisonError::into_inner);
         going.remove(&self.scratch);
+    }
+}
+
+/// Takes away `scratch`, one made for a stranger's run that names
+/// no commit, whole; one that can't be is said on the node's log,
+/// and goes as a later stranger's run begins.
+fn gone(scratch: &Path) {
+    match std::fs::remove_dir_all(scratch) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => said!(
+            "a stranger's run has ended, but its scratch at {} couldn't be taken away: {error}",
+            scratch.display().to_string().escape_debug()
+        ),
+    }
+}
+
+/// Lets go every scratch under `scratch` made for a stranger's run
+/// that goes in this process no more, whatever its age: what a node
+/// that stopped while one ran left, which no run reads after.
+fn strangers_let_go(scratch: &Path) {
+    let Ok(held) = std::fs::read_dir(scratch) else {
+        return;
+    };
+    let going = GOING.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let left = |entry: std::fs::DirEntry| {
+        let strangers = entry.file_name().to_str()?.starts_with(STRANGERS);
+        let path = entry.path();
+        (strangers && !going.contains(&path)).then_some(path)
+    };
+    for path in held.filter_map(|entry| left(entry.ok()?)) {
+        gone(&path);
     }
 }
 
@@ -181,7 +232,8 @@ async fn lay(words: Vec<String>) -> Result<(), String> {
 /// is kept and when that goes ([`at_commit::kept_line`]). It holds
 /// `laid` until then, or until its reader lets go, which lets `said`
 /// go and so stops the run; any other run's `said` is handed back as
-/// it is.
+/// it is. Of a stranger's run that names no commit nothing is kept,
+/// so no such line is said of it.
 pub(super) fn ends(laid: Option<Laid>, mut said: mpsc::Receiver<Ran>) -> mpsc::Receiver<Ran> {
     let Some(laid) = laid else {
         return said;
@@ -203,11 +255,15 @@ pub(super) fn ends(laid: Option<Laid>, mut said: mpsc::Receiver<Ran>) -> mpsc::R
         };
         drop(said);
         let until = jiff::Timestamp::now() + KEPT;
-        let line = at_commit::kept_line(&laid.machine, &laid.folder, until);
-        // Its end is marked before its asker reads of it.
-        drop(laid);
+        let kept = laid.folder.as_deref();
+        let line = kept.map(|folder| at_commit::kept_line(&laid.machine, folder, until));
+        // Its end is marked, and a stranger's own scratch is gone,
+        // before its asker reads of it; removing one reads a disk.
+        let _ = tokio::task::spawn_blocking(move || drop(laid)).await;
         if let Some(ended) = ended {
-            let _ = ran.send(Ran::Err(STANDARD.encode(line))).await;
+            if let Some(line) = line {
+                let _ = ran.send(Ran::Err(STANDARD.encode(line))).await;
+            }
             let _ = ran.send(ended).await;
         }
     });
@@ -315,7 +371,10 @@ impl<S: Store> Shared<S> {
     /// its own and never the one of the quest it names, and enters
     /// the folder laid or nothing ([`super::run_beside::strays`]).
     /// Where the repository is one others push to, `asked` is a
-    /// stranger's run from here on, whatever it said.
+    /// stranger's run from here on, whatever it said. A stranger's
+    /// run that names no commit is told a scratch made for it alone
+    /// too, held as a commit laid is ([`Self::strangers_own`]), and
+    /// begins there whatever folder it named.
     ///
     /// # Errors
     ///
@@ -325,7 +384,9 @@ impl<S: Store> Shared<S> {
     /// when the commit isn't laid, nothing of it left behind; and
     /// before anything is laid, when it is a stranger's run and
     /// this machine takes no words for one
-    /// ([`Self::strangers_launcher`]).
+    /// ([`Self::strangers_launcher`]). Of a stranger's run that
+    /// names none, when this machine takes no words for one or
+    /// keeps no scratch.
     pub(super) async fn laid_or_told(
         &self,
         by: By,
@@ -334,6 +395,16 @@ impl<S: Store> Shared<S> {
         started: &mut serde_json::Value,
     ) -> Result<(Option<PathBuf>, Option<Laid>), String> {
         let Some(commit) = asked.commit.as_deref().cloned() else {
+            if asked.stranger.is_strangers() {
+                let own = (self.strangers_own(asked)).await;
+                let (temporary, own) = own.inspect_err(|why| refused(why))?;
+                // It begins there whatever folder it named, as one
+                // at a commit begins in the folder laid.
+                started["folder"] = serde_json::json!(temporary);
+                started["temporary"] = serde_json::json!(temporary);
+                asked.folder = None;
+                return Ok((Some(temporary), Some(own)));
+            }
             let told = self.temporary(by, asked, beside, started).await;
             return Ok((told, None));
         };
@@ -341,8 +412,43 @@ impl<S: Store> Shared<S> {
         let (temporary, laid) = laid.inspect_err(|why| refused(why))?;
         started["folder"] = serde_json::json!(laid.folder);
         started["temporary"] = serde_json::json!(temporary);
-        asked.folder = Some(laid.folder.clone());
+        asked.folder.clone_from(&laid.folder);
         Ok((Some(temporary), Some(laid)))
+    }
+
+    /// Makes a scratch for `asked` alone, a stranger's run that
+    /// names no commit, answering its temporary folder, which the
+    /// run is told and begins in, and what holds the scratch until
+    /// the run ends, when all of it goes. Scratches a node that
+    /// stopped left of such runs go first ([`strangers_let_go`]).
+    ///
+    /// # Errors
+    ///
+    /// Before anything is made, when this machine takes no words
+    /// for a stranger's run ([`Self::strangers_launcher`]); and
+    /// when it keeps no scratch ([`run::stranger::no_scratch`]) or
+    /// the folder can't be made, nothing of it left behind.
+    async fn strangers_own(&self, asked: &Run) -> Result<(PathBuf, Laid), String> {
+        let machine = self.machine.clone();
+        self.strangers_launcher(asked.from.as_deref().unwrap_or(&machine))?;
+        let scratch = self.scratch.clone();
+        let scratch = scratch.ok_or_else(|| run::stranger::no_scratch(&machine))?;
+        let own = format!("{STRANGERS}{}", jiff::Timestamp::now().as_nanosecond());
+        let whose = machine.clone();
+        let made = tokio::task::spawn_blocking(move || {
+            strangers_let_go(&scratch);
+            // Counted as going before it is there, so no other run
+            // beginning lets it go; dropped where it can't be made.
+            let held = Laid::going(whose, scratch.join(&own), None);
+            temporary_of(&scratch, &own).map(|temporary| (temporary, held))
+        });
+        // Why is kept to what a laying's last line is.
+        let unmade = |why: &dyn std::fmt::Display| {
+            run::stranger::unmade(&machine, &last_line(why.to_string().as_bytes()))
+        };
+        (made.await)
+            .map_err(|error| unmade(&error))?
+            .map_err(|why| unmade(&why))
     }
 
     /// Lays `commit` here in a scratch made for its run, answering
@@ -370,7 +476,8 @@ impl<S: Store> Shared<S> {
         let made = tokio::task::spawn_blocking(move || {
             let_go(&scratch, SystemTime::now());
             let folder = scratch.join(&own);
-            let held = |temporary: &PathBuf| Laid::going(whose, folder, temporary.join(repository));
+            let laid = |temporary: &PathBuf| Some(temporary.join(repository));
+            let held = |temporary: &PathBuf| Laid::going(whose, folder, laid(temporary));
             temporary_of(&scratch, &own).map(|temporary| (held(&temporary), temporary))
         });
         let unmade = |why: &dyn std::fmt::Display| {
@@ -380,9 +487,10 @@ impl<S: Store> Shared<S> {
             .map_err(|error| unmade(&error))?
             .map_err(|why| unmade(&why))?;
         let mut words = declared.lays;
-        words.extend([id.to_owned(), laid.folder.to_string_lossy().into_owned()]);
+        let folder = laid.folder.clone().unwrap_or_default();
+        words.extend([id.to_owned(), folder.to_string_lossy().into_owned()]);
         let how = match lay(words).await {
-            Ok(()) if laid.folder.is_dir() => return Ok((temporary, laid)),
+            Ok(()) if folder.is_dir() => return Ok((temporary, laid)),
             Ok(()) => "ended well and laid no folder".to_owned(),
             Err(how) => how,
         };

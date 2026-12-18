@@ -19,8 +19,9 @@
 # earlier page holds too is said. And the run AGENTS.md tells a head under
 # which main moved pages alone names each reader of a page that the
 # crate's tests, its scripts and its checks show, these cases among
-# them, and no test program that reads none; and the writers' gate's
-# leave names each test program that reads one.
+# them, and no test program that reads none; and a check of
+# nix/checks.nix runs each test program that reads one, which the
+# writers' gate's leave runs none of.
 #
 #   protocol-pages-test.sh SCRIPT CRATE
 set -euo pipefail
@@ -76,11 +77,15 @@ closes="on the newest merge's tree"
 names_a_page='"([^" ]*/)?(PROTOCOL\.md|RETRIES\.md|protocol(/[^" ]+)?|retries/[^" ]*)"'
 # red-first-test.sh lays a PROTOCOL.md of its own in the repositories
 # it makes, and reads none of the crate's; so do the cases of the
-# writers' gate's leave. The leave itself opens no page: it names
-# them to say which programs still run for a head that moves one, and
-# is held below to naming each program read here as a reader.
-leave=writers-gate-left.sh
-lays_its_own="red-first-test.sh writers-gate-left-test.sh ${leave}"
+# writers' gate's leave. The leave runs no test program for a head
+# that moves a page, so each program read here as a reader is held
+# below to a check of nix/checks.nix that runs it: a line there, no
+# comment, that opens `run = ` and names it.
+lays_its_own="red-first-test.sh writers-gate-left-test.sh"
+checked=""
+if [[ -r ${crate}/nix/checks.nix ]]; then
+  checked=$(grep -E '^[[:space:]]*run = ' "${crate}/nix/checks.nix" || true)
+fi
 if [[ ${told} != *"${opens}"*"${closes}"* ]]; then
   fail "AGENTS.md tells no run of pages alone where its case reads one, from «${opens}»" \
     "as far as «${closes}»"
@@ -104,10 +109,10 @@ else
     fi
     [[ ${programs} == *" ${name} "* ]] || programs+="${name} "
     [[ ${run} == *"${name}"[!a-z0-9_]* ]] || left+=" ${name}, by ${file};"
-    if [[ ${name} == "--test "* && -r ${crate}/scripts/${leave} ]] &&
-      ! grep -vE '^[[:space:]]*#' "${crate}/scripts/${leave}" | grep -qw -- "${name#--test }"; then
-      fail "the writers' gate's leave runs no ${name} for a head that moves a page, and" \
-        "${file} reads one: scripts/${leave} names the programs that still run"
+    if [[ ${name} == "--test "* && ${checked} != *"${name}"[!a-z0-9_]* ]]; then
+      fail "no check of nix/checks.nix runs ${name}, and ${file} reads a page: the writers'" \
+        "gate's leave runs no test program for a head that moves one, so a line there that" \
+        "opens \`run = \` names each"
     fi
   done <<< "${found}"
   scripts=""

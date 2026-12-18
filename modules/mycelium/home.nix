@@ -412,6 +412,12 @@ let
     inherit (readers) roundsIn host;
     inherit (refs) readsNames;
   };
+  # What the account's AI use has cost, in whole dollars, and the reader
+  # that reads it from what spend-watch keeps (readers/spend.nix).
+  spend = import ./readers/spend.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./links/reaches.nix { inherit lib; };
@@ -614,9 +620,12 @@ let
     inherit config lib;
     mycelium = nodeFrom;
   };
+  # The hyphae the account's configuration names by their ids, listed
+  # for a rename to read (harness/hyphae-named.nix).
+  hyphaeNamed = import ./harness/hyphae-named.nix { inherit config lib realms; };
   # Where the machine says its sessions' harness keeps its work
-  # (harness-state.nix).
-  harnessState = import ./harness-state.nix {
+  # (harness/state.nix).
+  harnessState = import ./harness/state.nix {
     inherit config lib;
     mycelium = nodeFrom;
   };
@@ -1260,6 +1269,7 @@ in
     typed.options
     runs.options
     saidReaders.options
+    spend.options
   ]
   // eases.options
   // agentsSocket.options
@@ -1272,6 +1282,7 @@ in
   // guards.options
   // pace.options
   // harnessState.options
+  // hyphaeNamed.options
   // tells.options;
 
   config = lib.mkMerge [
@@ -1285,6 +1296,10 @@ in
     { inherit (here) warnings; }
     { inherit (taints) warnings; }
     { inherit (harnessState) warnings; }
+    {
+      inherit (hyphaeNamed) assertions;
+      xdg.configFile = hyphaeNamed.files;
+    }
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
@@ -1295,6 +1310,8 @@ in
     { jitsusama.mycelium.stays = typed.stays; }
     { inherit (runs) assertions warnings; }
     { jitsusama.mycelium.senses.sources = runs.source; }
+    { inherit (spend) warnings; }
+    { jitsusama.mycelium.senses.sources = spend.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1315,6 +1332,9 @@ in
     { inherit (saidReaders) assertions warnings; }
     (lib.mkIf (isLinux && serving) {
       systemd.user = saidReaders.units;
+    })
+    (lib.mkIf (isLinux && serving && spend.sensed) {
+      systemd.user = spend.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such

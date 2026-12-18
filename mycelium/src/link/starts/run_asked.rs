@@ -4,6 +4,7 @@
 use tokio::sync::mpsc;
 
 use super::{ANSWERED_WITHIN, Asked, Asks};
+use crate::placement::Need;
 use crate::run::fed::Pieces;
 use crate::wire::{Ran, Run};
 
@@ -24,6 +25,9 @@ impl Asks {
     /// the end that ran it would wait on input that never came. So
     /// is one that doesn't say it is fed and comes with input, and
     /// the log says either ([`crate::run::fed::Unmatched::refused`]).
+    /// The cores it needs go beside its work ([`Run::cores`]), where
+    /// it says none there already, as the need itself is dropped: the
+    /// machine asked is told the number and weighs nothing by it.
     pub async fn run_fed(
         &self,
         machine: &str,
@@ -41,6 +45,11 @@ impl Asks {
         if let Some(unmatched) = crate::run::fed::Unmatched::of(run.fed.is_some(), fed.is_some()) {
             return Err(unmatched.refused(machine));
         }
+        let needed = |need: &Need| match need {
+            Need::Cores(cores) => Some((*cores).into()),
+            _ => None,
+        };
+        run.cores = run.cores.or_else(|| run.work.needs.iter().find_map(needed));
         run.work = run.work.asked_there();
         let (ran, said) = mpsc::channel(crate::run::BACKLOG);
         self.send(machine, Asked::Run(run, ran, fed), Some(ANSWERED_WITHIN))

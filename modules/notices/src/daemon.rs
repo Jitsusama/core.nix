@@ -216,6 +216,10 @@ pub struct State {
     pub sharing: bool,
     /// Where pictures sent as pixels are written.
     pub pictures: PathBuf,
+    /// Whether a notice has arrived, anew or said again in place, since
+    /// the history's keeper last took this: a burst that holds an
+    /// arrival is kept before any watch is told of it (keeper.rs).
+    pub arrived: bool,
     /// Signals owed to senders, oldest first.
     pub owed: Vec<Signal>,
     /// What's to be asked of senders' daemons, by each notice's id and
@@ -246,8 +250,9 @@ pub struct State {
     /// Every notice's texts made ready for the launcher's searches.
     searched: Searched,
     /// The paged places' rows their watches aren't served, by key, as
-    /// last made, which a search or a `rows` ask answers with.
-    unserved: BTreeMap<String, Value>,
+    /// last made, which a search or a `rows` ask answers with, and which
+    /// what serves the rows mends as they change (served.rs).
+    pub unserved: BTreeMap<String, Value>,
     /// The meeting each sender that tells of them last knocked for, by
     /// its notice's summary, and when.
     knocked: BTreeMap<String, (String, i64)>,
@@ -268,6 +273,7 @@ impl State {
             quiet,
             sharing: false,
             pictures,
+            arrived: false,
             owed: Vec::new(),
             asking: Vec::new(),
             from_bots: Vec::new(),
@@ -485,13 +491,6 @@ impl State {
         self.stopping(notice, Some(chimed), now)
     }
 
-    /// Takes the paged places' rows their watches aren't served now, each
-    /// row by its key, for the searches and `rows` asks answered from then
-    /// on.
-    pub fn unserved(&mut self, rows: BTreeMap<String, Value>) {
-        self.unserved = rows;
-    }
-
     /// The keys of a paged place's rows in its order, the `notices`
     /// place's or History's, which has the read alone but the shell's own:
     /// every notice's there or those of `only`, and of `source` alone where
@@ -548,6 +547,7 @@ impl State {
     /// whose conversation knocked with nothing of it read since makes no
     /// sound (`one_knock`), and is left for the journal to say.
     pub fn notify(&mut self, sent: Sent, now: i64) -> u32 {
+        self.arrived = true;
         let replacing = sent.replaces != 0 && self.holding.is_live(sent.replaces);
         let id = if replacing {
             sent.replaces
@@ -2134,7 +2134,7 @@ mod tests {
         let new = state.notify(sent("New", &[]), 11);
         let (old_key, new_key) = (format!("row:notices:{old}"), format!("row:notices:{new}"));
         let row = json!({ "key": old_key, "name": "Old and read" });
-        state.unserved(BTreeMap::from([(old_key.clone(), row.clone())]));
+        state.unserved.insert(old_key.clone(), row.clone());
         let (every, moved) = state.ask(&json!({ "ask": "rows" }), 12);
         assert_eq!(
             every["keys"],
@@ -2205,7 +2205,7 @@ mod tests {
         assert!(marked, "the old one was read");
         let old_key = format!("row:notices-history:{old}");
         let row = json!({ "key": old_key, "name": "Old and read" });
-        state.unserved(BTreeMap::from([(old_key.clone(), row.clone())]));
+        state.unserved.insert(old_key.clone(), row.clone());
         let asked = json!({ "ask": "rows", "place": "notices-history" });
         let (history, _) = state.ask(&asked, 13);
         let wanted = json!({ "keys": [old_key.clone()], "rows": { old_key: row } });

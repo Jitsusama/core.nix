@@ -72,6 +72,23 @@ pub struct Hold {
     pub memory: u64,
 }
 
+/// What the agents' slice takes of a machine: its memory, in bytes,
+/// and the processors it keeps busy, as cores, once two readings of it
+/// say them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slice {
+    pub cores: Option<f64>,
+    pub memory: u64,
+}
+
+impl From<Hold> for Slice {
+    fn from(hold: Hold) -> Self {
+        let cores = Some(hold.cores);
+        let memory = hold.memory;
+        Self { cores, memory }
+    }
+}
+
 /// How spend-watch's collection stands for a thing with no figure of
 /// its own to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,9 +120,9 @@ pub struct Survey<'a> {
     /// something read it.
     pub holds: &'a HashMap<String, Hold>,
     /// What the agents' slice holds of a machine, by the machine's name,
-    /// where something read it: this machine's own, until a node carries
-    /// another's.
-    pub slices: &'a HashMap<String, Hold>,
+    /// where something read it: this machine's own reader, or the
+    /// machine's node in its record (`machine_uses.rs`).
+    pub slices: &'a HashMap<String, Slice>,
     /// What the machines rented for the work cost; none where
     /// spend-watch says none, or none that is a reading of now.
     pub rent: Option<Rent<'a>>,
@@ -490,7 +507,7 @@ pub fn in_hand_among<'a>(machines: impl IntoIterator<Item = &'a Value>) -> Optio
 pub(crate) mod fixture {
     use serde_json::Value;
 
-    use super::{Cell, Hold, Rent, Survey};
+    use super::{Cell, Hold, Rent, Slice, Survey};
     use crate::ready::Made;
     use crate::said::Said;
     use crate::spoken::Spoken;
@@ -629,7 +646,7 @@ pub(crate) mod fixture {
         spoken: Spoken,
         words: Said,
         pub(crate) holds: HashMap<String, Hold>,
-        pub(crate) slices: HashMap<String, Hold>,
+        pub(crate) slices: HashMap<String, Slice>,
         busy_shares: Vec<f64>,
         stopped: HashMap<String, i64>,
     }
@@ -663,7 +680,9 @@ pub(crate) mod fixture {
             let records: Value = serde_json::from_str(REALM).expect("the contract's realm is JSON");
             Self {
                 holds: used(&records),
-                slices: holds(&records["slice"]),
+                slices: (holds(&records["slice"]).into_iter())
+                    .map(|(name, hold)| (name, hold.into()))
+                    .collect(),
                 busy_shares: serde_json::from_value(records["busy"].clone())
                     .expect("the busy shares kept"),
                 spoken: crate::spoken::spoken(),

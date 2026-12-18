@@ -167,14 +167,30 @@ says and `MarginCatLedge.qml` draws by); the letters and the bag stay
 within it. The drop and the spring are the theme's own drawings, with
 the bag on or with a letter in its jaws too: legs out, legs down for the
 ground, squashed onto it, gathered, sprung. A drop makes a coming for
-one letter 8.0 seconds wherever she sits on her top, and with the
-longest fall 8.5, its letter lying still by 4.7 and 5.2; over the edge
+one letter 8.4 seconds wherever she sits on her top, and with the
+longest fall 8.9, its letter lying still by 5.2 and 5.6; over the edge
 it's the old trot's time and at most a fifth of a second more. No
 coming's news is over 8.5 seconds: from the far end of a
 wide top the trot ran to 9.2, and there it drops in now.
 
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
+
+The bag goes on and comes off through its sit, its own size and in
+sight all the way (Joel, 2026-12-17: "Even his bag changes sizes when
+it is on or off him"; it popped onto its back in one drawing). Setting
+it down it squats with the bag on, sits, and the bag slides down behind
+its rump to the ground where it stays; it rises out of it through its
+half-sit and its squat, bare, the bag lying behind it. Taking it up is
+that backwards: it sits down against the bag and gets up wearing it.
+Seven drawings each way (`Rounds.SLINGS`), each four frames but the sat
+one, held ten, about a quarter of a second more than the two drawings
+it had. Worn, its head and tail are before the bag and its body behind
+it, so no bag is carried over it as a drawing of its own: the worn
+bag's pixels land on the laid bag's, and the ledge's own bag goes as
+the first of the seven takes it up and comes back as the last has set
+it down. A letter in its jaws stays there, following its head down and
+up (`Rounds.SLINGS.jaws`).
 
 The bag is one canvas pack, 20 pixels by 12, the same pixels laid and
 worn, wider and taller than a letter (Joel, 2026-12-16: "the mailbag is
@@ -270,8 +286,8 @@ doesn't go after her; sat with its bag on it blinks as it waits
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
-and sits up holding the letter out inside two and a half seconds of
-getting there; a forepaw sweeps the others out of the bag, drawn back
+and sits up holding the letter out inside 2.7 seconds of getting
+there; a forepaw sweeps the others out of the bag, drawn back
 as they start under its lip and reached as they go, on them until the
 last lies still, and only then does it turn to go and sit
 (`MarginCatFollows.js`'s `sweeps`, the rake it packs with played the
@@ -304,7 +320,7 @@ following and not as leaving and coming back (Joel, 2026-12-15: "follow
 after the kitty when I move windows"; `MarginCatFollows.js`). It packs
 the moment she sets off: up off its seat and to the bag at its trot, a
 pixel a frame, where beside the pile it steps at half that; one rake of
-its forepaw takes the pile in; and the bag goes on, in about 1.7
+its forepaw takes the pile in; and the bag goes on, in about 1.9
 seconds. Where her way is so short that she has sat at her new seat
 before its bag is on, the row waits where it lay, never drawn by her
 with no run of its seen (Joel, 2026-12-15: "i hate how he just appears
@@ -325,8 +341,11 @@ halts with one wag, its hail, and lays the pile out again as ever. As
 she crouches back 110 ms before her first stride and stands 180 ms
 after her last, so does it on any way longer than a trot beside the
 pile (`Trots.SETS`): a crouch two pixels back for seven frames before
-its first stride from a stand, that stride drawn where it stood so
-nothing moves over two pixels; none out of a turn through a step or a
+its first stride from a stand, in its wind-up's own drawing (its eyes
+level, its rump down, its feet where they stood: `Rounds.ALOFT`'s
+`winds`; its jump's squat read as a dip of its head), that stride
+drawn where it stood so nothing moves over two pixels; none out of a
+turn through a step or a
 landing, which are their own ways in; and stood eleven frames after
 its last stride before its hail, on a coming too. It
 jumps each gap where she jumped it, in her shape and time: off the
@@ -570,18 +589,27 @@ frames: letters, bag and puppy keep their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
-floor. A fall is for ground truly gone: a window closed. Known wrong:
-taken into a column she isn't borne, niri parking her tile as it lays
-the column out, so she drops to the floor and walks to her seat, and
-the puppy packs and goes after her as before; so wherever else she
-can't be borne (her window's new place inside another or off the
-screen, or she'd set off already); a puppy afoot that rode with her
-and is set down on her top before she has sat finds no way along it,
-and springs off by the screen's top and drops in by her; and a puppy
-waiting apart on a top of its own doesn't ride hers.
+floor. A fall is for ground truly gone: a window closed. Taken back
+into a column it rides in the same, since her screen keeps the tiles
+that last held her window while niri parks its tile (a real niri,
+2026-12-18: letters and puppy as far out from her before, through and
+after, nothing packed). Known wrong: where she can't be borne (her
+window's new place inside another or off the screen, or she'd set off
+already) she drops to the floor and walks to her seat, and the puppy
+packs and goes after her as before; and a puppy waiting apart on a
+top of its own doesn't ride hers. A puppy afoot that rode with her
+runs on along her top to the bag's place and lays out there (a real
+niri, 2026-12-18): set down a hair off her seat it found no way along
+it, and sprang off by the screen's top.
 
 Her window made narrower than the row is no ground gone: her seat is
-level with it yet, and it goes to her along her top. Known wrong: a
+level with it yet, and it goes to her along her top. Nor is her own
+window moved from under them both, her seat said on it elsewhere and
+she not yet off with it: the row holds where she sits until she goes
+(`Grounds.reads`; a real niri at a sixteenth of its pace, 2026-12-18:
+taken back into its stack, the tiles were heard before she rode, and
+pile, bag and puppy fell to the floor and shook). Known wrong: she
+walks off instead of riding there, and the row falls then; a
 row part off the glass is judged by the part on it; and a window
 between her top's end and both edges leaves the puppy no round from
 the floor, and it springs; its top is asked only as her screen says

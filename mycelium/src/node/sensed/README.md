@@ -19,6 +19,11 @@ read a cell's records. Each module beside it keeps one part apart:
   line for each cell and machine it lists, as either moves and each
   minute, reading only what moved: no machine at a session's move,
   and the one machine a move names.
+- `machine_said.rs`: what a machine's line says beside its reach and
+  its sessions, from the record the node keeps of it: the commits
+  its system and its harness were built from, its last update, its
+  node's build and start, and each disk's hundredths in use, by
+  fives that move only a whole step from the one last said.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or

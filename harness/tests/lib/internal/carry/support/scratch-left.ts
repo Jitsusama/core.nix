@@ -27,7 +27,8 @@ function leftScratch(made: string[]): string {
 
 /** What a done file says stayed where {@link leftScratch}'s was packed. */
 export const HIDDEN = {
-	stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+	stayed: [{ path: ".env", why: "a hidden name", needed: true, bytes: 8 }],
+	stayedNeededBytes: 8,
 };
 
 /** What an arrival is told of {@link leftScratch}'s, laid whole. */

@@ -3,19 +3,37 @@
 //! begins, so a run starts in the fence its machine says and in no
 //! other.
 
+use std::path::Path;
+
+use super::run_beside::Told;
 use super::{Shared, refused, spares};
 use crate::declared::Kind;
-use crate::run::stranger;
+use crate::run::{self, stranger};
 use crate::store::Store;
 use crate::wire::By;
 use crate::{declared, facts};
+
+/// The shell a run here goes through: for the person's run sent here as
+/// an agent's ([`super::asked_by`]), one that reads no profile of `home`,
+/// the node's own, nor of the `HOME` its launcher gives it, which the
+/// agent may have written, and finds no tool in either; the login shell
+/// for every other.
+pub(super) fn shell_for(asked_by: Option<By>, home: &Path) -> run::Shell<'_> {
+    if asked_by == Some(By::Person) {
+        run::Shell::Plain { home }
+    } else {
+        run::Shell::Login
+    }
+}
 
 impl<S: Store> Shared<S> {
     /// The launcher a run `by` asks goes through here, standing on
     /// `ground` where it was judged, from machine `from`; it keeps in
     /// `started` the folder a judged run entered and what it was spared.
     /// One an agents' machine `beside` asked goes through the words this
-    /// machine declares for such a run, so its launcher is told every one;
+    /// machine declares for such a run, so its launcher is told every one,
+    /// and the cores `beside` holds where the run said some
+    /// ([`super::run_beside::told`]);
     /// and a `stranger`'s, whoever asked it, through the words
     /// declared for one and no other ([`Self::strangers_launcher`]),
     /// kept in `started` as one and spared no tree shared to its
@@ -25,7 +43,7 @@ impl<S: Store> Shared<S> {
         by: By,
         ground: Option<&spares::Ground>,
         from: &str,
-        (beside, stranger): (bool, bool),
+        (beside, stranger): (Option<Told>, bool),
         started: &mut serde_json::Value,
     ) -> Result<Vec<String>, String> {
         let declarers = &self.runs.declarers;
@@ -39,12 +57,14 @@ impl<S: Store> Shared<S> {
                 self.strangers_launcher(from)
             }
             By::Person => Ok(Vec::new()),
-            By::Agent(kind) if beside => {
-                declared::launcher_beside(&self.declared, kind, declarers).map_err(in_its_fence)
+            By::Agent(kind) => match beside {
+                Some(Told(cores)) => {
+                    let cores = cores.map(Into::into);
+                    declared::launcher_beside(&self.declared, kind, declarers, cores)
+                }
+                None => declared::launcher(&self.declared, kind, declarers),
             }
-            By::Agent(kind) => {
-                declared::launcher(&self.declared, kind, declarers).map_err(in_its_fence)
-            }
+            .map_err(in_its_fence),
         };
         let launcher = launcher.inspect_err(|why| {
             if ground.is_some() {

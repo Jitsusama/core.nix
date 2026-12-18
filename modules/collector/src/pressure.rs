@@ -21,7 +21,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Map, Value, json};
 
 use crate::beside::{Counts, Free};
-use crate::cgroups::Reading;
+use crate::cgroups::{self, Reading};
 use crate::otlp::Span;
 use crate::stalls::{self, Stalls};
 use crate::store::Store;
@@ -245,7 +245,8 @@ impl Watching {
                 let slice = source.file.parent().unwrap_or(root);
                 let counts = Counts::of(root, slice);
                 let (free, beside) = (|| Free::of(root), || Reading::of(root, slice, at));
-                if let Some(stall) = stalls.read(at, totals, counts, free, beside) {
+                let waited = || cgroups::waited(root, slice);
+                if let Some(stall) = stalls.read(at, totals, counts, free, waited, beside) {
                     ended.push(stalls::span(&source.place, &stall, (random(16), random(8))));
                 }
             }

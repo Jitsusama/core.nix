@@ -19,6 +19,7 @@ fn a_cell_kept_under_another_key_keeps_each_record_at_its_count() {
         id: "sense@9".to_owned(),
         why: "not a sense".to_owned(),
         named: None,
+        shut: false,
     });
     tray.stand(&cells(&[("aaaaaa", sensing.clone())]), 1_000);
     let (seq, before) = (tray.seq(), read_by(&tray, "aaaaaa", 0));

@@ -138,8 +138,10 @@ shipped and tested.
   hold. Nothing is refused on a word not found, since one
   really said can lie where the look doesn't reach. A session
   the hypha's record doesn't name states it freely, and a cell
-  takes one so stated as its own once. One that holds a name
-  its cell coined (an id, an address, a path, code) is said
+  takes one so stated as its own once. A statement that holds
+  a name its cell coined (an id, an address, a path, code) is
+  refused, the first included, and told to say what each thing
+  is; one a hand or an older harness left so is said
   again in words that read cold on no word, once, since what
   it is said into reads cold. A `germinate` that
   puts its session on the new hypha answers with how to state
@@ -373,7 +375,8 @@ shipped and tested.
 - **One live session at a tip**: `extend` and `inoculate` refuse to
   put a second live session on a hypha, and say to germinate a ramus
   for a piece of its work, or on a room to start it with
-  `mesh_sprout` (`sessions/one-at-the-tip.ts`). A session
+  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
+  `sessions/at-the-tip.ts`). A session
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
@@ -451,6 +454,22 @@ shipped and tested.
   session's model and thinking level, so it never falls to
   whatever pi's default says. A `command` the call gives, or an
   agent a realm starts in pi's place, keeps its own.
+- **On its kind's model**: an `inoculate` that says the `kind` of
+  work it hands over, one of `mesh_sprout`'s eight, and names no
+  model starts a fresh pi on the kind's role (`--model role/find`),
+  at its table's effort unless the call names `thinking`
+  (`verbs/spawn-model.ts`). It does so only where the pi starts on
+  this machine, this session's own pi holds the role as a model and
+  can ask a model this machine's table names for it;
+  on another machine, where the session is one taken up again, or
+  where a realm starts another agent in pi's place, it runs as the
+  line above says, and the answer says why the kind chose nothing.
+  A word that is no kind, or a kind beside `command`, opens nothing.
+- **Handed its kind**: a session a node sprouted reads the kind of
+  work its seed hands over as its start takes the seed, says it on
+  the session's bus and waits for whoever moves the session onto
+  the kind's model, before the sprout's words go
+  (`lib/roles/handed.ts`, `wiring/session.ts`).
   The same cases as reopen-sessions' leave it out, and so do
   another terminal or layout, any other command and another
   machine; a launcher that doesn't take it leaves the window to
@@ -637,6 +656,26 @@ shipped and tested.
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
+- **A start on a hypha a session holds**: a hypha has one live
+  session, so a second start on it would be refused where that
+  session stands. The same `--start` therefore says first who holds
+  the hypha, whatever `startHost` is: its only line is `held
+  <address> <machine> <session> <live|parked>` and it exits 0, with
+  nothing opened and no host asked, for the launcher to go to that
+  session, waking it where it is parked. The fields are split by
+  single spaces; the address and the machine are `-` where unknown,
+  and the machine is another's where the session's presence says
+  so. `scripts/spawn-decide.ts --holder` asks only that, before a
+  start this machine decides nothing of, as one on another machine:
+  the same line and exit 0, or nothing and exit 3 where no session
+  holds it or no hypha is named. Who holds it is the judge's of one
+  live session at a tip (`sessions/at-the-tip.ts`), so an ended
+  session, a presence that can't be told and a session asking of
+  itself hold nothing, and a presence that lags misses its session
+  until it is written. The judge is loaded only where the hypha's
+  record names a session still attached or a presence file says
+  the hypha and no end (`starts/held-start.ts`); any other start
+  goes on at once, as it did.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
   session attached to the loaded hypha. A hosted conversation can't
   switch its log, which its host owns, so there it asks the realm's
@@ -723,7 +762,9 @@ shipped and tested.
   and `pi-fence census` says it. Said with the id of a hypha
   whose session was begun fenced by default, it begins that
   session again with none, on its own conversation and log, from
-  its next start. A reopen, a start on another machine, a room
+  its next start. A reopen, a start on another machine, a room,
+  a machine whose declaration says pi fences itself
+  (`lib/internal/fence/fence-machine-says.ts`)
   and a command that isn't pi are as they were. One the launcher
   starts is listed for the fence by its id, since the launcher
   hands on no environment.
@@ -1202,11 +1243,18 @@ while it waits its turn leaves without running.
   closes on a worker machine its node is asked once more who
   asked the session's start, and it is held as theirs where the
   node may say they did or gives no answer: the stricter of the
-  two readings. And a hypha a cell asked for is held as theirs
-  where a line of their own stands in the log of the session
-  that closes it, so work they took up after it was made is not
-  closed without them. The logs of the hypha's other sessions
-  are read for one too
+  two readings. A line of theirs in a session a cell asked for
+  does not make that cell's work their ask: the line is what is
+  theirs, and it is delivered once the run it began ends on a
+  finished reply. So a hypha a cell asked for is held as theirs
+  by the session that closes it only where the newest line they
+  typed there has no finished reply (its run failed, was cut
+  short or never began), and the row says so
+  (`lib/internal/session/line-unanswered.ts`); a session's own
+  end by `mesh_end` holds for the same, by the one judge of
+  whose a hypha's work is (`lib/mesh/whose-work.ts`). The logs
+  of the hypha's other sessions are read without how each reply
+  ended, so a line of their own in one holds the close as before
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
   its record lists and each another machine keeps beside its
   README. A line that only answered what its session asked them
