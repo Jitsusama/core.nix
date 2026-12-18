@@ -32,6 +32,11 @@
  * peer, since the sender named another cell, and a need put so starts
  * no cell, since the sender never said what it is about: a finding
  * written to a cell long ended would otherwise start one to read it.
+ *
+ * An answer refused so, an fyi or a finding naming what it answers in
+ * `re`, goes on too, still naming it: to those cells, or with none to
+ * the cell a record names as starting the ended one, and to no need.
+ * A question or a hold stays refused, with the way said.
  */
 
 import { isMachineName } from "../../../lib/internal/machine/machine.ts";
@@ -40,6 +45,7 @@ import { ROWS_MOST } from "../../../lib/mesh/chemosense.ts";
 import {
 	type GoesOn,
 	goesOn,
+	type Sent,
 	sentOnLead,
 	wentOnSaid,
 } from "../../../lib/mesh/finding-goes-on.ts";
@@ -241,14 +247,17 @@ export async function unheardRead(
 /** mesh_send as a session's tool calls it. */
 type Send = (at: Local, params: SendParams) => Promise<Answer>;
 
-/** Whether a send is a finding of its own, which answers and replaces nothing. */
-function isBareFinding(params: SendParams): boolean {
-	return (
-		params.intent === "finding" &&
-		!params.re &&
-		!params.supersedes &&
-		params.notMine === undefined
-	);
+/**
+ * What of a send may go on: a finding of its own, which answers and
+ * replaces nothing, or an fyi or finding that names what it answers.
+ * Nothing for any other send, which stays as it was answered.
+ */
+function goingOn(params: SendParams): Sent | undefined {
+	const { intent } = params;
+	if (params.supersedes || params.notMine !== undefined) return undefined;
+	const answers = Boolean(params.re);
+	if (intent === "finding") return { intent, answers };
+	return intent === "fyi" && answers ? { intent, answers } : undefined;
 }
 
 /** The words an answer says. */
@@ -275,10 +284,12 @@ const STARTS_NO_CELL =
 	"A need the mesh puts for a finding starts no cell: put one yourself, with about in your own words, where a cell should hold it.";
 
 /**
- * The finding sent where `on` says, opening with why it came. A need
- * about the finding's own words is found by its text, so that goes as
- * it was written: the opening's words would be read as its work. A
- * need is put through a session that may start no cell for it.
+ * The send made where `on` says, opening with why it came. An answer
+ * goes as it was written but for where and that opening, so it still
+ * names what it answers. A need about the finding's own words is
+ * found by its text, so that goes as it was written: the opening's
+ * words would be read as its work. A need is put through a session
+ * that may start no cell for it.
  */
 function sentOn(
 	send: Send,
@@ -286,6 +297,13 @@ function sentOn(
 	params: SendParams,
 	on: GoesOn,
 ): Promise<Answer> {
+	if (params.re) {
+		return send(at, {
+			...params,
+			text: `${sentOnLead(on)} ${params.text}`,
+			to: on.to.map(homeOf).join(", "),
+		});
+	}
 	const toNeed = on.to.length === 0;
 	const byItsText = toNeed && on.about === undefined;
 	const { startForNeed: _starts, ...startsNone } = at;
@@ -300,20 +318,21 @@ function sentOn(
 }
 
 /**
- * Send as `send` does, and send a finding on where it was refused for
- * one cell alone that no presence holds. A send that named more, was
- * written anywhere or left out a second address stands as it was
- * answered, each way said for its sender to take: what went on beside
- * it could reach one cell twice. The answer says why the cell was not
- * written to and where the finding went, then what that send
- * answered; one that went nowhere stays the tool's error.
+ * Send as `send` does, and send a finding or an answer on where it
+ * was refused for one cell alone that no presence holds. A send that
+ * named more, was written anywhere or left out a second address stands
+ * as it was answered, each way said for its sender to take: what went
+ * on beside it could reach one cell twice. The answer says why the
+ * cell was not written to and where the send went, then what that
+ * send answered; one that went nowhere stays the tool's error.
  */
 export async function sendOrOn(
 	send: Send,
 	at: Local,
 	params: SendParams,
 ): Promise<Answer> {
-	if (!isBareFinding(params)) return send(at, params);
+	const sent = goingOn(params);
+	if (sent === undefined) return send(at, params);
 	const left: KnownCell[] = [];
 	const first = await send(
 		{ ...at, leftOut: (cells) => left.push(...cells) },
@@ -323,7 +342,7 @@ export async function sendOrOn(
 	const alone = others.length === 0 && refusedOf(first) === 1;
 	if (cell === undefined || !alone || wasSent(first)) return first;
 	const now = new Date();
-	const on = goesOn(cell, now);
+	const on = goesOn(cell, now, sent);
 	if (on === undefined) return first;
 	const answered = await sentOn(send, at, params, on);
 	const went = `${wentOnSaid(on, now)} ${textOf(answered)}`;

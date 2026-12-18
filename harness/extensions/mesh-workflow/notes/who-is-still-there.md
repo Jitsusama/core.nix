@@ -32,7 +32,9 @@ when such a file names that address, the node let it go after
 the asker asked and has kept it gone two minutes, and the
 address hasn't spoken in this realm since; it still goes to
 whoever else it names. It is refused only where a record
-says the asker's cell ended, and the refusal says so: an
+says the asker's cell ended, and the refusal says so, unless
+it is an fyi or a finding, which then goes on by itself to a
+cell that holds the ended one's work: an
 asker whose session answers under another address is written
 to there, and one no record says ended is written to and its
 answer kept (see [mesh_send](mesh-send.md)). Inside the two
