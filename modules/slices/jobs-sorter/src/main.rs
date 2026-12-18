@@ -168,10 +168,12 @@ mod tiers;
 mod whose;
 
 use std::collections::{HashMap, HashSet};
+use std::ffi::{c_int, c_long};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
+use std::rc::Rc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -2959,15 +2961,37 @@ fn scoped_line(
     whose::said(&scope, &parent, environ)
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "uptime is never negative, and far inside a u64 in milliseconds"
-)]
+/// The kernel's time on a 64-bit machine, as `clock_gettime` writes it.
+#[repr(C)]
+struct Time {
+    seconds: c_long,
+    nanoseconds: c_long,
+}
+
+/// The clock a process's start is told by: the time since the machine
+/// started, its sleep counted, which is what /proc/uptime says.
+const CLOCK_BOOTTIME: c_int = 7;
+
+unsafe extern "C" {
+    fn clock_gettime(clock: c_int, time: *mut Time) -> c_int;
+}
+
+/// How long the machine has been up, in the ticks a process's start is
+/// told in. The kernel's clock is asked, which needs no file: on 18
+/// December /proc/uptime was opened and read four times a second, once
+/// for each scope a pass asked the age of.
 fn uptime_ticks() -> Option<u64> {
-    let text = fs::read_to_string("/proc/uptime").ok()?;
-    let seconds: f64 = text.split_whitespace().next()?.parse().ok()?;
-    Some((seconds * 1000.0) as u64 / MS_PER_TICK)
+    let mut time = Time {
+        seconds: 0,
+        nanoseconds: 0,
+    };
+    // SAFETY: `time` outlives the call, which writes nothing else.
+    if unsafe { clock_gettime(CLOCK_BOOTTIME, &raw mut time) } != 0 {
+        return None;
+    }
+    let seconds = u64::try_from(time.seconds).ok()?;
+    let nanoseconds = u64::try_from(time.nanoseconds).ok()?;
+    Some((seconds * 1000 + nanoseconds / 1_000_000) / MS_PER_TICK)
 }
 
 fn samples(scope: &Path) -> Vec<Sample> {
@@ -4414,13 +4438,12 @@ fn rank_for_memory(
         .collect();
     let listing = found
         .iter()
-        .flat_map(|(_, found)| found.iter().map(|(_, cgroup)| &**cgroup));
+        .map(|(dir, found)| (&**dir, by_cgroup(found).map(|(cgroup, _)| cgroup).collect()));
     let ran = ranks.ran.since(listing, real_time::used);
     for (dir, found) in &found {
-        let pids: Vec<u32> = found
-            .iter()
-            .filter(|(_, cgroup)| ran.contains(&**cgroup))
-            .map(|(pid, _)| *pid)
+        let pids: Vec<u32> = by_cgroup(found)
+            .filter(|(cgroup, _)| ran.contains(cgroup))
+            .flat_map(|(_, listed)| listed.iter().map(|(pid, _)| *pid))
             .collect();
         real_time::take(&pids, dir, warned);
     }
@@ -4432,6 +4455,15 @@ fn rank_for_memory(
         &settings.by_quest,
         warned,
     );
+}
+
+/// What a walk `found`, a cgroup at a time with the processes it lists:
+/// a walk says a cgroup's together, each sharing its path, so a thousand
+/// processes are told apart by which path they hold, not by its letters.
+fn by_cgroup(found: &[census::Found]) -> impl Iterator<Item = (&Path, &[census::Found])> {
+    found
+        .chunk_by(|one, next| Rc::ptr_eq(&one.1, &next.1))
+        .map(|listed| (&*listed[0].1, listed))
 }
 
 /// Where each watched slice's terminals send their busy work, under the
@@ -5198,6 +5230,15 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_kernels_clock_says_how_long_the_machine_has_been_up_as_its_file_does() {
+        let file = fs::read_to_string("/proc/uptime").unwrap();
+        let seconds: f64 = file.split_whitespace().next().unwrap().parse().unwrap();
+        let asked = uptime_ticks().unwrap();
+        let apart = asked.abs_diff(seconds.round().to_string().parse::<u64>().unwrap() * 100);
+        assert!(apart < 300, "{asked} ticks asked, {seconds} s read");
+    }
 
     #[test]
     fn a_look_at_the_room_counts_a_wait_unread_as_waiting_and_an_empty_slice_as_none() {

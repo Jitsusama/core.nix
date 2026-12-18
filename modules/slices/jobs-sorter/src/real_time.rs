@@ -15,6 +15,11 @@
 //! the sorter's time, to find what the look before had found. A thread
 //! given real time as it sleeps runs ahead of nothing until it runs, and
 //! then its cgroup has run.
+//!
+//! A cgroup's use counts all that the cgroups under it used, so one that
+//! has used nothing since the last look holds none that has, and none
+//! under it is asked: asking each of 170 idle scopes what it had used was
+//! then the most the sorter opened, a file each.
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::{c_int, c_ulong};
@@ -48,14 +53,17 @@ pub struct Ran {
 }
 
 impl Ran {
-    /// Which of `cgroups` have used the processors since each was last
-    /// asked of, `used` saying what one has, in any unit that only grows:
+    /// Which of the cgroups listed under each of `roots`, the root itself
+    /// among them where it lists processes, have used the processors
+    /// since each was last asked of, `used` saying what one has, in any
+    /// unit that only grows and counts what the cgroups under it used:
     /// one not asked of before has, and so has one whose use can't be
-    /// read. Every [`WHOLE`] asks all have. A cgroup not among them is
-    /// forgotten.
+    /// read. Under a root that has used nothing since, none is asked and
+    /// none has. Every [`WHOLE`] asks all have. A cgroup not among them
+    /// is forgotten.
     pub fn since<'a>(
         &mut self,
-        cgroups: impl IntoIterator<Item = &'a Path>,
+        roots: impl IntoIterator<Item = (&'a Path, Vec<&'a Path>)>,
         used: impl Fn(&Path) -> Option<u64>,
     ) -> HashSet<&'a Path> {
         self.looks += 1;
@@ -65,24 +73,41 @@ impl Ran {
         }
         let mut now = HashMap::new();
         let mut ran = HashSet::new();
-        for cgroup in cgroups {
-            if now.contains_key(cgroup) {
-                continue;
-            }
-            match used(cgroup) {
-                Some(used) => {
-                    if self.used.get(cgroup) != Some(&used) {
+        for (root, cgroups) in roots {
+            let still = self.asked(root, &used, &mut now);
+            for cgroup in cgroups {
+                if cgroup == root {
+                    if !still {
                         ran.insert(cgroup);
                     }
-                    now.insert(cgroup.to_path_buf(), used);
-                }
-                None => {
+                } else if now.contains_key(cgroup) {
+                    // Listed twice, and asked of the first time.
+                } else if let Some((path, had)) =
+                    still.then(|| self.used.remove_entry(cgroup)).flatten()
+                {
+                    now.insert(path, had);
+                } else if !self.asked(cgroup, &used, &mut now) {
                     ran.insert(cgroup);
                 }
             }
         }
         self.used = now;
         ran
+    }
+
+    /// Asks what `cgroup` has used, keeping the answer in `now`, and says
+    /// whether that is what it had used when last asked.
+    fn asked(
+        &self,
+        cgroup: &Path,
+        used: impl Fn(&Path) -> Option<u64>,
+        now: &mut HashMap<PathBuf, u64>,
+    ) -> bool {
+        let Some(used) = used(cgroup) else {
+            return false;
+        };
+        now.insert(cgroup.to_path_buf(), used);
+        self.used.get(cgroup) == Some(&used)
     }
 }
 
@@ -250,6 +275,8 @@ mod tests {
         fn gettid() -> c_int;
     }
 
+    use std::cell::RefCell;
+
     #[test]
     fn a_policy_is_read_apart_from_the_reset_on_fork_beside_it() {
         assert_eq!(plain(2), Some(SCHED_RR));
@@ -257,19 +284,73 @@ mod tests {
         assert_eq!(plain(SCHED_OTHER | SCHED_RESET_ON_FORK), Some(0));
     }
 
-    /// Which of the cgroups a and b have run, a having used `a` and b `b`.
+    /// Which of the cgroups a and b have run, a having used `a` and b `b`,
+    /// each a root that lists processes itself, and a listed twice.
     fn ran(looked: &mut Ran, a: Option<u64>, b: Option<u64>) -> Vec<&'static str> {
         let used = |cgroup: &Path| if cgroup == Path::new("/c/a") { a } else { b };
-        let mut ran: Vec<&str> = looked
-            .since(
-                [Path::new("/c/a"), Path::new("/c/b"), Path::new("/c/a")],
-                used,
-            )
-            .into_iter()
-            .filter_map(Path::to_str)
-            .collect();
+        let (a, b) = (Path::new("/c/a"), Path::new("/c/b"));
+        sorted(looked.since([(a, vec![a, a]), (b, vec![b])], used))
+    }
+
+    fn sorted(ran: HashSet<&Path>) -> Vec<&str> {
+        let mut ran: Vec<&str> = ran.into_iter().filter_map(Path::to_str).collect();
         ran.sort_unstable();
         ran
+    }
+
+    /// Which of the scopes x and y under the slice /c/s have run, the
+    /// slice having used `slice`, x `x` and y 9, with each cgroup `asked`
+    /// of added to it.
+    fn under(
+        looked: &mut Ran,
+        (slice, x): (u64, u64),
+        asked: &RefCell<Vec<String>>,
+    ) -> Vec<&'static str> {
+        let used = |cgroup: &Path| {
+            let name = cgroup.to_str().unwrap_or_default();
+            asked.borrow_mut().push(name.to_owned());
+            Some(match name {
+                "/c/s" => slice,
+                "/c/s/x" => x,
+                _ => 9,
+            })
+        };
+        let scopes = vec![Path::new("/c/s/x"), Path::new("/c/s/y")];
+        sorted(looked.since([(Path::new("/c/s"), scopes)], used))
+    }
+
+    #[test]
+    fn none_under_a_cgroup_that_has_not_run_is_asked() {
+        let (mut looked, asked) = (Ran::default(), RefCell::new(Vec::new()));
+        assert_eq!(under(&mut looked, (14, 5), &asked), ["/c/s/x", "/c/s/y"]);
+        asked.borrow_mut().clear();
+        assert_eq!(under(&mut looked, (14, 5), &asked), [""; 0]);
+        assert_eq!(*asked.borrow(), ["/c/s"], "the slice alone");
+    }
+
+    #[test]
+    fn one_under_a_cgroup_that_ran_is_asked_and_has_run_only_if_it_did() {
+        let (mut looked, asked) = (Ran::default(), RefCell::new(Vec::new()));
+        under(&mut looked, (14, 5), &asked);
+        under(&mut looked, (14, 5), &asked);
+        assert_eq!(
+            under(&mut looked, (15, 6), &asked),
+            ["/c/s/x"],
+            "what each had used is kept through a look that asked neither"
+        );
+    }
+
+    #[test]
+    fn one_first_listed_under_a_cgroup_that_has_not_run_is_looked_in() {
+        let mut looked = Ran::default();
+        let used = |_: &Path| Some(5);
+        let (slice, x, y) = (Path::new("/c/s"), Path::new("/c/s/x"), Path::new("/c/s/y"));
+        looked.since([(slice, vec![x])], used);
+        assert_eq!(
+            looked.since([(slice, vec![x, y])], used),
+            HashSet::from([y]),
+            "one moved in as it slept"
+        );
     }
 
     #[test]
@@ -294,11 +375,12 @@ mod tests {
     fn a_cgroup_that_went_and_came_again_is_looked_in_anew() {
         let mut looked = Ran::default();
         let used = |_: &Path| Some(5);
-        looked.since([Path::new("/c/a")], used);
-        looked.since([Path::new("/c/b")], used);
+        let (a, b) = (Path::new("/c/a"), Path::new("/c/b"));
+        looked.since([(a, vec![a])], used);
+        looked.since([(b, vec![b])], used);
         assert_eq!(
-            looked.since([Path::new("/c/a")], used),
-            HashSet::from([Path::new("/c/a")]),
+            looked.since([(a, vec![a])], used),
+            HashSet::from([a]),
             "one of its name that had used as much"
         );
     }
