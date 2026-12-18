@@ -4034,10 +4034,19 @@ fn it_says_what_it_takes_a_word_a_line() {
         "lent-only\nwaits-behind\n"
     );
     assert_eq!(takes(), every);
+    // A machine that sends its runs away turns none back for the
+    // sessions it holds, so it doesn't say that it holds them.
+    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
+    fs::write(config.path().join("nix-offload/holds-sessions"), "{}").unwrap();
+    assert_eq!(
+        takes(),
+        every,
+        "a machine that doesn't build for itself said it holds sessions"
+    );
+    fs::remove_file(config.path().join("nix-offload/holds-sessions")).unwrap();
     // #8091's second round, F42 and F63: changed-checks told a run this
     // machine turned away that `--here` runs it, having no way to know
     // the machine builds for itself. It's said here, last.
-    fs::create_dir_all(config.path().join("nix-offload")).unwrap();
     fs::write(config.path().join("nix-offload/builds-itself"), "").unwrap();
     assert_eq!(
         takes(),
