@@ -105,7 +105,8 @@ export function createElsewhere(
 		wakeFor,
 		/**
 		 * The minute's look: what is kept of the parked is read afresh, for
-		 * a presence rewritten under markers that stand as they were.
+		 * a presence rewritten under markers that stand as they were, and
+		 * a parked session still without one is from now heard by its marker.
 		 */
 		lookedAround: () => parked.forget(),
 	};

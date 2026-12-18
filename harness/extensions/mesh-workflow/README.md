@@ -688,7 +688,10 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   kept between landings and read again when the markers'
   folder changes and at each minute's look
   (`lib/mesh/parked-here.ts`), so a message carried in for
-  one still wakes it. A `.read-<address>` marker
+  one still wakes it. While a parked session's presence can't
+  be read nothing is kept and every file is read; one still
+  unread after a look ended parked, and is heard from then by
+  the addresses its marker names. A `.read-<address>` marker
   per peer records the last message it was handed, so a reload
   catches up on what arrived while it was away; a peer that
   has never read catches up on the last hour. A catch-up lists
