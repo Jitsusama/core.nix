@@ -36,7 +36,8 @@ work tolerating what it minds is asked again
 saying it tolerates that, by the keys the node's refusal names. One being emptied of its
 sessions refuses work and its refusal names no key, so every ask says it tolerates that
 unasked: the gatherer starts nothing there and only reads, and such a machine's lines are
-wanted before any other's, since it is let go next. A run asked from a
+wanted before any other's, since it is let go next. So does one whose work disk is too
+full to take new work, and every ask says it tolerates that too. A run asked from a
 hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
 a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
 the script goes without its comments and what is asked about many sessions goes in as many
@@ -156,6 +157,9 @@ as long as the pass before reached it and wrote a line: each such pass costs wha
 does, a fifth of a second of this machine's processor and a kilobyte written as measured,
 and one that writes none is tried a settle on as any end is, to its three. One first met
 is met the once: a pass of it more is of a machine a pass wasn't done with, to its three.
+A machine owed a pass, which the node doesn't name as that pass begins, was asked nothing:
+its node may be down while it takes a build, and a node lists no machine it can't reach.
+So it is tried on as one out of reach is, and said where it is given up.
 Only the node's own list chooses it, and what is kept here, never a session's word. It
 still needs this machine awake as the other comes back, or its start, which gathers from
 every one.
@@ -484,6 +488,11 @@ TOLERATING = ": ask again with --tolerate "
 # reads there, and a machine being emptied is the one let go next. checks.nix holds it to
 # core's mycelium.
 EMPTYING = "cordoned"
+# The key a machine whose work disk is too full refuses new work by. The node tells no flag
+# past it either, since work begun there may fail to write; the gatherer begins none, and
+# a machine so full is one a keeper would let go, which waits on its lines. So every ask
+# says it tolerates this too. checks.nix holds it to core's mycelium.
+FULL = "disk-full"
 # The most bytes the node carries as one run's command at its worker socket, where a session
 # in a hold asks, its words joined by spaces; a run past it is refused before it leaves. A
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
@@ -579,6 +588,9 @@ UNSHOWN = "it lists no log, though one is known of there"
 # What one is out of reach for where it says so itself: the home its run was shown holds no
 # log, and one beside it does.
 ELSEWHERE = "it lists no log of the run's own account, and another's home there holds one"
+# Why a machine owed a pass is tried again where the node named it to none: one whose node
+# is down a while, as it is when it takes a build, is listed by no node meanwhile.
+UNLISTED = "the node named no such machine as its pass began"
 HUNG_UP = "the node hung up"
 FAILING = "its pass failed"
 # Why a log this machine holds as long gets no line where it lies.
@@ -1062,7 +1074,7 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     held waiting to be read, and fills nothing here. One that said its `end` is left a
     moment to end by itself, which its seconds count, and any other is stopped at once.
     """
-    keys = dict.fromkeys([EMPTYING, *ask.tolerates.get(machine, ())])
+    keys = dict.fromkeys([EMPTYING, FULL, *ask.tolerates.get(machine, ())])
     minds = [word for key in keys for word in ("--tolerate", key)]
     words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
     words_sent += ["--folder", BEGINS_IN, "--", "sh", "-c", ask.script, "far", *asked]
@@ -2186,6 +2198,20 @@ def unfinished(one: From | None, session: str | None) -> str | None:
     return next(unsettled, None)
 
 
+def left(end: End, one: From | None, machines: list[From] | None) -> str | None:
+    """Say why a pass left an end to be tried again, or nothing where it is settled.
+
+    A pass that failed left every end. A machine owed a pass of its own, which the node
+    named to none as it began, was asked nothing and is left as one out of reach is: a
+    session's end on a machine named no longer is said let go, and not here.
+    """
+    if machines is None:
+        return FAILING
+    if one is None and end.session is None:
+        return UNLISTED
+    return unfinished(one, end.session)
+
+
 @dataclass
 class Watch:
     """The watch as it goes: when every machine is due, the ends waiting, and the node."""
@@ -2443,12 +2469,13 @@ class Watch:
         back into reach has another for as long as the last wrote a line of it, and soon,
         since it may hold more logs than three passes read and is kept up for this. One
         first met has its passes as a machine a pass wasn't done with has, and is said so.
+        A machine owed a pass, which the node named to none, has its passes all the same.
         """
         by = {one.machine: one for one in machines or []}
         more: list[End] = []
         for end in ripe:
             one = by.get(end.machine)
-            why = unfinished(one, end.session) if machines is not None else FAILING
+            why = left(end, one, machines)
             on = end.came == BACK and wrote(one)
             if why and (end.tries + 1 < TRIES or on):
                 due = time.monotonic() + self.ask.paces.on if on else self.settles()

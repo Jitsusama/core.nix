@@ -498,7 +498,7 @@ fn each_note_its_line_shows_him_is_in_the_journal_once_its_frame_is_drawn() {
     opened.window.draw().expect("it draws");
     let typed = journal::tests::next(&heard).expect("whose the keys are");
     assert!(
-        typed.ends_with("\nPORTAL_TYPES_TO=the cell\nPORTAL_BY=a key\n"),
+        typed.ends_with("\nPORTAL_TYPES_TO=the cell\nPORTAL_BY=a key\nPORTAL_HIS=yes\n"),
         "a key typed to the cell was said as {typed:?}"
     );
     assert_eq!(

@@ -151,12 +151,9 @@ enum Carried {
     },
     JoinBack(crate::wire::JoinBack),
     Sessions,
-    Settle {
-        session: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        tree: Option<String>,
-    },
+    Settle(super::settle::Trees),
     LayAhead(crate::wire::LayAheadAsked),
+    SettleLanded(super::settle::landed::Arrival),
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -224,8 +221,9 @@ impl Carried {
             Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::JoinBack(join) => Self::JoinBack(join),
             Asked::Sessions => Self::Sessions,
-            Asked::Settle { session, tree } => Self::Settle { session, tree },
+            Asked::Settle(of) => Self::Settle(of),
             Asked::LayAhead(asked) => Self::LayAhead(asked),
+            Asked::SettleLanded(of) => Self::SettleLanded(of),
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -301,8 +299,9 @@ impl Carried {
             Self::Uses { sessions } => Asked::Uses { sessions },
             Self::JoinBack(join) => Asked::JoinBack(join),
             Self::Sessions => Asked::Sessions,
-            Self::Settle { session, tree } => Asked::Settle { session, tree },
+            Self::Settle(of) => Asked::Settle(of),
             Self::LayAhead(asked) => Asked::LayAhead(asked),
+            Self::SettleLanded(of) => Asked::SettleLanded(of),
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

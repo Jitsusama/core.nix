@@ -11,6 +11,7 @@ mod at_home;
 mod fenced;
 mod its_cell;
 mod off_home;
+mod stays;
 pub(super) mod surface;
 
 /// Keeps what `skiff` logs from here on in memory, and answers what

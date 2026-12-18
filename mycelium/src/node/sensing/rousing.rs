@@ -15,7 +15,10 @@
 //! machine's lane said is any lane's word, and a wake is a turn the cell
 //! pays for ([`super::super::sensed::Tray::moved_after`]). A lane's move
 //! rouses once one of those says what it holds, which then finds nothing
-//! moved of its own.
+//! moved of its own. Where the lanes alone read a source here, only the
+//! machine that made this one can say it, so it is asked of each unit a
+//! lane alone moved that a cell held here senses ([`Sensing::parked`]),
+//! though a line said here told that unit.
 //!
 //! A move many parked cells sense, as a main's, must not wake them all
 //! in one second, so each wake is put off by a draw of up to
@@ -27,7 +30,7 @@
 //! Only a cell the gathering holds as parked, its park standing, is
 //! roused, so one whose holder and host are gone is woken by nothing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher as _, RandomState};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -36,6 +39,7 @@ use tokio::time::Instant;
 
 use super::super::Shared;
 use super::super::sensed::Moved;
+use super::Sensing;
 use crate::mesh;
 use crate::record::Intent;
 use crate::store::Store;
@@ -76,18 +80,36 @@ impl Rousings {
     }
 
     /// Holds `parks`, each a cell parked here whose senses the
-    /// gathering kept, as of the tray's count `seq`: one newly held is
-    /// roused only by what moves after it, and one no longer among
+    /// gathering kept, with the tray's count it is roused after where
+    /// it is newly held: what its cell was never shown before the
+    /// park was held, and what moves after, so a move made between
+    /// its last read and the gathering that first holds its park, or
+    /// while its park went unheld, still wakes it
+    /// ([`super::super::sensed::Tray::unshown_after`]). One held
+    /// before goes on from where it was, and one no longer among
     /// them is let go.
-    pub(super) fn hold(&self, parks: Vec<Parked>, seq: u64) {
+    pub(super) fn hold(&self, parks: Vec<(Parked, u64)>) {
         let mut held = self.lock();
         let mut cells = BTreeMap::new();
-        for park in parks {
+        for (park, after) in parks {
             let was = held.cells.remove(&park.session);
-            let (after, due) = was.map_or((seq, None), |was| (was.after, was.due));
+            let (after, due) = was.map_or((after, None), |was| (was.after, was.due));
             cells.insert(park.session.clone(), Rousing { park, after, due });
         }
         held.cells = cells;
+    }
+
+    /// The session of each cell held as parked.
+    fn sessions(&self) -> BTreeSet<String> {
+        self.lock().cells.keys().cloned().collect()
+    }
+}
+
+impl Sensing {
+    /// The session of each cell held as parked here, which a move of
+    /// what it senses may wake.
+    pub(in crate::node) fn parked(&self) -> BTreeSet<String> {
+        self.rousings.sessions()
     }
 }
 

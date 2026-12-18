@@ -32,8 +32,8 @@ onLinux {
 
   # The prompt gives way as tests/prompt.zsh says, without gitstatusd, which
   # needs job control a shell run this way hasn't got, in a repository that
-  # keeps its refs in files and in one that keeps them in reftable, as World
-  # does.
+  # keeps its refs in files and in one that keeps them in reftable, as a heavy
+  # checkout may.
   the-prompt-gives-way =
     pkgs.runCommandLocal "the-prompt-gives-way"
       {

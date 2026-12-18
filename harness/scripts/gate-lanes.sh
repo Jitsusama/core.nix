@@ -90,8 +90,13 @@ GATE_LANE_REST_WORKERS=4
 
 # The one word that puts the unit lane's count back to four: `wider`
 # has the gate name it more where the room has the cores and the
-# head's config reads the count, and any other word never does.
-GATE_UNIT_WORKERS=wider
+# head's config reads the count, and any other word never does. It
+# stands at four since 18 December 2026: within the hour that twelve
+# at once reached main, one host case timed out in test:host on four
+# heads' gates, on rooms whose load ran past what one gate makes, and
+# each paid a whole gate again. It goes back to `wider` once a gate
+# takes its width from the room as it starts.
+GATE_UNIT_WORKERS=four
 
 # The most unit files a gate names at once, whatever the room: no
 # room past 64 cores has run the lane wider.

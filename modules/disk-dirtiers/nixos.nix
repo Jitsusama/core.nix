@@ -23,8 +23,8 @@
 # Btrfs that is most of the wear: on 18 December 2026 a laptop a week up had
 # 2.83 TB of 3.81 TB charged to the root cgroup itself, 74%, nearly all of
 # it the index's blocks, each copied before it is changed and written
-# twice. So a second tracer (index.bt) counts for the
-# same three minutes who made each block be copied: by tree, and by the
+# twice. So a second trace (index.bt), run by the same tracer, counts for
+# the same three minutes who made each block be copied: by tree, and by the
 # cgroup and command whose work it was, with the syncs and landed data that
 # cause it. It reads numbers the kernel keeps and, of a file synced, the
 # number of the folder it is in, which says whose writing asked for the
@@ -65,7 +65,8 @@ in
       Type = "oneshot";
       ExecStart = lib.getExe count;
       # The span, the minute the tracer has to print its counts, and the
-      # two walks of the cgroup tree.
+      # two walks of the cgroup tree; and where the index can't be traced,
+      # which the tracer says in seconds, the pages' own span after that.
       TimeoutStartSec = "6min";
       # The folder outlives each count, so the last file is there to read.
       # systemd names it to the script, which writes nowhere else.
@@ -75,8 +76,8 @@ in
       # neither a network nor anyone's home.
       PrivateNetwork = true;
       ProtectHome = true;
-      # The two tracers and the walks of a cgroup tree as deep and as long
-      # of name as its accounts care to make it, held to what one count needs.
+      # The tracer and the walks of a cgroup tree as deep and as long of
+      # name as its accounts care to make it, held to what one count needs.
       MemoryMax = "2G";
     };
   };

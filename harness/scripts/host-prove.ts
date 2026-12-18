@@ -9,7 +9,7 @@
  *   node scripts/host-prove.ts RUNTIME --report REPORT --harness COMMIT [--proof FILE]
  *
  * RUNTIME is a piHostRuntime build's store path, or a link to one. The
- * proof goes to FILE, the file World's bump commits beside the runtime's
+ * proof goes to FILE, the file a machine repository's bump commits beside the runtime's
  * path, or to standard output. The link is $XDG_STATE_HOME/pi-host/runtime,
  * a GC root. Exits 0 once proven, 1 when the run fails, skips a case or
  * can't be judged, and changes nothing then.

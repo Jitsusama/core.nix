@@ -56,7 +56,7 @@ use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
 use asked::{lane, stood, told_apart};
-pub(super) use beside::{Asks, EndStarted, Ended, carried, ended, lacking, said_looser};
+pub(super) use beside::{Asks, EndStarted, Ended, carried, ended, lacking, said_looser, stands};
 use beside::{Begins, fenced_as};
 pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
@@ -73,12 +73,12 @@ use within::{asks_none, folder_within};
 /// with that session's address, or with none where none is present by the time
 /// its answer must leave; one whose hold ended first is refused, saying how
 /// ([`below::present`]). Its start says how the asking hold stood and what
-/// was said typed ([`stood`]), and its seed holds the models its asker said
-/// the person named and its kind of work. One that names no quest to work,
-/// or whose asker's realm a starter chose, runs a sprout's own command
-/// ([`lane`]). One that names a machine beside this one ([`beside::begins`])
-/// is placed there by the same start, which asks it of that machine through
-/// the link reaching it, saying which cell asked and declaring the agent
+/// was said typed ([`stood`]), and its seed holds the models its asker said the person
+/// named, its kind of work and why it stays, said only of a lane that lands on a machine a
+/// person works at ([`Sprouting::hands`]). One that names no quest to work, or whose asker's
+/// realm a starter chose, runs a sprout's own command ([`lane`]). One that names a machine
+/// beside this one ([`beside::begins`]) is placed there by the same start, which asks it of
+/// that machine through the link reaching it, saying which cell asked and declaring the agent
 /// fence, under the name its asker gave it, if any, so an ask again under
 /// that name joins it, as one does a lane begun here; it is kept as no
 /// sprout of the hold here, since that machine's sweep knows nothing of
@@ -116,40 +116,32 @@ pub(super) async fn sprout<S: Store>(
     let beside = on != shared.machine;
     let who = (hold.as_str(), session.address.as_str());
     let stood = stood(shared, (&record, who.1), client, asked.says());
-    let told = (asked.model.as_ref(), stood.models(), asked.kind.as_ref());
+    let told = asked.hands(shared, (who, &on), stood.models())?;
     let apart = told_apart(shared, &session.id, beside);
     let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));
+    let work = Work {
+        needs: needs.chain(asked.needs.iter().cloned()).collect(),
+        prefers: Vec::new(),
+        tolerates: asked.tolerates.clone(),
+        may_wait: false,
+        lasts: None,
+        fence: Some(DeclaredFence {
+            kind: fence,
+            from: FenceFrom::Spawn,
+        }),
+    };
     let mut start = Start {
-        work: Work {
-            needs: needs.chain(asked.needs.iter().cloned()).collect(),
-            prefers: Vec::new(),
-            tolerates: asked.tolerates.clone(),
-            may_wait: false,
-            lasts: None,
-            fence: Some(DeclaredFence {
-                kind: fence,
-                from: FenceFrom::Spawn,
-            }),
-        },
         folder,
         strict: true,
         asked: Some(stood.asked((&session.id, &session.address), hashed)),
-        command,
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        behind: false.into(),
         once: asked.once.clone(),
-        title: None,
-        owner: None,
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
-        starter: None,
-        arrival_kept: false.into(),
         // Its asker's word; the node says it too, as it counts this,
         // of a hold it keeps so.
         unattended: asked.unattended,
+        ..Start::bare(work, command)
     };
     // Asked as the node, vouched for as the session the kernel named, as
     // a carry carried on is, since no client of the node's socket asks.

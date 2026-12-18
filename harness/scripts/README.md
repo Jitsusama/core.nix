@@ -36,9 +36,10 @@ were told of their own record (`readings-day.ts`), and one-shot
 migrators of the hypha store. Two folders hold programs of their own,
 each described by its own README: `ssh-guard/`, the stand-ins an
 agent's shell finds before ssh while the ssh guard is on, and
-`head-lands/`, the program a writer runs to gate and land its own head
-and the run it lays, kept out of this folder so that a change to them
-voids no gate's pass.
+`head-lands/`, the program a writer runs to gate and land its own head,
+the run it lays and what that run reads of the repository's waiting
+lists first, kept out of this folder so that a change to them voids no
+gate's pass.
 
 Many entries because each is run by its path from somewhere outside
 this folder: `package.json`, a user's merge-gate setting, the docs and

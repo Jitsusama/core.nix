@@ -9,13 +9,14 @@ use serde::{Deserialize, Serialize};
 
 use super::beside::said_looser;
 use crate::hold::Held;
+use crate::lines::RefusalLine;
 use crate::node::Shared;
 use crate::node::asking_hold;
 use crate::node::starts::Kept;
 use crate::placement::{FenceKind, Need};
 use crate::store::Store;
 use crate::wire::{
-    Asked, Asker, KindOfWork, Maker, Model, PersonsModel, Started, Typed, Unattended,
+    Asked, Asker, KindOfWork, Maker, Model, PersonsModel, Started, Typed, Unattended, WhyItStays,
 };
 
 /// A sprout as the worker socket takes it: its words, where it
@@ -143,7 +144,30 @@ pub(in crate::node::worker) struct Sprouting {
     /// shape refuses the ask.
     #[serde(default, deserialize_with = "KindOfWork::said")]
     pub(super) kind: Option<KindOfWork>,
+    /// Why its lane's session stays on the machine it starts on,
+    /// where its asker says so, as a sprout at the node's own
+    /// socket may ([`WhyItStays`]): its asker's word alone, laid
+    /// in the seed the lane's command hands its session ([`lane`])
+    /// and nowhere else. This node keeps no why and judges one
+    /// thing by it, that the lane lands on a machine a person works
+    /// at ([`Self::hands`]); and since a seed alone carries it, a
+    /// lane that names the `quest` it works on, which is handed none,
+    /// is refused with it ([`super::early`]). Any other shape
+    /// refuses the ask.
+    #[serde(default, deserialize_with = "WhyItStays::said")]
+    pub(super) stays: Option<WhyItStays>,
 }
+
+/// What a lane's command is handed beside its words, each where
+/// there is one: the model its sprout names, the models its asker
+/// said the person named as the node kept them, the kind of work it
+/// hands over and why its session stays on its machine.
+pub(super) type Handed<'a> = (
+    Option<&'a Model>,
+    &'a PersonsModel,
+    Option<&'a KindOfWork>,
+    Option<&'a WhyItStays>,
+);
 
 impl Sprouting {
     /// Whether its read kept what it says was typed.
@@ -159,6 +183,33 @@ impl Sprouting {
             models: self.persons_model.clone(),
             ask: asking_hold::Ask::Sprout,
         }
+    }
+
+    /// What its lane's command is handed ([`Handed`]), `models`
+    /// being those the node kept of what it said, where the lane
+    /// the cell at `address` sprouts from `hold` lands on `on`.
+    ///
+    /// # Errors
+    ///
+    /// Where it says why its session stays and `on` is no machine
+    /// a person works at ([`Shared::stays_refused`]): in the words
+    /// its asker hears, which the log says too. One asked again
+    /// under a name the node holds a start by is left to that
+    /// start.
+    pub(super) fn hands<'a, S: Store>(
+        &'a self,
+        shared: &Shared<S>,
+        ((hold, address), on): ((&str, &str), &str),
+        models: &'a PersonsModel,
+    ) -> Result<Handed<'a>, String> {
+        let stays = self.stays.as_ref();
+        let once = self.once.as_deref();
+        if let Some(why) = stays.and_then(|_| shared.stays_refused(Some(on), once)) {
+            RefusalLine::SproutedNothing
+                .say(&format!("{address} in {hold} sprouted nothing: {why}"));
+            return Err(why);
+        }
+        Ok((self.model.as_ref(), models, self.kind.as_ref(), stays))
     }
 
     /// Whether its lane from `hold` may be looser than strict: as
@@ -369,8 +420,9 @@ pub(super) type Named<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 /// ([`crate::sprout::Sprouted::lane_made_under`]), in it the id its
 /// quest is made under where it names one, the `models` the
 /// person named where its asker said some, kept of it ([`stood`]),
-/// and the `kind` of work it hands over where it says one and names
-/// no `model`, which stands where it names one.
+/// the `kind` of work it hands over where it says one and names
+/// no `model`, which stands where it names one, and why its
+/// session `stays` on its machine where it says so.
 /// The hash is that seed's ([`crate::sprout::seed_hash`]). What the
 /// seed leaves out is said in the node's log here, by who asked;
 /// where it leaves the seed out whole, the lane is told its first
@@ -378,8 +430,10 @@ pub(super) type Named<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 ///
 /// A lane that names the quest it works makes none, so its session
 /// is handed no seed, and none that holds the models or says the
-/// kind: the log says so of each said. It runs a bare `pi` told
-/// its first words here, or a sprout's
+/// kind: the log says so of each said. One that says why its
+/// session stays is refused before its lane is made here
+/// ([`super::early`]), so none that names its quest says one. It
+/// runs a bare `pi` told its first words here, or a sprout's
 /// own command where its machine is to tell it apart
 /// ([`told_apart`]): a machine keeps a fence looser than strict only
 /// for a session it can tell, as it can a sprout's own command word
@@ -393,7 +447,7 @@ pub(super) fn lane(
     (from, quest, under): Named<'_>,
     words: &str,
     (own, told_apart): (bool, bool),
-    (model, models, kind): (Option<&Model>, &PersonsModel, Option<&KindOfWork>),
+    (model, models, kind, stays): Handed<'_>,
 ) -> (Vec<String>, String) {
     let note = own.then_some(crate::sprout::NO_REPOSITORY);
     let mut first = first_words(address, from, quest, words);
@@ -423,7 +477,7 @@ pub(super) fn lane(
     }
     let seeded = seeds.then(|| {
         let asks = (address, from);
-        let said = (under, models, (kind, model));
+        let said = (under, models, (kind, model), stays);
         let (command, left_out) = crate::sprout::Sprouted::lane_made_under(asks, words, note, said);
         for why in left_out {
             said!("{address} in {hold} sprouts a lane{naming}: {why}");

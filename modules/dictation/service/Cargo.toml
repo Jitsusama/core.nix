@@ -1,0 +1,29 @@
+# dictation-service: dictation itself, which types what's said into the
+# focused window, Whisper's encoder on the NPU (src/main.rs says how), and
+# dictation-chord beside it. It is a crate apart from the one above, which
+# holds the programs that hear calls, screenshots and pictures, so that
+# dictation's service is built from, and restarted for, only what it runs
+# (package.nix says what that saved). Its library holds the OpenVINO calls
+# and the cache of what's compiled, which the crate above builds on.
+[package]
+name = "dictation-service"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# The program is `dictation`, as the chord, the shell and Joel call it; the
+# crate is named for what sets it apart from the one above.
+[[bin]]
+name = "dictation"
+path = "src/main.rs"
+
+[dependencies]
+# niri's answer, PipeWire's dump and the answer `transcribe --json` gives.
+serde_json = "1.0"
+# The shape every command of ours takes (docs/commands.md), and the theme's
+# mark a portal titles its terminal with (src/mode.rs).
+terminal-kit = { path = "../../terminal-kit" }
+
+[dev-dependencies]
+tempfile = "3"

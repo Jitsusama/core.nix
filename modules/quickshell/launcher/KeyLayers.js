@@ -23,7 +23,7 @@ const TITLED = [["pi", /^(\u03C0|pi)( |$)/u], ["neovim", /^(\u{1F4DD}|n?vim\b)/i
 // title the same way: the windows daemon, to say a window is Portal's
 // (modules/windows/src/entries.rs's portal_titled), and dictation, to read
 // past the mark to what the cell's program titled it
-// (modules/dictation/src/mode.rs's mode). Change all three together.
+// (modules/dictation/service/src/mode.rs's mode). Change all three together.
 function portalTitled(title, mark) {
     return (mark ?? "") !== "" && (title === mark || title.startsWith(`${mark} `));
 }

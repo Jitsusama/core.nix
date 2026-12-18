@@ -167,6 +167,9 @@ gone,
 `handover` that no carry takes, which that record names,
 `left-kept.ts` for what each ask of a carry said, kept in the
 machine's own state between them so the record is made of both,
+`left-unsettled.ts` for the carries from this machine that are
+still owed a settle, which a hypha's sealing leaves its scratch for,
+the done file a settle reads lying in it,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -258,6 +261,9 @@ by `pi-carry lays` as the session's pi starts it and as a run of it
 begins, and
 `parent-owed.ts` for the word home naming one not yet laid among
 what stayed and is needed, so the machine left is kept until it is,
+`archive-stands.ts` for whether a file under the archive's name is
+the archive, by the size its done file gives it, and for the
+archive that holds nothing, which no arrival waits for,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by

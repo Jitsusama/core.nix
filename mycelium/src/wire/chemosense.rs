@@ -189,6 +189,42 @@ pub struct OneSaid {
     pub saying: Vec<u64>,
 }
 
+impl OneSaid {
+    /// This with `other`, what the same node says of a second store
+    /// of its records, as one answer: this one's rows first and the
+    /// other's after them, each of a quest not named so far, `most`
+    /// rows at the most and each row past them one more it doesn't
+    /// say; and every count the two's together. Rows stand in no
+    /// order of their own across the two, since no row says how much
+    /// of the words it says.
+    #[must_use]
+    pub fn with(mut self, other: Self, most: u64) -> Self {
+        let most = usize::try_from(most).unwrap_or(usize::MAX);
+        let mut past = 0_u64;
+        for row in other.rows {
+            if self.rows.iter().any(|said| said.quest == row.quest) {
+                continue;
+            }
+            if self.rows.len() < most {
+                self.rows.push(row);
+            } else {
+                past += 1;
+            }
+        }
+        let together = |one: u64, more: u64| one.saturating_add(more);
+        self.more = together(together(self.more, other.more), past);
+        self.kept_home = together(self.kept_home, other.kept_home);
+        self.unread = together(self.unread, other.unread);
+        self.quests = together(self.quests, other.quests);
+        let mut saying = other.saying.into_iter();
+        for said in &mut self.saying {
+            *said = together(*said, saying.next().unwrap_or(0));
+        }
+        self.saying.extend(saying);
+        self
+    }
+}
+
 /// Whether `count` is nought, and so left out.
 fn is_none<T: Default + PartialEq>(count: &T) -> bool {
     *count == T::default()

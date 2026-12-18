@@ -561,9 +561,9 @@ async fn elsewhere<S: Store>(
         return Err(unheld(&format!("{} answered no view of the hypha", read.0)));
     }
     // Read of a copy where any machine but the lender answered a
-    // view, or this machine answered of what it kept; and what the
-    // lender answered whole is kept.
-    let copy = viewed || read.0 == shared.machine;
+    // view, or this machine or one beside answered of what it
+    // kept; and what the lender answered whole is kept.
+    let copy = viewed || kept_read::of_a_copy(shared, &read).await;
     let copied = Some(lender).filter(|lender| copy && read.0 != *lender);
     if read.0 == lender {
         kept_read::keep(shared, &by, document, &read.1).await;
@@ -761,7 +761,7 @@ async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -
     } else {
         let held = |quest: &str| matches!(shared.hyphae.holding(quest), Holding::Held(_));
         let elsewhere = shared.hyphae.elsewhere.listed(held);
-        (elsewhere, shared.hyphae.copies.said())
+        (elsewhere, kept_read::counts(shared).said())
     };
     Ok(Said::Hyphae(Page {
         records,

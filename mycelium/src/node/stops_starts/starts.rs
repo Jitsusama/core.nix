@@ -349,6 +349,8 @@ pub(super) struct Starting {
     /// it, and what the node holds of those starts.
     pub(super) mark: Option<Mark>,
     pub(super) marking: Marking,
+    /// What the node believes of the machines' own words.
+    pub(super) believes: super::believes::Believes,
 }
 
 impl Starting {
@@ -464,7 +466,7 @@ impl<S: Store> Shared<S> {
         (asking, starting): (&Acting, &mut Starting),
         folder: &Path,
     ) {
-        let armed = (may, starting.mark.is_some());
+        let armed = (may, starting.mark.as_ref());
         self.dials_none_stopped(armed, &starting.marking, folder)
             .await;
         let wants = |would: &crate::balance::Would| would.act == Act::Start;

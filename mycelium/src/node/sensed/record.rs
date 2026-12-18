@@ -407,6 +407,14 @@ impl Record {
         self.roused > after
     }
 
+    /// The count it last moved at, where that move was by a saying
+    /// that may wake its cell and no read has shown it since; none
+    /// where its last move was by no such saying or a read showed it.
+    pub(super) fn roused_unshown(&self) -> Option<u64> {
+        let unshown = self.roused > 0 && self.roused == self.seq && self.read == Read::No;
+        unshown.then_some(self.roused)
+    }
+
     /// Marks this record as moved by a saying that may wake its cell
     /// where such a saying finds `unit` as a lane alone left it: where
     /// it senses `unit` and moved since it last was so marked, the

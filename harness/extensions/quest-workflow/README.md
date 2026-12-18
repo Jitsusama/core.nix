@@ -350,10 +350,12 @@ shipped and tested.
   on any machine for seven days, and asks the same release, with
   no force, of those it listed a day or more before
   (`sessions/ended-trees-swept.ts`). It takes nothing where this
-  machine's node doesn't answer, a cell present that says it
-  extends the hypha keeps its trees, and a tree its provider
-  refuses, or couldn't be told its work has ended, stays, said
-  with why. `tree-adopt`'s
+  machine's node gives no word of how sessions stand, or a
+  presence file reads as none while no node says its session
+  ended; a cell present that says it extends the hypha keeps its
+  trees, and a tree its provider refuses, or couldn't be told its
+  work has ended, stays, said with why. The Journey's line of a
+  take carries what the provider said it kept and where. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -813,16 +815,39 @@ shipped and tested.
   and a command that isn't pi are as they were. One the launcher
   starts is listed for the fence by its id, since the launcher
   hands on no environment.
-- **A pi on a cloud room**: a room starts every session at
-  its own fence level and none strict: handed strict, it ends
-  the session as it begins, after its start answered as
-  started, or starts it at fence all the same. So a pi that
-  would start strict on one (a `cloud` need, or a machine a
-  provider named), declared so or undeclared under a strict
-  spawner, is refused here before its node is asked, naming
-  `fence: "fence"` and the two tests. One handed no fence
-  starts, and the answer says it runs at the room's fence
-  level. Each of those lines, and the refusal of a pi whose
+- **A pi on a cloud room**: a room's launcher starts each
+  session at the fence its node began the hold in, whatever
+  the session's own words say, so a pi that would start
+  strict on one (a `cloud` need, or a machine a provider
+  named), declared so or undeclared under a strict spawner,
+  is asked of the room's node as strict
+  (`lib/internal/room/strict-fence.ts`). It never stays looser than
+  that. Before anything is shared or started the room's own
+  declaration is read from the node
+  (`lib/mesh/strict-start.ts`): a room that declares no
+  launcher for its strict fence, or that no agent's session
+  starts in it, is asked for nothing, and so is one whose
+  declaration can't be read. Once started, the fence its
+  node says the hold began in is read from the start's
+  answer: the spawn's answer says it, and a hold that began
+  in any other, or in one its node didn't say, is ended
+  through the node, the refusal saying what it began in and
+  that it was ended, or how to end it where the node
+  wouldn't. A start that drew no answer to read names no
+  hold, so none can be ended: it is never said as started,
+  and the refusal says its fence is unread and that the
+  spawn asked again under its kept name reads it back.
+  Each refusal says the room first and then the
+  cause, and ends naming `fence: "fence"`, the two tests
+  and the person's own machine. Not seen: a room whose node
+  says the hold began strict and whose launcher then ends
+  the session as it begins, which answers as started; and
+  a hold that began looser runs, told its first words,
+  until its end lands. A room known by neither a `cloud`
+  need nor the room names the asking machine's config
+  tells is read as no room, as before. One
+  handed no fence starts, and the answer says it runs at the
+  room's fence level. Each of those lines, and the refusal of a pi whose
   words a cloud machine can't take, sends work a cloud machine
   can't run to the person's own machine, by the name the asking
   machine's config tells (see The Person's Own Machine). The
@@ -1023,7 +1048,11 @@ while it waits its turn leaves without running.
   stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
-  disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
+  disk guard, or a carry from this machine is still owed a settle
+  (`harness/lib/internal/carry/left-unsettled.ts`), whose done file
+  lies in it, or a record of one there can't be read: the seal then leaves it, and the answer says
+  whose trees stand and who asks their settle. Only the seal's hand is held: the machine's node and
+  its disk guard still take an ended hypha's scratch by their own rules; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
 - A retired hypha's drafts: a retire closes each draft the
   hypha's own record names that the account signed in to its host
@@ -1461,7 +1490,20 @@ while it waits its turn leaves without running.
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held for their word. A conclude that gives no
+  the act is held for their word. No item of a sporulated plan
+  is counted, nor of an aborted one once a change of the hypha's
+  is known to be on a machine of theirs, since on 18 December a
+  conclude was held for the one box an aborted plan was made
+  with; the close then says in its Journey line and its answer
+  that the plan was aborted, why, and what was delivered in its
+  place. With nothing delivered an aborted plan does not make
+  its hypha landed: its items hold the conclude, and the session
+  is pointed at regress, which asks them once. A conclude
+  refused for a plan's items tells its session, and never their
+  row, the plan by its id, the first unchecked item by its
+  number and first words, how many more follow and the ways on
+  (`lib/internal/quest/documents/plan-at-close.ts`). A
+  conclude that gives no
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was

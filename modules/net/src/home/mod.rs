@@ -30,12 +30,15 @@
 //!
 //! The daemon serves the house to the launcher as ready rows too
 //! (`rows.rs`), each control's values and a TV's keys a row whose ask it
-//! takes (`act.rs`), in the launcher's own words (`words.rs`).
+//! takes (`act.rs`), in the launcher's own words (`words.rs`). A typed act
+//! this process can't make itself, as in a fenced session, is asked of the
+//! daemon as a row's is (`through.rs`).
 
 pub mod act;
 mod commands;
 pub mod locks;
 pub mod rows;
+pub mod through;
 pub mod told;
 mod views;
 pub mod words;

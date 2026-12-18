@@ -10,12 +10,14 @@
 import { basename, join } from "node:path";
 import { isQuest } from "../quest/workspace/above.ts";
 import { aboveIn, layAbove } from "./above.ts";
+import { archiveStands, holdsNoFile, nowhereIn } from "./archive-stands.ts";
 import { carryOf } from "./arrival-holds.ts";
 import type { Arriving } from "./arrive.ts";
 import { absentSaid } from "./crossing.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { aheadPlaced } from "./scratch-ahead-placed.ts";
+import { saidOf } from "./scratch-goes.ts";
 import { archiveNamedIn, noneToLay, withPacked } from "./scratch-laid.ts";
 import { partsArrived } from "./scratch-late-parts.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
@@ -62,7 +64,10 @@ export function layBeside(
  * arrival waited for the archive while its session's file and its
  * trees' were still to come and a short while after, then came on
  * without it (crossing.ts), so one that isn't beside it by now is
- * told as not laid, with the size its done file gives it. It waits
+ * told as not laid, with the size its done file gives it; so is one
+ * under whose name a file of another size stands, which is left as
+ * it lies, and one that holds nothing by its done file is told as
+ * none to lay where it isn't there (archive-stands.ts). It waits
  * for no part: the node of the machine it left sends them once the
  * session has started here. One an earlier arrival of the same
  * carry laid whole, taken away since (scratch-taken.ts), is told as
@@ -86,21 +91,37 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 		arriving.scratchLaid?.(withPacked(before.laid, handover), machine);
 		return;
 	}
-	const archive = name === undefined ? undefined : join(arriving.from, name);
-	const absent = name === undefined ? undefined : absentSaid(handover, name);
+	const stands =
+		name === undefined
+			? undefined
+			: archiveStands(handover, arriving.from, name);
+	const other = typeof stands === "object" ? stands.other : undefined;
+	// A file of another size under its name is no archive of this
+	// carry's: it is laid as one that isn't there, and left as it lies.
+	const archive =
+		name === undefined
+			? undefined
+			: stands === "stands"
+				? join(arriving.from, name)
+				: nowhereIn(arriving.from, name);
+	const absent =
+		name === undefined ? undefined : absentSaid(handover, name, other);
 	const came = { handover, scratch, from: machine, now, archive, absent };
+	const none = stands !== "stands" && holdsNoFile(handover);
 	const laid =
 		aheadPlaced(came) ??
 		(archive === undefined
 			? (partsArrived(parts, { machine, scratch, now, session, carry }) ??
 				noneToLay(handover))
-			: layCrossed({
-					archive,
-					scratch,
-					now,
-					...(absent === undefined ? {} : { absent }),
-					unlaid: partsBeside(parts),
-				}));
+			: none
+				? { laid: true, files: 0, bytes: 0, ...saidOf([]) }
+				: layCrossed({
+						archive,
+						scratch,
+						now,
+						...(absent === undefined ? {} : { absent }),
+						unlaid: partsBeside(parts),
+					}));
 	if (laid === undefined) return;
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));
 }

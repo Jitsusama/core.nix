@@ -5,16 +5,17 @@
 # arrival under way, what it says a carry brought, what it keeps of
 # what stayed, how it goes round again, how many carries it has out
 # at once, how it moves the sessions of one quest together, what it
-# says of a carry that failed at a step, what it makes of a scratch
+# says of a carry that failed at a step and keeps of a session the
+# landing machine took no more of, what it makes of a scratch
 # laid late, how it cordons the machine left, what it makes of an
 # order that stands, what it makes of a session whose quest ended,
 # how it gives a quest before it asks its carry and whose word it
 # judges that machine's sessions by. The files are those beside this
 # one.
 #
-# Usage: tests/empties-a-machine-cases.sh EMPTIES [NODE [KIT]]
+# Usage: tests/empties-a-machine-cases.sh EMPTIES [NODE [KIT [GUARD]]]
 #
-# EMPTIES, NODE and KIT are handed to each file as they came.
+# EMPTIES, NODE, KIT and GUARD are handed to each file as they came.
 set -euo pipefail
 
 here=$(dirname "$0")

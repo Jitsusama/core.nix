@@ -6,7 +6,7 @@
 # service names in SUMMARIZER_ROOM.
 #
 # A load lets go of whatever else its cache folder holds
-# (modules/dictation/src/cache.rs), so two models kept in one folder
+# (modules/dictation/service/src/cache.rs), so two models kept in one folder
 # would each compile again after the other's load. With no folder
 # named it ends, rather than compile into wherever it's run from.
 #

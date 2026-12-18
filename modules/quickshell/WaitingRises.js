@@ -50,6 +50,14 @@
 //   time moved to one that has come. A put-off whose ask changed
 //   otherwise stays silent (VV0WMB, 2026-12-17), and a return whose
 //   time alone moves as it stands rings nothing more.
+// - One he never answered, remembered, that asks him to do otherwise
+//   than as its last notice was given (its title, its steps, how it is
+//   known done; never its time or deadline alone) is given one notice
+//   for each such change, as he can do it, and what changed is kept for
+//   its row to say until he answers it (WaitingAsked.js; DM2UB0 and VV0WMB,
+//   2026-12-18: a changed thing to do with no word was the dear side).
+//   What it asked is kept across a start of the shell, so a change made
+//   while none ran rings as the next begins.
 // - The journal is told each notice given, and each withheld once a
 //   rising, with why (0AC8C136, 2026-12-18).
 // Once the to-do daemon says on a row why it rose, that is read in this
@@ -59,6 +67,7 @@
 .pragma library
 .import "Waiting.js" as Waiting
 .import "WaitingAfar.js" as Afar
+.import "WaitingAsked.js" as Asked
 .import "WaitingWord.js" as Word
 
 // Who says a to-do, as the journal names them: a far one's session, or
@@ -212,6 +221,9 @@ function withheld(item, before, hushed, since) {
 // `heard.at`. `was` is what the weighing before gave back as `stood`,
 // null at the first of a run. `heard` is `lists`, what he can do `now`
 // and `later`; `noticed`, each key remembered as said, and when;
+// `noticedAs`, what each of those asked him to do as its last notice
+// was given, by key, { doing, changed, at }, the last two where it has
+// changed since, unanswered: which things, and when the last did;
 // `told`, the keys the folder (`home`) and the daemon (`afar`) tell
 // now, and `whole`, whether each was heard whole; `forget`, whether
 // this is a weighing of the withdrawing moment, at which what is told
@@ -225,7 +237,8 @@ function withheld(item, before, hushed, since) {
 // back for an ask of its session's he has had, by key. It gives back
 // `give`, the items to say as a notice; `rung`, the keys whose owed
 // bell that pays; `noticed`, what is remembered after, the same object
-// where nothing moved; `hushedFirst`, how many far ones stood at the
+// where nothing moved, and `noticedAs` alike, of those remembered
+// alone; `hushedFirst`, how many far ones stood at the
 // first hearing; `lines` for the journal; and `stood`, for the next
 // weighing, whose `ends` the withdrawing moment's end withdraws by
 // (`ending`), null at any other weighing.
@@ -233,7 +246,7 @@ function weighed(was, heard) {
     const stays = kept(was, heard);
     const rows = {};
     const said = { give: [], rung: [], lines: [], hushedFirst: 0, noticed: stays.noticed,
-        gone: stays.gone, renamed: {},
+        gone: stays.gone, renamed: {}, noticedAs: heard.noticedAs, asMoved: false,
         moved: Object.keys(stays.noticed).length !== Object.keys(heard.noticed).length };
     for (const item of heard.lists.now) {
         draw(said, rows, item, { was, heard, now: true });
@@ -244,7 +257,7 @@ function weighed(was, heard) {
     const places = tookPlace(was, said.renamed, rows, said.gone);
     const stands = standing(rows, places);
     return { give: said.give, rung: said.rung, lines: said.lines, hushedFirst: said.hushedFirst,
-        noticed: said.moved ? said.noticed : heard.noticed,
+        noticed: said.moved ? said.noticed : heard.noticed, noticedAs: Asked.kept(said),
         stood: { rows, begun: begunBy(was, heard), gone: said.gone,
             from: sources(was, said.noticed, heard.told), took: places,
             ended: heard.forget ? stands : was?.ended ?? null,
@@ -334,11 +347,15 @@ function waits(said, item, one) {
 
 // One row he can do now, added to what is `said` (`one` as `draw`
 // gives it). One remembered that rings nothing has the raising it says
-// remembered as weighed (`stamped`).
+// remembered as weighed (`stamped`). One with no word of his on it
+// that asks him to do otherwise than as its last notice was given is
+// given a notice for that change, and the journal is told which things
+// changed.
 function weighOne(said, item, one) {
     const { key, heard } = one;
     const name = one.row.name;
     if ((item.back ?? null) !== null) {
+        Asked.asksNow(said, key, item);
         if (heard.owed[key] !== undefined) {
             said.noticed[key] = stamped(heard.at, item);
             said.moved = true;
@@ -357,11 +374,21 @@ function weighOne(said, item, one) {
         return;
     }
     if (owes(item, one, at)) {
+        Asked.asksNow(said, key, item);
         said.noticed[key] = stamped(heard.at, item);
         said.moved = true;
         said.give.push(item);
         said.lines.push(`a notice was given for ${name}, raised anew while its row was off the`
             + " person's list");
+        return;
+    }
+    const changed = Asked.changed(said, key, item, heard.at);
+    if (changed.length > 0) {
+        said.noticed[key] = stamped(heard.at, item);
+        said.moved = true;
+        said.give.push(item);
+        said.lines.push(`a notice was given for ${name} that stands unanswered, since what it`
+            + ` asks the person to do changed: ${Word.askedSaid(changed)}`);
         return;
     }
     const why = one.before === null ? null
@@ -378,7 +405,8 @@ function weighOne(said, item, one) {
 // What is gone whose place the `row` of `key` takes: a row of its
 // hypha, said by whom it is and asking the same. That row is renamed,
 // forgotten under its old key as the journal is told, so it lends its
-// place once. Null where none is.
+// place once, and what is kept of what it asked goes with it. Null
+// where none is.
 function took(said, key, row) {
     const left = Object.keys(said.gone).find(gone => {
         const one = said.gone[gone].row;
@@ -388,6 +416,7 @@ function took(said, key, row) {
         return null;
     }
     const old = said.gone[left];
+    Asked.renamed(said, left, key);
     delete said.gone[left];
     delete said.noticed[left];
     said.renamed[left] = key;
@@ -404,6 +433,7 @@ function took(said, key, row) {
 // or as the raising it says where that is later (`stamped`); any other
 // is new, and is given its notice.
 function rises(said, item, one) {
+    Asked.asksNow(said, one.key, item);
     if (item.far !== undefined && one.heard.first) {
         said.hushedFirst += 1;
         return;

@@ -1,9 +1,10 @@
 # Head Lands
 
-The two programs by which a writer lands its own harness head, with no
-cell asked along the way: one it runs where it works, and the run that
-one lays on a run machine. [How a Head Lands][lands] says when to run
-them and what to do with each answer.
+The programs by which a writer lands its own harness head, with no
+cell asked along the way: one it runs where it works, the run that
+one lays on a run machine, and what that run reads first.
+[How a Head Lands][lands] says when to run them and what to do with
+each answer.
 
 - `lay.sh`: what the writer runs, once its head is pushed and proposed.
   It reads origin, refuses in seconds a head that can't land (the
@@ -27,7 +28,10 @@ them and what to do with each answer.
   his-side reader must read the head, so the writer asks for that
   read while the run goes and not at its end.
 - `laid-run.sh`: the run it lays, as that run's `run.sh`, which runs
-  on the run machine in its own folder. It runs the harness's whole gate (`../hgate-run.sh`, as
+  on the run machine in its own folder. It first reads three of the
+  repository's waiting lists (`waiting-lists.sh`), and ends `RED`
+  there, before a lane begins, where the head leaves one off. Then
+  it runs the harness's whole gate (`../hgate-run.sh`, as
   origin's main holds it) at what git makes of main and the head,
   beside the checks the change moved; weighs the merged folder where
   main moved it meanwhile, or gates again where that can't weigh the
@@ -40,11 +44,40 @@ them and what to do with each answer.
   reason. A refusal for a held count the head itself raises past
   main's room ends the run at once, with the count, the rise and the
   room in that line, and isn't weighed again as main moves.
+- `waiting-lists.sh`: what the run reads before it builds anything,
+  main's copy as the other two are. It judges three rules of the
+  repository at what git makes of main and the head, each holding a
+  list under core's `tests/repository` that a head moves by taking a
+  line out or giving a folder its note: `stands-alone-waits`,
+  `stands-alone-holds` and `every-folder-says-what-it-holds`. A head
+  that left one off passed every lane and was refused at the run's
+  end, half an hour in. The program counts nothing itself: it lays
+  that tree in the run's folder, whole, and runs each rule's own
+  script over it as the rule's check does, in about ten seconds. It
+  ends 1 only where a rule passes at main alone and fails at that
+  tree, with a line for each count: the list's file, what it holds,
+  what the tree counts and what to write there. A rule it can't read
+  so is said in the run's steps, on a line opening `lists unread: `,
+  and left to the run's end, so it refuses no head that end would
+  pass: one whose script the head moves, one whose Nix file no
+  longer runs it by the lines the program knows (it names the line,
+  and is taught the new one), one a machine with no ripgrep can't
+  count, and one that fails at main too, which is main's own red.
 
-Both live in a folder of their own, and not beside the gate's scripts,
+  All three are read against the whole tree, so none is left for the
+  run's end for want of one. What that end still judges alone: every
+  other rule of the repository, which a writer runs in its own tree
+  with `tools/rules-here/rules-here.sh`; a list as main moves it
+  after the run began; and, for the folders' list, the head's own
+  tree, which the run's checks read where this reads what git makes
+  of the two, so a folder only the two together leave silent is
+  refused here and would have passed there, to fail on main.
+
+They live in a folder of their own, and not beside the gate's scripts,
 because `../judged-by-main.txt` lists `harness/scripts/*.sh` as what a
 gate reads of main's own tree: a program there that changed would void
-every pass then in flight, and neither of these judges anything.
+every pass then in flight, and none of these judges anything a pass
+stands on: what `waiting-lists.sh` refuses, the run's end refuses too.
 
 A writer runs main's copy, never its checkout's, so a head can't bring
 the program that lands it:
@@ -55,7 +88,7 @@ git fetch -q origin main &&
   bash -s -- ADDRESS HEAD_SHA BRANCH
 ```
 
-Neither program names a machine. A machine with a run road says where
+None of them names a machine. A machine with a run road says where
 it lies, and what a run on its run machines begins with, in one file
 of its own, `head-lands/machine.sh`: bash that `lay.sh` writes into
 each run ahead of the program, with a `# road FOLDER` line and a

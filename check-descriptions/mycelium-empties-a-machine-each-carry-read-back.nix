@@ -16,6 +16,9 @@
   ends the run at 69 with its count said; no session is asked a third time inside an
   hour; a carry refused because the machine left hasn't heard that its hypha was given is
   asked again each two seconds, sixteen at the most, and no other refusal is; a refusal is
-  said whole, with no control character; and the command built from
+  said whole, with no control character; a session whose carry the node refused since the
+  machine left sent the landing machine its most on its own word is kept, by how its last
+  asking ended, as a row of the run's file for another landing machine, that refusal told by
+  the node's own words as its source says them; and the command built from
   the file answers its help
 ''

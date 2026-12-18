@@ -592,19 +592,53 @@ The harness mesh's messages and presence, carried between machines:
   and keeps no count of its own, so a node begun again counts what
   stands. The mark only starts: no machine is stopped, cordoned or
   emptied for bearing it, and a mark taken off a machine stops
-  nothing. What vouches for a machine is its provider and never
-  the mark, which says who labelled a machine and not who made it:
-  the program says only places it would start for ASKER, and says
-  none where a machine bears the mark that it wouldn't. The node
+  nothing. A machine so started is stopped by what stops any
+  machine the file doesn't name: its own node, where root armed
+  that node to ask for its own stop, or a hand. Until one of the
+  two stops it, the mark adds the cost of as many as MOST
+  machines. What vouches for a machine is its provider and never
+  the mark, which says who labelled a machine and not who made
+  it: the program says only places it would start for ASKER, and
+  passes over a machine that bears the mark and that it wouldn't
+  start, naming it beside its answer.
+  The node's log says which were passed over, once for as long as
+  the program's words stand; such a machine is counted and started
+  by nothing, and stops no start of the others. The node
   passes over its own machine, one the file names and one cordoned
   outright, and starts none while its taints file is unread. The
   provider is asked before every such start, and after an answer
   that began none no sooner than a minute on. A machine so started
   is dialled as its start ends and filled as its link is let in,
-  for as long as the node keeps the way to it. `mark` alone, or
+  for as long as the node keeps the way to it. A node that begins
+  again holds no answer, so the look that finds it keeping such a
+  way asks the provider which places bear the mark, with no need
+  said, and lets go the way to a machine the answer leaves out
+  that doesn't say itself; once an answer is taken no look asks.
+  `mark` alone, or
   with a place and an asker, is a machine's line; one of its four
   words that could be no mark, count or asker is a file not taken,
   and so is a file holding the line to a node from before it.
+  A second file beside it, `/etc/mycelium/listed-by`, held the
+  same way, names the placers whose lists the node believes.
+  Its first line reads `listed-by`, and each line after it is a
+  placer's machine, `MACHINE MOST`: the machine that says the
+  list and how many machines that list keeps from a stop and
+  counts as listed at the most, 1 to 256, for 8 machines at the
+  most. The node's own machine is named as any other. A list is
+  the word of its
+  machine's worker account, so the node believes one only of a
+  machine this file names, and of it only the machines the
+  arming file or the node's book holds, in the order said, MOST
+  of them at the most. How many machines a list lacks
+  (`machines_short`) is believed only of such a machine too:
+  another's count is believed where it is 0 and else is no
+  count. No file names no placer, so no list is believed, none
+  keeps a machine up and none is started for one, and the log
+  says once which placers it believes or that the file names
+  none. A node from before this never reads the file, so it is
+  laid before such a node is replaced. Where the arming file is
+  taken and this one isn't, the node acts on nothing by its
+  looks, and its log says which file isn't taken and why.
   The word alone arms it for no machine, no
   file is off, and anything else is a file not taken, which is off.
   It is read at each look and kept by none, so the file taken away,
@@ -628,6 +662,8 @@ The harness mesh's messages and presence, carried between machines:
   `left` for one the reading weighs no row of and the node keeps
   to start as having left its records, which is no proof that it
   stopped; `unweighed` for any other the reading weighs no row of;
+  `listed` for one a placer lists and `booted` for one that
+  booted lately, each read past by the look as below;
   `another` where the watch counts one fewer of another machine,
   named under `of`; `at-work` for the machine that would go first
   with work in
@@ -713,14 +749,20 @@ The harness mesh's messages and presence, carried between machines:
   so one that stands idle between two runs while a placer's
   count stands on it is never the one to go. The one a list
   lets go (`lets_go`) isn't read past. A list is taken only
-  from a machine a link reaches at that look, so it keeps no
-  machine up once its placer's machine is out of reach; and
-  where two machines say a list each, what either names is
-  kept and none is let go.
+  from a machine root's file names a placer's
+  (`/etc/mycelium/listed-by`), as far as that file lets, and
+  only while a link reaches that machine at that look, so it
+  keeps no machine up once its placer's machine is out of
+  reach; and where two machines say a list each, what either
+  names is kept and none is let go.
   And it reads past a machine that says it booted within
   twenty minutes, so one started at need has that long for
   what it was started for to reach it, or for a placer to list
-  it, before its idle count begins.
+  it, before its idle count begins. A boot is believed only of
+  a machine the node itself read stopped, on its provider's
+  word, within twenty-two minutes, in memory alone: one that
+  says a boot and never read stopped to this node is weighed
+  as any machine.
   Each is weighed as any machine and is never the one to go,
   so the verdict is of the first machine the node may stop,
   and the look's line says which of them stood before the
@@ -793,7 +835,29 @@ The harness mesh's messages and presence, carried between machines:
   machine up and cordoned, as does a program that ends any other
   way, and it is emptied again no sooner than twenty minutes on;
   one not stopped in an hour and a half is asked stopped no
-  more until it is emptied again. The cordon comes off, and the
+  more until it is emptied again. A machine sends one machine
+  only as many hyphae on its own word as a machine takes on one
+  machine's, and its node refuses the carry of one more, so the
+  program says which sessions stayed for that: as a run closes it
+  writes `another-landing.tsv` in its state folder, a row a
+  session, which the node takes away before each run and reads
+  once a run ended 0. Rows have the node run the program again in
+  the same emptying, as `PROGRAM --from MACHINE --to NEXT --only
+  ADDRESS` for each address a row names and its other words as
+  the first run had them, NEXT being the first landing its latest
+  look named
+  that is neither the machine emptied nor one this emptying
+  asked: eight landings an emptying at the most, each once and
+  each run given the two hours whole, and none further once the
+  node isn't armed, its latest look would empty nothing with
+  this program, the machine isn't its to empty or isn't
+  cordoned. An emptying that ends with such sessions on the machine
+  is not kept as emptied: the machine is asked stopped by none of
+  it, stays cordoned, and is emptied again no sooner than twenty
+  minutes on. A file that doesn't read ends the emptying as a
+  program that ended badly does, and a program from before the
+  file leaves none, which reads as a machine emptied. The cordon
+  comes off, and the
   machine takes work as any again, where the watch holds one more
   or holds that the machines stay as they are, where the arming
   file names the machine no more or the node is armed no more,
@@ -813,7 +877,19 @@ The harness mesh's messages and presence, carried between machines:
   "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
-  program ended at and its last words.
+  program ended at and its last words, or `{"left": {"sessions":
+  N, "said": WORDS, "next": LANDING}}` for a run that left N
+  sessions whose carry the machine's node refused for how many
+  hyphae it sent that landing on its own word, with the refusal's
+  words and the landing asked next, or with `"why": WORDS` in the
+  place of `next` where none is asked and the emptying ends
+  there. That `why` is one of six sentences and no free text:
+  `this node is armed no more`, `its latest look would empty
+  nothing with this program`, `MACHINE is cordoned no longer`,
+  `it asked 8 landings, its most in one emptying`, `its latest
+  look names no landing it hasn't asked`, or why the machine
+  isn't this node's to empty. Each run is a line as it begins and
+  a line as it ends, so the day's file names every landing asked.
   Which node empties is judged apart from which stops and starts.
   A node that the file at `/etc/mycelium/empties` tells to empty
   machines says `empties` in its machine's record, armed or not,
@@ -918,8 +994,15 @@ The harness mesh's messages and presence, carried between machines:
   and the second (`# osprey 1797565921`), and it follows that
   file beside `--vias-file`, the two read as one: a line both
   name is dialled once, and its link ends once neither names
-  it. A line is written as a start ends well and at no other
-  time. It goes at the look that finds its machine in the file
+  it. Of its own file it follows a way only where the arming
+  file bears it out, read anew each time the file is: the note
+  above the way names a machine that file names beside the
+  book, at the place the way leads to, or, while that file names
+  a mark, a machine no line of it names, to whatever place the
+  way leads. Any other way is no line
+  of the file, and the log says once where it led. A line is
+  written as a start ends well and at no other time. It goes
+  at the look that finds its machine in the file
   `stopped`, or read stopped on a word its way in said after
   the line's second, or that the arming file doesn't name while
   it names no mark, or that its provider's last answer left out
@@ -1066,10 +1149,15 @@ The harness mesh's messages and presence, carried between machines:
   and the
   machines emptied are in the node's memory alone, so a node
   started again ends the program where it stood, forgets both,
-  and the machine takes work until its watch names it anew; all
-  of a machine's sessions are sent to one landing, chosen by one
-  reading, so a landing that fills or goes leaves the rest where
-  they are until the watch says to empty again; a machine
+  and the machine takes work until its watch names it anew; a
+  machine's sessions are sent to one landing a run, and another
+  is asked in the same emptying only for those refused for how
+  many hyphae the machine sent that landing on its own word, so a
+  landing that fills or goes for any other reason leaves the rest
+  where they are until the machine is emptied again; the machine
+  counts every carry its record holds, so a landing full at one
+  emptying is full at a later one too, whose first run is
+  refused there again before the emptying moves on; a machine
   emptied whose sessions were handed on waits cordoned until
   what the node keeps of each handing passes, an hour and a half
   at the most, and is then left up; a carry on its way is known
@@ -1469,9 +1557,10 @@ The harness mesh's messages and presence, carried between machines:
   among them and no failure; on a worker machine a list's first page
   says `elsewhere` too where its node read any, each quest read from
   another machine as `{"from", "record"}`, and a quest read so says
-  `from`; and it says `copies` where its node counted any open view
-  read from a copy or refused for want of one, since it began, which
-  `list` says in its last line. To a
+  `from`; and it says `copies` where its node counted any read
+  answered from a copy or refused for want of one, with `since`,
+  when the count began, where the node keeps it past its own end,
+  which `list` says in its last line. To a
   terminal a document is shown with what would steer it escaped;
   into a pipe, and as JSON, it is whole.
 - `mycelium swarm say <NAME> <WORDS>` says something as the person to
@@ -1516,6 +1605,8 @@ mycelium --realm work holds 5b992038 attach
 Bare `mycelium` prints its help, every command under a heading, and so
 does a command typed with none of those under it; each command's
 `--help` says what it does in a line and gives an example to type.
+A program reads the same help as one line of JSON, the terminal
+kit's `help/1`, by `--format json` or `--json` beside the `--help`.
 
 ## Lineage
 

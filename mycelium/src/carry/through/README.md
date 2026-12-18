@@ -14,7 +14,9 @@ What `../through.rs` keeps apart from itself for its length:
   wait is for: little before a wait's first look and twice as long
   before each after it, up to the steady pace; and the watch on
   their handover that ends a look's sleep the moment a done file
-  or a refusal lands there, where the kernel gives one.
+  or a refusal lands there, where the kernel gives one, kept on
+  the nearest folder above a handover that isn't made, no higher
+  than the scratch and through no link, until it is.
 - `mark_named.rs`: whether a session's name can name a mark in a
   handover, and whether a line is the one line a mark keeps.
 - `may_be_given.rs`: whether a worker may be given a session on a
@@ -22,8 +24,15 @@ What `../through.rs` keeps apart from itself for its length:
   made told it of, or why none is.
 - `named_in.rs`: which process the system's list of locks names as
   holding a done file.
+- `own_name.rs`: the name one carry goes by among its machine's
+  carries, which a gift it makes is noted under.
 - `pi_carry_said.rs`: why `pi-carry` failed, as a carry says it: what
   it said of that itself, else its errors, else how it ended.
 - `stands.rs`: an order that stands through its session's refusal,
   as the hands that carry it on wait the refusal out.
+- `woken.rs`: the watch the hands keep on their machine's node as
+  they wait for the sessions they started to run, which ends a
+  look's sleep the moment the node says one runs, or is parked,
+  on the machine it was started on; the looks alone find it where
+  the socket serves no watch.
 - `tests/`: cases of its own, each in a file of its own.

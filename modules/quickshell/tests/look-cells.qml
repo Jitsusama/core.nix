@@ -753,7 +753,7 @@ QtObject {
         expect("the places a want's look may name are those the handler lists, in its order",
             LookPlaces.PLACES, Beside.text(Qt.resolvedUrl("places.txt")).split("\n")
                 .filter(line => line !== ""));
-        expect("only a want's look of a place goes to it inside the launcher: never a "
+        expect("a want's look of a place goes to it inside the launcher: never a "
             + "file's of the same link, nor a want's page off the web",
             [LookPlaces.goesTo(health), LookPlaces.goesTo({ kind: "page", place: "health",
                 target: "mycelium:health", file: "h.json" }),
@@ -1176,7 +1176,7 @@ QtObject {
     // left his list with nobody having answered it (2026-12-11). Nothing one says is taken
     // past its own session (#9723's round).
     function stands(expect, now) {
-        const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "World's branches",
+        const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "Wharf's branches",
             at: "2026-11-08T12:00:00.000Z", state: "waiting", asks: true, kind: "file",
             target: "/wharf/trees/fold/night.md", thread: "first-night", raised: 2,
             happened: "7,595 became\n6,595 overnight", matters: "Names you may want",
@@ -1194,7 +1194,7 @@ QtObject {
             + "a field it says that isn't read here dropping nothing",
             [one.id, one.said, one.title, one.kind, one.target, one.cell, one.raised, one.words,
                 one.offers],
-            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "World's branches", "file",
+            ["stood:2AF2DH:5ae5c14b2d1778af", "5ae5c14b2d1778af", "Wharf's branches", "file",
                 "2AF2DH", "2AF2DH", 2, "7,595 became 6,595 overnight. Names you may want.",
                 [{ value: "let-go", label: "Let Them Go", follows: "They go." },
                     { value: "Keep Those Names", label: "Keep Those Names", follows: "" }]]);
@@ -1267,6 +1267,39 @@ QtObject {
         expect("nor does one taking his words settle by being seen",
             LookStands.seenSettles(listed([seat("ROOM01", [said({ choices: [],
                 words: true })])]).waiting[0]), false);
+        // A page naming a place of the launcher's own stays a page of that place, as its
+        // session's want read (LookPlaces.js), so its row goes to the place inside the
+        // launcher: before, only a page on the web stayed one, so once its want was
+        // gone, as when its session started again, the look led to its session's window
+        // or, asking nothing, was no row at all (V668RG, 2026-12-18).
+        const placed = more => {
+            const split = listed([seat("ROOM01", [said(Object.assign({ kind: "page", asks: false,
+                choices: [], copy: undefined, target: "mycelium:footprint" }, more))])]);
+            return split.waiting.concat(split.reading).map(each => [each.kind, each.target,
+                each.place ?? null, LookPlaces.goesTo(each, LookStands.stood(each))]);
+        };
+        const links = ["mycelium:", "mycelium:health", "mycelium:footprint",
+            "mycelium:footprint/node", "mycelium:cell/TIDE01/page",
+            "mycelium:quest/QEST-20261218-ABCDEF", "mycelium:budget/claude.fable_5"];
+        expect("a page a presence says that names a place of the launcher's is a look of that "
+            + "place, its row going to it inside the launcher, each of the seven",
+            links.map(link => placed({ target: link })),
+            links.map(link => [["page", link, link.slice("mycelium:".length), true]]));
+        const toItsSession = [["terminal", "ROOM01", null, false]];
+        expect("never one of another kind, nor a place written any way but its plainest, nor "
+            + "a link that names no place a look may: each leads to its session as before",
+            [placed({ kind: "pr" }), placed({ kind: "diff" }), placed({ kind: "terminal" }),
+                placed({ target: "mycelium:footprint " }), placed({ target: " mycelium:health" }),
+                placed({ target: "mycelium:Health" }), placed({ target: "mycelium:cell/TIDE01" }),
+                placed({ target: "mycelium:sprout" })],
+            [toItsSession, toItsSession, toItsSession, toItsSession, toItsSession, toItsSession,
+                toItsSession, toItsSession]);
+        expect("nor does a file of the looks folder that says a place go inside by saying "
+            + "so: only a want's and a presence's do",
+            [LookPlaces.goesTo({ kind: "page", place: "health", target: "mycelium:health",
+                file: "h.json" }, LookStands.stood({ file: "h.json" })),
+                LookPlaces.goesTo({ kind: "terminal", place: "health", target: "ROOM01",
+                    file: "presence:ROOM01:p" }, true)], [false, false]);
         const led = target => listed([seat("ROOM01", [said({ kind: "page", target: target })])])
             .waiting.map(each => [each.kind, each.target]);
         expect("a page not on the web, or at an address that reads as another host than it "
@@ -1370,9 +1403,9 @@ QtObject {
             + "its session and its title, read on one line, where his seeing settles them, "
             + "and none for one of that title that waits on his choice, a look that is no "
             + "want, another session's, another title, or a file of the looks folder",
-            [twinned(" World's  branches ", "2AF2DH"), LookStands.twins(one, [one]),
-                twinned("World's branches", "ROOM01"), twinned("Another", "2AF2DH"),
-                LookStands.twins(aWant("World's branches", "2AF2DH"), [filedSo])],
+            [twinned(" Wharf's  branches ", "2AF2DH"), LookStands.twins(one, [one]),
+                twinned("Wharf's branches", "ROOM01"), twinned("Another", "2AF2DH"),
+                LookStands.twins(aWant("Wharf's branches", "2AF2DH"), [filedSo])],
             [["stood:2AF2DH:news"], [], [], [], []]);
         const unread = [said({ id: "" }), said({ id: "a\u202eb" }), said({ title: " " }),
             said({ id: "want:ROOM01:approval@2026-11-08T12:00:00.000Z" }),
@@ -1410,7 +1443,7 @@ QtObject {
         expect("they're said the same while its presence says them the same",
             LookStands.said([busy]) === LookStands.said([again]), true);
         const filed = { file: "5ae5c14b2d1778af.json", text: JSON.stringify({ v: 1,
-            id: "5ae5c14b2d1778af", title: "World's branches", kind: "file",
+            id: "5ae5c14b2d1778af", title: "Wharf's branches", kind: "file",
             target: "/home/quests/night.md", state: "opened", at: "2026-11-08T12:00:00Z" }) };
         const both = LookStands.once(Looks.looks([filed].concat(LookStands.files([again])),
             {}, now));
@@ -1421,13 +1454,13 @@ QtObject {
         // read on one line.
         const wanted = (address, title) => ({ waiting: [{ title: title,
             want: { address: address } }], reading: [] });
-        const spaced = listed([seat("2AF2DH", [said({ title: "World's  branches" })])]);
+        const spaced = listed([seat("2AF2DH", [said({ title: "Wharf's  branches" })])]);
         expect("and one its session raised anew as its want is that want's row alone",
-            [LookStands.besideWants(listed([again]), wanted("2AF2DH", "World's branches"))
+            [LookStands.besideWants(listed([again]), wanted("2AF2DH", "Wharf's branches"))
                 .waiting.length,
-                LookStands.besideWants(spaced, wanted("2AF2DH", "World's  branches"))
+                LookStands.besideWants(spaced, wanted("2AF2DH", "Wharf's  branches"))
                     .waiting.length,
-                LookStands.besideWants(listed([again]), wanted("ANOTHR", "World's branches"))
+                LookStands.besideWants(listed([again]), wanted("ANOTHR", "Wharf's branches"))
                     .waiting.length], [0, 0, 1]);
         // Answered as its session's want, the look its presence says under that title is
         // kept by its own id with the instant its session said it as, his clock read
@@ -1437,7 +1470,7 @@ QtObject {
         const stoodId = "stood:2AF2DH:5ae5c14b2d1778af";
         const saidLater = said({ at: new Date(saidAt + 2000).toISOString() });
         const answered = LookStands.answeredAs({ "stood:GONE01:0ld": 1 }, listed([again]),
-            aWant(" World's  branches ", "2AF2DH"));
+            aWant(" Wharf's  branches ", "2AF2DH"));
         expect("a want's look he answered is kept by its presence's id and instant, one no "
             + "presence says as it stood any more let go, and a look that is no want or "
             + "another session's kept by nothing",
@@ -1445,7 +1478,7 @@ QtObject {
                 LookStands.answeredAs(answered, listed([seat("2AF2DH", [saidLater])]), null),
                 LookStands.answeredAs(answered, listed([]), null),
                 LookStands.answeredAs({}, listed([again]), one),
-                LookStands.answeredAs({}, listed([again]), aWant("World's branches", "ANOTHR"))],
+                LookStands.answeredAs({}, listed([again]), aWant("Wharf's branches", "ANOTHR"))],
             [{ [stoodId]: saidAt }, { [stoodId]: saidAt }, {}, {}, {}, {}]);
         // Left out then, however long its presence says it waits, where he had its
         // choices to press a second time; one its session said anew since, at another

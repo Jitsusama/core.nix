@@ -26,10 +26,14 @@
   # answered `dropped` with which; an ask naming no session's address or
   # no count of bytes a copy may hold is answered `unsigned` and shows
   # nothing; a name's marks that draw as nothing or turn the line are left
-  # out of it; and each ask is one line in the journal, the address it was
-  # handed quoted, a sign dropped for what may see the screen saying what
-  # does, with one more for a sign that went with no frame of it seen, by
-  # its moment or for another copy's
+  # out of it; a sign that takes another's place is unseen until told a
+  # frame of its own was seen, and of two frames' numbers only the later is
+  # a later frame's, though the window that numbers them is driven by no
+  # check; and each ask is one line in the journal,
+  # the address it was handed quoted, a sign dropped for what may see the
+  # screen saying what does, with one more for a sign that went with no
+  # frame of it seen, by its moment or for another copy's, never for a
+  # copy dropped or refused while it shows
   # (modules/quickshell/tests/copy-sign-said.sh reads the lines in
   # order), as modules/quickshell/tests/copy-sign.qml drives
   # CopySign.qml through Quickshell itself, with the sessions, a call,
