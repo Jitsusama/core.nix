@@ -1,25 +1,22 @@
 //! The running of what another machine asks: the runs and lends an
 //! end carries, a run handed to this machine's node, what lets a
-//! machine beside this one run here, what a run says sent back, and what a
-//! node's asks are told of a machine that knows no run.
+//! machine beside this one run here, and what a node's asks are told of a
+//! machine that knows no run. What a run says is sent back in
+//! `run_said.rs`.
 
 use crate::lend::{BACKLOG, Lent};
 use crate::link::asks::roads::Unrun;
-use crate::link::frames::turns::jumps_shares;
 use crate::link::membership::Hello;
 use crate::link::runs::{RunSaid, RunningHere};
 use crate::link::starts::{Asking, Starting};
-use crate::link::tally::Counted;
-use crate::link::{End, Frame, Refused, entries, runs, send, starts};
+use crate::link::{End, Frame, Refused, entries, runs, starts};
 use crate::placement::Need;
 use crate::share::exchange::{Exchange, Places};
 use crate::store::Store;
 use crate::wire::{Entered, Ran, Run};
 use std::collections::HashMap;
-use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::io::AsyncWrite;
 use tokio::sync::{mpsc, oneshot};
 
 /// The node's asks and the hello `other` said, as this build reads
@@ -712,75 +709,5 @@ impl<S: Store> End<S> {
             (window, feeds),
             stopped,
         ));
-    }
-
-    /// Sends the other end what a run said.
-    pub(in crate::link) async fn run_said(
-        &mut self,
-        said: RunSaid,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let mut wrote = None;
-        let frame = match said {
-            RunSaid::Ran(ask, ran) => {
-                if ran.ends() {
-                    self.runs.here.remove(&ask);
-                }
-                Frame::Ran { ask, ran }
-            }
-            RunSaid::Taken(ask) => Frame::Taken { ask },
-            RunSaid::Feed(ask, feed) => Frame::Feed { ask, feed },
-            RunSaid::Unfed(ask, sent) => {
-                // One that ended or was let go meanwhile is told nothing.
-                if !self.unfed(ask, sent) {
-                    return Ok(());
-                }
-                Frame::Unrun { ask }
-            }
-            RunSaid::FeedTaken(ask) => {
-                self.runs.takes_a_feed(ask);
-                Frame::FeedTaken { ask }
-            }
-            RunSaid::Entered(ask, entered) => {
-                if entered.ends() {
-                    self.runs.entering.let_go(ask);
-                }
-                Frame::Entered { ask, entered }
-            }
-            RunSaid::Unrun(ask) => {
-                self.runs.asked.remove(&ask);
-                self.runs.feeding.remove(&ask);
-                Frame::Unrun { ask }
-            }
-            RunSaid::Unentries(ask) => {
-                self.runs.entered.remove(&ask);
-                Frame::Unentries { ask }
-            }
-            RunSaid::Lent(ask, lent, told) => {
-                let (frame, held) = self.runs.lending_said(ask, lent, told);
-                wrote = Some(held);
-                frame
-            }
-            RunSaid::Unlend(ask) => {
-                self.runs.borrowed.remove(&ask);
-                Frame::Unlend { ask }
-            }
-            RunSaid::Hands(handed) => Frame::Hands(handed),
-        };
-        // What stops a run or a lend follows the ask that began it,
-        // which may still wait behind a start or a carry.
-        let sent = if jumps_shares(&frame) {
-            send(writing, &frame).await
-        } else {
-            self.say(frame, writing).await
-        };
-        // Told only once it went through: one that didn't, or that a stop
-        // dropped still queued, lets its sender go untold.
-        if sent.is_ok()
-            && let Some(wrote) = wrote
-        {
-            wrote.wrote();
-        }
-        sent
     }
 }

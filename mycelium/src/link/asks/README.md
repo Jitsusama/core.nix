@@ -147,12 +147,14 @@ folder for each thing asked.
   run a room beside asked, and where the other end is too old for an
   ask. The words each such refusal ends by: what to ask in its
   place, or that no ask of its asker's does it and whom they tell.
+- `run_said.rs`: what a run, a lend or a session's entries said,
+  sent to the other end. Each piece the link's loop is told of,
+  framed and written, and what an end lets go of as one ends.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
   what lets a room beside this one run here, how a run a worker this
-  machine dialled asks is handed on strictly fenced, what a run says
-  sent back, and what a node's asks are told of a machine that knows no
-  run.
+  machine dialled asks is handed on strictly fenced, and what a
+  node's asks are told of a machine that knows no run.
 - `senses.rs`: what a room asks to be told of an outside source its
   maker's machine reads, as the machine that reads it answers. The
   ask as it crosses, its bounds, what a link holds of the asks,
