@@ -127,6 +127,39 @@ fn a_days_journal_under_a_count_gone_back_keeps_the_entry_written_since() {
 
 /// How skiff's log ends its line of a file joined so, past the file,
 /// the hypha and the machine it came from.
+/// The second part of the journal skiff's sessions keep of [`QUEST`]
+/// on that day, begun once the day's first file was full.
+const PART: &str = "attachments/journey/2026-12-18.2-from-skiff.md";
+
+// A later part of a day is entries as the day's first file is: an
+// entry standing in two copies of one part under two hashes is held
+// once, and the entry only one copy holds is not lost.
+#[test]
+fn a_later_part_of_a_day_under_a_count_gone_back_keeps_the_entry_written_since() {
+    let (one, two) = ("05:10 -05:00**: one", "05:40 -05:00**: two");
+    let (three, four) = ("06:25 -05:00**: three", "08:06 -05:00**: four");
+    let texts = [
+        journal(&[one]),
+        journal(&[two, one]),
+        journal(&[three, two, one]),
+        journal(&[four, three, one]),
+    ];
+    let texts = texts.each_ref().map(String::as_str);
+    let before = crate::lines::said().len();
+    let (skiff, kestrel) = written_past_a_count_gone_back(PART, texts);
+    let joined = journal(&[four, three, two, one]);
+    assert_eq!(
+        held_of(&skiff, &kestrel, PART),
+        (Some(joined.clone()), Some(joined)),
+        "every entry either machine held of the part stands on both, once, newest first"
+    );
+    let said = said_since(before, PART);
+    assert!(
+        said.iter().any(|line| line.ends_with(SAID_JOINED)),
+        "and the log says the part's copies were joined: {said:?}"
+    );
+}
+
 const SAID_JOINED: &str = "names this machine's own count of it above the one held here, so \
                            this machine lost count of it: the entries of both copies are \
                            joined and held as newer than both";

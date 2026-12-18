@@ -9,7 +9,8 @@
 //!
 //! The Journey is in three places, each a document: a file for each day
 //! and machine in attachments/journey/, so that two machines never write
-//! one file, the JOURNEY.md beside the README
+//! one file, with the later parts a long day is kept in, the JOURNEY.md
+//! beside the README
 //! that held it before, and the attachments/journey.md it sat in first. The
 //! harness reads the three as one Journey, so the backup takes the three as
 //! documents: whatever the secret scan says, and whether or not anything
@@ -68,15 +69,22 @@ pub static QUEST_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(QEST|HYPH)-\d{8}-[0-9A-Z]{6}\n?$").expect("the hypha pattern is valid")
 });
 /// One machine's Journey entries of one day, by its name in the Journey's
-/// folder: 2026-12-04-from-laptop.md. It's the harness's own pattern, its
+/// folder: 2026-12-04-from-laptop.md, or a later part of that day, which
+/// the harness begins once an entry would take the file before it past a
+/// size: 2026-12-04.2-from-laptop.md, numbered from 2 in digits alone
+/// with no zero first. It's the harness's own pattern, its
 /// `JOURNEY_DAY_FILE_NAME`, which takes no newline at the name's end; the
 /// harness says any other character of a machine's name as a dash and
 /// drops the dashes at its start, so this takes every name it writes. The
 /// digits are spelled out since `\d` here takes other scripts' digits,
-/// which the harness's doesn't.
+/// which the harness's doesn't. A part taken for an attachment would be
+/// held back where the scan flags it, and what it cites left out.
 static JOURNEY_DAY_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.md$")
-        .expect("the Journey day pattern is valid")
+    Regex::new(concat!(
+        r"^[0-9]{4}-[0-9]{2}-[0-9]{2}(\.([2-9]|[1-9][0-9]+))?",
+        r"-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.md$",
+    ))
+    .expect("the Journey day pattern is valid")
 });
 
 // What the quest machinery and Finder leave behind: the quest lock, the

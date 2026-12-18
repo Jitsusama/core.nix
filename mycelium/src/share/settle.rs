@@ -204,6 +204,41 @@ mod tests {
         );
     }
 
+    // A day's journal is kept in parts, each a file of entries as
+    // the day's first is: one read as any other attachment is taken
+    // whole under a count said above, and loses the entry written
+    // since.
+    #[test]
+    fn a_later_part_of_a_day_is_a_file_of_entries_as_its_day_is() {
+        let ours = state(Some("a"), &Version::default().changed_on("skiff"));
+        let above = ours.version.changed_on("skiff").changed_on("kestrel");
+        let theirs = state(Some("b"), &above);
+        let part = record("attachments/journey/2026-12-18.2-from-tern.md");
+        assert!(
+            said_above(&part, "skiff", &ours, &theirs),
+            "a part is entries, and skiff's count of it is said above its own"
+        );
+        for nearly in [
+            "attachments/journey/2026-12-18.1-from-tern.md",
+            "attachments/journey/2026-12-18.02-from-tern.md",
+            "attachments/journey/2026-12-18.2x-from-tern.md",
+        ] {
+            assert!(
+                !said_above(&record(nearly), "skiff", &ours, &theirs),
+                "{nearly} is no part of a day, and no file of entries"
+            );
+        }
+        let (one, two) = (
+            "- **2026-12-18 05:10 -05:00**: one\n",
+            "- **2026-12-18 06:25 -05:00**: two\n",
+        );
+        assert_eq!(
+            entries_joined(&part, &format!("{two}{one}"), one),
+            Some(format!("{two}{one}")),
+            "joined by entry as a day is, an entry both hold said once"
+        );
+    }
+
     #[test]
     fn entries_are_joined_by_the_shape_of_their_file() {
         let log = ("2026-12-18T10:00:01Z one\n", "2026-12-18T10:00:02Z two\n");

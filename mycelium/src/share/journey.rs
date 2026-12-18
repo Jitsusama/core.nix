@@ -15,29 +15,53 @@
 //! ([`day_kept_by`]). Its entries open as a journey's do, the day
 //! followed by a time, `- **YYYY-MM-DD HH:MM +HH:MM**:`, and two copies
 //! of one are joined as the union of their entries ([`day_joined`]).
+//!
+//! A day's journal is kept in parts, so an entry writes a part and not
+//! the whole day: the harness begins the day's journal anew in a file
+//! named for the day, a dot and the part's number,
+//! `YYYY-MM-DD.N-from-MACHINE.md`, once the part before would pass a
+//! size. Each part is that machine's journal of the day as the first
+//! file is, taken and joined by the same rules.
 
 use std::collections::HashSet;
 
 /// The machine whose sessions keep the journal of one day at `path` of
 /// a quest's record: one under `attachments/journey/` named exactly a
-/// date as `YYYY-MM-DD`, `-from-`, the machine's name whole and `.md`.
-/// None in a folder under the journey's is one, and none for a machine
-/// whose name would name a folder.
+/// date as `YYYY-MM-DD`, `-from-`, the machine's name whole and `.md`,
+/// or a later part of that day's ([`later_part`]), which says a dot
+/// and the part's number between the date and `-from-`. None in a
+/// folder under the journey's is one, and none for a machine whose
+/// name would name a folder. This is the one reading of such a name:
+/// whatever tells a machine's day by its file asks here.
 #[must_use]
 pub fn day_kept_by(path: &str) -> Option<&str> {
     let name = path.strip_prefix("attachments/journey/")?;
     let (day, machine) = name.strip_suffix(".md")?.split_once("-from-")?;
-    let dated = day.len() == 10
-        && day.bytes().enumerate().all(|(at, byte)| match at {
+    let (date, part) = match day.split_once('.') {
+        Some((date, part)) => (date, Some(part)),
+        None => (day, None),
+    };
+    let dated = date.len() == 10
+        && date.bytes().enumerate().all(|(at, byte)| match at {
             4 | 7 => byte == b'-',
             _ => byte.is_ascii_digit(),
         });
-    (dated && !machine.is_empty() && !machine.contains('/')).then_some(machine)
+    let parted = part.is_none_or(later_part);
+    (dated && parted && !machine.is_empty() && !machine.contains('/')).then_some(machine)
+}
+
+/// Whether `part` numbers a later part of a day's journal: digits
+/// alone, the first of them no zero, saying 2 or more. The day's first
+/// file says no number, so a 1, a zero first, no digit or anything
+/// beside digits names no part, and one part has one name.
+fn later_part(part: &str) -> bool {
+    let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    digits && !part.starts_with('0') && part != "1"
 }
 
 /// Whether file `key` of a quest is the journal a session on `worker`
-/// keeps of one day ([`day_kept_by`]), under its record. No name that
-/// only begins or ends as that does is one.
+/// keeps of one day, or a later part of it ([`day_kept_by`]), under
+/// its record. No name that only begins or ends as that does is one.
 #[must_use]
 pub fn own_day(key: &str, worker: &str) -> bool {
     key.strip_prefix("record/").and_then(day_kept_by) == Some(worker)
@@ -222,6 +246,61 @@ mod tests {
         assert!(own_day(key, "tern"), "tern's own, by its key");
         assert!(!own_day(key, "ern") && !own_day(key, ""), "and no other's");
         let bare = "attachments/journey/2026-12-09-from-tern.md";
+        assert!(!own_day(bare, "tern"), "and only in a record");
+    }
+
+    // The harness begins a machine's journal of a day anew at a size,
+    // so an entry lays a part and not the whole day. A part read as
+    // no machine's day is left on a worker given its quest only to
+    // read, and is not joined by entry where two copies of it stand.
+    #[test]
+    fn a_later_part_of_a_day_is_its_machines_and_no_name_numbered_nearly_so() {
+        let kept_by = |name: &str| {
+            let path = format!("attachments/journey/{name}");
+            day_kept_by(&path).map(str::to_owned)
+        };
+        for part in ["2", "9", "10", "137", "2000000000000000000000"] {
+            let name = format!("2026-12-09.{part}-from-tern.md");
+            assert_eq!(
+                kept_by(&name).as_deref(),
+                Some("tern"),
+                "{name} is part {part} of tern's day"
+            );
+        }
+        assert_eq!(
+            kept_by("2026-12-09.2-from-a.b-from-tern.md").as_deref(),
+            Some("a.b-from-tern"),
+            "a part's machine is named whole, from the first -from-"
+        );
+        for nearly in [
+            "2026-12-09.1-from-tern.md",
+            "2026-12-09.0-from-tern.md",
+            "2026-12-09.02-from-tern.md",
+            "2026-12-09.2x-from-tern.md",
+            "2026-12-09.x2-from-tern.md",
+            "2026-12-09.2.3-from-tern.md",
+            "2026-12-09..2-from-tern.md",
+            "2026-12-09.-from-tern.md",
+            "2026-12-09.+2-from-tern.md",
+            "2026-12-09.-2-from-tern.md",
+            "2026-12-09. 2-from-tern.md",
+            "2026-12-09.\u{662}-from-tern.md",
+            "2026-12-09-2-from-tern.md",
+            "2026-12-09.2.md",
+            "2026-12-09.2-from-.md",
+            "2026-12-9.2-from-tern.md",
+            "2026.2-12-09-from-tern.md",
+            "more/2026-12-09.2-from-tern.md",
+        ] {
+            assert_eq!(kept_by(nearly), None, "{nearly} is no part of a day");
+        }
+        let key = "record/attachments/journey/2026-12-09.2-from-tern.md";
+        assert!(own_day(key, "tern"), "a part is tern's own, by its key");
+        assert!(
+            !own_day(key, "ern") && !own_day(key, "2-from-tern") && !own_day(key, ""),
+            "and no other's"
+        );
+        let bare = "attachments/journey/2026-12-09.2-from-tern.md";
         assert!(!own_day(bare, "tern"), "and only in a record");
     }
 

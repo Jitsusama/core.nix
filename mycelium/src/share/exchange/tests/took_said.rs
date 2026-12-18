@@ -84,6 +84,51 @@ fn files_taken_inside_a_minute_say_one_line_and_at_the_minute_how_many_more() {
     );
 }
 
+// A day's journal is kept in parts, so an entry lays a part and not
+// the whole day. A worker given the quest only to read has its own
+// journal taken and no other file: a part read as another file
+// stays on that worker, and goes with it when the machine is unmade.
+#[test]
+fn a_readers_later_part_of_its_day_is_taken_and_said_as_its_own_journal() {
+    let part = "attachments/journey/2026-12-09.2-from-tern.md";
+    let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
+    near.findings();
+    let before = crate::lines::said().len();
+    let nearly = [
+        "attachments/journey/2026-12-09.1-from-tern.md",
+        "attachments/journey/2026-12-09.02-from-tern.md",
+        "attachments/journey/2026-12-09.2x-from-tern.md",
+        "attachments/journey/2026-12-09.2.3-from-tern.md",
+        "attachments/journey/2026-12-09.-from-tern.md",
+        "attachments/journey/2026-12-09.2-from-wren.md",
+        "attachments/journey/more/2026-12-09.2-from-tern.md",
+        "attachments/2026-12-09.2-from-tern.md",
+    ];
+    for path in nearly {
+        tern.write(path, "none of its journal\n");
+    }
+    tern.write(part, "a line\n");
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        skiff.read(part).as_deref(),
+        Some("a line\n"),
+        "the second part of its own journal of the day is taken"
+    );
+    for path in nearly {
+        assert_eq!(skiff.read(path), None, "{path} stays on tern");
+    }
+    assert_eq!(
+        took_since(before),
+        [format!(
+            "took record/{part} of {QUEST} from tern, a worker given it only to read, its own \
+             journal"
+        )],
+        "and the log says whose it took, and as what"
+    );
+}
+
 #[test]
 fn one_file_left_unsaid_at_the_minute_is_said_as_a_file_taken_alone() {
     let (_skiff, tern, mut near, mut far) = given_to_a_worker(false);
