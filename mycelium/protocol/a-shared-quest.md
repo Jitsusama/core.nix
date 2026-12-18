@@ -833,9 +833,19 @@ quest the worker is given only to read, its own journal of a day
 apart (below), or one it may not write of a
 quest it may, as its harness log and a scratch folder's are, held
 other than as this machine holds it, is not said over yet, and stays
-as it is on the worker. A copy this machine's stands over, said
-again by the worker as it is, is answered with this machine's said
-newer once more, and isn't asked for again on that link until the
+as it is on the worker. One file of a quest given only to read is
+said over all the same: one the worker holds as an earlier copy of
+this machine's own, the copy it last said it held or one this machine
+sent it since, by this machine's ledger alone, under a version
+written apart from this machine's. Those bytes are this machine's
+whatever the worker wrote between, so its version is said over and
+this machine's copy is said to it again at once, and a worker whose
+link began again while this machine wrote takes what this machine
+holds now; bytes this machine never sent it stay, and so does an
+earlier copy it wrote over this machine's newer one, under a version
+that holds this machine's, which is its own change. A copy this machine's
+stands over, said again by the worker as it is, is answered with
+this machine's said newer once more, and isn't asked for again on that link until the
 worker has held this machine's copy or this machine's has changed: the
 same bytes said after that are a change like any other. Its harness
 log is never taken, nor a deletion but as said below, nor
