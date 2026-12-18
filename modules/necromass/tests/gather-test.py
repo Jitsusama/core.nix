@@ -1748,6 +1748,33 @@ def a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look(realm
     assert counts == (2, {"held": 1, "wrote": 1}, 0), came_to
 
 
+def a_machine_started_as_the_watch_starts_is_gathered_by_its_first_look(realm: Realm) -> None:
+    realm.machine("far-there").log(1, written=LONG_QUIET)
+    # One a line of which is kept here, and one nothing is kept of, each holding a log
+    # ended since.
+    late = realm.machine("far-late")
+    late.log(2, written=LONG_QUIET)
+    realm.gather("far-late")
+    late.log(3, written=LONG_QUIET)
+    realm.machine("far-fresh").log(4, written=LONG_QUIET)
+    # Both are started while the watch's starting pass runs: the node lists them only once
+    # that pass has its list, so the pass reads neither and no look finds either out.
+    there = {"far-there": "ready"}
+    realm.lists_in_turn(there, there | {"far-late": "ready", "far-fresh": "ready"})
+    with watched(realm, "--json", f"--looks-every={SOON}", f"--settled={SETTLE}") as watching:
+        assert [one["machine"] for one in watching.passed()] == ["far-there"]
+        came = watching.passed()
+        assert [one["machine"] for one in came] == ["far-fresh", "far-late"], came
+        back, met = "1 machines come back into reach, pass 1 of 3", "1 machines first met"
+        found = f"a pass of far-fresh, far-late, for {back}; {met}, pass 1 of 3"
+        assert watching.began == found, watching.began
+        assert fates(came[1]) == {session(2): "held", session(3): "wrote"}, came
+    asked = {
+        machine: realm.asked_of(machine).count("lists") for machine in ("far-there", "far-late")
+    }
+    assert asked == {"far-there": 1, "far-late": 2}, asked
+
+
 def a_machine_come_back_is_passed_again_while_each_pass_writes_a_line(realm: Realm) -> None:
     many, mute = realm.machine("far-many"), realm.machine("far-mute")
     many.log(1, written=LONG_QUIET)
@@ -2227,6 +2254,7 @@ def main() -> None:
         the_watch_says_a_log_left_alone_again_only_once_its_fate_changes,
         it_gathers_when_the_node_says_a_session_elsewhere_ended,
         a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look,
+        a_machine_started_as_the_watch_starts_is_gathered_by_its_first_look,
         a_machine_come_back_is_passed_again_while_each_pass_writes_a_line,
         a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass,
         an_end_its_node_says_was_asked_names_who_asked_it,

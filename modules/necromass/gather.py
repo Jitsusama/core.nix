@@ -135,7 +135,9 @@ asked nothing. A machine come back into reach is gathered too, from it alone: on
 holds logs no pass can read, and what stopped it may have reached it no better, so every
 two minutes the watch reads which of this one's machines the node here lists as taking
 work, which asks no machine anything, and one not listed so at the first look or at two
-running, and then listed as taking work, is passed as an end on it is. A node lists no
+running, and then listed as taking work, is passed as an end on it is. So is one the
+first look finds taking work that the watch's starting pass didn't name, as one started
+while that pass ran. A node lists no
 machine it finds stopped, so one no look has met is come back where a line or a pass of it
 is kept here, and first met where nothing is: that one is passed the once too, so a pass
 of every machine this one made is kept from its first minutes. Once an hour a machine at
@@ -2162,6 +2164,9 @@ class Watch:
     out: dict[str, int] | None = None
     met: set[str] = field(default_factory=set)
     came: dict[str, float] = field(default_factory=dict)
+    # The machines the last pass of every machine named, nothing while none has been made:
+    # the first look takes those alone as read.
+    read: set[str] | None = None
 
     def step(self) -> None:
         """Make the pass that is due, look for a machine come back, or wait on the node."""
@@ -2174,6 +2179,7 @@ class Watch:
             if self.unanswered is None:
                 self.began = AFTER_ONE_FAILED if machines is None else A_DAY_ON
             if machines is not None:
+                self.read = {one.machine for one in machines}
                 # A machine it isn't done with is tried as an end is: this pass was the first.
                 self.ends = [end for end in self.ends if end.session is not None]
                 again = [one.machine for one in machines if unfinished(one, None)]
@@ -2197,7 +2203,9 @@ class Watch:
         this watch has met is taken for one come back where something of it is kept here.
         Where nothing is, it is first met, and is passed the once all the same, which
         keeps what its pass came to: so a machine stopped before anything of it came here
-        is known when it is started again. Once in the time a failed pass waits, so a
+        is known when it is started again. The first look follows the watch's starting
+        pass, which read the machines the node listed as it began, so it gathers only one
+        that pass didn't name: one started while it ran. Once in the time a failed pass waits, so a
         link that comes and goes has a machine asked no oftener. Nothing a session says
         chooses it: only the node's own list does, and what this machine keeps. A node
         that doesn't answer a look leaves all as it was, which the pass that finds it so
@@ -2215,7 +2223,7 @@ class Watch:
         gone = (was.keys() | self.met | listed.keys()) - takes
         self.out = {one: OUT_AT_LEAST if first else was.get(one, 0) + 1 for one in gone}
         for machine in sorted(takes):
-            came = "" if first else self.comes(machine, was)
+            came = self.unread(machine) if first else self.comes(machine, was)
             last = self.came.get(machine)
             lately = last is not None and now - last < self.ask.paces.again
             if came and not lately:
@@ -2227,11 +2235,22 @@ class Watch:
         """Say how a look after the first came by a machine taking work, or nothing.
 
         Nothing of one it met taking work at the look before, or out for fewer looks than
-        count: the first look meets those the watch's starting pass has just read.
+        count.
         """
         if was.get(machine, 0) >= OUT_AT_LEAST:
             return BACK
         if machine in was or machine in self.met:
+            return ""
+        return BACK if self.keeps_of(machine) else MET
+
+    def unread(self, machine: str) -> str:
+        """Say how the first look came by a machine taking work, or nothing.
+
+        Nothing of one the watch's starting pass named, which that pass has just read, nor
+        of any where that pass named none: it failed, and is made again. One it didn't
+        name came to take work while it ran, and no look would find it out and back.
+        """
+        if self.read is None or machine in self.read:
             return ""
         return BACK if self.keeps_of(machine) else MET
 
