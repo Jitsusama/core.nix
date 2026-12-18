@@ -106,10 +106,13 @@ reader finds the file before reading any.
 - `from_before.rs`: what a session is told of a node from before an
   ask of its worker socket.
 - `web.rs`, `murmur/`: a quest's web, and what cells murmured into it.
-- `watching.rs`: a watch of folders that hears only changes.
+- `watching.rs`: a watch of folders that hears only changes, or
+  only what its maker names.
 - `plain_file.rs`: a file read whole, so that no pipe standing in its
   place holds the reader, and no further than sixteen mebibytes, or
   than a shorter bound its reader gives.
+- `lasting.rs`: a file synced by the name a rename gave it, so the
+  name outlasts a loss of power and its folder is never synced.
 - `heard.rs`, `heard/`: a word another node said, read apart from
   its record by a reader of its own: one past reading costs a record
   read from text only itself, and one of any shape that reads costs

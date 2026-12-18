@@ -4,7 +4,7 @@
 			"anthropic/claude-fable-5-2:high",
 			"anthropic/claude-opus-5-5:high"
 		],
-		"find": ["anthropic/claude-opus-5-5:high", "openai/gpt-6.3-astra:high"],
+		"find": ["openai/gpt-6.3-astra:high", "anthropic/claude-opus-5-5:high"],
 		"lead": ["anthropic/claude-opus-5-5:high"],
 		"config": ["anthropic/claude-opus-5-5:medium"],
 		"report": ["anthropic/claude-opus-5-5:high"],

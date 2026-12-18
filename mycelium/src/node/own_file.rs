@@ -109,12 +109,15 @@ pub(super) fn copied_aside(file: &Path) -> io::Result<Option<PathBuf>> {
 
 /// Writes `list` to `file` whole, beside it first, flushed to the disk
 /// and renamed into place, so a reader never finds it half written,
-/// then flushes the folder, so the rename outlasts a power loss. A
-/// write that fails leaves nothing beside the file.
+/// then flushes the file once more under its name, so the rename
+/// outlasts a power loss. Its folder is never flushed: that would
+/// empty each file another writer renamed into it unflushed
+/// ([`crate::lasting`]). A write that fails leaves nothing beside the
+/// file.
 ///
-/// A folder that can't be flushed refuses nothing: the file already
-/// holds what was asked, so refusing it would leave the node holding
-/// other than its next start reads.
+/// A file that can't be flushed under its name refuses nothing: it
+/// already holds what was asked, so refusing it would leave the node
+/// holding other than its next start reads.
 pub(super) fn written<Entry: Serialize>(
     file: &Path,
     list: &[&Entry],
@@ -126,13 +129,9 @@ pub(super) fn written<Entry: Serialize>(
         let _ = fs::remove_file(&beside);
         return placed;
     }
-    let folder = match file.parent() {
-        Some(folder) if !folder.as_os_str().is_empty() => folder,
-        _ => Path::new("."),
-    };
-    if let Err(error) = fs::File::open(folder).and_then(|folder| folder.sync_all()) {
+    if let Err(error) = crate::lasting::named(file) {
         said!(
-            "{}'s folder can't be flushed to the disk ({error}); the {} is kept, and a \
+            "{} can't be flushed to the disk under its name ({error}); the {} is kept, and a \
              power loss before the disk settles may bring back what stood there",
             file.display(),
             words.ask

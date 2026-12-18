@@ -1,7 +1,6 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	attachCurrentSession,
 	detachSessionIfOwner,
@@ -10,22 +9,12 @@ import { createQuestState } from "../../../../extensions/quest-workflow/state.ts
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { parseQuestFrontMatter } from "../../../../lib/quest/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { homeFolder, recordedCtx } from "../_helpers.ts";
 
-let tmpRoot: string;
+const folder = homeFolder("session-identity-");
 
-function fakeCtx(cwd: string) {
-	return {
-		cwd,
-		sessionManager: {
-			getSessionId: () => "sess-1",
-			isPersisted: () => true,
-			getEntries: () => [],
-		},
-	} as unknown as Parameters<typeof handle>[2];
-}
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
 async function createQuest(state: ReturnType<typeof buildState>) {
 	// Created with no session of its own, so each test attaches the one
@@ -34,7 +23,7 @@ async function createQuest(state: ReturnType<typeof buildState>) {
 		state,
 		fakePi(),
 		{
-			cwd: tmpRoot,
+			cwd: folder.root,
 			sessionManager: {
 				getSessionId: () => undefined,
 				isPersisted: () => false,
@@ -58,26 +47,15 @@ const IDENTITY = {
 	terminal: { driverId: "wezterm", value: "3", scope: "/sock/gui-1" },
 };
 
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "session-identity-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
-
 describe("attachCurrentSession identity capture", () => {
 	it("records the process, instance and terminal identity passed in", async () => {
 		const state = buildState();
 		const dir = await createQuest(state);
-		attachCurrentSession(state, { id: "sess-1", cwd: tmpRoot, ...IDENTITY });
+		attachCurrentSession(state, {
+			id: "sess-1",
+			cwd: folder.root,
+			...IDENTITY,
+		});
 		const s = sessionOf(dir, "sess-1");
 		expect(s?.instanceId).toBe("inst-1");
 		expect(s?.process).toEqual(IDENTITY.process);
@@ -89,7 +67,7 @@ describe("session-attach identity capture", () => {
 	it("captures the current process identity when attaching the current session", async () => {
 		const state = buildState();
 		const dir = await createQuest(state);
-		const r = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+		const r = await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "session-attach",
 		});
 		expect(r).toMatchObject({ ok: true });
@@ -102,7 +80,7 @@ describe("session-attach identity capture", () => {
 	it("does not attribute the current identity to a different session id", async () => {
 		const state = buildState();
 		const dir = await createQuest(state);
-		const r = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+		const r = await handle(state, fakePi(), recordedCtx(folder.root), {
 			action: "session-attach",
 			sessionId: "sess-OTHER",
 		});
@@ -153,7 +131,7 @@ describe("detachSessionIfOwner (instance lease)", () => {
 	it("detaches a legacy record that carries no instance id", async () => {
 		const state = buildState();
 		const dir = await createQuest(state);
-		attachCurrentSession(state, { id: "sess-1", cwd: tmpRoot });
+		attachCurrentSession(state, { id: "sess-1", cwd: folder.root });
 		const r = detachSessionIfOwner(dir, "sess-1", "inst-1");
 		expect(r).toMatchObject({ ok: true, detached: true });
 		expect(sessionOf(dir, "sess-1")?.status).toBe("detached");

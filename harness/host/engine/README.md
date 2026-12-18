@@ -110,6 +110,18 @@ whose own retry stays off, ends that run as interrupted, and the
 recovery then continues the conversation, unless durable ended it for
 being cut off again and again.
 
+A run goes on as a plain pi's does when an extension's handler asks it
+to as it settles, with a word pi commits after the answer
+(`agent_before_settle`, a `custom_message` with `continue: true`). Such
+a word is pi's alone, and durable's transcript still ends on the
+answer, so a bare continue found nothing to answer and the run ended
+quiet, with no request and no line anywhere. So pi's continue first
+looks for messages after the newest one durable holds, and gives them
+to durable as the run's input, which pi already shows. Where those
+hold an answer or a result, which only durable's own run commits, the
+continue goes on bare; should durable then find nothing to answer, the
+run ends on an error answer saying so, and the host is told too.
+
 A run the agent begins itself opens as a run of pi's
 (hosted-agent/pi-runs.ts), through the runtime's runForHost seam, the
 moment pi is first shown it: the recovery's, held open across any ask
@@ -177,7 +189,7 @@ hide passes as the same object. pi-types.ts
 and durable-types.ts declare the narrow shapes the engine uses of pi's
 JavaScript, and pi-library.ts picks pi's functions from the loaded
 install. `tests/host/engine/hosted-agent.test.ts` holds the agent to pi's
-own: ten scripted scenarios give pi's listeners identical events, and a
+own: sixteen scripted scenarios give pi's listeners identical events, and a
 SIGKILL mid-tool resumes without a second run of the tool.
 
 Every run, durable hook, request, tool call and listener of pi's runs as

@@ -37,6 +37,7 @@ use rustix::fs::{AtFlags, Mode, RenameFlags};
 use rustix::io::Errno;
 
 use super::copied::{Copied, STAGED};
+use super::retimed::retime;
 use super::{Folder, Kind, whole, wide};
 
 /// What closes a folder other accounts may write in.
@@ -584,9 +585,10 @@ impl Folder {
     }
 
     /// Sets when the file this account vouches for as `name` in this
-    /// closed folder was last written to `at`: its copy, and the file
-    /// here where that is this account's still, since an end that
-    /// keeps no copies reads the time from there. With a copy kept,
+    /// closed folder was last written to `at`, and when it was last
+    /// read with it ([`retime`]): its copy, and the file here where
+    /// that is this account's still, since an end that keeps no
+    /// copies reads the time from there. With a copy kept,
     /// another's file standing here is left as it is.
     pub(super) fn touch_vouched(&self, name: &str, at: SystemTime) -> io::Result<()> {
         let copied = match self.copied().map(|own| own.touch(name, at)) {
@@ -597,13 +599,13 @@ impl Folder {
             let Some((file, _)) = self.vouched(name)? else {
                 return Err(io::Error::from(io::ErrorKind::NotFound));
             };
-            return file.set_modified(at);
+            return retime(&file, at);
         }
         let ours = |file: &fs::File| {
             (file.metadata()).is_ok_and(|found| this_accounts(found.uid(), found.mode().into()))
         };
         match self.opened(name) {
-            Ok(Some(file)) if ours(&file) => file.set_modified(at),
+            Ok(Some(file)) if ours(&file) => retime(&file, at),
             _ => Ok(()),
         }
     }

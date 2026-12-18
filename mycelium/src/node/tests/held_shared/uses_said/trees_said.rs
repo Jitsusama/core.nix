@@ -13,7 +13,7 @@ use crate::hold::uses::trees::{Looking, later, look_at};
 
 /// When the count these cases keep ended, in seconds since the
 /// epoch as a guard writes it, and as a reading says it.
-const ENDED: f64 = 1_797_552_000.25;
+pub(super) const ENDED: f64 = 1_797_552_000.25;
 
 /// [`ENDED`], as a reading says it.
 const ENDED_AT: &str = "2026-12-18T00:00:00Z";
@@ -25,7 +25,7 @@ const PAST_KEPT: Duration = Duration::from_secs(61);
 /// in a scope of its own, `s-1` of `ab12` and `s-2` of `cd34`, the
 /// node knowing the broker's trees under `dir`: cut in its `trees`
 /// and recorded in its `cut`. With it, each hold's holder.
-fn two_knowing_trees(dir: &Path) -> (Shared<Memory>, [Process; 2]) {
+pub(super) fn two_knowing_trees(dir: &Path) -> (Shared<Memory>, [Process; 2]) {
     let store = Memory::default();
     let held = [
         ("ab12", "s-1", "OAR001", 7001),
@@ -53,7 +53,7 @@ fn two_knowing_trees(dir: &Path) -> (Shared<Memory>, [Process; 2]) {
 
 /// Cuts the work tree `tree`, a folder below `dir`, and records
 /// `sessions` as holding it, as the broker does.
-fn cut(dir: &Path, tree: &str, sessions: &[&str]) {
+pub(super) fn cut(dir: &Path, tree: &str, sessions: &[&str]) {
     let folder = dir.join(tree);
     fs::create_dir_all(&folder).expect("the tree's folder");
     let records = dir.join("cut");
@@ -68,7 +68,7 @@ fn cut(dir: &Path, tree: &str, sessions: &[&str]) {
 /// bytes only it holds, under `root`; and a class of no part that
 /// counts `root` itself apart, as the folder above the trees is
 /// counted on a machine.
-fn disk(root: &Path, at: f64, items: &[(&str, u64)]) -> Value {
+pub(super) fn disk(root: &Path, at: f64, items: &[(&str, u64)]) -> Value {
     let item = |(name, own): &(&str, u64)| json!({"name": name, "own": own, "shared": 7});
     let trees: Vec<Value> = items.iter().map(item).collect();
     let (above, last) = (root.parent(), root.file_name());
@@ -86,7 +86,7 @@ fn disk(root: &Path, at: f64, items: &[(&str, u64)]) -> Value {
 /// Keeps `counted`, each a disk's count, in the file a guard keeps
 /// its counts in under `dir`, and has this thread's node look for
 /// its machine's there for as long as what this answers is kept.
-fn kept(dir: &Path, counted: &Value) -> Looking {
+pub(super) fn kept(dir: &Path, counted: &Value) -> Looking {
     let file = dir.join("account.json");
     fs::write(&file, counted.to_string()).expect("the guard's file");
     look_at(file)

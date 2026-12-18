@@ -55,6 +55,18 @@ export function questTempsRoot(
 	root: string = questWorkspacesRoot(),
 ): string | undefined {
 	if (resolve(root) === resolve(cacheWorkspacesRoot())) return undefined;
+	return questTempsApart();
+}
+
+/**
+ * The folder temporary folders lie apart under on a machine that
+ * keeps them so, named whether or not this process is told the
+ * machine does: the machine's sweep of them (temps-swept.ts) runs
+ * outside every session, in a run that may name no store for the
+ * scratches, and says what stands there whether or not it may take
+ * any.
+ */
+export function questTempsApart(): string {
 	return cacheDir("quest-temp");
 }
 

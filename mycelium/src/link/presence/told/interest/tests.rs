@@ -651,3 +651,55 @@ fn a_body_moved_only_in_what_is_cut_away_gives_the_cut_before() {
         );
     }
 }
+
+// Every link of a machine is handed the one body its store keeps of a
+// session, and the links that read it alike are told the same of it.
+// A machine of forty links once kept a cut of every session forty
+// times over, so what is cut of a body is kept once for them all.
+#[test]
+fn links_that_read_a_body_alike_keep_one_cut_of_it() {
+    let (mut tern, mut wren, mut heron) = (Cuts::default(), Cuts::default(), Cuts::default());
+    let body = Arc::new(json!({"session": "s", "state": "busy", "doing": "x"}));
+    let ours = tern.of("s", &body, Reads::Whole);
+    let theirs = wren.of("s", &body, Reads::Whole);
+    assert!(
+        Arc::ptr_eq(&ours, &theirs),
+        "two links that read a body whole kept a cut of it each"
+    );
+    assert_eq!(
+        *heron.of("s", &body, Reads::Stub),
+        json!({"session": "s", "state": "busy"}),
+        "a link that reads it as a stub was given what a whole reading cut"
+    );
+
+    let ticked = json!({"session": "s", "state": "busy", "doing": "x", "usage": {"turns": 2}});
+    let ticked = Arc::new(ticked);
+    let ours_after = tern.of("s", &ticked, Reads::Whole);
+    let theirs_after = wren.of("s", &ticked, Reads::Whole);
+    assert!(
+        Arc::ptr_eq(&ours, &ours_after) && Arc::ptr_eq(&ours, &theirs_after),
+        "a body moved only in what is cut away gave a link another cut than the one before"
+    );
+
+    // The status line goes only to a link whose viewers show the
+    // session, so that link's cut is its own.
+    let said = Arc::new(json!({"session": "v", "doing": "x", "footer": {"drawn": true}}));
+    let mut gull = Cuts::default();
+    gull.watches(BTreeSet::from(["v".to_owned()]));
+    let plain = tern.of("v", &said, Reads::Whole);
+    let drawn = gull.of("v", &said, Reads::Whole);
+    assert_eq!(
+        (plain.get(FOOTER), drawn.get(FOOTER)),
+        (None, said.get(FOOTER)),
+        "a footer goes to the link whose viewers show its session, and to no other"
+    );
+
+    // Nothing but the links that hold a cut keeps it.
+    let kept = Arc::downgrade(&ours);
+    drop((tern, wren, heron, gull));
+    drop((ours, theirs, ours_after, theirs_after));
+    assert!(
+        kept.upgrade().is_none(),
+        "a cut no link holds is still kept"
+    );
+}

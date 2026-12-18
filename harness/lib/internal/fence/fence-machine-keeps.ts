@@ -33,7 +33,10 @@
  * check (`rootOnlyJson`): a plain file, root's and writable by root
  * alone, in a folder that is the same. A missing file keeps nothing and
  * says nothing; one another account could have written is not read, and
- * says so. A file of another shape keeps nothing. An entry, though, is
+ * says so. A file of another shape keeps nothing. A key this harness
+ * doesn't know is no other shape: it is passed over and said, and what
+ * the keys it knows name is kept, since a machine that names a newer
+ * key meant every older one too. An entry, though, is
  * judged alone: one the fence can't keep is left out and said, and the
  * rest stand. A grant or a door opens something, so one wrong entry
  * refuses its file whole; a keep only closes, so refusing the file for
@@ -80,9 +83,11 @@
  * The machine changes a kept folder in place. One swapped whole for
  * another, as by a rename over it, loses its bind in every fence laid
  * before, whose commands then meet the new folder through the pin above
- * it, written where that is. And a harness older than a key reads a
- * file that names it as of another shape, keeps nothing and says so:
- * name `folders` only once every pi on the machine reads it.
+ * it, written where that is. And a harness from before 18 December
+ * 2026 reads a file that names a key it doesn't know as of another
+ * shape, keeps nothing and says so: name `folders`, or a key newer
+ * still, only once every pi on the machine is from that day or later,
+ * to which a key it doesn't know costs that key alone.
  *
  * Tried on Linux only. A Mac's profile is read from the same mounts
  * (`fence-seatbelt.ts`), so a keeps file read there closes the same
@@ -202,6 +207,11 @@ export function machineKeeps(
 	if ("refused" in taken) return refused(taken.refused);
 	const named = keepsNamed(taken.given);
 	if (named === undefined) return refused(`it isn't ${SHAPE}`);
+	for (const key of named.unread) {
+		disk.say(
+			`this machine's ${path} names ${JSON.stringify(key)}, a key this pi's harness doesn't read, so nothing is kept under it here, though what gitFolders, files and folders name is. A harness that reads it is newer than this session's: tell the person.`,
+		);
+	}
 	const kept = (key: (typeof KEYS)[number]) =>
 		named[key].filter((entry) => {
 			const why =
@@ -224,18 +234,26 @@ export function machineKeeps(
 	return { gitFolders, files: kept("files"), folders: kept("folders") };
 }
 
-/** A file's three lists, or none where it is of another shape. */
-function keepsNamed(given: unknown): MachineKeeps | undefined {
+/** A file's three lists, and the keys it has that this harness doesn't read. */
+interface Named extends MachineKeeps {
+	readonly unread: readonly string[];
+}
+
+/**
+ * What a file names, or none where it is of another shape; a key that
+ * is none of the three is no part of its shape.
+ */
+function keepsNamed(given: unknown): Named | undefined {
 	if (typeof given !== "object" || given === null || Array.isArray(given)) {
 		return undefined;
 	}
 	const known: readonly string[] = KEYS;
-	if (Object.keys(given).some((key) => !known.includes(key))) return undefined;
+	const unread = Object.keys(given).filter((key) => !known.includes(key));
 	const gitFolders = Reflect.get(given, "gitFolders") ?? [];
 	const files = Reflect.get(given, "files") ?? [];
 	const folders = Reflect.get(given, "folders") ?? [];
 	return isList(gitFolders) && isList(files) && isList(folders)
-		? { gitFolders, files, folders }
+		? { gitFolders, files, folders, unread }
 		: undefined;
 }
 

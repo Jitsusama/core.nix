@@ -3,10 +3,13 @@
 What `watch.rs` hands off, reaching its private search and settle steps:
 `settling.rs` settles what a round found beside the rounds after it,
 `trailing.rs` runs a test that runs long behind its round,
-`unwatched.rs` tells rounds that go on not ending as main unwatched,
+`unwatched.rs` tells rounds that go on not ending, or an outage of
+the net's machine that lasts, as main unwatched,
 `built.rs` tells by a run's log whether it built anything,
 `unasked.rs` reads a run that found no nix daemon to ask as not run
 and has it wait until one answers,
+`vouched.rs` writes the net's own yes on a head it made and then
+merges it,
 `tip.rs` asks before a search and each of its steps whether a main
 after the failing head mends the test, and keeps a span so mended,
 `folded.rs` holds a main that moved a folder with a gate of its own to

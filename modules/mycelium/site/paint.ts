@@ -12,7 +12,7 @@
 
 import type { Box as Room } from "./layout.ts";
 import { type Box, holeClips, type Line, type Point, saidLines } from "./lines.ts";
-import type { Barb } from "./strains.ts";
+import { BARB_TURN, type Barb } from "./strains.ts";
 import type { Ring } from "./waits.ts";
 
 /**
@@ -47,8 +47,6 @@ interface Painting {
   readonly inks: Inks;
 }
 
-/** How far either arm of a chevron turns off the tie it stands on, in radians. */
-const BARB_TURN = (40 * Math.PI) / 180;
 /** How soft the edge of a clearing is, in px. */
 const SOFT = 26;
 /** How round a clearing's corners are, in px. */

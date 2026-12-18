@@ -92,33 +92,20 @@ pub(super) async fn lend<S: Store>(
         asked.quest,
         asked.id
     );
+    let work = Work {
+        needs: vec![Need::Machine(lender.to_string())],
+        prefers: Vec::new(),
+        tolerates: Vec::new(),
+        may_wait: false,
+        lasts: None,
+        fence: None,
+    };
+    // A borrowed builder is no session and asks nobody, so it says
+    // nothing of who attends, whoever attends the session that
+    // borrows.
     let start = Start {
-        work: Work {
-            needs: vec![Need::Machine(lender.to_string())],
-            prefers: Vec::new(),
-            tolerates: Vec::new(),
-            may_wait: false,
-            lasts: None,
-            fence: None,
-        },
-        folder: None,
         strict: true,
-        command,
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        once: None,
-        title: None,
-        owner: None,
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
-        arrival_kept: false.into(),
-        // A borrowed builder is no session and asks nobody, so it
-        // says nothing, whoever attends the session that borrows.
-        unattended: crate::wire::Unattended::Unsaid,
-        behind: false.into(),
+        ..Start::bare(work, command)
     };
     let (answered, handed) = match shared.asks.ask(&lender, start).await {
         Ok(Ok(Response::Started(started))) => (Ok(*started), false),

@@ -10,7 +10,11 @@
  * machine it came to for good, which on a cloud machine is disk
  * nothing gave back.
  *
- * So a hypha's end asks after them. A tree is the hypha's where a
+ * So a hypha's end asks after them, and the machine's sweep after
+ * those no end came for (`../../../core/work/carried-swept.ts`),
+ * which judges whose a tree is by its own rules and gives it back
+ * through {@link givenBack}, a worktree only.
+ * At a hypha's end: A tree is the hypha's where a
  * carry's record names one of its sessions, or stands at a folder the
  * hypha lists among its trees: a hypha keeps a session's record only
  * so long, and its list of trees for good. It is taken only where
@@ -24,18 +28,34 @@
  *   stands there still (../../carry/stands-as.ts). An arrival that
  *   fetched into a folder that stood before says none, and such a
  *   folder may be the person's own.
- * - Git reads a tree of its own there, with nothing uncommitted, and
+ * - Git reads a tree of its own there, with nothing uncommitted or
+ *   never added, asked for outright since a setting can hide a
+ *   never-added file from a status and from git's own look before it
+ *   removes a tree, and
  *   no commit its HEAD reaches that no remote-tracking ref does. A
- *   repository of its own is held to the same for every branch, and
- *   to no stash and no worktree cut from it, since those go with it;
- *   a worktree's branch and stash stay in the checkout it was cut
- *   from.
+ *   repository of its own is held to the same for every ref under
+ *   `refs` (its branches and tags, and what a release or a history
+ *   guard kept under `refs/pi-aside/` and `refs/kept-aside`), and to
+ *   no stash and no worktree cut from it, since those go with it; a
+ *   worktree's branch and stash, and every other ref, stay in the
+ *   checkout it was cut from, and it is held to the same for the
+ *   refs git keeps for it alone (`refs/worktree/`, `refs/bisect/`,
+ *   `refs/rewritten/`).
+ * - It holds nothing a status passes by: nothing git is part way
+ *   through in its own git folder (a rebase, a merge, a pick, a
+ *   revert, a bisect), no files a history guard moved aside there,
+ *   no file standing that git is told to pass over, and none git is
+ *   told to assume unchanged; nor is it locked against removal.
+ *   `git worktree remove`, unforced, took
+ *   a tree holding a commit only `refs/worktree/` held and an edit
+ *   to a file assumed unchanged (run on git 2.56, 18 December 2026).
  *
  * Git runs what a tree's settings name: a filter, as it compares a
  * file. Where the commands of the session that ends the hypha run
  * inside a fence, that session can write a clone's settings, so its
  * git is run there too, inside that fence, as an arrival's is
- * (../../carry/fenced-run.ts): what the settings name then has what
+ * (../../carry/fenced-run.ts, by `./carried-git.ts`): what the
+ * settings name then has what
  * the session's commands had, and no more. What such a run says is a
  * stranger's words, compared and counted and never passed on. A tree
  * whose git the fence won't run, or whose fence can't be started,
@@ -58,10 +78,15 @@
  * Known wrong: what git ignores in the tree goes with it unsaid, as
  * at a release of a tree the hypha cut. A remote-tracking ref is the
  * tree's own word of what a remote holds, so a ref written by hand
- * lets its commits go. A repository whose removal fails part way is
- * left part removed, said so, with its record. Only this machine's
- * records are read, so a tree left on a machine its session was
- * carried on from stands there until that machine's own hypha ends.
+ * lets its commits go, and a branch a remote has dropped since the
+ * tree's last fetch reads as held. A commit only the log of its HEAD
+ * remembers goes with it. A repository whose removal fails part way
+ * is left part removed, said so, with its record. A tree of a
+ * repository too large for one command to list its index stands, as
+ * does one with a file marked assumed unchanged that nobody wrote
+ * to. Only this machine's records are read, so a tree left on a
+ * machine its session was carried on from stands there until that
+ * machine's own hypha ends or its sweep finds it nobody's.
  */
 
 import {
@@ -72,85 +97,34 @@ import {
 	realpathSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { type Exec, spawnExec } from "../../../core/exec/index.ts";
-import type { FenceOf, SessionPlace } from "../../../core/quest/state.ts";
+import {
+	EXIT_ABORTED,
+	EXIT_TIMED_OUT,
+	type Exec,
+} from "../../../core/exec/index.ts";
 import type { HeldTree } from "../../../core/work/broker.ts";
 import { createTreeMemory } from "../../../core/work/memory.ts";
 import { oneLine } from "../../../mesh/one-line.ts";
 import { count, verb } from "../../../ui/count.ts";
 import { arrivedOf } from "../../carry/arrival-holds.ts";
-import { fencedFor, fenceLaid } from "../../carry/fenced-run.ts";
-import { messageOf } from "../../carry/message.ts";
+import { passedOver } from "../../carry/changes.ts";
 import { standsAs } from "../../carry/stands-as.ts";
 import { removeTreeOff } from "../../files/remove-tree.ts";
-import { sandboxFor } from "../../sandbox/sandbox.ts";
-import { quoted } from "../../sandbox/sandbox-shell.ts";
-import { shellHere } from "../../shell/shell-here.ts";
+import { MOVED_ASIDE } from "../../room/lane-aside-keep.ts";
 import { CARRIED, treeRecordDir } from "../../work-records.ts";
 
 /** How long one git call may take as a carried tree is judged or removed. */
 export const GIVE_BACK_GIT_MS = 60_000;
 
 /**
- * The most that is taken of what one git run inside a fence writes:
- * a tree that goes has a status that says nothing, and the rest say
- * a line or a few.
+ * The git a carried tree is judged and given back by: a hypha's end
+ * runs the one `./carried-git.ts` makes for its session, and the
+ * machine's sweep its own, as the person.
  */
-const GIVE_BACK_SAID_BYTES = 1_048_576;
-
-/** The git a hypha's end runs in a carried tree. */
 export interface GiveBackGit {
 	readonly exec: Exec;
 	/** Whether it runs inside the fence of the session that ends the hypha. */
 	readonly fenced: boolean;
-}
-
-/**
- * The git the session at `place` runs in a carried tree as it ends
- * its hypha: inside the fence `fence` lays for its commands, or as
- * the person where none is laid. Answers why no git can be run where
- * a fence is laid and can't be started, or where no session is known
- * to ask one for. Stopped as `ending` aborts.
- */
-export async function gitToGiveBack(
-	place: SessionPlace | undefined,
-	ending?: AbortSignal,
-	fence?: FenceOf,
-): Promise<GiveBackGit | string> {
-	const plain = (): GiveBackGit => ({
-		exec: spawnExec({
-			timeoutMs: GIVE_BACK_GIT_MS,
-			...(ending ? { signal: ending } : {}),
-		}),
-		fenced: false,
-	});
-	if (!place) {
-		return fence === undefined && !fenceLaid(sandboxFor())
-			? plain()
-			: "its git is run inside a session's fence, and the seal couldn't say which session ends the hypha";
-	}
-	let runs: Awaited<ReturnType<FenceOf>>;
-	try {
-		runs = await (fence ?? ((at) => fencedFor(at, sandboxFor(), shellHere)))(
-			place,
-		);
-	} catch (error) {
-		return `its git is run inside this session's fence, which couldn't be started: ${oneLine(messageOf(error))}`;
-	}
-	if (!runs) return plain();
-	const { said } = runs;
-	return {
-		fenced: true,
-		exec: async (command, args) => {
-			const ran = await said([command, ...args].map(quoted).join(" "), {
-				size: GIVE_BACK_SAID_BYTES,
-				clockMs: GIVE_BACK_GIT_MS,
-				...(ending ? { ending } : {}),
-			});
-			// Its standard error is read by nobody (fenced-run.ts).
-			return { code: ran.code, stdout: ran.said, stderr: "" };
-		},
-	};
 }
 
 /** A tree a carry brought that names a session of the hypha's. */
@@ -219,26 +193,105 @@ function ownsItsGit(path: string): boolean {
 	}
 }
 
+/** What more a give-back is held to than the header's checks. */
+export interface GiveBackMore {
+	/**
+	 * Leave a repository of its own standing, said: for a taker nobody
+	 * watches, which removes nothing whole (`lib/core/work/carried-swept.ts`).
+	 */
+	readonly linkedOnly?: boolean;
+}
+
+/** Why a repository of its own stands where only a worktree may go. */
+const OWN_STANDS =
+	"it is a repository of its own, not a worktree, which only its hypha's sealing removes whole";
+
+/** A carried tree every check let go: how it is removed. */
+interface Going {
+	readonly own: boolean;
+	readonly said: Said;
+	readonly git: (...args: string[]) => ReturnType<Exec>;
+	readonly by: string;
+}
+
+/**
+ * Why the carried tree at `path` would stand were it asked back by
+ * the git `ran` runs, or nothing where the header's every check
+ * holds. It changes nothing. With `whole`, a repository of its own
+ * is asked what keeps one from going whole as well, as a hypha's
+ * sealing asks before it removes one.
+ */
+export async function wouldStand(
+	path: string,
+	ran: GiveBackGit,
+	dir: string = treeRecordDir(),
+	whole = false,
+): Promise<string | undefined> {
+	const found = await judged(path, ran, dir);
+	if (typeof found === "string") return found;
+	return whole && found.own ? keptWhole(found.said, found.by) : undefined;
+}
+
+/**
+ * What would be lost with the tree at `path`, carried here or not,
+ * as the git `ran` runs reads it by the header's rules, changing
+ * nothing: why a giving back would leave it, but for what its record
+ * says, or nothing where it holds no work. A preview of a hypha's
+ * end says it of each tree.
+ */
+export async function workHeld(
+	path: string,
+	ran: GiveBackGit,
+): Promise<string | undefined> {
+	const found = await judged(path, ran, undefined);
+	return typeof found === "string" ? found : undefined;
+}
+
 /**
  * Gives the carried tree at `path` back, where the header's every
- * check holds, by the git `ran` runs: answers nothing once its folder
- * is gone and its record forgotten, and otherwise why it stands,
- * changing nothing but where the removal itself failed part way.
+ * check holds and `more` keeps nothing, by the git `ran` runs:
+ * answers nothing once its folder is gone and its record forgotten,
+ * and otherwise why it stands, changing nothing but where the removal
+ * itself failed part way.
  */
 export async function givenBack(
 	path: string,
 	ran: GiveBackGit,
 	dir: string = treeRecordDir(),
+	more: GiveBackMore = {},
 ): Promise<string | undefined> {
+	const found = await judged(path, ran, dir);
+	if (typeof found === "string") return found;
+	const { own, said, git, by } = found;
+	if (own && more.linkedOnly === true) return OWN_STANDS;
+	const why = await (own
+		? removedWhole(path, said, by)
+		: uncut(path, said, git, by));
+	if (why !== undefined) return why;
+	createTreeMemory(dir).forget(path);
+	return undefined;
+}
+
+/**
+ * The header's checks of the carried tree at `path`, by the git `ran`
+ * runs: why it stands, or how it goes. With no `dir` its record is
+ * not asked after, as of a tree no carry brought.
+ */
+async function judged(
+	path: string,
+	ran: GiveBackGit,
+	dir: string | undefined,
+): Promise<Going | string> {
 	const { exec, fenced } = ran;
 	const by = fenced ? "git, run inside this session's fence," : "git";
-	const records = carried(dir).filter((tree) => tree.path === path);
+	const records =
+		dir === undefined ? [] : carried(dir).filter((tree) => tree.path === path);
 	const stands = standsAs(path);
 	const made = records.some((tree) => {
 		const { stood } = arrivedOf(tree);
 		return stood !== undefined && stood === stands;
 	});
-	if (!made) {
+	if (dir !== undefined && !made) {
 		return "its record doesn't say an arrival made the folder that stands there";
 	}
 	if (!fenced) {
@@ -248,7 +301,15 @@ export async function givenBack(
 	// A fenced command may have written the tree's settings: the monitor
 	// they name is never run, and the rest only inside that fence.
 	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "-c", "core.fsmonitor=false", ...args]);
+		exec("git", [
+			// A read takes no lock a session at work in the tree waits on.
+			"--no-optional-locks",
+			"-C",
+			path,
+			"-c",
+			"core.fsmonitor=false",
+			...args,
+		]);
 	const said = async (...args: string[]) => {
 		const result = await git(...args);
 		return result.code === 0 ? result.stdout.trim() : undefined;
@@ -259,7 +320,15 @@ export async function givenBack(
 			? "this session's fence wouldn't run git in it, or git read no tree of its own there"
 			: "git reads no tree of its own there";
 	}
-	const changed = await said("status", "--porcelain");
+	// Never-added files and a tree within it are asked for outright:
+	// a setting of the checkout's or the person's own can hide either
+	// from a status, and from git's own look before it removes a tree.
+	const changed = await said(
+		"status",
+		"--porcelain",
+		"--untracked-files=normal",
+		"--ignore-submodules=none",
+	);
 	if (changed === undefined) return `${by} couldn't say what it holds`;
 	if (changed !== "") return "it holds uncommitted work";
 	const own = ownsItsGit(path);
@@ -267,7 +336,7 @@ export async function givenBack(
 		"rev-list",
 		"--count",
 		"HEAD",
-		...(own ? ["--branches"] : []),
+		...(own ? WHOLE_REFS : TREES_REFS),
 		"--not",
 		"--remotes",
 	);
@@ -279,11 +348,105 @@ export async function givenBack(
 	if (unpushed > 0) {
 		return `${count(unpushed, "commit")} on it ${verb(unpushed, "is", "are")} on no remote`;
 	}
-	const why = await (own
-		? removedWhole(path, said, by)
-		: uncut(path, said, git, by));
-	if (why !== undefined) return why;
-	createTreeMemory(dir).forget(path);
+	const unseen = await heldUnseen(path, exec, git, by);
+	if (unseen !== undefined) return unseen;
+	return { own, said, git, by };
+}
+
+/**
+ * The refs that go with a repository removed whole, beside its head:
+ * every one under `refs` but its stash, which is asked after apart.
+ * So its tags and notes, and what a release or a history guard kept
+ * there (`refs/pi-aside/`, `refs/kept-aside`), as much as its
+ * branches.
+ */
+const WHOLE_REFS = ["--exclude=refs/stash", "--all"];
+
+/**
+ * The refs git keeps for one worktree alone, in its own git folder,
+ * which go with it: a bisect's, a rebase's and whatever was written
+ * under `refs/worktree/`. Every other ref lies in the checkout that
+ * cut it and stays there.
+ */
+const TREES_REFS = [
+	"--glob=refs/worktree/",
+	"--glob=refs/bisect/",
+	"--glob=refs/rewritten/",
+];
+
+/**
+ * What stands in a tree's own git folder while git is part way
+ * through something there, each lost with the tree, and the folder a
+ * history guard moves never-added files into, which no status reads.
+ */
+const UNDER_WAY = [
+	"rebase-merge",
+	"rebase-apply",
+	"MERGE_HEAD",
+	"CHERRY_PICK_HEAD",
+	"REVERT_HEAD",
+	"BISECT_LOG",
+	MOVED_ASIDE,
+];
+
+/** Whether anything stands at `path`, a link as itself. */
+function standsAt(path: string): boolean {
+	try {
+		lstatSync(path);
+		return true;
+	} catch {
+		// Nothing there, or its folder can't be looked in: the checks
+		// before this one read that folder already.
+		return false;
+	}
+}
+
+/**
+ * Why the tree at `path` holds what neither a status nor a count of
+ * its commits says, or nothing: something git is part way through,
+ * files a history guard moved aside, a file that stands though git
+ * is told to pass it over, or one git is told to assume unchanged.
+ * `git worktree remove`, unforced, takes a tree holding any of them
+ * (run on git 2.56, 18 December 2026): it asks a status, and a
+ * status shows none.
+ */
+async function heldUnseen(
+	path: string,
+	exec: Exec,
+	git: (...args: string[]) => ReturnType<Exec>,
+	by: string,
+): Promise<string | undefined> {
+	const folders = gitFolders(path);
+	if (!folders || folders === "unread") {
+		return "its git folder couldn't be read to say what is under way in it";
+	}
+	const begun = UNDER_WAY.find((name) => standsAt(join(folders.own, name)));
+	if (begun !== undefined) {
+		return `its git folder holds ${begun}: something is under way in it, or files were moved aside there`;
+	}
+	if (standsAt(join(folders.own, "locked"))) {
+		return "it is locked against removal, by `git worktree lock`";
+	}
+	// The monitor a tree's settings name is never run, here as above.
+	const over = await passedOver(
+		(command, args) =>
+			exec(
+				command,
+				command === "git" ? ["-c", "core.fsmonitor=false", ...args] : args,
+			),
+		path,
+	);
+	if (over !== undefined) {
+		return "a file stands in it that git is told to pass over, or git couldn't list which it is, so no status says whether it was written to";
+	}
+	const listed = await git("ls-files", "-v", "-z");
+	if (listed.code !== 0) {
+		return `${by} couldn't list what it is told to assume unchanged`;
+	}
+	// A small letter marks a file git assumes unchanged.
+	if (listed.stdout.split("\0").some((entry) => /^[a-z] /u.test(entry))) {
+		return "git is told to assume a file of it unchanged, so no status says whether it was written to";
+	}
 	return undefined;
 }
 
@@ -448,6 +611,23 @@ async function removedWhole(
 	said: Said,
 	by: string,
 ): Promise<string | undefined> {
+	const kept = await keptWhole(said, by);
+	if (kept !== undefined) return kept;
+	try {
+		await removeTreeOff(path);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `it couldn't be removed whole, and what is left of it holds nothing unpushed: ${oneLine(why)}`;
+	}
+	return undefined;
+}
+
+/**
+ * Why a repository that holds no work is still kept whole: it holds a
+ * stash, or another worktree is cut from it, or git couldn't say.
+ * Nothing where it may go. `by` names the git that was asked.
+ */
+async function keptWhole(said: Said, by: string): Promise<string | undefined> {
 	const stash = await said("stash", "list");
 	if (stash === undefined) return `${by} couldn't say whether it holds a stash`;
 	if (stash !== "") return "it holds a stash";
@@ -457,12 +637,6 @@ async function removedWhole(
 	}
 	if (trees.split("\n").filter((l) => l.startsWith("worktree ")).length > 1) {
 		return "another worktree is cut from it";
-	}
-	try {
-		await removeTreeOff(path);
-	} catch (error) {
-		const why = error instanceof Error ? error.message : String(error);
-		return `it couldn't be removed whole, and what is left of it holds nothing unpushed: ${oneLine(why)}`;
 	}
 	return undefined;
 }
@@ -488,5 +662,9 @@ async function uncut(
 	if (gone.code === 0) return undefined;
 	// A run inside a fence says nothing of why it failed.
 	const words = oneLine(gone.stderr || gone.stdout);
-	return `${by} wouldn't remove the worktree${words ? `: ${words}` : ""}`;
+	const why = words ? `: ${words}` : "";
+	// Git refuses before it touches a tree; one stopped had begun.
+	return gone.code === EXIT_TIMED_OUT || gone.code === EXIT_ABORTED
+		? `${by} was stopped as it removed the worktree, so files of it may be gone, and what a status says it holds from now on may be that removal's doing${why}`
+		: `${by} wouldn't remove the worktree${why}`;
 }

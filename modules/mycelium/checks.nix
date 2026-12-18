@@ -19366,6 +19366,87 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests, and `pi-carry`.
         "frame LayAhead"
+        # Another machine's node asking this machine's node to take
+        # now the scratch a carried session's carry left here, of a
+        # session it names by id, handing that session's arrival
+        # file, which the session's harness wrote on the machine it
+        # landed on. Each end says `settles_landed` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and one for an
+        # end that never said it is answered by the asking end and
+        # never sent (`cannot_carry` of src/link/asks/older.rs). The
+        # end hands the ask to its node only where something proved
+        # which machine the other end is, it names a session of at
+        # most 128 bytes and hands an arrival that is an object of
+        # at most 262144 bytes as written, and it runs beside a node
+        # (`settle_landed` of src/link/settle/landed.rs); a refusal
+        # is in the end's own words, said once a reason in its log
+        # while the link stands, and no line of its log says the
+        # arrival. The node judges again (`settle_landed` of
+        # src/node/carried/settle_landed.rs): it answers only the
+        # end of its own link with the machine named, which no
+        # asker is proved on a machine whose sessions run as its
+        # node's account, only an arrival that says `whole` true,
+        # and only where it settles carries, its newest carry of
+        # that session is one it ordered from this machine, that
+        # carry's own line says the session left for the machine
+        # that asks, it doesn't see the session running here, it
+        # sees it itself running on the machine that asks, and it
+        # sees no other session of that carry's hypha here. It
+        # then runs the harness's `pi-carry settle` with that
+        # carry's hypha and session and `--landed`, and no other
+        # word, fed the asking machine's name and the arrival on its
+        # input (`runs_fixed` of src/node/carried/fixed_word.rs):
+        # never as its own account, but through the launcher this
+        # machine declares for a run in no fence, started at the
+        # root, one settling of a carry at a time, never for one
+        # kept for good (`takes` of
+        # src/carry/settle/asked/landed.rs), and with no bound on
+        # the run. It answers what became of each entry of that
+        # scratch, each why cut to 240 characters. So by this frame
+        # a proved machine can have removed here, in no fence, what
+        # lies in the scratch folder of a session this machine's
+        # own record says it carried to that machine and this node
+        # sees running there. The arrival is that machine's claim:
+        # what of the scratch it shows laid there, and so what is
+        # removed, is the harness's to hold, and is not held here.
+        # It crosses no link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests, and `pi-carry`.
+        "frame SettleLanded"
+        # A worker machine's node asking the machine that made it
+        # for the moves that machine holds a line of over some
+        # hours, in the lines `mycelium timings --moves` prints: a
+        # read, which changes nothing there. Each end says `moves`
+        # in its hello (`Realm::hello` of src/link/membership.rs),
+        # and one for an end that never said it is answered by the
+        # asking end and never sent (`cannot_carry` of
+        # src/link/asks/older.rs). The lines name every machine of
+        # the realm and each session moved, so the end hands the
+        # ask to its node only for a worker this machine dialled,
+        # only where something proved which machine that end is,
+        # only for 1 to 336 hours and one ask at a time over a
+        # link, and it runs beside a node (`moves_here` of
+        # src/link/asks/moves.rs); the frame names no machine, and
+        # the node is told the one the link proved. The node
+        # answers only an asker it proves the end of its link with
+        # that machine, as an asker that relays a start is, and
+        # only where its own book holds that machine standing
+        # (`moves_for` of src/node/machines_made/moves.rs). It reads
+        # its timings, its book, what each machine told it of its
+        # carries and a listing of its quests' scratch folders as
+        # it is asked, and keeps nothing for it between asks; the
+        # answer is the newest 256 moves at most, and one past
+        # 131,072 bytes is passed on to nobody. So by this frame a
+        # proved worker this machine made can read which sessions
+        # moved between which machines of the realm, when, and how
+        # long each step took, as often as one ask at a time lets
+        # it, and nothing of what a session said. It crosses no
+        # link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Moves"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

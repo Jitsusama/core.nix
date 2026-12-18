@@ -134,7 +134,22 @@ fn run(context: &Context) -> Result<(), Failure> {
 /// and tells the journal of each act it makes with who typed it
 /// (home/told.rs).
 fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
-    let ended = run_home_untold(context, words);
+    let ended = match words {
+        // An act this process can't make, as in a fenced session, is
+        // asked of the daemon (home/through.rs).
+        ["devices" | "device", name, act @ ..]
+            if home::through::asked(act, "").is_some() && !home::through::reaches_devices() =>
+        {
+            record().and_then(|network| {
+                let id = home::locks::named(&network, name)
+                    .map(|lock| lock.id.clone())
+                    .map_or_else(|| named(&network, name).map(|device| device.id.clone()), Ok)?;
+                let ask = home::through::asked(act, &id).unwrap_or_default();
+                home::through::act(context, ask, act, name)
+            })
+        }
+        _ => run_home_untold(context, words),
+    };
     home::told::typed(words, &ended);
     ended
 }
@@ -144,8 +159,22 @@ fn run_home(context: &Context, words: &[&str]) -> Result<(), Failure> {
 /// lock is no device on the network, so the record's locks are looked
 /// among first (home/locks.rs).
 fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
-    home::locks::command(context, words, || record().ok())
-        .unwrap_or_else(|| run_home_devices(context, words))
+    home::locks::command(context, words, || record().ok()).unwrap_or_else(|| match words {
+        // An option among a read's or a set's words is refused, never
+        // read as a setting or as what's read.
+        [
+            "devices" | "device",
+            name,
+            act @ ("set" | "read"),
+            rest @ ..,
+        ] if rest.iter().any(|word| word.starts_with('-')) => Err(act_option(name, act, rest)),
+        // A lock's set or read of its history that no lock took finds a
+        // device that isn't one, or none.
+        ["devices" | "device", name, act @ ("set" | "read"), _, ..] => {
+            Err(not_a_lock(&named(&record()?, name)?.name, name, act))
+        }
+        _ => run_home_devices(context, words),
+    })
 }
 
 /// What Home's words ask of the network's devices.
@@ -172,10 +201,7 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
                 || home::device(&network, &place, device, now(), &context.out, context.room),
             )
         }
-        ["devices" | "device", name, "read"] => {
-            let network = record()?;
-            homekit::thermostat(context, named(&network, name)?, &[])
-        }
+        ["devices" | "device", name, "read"] => read_now(context, name),
         // A setting with no value is said so before the record is read; one
         // value too many the kit refuses before here.
         [
@@ -215,7 +241,7 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
         ["devices" | "device", name, "apps", rest @ ..]
             if rest.iter().any(|word| word.starts_with('-')) =>
         {
-            Err(apps_option(name, rest))
+            Err(act_option(name, "apps", rest))
         }
         // An app's name of two words is taken unquoted as well.
         ["devices" | "device", name, "apps", act, app @ ..] => {
@@ -259,6 +285,32 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
         }
         _ => Err(unknown_home()),
     }
+}
+
+/// `home devices NAME read`: an Apple TV asked what it plays, or a
+/// thermostat asked this second; a lock is answered before here.
+fn read_now(context: &Context, name: &str) -> Result<(), Failure> {
+    let network = record()?;
+    let device = named(&network, name)?;
+    if companion::is_apple_tv(device) {
+        companion::playing::read(context, &network, device)
+    } else {
+        homekit::thermostat(context, device, &[])
+    }
+}
+
+/// Why a device that isn't a lock, `typed` as its name, takes no `act` of
+/// a lock's.
+fn not_a_lock(name: &str, typed: &str, act: &str) -> Failure {
+    Failure::new(
+        Exit::Usage,
+        format!("{name} isn't a lock, so it takes no {act} of one"),
+    )
+    .because("only a lock keeps its history and sets its auto-lock and beeps")
+    .try_this(format!(
+        "home devices {} --help",
+        terminal_kit::failure::shell_word(typed)
+    ))
 }
 
 /// Why a device only on the network has no place in the house, naming
@@ -305,16 +357,16 @@ fn unvalued(name: &str, change: &str) -> Failure {
         ))
 }
 
-/// What Home says to an option typed among a TV's apps' words, which it
-/// takes none of beyond the kit's own.
-fn apps_option(name: &str, rest: &[&str]) -> Failure {
+/// What Home says to an option typed among the words of `act`, as a
+/// TV's apps or a lock's read and set, which take none beyond the kit's.
+fn act_option(name: &str, act: &str, rest: &[&str]) -> Failure {
     let option = rest
         .iter()
         .find(|word| word.starts_with('-'))
         .copied()
         .unwrap_or_default();
     let command = format!(
-        "home devices {} apps",
+        "home devices {} {act}",
         terminal_kit::failure::shell_word(name)
     );
     terminal_kit::flags::no_option(&command, option, &[]).try_this(format!("{command} --help"))

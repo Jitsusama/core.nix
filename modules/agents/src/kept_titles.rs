@@ -349,7 +349,7 @@ mod tests {
             "questInfo": {"id": "QEST-KEPT-HOME", "title": "QEST-KEPT-HOME"}}});
         let (title, folder) = Session(&closed).named();
         assert_eq!(
-            crate::recent::note(Session(&closed), &title, &folder),
+            crate::recent::note(Session(&closed), &title, &folder, &str::to_owned),
             "skiff \u{b7} harbour/kelp",
             "a closed session on a quest kept home notes its machine and repository"
         );

@@ -76,4 +76,26 @@ machine reads it, and where its sessions keep the work tool's trees.
   the first pass that finds none kept, taken once its quiet days
   have passed and never at the pass that first asked for its git
   work, and counted where that work can't be kept.
-- **`support/`**: the room and the pass those two share.
+- **`lane-aside-keep-goes.test.ts`**: a keep of that work taken
+  once past its thirty days, over real keeps of real repositories:
+  by the day its folder went, the day it was kept where the folder
+  was given back, or the latest day a keep beside it goes by; named
+  at one pass and taken by a later one, two of one name at one
+  pass; never taken while a folder of its name lies aside or where
+  a note fails; a removal that fails said, with what lies there
+  still, and tried no further; and what is no keep's own folder
+  never removed.
+- **`lane-aside-keep-named.test.ts`**: the day such a keep stands
+  named before it goes: never taken with no mark a day old, nor
+  before twenty-four passes an hour or more apart are counted;
+  the mark that names it, which earns no more passes than its own
+  times allow; and its hypha's Journey, without whose line, or
+  where its record can't be told to be kept here or is kept here
+  no more, the keep stays.
+- **`lane-asked-back.test.ts`**: the file of who asked for which
+  folder back: a row added for a session that asks, and dropped
+  only once its folder lies nowhere a pass keeps one.
+- **`lanes-pass-kept.test.ts`**: at that pass, the keeps and those
+  rows judged once after its folders and said in its line, and
+  never by a pass that stands down or wrote no list.
+- **`support/`**: the room, the pass and the keeps these share.

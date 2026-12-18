@@ -25,7 +25,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	askedBackAt,
 	heldUnread,
 	laneBack,
 	laneBackAsked,
@@ -39,6 +38,7 @@ import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/di
 import type { RecordSeen } from "../../../../lib/internal/quest/sessions/last-living.ts";
 import type { SessionRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import { setAside } from "../../../../lib/internal/room/lane-aside.ts";
+import { askedBackAt } from "../../../../lib/internal/room/lane-asked-back.ts";
 import type { LanesPassAsk } from "../../../../lib/internal/room/lanes-pass.ts";
 import { lies } from "../../../lib/internal/carry/support/machines.ts";
 import { writeHypha } from "../support/listed-hypha.ts";

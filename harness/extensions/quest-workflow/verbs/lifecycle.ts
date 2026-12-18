@@ -265,7 +265,7 @@ export async function create(
 	// Each asks the session's node of its start, so together: neither
 	// waits out the other's time where a start is still going.
 	const [asker, split] = await Promise.all([
-		askerAtBirth(ctx, state.questId),
+		askerAtBirth(ctx, state.questId, { kind, leading: parent }),
 		splitAtBirth(state.questId, ctx),
 	]);
 	const said = {

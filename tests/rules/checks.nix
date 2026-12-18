@@ -387,7 +387,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     commands =
       let
         deviceCheck = pkgs.callPackage ../../modules/device-check/package.nix { };
-        dictation = pkgs.callPackage ../../modules/dictation/package.nix { };
+        dictation = pkgs.callPackage ../../modules/dictation/service/package.nix { };
+        hears = pkgs.callPackage ../../modules/dictation/package.nix { };
         google = pkgs.callPackage ../../modules/google/package.nix { };
         lastSeconds = pkgs.callPackage ../../modules/last-seconds/package.nix { };
         slack = pkgs.callPackage ../../modules/slack/package.nix { };
@@ -611,7 +612,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         boot-stopped = pkgs.callPackage ../../modules/console/stopped/package.nix { };
         cadence = pkgs.callPackage ../../modules/cadence/package.nix { };
         cadence-spec = pkgs.callPackage ../../modules/cadence/spec/package.nix { };
-        call-transcripts = dictation;
+        call-transcripts = hears;
         call-under-load = pkgs.callPackage ../../modules/call-under-load/package.nix { };
         calls-heard = pkgs.callPackage ../../modules/calls/package.nix { };
         calls-senses = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
@@ -673,7 +674,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         location = pkgs.callPackage ../../modules/quickshell/whereabouts/package.nix { };
         loopback-holders = pkgs.callPackage ../../modules/v4l2loopback/holders/package.nix { };
         machine = pkgs.callPackage ../../modules/machine/package.nix { };
-        meaning = dictation;
+        meaning = hears;
         merge-net = pkgs.callPackage ../../tools/merge-net/package.nix { };
         memory-modules = pkgs.callPackage ../../modules/memory-modules/package.nix { };
         model-relay = pkgs.callPackage ../../modules/model-relay/package.nix { };
@@ -685,7 +686,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
         node-maker = script "node-maker" ../../modules/gcp-node/node-maker.sh { };
         node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
-        noise-cancelled = dictation;
+        noise-cancelled = hears;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
         open-now = recentFiles;
@@ -725,7 +726,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         record-window = pkgs.callPackage ../../modules/quickshell/record-window/package.nix { };
         repos = pkgs.callPackage ../../modules/repos/package.nix { };
         rhythm = pkgs.callPackage ../../modules/rhythm/package.nix { };
-        screen-text = dictation;
+        screen-text = hears;
         secret-asks = pkgs.callPackage ../../modules/secret-asks/package.nix { };
         sense-reader = pkgs.callPackage ../../modules/mycelium/sense-reader/package.nix { };
         session-backup = pkgs.callPackage ../../modules/session-backup/package.nix { };
@@ -740,6 +741,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         sound = pkgs.callPackage ../../modules/sound/package.nix { };
         spend-watch = pkgs.callPackage ../../modules/spend-watch/package.nix { };
         spotify-recent = pkgs.callPackage ../../modules/spotify/spotify-recent/package.nix { };
+        store-key-line-signs = import ../../modules/gcp-node/store/line-signer.nix { inherit pkgs; };
         surface-clock =
           pkgs.callPackage ../../hardware/microsoft-surface-laptop-4-1958/clock/package.nix
             { };

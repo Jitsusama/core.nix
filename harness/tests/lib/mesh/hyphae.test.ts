@@ -3,11 +3,9 @@
  * answer by shape alone.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
+import { createServer } from "node:net";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	askHypha,
@@ -15,6 +13,7 @@ import {
 	isQuestId,
 	SAID_MOST,
 } from "../../../lib/mesh/hyphae.ts";
+import { useAnsweringNode } from "./support/answering-node.ts";
 
 const QUEST = "QEST-20261122-1OGSE7";
 /** The id the same hypha goes by once it is renamed where it is kept. */
@@ -317,36 +316,18 @@ describe("which ids a node is asked for", () => {
 });
 
 describe("asking a room's node for a quest", () => {
+	/** A node at a socket in the test's folder, answering each line it reads. */
+	const { folder, servers, serving } = useAnsweringNode(
+		"hyphae-",
+		"worker.sock",
+	);
+
+	/** The test's folder, made before each test by the stand-in above. */
 	let root: string;
-	const servers: Server[] = [];
 
 	beforeEach(() => {
-		root = mkdtempSync(join(tmpdir(), "hyphae-"));
+		root = folder();
 	});
-
-	afterEach(async () => {
-		for (const server of servers.splice(0)) {
-			await new Promise((closed) => server.close(closed));
-		}
-		rmSync(root, { recursive: true, force: true });
-	});
-
-	/** A node at a socket in the test's folder, answering each line it reads. */
-	async function serving(answer: (line: string) => string | undefined) {
-		const socket = join(root, "worker.sock");
-		const server = createServer((client) => {
-			client.setEncoding("utf8");
-			client.on("data", (line: string) => {
-				const said = answer(line.trim());
-				if (said !== undefined) client.write(`${said}\n`);
-			});
-		});
-		servers.push(server);
-		await new Promise<void>((listening) =>
-			server.listen(socketName(socket), listening),
-		);
-		return socket;
-	}
 
 	it("asks for the quest alone where no document is named", async () => {
 		const asked: unknown[] = [];

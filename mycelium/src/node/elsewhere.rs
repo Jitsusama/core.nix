@@ -24,6 +24,27 @@ const ASKED_BY: &str = "a session's entries asked over a link are answered by `e
 /// reached, and of one given no arm.
 const BEFORE: &str = "answered before this";
 
+/// Whether `handed` is what the end of a link hands a node for the
+/// machine it links, each answered by [`super::Shared::of_an_end`].
+/// It stands here, where [`said`] names each ask once, so the asks
+/// an end hands are listed in one place.
+pub(super) const fn is_an_ends(handed: &Request) -> bool {
+    matches!(
+        handed,
+        Request::Unbegun(_)
+            | Request::SettleAsked(_)
+            | Request::LayAheadAsked(_)
+            | Request::SettleLanded(_)
+            | Request::Secret(_)
+            | Request::Stops(_)
+            | Request::StartsOf(_)
+            | Request::RelayedEnded(_)
+            | Request::EndedFrom(_)
+            | Request::MovesFor(_)
+            | Request::RegrowFor(_)
+    )
+}
+
 /// What [`super::Shared::answer`] says of `asked`, an ask it holds
 /// no arm for: the words this file says of it, or else what [`kept`]
 /// says.
@@ -57,15 +78,7 @@ pub(super) fn said(asked: &Request) -> Reply {
         Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
         Request::Stood(_) => Err("how a take went is answered by `stood`".to_owned()),
         Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
-        Request::Unbegun(_)
-        | Request::SettleAsked(_)
-        | Request::LayAheadAsked(_)
-        | Request::Secret(_)
-        | Request::Stops(_)
-        | Request::StartsOf(_)
-        | Request::RelayedEnded(_)
-        | Request::EndedFrom(_)
-        | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
+        ends if is_an_ends(ends) => Err("answered by `of_an_end`".to_owned()),
         Request::Take(_) => Err("a take is answered by `take_build`".to_owned()),
         Request::Carry(_) => Err("carrying is answered by `carried`".to_owned()),
         Request::Health => Err("health is answered by `own_health::tell`".to_owned()),

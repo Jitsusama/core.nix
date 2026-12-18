@@ -42,8 +42,9 @@ pub const DAEMONS_WAITING: &str = "tests/rules/daemons-agree-waiting/";
 /// what builds on it, as its stands-alone checks keep them: in each a
 /// README.md and a file for each entry, a file or a folder with the most
 /// lines it may say (tests/rules/waiting.nix).
-pub const NAMES_HELD: [&str; 3] = [
+pub const NAMES_HELD: [&str; 4] = [
     "tests/repository/stands-alone-dated-waiting/",
+    "tests/repository/stands-alone-holds-bare-waiting/",
     "tests/repository/stands-alone-holds-waiting/",
     "tests/repository/stands-alone-waiting/",
 ];

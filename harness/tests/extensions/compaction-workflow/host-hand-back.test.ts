@@ -59,9 +59,10 @@ describe("the conversation summariser", () => {
 		expect(completeSimple).not.toHaveBeenCalled();
 	});
 
-	// A summary pi writes names no kind of work, so a session on such a
-	// model is never moved up: why the roles table starts finding on a
-	// model of this API.
+	// The roles table starts finding on a model of another API, so this
+	// provider declines such a session's every summary. The `pi`
+	// provider, which this chain leaves out, then writes it and names
+	// its kind of work (`pi-summary.test.ts`).
 	it("hands back to pi, saying why, when the session's model is on another API", async () => {
 		const { fire, entries } = activate();
 		const ctx = {

@@ -83,13 +83,18 @@ export function extractRunToolArguments(
 	throw new Error("run_tool arguments must be an object when provided");
 }
 
-/** One progressive helper tool: a name, a description, and a run that returns a result. */
+/**
+ * One progressive helper tool: a name, a description, and a run that returns
+ * a result. `signal` is the call's own stop, which the run-tool helper hands
+ * to the tool it runs, so a tool run by name stops as one called directly.
+ */
 export interface HelperDescriptor {
 	name: string;
 	description: string;
 	run(
 		params: Record<string, unknown>,
 		ctx: ExtensionContext,
+		signal?: AbortSignal,
 	): Promise<McpToolResult>;
 }
 
@@ -108,6 +113,7 @@ export function createProgressiveHelpers(deps: {
 		name: string,
 		args: Record<string, unknown>,
 		ctx: ExtensionContext,
+		signal?: AbortSignal,
 	) => Promise<McpToolResult>;
 	searchLimit?: number;
 }): HelperDescriptor[] {
@@ -146,12 +152,12 @@ export function createProgressiveHelpers(deps: {
 		{
 			name: `${namespace}_run_tool`,
 			description: "Run a tool by name with the given arguments.",
-			async run(params, ctx) {
+			async run(params, ctx, signal) {
 				const name = typeof params.name === "string" ? params.name : "";
 				if (!catalog().some((entry) => entry.name === name)) {
 					return textResult(`Unknown or disabled tool: ${name}.`, true);
 				}
-				return runTool(name, extractRunToolArguments(params), ctx);
+				return runTool(name, extractRunToolArguments(params), ctx, signal);
 			},
 		},
 	];

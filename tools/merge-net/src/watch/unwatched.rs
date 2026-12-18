@@ -21,7 +21,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use super::Round;
+use super::{Round, unasked};
 use crate::state::{State, short};
 
 /// How long rounds go on not ending, from when the first began, before
@@ -107,18 +107,39 @@ fn ended(state: &State, rest: u64) -> u64 {
     rest
 }
 
-/// Writes the finding, at the head the rounds stand at: the one a round
-/// began on, or else the last one looked at or passed. A finding like it
-/// may stand at that head from rounds before a round that ended, so it
-/// is written anew. Whether it was written: the log says it is told
-/// only once it is, and one that couldn't be is tried at the next round.
-fn tell(state: &State, why: &str, (since, rounds, now): (u64, u64, u64)) -> bool {
+/// The head the rounds stand at, and the last that passed: the one a
+/// round began on, or else the last one looked at or passed.
+fn stands(state: &State) -> (String, Option<String>) {
     let (passed, seen) = state.heads();
     let commit = state
         .under_way()
         .or(seen)
         .or_else(|| passed.clone())
         .unwrap_or_default();
+    (commit, passed)
+}
+
+/// Writes the finding of an outage of the net's machine that has
+/// lasted long (`unasked.rs`), at the head the rounds stand at, and
+/// gives the head no round watches past. It counts no round: the one
+/// under way waits with its runs, and neither ends nor fails. Nix
+/// answering again is said in the net's log, which is what ends it;
+/// the finding's file stays as written.
+pub fn away(state: &State, long: &unasked::Long) -> Result<String, String> {
+    let (commit, passed) = stands(state);
+    state.find_anew(&json!({
+        "kind": "unwatched", "test": "net", "commit": commit, "passed": passed,
+        "since": long.since, "runs": long.runs, "why": long.why(), "at": long.now,
+    }))?;
+    Ok(short(passed.as_deref().unwrap_or(&commit)).to_owned())
+}
+
+/// Writes the finding, at the head the rounds stand at. A finding like it
+/// may stand at that head from rounds before a round that ended, so it
+/// is written anew. Whether it was written: the log says it is told
+/// only once it is, and one that couldn't be is tried at the next round.
+fn tell(state: &State, why: &str, (since, rounds, now): (u64, u64, u64)) -> bool {
+    let (commit, passed) = stands(state);
     let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
     let why: String = why.chars().map(plain).take(WHY).collect();
     let told = state.find_anew(&json!({
@@ -219,6 +240,36 @@ mod tests {
             kept,
             json!({ "since": 990, "rounds": 6, "told": true, "at": 2020 }),
             "what stands in the state while rounds don't end"
+        );
+    }
+
+    #[test]
+    fn an_outage_of_the_nets_machine_that_lasted_long_is_a_finding_at_the_rounds_head() {
+        let state = Scratch::named("unwatched-away");
+        state.set_heads("passed", "seen").unwrap();
+        state.begin("began").unwrap();
+        let long = unasked::Long {
+            since: 53_261,
+            runs: 3,
+            now: 55_061,
+        };
+        assert_eq!(
+            (away(&state, &long).as_deref(), told(&state)),
+            (
+                Ok("passed"),
+                vec![json!({
+                    "kind": "unwatched", "test": "net", "commit": "began", "passed": "passed",
+                    "since": 53_261, "runs": 3, "at": 55_061,
+                    "why": "this machine has not asked nix since 14:47:41Z: `nix store info` \
+                            doesn't answer, 3 runs waiting on it, and main is unread since \
+                            then. It is over once the net's log says 'this machine asks nix \
+                            again'; until then, ask this machine's keeper to start its nix \
+                            daemon",
+                })],
+            ),
+            "an outage that lasted long wasn't written as one finding at the head a round \
+             began on, with when it began and how many runs wait, or no head was given \
+             to say main is unwatched past"
         );
     }
 

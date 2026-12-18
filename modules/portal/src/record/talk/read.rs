@@ -26,16 +26,20 @@
 //! may also say what a talk gains as it is written, where a log
 //! is looked at each beat: whether it does is said as it comes
 //! to be so, since a talk asked for every other second stands
-//! that far behind its session.
+//! that far behind its session. A node that follows a talk may
+//! say too the message its session writes now, before its log
+//! holds it (`writing`), which is said after the entries that
+//! came with it.
 
 use std::collections::HashMap;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use super::here::{Gained, Here};
+use super::why::Why;
+use super::writing::Writing;
 use super::{Entry, Stretch};
 use crate::record::far::Afar;
 use crate::wrote;
@@ -134,6 +138,13 @@ trait Source {
     fn followed(&self) -> Option<bool> {
         None
     }
+
+    /// What its session writes now, where that was said since it
+    /// was last asked: none of a log here, which says only what
+    /// is written whole.
+    fn writing(&mut self) -> Option<Writing> {
+        None
+    }
 }
 
 impl Source for Here {
@@ -169,6 +180,10 @@ impl Source for Afar {
 
     fn followed(&self) -> Option<bool> {
         Afar::followed(self)
+    }
+
+    fn writing(&mut self) -> Option<Writing> {
+        Afar::writing(self)
     }
 }
 
@@ -210,41 +225,17 @@ pub enum Said {
     /// The entry of this id, asked for whole, isn't given so: it
     /// stands as it was said, and isn't tried again unasked.
     Withheld { id: String, why: Why },
+    /// The message its session writes now, as far as it is
+    /// written, or that it writes that no more: said after the
+    /// entries the talk gained with it, and only of a talk the
+    /// node follows.
+    Writing(Writing),
 }
 
 /// What a talk's read is asked for.
 enum Ask {
     Earlier,
     Whole(String),
-}
-
-/// Why a talk couldn't be read.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Why {
-    /// The session has no log here: nothing was said in it yet, it
-    /// is another machine's, or its log was swept from under a
-    /// talk being read.
-    Absent,
-    /// Its log couldn't be read, in the system's words, or the
-    /// realm's node gave none of it, in the node's.
-    Unread(String),
-}
-
-impl Why {
-    /// Why the realm's node gave none of a talk. A node that
-    /// isn't there is no session without a log.
-    fn said(why: &io::Error) -> Self {
-        Self::Unread(why.to_string())
-    }
-}
-
-impl From<io::Error> for Why {
-    fn from(why: io::Error) -> Self {
-        match why.kind() {
-            io::ErrorKind::NotFound => Self::Absent,
-            _ => Self::Unread(why.to_string()),
-        }
-    }
 }
 
 /// One session's talk as it is being read. Dropped, its read
@@ -357,6 +348,7 @@ fn read<S: Source>(
                 }
                 let gained = source.gained();
                 let turned = source.followed().filter(|now| *now != followed);
+                let writing = source.writing();
                 match gained {
                     Ok(None) => {}
                     Ok(Some(Gained::Entries(entries))) => {
@@ -383,6 +375,9 @@ fn read<S: Source>(
                 if let Some(now) = turned {
                     followed = now;
                     heard(Said::Followed(now));
+                }
+                if let Some(writing) = writing {
+                    heard(Said::Writing(writing));
                 }
             }
             (Err(RecvTimeoutError::Timeout), Err(_)) => {}
@@ -513,6 +508,7 @@ mod tests {
             Said::Resumed => ("resumed", String::new(), None),
             Said::Followed(now) => ("followed", now.to_string(), None),
             Said::Whole(_) | Said::Withheld { .. } => ("whole", String::new(), None),
+            Said::Writing(now) => ("writing", format!("{now:?}"), None),
         }
     }
 

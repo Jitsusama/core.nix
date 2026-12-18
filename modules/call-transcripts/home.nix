@@ -131,6 +131,10 @@ let
   # come to before a making begins, the machine's too; told none, the
   # summarizer holds no making to it.
   loadCovered = osConfig.jitsusama.call-transcripts.summarizerLoadCovered or null;
+  # The most a room's asks may cost what the user touches in waits
+  # for memory, the machine's too; told none, the summarizer's own
+  # asks are held to none.
+  mostWaited = osConfig.jitsusama.call-transcripts.summarizerMostWaited or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
@@ -184,6 +188,10 @@ in
       service next starts.
     '';
   };
+
+  # call-transcripts on the path, to be typed in a terminal. Its package holds
+  # the crate's other programs too, which their modules put there the same.
+  config.home.packages = [ dictation ];
 
   config.xdg.configFile = {
     "quickshell/Transcripts.qml".source = ./Transcripts.qml;
@@ -269,6 +277,7 @@ in
       ++ lib.optional (leastFree != null) "SUMMARIZER_LEAST_FREE=${toString leastFree}"
       ++ lib.optional (idleCounted != null) "SUMMARIZER_IDLE_COUNTED=${toString idleCounted}"
       ++ lib.optional (loadCovered != null) "SUMMARIZER_LOAD_COVERED=${toString loadCovered}"
+      ++ lib.optional (mostWaited != null) "SUMMARIZER_MOST_WAITED=${toString mostWaited}"
       ++ [
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"

@@ -42,6 +42,9 @@
 //! as it always went, so no line is lost for being a pain. A case
 //! that reaches a pain says it to no journal of the machine the
 //! cases run on: it's kept for the case to read.
+//!
+//! No line of a rehearsal's ask is a pain, whatever the keep marked
+//! it: such an ask was never a row of his (rehearsal.rs).
 
 use std::os::unix::net::UnixDatagram;
 use std::path::Path;
@@ -152,16 +155,26 @@ pub fn say(lines: impl IntoIterator<Item = String>, marked: &Marked) {
     for line in lines {
         match marked.of(&line) {
             Some(pain) => say_pain(&line, pain),
-            None => eprintln!("{line}"),
+            None => crate::rehearsal::say(&line),
         }
     }
+}
+
+/// Says `line`, which is the `pain`, as a pain is said ([`pain_said`]);
+/// as a line and no pain while a rehearsal's ask is weighed, in the
+/// words of one (rehearsal.rs).
+pub fn say_pain(line: &str, pain: Pain) {
+    if crate::rehearsal::on() {
+        return crate::rehearsal::say(line);
+    }
+    pain_said(line, pain);
 }
 
 /// Says `line`, which is the `pain`, as one entry of the journal's
 /// with the pain's fields beside it; on stderr alone where that is
 /// no journal, or the journal won't take the entry.
 #[cfg(not(test))]
-pub fn say_pain(line: &str, pain: Pain) {
+fn pain_said(line: &str, pain: Pain) {
     let journalled = std::env::var_os(STREAM).is_some();
     if !journalled || !sent(Path::new(SOCKET), line, pain) {
         eprintln!("{line}");
@@ -171,7 +184,7 @@ pub fn say_pain(line: &str, pain: Pain) {
 /// Keeps `line` and its `pain` for the case that reached it, in
 /// place of saying it.
 #[cfg(test)]
-pub fn say_pain(line: &str, pain: Pain) {
+fn pain_said(line: &str, pain: Pain) {
     SAID.with_borrow_mut(|said| said.push((line.to_owned(), pain)));
 }
 
@@ -428,6 +441,32 @@ mod tests {
             said(),
             [],
             "a mark taken was held still, so its line was a pain twice"
+        );
+    }
+
+    /// A pain counts a row of the person's that was lost. The keep
+    /// says the same lines of what a rehearsal asks, which is no row
+    /// of his: while one is weighed a line marked a pain is said as a
+    /// line, and as a pain again once the weighing ends.
+    #[test]
+    fn no_line_is_a_pain_while_a_rehearsals_ask_is_weighed() {
+        let _ = said();
+        let mut marked = Marked::default();
+        marked.mark(LEFT, Pain::CameBack);
+        crate::rehearsal::during(|| {
+            say([LEFT.to_owned()], &marked);
+            super::say_pain(LEFT, Pain::CameBack);
+        });
+        assert_eq!(
+            said(),
+            [],
+            "a rehearsal's ask that left was said as a pain of his"
+        );
+        say([LEFT.to_owned()], &marked);
+        assert_eq!(
+            said(),
+            [(LEFT.to_owned(), Pain::CameBack)],
+            "his own row that left is a pain no more"
         );
     }
 

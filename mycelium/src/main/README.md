@@ -46,6 +46,10 @@ than fewer, longer ones.
   root's commands set under headings that name what each set holds,
   and the help a command typed with none of those under it prints,
   bare `mycelium` among them.
+- `helped_json.rs`: a command's help as a program reads it, the
+  terminal kit's `help/1` on one line, made from what each command
+  declares to clap and answered where a line that asks for help says
+  `--format json`, `--format jsonl` or `--json`.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `hyphae_asked.rs`: what is asked of the quests a node holds by the
@@ -70,8 +74,8 @@ than fewer, longer ones.
   machine, and which takes no lock for most of what a thread asks.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
-  worker socket it was told, and the holder a node starts for a
-  laid run.
+  worker socket it was told, a stranger's laying under its own
+  key, and the holder a node starts for a laid run.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
 - `node_awaited.rs`: how long a process a pinned key started waits
@@ -179,7 +183,9 @@ than fewer, longer ones.
   where a session has no node socket of its own.
 - `timed.rs`: what `mycelium timings` takes and prints: how long
   the acts this machine kept took or, asked for the moves, one line
-  of them and a line a move.
+  of them and a line a move, read from this machine's folders or,
+  for a session on a worker machine, asked of its node at the
+  worker socket.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.

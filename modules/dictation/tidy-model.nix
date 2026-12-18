@@ -2,7 +2,7 @@
 # OpenVINO exported it with its weights in int4: the model, its tokenizer
 # and detokenizer, and the configs GenAI's LLM pipeline reads, at the
 # revision whose tidies were measured. Dictation tidies a take with it
-# (src/tidy.rs), where the account asks for that (home.nix).
+# (service/src/tidy.rs), where the account asks for that (home.nix).
 #
 # Only data is fetched, each file by its hash: the IRs and the JSON, never
 # code. The tokenizers' own library is nixpkgs', which the service names.

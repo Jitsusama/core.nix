@@ -29,9 +29,15 @@ add a level every import then names.
   right now, where an agent's ask starts no turn.
 - `steerer.ts`: the person's words and acts from outside the window,
   through the steer inboxes.
+- `first-look.ts`: when a start first looks at its steer inboxes:
+  once every extension has started, what was left is read and no
+  first prompt of pi's is on its way, and on no clock.
 - `no-turn.ts`: a steer's words that ask no turn, handed over with
   none, kept for the start after a process that ended holding them,
   and each said heard once a model call has read it.
+- `room-wake.ts`: a cloud machine's pointer at a mesh message sent
+  to the session, passed by once that message is read and handed
+  with no turn into a run under way, so pi queues none of it.
 - `fill-prompt.ts`: a steer's fill, the person's words put in the
   prompt unsent.
 - `steer-counts.ts`: what the session's log counts of an answer
@@ -134,7 +140,9 @@ add a level every import then names.
   and the order is looked at as the last one ends.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
-  each, and which are named as stopped.
+  each, and which are named as stopped. The command that asked the
+  session's own carry is stopped with the waits and its end left in
+  words of its own; no note names it as a wait to start again.
 - `own-landed.ts`: asking hosts how the changes a hypha's own
   sessions proposed stand, a session a hypha at a time and at once
   when one of them lands, for the count on the hypha's strip. One

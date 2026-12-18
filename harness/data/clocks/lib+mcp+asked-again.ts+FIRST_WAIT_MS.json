@@ -1,0 +1,7 @@
+{
+	"name": "FIRST_WAIT_MS",
+	"where": "lib/mcp/asked-again.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "The wait before a tool's call is asked a second time after a connection fault, doubled before each ask after it and spread from half of itself to the whole. A machine that had no connection left to open took some tens of seconds to have one again, so four asks over about seven seconds of waits and their own tries reach past a short burst without holding a session long on a server that is gone."
+}

@@ -486,7 +486,14 @@ scratch folder; naming hyphae no session here extends runs
 the status sweep, which removes each one's whole scratch
 folder too. `undo` brings back a sweep's status and
 growth, never a scratch folder, so a `dryRun` first names
-the folders it would remove. `regress` needs a `reason`.
+the folders it would remove. A `dryRun` of the hypha this
+session extends, named alone, changes nothing and says
+what its close would refuse, and what it would remove and
+leave: its scratch and temporary folders and whether each
+holds anything, each tree with the work it holds, and each
+document with the stage it would be left at. Read it
+before a close where another cell may still read files in
+what goes. `regress` needs a `reason`.
 
 A hypha a cell asked for that is autolysed with lines
 unticked sends them, whole, to that cell, and its record

@@ -84,7 +84,11 @@ copied back under its name is vouched no second time. At the node's
 own socket it is answered only to the process the node proves owns a
 session here that goes by `address`; at a worker socket, only on the
 connection that holds a presence that goes by it. A refusal drops no
-mark.
+mark. The node spends a mark itself where it sends the marked steer
+on to the machine its session was carried to parked (A Held
+Session): it reads the mark by the file's name and the sum of the
+bytes it sends, which drops none, and drops it as that machine
+answers that the steer was told.
 
 A session asks of the first words it was handed as it started with
 `{"WasStarted": {"session", "sha"}}`: its own id, and the SHA-256 of
@@ -299,9 +303,12 @@ to a session, for an act its row holds to their line
 (`typed_within_s`, The Socket), and nothing asks it of the node.
 It is laid in three ways and no other. For a steer the node took at
 its own socket, saw the person's own login say, laid `typed` on
-and proved the launcher asked, once that steer was written into an
-inbox here or answered as told by its link, and never at the check
-alone. No other surface's steer lays one, a page's among them, which
+and proved the launcher or the portal asked, once that steer was
+written into an inbox here or answered as told by its link, and
+never at the check alone. The portal's is one only as the node
+proved it the program declared as `proves_keys` (`"Sprout"`'s
+`surface`, The Socket). No other surface's steer lays one, a page's
+among them, which
 writes words in the person's name and proves no key they pressed:
 for each session the steer was routed to, by the address the
 node lists that session under and the machine it stands on, never by
@@ -346,7 +353,9 @@ and by no other second name; and it is held to the process that
 connected by the number the kernel gave that process alone.
 The portal runs in no unit of its own, in the scope of whatever
 terminal the person opened it in, so no unit is asked of it, and on
-a Mac no label of launchd's. A
+a Mac no label of launchd's. By the same proof the node keeps the
+surface `portal` of an ask the portal says it asks (`"Sprout"`'s
+`surface`, The Socket). A
 machine that declares none takes the word from nobody, and neither
 does one no person works on, whatever it declares, nor one whose
 kernel names no program of a process, as a Mac's that tells

@@ -15,18 +15,18 @@
  * question the session itself asked: on 16 December a question with
  * two choices left its person's list at a line asking where things
  * stood, the choice still theirs, and rang as new when its session
- * asked again. Their line marks the question as written to, and the
- * reply to that line settles it: one that ends on the same ask keeps
- * the want it was, with the mark off and the words that first laid
- * it out, and one that ends on another ask, on `Blocked:` or on none
- * ends it as of their line. A run that is stopped, or ends with no
- * words, takes the mark off and leaves the ask as it stood. A reply
+ * asked again. Their line marks the question as written to, read as
+ * answered from then, and only the reply to that line settles it:
+ * every reply ends it as of their line, and one that ends on the
+ * same ask raises it anew, once, saying when it first stood. A run
+ * that is stopped, or ends with no words, is no reply: the ask
+ * stands marked until one comes (written-to.ts). A reply
  * their absence judges, or one in a session nobody reads, settles
  * it by the same rule. A `Blocked:` stands through their line the
  * same way: their line once ended it, and a run then stopped,
  * wordless or ended with its process left nothing on their list,
  * their answer spent and nothing taken of it. The reply that ends
- * on that very `Blocked:` line keeps the row it was, and any other
+ * on that very `Blocked:` line raises it anew too, and any other
  * ends it as of their line. Words written before a want first
  * stood answer nothing it asks. A later reply ends a `Blocked:` only
  * by ending `Done:` or `Waiting:`: a reply to a peer's line, ending
@@ -197,13 +197,13 @@ export interface HereWants {
 	/**
 	 * A run settled with them not away, in a session they can read:
 	 * `ran` is the run, or the words it settled on alone. A question
-	 * their line was written to is kept by a reply that ends on its
-	 * line; and by one that asks the same ask in other words
-	 * (same-ask.ts), where no run since their line may have changed
-	 * something: in place, with the start and count it had and the
-	 * words the reply gives it. A run that may have, or one nobody
-	 * counted, has most likely moved the question on, and what it asks
-	 * is a new ask.
+	 * their line was written to is over as of that line, and asked
+	 * again, raised anew, by a reply that ends on its line; and by one
+	 * that asks the same ask in other words (same-ask.ts), where no
+	 * run since their line may have changed something: with the words
+	 * the reply gives it. A run that may have, or one nobody counted,
+	 * has most likely moved the question on, and what it asks is
+	 * another ask.
 	 */
 	settled(ctx: ExtensionContext, ran: Weighed | string, now?: number): void;
 	/**
@@ -212,16 +212,16 @@ export interface HereWants {
 	 * once before it is said (settle-first.ts). Nothing while one
 	 * stands, whatever its line, since a run a peer woke says it again
 	 * in other words; an answer listed as unseen is no such question.
-	 * A question their line was written to stands only as
-	 * {@link HereWants.settled} keeps it: the reply to them that asks
+	 * A question their line was written to is the same ask only as
+	 * {@link HereWants.settled} reads it: the reply to them that asks
 	 * otherwise asks anew. What `ran` may have changed is weighed here
 	 * too, as {@link HereWants.ran} weighs it.
 	 */
 	asksAnew(ran: Weighed | string): string | undefined;
 	/**
 	 * A run ended, whoever judges it and whether or not it is sent
-	 * back: what it may have changed is weighed, so a question kept
-	 * for the same ask in other words rests on every run since their
+	 * back: what it may have changed is weighed, so a question read
+	 * as the same ask in other words rests on every run since their
 	 * line, the ones nothing else here is told of among them. Handed
 	 * back as it was.
 	 */
@@ -249,8 +249,8 @@ export interface HereWants {
 	 * them here. `answers` is whether it answers a line of theirs, as
 	 * {@link HereWants.passed} said of it: a line typed here ends the
 	 * absence, but their words from the launcher end none, and the
-	 * reply to those is said whatever line it rests on, but for the
-	 * block their words were written to that it kept: the row it was.
+	 * reply to those is said whatever line it rests on: the block
+	 * their words were written to as one raised anew, once.
 	 */
 	restedBlocked(text: string, answers: boolean): void;
 	/**
@@ -266,12 +266,12 @@ export interface HereWants {
 	/**
 	 * Settle the question their line was written to as a run ended
 	 * that {@link HereWants.settled} does not judge. With no `ran`, or
-	 * one stopped, no reply settles it: the mark comes off and the ask
-	 * stands as it did, as it does for a reply of no words. A reply
-	 * that ends on the same ask keeps it so too; any other asks it no
-	 * more, and the ask is over as of their line. A block their line
-	 * was written to is settled by the same rule: kept by a reply
-	 * that ends on its very `Blocked:` line, over by any other.
+	 * one stopped, no reply settles it: the ask stands marked, as it
+	 * does for a reply of no words, and its log says so. A reply ends
+	 * it as of their line, and one that ends on the same ask says it
+	 * anew here, once. A block their line was written to is settled
+	 * by the same rule: raised anew by a reply that ends on its very
+	 * `Blocked:` line, over by any other.
 	 */
 	unjudged(ran?: Ran, now?: number): void;
 	/**
@@ -377,25 +377,37 @@ export function hereWants(
 		if (typeof ran !== "object" || ran.changes !== 0) moved = true;
 	};
 	/**
-	 * How a reply that asks on `asked` keeps the question their line
-	 * was written to: on its very line; or as the same ask in other
-	 * words, where nothing may have changed since their line. Neither,
-	 * it is another ask.
+	 * How a reply that asks on `asked` asks again the question their
+	 * line was written to: on its very line; or as the same ask in
+	 * other words, where nothing may have changed since their line.
+	 * Neither, it is another ask.
 	 */
 	const keptBy = (asked: string): "line" | "reworded" | undefined => {
 		if (wanting.asksOn(asked)) return "line";
 		return !moved && !wanting.another(asked) ? "reworded" : undefined;
 	};
 	/**
-	 * End the question their line was written to, since the reply to
-	 * that line asks it no more: ended as their word ended one before
-	 * a question stood through their line, and from when the line
-	 * came, so the same ask said again within the hour still says
-	 * when it first stood. Nothing where no line was written to it.
+	 * End the ask of `kind` their line was written to, as the reply to
+	 * that line settles it: over from when the line came, since they
+	 * answered it then. By `reply` the reply asks it again, on the line
+	 * `askedAs` where in other words, and saying it after this raises
+	 * it anew, once, from when it first stood. Nothing where no line
+	 * was written to it.
 	 */
-	const over = (cause: OverCause, now: number) => {
-		const written = wanting.standing("question")?.writtenTo !== undefined;
-		if (written) wanting.takeBack("question", new Date(now), cause);
+	const over = (
+		cause: OverCause | "reply",
+		now: number,
+		kind: KeptKind = "question",
+		askedAs?: string,
+	) => {
+		const written = wanting.standing(kind)?.writtenTo !== undefined;
+		if (written) wanting.takeBack(kind, new Date(now), cause, askedAs);
+	};
+	/** Say the question `asked` from `since`, laid out as the reply `text` does. */
+	const sayAsked = (asked: string, text: string, since: Date) => {
+		const parts = askPartsIn(text);
+		const more = parts === undefined ? undefined : { parts };
+		wanting.say("question", asked, since, text, false, false, more);
 	};
 	/** How a reply that keeps no ask of theirs ended, as its log says it. */
 	const overCause = (text: string): OverCause => {
@@ -406,30 +418,22 @@ export function hereWants(
 		return nothing ? "nothing left" : "unmarked";
 	};
 	/**
-	 * Whether the reply `text` keeps the block their line was written
-	 * to: it ends on that very `Blocked:` line, word for word. One
-	 * that names nothing keeps none, since nothing tells two apart.
+	 * Whether the reply `text` rests again on the block their line
+	 * was written to: it ends on that very `Blocked:` line, word for
+	 * word. One that names nothing does not, since nothing tells two
+	 * apart.
 	 */
 	const keepsBlock = (text: string): boolean => {
 		const marked = wanting.standing("blocked")?.writtenTo !== undefined;
 		const line = (endingOf(text) === "blocked" && blockedLine(text)) || "";
 		return marked && line !== "" && wanting.says("blocked", line);
 	};
-	/**
-	 * End the block their line was written to, since the reply to
-	 * that line rests on it no more: over as of their line, as it was
-	 * before a block stood through one. Nothing where no line was
-	 * written to it.
-	 */
-	const blockOver = () => {
-		const at = wanting.standing("blocked")?.writtenTo;
-		if (at !== undefined) wanting.endedByWord("blocked", new Date(at));
-	};
-	/** Whether the last run not judged here kept the block so. */
+	/** Whether the last run not judged here rested again on the block so. */
 	let blockKept = false;
 	// Settle the question and the block their line was written to as a
 	// run ends that is not judged here, by the rule a judged reply is
-	// held to.
+	// held to. A run with no reply settles neither: each stands, read
+	// as answered when their line came, until a reply does.
 	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
 		gate.passed();
 		ranOn(ran);
@@ -439,20 +443,19 @@ export function hereWants(
 		if (!marked("question") && !marked("blocked")) return;
 		const when = new Date(now);
 		const text = ran === undefined || ran.aborted ? undefined : ran.lastText;
-		if (text === undefined) wanting.unwritten("stopped", when);
-		else if (lastLineOf(text) === "") wanting.unwritten("no words", when);
+		if (text === undefined) wanting.unreplied("stopped", when);
+		else if (lastLineOf(text) === "") wanting.unreplied("no words", when);
 		else {
-			// A reply that keeps the block ends `Blocked:`, which ends the
-			// question, so each mark is off before the other is settled.
+			// Nothing else says an ask here, so one asked again is said.
 			blockKept = keepsBlock(text);
-			if (!blockKept) blockOver();
-			if (marked("question")) {
-				const asked = askIn(text);
-				const same = asked !== undefined && wanting.asksOn(asked);
-				if (same) wanting.unwritten("reply", when, askPartsIn(text));
-				else over(overCause(text), now);
-			}
-			if (blockKept) wanting.unwritten("reply", when);
+			const block = wanting.standing("blocked")?.said;
+			over(blockKept ? "reply" : overCause(text), now, "blocked");
+			if (blockKept && block) wanting.say("blocked", block, when, text);
+			const asked = askIn(text);
+			const same = asked !== undefined && wanting.asksOn(asked);
+			const again = same && marked("question");
+			over(same ? "reply" : overCause(text), now);
+			if (again) sayAsked(asked, text, when);
 		}
 	};
 	/**
@@ -556,9 +559,9 @@ export function hereWants(
 	): void => {
 		// No words: it answers no line of theirs, and ends nothing. A
 		// line of theirs it was to answer has no reply to settle its
-		// mark, which comes off: the ask stands as it did, and a block.
+		// mark, which stands: the ask reads answered still, and a block.
 		if (lastLineOf(text) === "") {
-			wanting.unwritten("no words", new Date(now));
+			wanting.unreplied("no words", new Date(now));
 			return;
 		}
 		const at = new Date(now);
@@ -568,20 +571,18 @@ export function hereWants(
 		// An answer nobody has seen yet: a reply after it is one more.
 		const unread = standing?.answered === true;
 		// A line of theirs came for it, and this reply is the one that
-		// settles it: kept where it ends on that ask, over where not.
+		// settles it: over as of their line, and asked again, once, where
+		// the reply ends on that ask.
 		const written = standing?.writtenTo !== undefined;
 		// A block is over once a run ends saying nothing is left for them.
 		if (ending === "done" || ending === "waiting") wanting.settle("blocked");
 		if (ending === "blocked") {
 			if (unread) wanting.settle("question");
 			over("blocked", now);
-			// The block their line was written to, said again on its very
-			// line: the row it was, mark off, so nothing of it reads as new.
-			if (keepsBlock(text)) {
-				wanting.unwritten("reply", at);
-				return;
-			}
-			blockOver();
+			// The block their line was written to, rested on again on its
+			// very line, is over as of their line like any other, and said
+			// below it is raised anew, once, saying when it first stood.
+			over(keepsBlock(text) ? "reply" : "blocked", now, "blocked");
 			const line = blockedLine(text) || BLOCKED_UNSAID;
 			if (saidAlready("blocked", line, answers)) return;
 			// From when its reply ended, as an ask is.
@@ -589,25 +590,23 @@ export function hereWants(
 			return;
 		}
 		// Any other reply to their line rests on that block no more.
-		blockOver();
+		over(overCause(text), now, "blocked");
 		const asked = askIn(text);
 		if (asked !== undefined) {
-			// Another ask than the one they wrote to: that one is over,
-			// and this is new. The line is the ask's name, so its parts
-			// may differ and it is the same.
+			// The ask they wrote to is over as of their line, whatever this
+			// reply asks. Another ask is new. The same one, on its line or
+			// in other words, is asked again: raised anew, once, with the
+			// words this reply gives it, saying when it first stood. The
+			// line is the ask's name, so its parts may differ and it is
+			// the same.
 			const kept = written ? keptBy(asked) : undefined;
 			const other = written && kept === undefined;
-			if (other) over("other ask", now);
-			// The ask they wrote to, said again: the want it was, with the
-			// words that first laid it out, so nothing of it reads as new.
-			// Only the parts this reply says under its mark replace those.
-			else if (kept === "line") {
-				wanting.unwritten("reply", at, askPartsIn(text));
+			const as = kept === "reworded" ? asked : undefined;
+			over(other ? "other ask" : "reply", now, "question", as);
+			if (kept !== undefined) {
+				sayAsked(asked, text, at);
 				return;
 			}
-			// The same ask in other words: its log says both lines, and
-			// saying it below puts the new words in its place, mark off.
-			else if (kept === "reworded") wanting.reworded(asked, at);
 			// A look they can answer, raised in this run, is the ask the
 			// line makes: the question is kept, and said by nothing while
 			// that look asks. Never where the reply answers a line of

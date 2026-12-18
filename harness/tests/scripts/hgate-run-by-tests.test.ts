@@ -410,6 +410,74 @@ describe(
 );
 
 describe(
+	"hgate-run.sh weighing a merged tree whose tests are owed no run",
+	SLOW,
+	() => {
+		/** What the result says where the rules passed and no path both moved is the tests'. */
+		const NONE_OWED = `related: main's rules passed and no path both moved is one main's ${LIST} gives to the tests that reach it, so no test was owed a run over what git made of the two and none ran\n`;
+
+		it("says no test was owed a run where the rules passed and the two moved no path both", async () => {
+			const on = await testing([]);
+			const { head, main, tree } = await parted(on);
+
+			const { code, result } = await tested(on, head);
+
+			expect(code).toBe(0);
+			expect(result).toContain(NONE_OWED);
+			expect(result).not.toContain("part related ");
+			expect(existsSync(asked(on)), "no test was run").toBe(false);
+			expect(line(on, head)).toBe(
+				`head ${head} main ${main} merged ${tree}\nrules ${await rules(on, main)}\nrc=0\n`,
+			);
+		});
+
+		it("says it after the rules' part and before what the rules said", async () => {
+			const on = await testing([]);
+			const { head } = await parted(on);
+
+			const { result } = await tested(on, head);
+
+			expect(result).toMatch(
+				/\npart rules rc=0 began \S+ ended \S+\nrelated: main's rules passed and no path both moved .*\nmerged-rules: /,
+			);
+		});
+
+		it("says nothing of the tests where main's rules fail", async () => {
+			const on = await testing([]);
+			const { head } = await parted(on, { ends: "3\n" });
+
+			const { code, result } = await tested(on, head);
+
+			expect(code).toBe(3);
+			expect(result).not.toContain("related: ");
+		});
+
+		it("says nothing of the tests where the rules end 0 and never say they passed", async () => {
+			const on = await testing([], {
+				"scripts/merged-rules.sh": "#!/bin/sh\nexit 0\n",
+			});
+			const { head } = await parted(on);
+
+			const { code, result } = await tested(on, head);
+
+			expect(code).toBe(90);
+			expect(result).not.toContain("related: ");
+		});
+
+		it("says nothing so where a path both moved is the tests', which then say what they found", async () => {
+			const path = "tests/lib/thing.test.ts";
+			const on = await testing([path], { relates: `passed ${path}\n` });
+			const { head } = await bothWrote(on, path);
+
+			const { result } = await tested(on, head);
+
+			expect(result).not.toContain(NONE_OWED);
+			expect(result).toContain("related: 1 test file(s) that reach ");
+		});
+	},
+);
+
+describe(
 	"hgate-run.sh weighing a path both moved that its tests speak for, where the package is a folder",
 	SLOW,
 	() => {

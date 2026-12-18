@@ -15,7 +15,11 @@
 //! talk before it and what it gains, each said to the page
 //! (`Page::says`). A log is found and opened as the search across
 //! cells finds and opens one (wrote.rs): by the session its name
-//! ends in, as a plain file, no link followed.
+//! ends in, as a plain file, no link followed. Where a node
+//! follows the talk it may say the message the session writes
+//! now, and the page holds each line of it that is ended before
+//! the log holds any, which the message's entry takes when it
+//! comes (`ahead`).
 //!
 //! A record is no straight line: each entry names the one it
 //! follows, and he may go back in a talk and carry on from there.
@@ -42,6 +46,7 @@ use terminal_kit::layout::one_line;
 
 use talk::Part;
 
+mod ahead;
 mod broken;
 mod ended;
 mod far;
@@ -108,7 +113,10 @@ pub enum Kind {
 pub struct Line {
     pub kind: Kind,
     /// The record's entry it is a line of, by its id, which a mark
-    /// or a jump can name it by: empty for a line of no entry.
+    /// or a jump can name it by: empty for a line of no entry. A
+    /// message whose lines the page held before its entry came is
+    /// named by the page itself, and its entry's lines keep that
+    /// name (`ahead`).
     pub at: String,
     pub text: String,
 }
@@ -119,6 +127,11 @@ pub struct Line {
 pub struct Page {
     /// The lines of the branch its talk says.
     lines: Vec<Line>,
+    /// How many of its last lines are of a message its session is
+    /// writing still, held before the log holds them (`ahead`).
+    ahead: usize,
+    /// How many messages it has named so.
+    named: u64,
 }
 
 impl Page {

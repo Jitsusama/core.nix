@@ -48,6 +48,7 @@ let
       dataType
       dataClones
       roomBar
+      afterMake
       metadataFiles
       feeders
       sessionsAtMost
@@ -307,6 +308,18 @@ in
         passed at its make as Compute Engine's startup-script: a path,
         so the provider holds the file as it was when built, or a file's
         whole path as words.
+      '';
+    };
+    afterMake = mkOption {
+      type = types.nullOr types.package;
+      default = null;
+      description = ''
+        A program each make starts once its machine stands, as
+        `PROGRAM PLACE ZONE ID`, in a user unit of its own
+        (`gcp-provider-after-PLACE`), given the provider's project,
+        account and token program: for what only a hand holding the
+        cloud's account can lay on a machine once it has booted. The
+        make answers without waiting on it. None starts nothing.
       '';
     };
     metadataFiles = mkOption {

@@ -54,8 +54,7 @@ in its own `tests`, under `tests/`, and:
   the session leaves lays beside it: what binds it to one worker,
   the one file said and sent by it, the word of its own that
   worker takes it by, what it keeps of it until that word stands,
-  and what takes the mark away. `bound_ahead/` holds how the machine
-  the session leaves reads that the file landed on that worker.
+  and what takes the mark away.
 - `carried_beside.rs`: a session on a quest given to a worker on the
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was
@@ -76,6 +75,9 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+  And what stands as another machine's file other than this end
+  holds it, kept in the node's own folder before that machine's
+  copy is laid over it or its deletion taken.
 - `ended_carried.rs`: a session carried to a worker beside the one
   it rests on, of a quest that ended there: the quest's handover,
   and nothing else of its scratch, crossing on the two machines'
@@ -117,7 +119,9 @@ in its own `tests`, under `tests/`, and:
   under the hash the other end named as it was queued, takes no
   turn on any link, so no body of it is sent, and is said held in
   place of the ask to that machine alone: a link keeps that hash
-  for each file it waits to ask its other end for.
+  for each file it waits to ask its other end for. One whose bytes
+  this end lacks (`../ledger/lacked.rs`) is not held, and takes
+  its turn.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
@@ -147,6 +151,13 @@ in its own `tests`, under `tests/`, and:
   maker's `known` while the mark does. Its tests are under
   `on_its_word/tests/`, and those of a pass let go in
   `tests/bound_ahead.rs`.
+- `own_count_above.rs`: a file another node holds under a count of
+  this machine's own above the one this machine holds, so this
+  machine lost count of it: a journey, a harness log or a day's
+  journal is joined with the other's by its entries and held as
+  newer than both, and the log says so; any other file, one that
+  can't be joined with nothing lost and one the other's holds
+  every entry of are taken whole as the other holds them.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
   their maker having said nothing of the two: when the machine left
@@ -161,6 +172,10 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `reader_asked.rs`: what is asked of a worker given a quest only
+  to read: its own journal of a day, the one file of the record
+  taken from it, and its copy of a file this end is about to say
+  its own over, which is kept here and never taken.
 - `removed.rs`: a file of a record that a worker given its quest to
   write removes: taken away here, kept first, where a session of the
   quest lives on that worker, only workers ever changed the file and
@@ -183,12 +198,23 @@ in its own `tests`, under `tests/`, and:
   the worker's and is counted as none of a worker that only reads.
   A worker that only reads and names an earlier copy of this end's
   after its link began again is said this end's copy over that.
+  One that names a count of this end's own above the one held
+  here, under another hash, names a copy this end lost count of:
+  this end's is counted past that count and said over it, and the
+  log says the worker's copy gave way. Where the worker's version
+  names a change of its own, its copy is asked for and written
+  through to mycelium's folder of what was before anything is
+  counted or said, and the log says where it is kept; one that
+  can't be kept has nothing counted. One that names a count of a
+  third machine above this end's is left out.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked
   by the process that swept, and one that stayed while a session
   of its hypha was held here asked of afresh once that session
-  goes.
+  goes. One holding the done file of a carry from this machine
+  not settled yet is let be until it is, as carry says
+  (`src/carry/settle/ended.rs`).
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

@@ -486,21 +486,30 @@ fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
         if stood.holds() > 0 { "alert" } else { "muted" }
     };
     let to = ready::named(&["machine", name]);
-    Row::new(place, &format!("machine:{name}"), "machine", name)
-        .with("thing", format!("machine:{name}"))
-        .with("note", vec![said(note)])
-        .side(side(survey, stood))
-        .with_some(
-            "graph",
-            reached
-                .then(|| survey::busy(machine))
-                .flatten()
-                .map(page::bar),
-        )
-        .marked(mark(spoken), hue)
-        .acts(vec![page::step_to(&to), page::peek()])
-        .with("drawer", format!("drawer:machine:{name}"))
-        .with("held", held)
+    // Said as its node calls it, a cloud machine by its short name;
+    // its key, its thing, its place and what it holds keep the whole
+    // one, which typing still finds it by.
+    Row::new(
+        place,
+        &format!("machine:{name}"),
+        "machine",
+        survey.called(name),
+    )
+    .with("thing", format!("machine:{name}"))
+    .with_some("keywords", survey.found_by(name).map(Value::from))
+    .with("note", vec![said(note)])
+    .side(side(survey, stood))
+    .with_some(
+        "graph",
+        reached
+            .then(|| survey::busy(machine))
+            .flatten()
+            .map(page::bar),
+    )
+    .marked(mark(spoken), hue)
+    .acts(vec![page::step_to(&to), page::peek()])
+    .with("drawer", format!("drawer:machine:{name}"))
+    .with("held", held)
 }
 
 /// What the row of `machine` says at its right, for its page's headline.

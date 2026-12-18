@@ -1,7 +1,8 @@
 /**
  * What a file of the package loads before its first line runs, read
  * from its text: for the rules that hold a start to few files
- * (pi-carry-loads-little-uncached.test.ts, a-hand-loads-little.test.ts).
+ * (pi-carry-loads-little-uncached.test.ts, a-hand-loads-little.test.ts,
+ * begins-loads-little.test.ts).
  *
  * An import that names only types still counts unless the whole
  * statement is `import type`: node takes the types out and loads the

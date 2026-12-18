@@ -309,6 +309,7 @@ version = "0.1.0"
 dependencies = [
  "calls",
  "daemon-serve",
+ "dictation-service",
  "jiff",
  "libc",
  "nnnoiseless",
@@ -322,6 +323,14 @@ dependencies = [
  "terminal-kit",
  "tokenizers",
  "zune-jpeg",
+]
+
+[[package]]
+name = "dictation-service"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "terminal-kit",
 ]
 
 [[package]]

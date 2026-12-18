@@ -16,8 +16,13 @@
 //! ("mycelium cannot be a hub and spoke"), so it is taken only where
 //! this node can name the machine no other way: never for one a
 //! link here reaches, which is asked itself or refused for what it
-//! lacks. Such a run wants the machine that made this one up, and
-//! counts among the runs that machine takes for its workers.
+//! lacks, and never for a worker beside this one that a run here
+//! may name, whose link is this node's own to bring: a run that
+//! names one waits for that link ([`super::awaited`]) or is refused
+//! as naming a machine no link here reaches, and no other machine
+//! is asked it. Such a run wants the machine that made this one
+//! up, and counts among the runs that machine takes for its
+//! workers.
 //!
 //! This machine itself is asked through no other: its session runs
 //! a command there itself. Nor is a machine this node keeps as
@@ -39,7 +44,9 @@ use crate::wire::{Ran, Run};
 /// having made it, where a link here reaches it now. Nothing where
 /// `named` is this machine or the machine kept as having made it,
 /// where a link here reaches `named` itself, where this node reads
-/// no machine as having made it, or where no link reaches that one.
+/// no machine as having made it, where no link reaches that one, or
+/// where `named` is a worker beside this one that a run here may
+/// name ([`super::sprout::stands::is_beside`]).
 pub(super) fn machine<S: Store>(shared: &Shared<S>, named: &str) -> Option<String> {
     let kept = shared.shares.as_deref().map(Places::maker);
     if named == shared.machine || matches!(kept, Some(Ok(Some(kept))) if kept == named) {
@@ -48,7 +55,8 @@ pub(super) fn machine<S: Store>(shared: &Shared<S>, named: &str) -> Option<Strin
     let maker = shared.reads_its_maker().ok()?;
     let links = shared.asks.reached();
     let reaches = |machine: &str| links.iter().any(|one| one == machine);
-    (maker != named && reaches(&maker) && !reaches(named)).then_some(maker)
+    let through = maker != named && reaches(&maker) && !reaches(named);
+    (through && !super::sprout::stands::is_beside(shared, named)).then_some(maker)
 }
 
 /// Asks `maker`, which made this machine, the run `asked`, which

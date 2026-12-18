@@ -771,9 +771,9 @@
       touch $out
     '';
 
-  # A meter's moment lasts from its first frame shown, or the last change once
-  # seen, and at most so long unseen, as modules/quickshell/tests/meter-moment.qml
-  # holds Moment.qml to, in Qt's engine.
+  # A meter's moment lasts from its first frame shown, however late, or the last
+  # change once seen, at most so long unseen, and anew when another takes its
+  # place, as modules/quickshell/tests/meter-moment.qml holds Moment.qml to.
   a-meter-stays-its-moment-once-seen =
     let
       qt = pkgs.qt6.qtdeclarative;

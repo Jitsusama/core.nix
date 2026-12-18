@@ -80,21 +80,15 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import { fillPrompt } from "./fill-prompt.ts";
+import { createFirstLook } from "./first-look.ts";
 import type { MeshState } from "./mesh.ts";
 import { createNoTurn } from "./no-turn.ts";
+import { tookWake } from "./room-wake.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
 import { keptPickTold } from "./steer-kept-told.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { toldInWords } from "./to-do-cleared.ts";
 import { noteToSession } from "./waits.ts";
-
-/**
- * How long after a session starts it first takes its steer inboxes.
- * Pi refuses a second turn beside the first prompt, so what waited
- * through a restart is taken once that prompt is under way, as a steer
- * into its run, or as a turn of its own when there was none.
- */
-const FIRST_STEER_MS = 3000;
 
 /**
  * Another's words handed to a session its person holds: a message of
@@ -202,6 +196,8 @@ export function createSteerer(m: MeshState) {
 		answering = answerSteerWaiting(m.pi.events, () => unread.length > 0);
 	});
 	m.pi.on("session_shutdown", stopAnswering);
+	// When each start first looks at its inboxes (first-look.ts).
+	const firstLook = createFirstLook(m.pi);
 	m.pi.on("message_start", (event) => {
 		read(userTextOf({ type: "message", message: event.message }));
 	});
@@ -477,16 +473,13 @@ export function createSteerer(m: MeshState) {
 		return taken;
 	};
 
-	// The start these are of, counted, whether its first look has begun,
-	// what settles its read of the inboxes, and that read's promise. A
-	// start says for itself whether a pause waits, so what an earlier one
-	// said never stands, and neither does a read that ends too late.
+	// The start these are of, counted, and its read of the inboxes. A
+	// start says for itself whether a pause waits, so what an earlier
+	// one said never stands.
 	let starts = 0;
-	let lookBegan = false;
 	// Whether words or a resume taken since this start began a turn or
 	// went into a run: that turn reads what was handed over.
 	let turned = false;
-	let lookBegins: (() => void) | undefined;
 	let left: Promise<void> = Promise.resolve();
 	// Set as an order is put back in its inbox for the start that follows
 	// (ordered-carry.ts), with the restart last heard asked by then,
@@ -524,30 +517,29 @@ export function createSteerer(m: MeshState) {
 	 * Reads what waits in this peer's inboxes as it starts, taking none
 	 * of it, and counts the session paused from now where that leaves it
 	 * paused. A Pause pressed on a parked row wakes nothing and is taken
-	 * only at the first look, FIRST_STEER_MS on; a message that woke the
-	 * session meanwhile is caught up on at once, and without this the
-	 * run it asks started on a session its person paused. Settles once
-	 * that is known, or as the first look begins, which takes the inbox
-	 * itself: a read that ends after that says nothing, since nothing
-	 * would unsay it. An inbox that can't be listed, or a steer that
-	 * can't be read, holds nothing (waitingSteers).
+	 * only at the first look; a message that woke the session meanwhile
+	 * is caught up on at once, and without this the run it asks started
+	 * on a session its person paused. Settles once that is known, and
+	 * the first look is made only after: a look that began while this
+	 * read went on let the start hand over what it caught up on before
+	 * the Pause was either read here or taken there. An inbox that
+	 * can't be listed, or a steer that can't be read, holds nothing
+	 * (waitingSteers).
 	 */
 	const readLeft = (root: string, mine: number): Promise<void> => {
 		const peer = m.peer;
 		if (!peer) return Promise.resolve();
-		return new Promise<void>((settle) => {
-			lookBegins = settle;
-			const read = Promise.all(
-				peer.addresses.map((address) => waitingSteers(inboxOf(root, address))),
-			).then((waiting) => {
-				// Started again, ended, or looked at meanwhile: said by no one.
-				if (mine !== starts || lookBegan || m.peer !== peer) return;
-				if (leavesPaused(inWrittenOrder(waiting.flat()))) {
-					m.pausing.ahead(true);
-				}
-			});
-			void read.then(settle, settle);
+		const read = Promise.all(
+			peer.addresses.map((address) => waitingSteers(inboxOf(root, address))),
+		).then((waiting) => {
+			// Started again or ended meanwhile: said by no one.
+			if (mine !== starts || m.peer !== peer) return;
+			if (leavesPaused(inWrittenOrder(waiting.flat()))) {
+				m.pausing.ahead(true);
+			}
 		});
+		const settled = () => undefined;
+		return read.then(settled, settled);
 	};
 
 	/**
@@ -555,6 +547,11 @@ export function createSteerer(m: MeshState) {
 	 * `held` asks the turn a start held for a pause that waited in its
 	 * inbox, once its first look has read every inbox and found none to
 	 * hold it, and nothing it took there started a turn of its own.
+	 *
+	 * The first look is made as soon as a turn it asks can be asked,
+	 * on no clock (first-look.ts): once every extension has started and
+	 * the start has read whether a pause was left (readLeft), and beside
+	 * no first prompt of pi's.
 	 */
 	const steer = (root: string | undefined, held: () => void = () => {}) => {
 		// Says the first look at this start's inboxes is over, to whatever
@@ -567,10 +564,10 @@ export function createSteerer(m: MeshState) {
 		};
 		m.steering?.stop();
 		m.steering = undefined;
+		firstLook.drop();
 		m.steerRoot = root;
 		starts += 1;
 		const mine = starts;
-		lookBegan = false;
 		turned = false;
 		left = Promise.resolve();
 		putBack = undefined;
@@ -650,6 +647,8 @@ export function createSteerer(m: MeshState) {
 					noTurn.hand(one, inbox);
 					return;
 				}
+				// A room's wake points at what the mesh keeps (room-wake.ts).
+				if (tookWake(m, one, inbox, noTurn.hand)) return;
 				// A resume, a talk or typing says the person is at the desk; a
 				// cell's resume says only that a cell woke it.
 				if ((one.act === "resume" && isFromPerson(one.from)) || !one.act) {
@@ -750,11 +749,11 @@ export function createSteerer(m: MeshState) {
 			},
 		});
 		left = readLeft(root, mine);
-		setTimeout(() => {
-			if (mine === starts) {
-				lookBegan = true;
-				lookBegins?.();
-			}
+		// The first look: every inbox taken and handed over, then what
+		// waited on that said.
+		const look = (): void => {
+			// Started again or ended meanwhile: the look is that start's.
+			if (mine !== starts) return;
 			let read = false;
 			void Promise.resolve(m.steering?.look())
 				.then((whole) => {
@@ -775,13 +774,17 @@ export function createSteerer(m: MeshState) {
 					// what was handed over itself.
 					if (read && !turned) held();
 				});
-		}, FIRST_STEER_MS).unref?.();
+		};
+		// Owed until every extension has started and what was left is
+		// read, then made at once, or behind pi's first prompt where one
+		// is on its way.
+		firstLook.owe(left, look, m.peer?.session);
 	};
 
 	/**
 	 * Settles once this start knows whether a pause was left for it, for
-	 * the start to wait on before it hands anything over; at the latest
-	 * as its first look begins, and at once where it has no inboxes.
+	 * the start to wait on before it hands anything over, and at once
+	 * where it has no inboxes.
 	 */
 	const pauseLeft = (): Promise<void> => left;
 

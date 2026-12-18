@@ -63,7 +63,7 @@ mod says;
 mod unread;
 
 use crossed::Crossed;
-use handing::handing_on;
+use handing::{handing_on, running_on};
 use node_said::{node_answered, node_away_still};
 use readers::Readers;
 pub use said::{Carries, Newer};
@@ -151,12 +151,12 @@ enum Carried {
     },
     JoinBack(crate::wire::JoinBack),
     Sessions,
-    Settle {
-        session: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        tree: Option<String>,
-    },
+    Settle(super::settle::Trees),
     LayAhead(crate::wire::LayAheadAsked),
+    SettleLanded(super::settle::landed::Arrival),
+    Moves {
+        hours: u16,
+    },
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -224,8 +224,10 @@ impl Carried {
             Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::JoinBack(join) => Self::JoinBack(join),
             Asked::Sessions => Self::Sessions,
-            Asked::Settle { session, tree } => Self::Settle { session, tree },
+            Asked::Settle(of) => Self::Settle(of),
             Asked::LayAhead(asked) => Self::LayAhead(asked),
+            Asked::SettleLanded(of) => Self::SettleLanded(of),
+            Asked::Moves { hours } => Self::Moves { hours },
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -301,8 +303,10 @@ impl Carried {
             Self::Uses { sessions } => Asked::Uses { sessions },
             Self::JoinBack(join) => Asked::JoinBack(join),
             Self::Sessions => Asked::Sessions,
-            Self::Settle { session, tree } => Asked::Settle { session, tree },
+            Self::Settle(of) => Asked::Settle(of),
             Self::LayAhead(asked) => Asked::LayAhead(asked),
+            Self::SettleLanded(of) => Asked::SettleLanded(of),
+            Self::Moves { hours } => Asked::Moves { hours },
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {
@@ -782,51 +786,6 @@ enum OfRun {
     Unfed(u64, bool),
 }
 
-/// Hands the pieces the link says of the run `ask` asked of `machine`,
-/// or of the entries it asked, on to `ran` as its asker takes them,
-/// telling `told` each time one is taken, so the link says one more,
-/// and once that asker hangs up. Answers where the node puts each
-/// piece, which holds [`RUN_AHEAD`], all a link says ahead of what
-/// was taken, so a reader that stops reading never holds up the
-/// node's other asks. An asker whose ask is let go before it ended
-/// hears so.
-fn running_on<T: Crossed>(
-    (ask, machine): (u64, &str),
-    ran: mpsc::Sender<T>,
-    told: mpsc::UnboundedSender<OfRun>,
-) -> mpsc::Sender<T> {
-    let (handing, mut held) = mpsc::channel::<T>(RUN_AHEAD);
-    let let_go = T::let_go(machine);
-    tokio::spawn(async move {
-        loop {
-            tokio::select! {
-                biased;
-                piece = held.recv() => {
-                    // None once the run is let go: one that ended has
-                    // said so by its last piece, and never comes here.
-                    let Some(piece) = piece else {
-                        let _ = ran.send(let_go).await;
-                        return;
-                    };
-                    let ends = piece.last();
-                    if ran.send(piece).await.is_err() {
-                        break;
-                    }
-                    if ends {
-                        return;
-                    }
-                    // The connection may have closed; then nobody counts.
-                    let _ = told.send(OfRun::Took(ask));
-                }
-                () = ran.closed() => break,
-            }
-        }
-        // The connection may have closed; then there is nothing to let go.
-        let _ = told.send(OfRun::Gone(ask));
-    });
-    handing
-}
-
 /// A link's asking of its node, until it is dropped, what it last
 /// knew of whether a node is there, and its end's word that it left.
 pub(super) struct Carrying(tokio::task::JoinHandle<()>, watch::Receiver<Node>, Left);
@@ -1094,6 +1053,7 @@ mod tests {
     mod fed;
     mod lay_ahead;
     mod machine_moved;
+    mod moves;
     mod out_of_shape;
     mod quests;
     mod regrows;

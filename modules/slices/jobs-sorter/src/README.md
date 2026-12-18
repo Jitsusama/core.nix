@@ -10,12 +10,12 @@ what goes through the door and what it knows of it (`door.rs`, `known.rs`,
 `oom.rs`, `revive.rs`), what holds work back (`brake.rs`, `calls.rs`,
 `elsewhere.rs`, `battery.rs`, `power.rs`, `real_time.rs`), how quests rank
 (`quests.rs`, `tiers.rs`), and what the rest read through (`kept.rs`,
-`listed.rs`, `probe.rs`, `pain.rs`). `main.rs` is the look that runs them and `cli.rs`
-what it is asked with.
+`listed.rs`, `wrote.rs`, `probe.rs`, `pain.rs`). `main.rs` is the look that runs
+them and `cli.rs` what it is asked with.
 
 Many entries because each module is one thing the look calls on its own,
 and the look reads several from every group in one pass: the census
 answers the door, the ranks and the memory alike, so folders by group
 would put each away from what it is read beside. A part that grows parts
-of its own takes a folder, as `cache/`, `census/`, `elsewhere/` and
-`revive/` have.
+of its own takes a folder, as `cache/`, `census/`, `elsewhere/`, `keep/`
+and `revive/` have.

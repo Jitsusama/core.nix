@@ -59,7 +59,7 @@ import { isMarkedCarried } from "../../lib/internal/shell/kept.ts";
 import { disownKeptJob } from "../../lib/internal/shell/kept-jobs.ts";
 import { removeKept } from "../../lib/internal/shell/kept-removal.ts";
 import {
-	finishedSummary,
+	finishedOutcome,
 	keepInTemp,
 	spoken,
 	withheldSummary,
@@ -485,15 +485,18 @@ function outcomeOf(
 	const options = {
 		environment: work.dumps === true || dumpsEnvironment(job.label),
 	};
-	const say = (status: string, output: string) => {
+	const say = (
+		status: string,
+		output: string,
+	): Pick<JobOutcome, "summary" | "said"> => {
 		let said: string;
 		try {
 			said = scrubSecrets(output, undefined, options).text;
 		} catch (failure) {
 			// An output the scrub cannot read is never said as it stands.
-			return withheldSummary(job.label, status, failure);
+			return { summary: withheldSummary(job.label, status, failure) };
 		}
-		return finishedSummary(
+		return finishedOutcome(
 			job.label,
 			status,
 			said,
@@ -504,12 +507,12 @@ function outcomeOf(
 	switch (end.how) {
 		case "exited":
 			return {
-				summary: say(`exited ${end.code} after ${took}`, end.output),
+				...say(`exited ${end.code} after ${took}`, end.output),
 				...(end.code === 0 ? {} : { failed: true }),
 			};
 		case "lost":
 			return {
-				summary: say(
+				...say(
 					`was lost after ${took}: its shell is gone and wrote no exit status`,
 					end.output,
 				),
@@ -517,10 +520,7 @@ function outcomeOf(
 			};
 		case "timed-out":
 			return {
-				summary: say(
-					`ran out of time after ${took} and was stopped`,
-					end.output,
-				),
+				...say(`ran out of time after ${took} and was stopped`, end.output),
 				failed: true,
 			};
 		default:

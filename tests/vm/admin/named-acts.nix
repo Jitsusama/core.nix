@@ -10,7 +10,8 @@
 # asker's input within that fence while any other reads none, and one
 # that writes a folder of that home keeps what it wrote there and
 # nothing beside it, and reads what a command outside the fence said
-# for it, or never runs where that command failed. No node runs here:
+# for it, or never runs where that command failed, or where a link
+# stands at that folder or on the way to it. No node runs here:
 # the account runs the declared words itself, as the node would. The
 # tests are named-acts-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
