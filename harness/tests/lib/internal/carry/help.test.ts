@@ -163,6 +163,10 @@ describe("pi-carry's words", () => {
 
 	it("refuses a flag no form takes, and reads each say", () => {
 		expect(() => carryWords(["left", "--never"])).toThrow(/--never/);
+		// The word --claimed-at took the place of is one of those now.
+		expect(() =>
+			carryWords(["settle", QUEST, "--retire", "s1", "--parked-at", "x"]),
+		).toThrow(/--parked-at/);
 		const arrive = ["arrive", QUEST, "--from", "far", "--session", "s1"];
 		const asked = carryWords([...arrive, "--say", "where", "--say", "fence"]);
 		expect(asked.values.say).toEqual(["where", "fence"]);

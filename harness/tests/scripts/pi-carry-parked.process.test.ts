@@ -129,28 +129,6 @@ describe("pi-carry packing a parked session", () => {
 		).toBe(false);
 	});
 
-	it("ends 64 on --parked-at, which --claimed-at took the place of, and retires nothing", {
-		timeout: 60_000,
-	}, async () => {
-		const one = await leaving(true);
-
-		const refused = await piCarry(
-			one.env,
-			"settle",
-			QUEST,
-			"--retire",
-			SESSION,
-			"--parked-at",
-			"2026-11-07T21:00:00.000Z",
-		);
-
-		expect(refused.code, JSON.stringify(refused.lines)).toBe(64);
-		expect(
-			existsSync(parkedPath(SESSION, parkOf(one.home))),
-			"its park here stands",
-		).toBe(true);
-	});
-
 	it("retires the park it left with settle --retire, saying one line and ending well, twice over", {
 		timeout: 60_000,
 	}, async () => {
