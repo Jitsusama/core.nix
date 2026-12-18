@@ -6,7 +6,8 @@
 # the run there, red, with each place rustfmt named in the log, the
 # way to mend it, and nothing built; a yes lets every step run as it
 # would; a head that moves no Rust in the crate is not asked, and the
-# log says so; a head whose tree lacks the script is asked nothing;
+# log says so, and is let off its tests as writers-gate-left-test.sh
+# says; a head whose tree lacks the script is asked nothing;
 # a git that can't say which Rust a head moves is no word that it
 # moves none; and where the gate names a shell, the call its red
 # line says enters that shell. The rest of the gate's cases are in
@@ -104,6 +105,7 @@ run_times() {
 }
 built="doc-rc=0 lib-build-rc=0 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 "
 asked=${built/doc-rc=0 /doc-rc=0 format-rc=0 }
+left="red-first-rc=0 "
 unasked="format: not asked: the head moves no Rust in the crate"
 # The copy of the gate a case runs names no shell, so neither does the
 # call its red line says.
@@ -173,7 +175,7 @@ run_times 0 "and its layout is not asked"
 # A head that holds the script and moves no Rust.
 orders
 ran "${unmoved}"
-ends 0 "${built}" "a head that moves no Rust in the crate is built with no layout asked"
+ends 0 "${left}" "a head that moves no Rust in the crate is let off with no layout asked"
 run_times 0 "its script is not run"
 logged holds "${unasked}" "and the log says it wasn't asked, and why"
 
@@ -182,7 +184,7 @@ logged holds "${unasked}" "and the log says it wasn't asked, and why"
 if [[ -n ${beside} ]]; then
   orders
   ran "${beside}"
-  ends 0 "${built}" "a head that moves Rust beside the crate alone is built with no layout asked"
+  ends 0 "${left}" "a head that moves Rust beside the crate alone is let off, no layout asked"
   run_times 0 "its script is not run"
   logged holds "${unasked}" "and the log says it wasn't asked"
 fi
@@ -212,10 +214,11 @@ logged holds "git said: fatal: no stand-in says which Rust moved" \
   failed=1
 }
 
-# A git that says a word as it names the Rust moved and names none,
-# and an uptime that says one that reads as a run's end: no step
-# comes ahead of the three laid side by side, so git's word is said
-# once, ahead of them, and uptime's is said as uptime's.
+# A git that says a word as it names the Rust moved, of a head whose
+# tree lacks the script, and an uptime that says one that reads as a
+# run's end: no step comes ahead of the three laid side by side, so
+# git's word is said once, ahead of them, and uptime's is said as
+# uptime's.
 printf '#!%s\n' "${BASH}" > "${work}/bin/git"
 cat >> "${work}/bin/git" << EOF
 [[ " \$* " != *" diff --name-only "*" -- *.rs "* ]] || echo "warning: a word of git" >&2
@@ -224,7 +227,7 @@ EOF
 printf '#!%s\necho rc=7 >&2\n' "${BASH}" > "${work}/bin/uptime"
 chmod +x "${work}/bin/git" "${work}/bin/uptime"
 orders
-ran "${unmoved}"
+ran "${scriptless}"
 rm "${work}/bin/git" "${work}/bin/uptime"
 ends 0 "${built}" "a head whose git and uptime say a word is built as another"
 said=$'\n'"git said: warning: a word of git"$'\n'
