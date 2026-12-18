@@ -4091,6 +4091,7 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     mod copied;
+    pub(super) mod lagged;
     mod moved;
 
     /// How long a test waits for the system to tell of a change.
@@ -7918,31 +7919,31 @@ mod tests {
     // A far session's presence said again with its `at` alone moved is
     // vouched for by its file's time and not written: of 992 presences
     // one machine's node wrote in a minute on 8 December, 464 were the
-    // size they had been, as one whose stamp alone moved is. Anything
-    // else that moved is written whole, a word no longer said among
-    // it, as is an `at` five minutes on from the one written, one that
-    // went back, one that reads as no time, and one whose file can't
-    // be touched.
+    // size they had been, as one whose stamp alone moved is. A word a
+    // peer acts on that moved is written whole, one no longer said
+    // among them, as is an `at` five minutes on from the one written,
+    // one that went back, one that reads as no time, and one whose
+    // file can't be touched.
     #[test]
     fn a_far_presence_whose_stamp_alone_moved_is_vouched_for_unwritten() {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         let (_dir, store) = store();
-        let put = |at: &str, step: Option<&str>| {
+        let put = |at: &str, quest: Option<&str>| {
             let mut says = json!({"session": "there", "at": at});
-            if let Some(step) = step {
-                says["step"] = json!(step);
+            if let Some(quest) = quest {
+                says["quest"] = json!(quest);
             }
             store
                 .put_presence("there", "kestrel", &says)
                 .expect("its machine's word of it is kept");
         };
         let file = store.presence().join("there.json");
-        // The file as it stands: which it is, and its `at` and `step`.
+        // The file as it stands: which it is, and its `at` and `quest`.
         let written = || {
             let body = fs::read(&file).expect("its file is there");
             let body: Value = serde_json::from_slice(&body).expect("a presence");
             let which = fs::metadata(&file).expect("its file is there").ino();
-            (which, body["at"].clone(), body["step"].clone())
+            (which, body["at"].clone(), body["quest"].clone())
         };
         put("2026-12-08T11:00:00Z", Some("a"));
         let first = written();
