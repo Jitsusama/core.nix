@@ -432,12 +432,14 @@ QtObject {
                 const fell = dropped.filter(on => on.up < dropped[0].up - 12 && on.up > low + 12);
                 return { kinds: [kinds(head).join(), kinds(again).join()], side: head.side,
                     took: [dropped.length, frames(two).length, all.length, went.length],
+                    arc: runs[0].slice(runs[0].findIndex(on => on.up > dropped[0].up) - 1),
                     ran: runs.map(run => {
                         const air = run.filter(on => [dropped[0].up, low, 0]
                             .every(level => Math.abs(on.up - level) >= 12));
                         const lit = run.findIndex(on => Math.abs(on.up - low) < 1);
                         return [run.length, run.some(on => /Sat|Landing|Wag$/.test(on.pose)
-                            && on.up < -12), air.length > 0, Math.max(...air.map(on => on.x))
+                            && on.up < -12), run.some(on => /Squat|Leaping|Tucked/
+                            .test(on.pose)), air.length > 0, Math.max(...air.map(on => on.x))
                             - Math.min(...air.map(on => on.x)),
                         run.slice(lit, lit + 4).map((on, nth, some) => (nth === 0 ? 0
                             : Math.abs(on.x - some[nth - 1].x))).slice(1).join(),
@@ -449,13 +451,32 @@ QtObject {
                         dropped.concat(all).some(on => /Springing/.test(on.pose)),
                         all[all.length - 1].x, all[all.length - 1].up] };
             });
-        expect("where her plan leaves him no wait, as on his laptop's thirds, he goes it in "
-            + "one run, 8.1 s up the stack and 7.4 to the next top: down from his drop at "
-            + "his race from the first frame, never sat, stood or hailing under her level, "
-            + "and in the air only in that fall, straight down; however soon she sits",
+        expect("where her plan leaves him no wait, as up a stack on his laptop's thirds, "
+            + "he goes it in one run of 6.6 s: at his canter to his row's end and off it "
+            + "in one arc with no squat, then straight down, on from his drop at his race "
+            + "from the first frame, never sat, stood or hailing under her level; to the "
+            + "next top he'd be there before her from a third's middle, and waits",
             chained.map(way => way.ran),
-            [[[484, false, true, 0, "8,8,8", 44, 0], [484, false, true, 0, "8,8,8", 44, 0]],
-                [[442, false, true, 0, "8,8,8", 44, 0], [442, false, true, 0, "8,8,8", 44, 0]]]);
+            [[[395, false, false, true, 0, "8,8,8", 44, 0],
+                [395, false, false, true, 0, "8,8,8", 44, 0]],
+            [[361, false, true, true, 0, "1,8,8", 104, -868],
+                [354, false, false, true, 0, "8,8,8", 44, 0]]]);
+        // Off the end he's thrown: up his stride's four pixels and on down, never
+        // still in the air (E6N55C, 2026-12-18: "the cure is an arc").
+        const arcs = chained[0].arc;
+        expect("off his row's end he rises four pixels and passes its level twelve frames "
+            + "on, across the gap by then and no frame faster than the one before, in "
+            + "his push and his flying drawing; from there his drop's, each frame "
+            + "further down than the last and by more",
+            [Math.max(...arcs.slice(0, 14).map(on => on.up)) - arcs[0].up, arcs.slice(1, 13)
+                .every(on => on.up >= arcs[0].up), arcs[13].up < arcs[0].up,
+            arcs.slice(2, 14).every((on, nth) => Math.abs(on.x - arcs[nth + 1].x)
+                    <= Math.abs(arcs[nth + 1].x - arcs[nth].x)), arcs[12].x === arcs[40].x,
+            arcs.slice(1, 13).map(on => on.pose.replace(/^puppy/, ""))
+                .filter((pose, nth, all) => pose !== all[nth - 1]).join(),
+            arcs[13].pose, arcs.slice(14, 40).every((on, nth) => arcs[nth + 13].up - on.up
+                    >= arcs[nth + 12].up - arcs[nth + 13].up)],
+            [4, true, true, true, true, "BoltingA,BoltingB", "DroppingA", true]);
         expect("up a middle column's stack, and from its lower row to the next column's "
             + "top: to his row's end, a drop down the gap to the floor and along it, and "
             + "round from there by the edge with the shorter way, found anew as he waits",
