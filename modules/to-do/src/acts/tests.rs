@@ -61,6 +61,7 @@ fn saying(of: &str, raised: u64) -> Sayer {
         said,
         known: None,
         since: String::new(),
+        home: false,
     }
 }
 

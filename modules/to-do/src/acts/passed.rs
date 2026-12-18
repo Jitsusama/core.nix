@@ -105,7 +105,11 @@ impl Acts {
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for (done, rests) in sends.owed() {
             let says = afar.get(&done.key).filter(|says| says.of == done.of);
-            if !says.is_some_and(|says| says.gone) {
+            // His done on the folder's is for a session that says the
+            // folder's, a far one's for one elsewhere (acts/home.rs).
+            let word = far.get(&(done.key.clone(), done.of.clone()));
+            let home = word.is_some_and(|word| word.home);
+            if !says.is_some_and(|says| says.gone && says.home == home) {
                 continue;
             }
             let holder = holder(holds, &done).filter(|holder| rests || **holder != done.address);

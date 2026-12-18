@@ -13,7 +13,11 @@
 //! sent again while refused, resting while that session has ended,
 //! and passed to the session that has the to-do's hypha loaded
 //! (acts/passed.rs). It is kept among his dones on far to-dos, by the
-//! to-do's key and who says it, marked as the folder's.
+//! to-do's key and who says it, marked as the folder's, and who says
+//! a to-do of the folder's is marked so too: a done is borne on,
+//! inherited, passed on and kept only for a to-do of its own kind, so
+//! where a key changes hands between the folder and a session
+//! elsewhere neither's done reaches the other's session.
 //!
 //! What is owed is read from the to-dos as they are told, never from
 //! the act: each to-do of the folder's told done by his word, whose
@@ -21,7 +25,11 @@
 //! saying it says now unless one was owed it already. So a done he
 //! gave before the daemon started, or before it told any session, is
 //! owed as the to-do is next told, and nothing of it is kept in a file
-//! of its own: a start owes each standing done once more. One the
+//! of its own: a start owes each standing done once more, and so does
+//! a telling that follows one the to-do was missing from. A session
+//! that took a done lists its to-do no longer, so one owed so is one
+//! no session took; a harness given a done on a to-do it holds no
+//! longer tells its session in words and turns nothing back. One the
 //! to-dos told bear no longer, taken back, given anew or its to-do
 //! gone or another session's, is forgotten there and sent no more.
 //!
@@ -44,25 +52,33 @@
 //! What it does not do: a session on a harness older than the one
 //! that takes a done from its own machine's node turns the done back
 //! or says nothing of it. No more are owed at once than the sender's
-//! book holds; a done past that is owed at a later telling, and none
-//! is let go for room.
+//! book holds, and for sessions that have ended no more than half of
+//! it, so those never keep his done from a session that runs; a done
+//! past that is owed at a later telling, and raised again before then
+//! its row is back as it was before any of this. A done on a far
+//! to-do given while the book is full lets the folder's longest owed
+//! go, never a far one while a folder's is owed: the file keeps the
+//! folder's, which is owed again once fewer wait.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::PoisonError;
 
 use serde_json::{Value, json};
 
-use super::{Acts, Afar, Far, Sayer, owe, sayer};
+use super::{Acts, Afar, Far, Holds, Sayer, owe, sayer};
 use crate::far::shaped;
 use crate::owed::{Done, MOST};
-use crate::sends::Sends;
-use crate::settle::{Saying, moved, undone};
+use crate::sends::{self, Sends};
+use crate::settle::{Refused, Saying, moved, undone};
 use crate::todo::ToDo;
 
 /// Who says the folder's to-do `item`, where its session can be told
 /// a done: it gives a name and an address of an address's shape.
 fn teller(item: &Value) -> Option<Sayer> {
-    let says = sayer(item);
+    let says = Sayer {
+        home: true,
+        ..sayer(item)
+    };
     let address = says.of.split('/').next().unwrap_or_default();
     (says.named && shaped(address)).then_some(says)
 }
@@ -75,8 +91,7 @@ fn key_of(record: &Value) -> Option<&str> {
 /// `afar`, and beside it who says each of `todos` that no session on
 /// another machine says and whose session can be told a done: every
 /// to-do a done of his may be owed for, by key.
-#[must_use]
-pub fn with_folders(afar: &Afar, todos: &[ToDo]) -> Afar {
+fn with_folders(afar: &Afar, todos: &[ToDo]) -> Afar {
     let mut all = afar.clone();
     for todo in todos.iter().filter(|todo| !afar.contains_key(&todo.key)) {
         if let Some(says) = teller(&todo.item) {
@@ -107,9 +122,13 @@ pub(super) fn of(record: &Value) -> Option<String> {
     }
 }
 
-/// What the journal is told of `done` on a to-do of the folder's sent
-/// no more before it was known to reach its session.
-pub(super) fn unsent(done: &Done) -> String {
+/// What the journal is told of `done` sent no more before it was known
+/// to reach its session: on a to-do of the folder's where `home`, and
+/// else on a far one (sends.rs).
+pub(super) fn unsent(home: bool, done: &Done) -> String {
+    if !home {
+        return sends::unsent(done);
+    }
     format!(
         "<6>the done given on {:?} is sent to the session {} no more, and no word had \
          come that the session took it: that session says the to-do in this machine's \
@@ -120,6 +139,34 @@ pub(super) fn unsent(done: &Done) -> String {
     )
 }
 
+/// Lets the folder's done owed longest go from `sends`' book where it
+/// is full, before a done on a far to-do is owed: the file keeps the
+/// folder's, which is owed again once fewer wait, where a far one let
+/// go is his word no longer. The journal is told.
+pub(super) fn room(far: &mut BTreeMap<(String, String), Far>, sends: &Sends) {
+    let owed = sends.owed();
+    if owed.len() < MOST {
+        return;
+    }
+    let folders = |(done, _): &(Done, bool)| {
+        let word = far.get(&(done.key.clone(), done.of.clone()));
+        word.is_some_and(|word| word.home)
+    };
+    let Some((done, _)) = owed.into_iter().find(folders) else {
+        return;
+    };
+    sends.keep(|one| one != &done);
+    far.remove(&(done.key.clone(), done.of.clone()));
+    sends.say(&format!(
+        "<4>{MOST} dones wait to reach their sessions, so the done given on {:?}, a to-do \
+         the session {} says in this machine's folder, is sent no more for now: a done \
+         given on a to-do said on another machine is sent in its place. The file of the \
+         person's word keeps it, so the to-do stays done for the person, and the done is \
+         owed that session again once fewer wait",
+        done.key, done.address
+    ));
+}
+
 /// What the file keeps a done on the to-do `says` says by.
 fn saying(says: &Sayer) -> Saying<'_> {
     Saying {
@@ -127,6 +174,18 @@ fn saying(says: &Sayer) -> Saying<'_> {
         done: says.known.as_deref(),
         raised: Some(says.since.as_str()).filter(|since| !since.is_empty()),
     }
+}
+
+/// What the journal is told, once a run, of his done on the folder's
+/// to-do `key` that `of` says, not owed yet as the book is full.
+fn full(key: &str, of: &str) -> String {
+    format!(
+        "the done given on {key:?} is not sent to the session {} yet: {MOST} dones wait \
+         to reach their sessions already. The file of the person's word keeps it, so the \
+         to-do stays done for the person, and the done is owed that session once fewer \
+         wait; raised again before then, the to-do waits on the person again",
+        of.split('/').next().unwrap_or_default()
+    )
 }
 
 /// Forgets each done on the folder's in `far` that `records` bear no
@@ -169,7 +228,7 @@ fn forgotten(
             .iter()
             .filter(|done| !listed.contains_key(done.key.as_str()))
         {
-            sends.say(&self::unsent(done));
+            sends.say(&self::unsent(true, done));
         }
     }
 }
@@ -206,8 +265,22 @@ impl Acts {
                 continue;
             };
             let place = (key, says.of.clone());
-            let owed = |word: &Far| word.home && word.at == at && word.raised == says.raised;
-            if far.get(&place).is_some_and(owed) || sends.owed().len() >= MOST {
+            let owed = |word: &&mut Far| word.home && word.at == at && word.raised == says.raised;
+            if let Some(word) = far.get_mut(&place).filter(owed) {
+                // Worded otherwise under the same count, the to-do is
+                // done by the file still, so the done owed for that
+                // count stands, for the words said now.
+                word.said.clone_from(&says.said);
+                continue;
+            }
+            // A session that has ended takes nothing, and its done
+            // rests until a session has its hypha: those get half the
+            // book, so they never keep his done from one that runs.
+            let most = if says.gone { MOST / 2 } else { MOST };
+            if sends.owed().len() >= most {
+                if !says.gone {
+                    self.journal("full", || full(&place.0, &says.of));
+                }
                 continue;
             }
             let word = Far {
@@ -227,6 +300,20 @@ impl Acts {
         among(records, afar)
     }
 
+    /// What a telling does of his dones before his word is read: with
+    /// `afar`, the to-dos sessions elsewhere say, the folder's `todos`
+    /// and `holds`, which session has each hypha loaded, each done
+    /// that rests is inherited, each no session took is borne on, and
+    /// each given for a session that ended is passed on. Gives the
+    /// to-dos a done may be owed for, and whether the file of his word
+    /// was written, so it is read again before it is told.
+    pub fn carry(&self, afar: &Afar, todos: &[ToDo], holds: &Holds) -> (Afar, bool) {
+        let all = with_folders(afar, todos);
+        let filed = self.inherit(&all) | self.bear(&all);
+        self.pass_on(&all, holds);
+        (all, filed)
+    }
+
     /// Moves his done on the folder's to-do `key`, given at `at`, to
     /// the raising `says` says now, in the file; says whether the
     /// file holds it so. Where it can't, the journal is told, once a
@@ -236,10 +323,11 @@ impl Acts {
             Some(path) => moved(path, key, saying(says), at),
             None => Ok(false),
         };
-        self.filed_or_told(moved, "rehomed", || {
+        self.filed_or_told(moved, "rehomed", |why| {
             format!(
                 "the done given on {key:?} couldn't be moved to the raising its to-do says \
-                 now in the file his word is kept in, so its row waits on the person again"
+                 now in the file the person's word is kept in ({why}), so its row waits on \
+                 the person again"
             )
         })
     }
@@ -252,10 +340,11 @@ impl Acts {
             Some(path) => undone(path, &done.key, done.at),
             None => Ok(false),
         };
-        self.filed_or_told(undone, "unhomed", || {
+        self.filed_or_told(undone, "unhomed", |why| {
             format!(
                 "the done given on {:?}, which its session turned back, couldn't be taken \
-                 out of the file his word is kept in, so its row stays done",
+                 out of the file the person's word is kept in ({why}), so its row stays \
+                 done and nothing sends that done again",
                 done.key
             )
         })
@@ -263,14 +352,14 @@ impl Acts {
 
     /// Whether the file took a change, `filed`; one it refused is told
     /// the journal as `line`, the first of its `kind` in a run.
-    fn filed_or_told<R>(
+    fn filed_or_told(
         &self,
-        filed: Result<bool, R>,
+        filed: Result<bool, Refused>,
         kind: &'static str,
-        line: impl FnOnce() -> String,
+        line: impl FnOnce(&str) -> String,
     ) -> bool {
-        filed.unwrap_or_else(|_| {
-            self.journal(kind, line);
+        filed.unwrap_or_else(|refused| {
+            self.journal(kind, || line(&refused.message));
             false
         })
     }

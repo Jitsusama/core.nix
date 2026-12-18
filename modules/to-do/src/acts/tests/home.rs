@@ -6,11 +6,15 @@
 //! where nobody can be told the row is back saying so; owed a minute
 //! its record says owed and its row stays done; turned back it leaves
 //! the file; it rests for a session that ended and goes to the one
-//! that has its hypha; and one the file holds no longer, or past the
-//! sender's room, or whose to-do left, is sent no more.
+//! that has its hypha, or to the one that says the to-do as its own,
+//! the file moved with it; one the file holds no longer, or past the
+//! sender's book, or whose to-do left, is sent no more; a done goes
+//! only to a to-do of its own kind where a key changes hands; and a
+//! file that holds another done, or can't be read, moves nothing.
 
 use super::*;
 use crate::acts::turned::Receipt;
+use crate::owed::MOST;
 use crate::sends::tests::Stood;
 
 /// When the folder's to-do first waits, and when it is raised anew.
@@ -53,19 +57,42 @@ fn keeping(path: &Path, stood: Option<&Stood>) -> Arc<Acts> {
     acts
 }
 
-/// A telling's round as main.rs makes it over the folder's `todos`,
-/// `holds` saying which session has each hypha loaded: his dones are
-/// borne on, the file is read, and the to-dos are told; the records
-/// told, by key.
+/// A telling's round as main.rs makes it over `todos`, those in `afar`
+/// said by sessions elsewhere, `holds` saying which session has each
+/// hypha loaded: his word is as the file's watch last read it, his
+/// dones are carried, the file is read again only where that wrote
+/// it, and the to-dos are told; the records told, by key.
+fn round_among(
+    acts: &Acts,
+    path: &Path,
+    todos: &[ToDo],
+    afar: &Afar,
+    holds: &Holds,
+) -> BTreeMap<String, Value> {
+    let read = || {
+        let file = fs::read_to_string(path).ok();
+        file.and_then(|text| settled(&text)).unwrap_or_default()
+    };
+    let mut file = read();
+    if acts.carry(afar, todos, holds).1 {
+        file = read();
+    }
+    told_of(acts, todos, &file, afar)
+}
+
+/// The same over the folder's `todos` alone.
 fn round_held(acts: &Acts, path: &Path, todos: &[ToDo], holds: &Holds) -> BTreeMap<String, Value> {
-    let afar = Afar::new();
-    let all = with_folders(&afar, todos);
-    acts.inherit(&all);
-    let _ = acts.bear(&all);
-    acts.pass_on(&all, holds);
-    let file = fs::read_to_string(path).ok();
-    let file = file.and_then(|text| settled(&text)).unwrap_or_default();
-    told_of(acts, todos, &file, &afar)
+    round_among(acts, path, todos, &Afar::new(), holds)
+}
+
+/// The to-do `near` as the session SKIFF1 says it on another machine
+/// for the `said`th time, asking what [`item`] asks, and who says it.
+fn elsewhere(said: u64, more: &Value) -> (Vec<ToDo>, Afar) {
+    let mut far = item("near", said, NINE, more);
+    far["owner"]["address"] = json!("SKIFF1");
+    far["owner"]["session"] = json!("s-skiff");
+    let afar = Afar::from([("Q:near".to_owned(), sayer(&far))]);
+    (folder(&[far]), afar)
 }
 
 /// The same with no hypha loaded anywhere: the record of `near`.
@@ -126,6 +153,18 @@ fn his_done_on_the_folders_is_owed_its_session_for_the_saying_it_says_and_after_
         (&json!("done"), vec![home(3)]),
         "his done on the folder's is sent to the session that says it, for the saying \
          it says, once however often the to-do is told"
+    );
+    let reworded = near(3, NINE, &json!({"why": "Said for another reason."}));
+    let told = round(&acts, &path, &reworded);
+    assert_eq!(
+        (
+            &told["state"],
+            stood.sends.owed().len(),
+            stood.turned_after(0)
+        ),
+        (&json!("done"), 1, vec![]),
+        "worded otherwise under the same count and asking the same, the to-do is done \
+         by the file still, so its done stays owed and nothing is told"
     );
     assert_eq!(
         acts.answered(),
@@ -215,9 +254,20 @@ fn a_done_its_session_took_or_whose_to_do_asks_otherwise_waits_on_him_again() {
     let stood = Stood::refusing("unused");
     *stood.hands.lock().expect("the answer") = Ok(());
     let acts = keeping(&path, Some(&stood));
-    done_on(&acts, Some(&stood), &path, &near(3, NINE, &json!({})));
+    let first = near(3, NINE, &json!({}));
+    done_on(&acts, Some(&stood), &path, &first);
+    round(&acts, &path, &first);
+    stood.turned_after(0);
     let id = stood.named.lock().expect("the ids").last().cloned();
     acts.receipt("HOME01", &id.unwrap_or_default(), &Receipt::Taken);
+    round(&acts, &path, &first);
+    stood.turned_after(0);
+    assert_eq!(
+        sent(&stood),
+        [home(3)],
+        "handed over, and then taken, a done is sent once however often its to-do is \
+         told as it was"
+    );
     let told = round(&acts, &path, &near(4, TEN, &json!({})));
     stood.turned_after(0);
     assert_eq!(
@@ -254,8 +304,14 @@ fn a_done_its_session_took_or_whose_to_do_asks_otherwise_waits_on_him_again() {
 
 #[test]
 fn where_nobody_can_be_told_a_raising_brings_the_row_back_saying_so() {
-    let nameless = json!({"owner": {"address": "", "session": "s-home"}});
-    for (follows, more) in [(false, json!({})), (true, nameless)] {
+    let owned =
+        |address: &str, session: &str| json!({"owner": {"address": address, "session": session}});
+    for (follows, more) in [
+        (false, json!({})),
+        (true, owned("", "s-home")),
+        (true, owned("not an address", "s-home")),
+        (true, owned("HOME01", "")),
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settled.json");
         let stood = Stood::refusing("the session is out of reach");
@@ -270,9 +326,9 @@ fn where_nobody_can_be_told_a_raising_brings_the_row_back_saying_so() {
                 (&json!("now"), Some(&json!(true)), Some(&json!(true))),
                 vec![]
             ),
-            "following a node: {follows}. Its session could not be told his done, so a \
-             done that stood would hide a session saying again what it can't know he \
-             did: the row is back as before, and says nobody was told"
+            "following a node: {follows}, owned by {more}. Its session could not be told \
+             his done, so a done that stood would hide a session saying again what it \
+             can't know he did: the row is back as before, and says nobody was told"
         );
     }
 }
@@ -402,34 +458,252 @@ fn a_done_the_file_holds_no_longer_or_whose_to_do_left_is_sent_no_more() {
     );
 }
 
+/// Two more to-dos of the folder's than the sender's book holds, each
+/// said as [`item`] says it with `more`, his done given on each.
+fn crowd(acts: &Arc<Acts>, path: &Path, more: &Value) -> Vec<ToDo> {
+    let ids = (0..MOST + 2).map(|at| format!("n{at:02}"));
+    let items: Vec<Value> = ids.map(|id| item(&id, 3, NINE, more)).collect();
+    let todos = folder(&items);
+    round_held(acts, path, &todos, &Holds::new());
+    for todo in &todos {
+        assert_eq!(
+            asked(acts, "done", &todo.key, None),
+            (json!(true), Value::Null),
+            "his done on {}",
+            todo.key
+        );
+    }
+    todos
+}
+
+/// How many of the records `told` are done.
+fn done_among(told: &BTreeMap<String, Value>) -> usize {
+    let done = told.values().filter(|record| record["state"] == "done");
+    done.count()
+}
+
 #[test]
-fn no_more_are_owed_than_the_senders_book_holds_and_none_is_let_go_for_room() {
+fn no_more_are_owed_than_the_book_holds_and_half_of_it_for_sessions_that_ended() {
+    let gone = json!({"owner": {"address": "HOME01", "session": "s-home", "state": "ended"}});
+    for (more, most) in [(json!({}), MOST), (gone, MOST / 2)] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settled.json");
+        let stood = Stood::refusing("the session is out of reach");
+        let acts = keeping(&path, Some(&stood));
+        let todos = crowd(&acts, &path, &more);
+        let told = round_held(&acts, &path, &todos, &Holds::new());
+        let lines = stood.turned_after(0);
+        let journal = acts.journal.lock().unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(
+            (
+                done_among(&told),
+                stood.sends.owed().len(),
+                journal.contains_key("full")
+            ),
+            (todos.len(), most, most == MOST),
+            "owned by {more}. Each stays done by the file; as many are owed as the book \
+             holds, and half of it where their sessions ended, so those never keep his \
+             done from a session that runs; and the journal is told of a done for a \
+             session that runs that is not owed yet: {lines:?}"
+        );
+        assert!(
+            !lines.iter().any(|line| line.contains("sent no more")),
+            "none is let go, which the journal would be told: {lines:?}"
+        );
+    }
+}
+
+#[test]
+fn a_far_done_given_while_the_book_is_full_takes_the_place_of_a_folders() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settled.json");
     let stood = Stood::refusing("the session is out of reach");
     let acts = keeping(&path, Some(&stood));
-    let ids: Vec<String> = (0..crate::owed::MOST + 2)
-        .map(|at| format!("n{at:02}"))
-        .collect();
-    let items: Vec<Value> = (ids.iter())
-        .map(|id| item(id, 3, NINE, &json!({})))
-        .collect();
-    let todos = folder(&items);
-    round_held(&acts, &path, &todos, &Holds::new());
-    for id in &ids {
+    let mut todos = crowd(&acts, &path, &json!({}));
+    let (far, afar) = elsewhere(3, &json!({}));
+    todos.extend(far);
+    round_among(&acts, &path, &todos, &afar, &Holds::new());
+    stood.turned_after(0);
+    let skiff = &afar["Q:near"];
+    assert_eq!(
+        asked(&acts, "done", "Q:near", Some((&skiff.of, &skiff.shown()))),
+        (json!(true), Value::Null),
+        "his done on the far to-do, the book full of the folder's"
+    );
+    let lines = stood.turned_after(0);
+    let told = round_among(&acts, &path, &todos, &afar, &Holds::new());
+    let owed = stood.sends.owed();
+    let let_go = |line: &&String| line.contains("is sent no more for now");
+    assert_eq!(
+        (
+            owed.len(),
+            owed.iter().any(|(done, _)| done.key == "Q:near"),
+            done_among(&told),
+            lines.iter().filter(let_go).count(),
+            lines.iter().any(|line| line.contains("was let go")),
+        ),
+        (MOST, true, todos.len(), 1, false),
+        "the far done is owed in the place of the folder's owed longest, which the \
+         file keeps: every row stays done, and the journal is told what holds for \
+         the folder's, never that its row is back: {lines:?}"
+    );
+}
+
+#[test]
+fn where_a_key_changes_hands_a_done_reaches_no_session_of_the_other_kind() {
+    for (state, again) in [("running", 4), ("ended", 3)] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settled.json");
+        let stood = Stood::refusing("harbour is out of reach");
+        let acts = keeping(&path, Some(&stood));
+        let (far, afar) = elsewhere(3, &json!({"owner": {"state": state}}));
+        round_among(&acts, &path, &far, &afar, &Holds::new());
+        let skiff = &afar["Q:near"];
         assert_eq!(
-            asked(&acts, "done", &format!("Q:{id}"), None),
+            asked(&acts, "done", "Q:near", Some((&skiff.of, &skiff.shown()))),
             (json!(true), Value::Null),
-            "his done on {id}"
+            "his done on the far to-do, its session {state}"
+        );
+        stood.turned_after(0);
+        let told = round(&acts, &path, &near(again, TEN, &json!({})));
+        let lines = stood.turned_after(0);
+        let homeward = sent(&stood).iter().filter(|(to, _)| to == "HOME01").count();
+        assert_eq!(
+            (&told["state"], homeward, path.exists()),
+            (&json!("now"), 0, false),
+            "its session {state}. His done on a far to-do, unsent as the folder takes \
+             its key asking the same, was never given on the folder's: that row waits, \
+             its session is sent nothing and no file is written"
+        );
+        assert!(
+            lines.iter().any(|line| line.contains("ended before"))
+                && !lines.iter().any(|line| line.contains("stands though")),
+            "its session {state}. The far done ends unsent, and the journal is told \
+             so and not that it stands: {lines:?}"
         );
     }
-    let told = round_held(&acts, &path, &todos, &Holds::new());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settled.json");
+    let stood = Stood::refusing("the session is out of reach");
+    let acts = keeping(&path, Some(&stood));
+    done_on(&acts, Some(&stood), &path, &near(3, NINE, &json!({})));
+    let before = kept(&path);
+    let (far, afar) = elsewhere(4, &json!({}));
+    let told = round_among(&acts, &path, &far, &afar, &Holds::new());
     let lines = stood.turned_after(0);
-    let done = told.values().filter(|record| record["state"] == "done");
     assert_eq!(
-        (done.count(), stood.sends.owed().len(), lines.len()),
-        (ids.len(), crate::owed::MOST, crate::owed::MOST),
-        "each stays done, as many are owed as the book holds, and none is let go to \
-         make room, which the journal would be told: {lines:?}"
+        (kept(&path), sent(&stood), &told[KEY]["state"]),
+        (before, vec![home(3)], &json!("now")),
+        "his done on the folder's, unsent as a session elsewhere takes its key asking \
+         the same, is neither moved in the file to that session's raising nor sent \
+         to it, and that session's row waits"
     );
+    assert_eq!(
+        lines
+            .iter()
+            .map(|line| line.contains("HOME01 no more"))
+            .collect::<Vec<_>>(),
+        [true],
+        "and the journal is told it is sent to the folder's session no more: {lines:?}"
+    );
+}
+
+#[test]
+fn a_done_resting_goes_to_the_session_that_says_the_folders_to_do_as_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settled.json");
+    let stood = Stood::refusing("the session is out of reach");
+    let acts = keeping(&path, Some(&stood));
+    let gone = json!({"owner": {"address": "HOME01", "session": "s-home", "state": "ended"}});
+    done_on(&acts, Some(&stood), &path, &near(3, NINE, &gone));
+    let next = json!({"owner": {"address": "NEXT01", "session": "s-next"}});
+    let told = round(&acts, &path, &near(3, TEN, &next));
+    stood.turned_after(0);
+    assert_eq!(
+        (
+            stands(&told),
+            &kept(&path)["doneOn"]["Q:near"]["raised"],
+            sent(&stood)
+        ),
+        (
+            (&json!("done"), None, None),
+            &json!(TEN),
+            vec![("NEXT01".to_owned(), 3)]
+        ),
+        "a session that says the to-do as its own, under the count he answered, is \
+         owed the done that rested for the one that ended; the file holds it for \
+         that session's raising, so the row stays done"
+    );
+}
+
+/// Rewrites the file at `path` so it holds his done on `near` as he
+/// gave it no longer: another, given at another moment, or, where
+/// `unread`, nothing that reads; what it holds then, and whether the
+/// journal was told of the `kind` of refusal.
+fn otherwise(path: &Path, unread: bool) -> Value {
+    let mut later = kept(path);
+    (later["done"]["Q:near"], later["doneOn"]["Q:near"]["at"]) = (json!(1), json!(1));
+    let later = if unread { json!([]) } else { later };
+    fs::write(path, later.to_string()).unwrap();
+    later
+}
+
+/// Whether `acts` told the journal of a refusal of the `kind`.
+fn refused_as(acts: &Acts, kind: &str) -> bool {
+    let journal = acts.journal.lock().unwrap_or_else(PoisonError::into_inner);
+    journal
+        .get(kind)
+        .is_some_and(|line| line.contains("isn't an object"))
+}
+
+#[test]
+fn a_file_that_holds_another_done_or_cannot_be_read_moves_and_drops_none() {
+    for unread in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settled.json");
+        let stood = Stood::refusing("unused");
+        *stood.hands.lock().expect("the answer") = Ok(());
+        let acts = keeping(&path, Some(&stood));
+        let first = near(3, NINE, &json!({}));
+        done_on(&acts, Some(&stood), &path, &first);
+        let later = otherwise(&path, unread);
+        let id = stood.named.lock().expect("the ids").last().cloned();
+        let why = "nothing here waits for it any more, so nothing took it";
+        acts.receipt(
+            "HOME01",
+            &id.unwrap_or_default(),
+            &Receipt::TurnedBack(why.into()),
+        );
+        let told = round(&acts, &path, &first);
+        assert_eq!(
+            (
+                kept(&path),
+                told.get("turnedBack"),
+                refused_as(&acts, "unhomed")
+            ),
+            (later, None, unread),
+            "unread: {unread}. A done its session turns back is dropped only as he gave \
+             it: a file that holds another by now, or can't be read, is left as it \
+             is, no row is marked turned back that the file may hold done, and the \
+             journal is told of a file that refused, with why"
+        );
+        let path = dir.path().join("raised.json");
+        let stood = Stood::refusing("the session is out of reach");
+        let acts = keeping(&path, Some(&stood));
+        done_on(&acts, Some(&stood), &path, &first);
+        let later = otherwise(&path, unread);
+        round(&acts, &path, &near(4, TEN, &json!({})));
+        let lines = stood.turned_after(0);
+        assert_eq!(
+            (
+                kept(&path),
+                lines.iter().any(|line| line.contains("stands though")),
+                refused_as(&acts, "rehomed")
+            ),
+            (later, false, unread),
+            "unread: {unread}. And none is moved to a raising said again that the file \
+             doesn't hold as he gave it: nothing stands by it, and the journal is told \
+             of a file that refused, with why: {lines:?}"
+        );
+    }
 }

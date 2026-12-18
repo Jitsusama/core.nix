@@ -627,6 +627,9 @@ the daemon sends again by itself:
   there sends it at once and counts anew.
 - At most 64 wait to be handed over. One more lets go the one given
   longest ago: his done on it is forgotten and its to-do waits again.
+  Where a done on the folder's is among them, the longest owed of
+  those goes instead and stays done
+  ([His Done on the Folder's](#his-done-on-the-folders)).
 
 The sending ends once it is handed over, from when its session's word
 on it is awaited ([Taken or Turned Back](#taken-or-turned-back)), once
@@ -746,12 +749,21 @@ the second without the first; [`src/acts/home.rs`][home]).
   steer the session by its address with his answer to the saying it
   says now, again while refused; it rests while that session has
   ended, with its row done, and goes to the session that has the
-  to-do's hypha loaded once one does.
+  to-do's hypha loaded once one does, or to one that says the to-do
+  in the folder as its own under the count he answered, the file
+  moved to that session's raising first.
+- For a to-do of its own kind alone: a done on the folder's is borne
+  on, inherited and passed on only for a session that says the to-do
+  in the folder, and a far one's only for a session elsewhere. Where
+  a key changes hands between the two, the done ends unsent, the
+  file is left as it is and the other's row waits.
 - Owed by what the to-dos tell, never by the act: each to-do of the
   folder's told done by his word, whose session gives an address and
   a name, is owed that done for the saying it says now unless one is
   owed it already. So a done given before the daemon started, or
   before it told any session one, is owed as its to-do is next told.
+  One worded otherwise under the same count, asking the same, stays
+  owed as it was.
 - While no session is known to have taken it, the to-do said again
   asking the same stays done, as a far one does
   ([A Done Stands Through a Saying](#a-done-stands-through-a-saying)):
@@ -761,6 +773,9 @@ the second without the first; [`src/acts/home.rs`][home]).
 - A minute unsent, its record bears `owed` and its row stays done.
 - One its session turns back leaves the file, so its row stands again
   with `turnedBack`, and a done there sends it anew.
+- The file is changed by one of the daemon's threads at a time, from
+  its read to its rename ([`src/settle.rs`][settle]), so a done moved
+  or dropped here never writes over his act given at that moment.
 - One the file holds no longer, or holds as given at another moment,
   is sent no more. One still owed whose to-do left the folder is told
   the journal, in a line that opens `the done given on "<hypha>:<id>"
@@ -776,17 +791,35 @@ What it does not do:
 - A session on a harness older than the one that takes a done from its
   own machine's node turns the done back, so its row stands again
   saying why, or says nothing of it.
-- What a session took is not kept through a start of the daemon, so
-  each done that stands on a to-do still listed is sent once more
-  after one.
-- No more are owed at once than the sender holds, 64; a done past
-  that is owed at a later telling. A far done given while the sender
-  is full lets the one given longest ago go, which may be the
-  folder's: that one is owed again as its to-do is next told.
+- What a session took is not kept through a start of the daemon, nor
+  through a telling its to-do is missing from, as where its file is
+  read while it is replaced: each done that stands on a to-do still
+  listed is sent once more after either. A session that took a done
+  lists the to-do no longer, so one sent so is one no session took,
+  but for a send under way as the to-do went missing, which is then
+  sent twice: a harness tells its session of the second in words and
+  turns nothing back.
+- No more are owed at once than the sender holds, 64, and for
+  sessions that have ended no more than 32, so those never keep his
+  done from a session that runs. A done past that is owed at a later
+  telling, the journal told once a run of one for a session that
+  runs; raised again before then, its row is back with nothing
+  saying why. A far done given while the sender is full lets the
+  folder's longest owed go, which the journal is told: it stays
+  done, and is owed again once fewer wait.
 - One handed over, with no word of its session's yet, whose to-do is
-  raised at another time waits on him again, and the send still
-  awaits its session's word: turned back then, the done leaves the
-  file as any turned back does.
+  raised at another time waits on him again. Where that raising
+  bears the count he answered, the send still awaits its session's
+  word, and turned back then the done leaves the file as any turned
+  back does; under another count the word is awaited no longer, and
+  the file keeps the done.
+- A file that refuses a move or a drop is told the journal once a
+  run, with why: the row then waits again where a move was refused,
+  and stays done, with nothing sending that done again, where a drop
+  was.
+- A writer of the file outside the daemon is not held off: his word
+  written there between the daemon's read and its rename is lost, as
+  it was for an act.
 
 ## Taken or Turned Back
 

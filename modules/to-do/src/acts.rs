@@ -181,7 +181,8 @@ pub struct Acts {
 /// reaches it; what the to-do says (stream.rs's `said`); how it is
 /// `known` done, where it says (stream.rs's `done_word`); and `since`
 /// when it waits, as its session says it (`raisedAt`), empty where
-/// it says none.
+/// it says none; and whether it says a to-do of this machine's folder
+/// (`home`, acts/home.rs), which only his done on the folder's is for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
     pub of: String,
@@ -191,6 +192,7 @@ pub struct Sayer {
     pub said: String,
     pub known: Option<String>,
     pub since: String,
+    pub home: bool,
 }
 
 impl Sayer {
@@ -225,6 +227,7 @@ pub fn sayer(item: &Value) -> Sayer {
         said: said(item),
         known: done_word(item),
         since: item["raisedAt"].as_str().unwrap_or_default().to_owned(),
+        home: false,
     }
 }
 
@@ -516,7 +519,8 @@ impl Acts {
             let unsent = sends.keep(|done| {
                 let word = far.get(&(done.key.clone(), done.of.clone()));
                 says(done).zip(word).is_some_and(|(says, word)| {
-                    says.raised == done.raised && steady(&says.said) == steady(&word.said)
+                    let same = steady(&says.said) == steady(&word.said);
+                    says.home == word.home && says.raised == done.raised && same
                 })
             });
             // One that ends without reaching its session is his word no
@@ -525,12 +529,7 @@ impl Acts {
             // no row to come back.
             for done in unsent {
                 let word = far.remove(&(done.key.clone(), done.of.clone()));
-                let home = word.is_some_and(|word| word.home);
-                sends.say(&if home {
-                    home::unsent(&done)
-                } else {
-                    sends::unsent(&done)
-                });
+                sends.say(&home::unsent(word.is_some_and(|word| word.home), &done));
             }
             // A session that has ended takes nothing: what is owed it
             // rests, sent nowhere and still his word, as a done given
@@ -721,6 +720,7 @@ impl Acts {
         if let Some(sends) = self.sends.get() {
             sends.keep(|done| (done.key.as_str(), &done.of) != (item, &says.of));
             if let Some(done) = owed {
+                home::room(&mut far, sends);
                 owe(&mut far, sends, done, says.gone);
             }
         }
@@ -804,7 +804,6 @@ mod home;
 mod owner;
 mod passed;
 mod turned;
-pub use home::with_folders;
 pub use passed::Holds;
 pub use turned::{Turned, receipts};
 

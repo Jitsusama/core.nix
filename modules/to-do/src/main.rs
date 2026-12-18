@@ -901,13 +901,10 @@ impl Daemon {
         // His done on the folder's is owed its session too, so each
         // is weighed among the to-dos of both (acts/home.rs); one
         // borne on is moved in the file, which is then read again.
-        let all = acts::with_folders(&afar, &self.todos);
-        acts.inherit(&all);
-        if acts.bear(&all) {
-            let (looks, settled) = (&self.paths.looks, &self.paths.settled);
-            self.beside.read(looks.as_deref(), settled.as_deref());
+        let (all, filed) = acts.carry(&afar, &self.todos, self.far.holds());
+        if filed {
+            self.beside.read(None, self.paths.settled.as_deref());
         }
-        acts.pass_on(&all, self.far.holds());
         self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
