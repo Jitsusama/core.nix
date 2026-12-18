@@ -43,5 +43,6 @@
   session its node says stands not presenting only where its record's own weight says
   sessions wait on it or its hypha is the one driven, counted as that weight counts them,
   the one that has stood longest first, named by its session and since when so one
-  standing anew is another, and never from a record out of shape
+  standing anew is another, and never from a record out of shape; and what d says once it
+  cleared, one or several and how many it passed over, ends on how u brings them back
 ''

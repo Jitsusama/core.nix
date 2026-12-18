@@ -3576,10 +3576,10 @@ named wherever Tab goes in and nowhere it doesn't, Ctrl+] never; in
 normal Tab in first, then d and y, which Space ? lists, so - up and :
 outlast them, - being the one way back out of a step such as a filter
 (VKCF3Z, 2026-11-08). The d by which a row leaves For You outlasts the
-colon, giving way after it and still before - up: Clear It, Save It for Later,
-Not Now and the safe word's Resume and Leave It, each marked `lasts` in
-its words, since taking a row out is what its rows stand there for
-beside opening them. At 1440 by 900 its foot read "- up · : commands ·
+colon, giving way after it and still before - up: Clear It and an ask's
+Save It for Later, each marked `lasts` in its words, since taking a row
+out is what its rows stand there for beside opening them. At 1440 by
+900 its foot read "- up · : commands ·
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
 Joel called its rows "not removable". The ss that saves a row for later
 outlasts the colon as well and gives way just before that d
@@ -3986,6 +3986,31 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **dd clears every entry of For You that is no session's ask**
+  (2026-12-18, Joel: "not all things react to a dd"). A to-do, a look,
+  a landing to try, a session's notice under its cell, an answer that
+  reached nobody, Find Out Why It Isn't Answering, what another source
+  gives and Sessions to Reopen each go on dd by Clear It: out of its
+  menu and every count at once, kept in History with "cleared by you"
+  and when at its side, and back where it stood on u, the foot saying
+  "cleared · u brings it back". A clear grants nothing and declines
+  nothing. An ending a row brought of its own, as the safe word's
+  Resume, Sound's No Thanks and Not Now on Sessions to Reopen, stays an
+  act inside the row, where Return still asks before it runs, and the
+  foot says what the clear didn't do where his fingers knew dd by it:
+  "cleared · nothing resumed", "cleared · not declined". A to-do's
+  clear is the to-do daemon's to keep, which tells its owner it was
+  cleared and never done; the shell shows the press at once and says
+  on the foot when the daemon didn't keep it. Everything else is
+  cleared at his side alone, by its name, the newest 500 kept: a look
+  with a file is settled as cleared only as the launcher closes, so u
+  before then writes nothing, and an answer that reached nobody is
+  never asked of the agents daemon, whose record stays. Its Return
+  goes to its session. A row whose source's own ending is a clear
+  already, as a start that failed, keeps that clear and is in History
+  no longer, its source keeping nothing of it. A session's ask is not
+  cleared yet: dd on it saves it for later still.
+
 - **What he saves for later stands in a menu of its own, Later**
   (2026-12-18, Joel: "things like Later are grouped under with no
   indication of something for later"). For You opens on five menus,
@@ -4004,8 +4029,8 @@ What each studio round settled, newest first, with the reason.
   where the shell's and the daemon's differ, the ask shows in Later
   and stays silent. The daemon holds 64 at most and the launcher
   says so in its own words, nothing leaving Needs You. dd on an ask
-  or a to-do saves it too, as Save It for Later, which Put It Off
-  became, until clearing those is built. A to-do he saves is kept by
+  saves it too, as Save It for Later, which Put It Off became, until
+  clearing an ask is built. A to-do he saves is kept by
   the to-do daemon and comes back when its owner says something new,
   or when he brings it back, by u or by ss in Later: his put-off
   leaves what the shell keeps at that press and the daemon is asked

@@ -6,7 +6,9 @@
   before its row goes and is asked of the daemon by the record's own ask, again by itself
   once the daemon tells it as waiting still or is started again with the shell, a refusal no
   press mends is said and puts the row back, one changed under the ask is asked as it then
-  reads, a key the folder holds is one row, the folder's, the daemon is told each one drawn
+  reads, his clear on one and his taking it back are each asked of the daemon by the
+  record's own ask, the row gone and back in the frame of the key, and a clear the daemon
+  refuses is said and puts the row back, a key the folder holds is one row, the folder's, the daemon is told each one drawn
   once a saying, those standing at the first hearing too and again once it is heard anew,
   an end hold whose session asks him itself is neither drawn, rung nor said as drawn while
   the agents daemon serves that session's want and stands as any other after, a notice is

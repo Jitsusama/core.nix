@@ -477,21 +477,22 @@
         "kept": "History keeps this \u00b7 \u21b5 open",
         "act": "dd clears the entry, from its own line \u00b7 - up",
         "shown": "only opening it ends this one \u00b7 \u21b5 open, and it's seen",
-        "returned": "only Return clears this one \u00b7 \u21b5 clear",
         "saved": "it's already kept for later \u00b7 ss brings it back",
-        "owner": "not ready: it waits for {waits} \u00b7 \u21b5 open",
-        "when": "not ready: {waits} \u00b7 \u21b5 open",
-        "unready": "not ready yet \u00b7 \u21b5 open"
+        "unclearedSave": "the to-do daemon gave no way to clear this, so nothing was cleared \u00b7 ss saves it for later",
+        "unclearedOpen": "the to-do daemon gave no way to clear this, so nothing was cleared \u00b7 \u21b5 open"
       },
       "noSave": "nothing to save for later",
       "unsaved": {
         "menu": "ss saves an entry for later, not a menu \u00b7 \u21b5 in",
         "kept": "it's done with \u00b7 \u21b5 open",
         "act": "ss saves the entry, from its own line \u00b7 - up",
-        "owner": "not ready: it waits for {waits} \u00b7 \u21b5 open",
-        "when": "not ready: {waits} \u00b7 \u21b5 open",
-        "unready": "not ready yet \u00b7 \u21b5 open"
+        "owner": "not ready: it waits for {waits} \u00b7 \u21b5 open \u00b7 dd clear",
+        "when": "not ready: {waits} \u00b7 \u21b5 open \u00b7 dd clear",
+        "unready": "not ready yet \u00b7 \u21b5 open \u00b7 dd clear"
       },
+      "cleared": "{count} cleared \u00b7 u brings them back",
+      "clearedOne": "cleared \u00b7 u brings it back",
+      "clearedSome": "{count} cleared \u00b7 {passed} can't be cleared here \u00b7 u brings them back",
       "saved": "{count} saved for later \u00b7 u brings them back",
       "savedOne": "saved for later \u00b7 u brings it back",
       "savedSome": "{count} saved for later \u00b7 {passed} can't be saved here \u00b7 u brings them back",
@@ -793,14 +794,6 @@
         "verb:on:waiting:answer"
       ],
       "why": "A look's choices and a session's question are answered by one act, each on its own row, so the two never stand side by side."
-    },
-    {
-      "word": "clear it",
-      "things": [
-        "verb:on:look:clear",
-        "verb:on:waiting:ungiven:clear"
-      ],
-      "why": "A look is cleared out of For You and an answer that reached nobody is cleared as read by one act, each on its own row, so no row offers both."
     }
   ],
   "terminal": {

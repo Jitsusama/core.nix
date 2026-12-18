@@ -1,7 +1,7 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
-// modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js,
-// ForYouKeys.js, ForYouLater.js,
+// modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouClears.js, ForYouDrawers.js,
+// ForYouGone.js, ForYouKeys.js, ForYouLater.js,
 // LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
@@ -16,7 +16,8 @@
 // what other sources give For You, as Passwords' one to-do, is gathered into
 // what waits and what's done, and weighed beside the rest; one of those he
 // took out stays out while it says what it did; what s saves for later
-// and what it says where it saves nothing; History's drawer says how many
+// and what it says where it saves nothing; what d says where it clears
+// nothing and once it cleared; History's drawer says how many
 // each source keeps; and a session its node says stands not presenting is
 // listed only where its record's weight says others wait on it or its
 // quest is driven, named by since when it has stood.
@@ -29,6 +30,7 @@
 import QtQuick
 import "ForYou.js" as ForYou
 import "ForYouAsks.js" as Asks
+import "ForYouClears.js" as Clears
 import "ForYouDrawers.js" as Drawers
 import "ForYouGone.js" as Gone
 import "ForYouKeys.js" as Keys
@@ -336,6 +338,49 @@ QtObject {
             many = Later.kept(many, `look:${at}`, at);
         expect("at most five hundred are remembered, the newest",
             [Object.keys(many).length, many["look:0"], many["look:500"]], [500, undefined, 500]);
+    }
+
+    // What d says on a row of For You (ForYouClears.js): where it clears
+    // nothing, why, in that row's own words, and once it cleared, that it
+    // did and how u brings it back (O3RDTN's design, 2026-12-18).
+    function clearsHold(expect) {
+        const forYou = { key: "on:waitingOnYou", verb: "more" };
+        const menu = { key: "on:waitingOnYou:menu:needs", verb: "more" };
+        const history = { key: "on:waiting:history", verb: "more" };
+        const entry = { key: "on:waiting:item:Sign In", verb: "more", forYou: { kind: "todo" } };
+        const words = { nothing: "nothing to end", unended: { menu: "not a menu",
+            kept: "History keeps this", act: "from its own line", saved: "kept for later",
+            unclearedSave: "no way to clear this \u00b7 ss saves it",
+            unclearedOpen: "no way to clear this \u00b7 open" } };
+        const says = (trail, taken) => Clears.said(trail, taken, row => row === entry, words);
+        expect("d on a menu, a History entry and an act's row each says why it clears nothing",
+            [says([forYou], [menu]), says([forYou, history], [{ key: "on:waiting:done:x" }]),
+                says([forYou, menu, entry], [{ key: "verb:go" }])],
+            ["not a menu", "History keeps this", "from its own line"]);
+        expect("a to-do the to-do daemon gives no way to clear says so, ending on what he can "
+            + "press, and an ask he saved that it is kept",
+            [says([forYou, menu], [{ unended: "unclearedSave" }]),
+                says([forYou, menu], [{ unended: "unclearedOpen" }]),
+                says([forYou, menu], [{ unended: "saved" }])],
+            ["no way to clear this \u00b7 ss saves it", "no way to clear this \u00b7 open",
+                "kept for later"]);
+        expect("no row says it waits on its owner or that only Return clears it",
+            [says([forYou, menu], [{ unended: "owner", waits: "the dock" }]),
+                says([forYou, menu], [{ unended: "returned" }])],
+            ["nothing to end", "nothing to end"]);
+        const done = { cleared: "{count} cleared", clearedOne: "cleared",
+            clearedSome: "{count} cleared, {passed} not" };
+        const clear = { cleared: true };
+        const told = { cleared: true, tells: "cleared, its session told" };
+        expect("once cleared the foot says one clear's own line, else that it cleared, how "
+            + "many, and how many rows were passed over where any was",
+            [Clears.doneSaid([clear], 0, done), Clears.doneSaid([told], 0, done),
+                Clears.doneSaid([clear, told, clear], 0, done),
+                Clears.doneSaid([clear, told], 1, done)],
+            ["cleared", "cleared, its session told", "3 cleared", "2 cleared, 1 not"]);
+        expect("an ending that is no clear is the launcher's to say",
+            [Clears.doneSaid([clear, { tells: "saved" }], 0, done), Clears.doneSaid([{}], 0, done)],
+            [null, null]);
     }
 
     function run() {
@@ -2053,6 +2098,7 @@ QtObject {
         stampsHold(expect);
         standsHold(expect);
         laterHolds(expect);
+        clearsHold(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)

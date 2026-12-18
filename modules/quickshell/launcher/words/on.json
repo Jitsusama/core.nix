@@ -468,6 +468,13 @@
         "backChangedPutOff": "{changed} changed since you put it off",
         "backUnreadDone": "what it asked when you said done can't be read",
         "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "backChangedCleared": "{changed} changed since you cleared it",
+        "backUnreadCleared": "what it asked when you cleared it can't be read",
+        "clearedNot:resume": "cleared \u00b7 nothing resumed \u00b7 u brings it back",
+        "clearedNot:decline": "cleared \u00b7 not declined \u00b7 u brings it back",
+        "clearChanged": "not cleared: it changed as you pressed \u00b7 dd clears it as it reads now",
+        "clearUnkept": "not cleared: the to-do daemon didn't keep the clear \u00b7 ss saves it for later",
+        "clearKeptOn": "still cleared: the to-do daemon didn't take the clear back \u00b7 History keeps it",
         "backTurned": "its session turned your done back",
         "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
         "changedUnanswered": "{changed} changed since it first asked",
@@ -808,10 +815,9 @@
         "sideWhen": "you answered {clock} \u00b7 it reached nobody",
         "sideWhenMay": "you answered {clock} \u00b7 it may not have arrived",
         "wordsGone": "given {clock} \u00b7 its words are held no more",
-        "notCleared": "the agents daemon didn't clear it, so its row stays \u00b7 press Return to try again",
-        "refused": "the agents daemon refused to clear it: {why} \u00b7 its row stays",
-        "unasked": "the agents daemon isn't answering, so it wasn't cleared \u00b7 press Return once it is",
-        "outside": "the launcher clears an answer that reached nobody only at the person's own Return on its row, so nothing was cleared \u00b7 nothing asked from outside clears one: ask again what you asked, if it is still wanted"
+        "goes": "go to its session",
+        "ended": "its session has ended \u00b7 dd clears this",
+        "outside": "the launcher cleared nothing: an answer that reached nobody is the person's to clear, by dd on its row \u00b7 nothing asked from outside clears one: ask again what you asked, if it is still wanted"
       }
     },
     {
@@ -833,14 +839,6 @@
       "id": "on:waiting:ungiven:letGo",
       "in": "on:waiting",
       "name": "Let Go"
-    },
-    {
-      "id": "verb:on:waiting:ungiven:clear",
-      "act": "do",
-      "in": "on",
-      "name": "Clear It",
-      "verb": "clear",
-      "glyph": "dismiss"
     },
     {
       "id": "for-you:kind:do",
@@ -952,6 +950,7 @@
         "count": "{count} to read",
         "read": "read here",
         "readInSlack": "read in Slack",
+        "cleared": "cleared by you",
         "withdrawn": "withdrawn",
         "folded": "into a newer one",
         "earlier": "read"

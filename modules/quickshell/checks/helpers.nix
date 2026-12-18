@@ -722,6 +722,16 @@ let
         function takeBack(each) { worded = worded.concat([["back", each.title]]); }
         signal unfound(var each)
         signal unkept(var each, string how)
+        // His clears and those he took back, read with his other words,
+        // and the to-dos History lists as cleared. Each can be cleared
+        // but those a case names, by title, as given no way to.
+        property var cleared: []
+        property var unclearable: []
+        function clearAsk(each, how) {
+          return unclearable.includes(each.title) ? null : { ask: "act" };
+        }
+        function clear(each, how) { worded = worded.concat([[how, each.title]]); }
+        signal uncleared(var each, string how, string code)
         function go(each) {}
         property var asked: []
         property var settled: ({})

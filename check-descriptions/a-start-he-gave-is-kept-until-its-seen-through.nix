@@ -14,7 +14,10 @@
   tells it from another, so no two read alike, and its place; Start Again forgets as made all
   but one unanswered, and its row leaves and the foot says so where it's asked or heard, the
   foot alone where it's told when it was asked, his Return there pressed in a desktop by
-  vm-desktop-reopens-under-orchestrators; a cell he left is held once by its address until he's been to it, reached
-  it in a window of his own, or it has ended, a far one staying while its machine lists nothing
-  in reach, said out of reach; and what's read back from its file is only what's whole
+  vm-desktop-reopens-under-orchestrators; a cell he left is held once by its address until a
+  key of his reads it or it has ended, a far one staying while its machine lists nothing in
+  reach, said out of reach; one whose window only had the keys for a stay is held still, keeps
+  when he was there and says so at its side, still unread, and one he typed a line in since it
+  was left, by when its session says he last wrote, is read; and what's read back from its
+  file is only what's whole
 ''

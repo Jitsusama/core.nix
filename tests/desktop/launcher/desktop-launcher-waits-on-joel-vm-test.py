@@ -577,6 +577,8 @@ NEEDS = "Needs You"
 INTEREST = "Might Interest You"
 LATER = "Later"
 MENUS = [NEEDS, "Important", INTEREST, LATER, "History"]
+# What a to-do holds inside wherever it goes nowhere: done, saved, or cleared as dd clears it.
+TO_DOS_ACTS = ["Mark It Done", "Save It for Later", "Clear It"]
 
 
 def into_menu(desktop: Desktop, menu: str) -> None:
@@ -854,7 +856,7 @@ def test_waiting_on_you_holds_only_what_is_true(desktop: Desktop) -> None:
         timeout=dt.timedelta(seconds=30),
     )
     assert later_inside(desktop) == ["Look at the Desk"]
-    # One with nowhere to go steps in to Mark It Done and Save It for Later.
+    # One with nowhere to go steps in to Mark It Done, Save It for Later and Clear It.
     waiting_opened(desktop)
     into_menu(desktop, NEEDS)
     desktop.down_to("Answer the old")
@@ -864,7 +866,7 @@ def test_waiting_on_you_holds_only_what_is_true(desktop: Desktop) -> None:
         lambda shown: (shown["selected"] or {}).get("note") == "nobody's watching this"
     )
     desktop.step_in("ret")
-    desktop.launcher_until(lambda shown: shown["rows"] == ["Mark It Done", "Save It for Later"])
+    desktop.launcher_until(lambda shown: shown["rows"] == TO_DOS_ACTS)
     # Mark It Done ends what waits, so Return writes :delete, and its line runs at once; done,
     # it keeps the launcher, and is kept where Joel's word is.
     desktop.line_run("delete")
@@ -1047,12 +1049,10 @@ def test_waiting_with_nowhere_to_go_steps_in_and_its_drawer_says_its_steps(
             )
         )
         desktop.shoot("launcher-for-you-drawer")
-        # Return on it steps in, with nowhere to go: Mark It Done, then Save
-        # It for Later, then its quest, which the index holds.
+        # Return on it steps in, with nowhere to go: Mark It Done, Save It for
+        # Later and Clear It, then its quest, which the index holds.
         desktop.step_in("ret")
-        desktop.launcher_until(
-            lambda shown: shown["rows"] == ["Mark It Done", "Save It for Later", "Open Its Hypha"]
-        )
+        desktop.launcher_until(lambda shown: shown["rows"] == [*TO_DOS_ACTS, "Open Its Hypha"])
         desktop.close_launcher()
     finally:
         desktop.as_account(f"rm -f {asked} {INDEX}")

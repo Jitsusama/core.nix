@@ -60,6 +60,13 @@ pragma ComponentBehavior: Bound
 // nothing. None rings that is found the first time this is ever run, at
 // the update that brought it.
 //
+// His clear on a to-do is the to-do daemon's to keep and to tell its
+// owner, the folder's and a far one's alike (WaitingCleared.js): the
+// shell sends the ask the daemon's record gives for it, reads the word
+// back from settled.json or the record, and until then lays his press
+// over what it last read, so the row leaves, or comes back at his u, in
+// the frame of the key.
+//
 // Long because every row of For You is weighed here from the same few
 // things: the folder's items, those said on other machines, his word on
 // each and what was said as a notice, and each part reads the others'.
@@ -70,6 +77,7 @@ import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
 import "WaitingAfarBack.js" as Back
+import "WaitingCleared.js" as Cleared
 import "WaitingRises.js" as Rises
 import "WaitingWord.js" as Word
 
@@ -189,19 +197,36 @@ Singleton {
         return Waiting.kept(toldLast, "titles",
             Waiting.titles(questKind?.answered ? questKind.held : null));
     }
-    // What Joel has said of each item: { done, notNow }, by identity, and
-    // whether settled.json was read for it, or found missing.
+    // What Joel has said of each item: { done, notNow, cleared }, by
+    // identity, and whether settled.json was read for it, or found missing.
     property var settled: ({})
     property bool settledRead: false
+    // His clears and his takings back of one that the daemon's telling
+    // doesn't bear out yet, by name (WaitingCleared.js's pressed), and
+    // what he settled and the far to-dos with each laid over them, which
+    // is what every list below is weighed from.
+    property var clearing: ({})
+    readonly property var settledLaid: Cleared.laid(settled, clearing,
+        (was, item, at) => Waiting.settle(was, item, "clear", at))
+    readonly property var afarLaid: Cleared.laidAfar(afar, clearing)
 
     // What waits on Joel, as Waiting.js weighs it: `now`, what he can do
     // now, and `later`, what he can't yet or has put off, each anything for
     // a time first, then the quickest. The folder's own are weighed first
     // (weighedHome), and those said on other machines stand among them
     // as the daemon and his word say each (WaitingAfar.js).
-    readonly property var weighedHome: Waiting.sorted(asked, owners, settled, verdicts)
+    readonly property var weighedHome: Waiting.sorted(asked, owners, settledLaid, verdicts)
     readonly property var weighed: Afar.weighed(weighedHome, asked, afarParted.stand, afarWords)
-    readonly property var afarParted: Afar.parted(afar, wantsHeard ? wantedBy.split(" ") : null)
+    readonly property var afarParted: Afar.parted(afarLaid,
+        wantsHeard ? wantedBy.split(" ") : null)
+    // The to-dos his clear stands on, each { item, resolved }, the
+    // folder's and those said on other machines, which History lists: a
+    // far one whose key the folder holds is the folder's, and one he put
+    // off since is Later's.
+    readonly property var cleared: Waiting.clearedOf(asked, settledLaid).concat(
+        Cleared.clearedAfar(afarParted.stand.filter(one => !asked.some(
+            own => Waiting.identity(own) === one.far.key)), one => Afar.stands(
+            afarWords[one.far.key], one) ? afarWords[one.far.key] : null))
     // The addresses of the sessions the agents daemon serves a want of, in
     // capitals, as one string, so the wants said again for the same
     // sessions weigh nothing anew; and whether it has said its wants at
@@ -293,6 +318,80 @@ Singleton {
                 settledFile.setText(JSON.stringify(word));
         });
     }
+
+    // The ask that clears an item, or takes his clear on it back, as the
+    // daemon's record of it gives each (WaitingCleared.js's askOf): a far
+    // one's as its record was served, and the folder's from the record
+    // the daemon holds of it. Null where the record gives none. The
+    // folder's taking back is made here where its record doesn't say the
+    // clear yet, as its put-off's is (takeBack).
+    function clearAsk(item, how) {
+        if (item.far !== undefined)
+            return item.far.clears[how];
+        const id = identity(item);
+        return Cleared.askOf(toDo.held?.[`to-do:${id}`], how)
+            ?? (how === "back" ? { ask: "act", act: "clearBack", item: id } : null);
+    }
+
+    // His clear on an item, or his taking it back (`how`, "clear" or
+    // "back"): laid over what the daemon last told at once, and asked of
+    // the daemon, which keeps it and tells the to-do's owner.
+    function clear(item, how) {
+        const name = Cleared.named(item, identity(item));
+        clearing = Cleared.pressed(clearing, name, how, { at: Date.now(), item });
+        clearSend(name);
+    }
+    // The presses whose ask is with the daemon or answered, by name, the
+    // moment of each. Plain, so changing it notifies nothing.
+    readonly property var clearSent: ({})
+    // Asks the daemon for the press under `name`, once: the item as it
+    // is told now gives the ask. A far one's taking back waits for the
+    // record that says the clear, which alone gives its ask.
+    function clearSend(name) {
+        const move = clearing[name];
+        if (move === undefined || clearSent[name] === move.at)
+            return;
+        const far = move.item.far;
+        const now = far === undefined ? move.item
+            : afar.find(one => one.far.key === far.key) ?? null;
+        const ask = now === null ? null : clearAsk(now, move.how);
+        if (ask === null)
+            return;
+        clearSent[name] = move.at;
+        toDo.ask(ask, said => root.clearAnswered(name, move, said));
+    }
+    // Said when the daemon didn't keep a clear, or a clear taken back:
+    // the row is where the daemon has it, and Now says why by `code`,
+    // the refusal's, "" where it gave no answer.
+    signal uncleared(var item, string how, string code)
+    // What the daemon answered a press. Kept, it stands until the
+    // daemon's telling bears it out. Not kept, the press is let go, so
+    // the row is as the daemon tells it, and a taking back that waited
+    // on that clear goes with it.
+    function clearAnswered(name, move, said) {
+        if (said?.done === true) {
+            clearing = Cleared.kept(clearing, name, move.at);
+            Qt.callLater(root.clearTend);
+            return;
+        }
+        const code = String(said?.error?.code ?? "").replace(/[^a-z-]/g, "");
+        const waited = clearing[name]?.how === "back" && clearSent[name] !== clearing[name].at;
+        clearing = Cleared.answered(clearing, name, waited ? clearing[name].at : move.at);
+        const who = move.item.far === undefined ? "this machine's folder" : Afar.sayer(move.item);
+        console.warn(`waiting: ${Cleared.refusedLine(move.how,
+            Word.named(identity(move.item), who), code)}`);
+        uncleared(move.item, move.how, code);
+    }
+    // Lets go each press the daemon's telling bears out, and asks for
+    // those not asked yet.
+    function clearTend() {
+        const left = Cleared.borne(clearing, settled, afar);
+        if (left !== clearing)
+            clearing = left;
+        for (const name of Object.keys(clearing))
+            clearSend(name);
+    }
+    onSettledChanged: Qt.callLater(clearTend)
 
     // The to-do daemon, asked to keep Joel's word, and watched for the
     // to-dos sessions on other machines say, which only it serves; the
@@ -451,6 +550,7 @@ Singleton {
     }
     onAfarChanged: {
         Qt.callLater(afarTend);
+        Qt.callLater(clearTend);
         stirred();
     }
     onWantedByChanged: Qt.callLater(afarTend)

@@ -88,6 +88,7 @@ modules/quickshell/WantSums.js
 modules/quickshell/WantsLeft.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
+modules/quickshell/WaitingCleared.js ?
 modules/quickshell/WaitingOnYou.qml
 modules/quickshell/WaitingRises.js
 modules/quickshell/WaitingTurned.js

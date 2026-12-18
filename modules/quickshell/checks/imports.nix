@@ -187,14 +187,17 @@
   "Waiting.js" = [
     "PiSource.js"
     "QuestId.js"
+    "WaitingCleared.js"
     "WaitingWord.js"
   ];
   "WaitingAfar.js" = [
     "Waiting.js"
+    "WaitingCleared.js"
     "WaitingWord.js"
   ];
   "WaitingAfarBack.js" = [ "WaitingAfar.js" ];
   "WaitingAsked.js" = [ "WaitingWord.js" ];
+  "WaitingCleared.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
@@ -426,6 +429,7 @@
     "Hearing.js"
     "Kept.js"
     "Marks.js"
+    "WaitingCleared.js"
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"

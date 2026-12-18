@@ -1748,10 +1748,11 @@ def test_the_shell_holds_no_file_for_each_look(shell: Shell) -> None:
 
 
 def test_a_look_cleared_in_for_you_is_written_cleared(shell: Shell) -> None:
-    """Clearing a look in For You's To Look At writes its file again, saying it was cleared.
+    """Clearing a look in For You's To Look At writes its file cleared as the launcher closes.
 
     The to-do daemon writes it, asked to settle it (2026-11-13), so this is the one path
-    showing the ask lands and the file is written whole.
+    showing the ask lands and the file is written whole. Until the launcher closes u takes
+    the clear back, so the file still says it waits.
     """
     state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     looks = state / "pi/agentic-harness.pi/looks"
@@ -1771,10 +1772,19 @@ def test_a_look_cleared_in_for_you_is_written_cleared(shell: Shell) -> None:
         # Clearing a look costs little, so dd does it at once, asking nothing (Joel,
         # 2026-11-13).
         shell.send_chars("dd")
+        shell.launcher_until(
+            lambda shown: all(
+                thing["gone"]
+                for thing in shown["things"]
+                if thing["reads"].startswith("Cleared Look")
+            )
+        )
+        waits = json.loads(look.read_text())["state"]
+        assert waits == "waiting", f"a look cleared was settled while u could take it back: {waits}"
+        shell.close_launcher()
         shell.launcher_until(lambda _shown: json.loads(look.read_text())["state"] == "cleared")
         written = json.loads(look.read_text())
         assert (written["id"], written["title"]) == ("cleared", "Cleared Look"), written
-        shell.close_launcher()
     finally:
         look.unlink()
 

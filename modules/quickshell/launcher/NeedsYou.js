@@ -68,10 +68,11 @@ function changedWhy(changed, said) {
 
 // Why one Joel answered waits again (Waiting.js's `back`), or "" for
 // one that isn't back: its owner raised it anew since his word, or what
-// of its ask reads otherwise than his word was given on, each by name;
-// or its session turned his done back (WaitingAfar.js's backOf), in the
-// words an ask's row says the same of an answer; that session's own why
-// is the note's to say, last (`theirWhy`). One back for both says both,
+// of its ask reads otherwise than his word was given on, each by name,
+// his word a done, a put-off or a clear (WaitingCleared.js); or its
+// session turned his done back (WaitingAfar.js's backOf), in the words
+// an ask's row says the same of an answer; that session's own why is
+// the note's to say, last (`theirWhy`). One back for both says both,
 // what changed by name: the two ring as one bell, the turning's, so the
 // note is where he reads that its ask changed too (DM2UB0's ruling).
 // Before 2026-12-17 such a row came back saying nothing of why, so it
@@ -80,7 +81,7 @@ function backWhy(back, said) {
     if ((back ?? null) === null) {
         return "";
     }
-    const word = back.how === "done" ? "Done" : "PutOff";
+    const word = back.how === "done" ? "Done" : back.how === "clear" ? "Cleared" : "PutOff";
     const turned = (back.turned ?? null) !== null;
     if (turned && back.changed.length === 0) {
         return said.backTurned ?? "";
