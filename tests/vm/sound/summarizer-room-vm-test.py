@@ -38,9 +38,8 @@ KEPT = 256 * MIB
 GROUPS = "/sys/fs/cgroup"
 FLOORED = f"{GROUPS}/kept.slice"
 # Where the kernel keeps how long the program alice has open has waited for memory, as a shell
-# on the machine reads it: the group her user manager runs what she opens in.
-ALICE = "user-$(id -u alice).slice/user@$(id -u alice).service"
-WAITED = f"{GROUPS}/user.slice/{ALICE}/app.slice/memory.pressure"
+# on the machine finds it: the group her user manager, the only one, runs what she opens in.
+WAITED = f"{GROUPS}/user.slice/user-*.slice/user@*.service/app.slice/memory.pressure"
 # What the making says before each ask, its journal, and whether one runs.
 ASKS = "asks for "
 JOURNAL = "journalctl -b -q -u 'summarizer-room@*' -o cat --no-pager"
@@ -201,8 +200,7 @@ def test_a_room_only_floored_cache_could_make_is_asked_for_nothing(room: Room) -
     assert free < room.model, f"the machine is free enough with its memory filled: {free}"
     said = room.asks()
     assert len(said) == 1, f"the machine said more than how it ended: {said}"
-    assert said[0].startswith("short "), said
-    assert said[0].endswith("so none is asked for"), said
+    assert re.fullmatch(r"short .*so none is asked for", said[0]), said
     after = room.counted(FLOORED, "memory.stat", "file")
     assert held - after < 8 * MIB, f"cache under a floor went, nothing asked: {held} to {after}"
     room.machine.fail(f"test -e {STAMP}")
@@ -219,10 +217,8 @@ def test_the_room_is_made_of_cache_no_floor_keeps_and_a_floors_cache_stays(room:
     room.keeps(GIB, "kept")
     # All but one of the files: read twice, none is let go between its two reads.
     room.fills(*FILLS[1:], twice=True)
-    held, taken = (
-        room.counted(FLOORED, "memory.stat", "file"),
-        room.counted(FLOORED, "memory.events", "low"),
-    )
+    held = room.counted(FLOORED, "memory.stat", "file")
+    taken = room.counted(FLOORED, "memory.events", "low")
     free = room.free()
     assert free < room.model, f"the machine is free enough with its memory filled: {free}"
     inactive = room.counted(GROUPS, "memory.stat", "inactive_file")
@@ -246,7 +242,7 @@ def test_the_room_is_made_of_cache_no_floor_keeps_and_a_floors_cache_stays(room:
         f"the making weighed {weighed[1]} MiB idle, no more than the inactive list's {inactive}"
     )
     # Root's unit found alice's count in the kernel's own tree and could read it.
-    waited = re.search(r"having waited (\d+) millionths of a second for memory", room.said())
+    waited = re.search(r"having waited \d+ millionths of a second for memory", room.said())
     assert waited, f"the making didn't say how long what alice has open waited: {room.said()}"
 
 
