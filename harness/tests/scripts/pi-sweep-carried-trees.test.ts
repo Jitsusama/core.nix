@@ -3,8 +3,12 @@
  * What the pass does is told in `tests/core/work/carried-swept.test.ts`.
  */
 
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { freesNothingFor } from "../../extensions/work-integration/node-word-frees.ts";
+import { ASIDE_CHECKOUTS } from "../../lib/core/work/kept-work/aside-refs.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	carriedTreesAsked,
 	carriedTreesRun,
@@ -58,5 +62,28 @@ describe("the sweeper's pass over the trees a carry brought", () => {
 				trees: [],
 			},
 		]);
+	});
+
+	it("notes a checkout the pass says holds a tree's kept work where the sweep's taking of kept work reads it", async () => {
+		const checkout = "/checkouts/of-a-case/that-holds-kept-work";
+
+		const exit = await carriedTreesRun({
+			env: {},
+			listOnly: false,
+			tell: () => undefined,
+			between: async () => undefined,
+			questsRoot: async () => "/hyphae",
+			pass: async (asking) => {
+				asking.asides?.(checkout);
+			},
+		});
+
+		expect(exit).toBe(0);
+		const notes = join(stateDir("work"), ASIDE_CHECKOUTS);
+		expect(
+			readdirSync(notes)
+				.filter((name) => name.endsWith(".json"))
+				.map((name) => JSON.parse(readFileSync(join(notes, name), "utf8"))),
+		).toContainEqual({ checkout });
 	});
 });

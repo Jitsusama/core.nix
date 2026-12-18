@@ -3,7 +3,8 @@
  * ended: it lists before it takes, takes a tree only once every
  * session its records name is over, nobody holds it or stands in it
  * and it holds nothing its remote lacks, by `git worktree remove`
- * unforced, and says each it keeps with why. Where a record, the
+ * unforced, and says each it keeps with why. One that holds work
+ * goes with it put aside first, told in `carried-swept-keeps.test.ts`. Where a record, the
  * node's word or the hyphae's isn't read it takes none.
  */
 
@@ -101,7 +102,7 @@ describe("a tree a carry brought, at the machine's sweep", () => {
 		).toEqual({});
 	});
 
-	it("stands a day on where the pass that would take it reads it afresh and it holds work by then", async () => {
+	it("stands a day on where the pass that would take it reads it afresh and it holds work written since its listing", async () => {
 		const path = await carriedTree();
 		await pass(MADE);
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
@@ -109,7 +110,7 @@ describe("a tree a carry brought, at the machine's sweep", () => {
 		const { told } = await pass(A_DAY_ON);
 
 		expect(lineOf(told, path)).toContain(
-			"stays, since it holds uncommitted work",
+			"stays, since its work couldn't be put aside first, so it stands:",
 		);
 		expect(standing(join(path, "notes.txt"))).toBe("stands");
 	});

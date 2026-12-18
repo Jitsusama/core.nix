@@ -18,7 +18,10 @@ A release asked of the machine a session was carried from changes
 nothing here: it asks that machine through this one's node and says
 what it answered of each tree (`tree-there.ts`).
 A tree a carry brought is judged and given back by `carried-here.ts`,
-at a hypha's end and by the machine's sweep alike; the git a hypha's
+at a hypha's end and by the machine's sweep alike; the sweep alone
+has a worktree's work that its remote lacks put aside in its
+checkout first, by `carried-kept.ts`, where a hypha's end leaves
+such a tree standing for its session to push; the git a hypha's
 end runs it by, inside its session's fence where one is laid, is made
 by `carried-git.ts`, apart, since a fence's start reads pi's shell and
 the sweep is a script that loads no pi.

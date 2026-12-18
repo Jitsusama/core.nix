@@ -1,6 +1,8 @@
 /**
  * The git a session's trees are cut ahead by (trees-ahead-cut.ts),
- * which starts no program a repository names.
+ * which starts no program a repository names. The sweep's pass over
+ * carried trees runs its git by it too
+ * (../../core/work/carried-own-git.ts).
  *
  * On a cloud machine the cut runs outside every fence, as the
  * worker's account, on three names any fenced session there can

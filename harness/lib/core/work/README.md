@@ -149,10 +149,21 @@ provider's, so the tree sweep and `release` pass it by. The
 sweeper's own pass takes it (`carried-swept.ts`, judging each by
 `carried-judged.ts`) once every session its records name is over, by
 the node's word or by its hypha's end, every holder they name is
-proved gone, nobody works in it and it holds nothing its remote
-lacks: a worktree only, one that only a carry's records name, by
-`git worktree remove`, unforced, its records marked going while git
-runs. As a tree is about to go the node and the hyphae are asked of
+proved gone and nobody works in it: a worktree only, one that only
+a carry's records name, by `git worktree remove`, its records
+marked going while git runs. One that holds nothing its remote
+lacks goes unforced. One that holds changes nobody committed, files
+never added or commits its HEAD reaches that no remote has goes
+keep-first, since no session is left to push them: that work is put
+aside as a commit under `refs/pi-aside/` in its checkout by the
+tree sweep's own keep (`sweep-put-aside.ts`), read back there and
+said with its ref before the tree is touched, and only then is the
+tree removed, told to be; where it can't be kept so, or a file of
+the tree changed since its first listing, the tree stands as it
+was. Each git of the pass is held to start no program the tree or
+its checkout names (`carried-own-git.ts`), since the pass runs
+outside every fence in trees a fenced session wrote. As a tree is
+about to go the node and the hyphae are asked of
 it again, and a record written since the pass began keeps it. One
 that stays has its records put back as they read before the mark,
 as has one whose pass was stopped as it removed it, by the next

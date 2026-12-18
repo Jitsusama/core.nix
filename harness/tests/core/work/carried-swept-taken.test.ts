@@ -301,7 +301,7 @@ describe("a carried tree whose take left it standing", () => {
 		});
 
 		expect(lineOf(told, path)).toContain(
-			"stays, since it holds uncommitted work",
+			"stays, since its work couldn't be put aside first, so it stands:",
 		);
 		expect(standing(join(path, "notes.txt"))).toBe("stands");
 		expect(keys(logged)).toEqual(["carriedTreeAsked", "carriedTreeKept"]);

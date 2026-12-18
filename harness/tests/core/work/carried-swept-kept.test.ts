@@ -2,7 +2,8 @@
  * The machine's sweep of the trees a carry brought, where a tree
  * nobody holds stays for what git says of it, and where the machine's
  * reading isn't whole and the pass takes none. Whose a tree is and who
- * holds it are told in `carried-swept.test.ts`.
+ * holds it are told in `carried-swept.test.ts`, and one that goes
+ * with its work put aside first in `carried-swept-keeps.test.ts`.
  */
 
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -34,15 +35,6 @@ carriedPassRig();
 describe("a carried tree nobody holds, by what git says of it", () => {
 	it.each([
 		[
-			"a commit on it that no remote's branch holds",
-			async (path: string) => {
-				writeFileSync(join(path, "notes.txt"), "a thought\n");
-				await git(path, "add", "notes.txt");
-				await git(path, ...AS, "commit", "-qm", "a thought");
-			},
-			"1 commit on it is on no remote",
-		],
-		[
 			"a commit only a ref of its own holds",
 			async (path: string) => {
 				writeFileSync(join(path, "notes.txt"), "a thought\n");
@@ -51,30 +43,7 @@ describe("a carried tree nobody holds, by what git says of it", () => {
 				await git(path, "update-ref", "refs/worktree/kept", "HEAD");
 				await git(path, "reset", "-q", "--hard", "HEAD~1");
 			},
-			"1 commit on it is on no remote",
-		],
-		[
-			"a file changed and not committed",
-			async (path: string) => {
-				const [name = ""] = (await git(path, "ls-files")).split("\n");
-				writeFileSync(join(path, name), "changed\n");
-			},
-			"it holds uncommitted work",
-		],
-		[
-			"a file never added",
-			async (path: string) => {
-				writeFileSync(join(path, "notes.txt"), "half a thought\n");
-			},
-			"it holds uncommitted work",
-		],
-		[
-			"a file never added, where its checkout's settings hide such files from a status",
-			async (path: string) => {
-				await git(checkout, "config", "status.showUntrackedFiles", "no");
-				writeFileSync(join(path, "notes.txt"), "half a thought\n");
-			},
-			"it holds uncommitted work",
+			"1 commit on it is on no remote, and a ref git keeps for this tree alone holds one its HEAD doesn't reach, which no keep of its work would hold",
 		],
 		[
 			"a lock against its removal",
@@ -132,6 +101,20 @@ describe("a carried tree nobody holds, by what git says of it", () => {
 		);
 		expect(ran, "no git of the pass's ran").toEqual([]);
 		expect(standing(path)).toBe("stands");
+	});
+
+	it("stands, no git run in it, where its checkout's settings name a program no git can be told to pass by", async () => {
+		const path = await carriedTree();
+		await pass(MADE);
+		await git(checkout, "config", "core.gitproxy", join(root, "a-proxy"));
+
+		const { told } = await pass(A_DAY_ON);
+
+		expect(lineOf(told, path)).toMatch(
+			/: stays, since .+; a git of it wasn't run: .*core\.gitproxy/,
+		);
+		expect(standing(path)).toBe("stands");
+		expect(readdirSync(records), "its record stands").toHaveLength(1);
 	});
 
 	it("stands where it is a repository of its own, which this pass never removes whole", async () => {

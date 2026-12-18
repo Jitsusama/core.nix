@@ -1,7 +1,9 @@
 /**
  * What a give-back of a tree a carry brought is held to beyond a
  * status and its head's commits: the refs that go with the tree, what
- * a status passes by, and a taker that removes nothing whole. What a
+ * a status passes by, a taker that removes nothing whole, and one
+ * that puts a worktree's work aside in its checkout before the tree
+ * goes. What a
  * hypha's sealing does with such a tree is told in
  * `tests/extensions/quest-workflow/seal-carried-trees.test.ts`.
  */
@@ -13,18 +15,21 @@ import {
 	readdirSync,
 	realpathSync,
 	rmSync,
+	statSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { spawnExec } from "../../../../../lib/core/exec/index.ts";
+import { type Exec, spawnExec } from "../../../../../lib/core/exec/index.ts";
 import { standsAs } from "../../../../../lib/internal/carry/stands-as.ts";
 import {
 	type GiveBackGit,
 	givenBack,
-	wouldStand,
+	wouldFare,
 } from "../../../../../lib/internal/quest/workspace/carried-here.ts";
+import type { KeptAside } from "../../../../../lib/internal/quest/workspace/carried-kept.ts";
 import { CARRIED } from "../../../../../lib/internal/work-records.ts";
 import {
 	disposeRepo,
@@ -180,21 +185,268 @@ describe("a worktree a carry brought, asked back", () => {
 		},
 	);
 
-	it("is judged and left as it stands by an ask of whether it would stand", async () => {
+	it("is judged and left as it stands by an ask of how it would fare", async () => {
 		const path = await carriedWorktree();
 
-		expect(await wouldStand(path, RAN, records)).toBeUndefined();
+		expect(await wouldFare(path, RAN, records)).toEqual({});
 		writeFileSync(join(path, "notes.txt"), "half a thought\n");
-		expect(await wouldStand(path, RAN, records)).toBe(
-			"it holds uncommitted work",
-		);
+		expect(await wouldFare(path, RAN, records)).toEqual({
+			stands: "it holds uncommitted work",
+		});
 
 		expect(standing(path)).toBe("stands");
 		expect(readdirSync(records)).toHaveLength(1);
 	});
+
+	it("is read by a status that writes no index, whose time a keep reads for whether the tree lay still", async () => {
+		const path = await carriedWorktree();
+		const name = await trackedIn(path);
+		const index = join(await ownGitFolder(path), "index");
+		const long = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+		// Its file's time moved and its bytes the same: a status that may
+		// write refreshes the index for it.
+		utimesSync(join(path, name), long, long);
+		utimesSync(index, long, long);
+
+		expect(await wouldFare(path, RAN, records, true)).toEqual({});
+
+		expect(statSync(index).mtimeMs).toBe(long.getTime());
+	});
+});
+
+/** What a keep was told, and a keep-first that tells it, nothing changed since a moment on. */
+function keeping(stillSince = Date.now() + 60_000) {
+	const told: KeptAside[] = [];
+	return {
+		told,
+		more: {
+			linkedOnly: true,
+			keepFirst: {
+				why: "a case's sessions have ended",
+				stillSince,
+				now: Date.now(),
+				kept: (aside: KeptAside) => told.push(aside),
+			},
+		},
+	};
+}
+
+/** The refs the origin holds that keep a tree's work. */
+const asides = async (): Promise<string[]> =>
+	(await git(origin, "for-each-ref", "--format=%(refname)", "refs/pi-aside"))
+		.split("\n")
+		.filter((line) => line !== "");
+
+/** `RAN`, with each git whose words include all of `words` failing unrun. */
+const failing = (...words: string[]): GiveBackGit => {
+	const exec: Exec = async (command, args) =>
+		words.every((word) => args.includes(word))
+			? { code: 1, stdout: "", stderr: "a case has this git fail" }
+			: RAN.exec(command, args);
+	return { exec, fenced: false };
+};
+
+describe("a worktree a carry brought that holds work, asked back by a taker that keeps it first", () => {
+	it("goes once a commit no remote holds is kept by a ref in its checkout, read back there", async () => {
+		const path = await carriedWorktree();
+		await commitLeftBehind(path);
+		const unpushed = (await git(path, "rev-parse", "HEAD")).trim();
+		const { told, more } = keeping();
+
+		expect(await givenBack(path, RAN, records, more)).toBeUndefined();
+
+		expect(standing(path)).toBe("gone");
+		expect(readdirSync(records)).toEqual([]);
+		expect(told).toHaveLength(1);
+		const [kept] = told;
+		expect(kept?.checkout).toBe(origin);
+		expect(await asides()).toEqual([kept?.ref]);
+		expect((await git(origin, "rev-parse", kept?.ref ?? "")).trim()).toBe(
+			kept?.commit,
+		);
+		expect(
+			(await git(origin, "rev-list", kept?.ref ?? "")).split("\n"),
+			"the commits the ref holds",
+		).toContain(unpushed);
+	});
+
+	it("goes once a change nobody committed and a file never added are kept so, each as it stood", async () => {
+		const path = await carriedWorktree();
+		const name = await trackedIn(path);
+		writeFileSync(join(path, name), "written and never committed\n");
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const { told, more } = keeping();
+
+		expect(await givenBack(path, RAN, records, more)).toBeUndefined();
+
+		expect(standing(path)).toBe("gone");
+		const [kept] = told;
+		expect(kept?.files).toBe(2);
+		expect(await git(origin, "show", `${kept?.ref}:${name}`)).toBe(
+			"written and never committed",
+		);
+		expect(await git(origin, "show", `${kept?.ref}:notes.txt`)).toBe(
+			"half a thought",
+		);
+	});
+
+	it("says what it holds to an ask of how it would fare, and changes nothing", async () => {
+		const path = await carriedWorktree();
+		await commitLeftBehind(path);
+		writeFileSync(join(path, "more.txt"), "and another\n");
+
+		expect(await wouldFare(path, RAN, records, true)).toEqual({
+			holds: "it holds uncommitted work, and 1 commit on it is on no remote",
+		});
+
+		expect(standing(join(path, "more.txt"))).toBe("stands");
+		expect(await asides()).toEqual([]);
+	});
+
+	it("stands as it was, no ref left, where a file of it changed since the moment it must have lain still from", async () => {
+		const path = await carriedWorktree();
+		const long = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+		// Its index lay still, so the file alone is what changed.
+		utimesSync(join(await ownGitFolder(path), "index"), long, long);
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		// Asked as the give-back asks it, writing no index.
+		const status = () =>
+			git(path, "--no-optional-locks", "status", "--porcelain");
+		const before = await status();
+		const { told, more } = keeping(Date.now() - 60_000);
+
+		expect(await givenBack(path, RAN, records, more)).toContain(
+			"its work couldn't be put aside first, so it stands: a file of it changed within the day",
+		);
+
+		expect(told).toEqual([]);
+		expect(await asides()).toEqual([]);
+		expect(await status()).toBe(before);
+		expect(readdirSync(records)).toHaveLength(1);
+	});
+
+	it("stands as it was where git's index of it changed since that moment", async () => {
+		const path = await carriedWorktree();
+		const long = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		utimesSync(join(path, "notes.txt"), long, long);
+		const { told, more } = keeping(Date.now() - 60_000);
+
+		expect(await givenBack(path, RAN, records, more)).toContain(
+			"its work couldn't be put aside first, so it stands: git's index of it changed within the day",
+		);
+
+		expect(told).toEqual([]);
+		expect(await asides()).toEqual([]);
+		expect(standing(join(path, "notes.txt"))).toBe("stands");
+	});
+
+	it("stands where a ref git keeps for it alone holds a commit its HEAD doesn't reach, which no keep would hold", async () => {
+		const path = await carriedWorktree();
+		await commitLeftBehind(path);
+		await git(path, "update-ref", "refs/worktree/kept", "HEAD");
+		await git(path, "reset", "-q", "--hard", "HEAD~1");
+		const { told, more } = keeping();
+
+		expect(await givenBack(path, RAN, records, more)).toContain(
+			"a ref git keeps for this tree alone holds one its HEAD doesn't reach",
+		);
+
+		expect(told).toEqual([]);
+		expect(await asides()).toEqual([]);
+		expect(standing(path)).toBe("stands");
+	});
+
+	it("stands, nothing kept, where a file git is told to assume unchanged was written to", async () => {
+		const path = await carriedWorktree();
+		const name = await trackedIn(path);
+		await git(path, "update-index", "--assume-unchanged", name);
+		writeFileSync(join(path, name), "written since\n");
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const { told, more } = keeping();
+
+		expect(await givenBack(path, RAN, records, more)).toContain(
+			"git is told to assume a file of it unchanged",
+		);
+
+		expect(told).toEqual([]);
+		expect(await asides()).toEqual([]);
+		expect(standing(join(path, "notes.txt"))).toBe("stands");
+	});
+
+	it("stands with its work staged in it, unforced, where its checkout doesn't read the keep back", async () => {
+		const path = await carriedWorktree();
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const { told, more } = keeping();
+
+		expect(
+			await givenBack(path, failing("merge-base"), records, more),
+		).toContain("didn't read back there as the commit that holds it");
+
+		expect(told).toEqual([]);
+		expect(standing(join(path, "notes.txt"))).toBe("stands");
+		expect(readdirSync(records)).toHaveLength(1);
+	});
+
+	it("stands, its work kept and said, where git then won't remove it", async () => {
+		const path = await carriedWorktree();
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const { told, more } = keeping();
+
+		const why = await givenBack(
+			path,
+			failing("worktree", "remove"),
+			records,
+			more,
+		);
+
+		expect(why).toContain("git wouldn't remove the worktree");
+		expect(why).toContain(
+			"its work is kept, for 30 days, by the ref said before this, and stands staged in it",
+		);
+		expect(told).toHaveLength(1);
+		expect(await asides()).toEqual([told[0]?.ref]);
+		expect(standing(join(path, "notes.txt"))).toBe("stands");
+		expect(readdirSync(records)).toHaveLength(1);
+	});
+
+	it("removes a tree that holds nothing unforced, and keeps nothing", async () => {
+		const path = await carriedWorktree();
+		const { told, more } = keeping();
+		const words: string[][] = [];
+		const heard: GiveBackGit = {
+			exec: (command, args) => {
+				words.push(args);
+				return RAN.exec(command, args);
+			},
+			fenced: false,
+		};
+
+		expect(await givenBack(path, heard, records, more)).toBeUndefined();
+
+		expect(told).toEqual([]);
+		expect(await asides()).toEqual([]);
+		expect(
+			words.filter((args) => args.includes("--force")),
+			"the gits told to force",
+		).toEqual([]);
+	});
 });
 
 describe("a repository of its own a carry brought, asked back", () => {
+	it("stands for the work it holds whatever keep is on offer, since no ref in it would outlast it", async () => {
+		const path = await carriedClone();
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const { told, more } = keeping();
+
+		expect(
+			await givenBack(path, RAN, records, { keepFirst: more.keepFirst }),
+		).toBe("it holds uncommitted work");
+
+		expect(told).toEqual([]);
+		expect(standing(join(path, "notes.txt"))).toBe("stands");
+	});
+
 	it.each([
 		[
 			"a release or a history guard kept",

@@ -4,7 +4,8 @@
  * tool's records read strictly, the folders a carry's record names,
  * and why one stays or why its sessions are over, by the node's word
  * and the hyphae's, by who holds it and stands in it, and by what git
- * and its files say. It changes nothing.
+ * and its files say, with the work it holds that the pass puts aside
+ * before the tree goes. It changes nothing.
  */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -16,9 +17,10 @@ import {
 	tickFacts,
 } from "../../internal/process-ticks.ts";
 import {
+	type Fare,
 	GIVE_BACK_GIT_MS,
 	type GiveBackGit,
-	wouldStand,
+	wouldFare,
 } from "../../internal/quest/workspace/carried-here.ts";
 import { isRecord } from "../../internal/record.ts";
 import { doorOf } from "../../internal/room/lane-aside-door.ts";
@@ -27,6 +29,7 @@ import { oneLine } from "../../mesh/one-line.ts";
 import { type Exec, spawnExec } from "../exec/index.ts";
 import { isOwner } from "../process/index.ts";
 import type { HeldTree } from "./broker.ts";
+import { noneOfTheirs } from "./carried-own-git.ts";
 import { resolvedPath } from "./in-use.ts";
 import type { Standing } from "./node-stands.ts";
 import { IN_USE, treeUse, USE_UNKNOWN } from "./reclaim.ts";
@@ -99,7 +102,12 @@ export interface Folder {
 /** What judging one folder found: why it stays, or why its sessions are over. */
 type Judged =
 	| { readonly stays: string }
-	| { readonly over: string; readonly hyphae: readonly HyphaOfCarried[] };
+	| {
+			readonly over: string;
+			readonly hyphae: readonly HyphaOfCarried[];
+			/** The work it holds that its remote lacks, put aside before it goes. */
+			readonly holds?: string;
+	  };
 
 /** What a pass read once and judges every folder by. */
 export interface Words {
@@ -284,25 +292,34 @@ async function holderKeeps(
 }
 
 /**
- * Why the tree at `path` stays by what git and its files say, the
- * door first, or nothing where it is a worktree that holds nothing
- * its remote lacks.
+ * How the tree at `path` fares by what git and its files say, the
+ * door first: why it stays, or that it is a worktree that may go,
+ * with the work it holds that its remote lacks, which a keep in its
+ * checkout would hold whole. Each git of it starts no program the
+ * tree names (`carried-own-git.ts`).
  */
-async function gitKeeps(
+async function gitFare(
 	path: string,
 	{ dir, ran, sight }: Words,
-): Promise<string | undefined> {
+): Promise<Fare> {
 	const inNone =
 		sight.inNone ?? spawnExec({ cwd: "/", timeoutMs: GIVE_BACK_GIT_MS });
 	const real = resolvedPath(path);
 	const door = await doorOf(inNone, path, [
 		...new Set([join(path, ".git"), join(real, ".git")]),
 	]);
-	if ("shut" in door) return `no git of the sweep reads it: ${door.shut}`;
-	if (!door.linked || door.bare) {
-		return "it is a repository of its own, not a worktree, and this pass removes nothing whole";
+	if ("shut" in door) {
+		return { stands: `no git of the sweep reads it: ${door.shut}` };
 	}
-	return wouldStand(path, ran, dir);
+	if (!door.linked || door.bare) {
+		return {
+			stands:
+				"it is a repository of its own, not a worktree, and this pass removes nothing whole",
+		};
+	}
+	const own = noneOfTheirs(ran);
+	const fare = await wouldFare(path, own.ran, dir, true);
+	return "stands" in fare ? { stands: own.said(fare.stands) } : fare;
 }
 
 /** Why `folder` stays, or why its sessions are over, judged whole. */
@@ -331,6 +348,7 @@ export async function judge(folder: Folder, words: Words): Promise<Judged> {
 	const busy = await (sight.busy ?? treeUse)([real]);
 	if (busy === undefined) return { stays: USE_UNKNOWN };
 	if (busy.has(real)) return { stays: IN_USE };
-	const kept = await gitKeeps(folder.path, words);
-	return kept === undefined ? over : { stays: kept };
+	const fare = await gitFare(folder.path, words);
+	if ("stands" in fare) return { stays: fare.stands };
+	return fare.holds === undefined ? over : { ...over, holds: fare.holds };
 }

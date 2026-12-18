@@ -3215,12 +3215,27 @@ which before 18 December nothing did: 68 such trees stood then on
 three cloud machines no session sat on. That pass takes a worktree
 that only a carry's records name,
 never a repository of its own, by `git worktree remove` in its
-checkout, unforced, once every session its records name is over
+checkout, once every session its records name is over
 (ended by the node's word, or of a hypha that is sealed, or seven
 days without a live cell with no other machine keeping that session
 attached), every holder its records name is proved
-gone from the machine's own pid namespace, nobody works in it, and
-it holds nothing its remote lacks as the sealing judges that. It
+gone from the machine's own pid namespace, and nobody works in it.
+One that holds nothing its remote lacks, as the sealing judges
+that, goes unforced. One that holds changes nobody committed, files
+never added or commits its HEAD reaches that no remote has would
+stand for good, nobody being left to push them: on 18 December 48
+such trees stood on two cloud machines, each for one commit. Such a
+tree goes keep-first: its work is put aside as a commit under
+`refs/pi-aside/` in its checkout, as `release` puts an ended
+tree's, read back there and said in the journal and the sweep's log
+with the ref and the commit, the checkout noted so the taking of
+kept work deletes the ref thirty days on, and only then is the tree
+removed, told to be. Where the work can't be kept so, or a file of
+the tree or its index changed since its first listing, it stands as
+it was, and nothing is forced with work unkept. Every git of the
+pass is told to take no hook or helper of the repository it runs in
+and isn't run where that names a program that can't be put aside
+(`lib/core/work/carried-own-git.ts`). It
 lists each tree a day before it takes it, in the sweeper's journal
 and in `carried-trees-listed.json` beside the sweep's log, judges
 it afresh then, the node and the hyphae asked again, under the
