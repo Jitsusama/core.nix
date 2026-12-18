@@ -325,6 +325,16 @@ QtObject {
             waiting(250) === "Answer\u2026 \u00b7 2 min \u00b7 2 more", waiting(250));
         expect("its minutes and the rest never give way",
             waiting(50) === "Answer\u2026 \u00b7 2 min \u00b7 2 more", waiting(50));
+        // A budget's side in AI Spend, its share and then when a window
+        // runs out, says no `keep`: the first gives way whole, so what
+        // warns stays whole, never a name run into nor a moment cut.
+        const runsOut = [{ said: "85% of 5 h" },
+            { said: "Week runs out about 16:40 tomorrow", hue: "warning" }];
+        const budget = room => Reading.wholeItems(runsOut, room, width);
+        expect("a share and a run-out whole where they fit",
+            budget(470) === "85% of 5 h \u00b7 Week runs out about 16:40 tomorrow", budget(470));
+        expect("the share gives way first, the run-out whole",
+            budget(400) === "Week runs out about 16:40 tomorrow", budget(400));
         // An item giving its own ways is said by the longest that fits, as
         // who a sent mail went to gives way by whole names while its time
         // never does (VKCF3Z, 635ac574).
