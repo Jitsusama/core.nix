@@ -21,11 +21,11 @@ use super::*;
 
 /// Skiff's node running for one case, DOZING parked there this boot
 /// under the holder e0r1, whose record says its program is parked.
-struct Resting {
+pub(super) struct Resting {
     _dir: tempfile::TempDir,
-    socket: PathBuf,
+    pub(super) socket: PathBuf,
     store: Memory,
-    wake: PathBuf,
+    pub(super) wake: PathBuf,
     watching: Speaking,
     _node: (
         tokio::sync::oneshot::Sender<()>,
@@ -39,7 +39,7 @@ impl Resting {
     /// its park and leaving unsaid what `also` says null of. Its
     /// holder's wake file is named by its presence or, where `marked`,
     /// by its park marker alone.
-    async fn laid(marked: bool, also: &Value) -> Self {
+    pub(super) async fn laid(marked: bool, also: &Value) -> Self {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
@@ -75,7 +75,7 @@ impl Resting {
     }
 
     /// The steers waiting in the inbox of `address`.
-    fn waiting(&self, address: &str) -> Vec<Value> {
+    pub(super) fn waiting(&self, address: &str) -> Vec<Value> {
         held_in(&inboxes(&self.socket).join(address))
     }
 
@@ -91,7 +91,7 @@ impl Resting {
     /// Steers a park dated before now to DOZING, answering the park
     /// once the node has answered it as put and left no wake that
     /// didn't stand before.
-    async fn parked_again(&self) -> Value {
+    pub(super) async fn parked_again(&self) -> Value {
         let stood = self.wake.exists();
         let mut client = Speaking::greeted(&self.socket).await;
         let park = json!({"act": "park", "at": PAST, "from": "OAR001"});

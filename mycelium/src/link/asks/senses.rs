@@ -325,7 +325,7 @@ impl<S: Store> End<S> {
                 BTreeMap::new()
             }
         };
-        let asked = crate::wire::Request::MachineSenses {
+        let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
             machine: other,
             source,
             units,
@@ -333,7 +333,7 @@ impl<S: Store> End<S> {
             ask,
             opened: self.opened,
             fences,
-        };
+        });
         tokio::spawn(sensed_by_node(
             (node, here),
             asked,

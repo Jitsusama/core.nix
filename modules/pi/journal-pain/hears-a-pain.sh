@@ -107,7 +107,11 @@ cat > "$work/lines.json" << 'EOF'
            {"program": "shell", "comm": ".shell-wra", "unit": "shell", "slice": "session",
             "logged": "  INFO qml: ", "opens": "sessions: own pain: ",
             "holds": ["A held bell rang at a later raising"],
-            "kind": "failed", "words": "A held bell rang at a later raising"}]}
+            "kind": "failed", "words": "A held bell rang at a later raising"},
+           {"program": "shell", "comm": ".shell-wra", "unit": "shell", "slice": "session",
+            "logged": "  INFO qml: ", "opens": "sessions: own pain: ",
+            "holds": ["An ask rang again under another want"],
+            "kind": "failed", "words": "An ask rang again under another want"}]}
 EOF
 echo '{"agents": [], "persons": [], "lines": []}' > "$work/no-lines.json"
 
@@ -345,6 +349,8 @@ counted "met|failed|mycelium|Lanes ended with no end asked|0" \
 # not all numbers; one of the shell's that only quotes the row's line,
 # as it quotes what a session said; and one with a byte that is no plain
 # letter inside a word, which read as nothing would make the word whole.
+# Two rows of one program that open alike are told apart by their words:
+# the second's line is said as the second tells, not as the first.
 shown=$'\e[32m  INFO\e[97m qml\e[0m: '
 rang="sessions: own pain: A held bell rang at a later raising"
 tab=$'\t'
@@ -358,14 +364,16 @@ tab=$'\t'
   coloured b7 "${shown}${rang/bell/be\\ll}" |
     jq --compact-output '.MESSAGE |= map(if . == 92 then 195, 169 else . end)'
   coloured b8 "${shown}${rang/pain: /pain:$tab}"
+  coloured b10 "${shown}sessions: own pain: An ask rang again under another want"
   coloured b9 "${shown}sessions: a want of 0AB12C was heard"
 } > "$LAID"
 run 0
 counted "met|failed|shell|A held bell rang at a later raising|0" \
   "met|failed|shell|A held bell rang at a later raising|0" \
-  "met|failed|shell|A held bell rang at a later raising|0"
+  "met|failed|shell|A held bell rang at a later raising|0" \
+  "met|failed|shell|An ask rang again under another want|0"
 [ ! -s "$work/out" ] || fail "a line kept as bytes that was passed over was spoken of"
-[ "$(< "$cursor")" = b8 ] || fail "a line kept as bytes that was passed over moved the cursor"
+[ "$(< "$cursor")" = b10 ] || fail "a line kept as bytes that was passed over moved the cursor"
 
 # A line asked wrongly is passed over, said so once for each way, and its
 # cursor still kept; the line after it is said. So is one written from a

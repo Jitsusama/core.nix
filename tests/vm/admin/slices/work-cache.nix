@@ -2,8 +2,9 @@
 # machine says how much page cache a piece may hold, and jobs-sorter gives
 # each a memory ceiling of its own (modules/slices/jobs-sorter/src/cache.rs):
 # which units are given one, what a piece that reads past its cache keeps,
-# whether a ceiling follows a program's own memory, and whether a hand's
-# file, a stop and a kill each lift them. The sorter's own cases hold what
+# whether a ceiling follows a program's own memory, whether a unit of the
+# background slice is held the same way in a list of its own, and whether
+# a hand's file, a stop and a kill each lift them. The sorter's own cases hold what
 # it writes; whether the account may write a slice's, a scope's and a
 # service's ceiling alike, what the kernel then does at one, whether it
 # stands through the manager's reload, and whether a stopped or killed
@@ -48,6 +49,9 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
         linger = true;
       };
       jitsusama.slices.workCache = allowedMib;
+      # The background slice's units are held to the same, so one figure
+      # reads both.
+      jitsusama.slices.backgroundCache = allowedMib;
       # One tier, so a quest's slice sits inside a tier's and work for no
       # quest in the unranked one's, neither of them a piece itself.
       jitsusama.slices.tiers = [

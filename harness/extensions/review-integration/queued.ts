@@ -103,10 +103,13 @@ function keep(list: readonly Queued[]): void {
 /** Note a change sent to a queue, so it is said landed once it merges. */
 export function noteQueued(
 	change: ChangeRef,
-	carried: Pick<Queued, "person" | "noticeKind" | "undo" | "checkout"> = {},
+	carried: Pick<
+		Queued,
+		"person" | "noticeKind" | "undo" | "wrong" | "checkout"
+	> = {},
 	now: number = Date.now(),
 ): void {
-	const { person, noticeKind, undo, checkout } = carried;
+	const { person, noticeKind, undo, wrong, checkout } = carried;
 	const others = queuedHere().filter(
 		(one) => one.change.label !== change.label,
 	);
@@ -118,6 +121,7 @@ export function noteQueued(
 			...(person ? { person } : {}),
 			...(noticeKind ? { noticeKind } : {}),
 			...(undo ? { undo } : {}),
+			...(wrong ? { wrong } : {}),
 			...(checkout ? { checkout } : {}),
 		},
 	]);
@@ -176,6 +180,9 @@ export async function settleQueued(
 				undo:
 					(typeof one.undo === "string" && one.undo.trim()) ||
 					undoOf({ commit: seen.mergeCommit, onto: seen.base }),
+				// The file is whatever was written to it: bound again as it is
+				// said, and nothing where it holds no words.
+				wrong: typeof one.wrong === "string" ? one.wrong : undefined,
 				...(seen.mergeCommit ? { commit: seen.mergeCommit } : {}),
 				...(seen.base ? { onto: seen.base } : {}),
 				areas: areasOf(seen.files ?? []),

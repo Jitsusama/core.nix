@@ -416,16 +416,18 @@ ShellRoot {
             const back = item("edit")?.back;
             Expect.same("turned back by its session, it waits again under his done and says so,"
                 + " and the daemon is asked for nothing", [back?.how, back?.turned, acts.length],
-                ["done", { why: "nothing here waits for it", times: 1 }, asked]);
+                ["done", { at: Date.parse("2099-01-01T00:00:00.000Z"),
+                    why: "nothing here waits for it", times: 1 }, asked]);
             root.waiting = "another to ring and be said done";
             tell(toDoWatch, [anew]);
             return true;
         },
         "another to ring and be said done": () => {
-            if (notices.length < 6)
+            if (notices.length < 7)
                 return false;
-            Expect.same("the one back for a changed ask rang nothing: the next bell is the next"
-                + " to-do's", notices.slice(4), ["Do edit", "Do anew"]);
+            Expect.same("the one back for a changed ask rang nothing, and rang once as its session"
+                + " turned his done back: then the next bell is the next to-do's",
+                notices.slice(4), ["Do edit", "Do edit", "Do anew"]);
             root.waiting = "his done on that one to be kept";
             root.answers = [{ done: true, tells: [told(anew, "done")] }];
             WaitingOnYou.settle(item("anew"), "done");
@@ -439,11 +441,11 @@ ShellRoot {
             return true;
         },
         "one raised anew after his done to ring": () => {
-            if (notices.length < 7)
+            if (notices.length < 8)
                 return false;
             const back = item("anew").back;
             Expect.same("raised anew since his done, it waits again, says so, and rings once more",
-                [ids(WaitingOnYou.now).includes("anew"), back?.how, back?.anew, notices[6]],
+                [ids(WaitingOnYou.now).includes("anew"), back?.how, back?.anew, notices[7]],
                 [true, "done", true, "Do anew"]);
             root.waiting = "the folder's own raised anew after his done to ring";
             WaitingOnYou.settle(item("home"), "done");
@@ -454,12 +456,12 @@ ShellRoot {
             return true;
         },
         "the folder's own raised anew after his done to ring": () => {
-            if (notices.length < 8)
+            if (notices.length < 9)
                 return false;
             const back = item("home").back;
             Expect.same("the folder's own, raised anew since his done, waits again, says so, and"
                 + " rings once more, though it was said as a notice before",
-                [ids(WaitingOnYou.now).includes("home"), back?.how, back?.anew, notices[7]],
+                [ids(WaitingOnYou.now).includes("home"), back?.how, back?.anew, notices[8]],
                 [true, "done", true, "Home"]);
             root.waiting = "his done on the end hold to be kept";
             root.answers = [{ done: true, tells: [told(endsAnew, "done")] }];
@@ -500,7 +502,7 @@ ShellRoot {
                 return false;
             Expect.same("the end hold back under his done rang nothing as it rose, its session's"
                 + " ask being that raising's one notice: the next bell is the next to-do's",
-                notices.slice(8), ["Do last"]);
+                notices.slice(9), ["Do last"]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));

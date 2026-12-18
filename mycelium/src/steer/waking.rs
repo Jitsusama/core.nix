@@ -1,6 +1,7 @@
 //! Waking a parked session by its holder's wake file, which steers
-//! wake none, and what is said where the folder of holds that file
-//! lies in is there and can't be read.
+//! wake none and which of those are kept for it, and what is said
+//! where the folder of holds that file lies in is there and can't be
+//! read.
 
 use std::path::Path;
 use std::{fs, io};
@@ -8,6 +9,7 @@ use std::{fs, io};
 use jiff::Timestamp;
 use serde_json::{Map, Value};
 
+use super::turns::ask_no_turn;
 use crate::hold;
 
 /// Whether `folder`, of holds, is there and can't be read
@@ -26,13 +28,14 @@ pub(super) fn shut(folder: &Path) -> bool {
 /// no time. Nor does it wake one for an again, whenever it is dated:
 /// an again asks a program that runs to begin again, a parked session
 /// has none, and it begins again as it wakes. Nor for a laid, which
-/// asks nothing of its session and is read as it next wakes.
+/// asks nothing of its session and is read as it next wakes, nor for
+/// words that ask no turn ([`ask_no_turn`]), which are read so too.
 pub(super) fn asleep(body: &Map<String, Value>, now: Timestamp) -> bool {
     let at = body.get("at").and_then(Value::as_str);
     match body.get("act").and_then(Value::as_str) {
         Some(super::PARK) => at.is_some_and(|at| at.parse().is_ok_and(|at: Timestamp| at <= now)),
         Some(super::AGAIN | super::acts::LAID) => true,
-        _ => false,
+        _ => ask_no_turn(body),
     }
 }
 
@@ -45,11 +48,13 @@ impl super::Steer {
 
     /// Whether it tells its session what the session doesn't hold, so
     /// it is kept for a session that rests parked though it wakes none:
-    /// a laid. A park or an again that leaves one asleep asks only what
-    /// is already so, and is kept nowhere there.
+    /// a laid, or words that ask no turn. A park or an again that
+    /// leaves one asleep asks only what is already so, and is kept
+    /// nowhere there.
     #[must_use]
     pub fn tells_one_asleep(&self) -> bool {
-        self.body.get("act").and_then(Value::as_str) == Some(super::acts::LAID)
+        let laid = self.body.get("act").and_then(Value::as_str) == Some(super::acts::LAID);
+        laid || ask_no_turn(&self.body)
     }
 }
 

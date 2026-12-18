@@ -1,0 +1,126 @@
+//! How lately the person must have written to whoever asks an act,
+//! where its machine declares that (`typed_within_s`): the seconds a
+//! row may name, what one in no shape held, and what refuses an
+//! asker the declaring node saw no such line to.
+//!
+//! An act that opens a page before the person, or posts in their
+//! name, would run for any session its node answers. A row that
+//! says this key runs only for the session they are speaking with:
+//! one the node of the machine that declares the act itself
+//! saw them write to, at most that many seconds ago on its own
+//! clock. What that node holds as such a line, and that it holds it
+//! in memory alone, is its own to say (`node/acted/typed_within.rs`); this
+//! judges the seconds and says each refusal.
+//!
+//! A refusal ends on what its asker does now and never on a command
+//! for the person: a session can't make them write, so it tells
+//! their steward what the act would have done, or asks again once
+//! they have written to it.
+
+use std::num::NonZeroU32;
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde::{Deserialize, Deserializer};
+
+use super::apart;
+
+/// The seconds an act's row declares the person's line to its asker
+/// may be old by (`typed_within_s`), where it says the key: a whole
+/// number from one to the most 32 bits hold. A row that leaves the
+/// key out names none, which serde's `default` gives without asking
+/// this.
+///
+/// # Errors
+///
+/// When what the key holds is anything else. Its row is then no act
+/// ([`super::declared`]), and never an act run for an asker the
+/// person didn't write to.
+pub(super) fn declared<'de, D: Deserializer<'de>>(said: D) -> Result<Option<NonZeroU32>, D::Error> {
+    NonZeroU32::deserialize(said).map(Some)
+}
+
+/// What a row's `typed_within_s` holds where that is no whole number
+/// of seconds from one to the most 32 bits hold, cut
+/// ([`apart::cut`]), for the line the node's log keeps of a row left
+/// unread for it and for what its asker is told. None where the row
+/// leaves the key out or holds such a number.
+pub(super) fn unread(row: &serde_json::Value) -> Option<String> {
+    let held = row.get("typed_within_s")?;
+    if NonZeroU32::deserialize(held).is_ok() {
+        return None;
+    }
+    Some(apart::cut(held.to_string()))
+}
+
+/// How a refusal for no line of the person's to `address` ends:
+/// what its asker does now first, the person last.
+fn ends(address: &str) -> String {
+    format!(
+        "Tell the person's steward what it would do, or ask again once the person writes \
+         to {address} from there"
+    )
+}
+
+/// What refuses the act `name` on `machine` to an asker no session
+/// is taken as the one the person wrote to: a strictly fenced one,
+/// which reads what is not the person's.
+#[must_use]
+pub fn refuses_strict(machine: &str, name: &str) -> String {
+    format!(
+        "{machine} runs {name} only for a session the person sent a line to, and no \
+         strictly fenced session is taken as one, so nothing is run: ask it from a session \
+         fenced looser than strict"
+    )
+}
+
+/// What refuses the act `name` on `machine` to an ask that names no
+/// session: one a link carried with no address, or with one in no
+/// address's shape, and an agent's no session was proved for.
+#[must_use]
+pub fn refuses_unnamed(machine: &str, name: &str) -> String {
+    format!(
+        "{machine} runs {name} only for a session the person sent a line to, and its node \
+         was told no session's address for this ask, so nothing is run: ask it from a \
+         session's own tools"
+    )
+}
+
+/// Lets the act `name` on `machine` run for the session at
+/// `address`, where the newest line its node saw the person write to
+/// that session is at most `within` seconds old: `age` is how long
+/// ago that node saw it, on its own clock, and nothing where it
+/// holds none.
+///
+/// # Errors
+///
+/// Where it holds none, saying when the node `started`, as `now`
+/// reads a time, since its memory is all it holds; and where the
+/// newest is older than the seconds, saying by how many it is. Each
+/// names the machine first and ends on what its asker does
+/// ([`ends`]).
+pub fn held(
+    (machine, name): (&str, &str),
+    within: NonZeroU32,
+    address: &str,
+    age: Option<Duration>,
+    (started, now): (Timestamp, Timestamp),
+) -> Result<(), String> {
+    let only = format!(
+        "{machine} runs {name} only within {within} s of the person's line to {address} \
+         from there"
+    );
+    match age {
+        Some(age) if age <= Duration::from_secs(u64::from(within.get())) => Ok(()),
+        Some(age) => Err(format!(
+            "{only}, and the newest its node saw was {} s ago. {}",
+            age.as_secs(),
+            ends(address)
+        )),
+        None => Err(format!(
+            "{only}, and its node saw none since it started at {}. {}",
+            apart::said(started.as_second(), now),
+            ends(address)
+        )),
+    }
+}

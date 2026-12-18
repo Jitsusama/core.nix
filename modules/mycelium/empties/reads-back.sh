@@ -28,7 +28,8 @@ carry_said() {
 # What the node asked says of the carry of the session of an id, in
 # a list whose word of that session is its own machine's node's
 # (`listed`): `{"carry": …}` on one line, the carry `null` where it
-# says none, and `null` alone where the list is the node's own.
+# says none, and `null` alone of a session the list has on another
+# machine, whose record is the node's own.
 carry_told() {
 	jq -c --arg id "$1" '[.Ok.Sessions[]? | select(.id == $id) | .told][0]'
 }

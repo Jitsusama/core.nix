@@ -1147,7 +1147,9 @@ may also write
 which steers wake it. While it is parked its holder watches each of
 those folders, not recursively, and wakes it as a steer lands there
 whose `act` is one of `acts`, a `resume` with `text` when
-`resumeWithWords`, or `text` with no `act` when `talk`; it looks once as
+`resumeWithWords`, or `text` with no `act` when `talk`; and never for
+words that say `"no_turn": true` with no `act`, which ask no turn
+(The Socket), whatever `talk` says; it looks once as
 the watch begins, and the look a second watches for an inbox made later.
 The steer stays for the program to take, and the file is taken away once
 it has woken the program; a holder that finds none, or can't read it,

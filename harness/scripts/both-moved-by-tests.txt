@@ -47,23 +47,22 @@
 # that vitest finds the tests it reaches. A file a test reads by its
 # path alone does not: a page, a recording, a list.
 #
-# A file of the source stands here since 18 December, by the ruling
-# of the cell that keeps order and speed. Until then two changes to
-# one stayed a head gated again at a join, and inside 35 minutes of
-# that day four green passes were voided so, each by a clean join of
-# a few lines in one program file, one of them thirteen seconds
-# after a gate of 54 minutes ended: about two hours of lent runs
-# spent again. Over such a path the rules that run first read the
-# two changes together (lint, the type check, knip), and then every
-# unit and process test that imports it runs. What that gives up,
-# said plainly: a host's test or the browser's that reaches the file
-# without importing it, as one that starts pi, which loads an
-# extension by its path. A merged run runs neither, so a fault only
-# such a test would find is found by the next whole run on main. A
-# host's test that does import the file runs no case here, which
-# ends the run 90 and gates the head again at a join, as before.
-# And where both moved two such files and only one is imported by a
-# test, the run doesn't tell them apart.
+# A file of the source stands here by the ruling of the cell that
+# keeps order and speed: a clean join of a few lines in one program
+# file no longer costs a head a whole gate again. Over such a path
+# the rules that run first read the two changes together (lint, the
+# type check, knip, the load check), and then every unit and process
+# test that imports it runs. What that gives up, said plainly: a
+# host's test or the browser's that reaches the file without
+# importing it, as one that starts pi, which loads an extension by
+# its path. A merged run runs neither, so a fault only such a test
+# would find is found by the next whole run on main. A host's test
+# that does import the file runs no case here, which ends the run 90
+# and gates the head again at a join, as before. And a file of the
+# source that no test imports passes beside one that a test does, on
+# the rules alone: a rule of the package names each such file that
+# holds code and fails where another comes
+# (tests/package/code/a-test-reaches-every-source-file-with-code.test.ts).
 #
 # The stop that goes with it: the first red of main traced to a head
 # let by on a `by-tests ` line over a file of the source is said to

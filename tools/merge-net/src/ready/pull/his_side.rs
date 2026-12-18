@@ -69,6 +69,7 @@ use super::super::stamped;
 use crate::pulls;
 use crate::state::short;
 
+pub(super) mod added;
 pub mod carry;
 pub use carry::write as carried;
 
