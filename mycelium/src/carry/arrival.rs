@@ -3,11 +3,52 @@
 
 mod parked;
 
-pub use self::parked::parked_arriving;
-pub(crate) use self::parked::{arrives_ordered, parked_arrival};
-use super::{Done, Ordered, PI_CARRY, carry_on};
+pub(crate) use self::parked::{arrives_ordered, parked_arrival, parked_arriving};
+use super::{Done, Hands, Ordered, PI_CARRY, carry_on};
+use crate::link::starts::Asks;
 use crate::placement::{Need, Work};
-use crate::wire::Start;
+use crate::wire::{Start, Started};
+
+/// Starts `one` on `to`, carried there from `from`, and answers as
+/// the machine did: by the start that lands it parked and starts no
+/// pi ([`parked_arriving`]) where its carry was `ordered`, its
+/// `hands` say it lands so ([`Hands::lands_parked`]) and that start
+/// can say the order; by the one that wakes it ([`arriving`]) in
+/// every other case. The hands are asked of no carry nobody ordered,
+/// the person's, whose sessions land awake, and never of the hypha's
+/// own done file, which names no session to park.
+///
+/// A parked start refused as by an end too old to land a session
+/// parked ([`Asks::too_old_to_land_parked`]) crossed nothing: a link
+/// to `to` took another end's asks since `to` said it lands one. The
+/// waking start, which every machine takes, is then asked once for
+/// the same done file, the carry's log says so, and its answer is
+/// the answer. Any other refusal of the parked start is the answer.
+pub(super) fn started(
+    hands: &mut impl Hands,
+    (quest, from, to): (&str, &str, &str),
+    one: &Done,
+    ordered: Option<&Ordered>,
+) -> Result<Started, String> {
+    let waking = arriving(quest, from, to, one, ordered);
+    let parked = ordered
+        .filter(|_| one.session != quest && hands.lands_parked(one, to))
+        .and_then(|order| parked_arriving(quest, from, to, one, order));
+    let Some(parked) = parked else {
+        return hands.start(waking);
+    };
+    match hands.start(parked) {
+        Err(refused) if Asks::too_old_to_land_parked(&refused) => {
+            hands.note(&format!(
+                "{to} refused the start that lands {} parked as an end too old to land one, \
+                 so it is asked by the start that wakes it: {refused}",
+                one.session
+            ));
+            hands.start(waking)
+        }
+        answered => answered,
+    }
+}
 
 /// The start of `one` again on `to`: in its home there, where `pi-carry
 /// arrive` waits for its handover, fetches its trees and puts its file

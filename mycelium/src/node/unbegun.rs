@@ -44,7 +44,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::{FailedHere, Shared, stands};
-use crate::carry::{BEGAN_NONE, HOLD_RUNS, kept, ordered, settle, through};
+use crate::carry::{BEGAN_NONE, HOLD_PARKED, HOLD_RUNS, kept, ordered, settle, through};
 use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
@@ -232,12 +232,6 @@ impl Asking {
         self.keep_only_linked(standing);
     }
 }
-
-/// How a no ends that says a hold whose holder is parked is the
-/// arrival's or names its session ([`Shared::began_none`]); of one
-/// whose holder runs it ends as a carry waiting to see its start run
-/// reads it ([`HOLD_RUNS`]).
-const HOLD_PARKED: &str = "parked, is its arrival's or names it";
 
 impl<S: Store> Shared<S> {
     /// What `to`'s node says, asked through this node's link with it

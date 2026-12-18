@@ -8,8 +8,8 @@ use std::time::Duration;
 use serde_json::Value;
 
 use super::{
-    Arose, Arrived, BACK_HERE, Crossed, Failed, Hands, Saying, Step, Stood, Watched, named,
-    of_sessions, owed_said, parked, parts, plural, runs, session_id,
+    Arose, Arrived, BACK_HERE, Crossed, Failed, Hands, Saying, Seen, Sighting, Step, Stood,
+    Watched, named, of_sessions, owed_said, parked, parts, plural, runs, session_id,
 };
 use crate::link::dial::quoted;
 use crate::record::{Session, State};
@@ -57,13 +57,24 @@ type Said = Box<dyn Fn(&str, &str, &str) -> Option<String> + Send>;
 /// start was answered with: nothing once it ended, or why it didn't.
 type Ends = Box<dyn Fn(&str, &str, &str) -> Result<(), String> + Send>;
 
+/// How they ask the node they are of for a word of its own, given
+/// what the word is of: a machine or a hypha.
+type Word = Box<dyn Fn(&str) -> bool + Send>;
+
 /// What a carry's hands ask of an arrival where it runs: the node's
-/// own, which alone has a link's end to ask by.
+/// own, which alone has a link's end to ask by. Beside it, what
+/// they ask that node of itself, which alone keeps it.
 pub struct Arriving {
     /// Whether it began no session there ([`Hands::arrival_said`]).
     pub said: Said,
     /// That it be ended there ([`Hands::end_arrival`]).
     pub end: Ends,
+    /// Whether the machine named lands a session parked, by what
+    /// that machine told this node ([`Hands::lands_parked`]).
+    pub lands_parked: Word,
+    /// Whether what no session of the hypha named carried went
+    /// already, by the run this node asked ([`Hands::rest_went`]).
+    pub rest_went: Word,
 }
 
 /// The answer step of a carry: waits until each of `arrived` runs on
@@ -89,9 +100,15 @@ pub(super) fn step<F: FnMut(&Value)>(
     hands.wait_afresh();
     let sends = parts::asked(hands, (quest, here, to), arrived);
     let seen = (arrived, watched);
-    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
-        said.line(Step::Answer, Stood::Doing, waiting);
-    });
+    let answering = answered(
+        hands,
+        (quest, here, to),
+        seen,
+        &mut |waiting, sighting| match sighting {
+            Some(sighting) => said.sighted(waiting, sighting),
+            None => said.line(Step::Answer, Stood::Doing, waiting),
+        },
+    );
     let parks = match answering {
         Ok(parks) => parks,
         Err(Unseen { why, arose }) => {
@@ -151,6 +168,11 @@ pub(super) fn step<F: FnMut(&Value)>(
 /// look for. Once each has run, it answers how many of them were
 /// parked there, never seen running.
 ///
+/// Each is said to `waiting` on the look that first reads it so, with
+/// its [`Sighting`] ([`sighted`]), in the order they were started: once
+/// as running, and before that once as parked, where a look read it
+/// parked first.
+///
 /// A start there runs once its work has reached it, so the wait is for
 /// nothing only while nothing of `quest` moves toward `to`: it begins
 /// again whenever a look finds it moved ([`Crossed`]), saying to
@@ -186,7 +208,7 @@ pub(super) fn answered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
     (arrived, watched): (&[Arrived], Option<Watched<'_>>),
-    waiting: &mut impl FnMut(String),
+    waiting: &mut impl FnMut(String, Option<Sighting>),
 ) -> Result<usize, Unseen> {
     if arrived.is_empty() {
         return Ok(0);
@@ -205,16 +227,7 @@ pub(super) fn answered(
             }
             Err(error) => Some(error),
         };
-        for one in arrived {
-            let Some(there) = record_there(&there, to, one) else {
-                continue;
-            };
-            if runs(there) {
-                running.insert(one.session.as_str());
-            } else if parked_as_started(there, one) {
-                parks.insert(one.session.as_str());
-            }
-        }
+        looked((arrived, &there, to), (&mut running, &mut parks), waiting);
         let silent: Vec<&Arrived> = arrived
             .iter()
             .filter(|one| {
@@ -234,10 +247,10 @@ pub(super) fn answered(
         }
         // Nor is it said to be waited for, where no start waits.
         if let Some(owed) = crossed.last.filter(|_| say && awaited) {
-            waiting(format!(
-                "{} still to reach {to}, which a session started there may wait for",
-                owed_said(quest, owed)
-            ));
+            let owed = owed_said(quest, owed);
+            let said =
+                format!("{owed} still to reach {to}, which a session started there may wait for");
+            waiting(said, None);
         }
         let more = hands.wait();
         if more && clock().saturating_duration_since(asked) < ASKED_EVERY {
@@ -260,11 +273,12 @@ pub(super) fn answered(
                 if hands.wait() {
                     let names: Vec<&str> =
                         arriving.iter().map(|one| one.address.as_str()).collect();
-                    waiting(format!(
+                    let said = format!(
                         "{} still arriving on {to}, as {to}'s node says of its own holds, so \
                          the wait to see each run there begins again{unended}",
                         names.join(", ")
-                    ));
+                    );
+                    waiting(said, None);
                     continue;
                 }
             }
@@ -396,6 +410,13 @@ pub(super) fn unheld(
 /// those a carry waiting to see that start run reads it by.
 pub(crate) const HOLD_RUNS: &str = "running, is its arrival's or names it";
 
+/// How that no ends where the hold's holder is parked: the words that
+/// node says it in. A carry reads nothing by them: a no that ends so
+/// says its session neither still arrives nor began none, so it ends
+/// no arrival and starts none again ([`asked_after`]). Kept beside
+/// [`HOLD_RUNS`], so the two ends of one no are worded in one place.
+pub(crate) const HOLD_PARKED: &str = "parked, is its arrival's or names it";
+
 /// Asks ended ([`Hands::end_arrival`]) each of `arriving`, whose
 /// arrival `to`'s node says still runs, that has nothing whole to
 /// begin from: `to`, asked each start first, hasn't said it holds its
@@ -475,6 +496,61 @@ fn began_none(one: &Arrived, (here, to): (&str, &str)) -> String {
          so to {here}'s node",
         one.address
     )
+}
+
+/// Reads each of `arrived` in `there`, the sessions a look listed,
+/// as it stands on `to`: into `running` where it runs there and into
+/// `parks` where it is parked under the hold its start made. Each is
+/// said to `waiting` on the look that first reads it so
+/// ([`sighted`]): once as it runs, and once before that as parked
+/// where a look read it parked first.
+fn looked<'a>(
+    (arrived, there, to): (&'a [Arrived], &[Session], &str),
+    (running, parks): (&mut BTreeSet<&'a str>, &mut BTreeSet<&'a str>),
+    waiting: &mut impl FnMut(String, Option<Sighting>),
+) {
+    for one in arrived {
+        let Some(there) = record_there(there, to, one) else {
+            continue;
+        };
+        let id = one.session.as_str();
+        let first = if runs(there) {
+            running.insert(id).then_some(Seen::Running)
+        } else if parked_as_started(there, one) {
+            (parks.insert(id) && !running.contains(id)).then_some(Seen::Parked)
+        } else {
+            None
+        };
+        if let Some(seen) = first {
+            let (said, sighting) = sighted(one, there, seen, to);
+            waiting(said, Some(sighting));
+        }
+    }
+}
+
+/// What is said of `one` as it is first `seen` on `to`, its record
+/// there being `there`, and the sighting that line bears. The time is
+/// what the presence listed there says it was written at, as it says
+/// it, where that reads as a time: the word of the session's program
+/// there, by that machine's clock, and the line says whose it is. A
+/// presence that says none is said to say none, and nothing is put in
+/// its place, since no clock here saw that program write.
+fn sighted(one: &Arrived, there: &Session, seen: Seen, to: &str) -> (String, Sighting) {
+    let presence_at = (there.presence.get("at"))
+        .and_then(Value::as_str)
+        .filter(|at| at.parse::<jiff::Timestamp>().is_ok())
+        .map(str::to_owned);
+    let by = presence_at.as_ref().map_or_else(
+        || "by a presence that says no time it was written at".to_owned(),
+        |at| format!("by a presence its program there says it wrote at {at}"),
+    );
+    let said = format!("{} read {} on {to}, {by}", one.address, seen.word());
+    let sighting = Sighting {
+        session: one.session.clone(),
+        seen,
+        presence_at,
+    };
+    (said, sighting)
 }
 
 /// Whether `there`, the record on the machine `one` started on, reads

@@ -166,7 +166,19 @@ in order and says each step:
    since each is the sessions' to write. What lands where no watch
    is laid is found by the next look.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
-   session held.
+   session held. A carry whose hands are a node's runs none for it
+   where that node says a run of `pi-carry` it asked carried the
+   whole hypha and ended well, and the step says so as it goes on:
+   `what no session of QEST-... held was carried by the run HERE's
+   node asked, which it read as ended well, so this carry runs none
+   for it`. Where the hypha's own done file was in the handover
+   before this carry began, that node's word passes nothing over,
+   since nothing starts from an earlier carry's: `pi-carry` runs,
+   and the step says `HERE's node read the run it asked as ended
+   well, but QEST-...'s own done file in the handover is from
+   before this carry, so what no session held is carried again`.
+   The carry's last look at the handover judges it the same either
+   way, as below.
    A done file may say as `sessionParent` the log its session's file
    was rolled from: that key's `file` names it beside the done file,
    and the key's `bytes` say how large it is. A harness says so where
@@ -590,6 +602,34 @@ in order and says each step:
    Socket), and is sent no such start where it doesn't, nor where
    the end of its link didn't say `lands_parked` in its hello (A
    Link): its session's arrival wakes, as above.
+
+   A carry chooses between the two for each session it starts. It
+   asks the parked arrival only where all of these hold: a cell or
+   a node ordered the carry, the person's own asking of none; the
+   done file is a session's, never the hypha's own; the carry's
+   hands are a node's, and that node says the machine carried to
+   lands a session parked; the session's done file says
+   `"landsParked": true` at its top, a plain yes and no other word,
+   read again from the handover and hashing as it did when the
+   carry last read the handover, so one written anew since says
+   nothing; and the nine words can say the order, as above. Short
+   of any one, the session starts by the arrival that wakes it,
+   which every machine takes. A done file says `landsParked` only
+   where the harness that packed its session wrote it, of a session
+   at rest with nothing to run where it lands until it is woken,
+   and a done file from an older harness says nothing of it.
+
+   A link to the machine may take another end's asks between that
+   machine's word and the start, and that end answers the parked
+   arrival `MACHINE's mycelium is too old to land a session parked`
+   (A Link). Nothing of such a start crossed. The carry asks the
+   arrival that wakes the session once, for the same done file, and
+   goes on by its answer, and its log says `TO refused the start
+   that lands SESSION parked as an end too old to land one, so it
+   is asked by the start that wakes it:` with the refusal. No carry
+   ends on that refusal. Any other refusal of the parked arrival,
+   and a refusal of the waking one asked after it, fails the start
+   as a refusal does.
 5. `close`: the sessions here are seen to end.
 6. `answer`: each session started is seen to run on the machine, its
    own record there reading `busy` or `idle`, since a start that landed
@@ -597,7 +637,13 @@ in order and says each step:
    session up. One seen so on any look has run there, whatever a later
    look reads of it, and so has one parked there under the hold its
    start made, since only a pi that took the session up parks it; a
-   park under another hold is left from before. The step fails naming
+   park under another hold is left from before. Each is said in a
+   line of its own on the look that first reads it so, in the order
+   they were started: `ADDRESS read running on TO, by a presence its
+   program there says it wrote at TIME`, or `read parked`, and one
+   first read parked is said once more where a later look of the
+   same wait reads it running. The line bears `sighting` besides, as
+   below. The step fails naming
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
@@ -642,7 +688,19 @@ Each step prints `{"step", "state", "said"}` on a line as it begins
 (`doing`) and ends (`done`, `skipped` or `failed`); a `share` that
 failed because its wait for the machine it goes to ran out says where
 that arose on that line besides, `"where": "there"` or `"where":
-"here"`, the word the node keeps of such a failure, as below. The
+"here"`, the word the node keeps of such a failure, as below. A line
+of `answer` that says a session was first seen where it went bears
+`"sighting": {"session", "as", "presence_at"}` besides: the session's
+id, `"parked"` or `"running"` as its record there read, and the time
+the presence listed for it there says it was written at, the string
+that presence holds under `at`, unchanged. That time is the word of
+the session's program on the machine it landed on, by that machine's
+clock, and is one write of that presence apart from the moment the
+session came to read so; the carry's own clock and the landing node's
+say nothing in it. `presence_at` is left out where the presence says
+no `at` or one that reads as no RFC 3339 time. No other line bears
+`sighting`, and a reader that knows nothing of it reads the line as
+any other of a step that goes on. The
 last line is
 `{"step": "carried", "state": "done", "machine", "sessions"}`, each
 session `{"address", "held", "attach"}`, with `skipped`, the addresses
