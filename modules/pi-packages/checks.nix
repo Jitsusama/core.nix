@@ -23,8 +23,9 @@ in
   # Each of pi's git packages is installed at a switch, before pi's
   # settings name its link. On Linux it updates only at a switch, which
   # starts the service in background.slice without waiting on it, and no
-  # timer swaps a version in between, so a new version rides the switch,
-  # swapped in at once (`--now`). A Mac updates every fifteen minutes by a
+  # timer swaps a version in between unless the machine says how often
+  # (`a-package-is-guarded-as-it-is-told`), so a new version rides the
+  # switch, swapped in at once (`--now`). A Mac updates every fifteen minutes by a
   # launchd agent, and each of its runs swaps at most once an hour
   # (src/run.rs). Each change to what a pi says it loaded
   # starts a sweep, on Linux by a path unit watching every package's
@@ -348,6 +349,110 @@ in
           (lib.removePrefix "git:" source)
           ref
           (started (saying { }))
+        ]
+      }
+      touch $out
+    '';
+
+  # A guard an account says of a package reaches the program as the
+  # program reads one (src/guard.rs): the built program is given the
+  # very settings and must take them, since a guard it can't read whole
+  # stops every package's update. A guard for a package the account has
+  # none of, which would guard nothing, is refused as the account is
+  # built. A Linux machine updates between switches only where it says
+  # how often, by a timer whose run takes no `--now`, so only a hold,
+  # the hour's pace or a guard decides what it swaps in.
+  a-package-is-guarded-as-it-is-told =
+    let
+      source = "git:example.org/someone/package";
+      guard = {
+        restarts = [
+          "/bin/restarts"
+          "a word"
+        ];
+        waitsWhile = [
+          {
+            command = [ "/bin/someone-is-here" ];
+            why = "someone is at the machine";
+            restarting = true;
+          }
+          {
+            command = [
+              "/bin/held"
+              "/a file"
+            ];
+            why = "a hold stands";
+            restarting = false;
+          }
+        ];
+        after = {
+          command = [ "/bin/read" ];
+          seconds = 180;
+        };
+      };
+      saying =
+        said:
+        account (
+          workstation.extendModules {
+            modules = [
+              {
+                home-manager.users.someone.jitsusama.pi-packages = {
+                  harness = { inherit source; };
+                }
+                // said;
+              }
+            ];
+          }
+        );
+      refused =
+        said:
+        lib.any (
+          check: !check.assertion && lib.hasInfix "jitsusama.pi-packages.guards" check.message
+        ) (saying said).assertions;
+      started =
+        home:
+        lib.concatStringsSep " " (lib.toList home.systemd.user.services.pi-packages.Service.ExecStart);
+      guarded = saying { guards.${source} = guard; };
+      paced = saying { every = "15min"; };
+      between = paced.systemd.user.services.pi-packages-between-switches;
+      run = lib.concatStringsSep " " (lib.toList between.Service.ExecStart);
+    in
+    assert lib.assertMsg (
+      !refused { guards.${source} = guard; }
+    ) "An account is refused a guard said as the option's description says one.";
+    assert lib.assertMsg (refused {
+      guards."git:example.org/someone/other" = guard;
+    }) "An account is built though jitsusama.pi-packages.guards names a package it has none of.";
+    assert lib.assertMsg (
+      !(guarded.systemd.user.timers ? pi-packages-between-switches)
+      && !(guarded.systemd.user.services ? pi-packages-between-switches)
+    ) "A Linux machine that says no pace updates between switches.";
+    assert lib.assertMsg (
+      paced.systemd.user.timers.pi-packages-between-switches.Timer.OnUnitInactiveSec == "15min"
+      && paced.systemd.user.timers.pi-packages-between-switches.Install.WantedBy == [ "timers.target" ]
+      && between.Service.Slice == "background.slice"
+      && between.Unit.X-RestartIfChanged == false
+      && lib.hasInfix " update " run
+      && !lib.hasInfix "--now" run
+    ) "A Linux machine that says a pace has no timer at it, or its run swaps at once.";
+    assert lib.assertMsg (
+      !(
+        (account (
+          macWorkstation.extendModules {
+            modules = [ { home-manager.users.someone.jitsusama.pi-packages.every = "15min"; } ];
+          }
+        )).systemd.user.timers
+          ? pi-packages-between-switches
+      )
+    ) "A Mac that says a pace is given a timer of systemd's.";
+    pkgs.runCommandLocal "a-package-is-guarded-as-it-is-told" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      bash ${./tests/a-package-is-guarded-as-it-is-told.sh} ${
+        lib.escapeShellArgs [
+          (started guarded)
+          (lib.removePrefix "git:" source)
+          (builtins.toJSON guard)
+          (started (saying { }))
+          (lib.getExe (pkgs.callPackage ./package.nix { }))
         ]
       }
       touch $out
