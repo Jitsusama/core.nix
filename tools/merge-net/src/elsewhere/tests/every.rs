@@ -168,6 +168,57 @@ fn a_failure_that_comes_back_is_not_counted_and_runs_here() {
 }
 
 #[test]
+fn a_failure_the_store_there_made_is_not_counted_there_and_runs_here() {
+    // Nix's own last line of 52 runs on 18 December, word for word;
+    // what it said on 5 December as a store turned it away; and on 16
+    // December of a path a mount held.
+    for (name, log, why) in [
+        (
+            "unasked",
+            "nix-offload: no builder is lent, so this builds here\n\
+             error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
+             Connection refused\n",
+            "couldn't be reached at its socket",
+        ),
+        (
+            "unopened",
+            "error: cannot open connection to remote store \
+             'unix:///run/nix-untrusted/worker.sock': error: write of 16 bytes: Broken pipe\n",
+            "wouldn't take a connection",
+        ),
+        (
+            "uncleared",
+            "error: cannot unlink \"/nix/store/3rhi-pi-settings.json\": Device or resource busy\n",
+            "couldn't clear /nix/store/3rhi-pi-settings.json, which something there holds, to \
+             make it again",
+        ),
+    ] {
+        let state = Scratch::named(&format!("elsewhere-{name}-there"));
+        let plan = counting(&state);
+        let said = said_with(Some(("code", "1")));
+        let back = Some((said.as_str(), log, FAILED));
+        let (sent, lines) = sent_in(&state, &plan, &Counts::new(), back);
+        assert_eq!(
+            sent,
+            Sent::Here,
+            "a failure the store on that machine made was counted as the test's: {lines:?}"
+        );
+        let told = format!(
+            "isn't counted, since the nix store on machine-one {why}, so it built nothing; it \
+             runs here"
+        );
+        assert!(
+            says(&lines, &told),
+            "why the failure isn't counted wasn't said: {lines:?}"
+        );
+        assert!(
+            !failed_at(&state.root, COMMIT, CHECK) && !state.root.join("log").exists(),
+            "a failure the machine made was kept as one counted there, or its log as the test's"
+        );
+    }
+}
+
+#[test]
 fn a_failure_is_counted_where_the_plan_counts_reds_there() {
     let state = Scratch::named("elsewhere-red-there");
     let plan = counting(&state);

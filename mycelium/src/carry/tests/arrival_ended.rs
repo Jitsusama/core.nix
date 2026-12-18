@@ -243,3 +243,66 @@ fn only_the_arrival_with_no_done_file_is_ended_of_two_that_still_run() {
         "and the other as a start never seen to run: {said}"
     );
 }
+
+// A session that lands parked is begun where it landed: its hold
+// there is parked, and the node of that machine says so in its no
+// (the words of `HOLD_PARKED` in `node/unbegun.rs`). A carry reads
+// that no as neither a hold that runs nor an arrival that began no
+// session, so it ends no arrival on it, begins no wait afresh, and
+// its failure names no machine it arose on, which would have the
+// node of the machine carried from ask after the carry and start
+// the session there again. What such a no means is that node's to
+// read, of its own ask.
+#[test]
+fn a_no_of_a_hold_parked_there_ends_no_arrival_and_starts_none_again() {
+    let parked = "tern can't say that arrival began no session: the hold h1 here, parked, is \
+                  its arrival's or names it";
+    let none: [(&str, &str); 0] = [];
+    for (which, realm) in [
+        ("on a machine served its handover at once", slow(&[])),
+        (
+            "on a machine that never said it holds its done file",
+            unheld(&[]),
+        ),
+    ] {
+        let mut realm = Realm {
+            arrival_said: vec![Some(parked.to_owned())],
+            ..realm
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            asked_after(&realm),
+            ["s-naps02"],
+            "asked once, {which}: {lines:?}"
+        );
+        assert_eq!(
+            ended(&realm),
+            none,
+            "its arrival is ended by no carry, {which}: {lines:?}"
+        );
+        assert_eq!(
+            realm.afreshes, 1,
+            "nor waited for afresh, {which}: {lines:?}"
+        );
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "failed at its answer step, {which}: {lines:?}"
+        );
+        let last = lines.last().expect("its last line");
+        assert_eq!(
+            last.get("where"),
+            None,
+            "which says of no machine that the failure arose there, {which}: {lines:?}"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.starts_with("NAPS02 started on tern but isn't running there yet"),
+            "said as a start never seen to run, {which}: {said}"
+        );
+        assert!(
+            !said.contains("node starts it on skiff again"),
+            "and of no node that it starts the session on skiff again, {which}: {said}"
+        );
+    }
+}

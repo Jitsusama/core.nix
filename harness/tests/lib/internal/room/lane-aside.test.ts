@@ -246,6 +246,8 @@ describe("a folder set aside that a pass comes to take", () => {
 			folder: at.at,
 			went: new Date(now).toISOString(),
 			noneBefore: thirty,
+			// Where its hypha's record is kept, for the line that the keep goes.
+			record: at.record,
 		});
 	});
 

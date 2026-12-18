@@ -30,7 +30,9 @@
 #   seconds a run of it lasts (600 or $RUNS_FOR, none where that is set
 #   empty), its labels and their fingerprint, asked for those fields
 #   alone; 404 of a VM the cloud doesn't find and 503 where it can't be
-#   asked. `GET disks/NAME` says the disk's id and when it was last
+#   asked. `GET instances/NAME/getGuestAttributes`, asked for the key
+#   room/boot alone, says the word the stand-in cloud says of the VM's
+#   boot, or 404 where it says none. `GET disks/NAME` says the disk's id and when it was last
 #   attached and detached, or 404; asked for `sourceImageId,id`, as a
 #   make asks of the boot disk it made, it says those, and asked for
 #   `sourceSnapshotId,sourceDiskId`, as of a data disk, the snapshot
@@ -302,6 +304,18 @@ for nth in "${!urls[@]}"; do
   fi
   said=$(mktemp)
   case "${method} ${rest}" in
+  "GET instances/"*/getGuestAttributes)
+    name=${rest#instances/}
+    name=${name%/getGuestAttributes}
+    [[ "&${query}&" = *"&variableKey=room%2Fboot&"* ]] ||
+      refuse "asked of a VM's guest attributes for ${query}, not the boot's word"
+    if word=$(cloud instances get-guest-attributes "${name}" "--project=${project}" "--zone=${zone}" \
+      --query-path=room/boot '--format=value(value)' 2>"${said}") && [[ -n "${word}" ]]; then
+      answer 200 "$(jq -cn --arg word "${word}" '{variableKey: "room/boot", variableValue: $word}')"
+    else
+      answer 404 "$(error 404 "The resource 'room/boot' of instance '${name}' was not found")"
+    fi
+    ;;
   "GET instances/"*/*) refuse "asked to GET ${rest}, which it never is" ;;
   "GET instances")
     for asked in maxResults=500 'filter=name%20eq%20made-gcp-machine-.*' 'fields=items(name,status,id),nextPageToken'; do

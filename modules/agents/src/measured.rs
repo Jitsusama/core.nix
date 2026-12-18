@@ -231,6 +231,8 @@ pub struct Measured {
     open_work_heard: bool,
     shared_at: Option<Instant>,
     heard: Tellings,
+    /// How many tellings moved what a machine is called.
+    renamed: u64,
     read: Option<Reading>,
     slice: Option<holds::Held>,
     wanted: Arc<Wanted>,
@@ -254,7 +256,6 @@ impl Measured {
     }
 
     /// What each machine the node lists is said as (called.rs).
-    #[must_use]
     pub fn called(&self) -> Called {
         let machines = self.machines.records();
         let machines: Vec<&Value> = machines.map(|(_, machine)| machine).collect();
@@ -266,7 +267,13 @@ impl Measured {
     pub fn hear(&mut self, told: Told, now: Instant) -> bool {
         let was = matches!(told, Told::Machines(_)).then(|| self.called());
         self.take(told, now);
-        was.is_some_and(|was| was != self.called())
+        let renamed = was.is_some_and(|was| was != self.called());
+        self.renamed += u64::from(renamed);
+        renamed
+    }
+    /// The count Landed's records are kept by (inputs.rs).
+    pub fn renamed(&self) -> u64 {
+        self.renamed
     }
 
     fn take(&mut self, told: Told, now: Instant) {

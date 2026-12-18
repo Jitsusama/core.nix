@@ -47,8 +47,10 @@
  * is tried again at every pass and said by none; a repository whose
  * only trace is a store under another's git folder keeps its folder
  * aside for good, where keeping it as a repository with no files
- * would let the folder go; nothing takes a keep yet, so each stands past its
- * days until a head that does; a repository whose branches a tree
+ * would let the folder go; a keep stands until a pass takes it past
+ * its days (`lane-aside-keep-goes.ts`), and one made before 18
+ * December 2026 names no record of its hypha, which that pass then
+ * finds by the folder's name; a repository whose branches a tree
  * elsewhere shares is asked for all of them where the folder holds
  * the store itself; a keep before, left where the fresh one
  * differs, stands beside it; the fresh keep is written whole before
@@ -124,6 +126,8 @@ export interface WorkKeep {
 	readonly machine: string;
 	/** The session the folder was made for. */
 	readonly session: string;
+	/** Where its machine kept the record of the hypha the folder's lines are written in. */
+	readonly record?: string;
 	readonly keptOn: string;
 	/** The day before which nothing takes it. */
 	readonly noneBefore: string;
@@ -139,6 +143,7 @@ export interface KeptFor {
 	readonly stood: string;
 	readonly machine: string;
 	readonly session: string;
+	readonly record?: string | undefined;
 	/** The keep a pass made before, where its note names one. */
 	readonly kept?: { readonly at?: string | undefined } | undefined;
 }
@@ -178,7 +183,7 @@ const NAMES_ANOTHER = [
 ];
 
 /** The shape of the name a keep's own folder has: the time it was made. */
-const STAMPED = /^\d{8}T\d{9}Z$/;
+export const STAMPED = /^\d{8}T\d{9}Z$/;
 
 /**
  * Each store under `modules`, a repository's folder of its
@@ -474,6 +479,7 @@ async function keepInto(
 		stood: note.stood,
 		machine: note.machine,
 		session: note.session,
+		...(note.record === undefined ? {} : { record: note.record }),
 		keptOn: new Date(now).toISOString(),
 		noneBefore: new Date(now + KEPT_FOR_MS).toISOString(),
 		asked: clones.length,

@@ -24,7 +24,8 @@
 # machine that takes only work tolerating them, as one being emptied does,
 # the cause said last, past where a line's first four hundred letters end.
 # The key `cordoned` among them is refused as the node refuses for a machine
-# being emptied: it names no flag, and takes a run that says the key.
+# being emptied: it names no flag, and takes a run that says the key. So is
+# the key `disk-full`, as the node refuses for one whose work disk is full.
 # Where it left `minds.there` beside it, the refusal is the machine's own
 # node's, as one kept for trials of a node's build refuses: in the words of
 # a run refused and of what it minds at once.
@@ -129,6 +130,13 @@ case "$1" in
               emptied="refuses: being emptied on its keeper's ruling; taken out only if"
               meanwhile="work that names no machine goes wherever one takes it"
               echo "mycelium: $machine $emptied the emptying is called off; $meanwhile" >&2
+              exit 1
+            fi
+            if [ "$key" = disk-full ]; then
+              full="refuses: its work disk is 83% used and takes no new work from 70%"
+              frees="(work that frees it may tolerate disk-full)"
+              meanwhile="work that names no machine goes wherever one takes it"
+              echo "mycelium: nowhere: $machine $full $frees; $meanwhile" >&2
               exit 1
             fi
             flags="$flags --tolerate $key"

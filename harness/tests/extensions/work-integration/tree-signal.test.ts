@@ -9,6 +9,7 @@
 import { execFileSync } from "node:child_process";
 import {
 	chmodSync,
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -33,6 +34,7 @@ import {
 	HEADLESS,
 	toolNamed,
 } from "../support/review-extension.ts";
+import { keptUnder, type OwnHome, ownHome } from "./own-home.ts";
 
 /** Settle within `ms`, or say it was still running. */
 function within<T>(work: Promise<T>, ms: number): Promise<T | "still running"> {
@@ -63,6 +65,7 @@ function written(path: string): boolean {
 const REPO = "test:elsewhere/stoppable";
 
 let root: string;
+let own: OwnHome | undefined;
 let savedState: string | undefined;
 const handed: { call: string; signal?: AbortSignal }[] = [];
 
@@ -95,11 +98,13 @@ beforeEach(() => {
 	savedState = process.env.XDG_STATE_HOME;
 	process.env.XDG_STATE_HOME = join(root, "state");
 	handed.length = 0;
+	own = ownHome(root);
 	forgetTreeBroker();
 });
 afterEach(() => {
 	unregisterTreeProvider(RECORDING.id);
 	forgetTreeBroker();
+	own?.restore();
 	if (savedState === undefined) delete process.env.XDG_STATE_HOME;
 	else process.env.XDG_STATE_HOME = savedState;
 	rmSync(root, { recursive: true, force: true });
@@ -154,7 +159,12 @@ describe("stopping a cut the built-in git provider is making", () => {
 		// cut can block on: a slow checkout, a credential helper, an LFS
 		// smudge. Stopped, the hook has to die with git, since a process
 		// left behind is the cut still running with nobody waiting on it.
-		source = await freshRepo("work-stop-source");
+		// Kept where the sandbox keeps a checkout read-only, since the
+		// tool cuts a tree from no other.
+		const made = await freshRepo("work-stop-source");
+		source = keptUnder(own?.home ?? "", "stop");
+		cpSync(made, source, { recursive: true });
+		disposeRepo(made);
 		await git(source, "branch", "hooked");
 		const pidFile = join(root, "hook.pid");
 		const hooks = join(root, "hooks");

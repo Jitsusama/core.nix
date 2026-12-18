@@ -274,7 +274,7 @@ function gathered(here, served, events, { seen, keep } = {}) {
     lines.sort((one, other) => other.since - one.since);
     const lined = keyed(lines, events);
     const opened = lined.filter(line => open(line, events, seen));
-    const rest = lined.filter(line => !opened.includes(line));
+    const rest = lined.filter(line => !open(line, events, seen));
     return opened.concat(rest.filter((line, at) => at < KEPT_TALKS || stays(line)));
 }
 
@@ -289,18 +289,18 @@ function keyed(lines, events) {
         .sort((one, other) => one.at - other.at);
     // A line the program did (TalkVoid.js) holds the key the program wrote it under,
     // whatever became of it: no routing is sought for it, and no other line takes its key.
-    const held = lines.filter(line => line.byLine === true).map(keyOf);
+    const held = new Set(lines.filter(line => line.byLine === true).map(keyOf));
     return lines.map(line => {
         const own = keyOf(line);
-        const minute = line.since - (line.since % 60000);
-        const free = one => !held.includes(one.key) && one.at >= minute;
+        const free = one => !held.has(one.key) && one.at >= line.since - (line.since % 60000);
         const owned = Date.parse(own.replace(" ", "T"));
-        const key = routed.find(one => one.key === own && free(one))
-            ?? routed.find(one => free(one) && one.at <= owned);
-        if (own === "" || key === undefined || line.byLine === true) {
+        const key = own === "" || line.byLine === true ? undefined
+            : routed.find(one => one.key === own && free(one))
+                ?? routed.find(one => free(one) && one.at <= owned);
+        if (key === undefined) {
             return line;
         }
-        held.push(key.key);
+        held.add(key.key);
         return Object.assign({}, line, { key: key.key });
     });
 }
@@ -383,7 +383,7 @@ function answersIn(own) {
 // every answer; who has it while the last names them, else ""; and the last event, which is
 // the one that has the line where one does, as the thread follows it (TalkHeld.js's hasIt).
 function past(events, key) {
-    const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
+    const own = key === "" ? [] : Held.ownOf(events, key);
     const has = Held.hasIt(own, own.map(event => event.event).lastIndexOf("spawned"));
     const last = own.length > 0 ? own[has < 0 ? own.length - 1 : has] : { event: "", who: "" };
     const answers = answersIn(own);

@@ -111,6 +111,27 @@ describe("recording in a tree bound for a public remote", () => {
 		expect(text).toContain("Recorded 1 path");
 	});
 
+	it("records the join of a main origin holds, though main's own line is one the list names", async () => {
+		await git(repo, "checkout", "-qb", "quay-work");
+		writeFileSync(join(repo, "quay.md"), "the branch's own\n");
+		await git(repo, "add", "-A");
+		await git(repo, "commit", "-qm", "docs: add the quay");
+		await git(repo, "checkout", "-q", "main");
+		writeFileSync(join(repo, "notes.md"), "see tideline.inner.example\n");
+		await git(repo, "add", "-A");
+		await git(repo, "commit", "-qm", "docs: add the notes");
+		await git(repo, "update-ref", "refs/remotes/origin/main", "main");
+		await git(repo, "checkout", "-q", "quay-work");
+		await git(repo, "merge", "--no-commit", "--no-ff", "main");
+
+		const { text } = await workTool()({ subject: "chore: take main in" });
+
+		expect(text).toContain("Recorded 1 path");
+		expect(await git(repo, "rev-list", "--parents", "-1", "HEAD")).toMatch(
+			/^\S+ \S+ \S+$/u,
+		);
+	});
+
 	it("records as it did on a machine that tells no list", async () => {
 		vi.stubEnv("HOME", join(home, "nobody"));
 		writeFileSync(join(repo, "wharf.yml"), "host: tideline.inner.example\n");

@@ -49,7 +49,7 @@ The lines are:
    "proves_from",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles", "joins_back", "carries_starts"}}`,
+   "settles", "joins_back", "carries_starts", "lays_ahead"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -288,6 +288,11 @@ The lines are:
    frame 16) as that cell's and no program's; an end from before it
    would drop which cell asks and hand the carry on as a program's,
    so it is sent none. Each end says `"carries_starts": true`.
+   `lays_ahead` says it hands its node an ask to lay a pass ahead of
+   a session's carry on its machine, or to drop that landing
+   (`LayAhead`, frame 49), or refuses it saying why; an end from
+   before it would skip the frame, and its asker, which waits with
+   no bound, would wait until the link fell, so it is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3387,7 +3392,14 @@ The lines are:
     machine's node knows the answering machine has none to give,
     and asks the machines beside it
     ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)),
-    so they aren't reworded without that end's read. The log says
+    so they aren't reworded without that end's read. A quest that
+    machine holds no folder of is judged by the README its node
+    kept of it, where the node kept a copy read from a machine it
+    hung from (`kept-of`, The Worker Socket): the node answers the
+    end of what it kept, and a quest any kept README of it marks to
+    keep its documents home is refused in that line. An end proved
+    alone is read such a copy only where each kept README of it
+    names that machine's realm. The log says
     which on that quest's line, and of
     an ask that names no hold and no session that it named none.
     A no is refused
@@ -4702,6 +4714,10 @@ The lines are:
 
     The node matches as it does at its own socket: a quest that
     keeps its documents home is matched for nobody, whoever asks.
+    What the node kept of the quests it read from the machine it
+    hangs from is matched for a link's end too, in the one entry
+    with its own records
+    ([Chemosense](the-socket/chemosense.md#chemosense)).
     The end reads none of its machine's marks, ledgers or READMEs
     for it.
 
@@ -5166,6 +5182,49 @@ The lines are:
     is made once, of no second link: a window that isn't joined
     falls back to the words `mycelium sessions` gives, or is opened
     again.
+49. `{"LayAhead": {"ask", "quest", "session", "fence", "drop"}}`:
+    lay the pass ahead of `session`'s scratch of the hypha
+    `quest` whose parts lie on the other end's machine, where that
+    session will land and which it runs in `fence` on the sending
+    end's machine; or with `drop`, left out where it isn't asked,
+    take that pass away and lay none. It is answered by `Started`
+    with `{"LaidAhead": {"pass", "no_scratch", "whole_next",
+    "dropped", "files", "bytes", "why", "trees"}}`, what that
+    machine's node says came of it (`LayAheadAsked`, The Socket),
+    or an error saying why nothing ran. A node asks it for a
+    session that runs on its machine ([A Node Asks the Landing
+    Machine to Lay a Pass
+    Ahead](carrying-a-quest.md#a-node-asks-the-landing-machine-to-lay-a-pass-ahead)).
+    An end hands the ask to its node, naming as `from` the machine
+    its link proved and never a word of the frame, only where
+    something proved which machine the other end is, the key its
+    link came in by or its own dial of a line of its SSH file:
+    `HERE lays a pass ahead as asked only over a link something
+    proved the other end of, which this one isn't`. Nor does it
+    hand on one whose hypha or session isn't a folder's name of 128
+    bytes at the most: `HERE takes no ask to lay a pass ahead that
+    names no hypha or session, or one past 128 bytes or by a word a
+    folder can't be named by: name both, each a folder's name of
+    128 bytes at most`. An end with no node beside it answers `HERE
+    runs beside no node to lay a pass ahead as asked`; one whose
+    node couldn't be asked, or went before it answered, says that
+    whether a pass was laid isn't known, and to ask again. Its log
+    says `OTHER asked that a pass ahead be laid here, refused: WHY;
+    said once a reason while this link stands`, each of the three
+    reasons once a link, and says nothing of an ask it handed on.
+    An end sends it only to one saying `lays_ahead`; where the
+    other end didn't say it, the ask is answered at the asking end,
+    `OTHER runs a node from before this ask, so it was asked
+    nothing and laid no pass; send nothing ahead and carry without
+    a pass`, and nothing crosses. A link the other machine dialled
+    carries one where it said `lays_ahead` as it connected. The
+    answer is waited on with no bound of its own, since a laying
+    takes seconds to minutes: it comes when the run there ends, and
+    the link's fall ends the wait. An ask its link dropped is asked
+    once more where another link reaches that machine as it drops,
+    and by its asker again as a link next takes that machine's asks,
+    since asked twice it joins the run the first began and lays
+    nothing twice.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -6055,7 +6114,15 @@ Three seams shape a link:
   another way that carries its machine, rests on a link that
   machine dialled, or waits on what its way in said. The count
   starts again at its next dial, and the time it stays down from
-  there is said once, as a stretch of its own. One a
+  there is said once, as a stretch of its own. No line says when a
+  dial begins, so a dial says how long it took: one that never
+  stood says, after the line that says it failed, `the link over
+  WAY was dialled N.N s before it failed`, and a link the node
+  dialled says as its hello is let in `MACHINE said hello N.N s
+  after its link was dialled`. Each is said only where those
+  seconds are 1 or more, so a line unsaid reads as under a second;
+  a dial says one of the two and never both, and a link that came
+  in says neither. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse, after an hour or what `--refused-again-after` names; and one
@@ -7002,7 +7069,13 @@ Three seams shape a link:
   holds the lock still, as a command stopped does, the arrival
   is refused. An end makes the marks of four arrivals of one
   machine's at once; one asked meanwhile waits its turn, taking
-  no thread, and one asked while 16 are in hand is refused, so
+  no thread, and each is tried in its turn, however many wait:
+  no count of them refuses one, so a machine that carries tens
+  of sessions in one breath has each let. One is refused untried
+  only where 13 marks made since it was asked each waited those
+  five seconds and found the lock another's, which is a lock
+  that is stuck: sixteen marks are tried against it, whichever
+  waited behind them is answered inside twenty seconds, and
   a worker machine that repeats itself while the lock is stuck takes no
   more threads than four. A worker machine
   asks an arrival once, so one refused either way is judged

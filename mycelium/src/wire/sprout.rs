@@ -1,7 +1,8 @@
 //! New work to start a session on, as either socket of a node is
 //! asked for it, what it says of the screen its session has, the
-//! models it says the person named ([`PersonsModel`]) and the kind
-//! of work it hands over ([`KindOfWork`]).
+//! models it says the person named ([`PersonsModel`]), the kind of
+//! work it hands over ([`KindOfWork`]) and why it says its session
+//! stays on the machine it starts on ([`WhyItStays`]).
 
 use std::path::PathBuf;
 
@@ -14,9 +15,12 @@ use crate::placement::Need;
 mod kind;
 #[path = "persons_model.rs"]
 mod persons_model;
+#[path = "stays.rs"]
+mod stays;
 
 pub use kind::KindOfWork;
 pub use persons_model::PersonsModel;
+pub use stays::WhyItStays;
 
 /// New work to start a session on: the session's first words come from
 /// `words`, a link or what the work is, and its folder is the one named,
@@ -157,7 +161,9 @@ pub struct Sprout {
     /// the word only of an asker it proves to be the program its
     /// machine declares as proving its surfaces
     /// ([`crate::declared::ProvesSurfaces`]), and the one word
-    /// [`Self::COMMAND`] of any asker it proves the person's own;
+    /// [`Self::COMMAND`] of any asker it proves the person's own,
+    /// and [`Self::PORTAL`] of the program its machine declares as
+    /// saying where the person's keys go;
     /// any other's is dropped, its log saying why, and the sprout
     /// goes on as one that named none. Left out where it names none. A node from before it
     /// refuses a sprout that says it, as any field it doesn't know,
@@ -242,6 +248,33 @@ pub struct Sprout {
         skip_serializing_if = "Option::is_none"
     )]
     pub kind: Option<KindOfWork>,
+    /// Why its session stays on the machine it starts on, where
+    /// its asker says so ([`WhyItStays`]): one line, a sentence of
+    /// its asker's own, of 1 to 240 characters counted once each
+    /// run of whitespace in it is read as one space and none opens
+    /// or ends it, a letter among them and no control character.
+    /// That line is what is kept and written. A session nobody
+    /// attends is sent off a machine a person works at, and one
+    /// started there for work only that machine serves must stay.
+    /// It is its asker's word alone, laid in the seed its start
+    /// hands its session, of either shape, and nowhere else: no
+    /// node keeps it, counts it or reads it between asks, and the
+    /// node that takes the sprout judges one thing by it, that its
+    /// start lands on a machine a person works at, and refuses it
+    /// otherwise. A sprout asked again under a `once` its node
+    /// holds a start by is answered that start before this is
+    /// judged. Left out where it says none, and any other shape is
+    /// no sprout, `null` among them: it is never read as left out.
+    /// A node from before it refuses a sprout that says it, as any
+    /// field it doesn't know, naming the field, and its asker asks
+    /// nothing in its stead: a session started without the word
+    /// is carried as any other.
+    #[serde(
+        default,
+        deserialize_with = "WhyItStays::said",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub stays: Option<WhyItStays>,
 }
 
 impl Sprout {
@@ -249,6 +282,13 @@ impl Sprout {
     /// person asks it and no session does, typed or run by a unit of
     /// theirs.
     pub const COMMAND: &str = "command";
+
+    /// The surface a portal says asks, where the person asks from
+    /// one in a terminal they opened: kept, where the node doesn't
+    /// prove it as any surface's word, of the program its machine
+    /// declares as saying where the person's keys go
+    /// ([`crate::declared::ProvesKeys`]).
+    pub const PORTAL: &str = "portal";
 
     /// The longest word a surface is named by.
     pub const SURFACE_LONGEST: usize = 32;
@@ -329,16 +369,9 @@ impl<'de> Deserialize<'de> for Screen {
     /// never by what it holds, ending with what a sprout says there
     /// instead.
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let other = match crate::heard::word(said)? {
-            serde_json::Value::String(said) => {
-                return said.parse().map_err(serde::de::Error::custom);
-            }
-            serde_json::Value::Null => "null",
-            serde_json::Value::Bool(_) => "a boolean",
-            serde_json::Value::Number(_) => "a number",
-            serde_json::Value::Array(_) => "a list",
-            serde_json::Value::Object(_) => "an object",
-        };
-        Err(serde::de::Error::custom(refused(other)))
+        match crate::heard::string_or_shape(said)? {
+            Ok(said) => said.parse().map_err(serde::de::Error::custom),
+            Err(other) => Err(serde::de::Error::custom(refused(other))),
+        }
     }
 }

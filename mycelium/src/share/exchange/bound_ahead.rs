@@ -38,6 +38,13 @@
 //! the rest of it, as before this. What the other end said of a
 //! session's ahead file before such a word stood is kept on the
 //! link, one entry a session, and heard at a whole look after.
+//! That it took the file it says back, and the machine the session
+//! leaves reads it as landed by that ([`Places::ahead_landed`]).
+
+mod landed;
+
+#[cfg(test)]
+pub(super) use landed::begun_again;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -87,6 +94,10 @@ struct Bound {
     /// Whether a session was bound since the link to that worker
     /// last asked ([`Exchange::ahead_bound_anew`]).
     anew: bool,
+    /// The hash under which that worker said, since a session's
+    /// last bind, that it holds its ahead file, by hypha and session
+    /// ([`Exchange::hears_landed`]).
+    landed: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl Bound {
@@ -104,6 +115,7 @@ impl Bound {
             }
             kept.retain(|_, sessions| !sessions.is_empty());
         }
+        self.unheard(id, session);
     }
 }
 
@@ -265,6 +277,8 @@ impl Places {
         // The link to that worker looks whole next, since no look of
         // it need have named this hypha or found this mark.
         bound.anew = true;
+        // What that worker said it holds is no word of this pass.
+        bound.unheard(id, session);
         for kept in [&mut bound.hyphae, &mut bound.unsaid] {
             let sessions = kept.entry(id.to_owned()).or_default();
             sessions.insert(session.to_owned());
@@ -529,8 +543,10 @@ impl Exchange {
     /// is no worker beside this one, and else what a carry's
     /// handover and a hypha's record let leave
     /// ([`Self::said_to_sibling`]), with each session's ahead file
-    /// this end binds to it ([`Self::says_ahead`]) and each ask for
-    /// one that end bound to this ([`Heard::asked`]).
+    /// this end binds to it ([`Self::says_ahead`]), each one that
+    /// end bound to this which this end took ([`Self::says_landed`])
+    /// and each ask for one that end bound to this
+    /// ([`Heard::asked`]).
     pub(super) fn said_beside(&self, says: Vec<Say>) -> Vec<Say> {
         if !self.sibling() {
             return says;
@@ -545,9 +561,11 @@ impl Exchange {
         for say in says {
             match say {
                 Say::Holds { quest, files } => {
-                    let (mut ahead, rest): (BTreeMap<_, _>, BTreeMap<_, _>) = files
-                        .into_iter()
-                        .partition(|(key, state)| self.says_ahead(&quest, key, Some(state)));
+                    let (mut ahead, rest): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                        files.into_iter().partition(|(key, state)| {
+                            self.says_ahead(&quest, key, Some(state))
+                                || self.says_landed(&quest, key, state)
+                        });
                     let rest = Say::Holds {
                         quest: quest.clone(),
                         files: rest,
@@ -586,11 +604,14 @@ impl Exchange {
     /// [`Self::ahead_sent`]), and an ask for one this end binds to
     /// it ([`Self::says_ahead`]). Of a hypha whose handover is
     /// marked as taken from that end for a carry everything goes
-    /// the carry's road, as before this.
+    /// the carry's road, as before this. That an ahead file this
+    /// end binds to that one landed there is heard before the rest
+    /// ([`Self::hears_landed`]).
     pub(super) fn heard_beside(&mut self, say: Say) -> Option<Say> {
         if !self.sibling() {
             return Some(say);
         }
+        let say = self.hears_landed(say)?;
         match say {
             Say::Holds { quest, files } if !self.takes_carry(&quest) => {
                 let theirs = handover_of(&self.other);

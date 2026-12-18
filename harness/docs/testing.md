@@ -591,7 +591,10 @@ or one under `tests/package`. Once the rules have passed, the run
 runs over the join every test that reaches such a path, and the path
 itself where it is a test, by `vitest related` in the unit and
 process lanes, what they said in `out/related.log`. The result
-names each such path on a line opening `by-tests `. A test that
+names each such path on a line opening `by-tests `, and where the
+rules passed and there is none it says, on a line opening
+`related: `, that no test was owed a run, so its reader tells that
+from a run that never came so far. A test that
 fails ends the run as vitest ended, each such file on a line
 opening `related-failed `. The run ends 90 where the tests judged
 less than they were given: where vitest left no report or found no

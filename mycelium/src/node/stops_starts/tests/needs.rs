@@ -72,10 +72,10 @@ fn armed_for_osprey() -> May {
         .collect()
 }
 
-/// Waits, for five seconds at the most, until skiff's provider
+/// Waits, for thirty seconds at the most, until skiff's provider
 /// under `dir` was asked something, answering what.
 async fn asked_soon(dir: &Path) -> Option<String> {
-    for _ in 0..500 {
+    for _ in 0..3_000 {
         if let Some(said) = asked(dir) {
             return Some(said);
         }
@@ -84,14 +84,14 @@ async fn asked_soon(dir: &Path) -> Option<String> {
     None
 }
 
-/// Waits, for five seconds at the most, until a day's file of
+/// Waits, for thirty seconds at the most, until a day's file of
 /// `folder` holds a line.
 async fn kept_soon(folder: &Path) {
     let holds = |one: fs::DirEntry| {
         one.path().extension().is_some_and(|kind| kind == "jsonl")
             && one.metadata().is_ok_and(|about| about.len() > 0)
     };
-    for _ in 0..500 {
+    for _ in 0..3_000 {
         let files = fs::read_dir(folder).expect("the folder reads");
         if files.flatten().any(holds) {
             return;

@@ -10,12 +10,16 @@
 //! as fenced away from its pi (`own.rs`): unfenced, a command could
 //! have been the pi. And where the node told a session a steer it
 //! took at its own socket, saw the person's own login say, proved
-//! the launcher asked and laid `typed` on, once that steer was
-//! written into an inbox here or answered as told by the link that
-//! took it ([`Shared::steer_told`]). Only a surface of [`TAKES_KEYS`]
+//! the launcher or the portal asked and laid `typed` on, once that
+//! steer was written into an inbox here or answered as told by the
+//! link that took it ([`Shared::steer_told`]). Only a surface of [`TAKES_KEYS`]
 //! counts, a closed list: a page writes words in the person's name
 //! and proves no key they pressed, and a surface this build doesn't
-//! know lays nothing. And where the program this machine declares
+//! know lays nothing. The portal is on it since a line typed in it
+//! is the person's as surely as the launcher's, and only as the
+//! node itself proved it the program declared for their keys
+//! (`../asker/surface/portal.rs`), whose word of those keys lays a
+//! time already. And where the program this machine declares
 //! as handing the person's keys on said that keys went to a cell
 //! this node lists (`keyed.rs`). A steer the node tells on the word of a
 //! link's end is a carry, which never bears `typed`, so no time is
@@ -43,7 +47,10 @@
 //! `../acted/most_a_line.rs`): a number for each such act's name,
 //! which a machine's declaration bounds, in memory alone as the
 //! line is and gone with it, so the newer line of an address begins
-//! every count of that address again.
+//! every count of that address again. The portal's word bears no
+//! key, so where one line ends is not told by it: a word that
+//! follows the line kept for its cell soon enough is more of that
+//! line and keeps its counts ([`Marks::keys_went_to`]).
 
 use std::collections::{BTreeMap, VecDeque};
 use std::io;
@@ -57,10 +64,11 @@ use super::super::{Shared, sessions_going_by};
 use super::{MOST, Marks};
 use crate::steer::Steer;
 use crate::store::Store;
+use crate::wire::Sprout;
 
 /// The surfaces whose typed line is a key the person pressed. A
 /// surface joins it only by a change that names it here.
-const TAKES_KEYS: [&str; 1] = ["launcher"];
+const TAKES_KEYS: [&str; 2] = ["launcher", Sprout::PORTAL];
 
 /// One session the person wrote to, as this node saw it.
 #[derive(Debug)]
@@ -113,15 +121,39 @@ impl Marks {
     /// listed as `address` on `machine`, in place of any time kept
     /// for that address, and lets the oldest go past [`MOST`].
     pub(in crate::node) fn wrote_to(&self, address: &str, machine: &str) {
+        self.lays(address, machine, None);
+    }
+
+    /// Keeps that the person's keys went, now, to that session, as
+    /// [`Self::wrote_to`] keeps a line, but as more of the line kept
+    /// for it on that machine where that one is younger than
+    /// `one_line`: its time is the newer and the runs counted for it
+    /// stay. Keys that go on would else begin an act's count again
+    /// with every word said of them.
+    pub(in crate::node) fn keys_went_to(&self, address: &str, machine: &str, one_line: Duration) {
+        self.lays(address, machine, Some(one_line));
+    }
+
+    /// Lays the line of now for `address` on `machine` in place of
+    /// the one kept for that address, with the runs counted for that
+    /// one where it stood on that machine and is younger than
+    /// `more_of`, and with none counted otherwise.
+    fn lays(&self, address: &str, machine: &str, more_of: Option<Duration>) {
         let address = address.to_ascii_uppercase();
+        let now = Timestamp::now();
         let mut kept = self.1.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let runs = (kept.iter_mut())
+            .find(|one| one.address == address && one.machine == machine)
+            .filter(|one| more_of.is_some_and(|within| one.ago(now) < within))
+            .map(|one| std::mem::take(&mut one.runs))
+            .unwrap_or_default();
         kept.retain(|one| one.address != address);
         kept.push_back(Line {
             address,
             machine: machine.to_owned(),
             seen: Instant::now(),
-            at: Timestamp::now(),
-            runs: BTreeMap::new(),
+            at: now,
+            runs,
         });
         while kept.len() > MOST {
             kept.pop_front();

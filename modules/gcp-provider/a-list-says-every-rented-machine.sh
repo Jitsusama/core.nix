@@ -35,8 +35,12 @@
 #   same one read, and changes nothing. A machine that bears the mark
 #   and is no place made here for that asker, one another machine
 #   made, another instance under a place's name or a place made for
-#   another asker, says no place at all and ends 1, naming it. No
-#   asker said, or a mark no place could bear, asks the cloud nothing.
+#   another asker, is passed over and named on its error output with
+#   why, which of those it is, and the places that hold are said all
+#   the same, ending 0. A
+#   name that is no place's is passed over before any folder is read
+#   by it. No asker said, or a mark no place could bear, asks the
+#   cloud nothing.
 # - It takes no other word.
 #
 #   bash a-list-says-every-rented-machine.sh PROVIDER
@@ -301,26 +305,57 @@ says "${spot}" '.state == "stopped"' || fail "the stopped place that bears the m
   fail "a mark on one machine changed the list of every machine"
 
 # A machine that bears the mark and is no place made here for the
-# asker says no place at all.
+# asker is passed over, named with why on the error output, and stops
+# no list: one stray label would otherwise stop every start by the
+# mark. The places that hold are said as list says them, and the one
+# passed over is none of them, so whoever counts or starts by the
+# answer neither counts nor takes it.
+passed() {
+  [[ "$1" = 0 ]] || fail "$2 didn't end 0"
+  grep -q "$3" "${work}/said" || fail "$2 didn't name the one passed over and why: $3"
+  [[ "$(jq -r .place "${work}/listed" | tr '\n' ' ')" = "$4" ]] ||
+    fail "$2 said other than the places that hold: $4"
+}
+passed "$(MYCELIUM_ASKER=Roomer list --mark stock)" \
+  "a mark asked for another asker than its place was made for" \
+  "${spot} bears the mark stock and was made for another asker than Roomer, so it is passed over" ''
+printf 'mycelium-mark=stock\n' >>"${CLOUD}-beside/${room}.labels"
+passed "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a mark borne by a place made for another asker too" \
+  "${room} bears the mark stock and was made for another asker than Some-Agent_7, so it is passed over" \
+  "${spot} "
+cmp -s <(jq -c --arg place "${spot}" 'select(.place == $place)' "${work}/here") "${work}/listed" ||
+  fail "beside one passed over, it said the place that holds otherwise than list says it"
+sed -i '$d' "${CLOUD}-beside/${room}.labels"
+passed "$(XDG_STATE_HOME=${work}/elsewhere MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a mark borne by a place another machine made" \
+  "${spot} bears the mark stock and is no place made here, so it is passed over" ''
+passed "$(INSTANCE_ID=77 MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a mark borne by another instance under a place's name" \
+  "${spot} bears the mark stock and is another instance than the place made here under its name, so it is passed over" ''
+
+# A name is whatever Compute Engine lists, and a place's folder is
+# read by it. So one that is no place's is passed over before any
+# folder is read: a folder under that name whose id no read ends on
+# holds the list for no time at all.
+odd="made-gcp-machine-odd"
+mkdir -p "${state}/places/${odd}"
+mkfifo "${state}/places/${odd}/id"
+printf '[{"name": "%s", "id": "5", "status": "TERMINATED", %s, %s, %s, "labels": {"mycelium-mark": "stock"}}]\n' \
+  "${odd}" "${at}" "${in_z}" "${one_disk}" >"${work}/rented"
+ended=0
+RENTED_SAID=${work}/rented MYCELIUM_ASKER=Some-Agent_7 timeout -k 5 60 "${provider}" list --mark stock \
+  >"${work}/listed" 2>"${work}/said" || ended=$?
+passed "${ended}" "a mark borne by a name that is no place's, over a folder no read of ends" \
+  "${odd} bears the mark stock and has a name that is no place's, so it is passed over" ''
+rm -r "${state}/places/${odd}"
+
+# A list that can't be had, or was asked wrongly, says no place at all.
 unmarked() {
   [[ "$1" = 1 ]] || fail "$2 didn't end 1"
   [[ ! -s "${work}/listed" ]] || fail "$2 still said a place"
   grep -q "$3" "${work}/said" || fail "$2 didn't say why: $3"
 }
-unmarked "$(MYCELIUM_ASKER=Roomer list --mark stock)" \
-  "a mark asked for another asker than its place was made for" \
-  "${spot} bears the mark stock and was made for another asker than Roomer, so no place is said"
-printf 'mycelium-mark=stock\n' >>"${CLOUD}-beside/${room}.labels"
-unmarked "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
-  "a mark borne by a place made for another asker too" \
-  "${room} bears the mark stock and was made for another asker than Some-Agent_7, so no place is said"
-sed -i '$d' "${CLOUD}-beside/${room}.labels"
-unmarked "$(XDG_STATE_HOME=${work}/elsewhere MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
-  "a mark borne by a place another machine made" \
-  "${spot} bears the mark stock and is no place made here, so no place is said"
-unmarked "$(INSTANCE_ID=77 MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
-  "a mark borne by another instance under a place's name" \
-  "${spot} bears the mark stock and is no place made here, so no place is said"
 unmarked "$(LIST_REFUSED=1 MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
   "a list by a mark that Compute Engine refused" 'failed, so none is said'
 

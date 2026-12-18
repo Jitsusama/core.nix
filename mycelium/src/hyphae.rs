@@ -42,7 +42,10 @@ mod id;
 mod said;
 mod whole;
 
-pub use drawn::{READ_ELSEWHERE, copies, for_a_terminal, listed, more, read_from, rows, shown};
+pub use drawn::{
+    READ_ELSEWHERE, copies, document_read_from, for_a_terminal, listed, more, read_from, rows,
+    shown,
+};
 pub use id::begins_id;
 pub use said::said;
 
@@ -425,6 +428,26 @@ mod tests {
         );
     }
 
+    // A count a node keeps past its own end says when it began, and
+    // counts each record and document read of a copy with the views:
+    // the line said both were open views since the node began, and
+    // said a read refused with none kept in the node's own word.
+    #[test]
+    fn a_list_says_since_when_a_count_its_node_keeps_was_counted_and_of_every_read() {
+        let copies = json!({
+            "since": "2026-11-30T00:53:20Z\u{1b}", "read": {"skiff": 3},
+            "refused": {"noneKept": 2},
+        });
+        let page = json!({"records": [], "more": 0, "copies": copies});
+        assert_eq!(
+            listed(&page, None),
+            "The node lists no hypha.\n\
+             Reads since 2026-11-30T00:53:20Z\\u{1b}: 3 read from a copy (skiff 3), 2 refused \
+             for want of one (none kept here 2)\n",
+            "the time is the node's word, escaped, and the why is said in words"
+        );
+    }
+
     // Our council 000069: the rows read elsewhere and the node's own
     // were held in columns by a fixture ragged in one column alone,
     // where they stand against the line that says how to ask on was
@@ -631,6 +654,45 @@ mod tests {
             "read from tern's copy of it (newest change there: unknown), since osprey\\u{1b} \
              gave no answer; who works on it is said only as tern knows\nQEST-A  Dives\n",
             "a copy that says no time is drawn as of none"
+        );
+    }
+
+    // A record or a document read of what a worker's node kept, the
+    // machine it hangs from having given no answer, was drawn as any
+    // read from another machine and under the worker's own name: so
+    // nobody saw it was a copy, nor how old it might be, and a cell
+    // could act on an old plan as the plan.
+    #[test]
+    fn a_record_and_a_document_read_of_a_copy_say_whose_it_is_and_as_of_when() {
+        let record = json!({"id": "QEST-A", "title": "Dives"});
+        let copy = json!({
+            "record": record, "from": "skiff", "asked": "osprey\u{1b}",
+            "asOf": "2026-11-30T00:53:20Z",
+        });
+        assert_eq!(
+            shown(&copy, None).expect("a hypha shown"),
+            "read from skiff's copy of it (newest change there: 2026-11-30T00:53:20Z), since \
+             osprey\\u{1b} gave no answer\nQEST-A  Dives\n",
+            "a record read of a copy says so before any word of it"
+        );
+        assert_eq!(
+            document_read_from(&copy, "README.md", "QEST-A").as_deref(),
+            Some(
+                "README.md of QEST-A was read from skiff's copy of it (newest change there: \
+                 2026-11-30T00:53:20Z), since osprey\\u{1b} gave no answer"
+            ),
+            "and so does the line said beside a document of it"
+        );
+        let far = json!({"record": record, "from": "tern\u{1b}"});
+        assert_eq!(
+            document_read_from(&far, "README.md", "QEST-A").as_deref(),
+            Some("README.md of QEST-A was read from tern\\u{1b}"),
+            "one read of the machine that holds it whole names that machine alone, escaped"
+        );
+        assert_eq!(
+            document_read_from(&json!({"record": record}), "README.md", "QEST-A"),
+            None,
+            "and one the node holds itself is said nothing beside"
         );
     }
 

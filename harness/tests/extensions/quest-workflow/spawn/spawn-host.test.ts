@@ -1497,8 +1497,9 @@ describe("spawn into a host", () => {
 	// The person's own machine is named by the config of the machine the
 	// spawn is asked on, and the spawn alone hands it on: with that one
 	// line gone every refusal reads as a machine told nothing (council
-	// 000024, F4).
-	it("sends a strict start a cloud machine refuses to the machine this one's config names", async () => {
+	// 000024, F4). The node here answers no list of machines, so what
+	// the cloud machine declares of its strict fence can't be known.
+	it("sends a strict start a cloud machine can't be known to take to the machine this one's config names", async () => {
 		setSections({ workplace: { ownMachine: "tern" } });
 		const node = await serveNode("skiff");
 		const { state, id } = await questNamed("Alpha");
@@ -1509,10 +1510,19 @@ describe("spawn into a host", () => {
 				needs: ["cloud"],
 				fence: "strict",
 			});
-			expect(result.ok, "a cloud machine starts none strict").toBe(false);
+			expect(result.ok, "it starts none it can't know strict").toBe(false);
+			expect(said(result)).toContain(
+				"skiff can't be known to start a session strict: the node asked what it declares answered no list of machines. Nothing was started or shared, since a session never starts looser than it was declared.",
+			);
 			expect(said(result)).toContain(
 				"Work that fails either test starts on tern: name tern as its machine, with no cloud need.",
 			);
+			expect(
+				node.asked.some(
+					(ask) => typeof ask === "object" && ask !== null && "Start" in ask,
+				),
+				"the node is asked for no start",
+			).toBe(false);
 		} finally {
 			await node.close();
 		}
@@ -1534,7 +1544,7 @@ describe("spawn into a host", () => {
 				needs: ["cloud"],
 				fence: "strict",
 			});
-			expect(result.ok, "a cloud machine starts none strict").toBe(false);
+			expect(result.ok, "it starts none it can't know strict").toBe(false);
 			expect(said(result)).toContain(
 				"starts on a machine of the person's own: name that machine as the spawn's machine, with no cloud need. Which machine that is isn't told here: workplace is written beside \"sections\"",
 			);

@@ -17,16 +17,9 @@ import {
 	MOST_SUBJECTS,
 } from "../../../../lib/mesh/subjects.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { createEnvGuard, fakeCtx } from "../_helpers.ts";
 
 let tmpRoot: string;
-
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: { getSessionId: () => "sess-1" },
-	} as unknown as Parameters<typeof handle>[2];
-}
 
 function questsRoot() {
 	return join(tmpRoot, "quests");
@@ -36,7 +29,7 @@ async function run(params: Parameters<typeof handle>[3]) {
 	return handle(
 		createQuestState({ questsRoot: questsRoot() }),
 		fakePi(),
-		fakeCtx(),
+		fakeCtx(tmpRoot),
 		params,
 	);
 }

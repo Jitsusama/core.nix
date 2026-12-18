@@ -2,21 +2,14 @@
  * Whether a worker machine's node wakes a parked session for a
  * message, read from what the node says of its own build: only a row
  * for this machine whose revision is the build of 13 December or later
- * says it does, and everything short of that says why not. A later
- * build is asked of a session that rests on a sense, which an older
- * node let go of as the session parked.
+ * says it does, and everything short of that says why not.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Ran } from "../../../lib/internal/reload/begins-asked.ts";
-import {
-	nodeWakesNot,
-	SENSES_KEPT_SINCE,
-	sensesKeptNot,
-	WAKES_SINCE,
-} from "../../../lib/mesh/node-wakes.ts";
+import { nodeWakesNot, WAKES_SINCE } from "../../../lib/mesh/node-wakes.ts";
 
 let state: string;
 /** Each program asked, with its words. */
@@ -124,56 +117,5 @@ describe("whether a worker machine's node wakes a parked session for a message",
 			"its node's build couldn't be read (this machine's record of its name names no machine), so nothing shows it would wake a parked session for a message",
 		);
 		expect(asked).toEqual([]);
-	});
-});
-
-describe("whether a worker machine's node keeps a parked session's senses", () => {
-	/** Why this machine's node wouldn't keep them, where it answers `ran`. */
-	const unkept = (ran: Ran): string | undefined =>
-		sensesKeptNot(
-			{ XDG_STATE_HOME: state },
-			(program, words) => {
-				asked.push([program, ...words]);
-				return ran;
-			},
-			() => (SENSES_KEPT_SINCE + 3600) * 1000,
-		);
-
-	it("is so from the first build that does, asking the node for this machine's own row", () => {
-		expect(unkept(row({ revision: SENSES_KEPT_SINCE }))).toBeUndefined();
-		expect(asked).toEqual([["mycelium", "machines", "kestrel", "-o", "json"]]);
-	});
-
-	it("is not so on a build from before it, though that one wakes a parked session for a message", () => {
-		const before = row({ revision: SENSES_KEPT_SINCE - 1 });
-
-		expect(unkept(before)).toBe(
-			"its worker machine's node is a build from before it kept a parked session's senses, so what it rests on would move unheard",
-		);
-		expect(
-			nodeWakesNot(
-				{ XDG_STATE_HOME: state },
-				() => before,
-				() => SENSES_KEPT_SINCE * 1000,
-			),
-			"a message still wakes one there",
-		).toBeUndefined();
-	});
-
-	it.each([
-		{
-			said: "says no build",
-			ran: row({}),
-			why: "its node doesn't say what build it runs",
-		},
-		{
-			said: "is no program here",
-			ran: { status: null, stdout: "", failed: "ENOENT" },
-			why: "its node didn't say what build it runs (ENOENT)",
-		},
-	])("is not so where the node $said, saying which", ({ ran, why }) => {
-		expect(unkept(ran)).toBe(
-			`${why}, so nothing shows it would keep a parked session's senses`,
-		);
 	});
 });

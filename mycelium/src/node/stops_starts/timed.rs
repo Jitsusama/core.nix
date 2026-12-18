@@ -9,14 +9,18 @@
 //! machine each [`HEARD_EVERY`] until the machine says itself with
 //! a boot it hadn't before ([`HEARD`]), its room lacks nothing a
 //! session there would want ([`READY`]), and it took its first
-//! work, a run ([`RUN`]) or a session ([`SESSION`]). A step that
-//! didn't happen is left out, never said as nothing: a start that
-//! took no work within [`TAKEN_WITHIN`] of being ready is kept
-//! with the steps it reached, and one not ready within
-//! [`READY_WITHIN`] of its asking is kept failed at the step it
-//! never reached. Each is one watch with an end, begun by an
-//! asking that ended well, so a node that asks nothing reads
-//! nothing more at rest.
+//! work, a run ([`RUN`]) or a session ([`SESSION`]). A run is its
+//! first work whatever it lacks, since nothing a session would
+//! lack keeps a run off a machine
+//! ([`crate::placement::as_a_run_meets`]), and a machine made for
+//! runs alone lacks a thing for good; a session is, once it lacks
+//! nothing. A step that didn't happen is left out, never said as
+//! nothing: a start that took no work within [`TAKEN_WITHIN`] of
+//! being ready is kept with the steps it reached, and one neither
+//! ready nor at a run within [`READY_WITHIN`] of its asking is
+//! kept failed at the step it never reached. Each is one watch
+//! with an end, begun by an asking that ended well, so a node
+//! that asks nothing reads nothing more at rest.
 
 use std::time::Duration;
 
@@ -39,15 +43,17 @@ pub(super) const HEARD: &str = "heard";
 /// The step to that record's room lacking nothing.
 pub(super) const READY: &str = "ready";
 
-/// The step to the machine's queue first holding a run.
+/// The step to the machine's queue first holding a run, whatever
+/// its record says it lacks.
 pub(super) const RUN: &str = "run";
 
-/// The step to the machine's node first holding a session.
+/// The step to the machine's node first holding a session, once
+/// its record lacks nothing.
 pub(super) const SESSION: &str = "session";
 
 /// For how long after its asking a machine started is watched for
 /// a room that lacks nothing: twenty minutes, past which its start
-/// is kept as failed.
+/// is kept as failed where it took no run.
 pub(super) const READY_WITHIN: Duration = Duration::from_secs(20 * 60);
 
 /// For how long after it was ready a machine started is watched
@@ -65,7 +71,8 @@ pub(super) const HEARD_EVERY: Duration = Duration::from_secs(1);
 pub(super) enum Stands {
     /// Its machine is watched still.
     Watched,
-    /// Its line is whole: it reached each step it had to.
+    /// Its line is whole: it took its first work, or was ready
+    /// and took none in time.
     Whole,
     /// Its line ends at the step named, which it never reached.
     Short(&'static str),
@@ -144,18 +151,18 @@ impl Timed {
                 self.step(READY, now);
                 self.ready = Some(now);
             }
-            if self.ready.is_some() {
-                let running = room.and_then(|room| room.in_hand.as_ref());
-                if running.is_some_and(|in_hand| in_hand.running > 0) {
-                    self.step(RUN, now);
-                }
-                if one.holds.is_some_and(|holds| holds > 0) {
-                    self.step(SESSION, now);
-                }
+            let running = room.and_then(|room| room.in_hand.as_ref());
+            if running.is_some_and(|in_hand| in_hand.running > 0) {
+                self.step(RUN, now);
+            }
+            if self.ready.is_some() && one.holds.is_some_and(|holds| holds > 0) {
+                self.step(SESSION, now);
             }
         }
+        if self.took(RUN) || self.took(SESSION) {
+            return Stands::Whole;
+        }
         match self.ready {
-            Some(_) if self.took(RUN) || self.took(SESSION) => Stands::Whole,
             Some(ready) if now.saturating_duration_since(ready) >= TAKEN_WITHIN => Stands::Whole,
             None if now.saturating_duration_since(self.began) >= READY_WITHIN => {
                 Stands::Short(if self.took(HEARD) { READY } else { HEARD })

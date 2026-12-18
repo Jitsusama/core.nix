@@ -1,6 +1,7 @@
 /**
  * Where a finding for a cell no presence holds goes on by itself, and
- * the sentences its sender and its reader are told.
+ * an answer, an fyi or finding naming what it answers in `re`, and the
+ * sentences its sender and its reader are told.
  */
 
 import { describe, expect, it } from "vitest";
@@ -65,6 +66,83 @@ describe("where a finding for a cell no presence holds goes on", () => {
 		const later = new Date("2026-12-18T05:00:00.000Z");
 		expect(goesOn(carried, later)).toMatchObject({ to: ["XP2B6K"] });
 	});
+});
+
+/** An answer: an fyi that names what it answers in `re`. */
+const ANSWER = { intent: "fyi", answers: true } as const;
+
+describe("where an answer for a cell no presence holds goes on", () => {
+	it("is the other cells showing a presence on its hypha, before the cell that started it", () => {
+		const on = goesOn(
+			{
+				...ended,
+				on: ["XP2B6K"],
+				asker: { address: "P9R1KI", by: "node" },
+			},
+			NOW,
+			ANSWER,
+		);
+
+		expect(on).toMatchObject({ to: ["XP2B6K"] });
+		expect(on).not.toHaveProperty("starter");
+	});
+
+	it("is the cell a record names as starting it where no cell is on its hypha", () => {
+		const on = goesOn(
+			{ ...ended, asker: { address: "P9R1KI", by: "node" } },
+			NOW,
+			ANSWER,
+		);
+
+		expect(on).toMatchObject({
+			to: ["P9R1KI"],
+			starter: { address: "P9R1KI", by: "node" },
+		});
+	});
+
+	// Its words say what it answers, not what work it is, so no need.
+	it("is nowhere where no record names one either", () => {
+		expect(goesOn(ended, NOW, ANSWER)).toBeUndefined();
+	});
+
+	// A finding of its own goes to a need about the hypha, as before.
+	it("is never the starter for a finding of its own", () => {
+		const on = goesOn(
+			{ ...ended, asker: { address: "P9R1KI", by: "node" } },
+			NOW,
+		);
+
+		expect(on).toMatchObject({ to: [] });
+		expect(on).not.toHaveProperty("starter");
+	});
+});
+
+describe("what an answer that went on says", () => {
+	it("tells its reader it is an fyi sent on, whom it was addressed to and that hypha", () => {
+		const on = goesOn({ ...ended, on: ["XP2B6K"] }, NOW, ANSWER);
+
+		expect(on && sentOnLead(on)).toBe(
+			"The mesh sent this fyi on: it was addressed to ZQ7K2M, which no session goes by now, and its hypha is QEST-20261217-ZQ7K2M.",
+		);
+	});
+
+	it.each([
+		["node", "its machine's node names as the cell that started it"],
+		["record", "its hypha's record names as the cell that asked for it"],
+	] as const)(
+		"tells its sender it went to the cell the %s names",
+		(by, names) => {
+			const on = goesOn(
+				{ ...ended, asker: { address: "P9R1KI", by } },
+				NOW,
+				ANSWER,
+			);
+
+			expect(on && wentOnSaid(on, NOW)).toBe(
+				`no session goes by ZQ7K2M: its cell ended. This fyi went on by itself to P9R1KI, which ${names}.`,
+			);
+		},
+	);
 });
 
 describe("what a finding that went on says", () => {

@@ -77,6 +77,7 @@ let
       session=${lib.escapeShellArg session}
       sessionLevel=${lib.escapeShellArg sessionLevel}
       besideOnly=${if besideOnly then "1" else "0"}
+      landsParked=${if cfg.worker.landsParked then "1" else "0"}
       stops=${lib.escapeShellArg cfg.worker.stops}
       trees=${lib.escapeShellArg cfg.worker.trees}
       jq=${lib.getExe pkgs.jq}
@@ -128,6 +129,35 @@ in
         built.
       '';
     };
+    landsParked = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether the `session` program this machine's launchers are
+        given lands a parked arrival: a fact of that program, which
+        is the machine's repository's, and no choice of this
+        module's. Such a program, given after its level
+        `--arrive QUEST FROM SESSION --by=BY --why=WHY --parked` and
+        no word more, lays the carried session down as worker, starts
+        no pi, and ends as its `pi-carry arrive --parked` ended, 75
+        where the session landed parked.
+
+        Where it does, each launcher hands it mycelium's parked
+        arrival, nine words read by place, and the machine declares
+        `lands_parked` to its realm, so a node moving a session at
+        rest may land it here with no pi started. Where it doesn't,
+        a launcher runs those words as any command and the machine
+        declares nothing of it. Say so only of a machine whose
+        harness's pi-carry takes `--parked` and whose mycelium reads
+        the parked arrival too: the declaration is told to every
+        node of the realm as it stands.
+
+        The word hangs from this one setting, so no machine says it
+        of a launcher that takes no parked arrival: a repository
+        that writes `lands_parked` into `declared` itself is refused
+        as the machine is built.
+      '';
+    };
     launcher = lib.mkOption {
       type = lib.types.functionTo lib.types.package;
       default = launcher;
@@ -145,7 +175,9 @@ in
         through `cut`, before the node's pass that lays a session's
         scratch ahead, with that pass's hypha, session and machine
         and, where the landing was dropped, the word `dropped`. The
-        pass waits for it, and it is ended 150 seconds in.
+        pass waits for it, and it is ended 150 seconds in. Each
+        launcher hands the `session` program a parked arrival only
+        where `landsParked` says that program lands one.
 
         The machine's repository lays the sudo rules a launcher runs
         by, each for the node's account and with no password: as

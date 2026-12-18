@@ -29,14 +29,18 @@ describe("what a search asks of a line", () => {
 		expect(soughtBy("| H17 |").alternatives).toEqual(["| h17 |"]);
 	});
 
-	it("counts its words of three letters or more, each once", () => {
+	it("counts each of its words once, the short ones and the marks too", () => {
 		expect(soughtBy(REMEMBERED).words).toEqual([
 			"held",
+			"of",
+			"an",
 			"unmeasured",
 			"disk",
 			"across",
+			"a",
 			"restart",
 		]);
+		expect(soughtBy("bound by §3").words).toEqual(["bound", "by", "§3"]);
 		expect(soughtBy("the gate|the timer").words).toEqual([
 			"the",
 			"gate",
@@ -46,7 +50,6 @@ describe("what a search asks of a line", () => {
 
 	it("counts no words where it has fewer than two to count", () => {
 		expect(soughtBy("restart").words).toEqual([]);
-		expect(soughtBy("a restart").words).toEqual([]);
 		expect(soughtBy("  ").words).toEqual([]);
 	});
 
@@ -54,8 +57,34 @@ describe("what a search asks of a line", () => {
 		const sought = soughtBy(REMEMBERED);
 		expect(
 			sought.held("Kept across a restart: the count of an unmeasured disk."),
-		).toBe(4);
-		expect(sought.held("An Unmeasured Disk, HELD across a RESTART.")).toBe(5);
+		).toBe(7);
+		expect(sought.held("An Unmeasured Disk, HELD across a RESTART.")).toBe(7);
+	});
+
+	// A search that counted only words of three letters or more told a
+	// session no line held `bound by`, which a line said as `bound, by`.
+	it("holds a short word or a mark only where it stands by itself", () => {
+		const short = soughtBy("bound by");
+		expect(short.held("The read is bound, by its node.")).toBe(2);
+		expect(short.held("A bound nearby.")).toBe(0);
+		const marked = soughtBy("rule §3");
+		expect(marked.held("§3 is the rule.")).toBe(2);
+		expect(marked.held("§31 is the rule.")).toBe(0);
+	});
+
+	it("is held by a line saying most of its longer words, whatever short ones it asks for", () => {
+		const sought = soughtBy("node bound to §3");
+		expect(sought.held("The read is bound by its node.")).toBe(2);
+		expect(sought.held("A node, to §3.")).toBe(3);
+		expect(sought.held("Bound to nothing.")).toBe(0);
+	});
+
+	it("says where a line first holds it, its longer words before its short", () => {
+		expect(soughtBy("own socket").firstAt("Chose its own socket.")).toBe(10);
+		const apart = soughtBy("a socket own");
+		expect(apart.firstAt("What a day: its own socket.")).toBe(16);
+		expect(soughtBy("by §3").firstAt("Nearby, by §3.")).toBe(8);
+		expect(soughtBy("own socket").firstAt("Nothing here.")).toBe(-1);
 	});
 
 	it("is not held by a line saying half its words or fewer", () => {
@@ -85,10 +114,10 @@ describe("the best of what a search found", () => {
 
 	it("is the lines holding the most of its words where none holds it whole", () => {
 		const four = "Kept across a restart: the count of an unmeasured disk.";
-		const three = "The disk is unmeasured after a restart.";
-		expect(bestHeld([three, four, three], held)).toEqual({
+		const six = "The disk is unmeasured after a restart of an hour.";
+		expect(bestHeld([six, four, six], held)).toEqual({
 			lines: [four],
-			held: 4,
+			held: 7,
 		});
 	});
 

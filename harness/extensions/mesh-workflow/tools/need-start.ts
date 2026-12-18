@@ -22,6 +22,15 @@
  * says it by, and unlike mesh_sprout it is never asked again without
  * the need: where no cloud machine takes it, no cell begins.
  *
+ * A node asked at its own socket names the folder its asker works in,
+ * which is a tree on the asker's machine and on no cloud machine. A
+ * cloud machine that says it has no such folder is asked once more,
+ * for a cell that begins in no repository, and that cell is told which
+ * repository its asker's folder is a checkout of: a node asked at its
+ * own socket for work placed elsewhere reads a repository named by
+ * its host as a folder, so none can be named there for a machine to
+ * cut a tree of. Without the second ask the need started no cell.
+ *
  * A worker's node hands a lane its seed only where the start names the
  * id its hypha is made under, and tells every other lane its words as
  * prose that asks its model to make the hypha, their note the words
@@ -51,9 +60,11 @@ import {
 	weighNeedStart,
 } from "../../../lib/mesh/need-start.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
+import { checkoutOf, repositoryKey } from "../../../lib/mesh/scope.ts";
 import {
 	type RunProgram,
 	runProgram,
+	type SproutAnswer,
 	type Sprouting,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
@@ -117,7 +128,9 @@ export interface NeedStarting {
 	readonly dir: string;
 	/**
 	 * The folder the asking session works in, which the cell begins in:
-	 * the place the need arose. A session with none starts nothing.
+	 * the place the need arose. A cloud machine without it begins the
+	 * cell in no repository, told which this folder is a checkout of.
+	 * A session with none starts nothing.
 	 */
 	readonly cwd: string | undefined;
 	/**
@@ -232,7 +245,9 @@ export const TAKES_NO_NEED =
  * Asks the node to sprout the need's cell: from a worker's seat as its
  * node knows the asker, and at a node's own socket naming the asker,
  * so neither tells the cell the person asked. The node's own socket is
- * asked for a cloud machine, once: a refusal of that is the answer.
+ * asked for a cloud machine, and a refusal of that is the answer;
+ * only one that has no such folder is asked again, for a cell begun
+ * in no repository ({@link inNoRepository}).
  */
 async function asksTheNode(
 	asked: NeedStartAsked,
@@ -249,14 +264,14 @@ async function asksTheNode(
 	const sprouting: Sprouting = startsAtAWorkersDoor(env ?? process.env)
 		? { words, worker: true, ...(madeAs ? { madeAs } : {}) }
 		: { words, asker: asked.asker };
-	const answer = await sprout(
-		askedOfACloudMachine(sprouting) ?? sprouting,
-		cwd,
+	const runs: RunProgram =
 		env === undefined
 			? run
-			: (program, args, options) => run(program, args, { ...options, env }),
-		how.signal,
-	);
+			: (program, args, options) => run(program, args, { ...options, env });
+	const placed = askedOfACloudMachine(sprouting);
+	const first = await sprout(placed ?? sprouting, cwd, runs, how.signal);
+	const again = placed && inNoRepository(placed, asked, cwd, first);
+	const answer = again ? await sprout(again, cwd, runs, how.signal) : first;
 	if (answer.ok) {
 		const { machine, held } =
 			"sprouted" in answer ? answer.sprouted : answer.started;
@@ -266,6 +281,37 @@ async function asksTheNode(
 	return answer.mayLand
 		? { went: "may-have", reason: answer.reason }
 		: { went: "unstarted", reason: answer.reason };
+}
+
+/** How a machine says it hasn't the folder a start names, before it begins anything. */
+const HAS_NO_SUCH_FOLDER = /has no folder .+, which the start names/u;
+
+/** A node's word for work that begins in no repository, in a folder of its own. */
+const NO_REPOSITORY = "none";
+
+/**
+ * `placed` asked to begin in no repository, where the cloud machine
+ * it was asked of `answered` that it has no such folder as `cwd`: the
+ * machine judged the start before it began anything, so asking again
+ * starts no second cell. Its words then say which repository `cwd` is
+ * a checkout of, where its origin names one. Nothing where the answer
+ * is anything else, which stands as the answer.
+ */
+function inNoRepository(
+	placed: Sprouting,
+	asked: NeedStartAsked,
+	cwd: string,
+	answered: SproutAnswer,
+): Sprouting | undefined {
+	if (answered.ok || answered.mayLand) return undefined;
+	if (!HAS_NO_SUCH_FOLDER.test(answered.reason)) return undefined;
+	const checkout = checkoutOf(cwd);
+	const repository = checkout && repositoryKey(checkout);
+	return {
+		...placed,
+		folder: NO_REPOSITORY,
+		words: needSeed(repository ? { ...asked, repository } : asked),
+	};
 }
 
 /** The most characters of a reason a start's line keeps. */

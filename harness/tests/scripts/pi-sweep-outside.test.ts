@@ -832,7 +832,7 @@ it("tells the sweep which providers' releases need the folder", async () => {
 });
 
 it("carries on to a provider what the sweep says of a tree's sessions, at its judging and its release", async () => {
-	// Lost in the watching, World's provider would never be told a tree's
+	// Lost in the watching, Wharf's provider would never be told a tree's
 	// sessions ended, and so never free one that holds work.
 	seen.releasing = true;
 	seen.says = { ended: true };

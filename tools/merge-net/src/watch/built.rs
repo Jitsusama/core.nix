@@ -103,8 +103,9 @@ const IN_USE: &str = "\": Device or resource busy";
 /// run built, or failed of itself. `own` gives the lines the run
 /// wrote, each time it's asked.
 ///
-/// The store wouldn't take the run's connection (`world.rs`'s
-/// `unopened`), or it couldn't clear a path to make it again. On 16
+/// No daemon answered at the store's socket (`unasked.rs`), the store
+/// wouldn't take the run's connection (`world.rs`'s `unopened`), or
+/// it couldn't clear a path to make it again. On 16
 /// December a sweep on the net's machine took a settings file's
 /// validity and couldn't remove the file under a mount, so every build
 /// that needed it ended on nix's `cannot unlink` before its test
@@ -114,6 +115,9 @@ pub fn kept_by_the_store<Lines>(own: impl Fn() -> Lines) -> Option<String>
 where
     Lines: Iterator<Item = String>,
 {
+    if super::unasked::said(own()).is_some() {
+        return Some(super::unasked::WHY.to_owned());
+    }
     if crate::world::unopened(own()) {
         return Some("wouldn't take a connection".to_owned());
     }
@@ -274,6 +278,24 @@ mod tests {
             ),
             "a run the store here kept from building wasn't told from a failed one, or \
              its journal line names no path"
+        );
+    }
+
+    #[test]
+    fn a_run_no_daemon_answered_is_kept_by_the_store_as_one_it_shut_out_is() {
+        // Nix's own last line of 52 runs on 18 December, word for word.
+        let away = "nix-offload: no builder is lent, so this builds here\n\
+                    error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
+                    Connection refused\n";
+        let failed = format!("{away}error: Cannot build '/nix/store/aaa-a-check.drv'.\n");
+        assert_eq!(
+            (
+                kept_by_the_store(|| lines(away)).as_deref(),
+                kept_by_the_store(|| lines(&failed)),
+            ),
+            (Some("couldn't be reached at its socket"), None),
+            "a run that ended on nix finding no daemon at its socket was read as the \
+             check's failure, or a build that failed beside it wasn't"
         );
     }
 

@@ -34,7 +34,7 @@ use super::ledger::{
     lies_under, part::Column, shared_of,
 };
 use super::pieces::{PIECE, Pieces, Staged, is_hash};
-use super::settle::{Merge, Settled, State, settle};
+use super::settle::{Merge, Settled, State, is_journey, settle};
 use super::tree::{Place, Quest, Shared, content, crosses, may_name};
 use super::version::{Standing, Version};
 use super::watch::Watch;
@@ -72,6 +72,7 @@ mod known_there;
 mod made_here;
 mod marking;
 mod on_its_word;
+mod own_count_above;
 mod own_word_record;
 mod passed_by;
 mod quest_looked;
@@ -1962,7 +1963,8 @@ impl Places {
     /// made this one on its own first word ([`Self::maker_said_first`]):
     /// its name in a file beside the record, written through to the
     /// disk before the record is put in place, so no record stands
-    /// without its mark.
+    /// without its mark. Its own sync keeps the name it is made under;
+    /// the folder's would empty what another renamed into it unsynced.
     ///
     /// # Errors
     ///
@@ -1979,12 +1981,7 @@ impl Places {
                  couldn't be written: {error}"
             );
             io::Error::new(error.kind(), unmarked)
-        })?;
-        // A folder that won't sync only leaves the mark's name to the
-        // system's own time, as it leaves the record's after it; no
-        // first word is lost to that where a person works.
-        let _ = fs::File::open(&self.state).and_then(|folder| folder.sync_all());
-        Ok(())
+        })
     }
 
     /// Which machine is kept as the one that made this, as `other`,
@@ -7658,11 +7655,11 @@ impl Exchange {
     /// Whether file `key` of quest `id` is the one file of the
     /// quest's record this end takes from the other, a worker given
     /// the quest only to read: its own journal of a day
-    /// ([`own_journal`]), named for it as this machine names the
+    /// ([`journey::own_day`]), named for it as this machine names the
     /// link. Not from an end served as a worker that never declared
     /// itself one, nor of a quest it isn't given.
     fn takes_own(&self, id: &str, key: &str) -> bool {
-        let own = self.lent() && !self.undeclared && own_journal(key, &self.other);
+        let own = self.lent() && !self.undeclared && journey::own_day(key, &self.other);
         // Never of a quest it is served for the README above its own.
         own && self.serves(id) && !self.above_alone(id)
     }
@@ -7718,11 +7715,11 @@ impl Exchange {
 
     /// Asks the other end, a worker given quest `id` only to read,
     /// for its own journal of each day that `files` names
-    /// ([`own_journal`]), as a worker given the quest to write is
+    /// ([`journey::own_day`]), as a worker given the quest to write is
     /// asked for a file, within the same bounds and in the same
     /// turns ([`Self::written_by_worker`]), and for no other file.
     fn asks_own(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
-        let own = |(key, _): &(&String, &State)| own_journal(key, &self.other);
+        let own = |(key, _): &(&String, &State)| journey::own_day(key, &self.other);
         let own: BTreeMap<String, State> = (files.iter().filter(own))
             .map(|(key, theirs)| (key.clone(), theirs.clone()))
             .collect();
@@ -9548,7 +9545,7 @@ impl Exchange {
             return Ok(Vec::new());
         };
         let first = self.first_answer(&say);
-        let mut says = self.answer(say)?;
+        let mut says = self.answered_beside(say)?;
         if let Some((file, place)) = first {
             says.extend(self.passes_over_asks(&file, place));
         }
@@ -11292,7 +11289,7 @@ impl Exchange {
         let reads = self.lent() && !self.undeclared && self.serves(id);
         let reads = reads && !self.above_alone(id);
         let other = self.other.clone();
-        let own = |key: &str| reads && own_journal(key, &other);
+        let own = |key: &str| reads && journey::own_day(key, &other);
         if let Some(queued) = self.to_want.get_mut(id) {
             queued.retain(|key| own(key));
             if queued.is_empty() {
@@ -12290,13 +12287,13 @@ impl Exchange {
         };
         let len = u64::try_from(merged.len()).unwrap_or(u64::MAX);
         Ok(if !self.worker {
-            Whole::Merged(merge, merged)
+            Whole::Merged(merged)
         } else if merged == ours {
             Whole::Stands
         } else if len > WORKER_LARGEST {
             Whole::As(Settled::Beside)
         } else {
-            Whole::Merged(merge, merged)
+            Whole::Merged(merged)
         })
     }
 
@@ -12331,7 +12328,10 @@ impl Exchange {
     /// off ([`Self::keeping_mark`]) and none being written whose
     /// front matter would land open or whose first line a look
     /// would read no end of ([`Self::keeping_front`]); but a worker's
-    /// copy cut to nothing is let be first ([`Self::letting_be`]).
+    /// copy cut to nothing is let be first ([`Self::letting_be`]), and
+    /// a file of entries held there under a count of this machine's
+    /// own above the one held here is joined with this machine's
+    /// ([`Self::joined_by_entry`]).
     fn whole_of(
         &mut self,
         (id, key): (&str, &str),
@@ -12342,6 +12342,11 @@ impl Exchange {
     ) -> io::Result<Whole> {
         let settled = self.settled(shared, ours, theirs, (ledger, key));
         let settled = self.letting_be((id, key), (quest, shared), settled, body)?;
+        let both = (ours, theirs);
+        let joined = self.joined_by_entry((id, key), (quest, shared), &settled, both, body)?;
+        if let Some(whole) = joined {
+            return Ok(whole);
+        }
         let base = self.journey_base(id, ledger);
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
         let sent = (body, theirs.hash.as_deref());
@@ -12394,7 +12399,7 @@ impl Exchange {
         self.untaken.front.beside = None;
         let landed = |written: &[u8]| says_nothing(&local(written, &quest.home));
         let whole = match whole {
-            Whole::Merged(_, merged) if landed(merged.as_bytes()).is_some() => {
+            Whole::Merged(merged) if landed(merged.as_bytes()).is_some() => {
                 appended(quest, shared, body)
             }
             whole => whole,
@@ -12484,7 +12489,7 @@ impl Exchange {
         let readme = shared.place == Place::Record && shared.path == "README.md";
         let written = match &whole {
             Whole::As(Settled::Take | Settled::Beside | Settled::Merge(_)) => body,
-            Whole::Merged(_, merged) => Some(merged.as_bytes()),
+            Whole::Merged(merged) => Some(merged.as_bytes()),
             Whole::As(Settled::Keep) | Whole::Stands => None,
         };
         let (true, true, Some(written)) = (self.worker, readme, written) else {
@@ -12705,7 +12710,7 @@ impl Exchange {
                     seen: wrote.and_then(|written| lasting(written, clock())),
                 })
             }
-            Whole::Merged(merge, merged) => {
+            Whole::Merged(merged) => {
                 // Both ends' entries are kept, and so is this end's mode.
                 let body = Some(merged.as_bytes());
                 self.ends_by_worker((id, key), &mut held, body)?;
@@ -12713,7 +12718,7 @@ impl Exchange {
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
-                if merge == Merge::Journey && !self.worker {
+                if is_journey(&shared) && !self.worker {
                     held.ledger.journey = Some(merged);
                 }
                 Some(Entry {
@@ -13289,28 +13294,6 @@ fn sent_len(body: Option<&str>) -> u64 {
 /// programs read.
 fn worker_writes(shared: &Shared) -> bool {
     shared.place == Place::Record && shared.path != "harness.log"
-}
-
-/// Whether file `key` of a quest is the journal a session on
-/// `worker` keeps of one day: under `record/attachments/journey/`,
-/// exactly a date as `YYYY-MM-DD`, `-from-`, the worker's name
-/// whole and `.md`. No name that only begins or ends as that does
-/// is one, none in a folder under the journey's, and none for a
-/// worker whose name would name a folder.
-fn own_journal(key: &str, worker: &str) -> bool {
-    let day = key
-        .strip_prefix("record/attachments/journey/")
-        .and_then(|name| name.strip_suffix(".md"))
-        .and_then(|name| name.strip_suffix(worker))
-        .and_then(|name| name.strip_suffix("-from-"));
-    let dated = |day: &str| {
-        day.len() == 10
-            && day.bytes().enumerate().all(|(at, byte)| match at {
-                4 | 7 => byte == b'-',
-                _ => byte.is_ascii_digit(),
-            })
-    };
-    !worker.is_empty() && !worker.contains('/') && day.is_some_and(dated)
 }
 
 /// The folder in this machine's state that keeps what the sessions
@@ -14416,7 +14399,7 @@ enum Whole {
     /// As it settled by what each end said of it, with nothing read.
     As(Settled),
     /// Merged, into this text.
-    Merged(Merge, String),
+    Merged(String),
     /// The other end's copy holds nothing this end's lacks, a worker's
     /// that adds nothing or a node's that only begins it, so this end's
     /// stands as it is, said newer than the other's, which takes it.
@@ -14787,10 +14770,6 @@ fn standing_at(ledger: &Ledger, key: &str, version: Version) -> Entry {
 fn stands_at(ledger: &Ledger, key: &str, version: Version) -> Option<Entry> {
     let let_go = !ledger.files.contains_key(key) && ledger.away.contains_key(key);
     (!let_go).then(|| standing_at(ledger, key, version))
-}
-
-fn is_journey(shared: &Shared) -> bool {
-    shared.place == Place::Record && shared.path == "JOURNEY.md"
 }
 
 /// How a file that would go beside this end's settles where one copy
@@ -15237,6 +15216,7 @@ mod tests {
     mod laid_before;
     mod made_here;
     mod made_here_aside;
+    mod own_count_above;
     mod own_word_record;
     mod passed_by;
     mod passed_by_no_longer;
