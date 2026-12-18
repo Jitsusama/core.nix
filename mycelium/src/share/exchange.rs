@@ -9545,7 +9545,7 @@ impl Exchange {
             return Ok(Vec::new());
         };
         let first = self.first_answer(&say);
-        let mut says = self.answered_beside(say)?;
+        let mut says = self.answer(say)?;
         if let Some((file, place)) = first {
             says.extend(self.passes_over_asks(&file, place));
         }
