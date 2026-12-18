@@ -10,7 +10,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
@@ -18,6 +18,10 @@ import {
 	MISSION_TOLD,
 	missionTold,
 } from "../../../../extensions/quest-workflow/wiring/mission-told.ts";
+import {
+	vouchChanged,
+	vouchedFolder,
+} from "../../../../lib/internal/quest/documents/vouched.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard, fakeCtx, succeeded } from "../_helpers.ts";
 
@@ -61,7 +65,23 @@ async function loadedQuest() {
  * harness left it before one holding a coined name was refused.
  */
 function left(readme: string, from: string, to: string) {
-	writeFileSync(readme, readFileSync(readme, "utf8").replace(from, to));
+	toolWrote(readme, readFileSync(readme, "utf8").replace(from, to));
+}
+
+/**
+ * Write `text` at `readme` as the hypha tool writes one, vouching for
+ * every part of it: a mission a plain write left is said to nobody
+ * (`../missions/told-vouched.test.ts`).
+ */
+function toolWrote(readme: string, text: string) {
+	writeFileSync(readme, text);
+	vouchChanged(readme, undefined, text);
+}
+
+/** Where the sums of the hypha whose README is at `readme` are kept. */
+function sumsOf(readme: string): string {
+	const hypha = dirname(readme);
+	return join(vouchedFolder(dirname(hypha)), `${basename(hypha)}.json`);
 }
 
 describe("what a session is told of its hypha's mission", () => {
@@ -87,7 +107,7 @@ describe("what a session is told of its hypha's mission", () => {
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
 		const said = (asker: string) => {
 			const whole = readFileSync(readme, "utf8").replace(/^asker: .*\n/mu, "");
-			writeFileSync(readme, whole.replace("---\n", `---\nasker: ${asker}\n`));
+			toolWrote(readme, whole.replace("---\n", `---\nasker: ${asker}\n`));
 			return told();
 		};
 		const opening = `${id}'s mission, as its README states it: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell. `;
@@ -170,7 +190,7 @@ describe("what a session is told of its hypha's mission", () => {
 
 	it("reads one a hand left in part as none", async () => {
 		const { id, readme, told } = await loadedQuest();
-		writeFileSync(
+		toolWrote(
 			readme,
 			readFileSync(readme, "utf8").replace(
 				/^---\n/u,
@@ -224,7 +244,7 @@ describe("what a session is told of its hypha's mission", () => {
 		const halfWritten = told();
 		rmSync(readme);
 		const gone = told();
-		writeFileSync(readme, whole.replace(PURPOSE, UNTIL));
+		toolWrote(readme, whole.replace(PURPOSE, UNTIL));
 
 		expect(first).toContain(`"${PURPOSE}"`);
 		expect(halfWritten, "one that reads as no hypha's").toBe(first);
@@ -251,10 +271,14 @@ describe("what a session is told of its hypha's mission", () => {
 		succeeded(await run({ action: "mission", note: PURPOSE, role: "owner" }));
 		const stood = new Date("2026-12-01T00:00:00Z");
 		utimesSync(readme, stood, stood);
+		// The sums' time set as the README's, so both can be put back.
+		utimesSync(sumsOf(readme), stood, stood);
 		const first = told();
 		const other = PURPOSE.replace("green", "greeN");
-		writeFileSync(readme, readFileSync(readme, "utf8").replace(PURPOSE, other));
+		toolWrote(readme, readFileSync(readme, "utf8").replace(PURPOSE, other));
 		utimesSync(readme, stood, stood);
+		// The sums' time put back too, so nothing says the README changed.
+		utimesSync(sumsOf(readme), stood, stood);
 
 		const unchanged = told();
 		const later = new Date("2026-12-02T00:00:00Z");

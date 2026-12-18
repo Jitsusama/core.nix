@@ -24,6 +24,10 @@ import { registerBuiltinTreeProviders } from "../../lib/core/tree/register.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { registerBuiltinUrlFetchers } from "../../lib/internal/quest/creation/url-fetchers.ts";
 import {
+	type HoldTold,
+	PART_HELD_ENTRY,
+} from "../../lib/internal/quest/documents/vouched.ts";
+import {
 	cacheWorkspacesRoot,
 	questTempsRoot,
 } from "../../lib/internal/quest/workspace/workspace-root.ts";
@@ -36,7 +40,7 @@ import { registerBuiltinTerminalDrivers } from "../../lib/terminal/register.ts";
 import { budgetEntryView, keepQuestBudget } from "./budget.ts";
 import { answerTreeClaims, forgetSweptTrees } from "./claims.ts";
 import { budgetWhenCappedSetting, questWorkflowNow } from "./config.ts";
-import { QUEST_CONTEXT, renderQuestContext } from "./context.ts";
+import { QUEST_CONTEXT, renderQuestContext, titleHeld } from "./context.ts";
 import {
 	STANDING_RULES,
 	standingRules,
@@ -140,12 +144,24 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// every step. A standing context: frozen into the system prompt, with
 	// a later change said as a message, so a quest action never rewrites
 	// the cached conversation.
-	registerStandingContext(pi, QUEST_CONTEXT, () => renderQuestContext(state));
+	// A title, a Context or a mission is said only where the hypha tool
+	// wrote it (quest/documents/vouched.ts). Each part held back is one
+	// entry in the session's log, its hypha and which part and never its
+	// text, so a hold that was wrong can be counted.
+	const holdTold: HoldTold = (hold) => pi.appendEntry(PART_HELD_ENTRY, hold);
+	const titleIsHeld = titleHeld(holdTold);
+	registerStandingContext(pi, QUEST_CONTEXT, () =>
+		renderQuestContext(state, titleIsHeld(state)),
+	);
 
 	// The Context of the hypha this one names as the one it works to,
 	// so a session starts with it rather than reading that hypha's
 	// whole README.
-	const rulesFor = standingRules(() => state.questsRoot, defaultWorkspaceRoot);
+	const rulesFor = standingRules(
+		() => state.questsRoot,
+		defaultWorkspaceRoot,
+		holdTold,
+	);
 	registerStandingContext(pi, STANDING_RULES, () => rulesFor(state.questId));
 
 	// What the loaded quest's cell is for and what ends it, or that the
@@ -153,7 +169,7 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	registerStandingContext(
 		pi,
 		MISSION_TOLD,
-		missionTold(() => state),
+		missionTold(() => state, undefined, holdTold),
 	);
 
 	// What Joel put on top, said to every session as it next works.

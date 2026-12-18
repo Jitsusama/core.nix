@@ -31,6 +31,7 @@ import {
 	searched,
 } from "../../../lib/internal/quest/documents/document-search.ts";
 import type { JourneyRead } from "../../../lib/internal/quest/documents/far-journey.ts";
+import { vouchChanged } from "../../../lib/internal/quest/documents/vouched.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
 	atomicWriteFile,
@@ -602,6 +603,8 @@ function editBody(
 		const result = edit(body, readme);
 		if (!result.ok || !result.changed) return result;
 		atomicWriteFile(target.path, head + result.body);
+		// A README's Context or title this edit changed is the tool's own.
+		if (readme) vouchChanged(target.path, text, head + result.body);
 		return result;
 	});
 	if (!outcome.ok) return refuse(outcome.reason);

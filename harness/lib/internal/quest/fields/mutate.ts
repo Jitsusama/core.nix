@@ -32,6 +32,7 @@ import {
 	serializeReadable,
 	sessionsToPlain,
 } from "../documents/frontmatter.ts";
+import { vouchChanged } from "../documents/vouched.ts";
 import { atomicWriteFile, withQuestLock } from "../io.ts";
 import {
 	keepSeatSessions,
@@ -183,7 +184,12 @@ export function mutateQuestFrontMatter(
 		// the quest is shared with, whole, and a write that changes nothing,
 		// as a second Journey entry's stamp of the same day is, would still
 		// be one more version for another machine's write to clash with.
-		if (outText !== text) atomicWriteFile(path, outText);
+		if (outText !== text) {
+			atomicWriteFile(path, outText);
+			// What this change moved of the parts said to a session is the
+			// tool's own, and kept as such; what it only carried is not.
+			vouchChanged(path, text, outText);
+		}
 		if (opts.op && changes.length > 0) {
 			recordStructuralOp(
 				opts.questsRoot ?? dirname(questDir),

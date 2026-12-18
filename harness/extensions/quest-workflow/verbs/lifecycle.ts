@@ -34,6 +34,7 @@ import { questIdForCwd } from "../../../lib/internal/quest/discovery/resolve-cwd
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { sweepJourney } from "../../../lib/internal/quest/documents/journey-sweep.ts";
+import { vouchChanged } from "../../../lib/internal/quest/documents/vouched.ts";
 import { nextRank } from "../../../lib/internal/quest/fields/ranking.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
 import { GERMINATED } from "../../../lib/internal/quest/sessions/made-aside.ts";
@@ -324,6 +325,8 @@ export async function create(
 	}
 	mkdirSync(dir, { recursive: true });
 	atomicWriteFile(path, body);
+	// Born of the tool, so every part said of it is the tool's own.
+	vouchChanged(path, undefined, body);
 	splitWasSaid(pi, said);
 	// The scaffold writes its first entry into the README, as core's
 	// does; move it to the Journey file so the quest is born in shape.

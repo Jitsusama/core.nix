@@ -18,4 +18,8 @@ unchecked, none where that plan is sporulated, or aborted and stood
 in for by something delivered (`plan-drift.ts`), with what a close
 says of that plan: the first such item, named to a session refused a
 conclude for them, and that the plan was aborted, in the seal's own
-record (`plan-at-close.ts`).
+record (`plan-at-close.ts`). And which parts of a README said to a
+session as instruction (its Context, its title, its mission and who
+asked, the hypha it works to) this machine's hypha tool wrote: a sum
+of each, kept in pi's state as the tool writes, which a reader holds
+a part against (`vouched.ts`).

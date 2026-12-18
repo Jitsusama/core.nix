@@ -18,6 +18,7 @@ import {
 	standingRules,
 	standingRulesFor,
 } from "../../../../extensions/quest-workflow/orchestration/standing-rules.ts";
+import { vouchChanged } from "../../../../lib/internal/quest/documents/vouched.ts";
 
 const MISSION = "QEST-20260101-MISSON";
 const CHILD = "QEST-20260101-CHILDQ";
@@ -36,6 +37,16 @@ const STRAY = "QEST-20260101-STRAYQ";
 const PICKY = "QEST-20260101-PICKYQ";
 
 const ROUTER_BODY = "\n## 🏰 Context\n\nRoute each line to its owner.\n";
+
+/**
+ * Write `text` at `path` as the hypha tool writes a README, vouching
+ * for every part of it: what a plain write changed is held back
+ * (`rules-vouched.test.ts`).
+ */
+function toolWrote(path: string, text: string): void {
+	writeFileSync(path, text);
+	vouchChanged(path, undefined, text);
+}
 
 function readme(
 	id: string,
@@ -195,7 +206,7 @@ describe("the standing rules for the loaded quest", () => {
 		expect(rulesFor(ROUTER)).toContain("Route each line to its owner.");
 
 		const path = join(root, ROUTER, "README.md");
-		writeFileSync(
+		toolWrote(
 			path,
 			readme(
 				ROUTER,
@@ -222,7 +233,7 @@ describe("the standing rules for the loaded quest", () => {
 		expect(rulesFor(CHILD), "under a mark, naming none").toBeNull();
 
 		const path = join(root, CHILD, "README.md");
-		writeFileSync(path, readme(CHILD, { parent: MISSION, "works-to": LONER }));
+		toolWrote(path, readme(CHILD, { parent: MISSION, "works-to": LONER }));
 		const later = new Date(Date.now() + 5_000);
 		utimesSync(path, later, later);
 
@@ -234,7 +245,7 @@ describe("the standing rules for the loaded quest", () => {
 		expect(rulesFor(CHOOSER)).toContain("Mine alone.");
 
 		const path = join(root, LONER, "README.md");
-		writeFileSync(path, readme(LONER, {}, "\n## 🏰 Context\n\nOurs now.\n"));
+		toolWrote(path, readme(LONER, {}, "\n## 🏰 Context\n\nOurs now.\n"));
 		const later = new Date(Date.now() + 5_000);
 		utimesSync(path, later, later);
 
@@ -257,7 +268,7 @@ describe("the standing rules for the loaded quest", () => {
 		expect(rulesFor(FOLLOWER)).toContain("Canadian spelling.");
 
 		const path = join(root, FOLLOWER, "README.md");
-		writeFileSync(path, readme(FOLLOWER, { parent: MISSION }));
+		toolWrote(path, readme(FOLLOWER, { parent: MISSION }));
 		const later = new Date(Date.now() + 5_000);
 		utimesSync(path, later, later);
 

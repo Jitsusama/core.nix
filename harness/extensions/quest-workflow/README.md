@@ -185,6 +185,43 @@ shipped and tested.
   what it was told while the README can't be read, and hears
   that there is none to work to once its hypha is put down or
   over.
+- **Said only where the tool wrote it**: the records lie where
+  every session's shell writes attachments, so a fenced command
+  can write any hypha's README, and a Context it wrote was said
+  to every session working to that hypha as rules. No fence row
+  closes that, since a command that can write a hypha's folder
+  can move it aside and lay another of its name. So the parts of
+  a README said as instruction (its Context, its title, its
+  mission and who asked, the hypha it works to) are said only
+  where this machine's hypha tool wrote them
+  (`lib/internal/quest/documents/vouched.ts`). As the tool
+  writes a README it keeps a sum of each part its own change
+  moved, a file a hypha, in quest-workflow's state folder, which
+  the agent fence holds read-only inside; a part whose kept sum
+  no longer matches is held. A held Context is not said as
+  rules, a held `works-to` is not followed, a held mission or
+  title is not said, and each time the session is told the
+  cause and the way on: the hypha's own cell says the part anew
+  with `section`, `mission`, `config` or `retitle`, from what it
+  knows and never by copying what stands there, and a session
+  that only works to the hypha tells that cell once. The person's
+  edit by hand is held the same way. Each hold is one
+  `hypha-part-held` entry in the session's log, the hypha and
+  which part and never its text, once a process. Left unjudged,
+  and said as before: a README another account owns, as the
+  node's own account lays on a machine where it has one, since
+  no session's command makes a file of that account's; a part no
+  sum is kept of, which this machine's tool never wrote, as a
+  README the share laid is; and a carried copy of a README
+  above, whose folder the fence holds read-only. Those wait on
+  the node's word of what it laid. A README standing when a
+  machine first runs this is taken as it stands, once, by a
+  pass over the records whose mark lies with the sums: it
+  trusts what stands that day. The sums hold against a command
+  run through the fence. A seat's own shell on a machine that
+  is itself the fence writes them as pi does, so there they
+  tell only a plain write from the tool's. pi's own `write` and
+  `edit` tools vouch for nothing.
 - **Steward**: `config` with `ref` `steward=true` makes the
   hypha `id` names the person's steward, and `steward=false`
   clears it. Its session carries what needs the person from
