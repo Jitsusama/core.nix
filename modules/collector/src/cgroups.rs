@@ -97,15 +97,47 @@ impl Reading {
 
     /// The slice's programs that waited most since `before`, each with
     /// its microseconds, longest first. `seen` is what each had waited
-    /// when a stalled second last read it, so one that ended before
-    /// this reading is named by that.
-    pub fn stalled(&self, before: &Reading, seen: &BTreeMap<String, u64>) -> Vec<(String, u64)> {
-        let mut waited = seen.clone();
-        for (program, now) in &self.waited {
-            let most = waited.entry(program.clone()).or_default();
-            *most = (*most).max(*now);
+    /// as the stalled seconds read it, so one that ended before this
+    /// reading is named by that, and one started again by both its runs.
+    pub fn stalled(&self, before: &Reading, seen: &Waits) -> Vec<(String, u64)> {
+        let mut seen = seen.clone();
+        seen.read(&self.waited);
+        most(&seen.all(), &before.waited, 1)
+    }
+}
+
+/// How long each program of a slice has waited, by its cgroup's path,
+/// over readings taken one after another. A cgroup's total only rises,
+/// so one that fell is another cgroup under the name of one that ended,
+/// a unit started again, and what the ended one had waited is kept
+/// beside it. A program gone since a reading keeps its last.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Waits {
+    /// What each cgroup had waited when last read, in microseconds.
+    pub last: BTreeMap<String, u64>,
+    /// What the cgroups that bore each name before that one had waited.
+    pub ended: BTreeMap<String, u64>,
+}
+
+impl Waits {
+    /// Takes what each program says it has waited `now`.
+    pub fn read(&mut self, now: &BTreeMap<String, u64>) {
+        for (program, us) in now {
+            if let Some(then) = self.last.insert(program.clone(), *us)
+                && *us < then
+            {
+                *self.ended.entry(program.clone()).or_default() += then;
+            }
         }
-        most(&waited, &before.waited, 1)
+    }
+
+    /// What every cgroup that bore each name has waited in all.
+    fn all(&self) -> BTreeMap<String, u64> {
+        let ended = |program| self.ended.get(program).copied().unwrap_or(0);
+        self.last
+            .iter()
+            .map(|(program, us)| (program.clone(), us + ended(program)))
+            .collect()
     }
 }
 
@@ -403,11 +435,14 @@ mod tests {
     #[test]
     fn an_app_that_ended_before_the_stall_did_is_named_by_what_a_stalled_second_saw() {
         let before = reading(&[], &[("app.slice/slack.scope", 100)]);
-        let seen = [
-            ("app.slice/short.service".to_owned(), 6159),
-            ("app.slice/slack.scope".to_owned(), 110),
-        ]
-        .into();
+        let seen = Waits {
+            last: [
+                ("app.slice/short.service".to_owned(), 6159),
+                ("app.slice/slack.scope".to_owned(), 110),
+            ]
+            .into(),
+            ..Waits::default()
+        };
         let after = reading(&[], &[("app.slice/slack.scope", 130)]);
 
         let stalled = after.stalled(&before, &seen);
@@ -418,6 +453,22 @@ mod tests {
                 ("app.slice/short.service".to_owned(), 6159),
                 ("app.slice/slack.scope".to_owned(), 30),
             ]
+        );
+    }
+
+    // A unit started again before a stall's first stalled second, or
+    // twice inside one: each fall adds what the ended cgroup had waited.
+    #[test]
+    fn a_total_that_fell_adds_to_what_the_cgroups_before_it_had_waited() {
+        let mut waits = Waits::default();
+
+        for us in [9000, 9500, 300, 450, 20] {
+            waits.read(&[("app.slice/a.service".to_owned(), us)].into());
+        }
+
+        assert_eq!(
+            waits.all(),
+            [("app.slice/a.service".to_owned(), 9500 + 450 + 20)].into()
         );
     }
 
@@ -439,7 +490,7 @@ mod tests {
             ],
         );
 
-        let stalled = after.stalled(&before, &BTreeMap::new());
+        let stalled = after.stalled(&before, &Waits::default());
 
         assert_eq!(
             stalled,

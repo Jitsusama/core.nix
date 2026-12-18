@@ -164,7 +164,13 @@ repository's network: `agentic-harness.pi#920` goes to
 is, the `person` line and the `url`, signed by the session that
 merged it ([`landing-notes.ts`](../landing-notes.ts)). A merge that
 said its change alters nothing the person meets keeps no line, and
-its note says "For the person: nothing." in the line's place. The sessions working in that
+its note says "For the person: nothing." in the line's place. The
+note then says what the merge said of its own landing, a sentence
+each where it said one: "Merged as" the first twelve characters of
+the `commit`, "Undo:" its `undo` and "Known wrong:" its `wrong`,
+so no writer says them in a line of its own beside the note. A
+merge the mesh found says none of the three, and a hypha kept home
+none of its session's words. The sessions working in that
 repository are the ones who rebase over it, so they hear it,
 rather than an orchestrator above them all; the person reads it
 in the launcher's Landed. A ref already in presence tells nobody

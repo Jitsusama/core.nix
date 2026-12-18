@@ -113,6 +113,26 @@ pub(in crate::node) fn kept_parks(held: &Path, listed: &mut Listed) -> Vec<(Stri
         .collect()
 }
 
+/// The wake files of the holds in `held`, as `listed` has them, whose
+/// holders run and which no end was asked of, that are parked or that
+/// this node marked to park ([`crate::hold::parked`]) as the session
+/// in it asked ([`super::own::park`]). The mark comes before the
+/// session says it parked and quits, and the node's mark of the
+/// presence it keeps ([`kept_parks`]) only once its connection
+/// closes, so a reader of [`kept_parks`] alone finds no park between
+/// the two. Nothing takes the mark back, and a marked hold parks at
+/// its program's next end, so a park is owed from the mark on.
+pub(in crate::node) fn parking(held: &Path, listed: &mut Listed) -> HashSet<String> {
+    let holds = listed.held(held).unwrap_or_default();
+    (holds.iter())
+        .filter(|one| !super::stands::ending(held, one))
+        .filter(|one| {
+            one.parked || fs::symlink_metadata(crate::hold::parked(held, &one.id)).is_ok()
+        })
+        .filter_map(|one| crate::hold::wake(held, &one.id).to_str().map(str::to_owned))
+        .collect()
+}
+
 /// One reading of the parks, as it is kept.
 struct Read {
     /// How many moves had been said when it was made: a move said

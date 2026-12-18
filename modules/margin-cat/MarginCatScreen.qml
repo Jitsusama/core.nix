@@ -2334,6 +2334,8 @@ PanelWindow {
         doing: ({
             place: window.place,
             sitting: window.going === null,
+            // On a walk to a seat and not at play: the puppy packs as she sets off.
+            walking: window.going !== null && window.going.kind === undefined,
             departing: window.departing,
             bound: window.bound,
             tiles: window.glass,

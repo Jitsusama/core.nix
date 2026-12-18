@@ -23,6 +23,17 @@ import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 /** The repo the change is of, as its backend keys it. */
 const KEY = "delta:quay/world";
 
+/**
+ * What a merge asks with where its test is of something else: no
+ * merge goes through without a line for its person and what is known
+ * wrong with what it lands.
+ */
+export const A_MERGE = {
+	action: "merge",
+	person: "The bar keeps its branch.",
+	wrong: "none",
+} as const;
+
 /** How a stubbed merge ends: merged, taken by a queue, or refused in the host's words. */
 export type MergeEnding = "merged" | "enqueued" | { readonly refused: string };
 
@@ -142,12 +153,7 @@ export async function mergeAsked(
 	try {
 		const answer = (await toolNamed(stub, "review_offer").execute(
 			"1",
-			{
-				action: "merge",
-				person: "The bar keeps its branch.",
-				change: "438",
-				repo: checkout,
-			},
+			{ ...A_MERGE, change: "438", repo: checkout },
 			undefined,
 			undefined,
 			HEADLESS,

@@ -30,6 +30,8 @@ export interface Queued {
 	readonly noticeKind?: SaidNoticeKind;
 	/** What undoes it, where the merge said a revert is not the whole of it. */
 	readonly undo?: string;
+	/** What its merge said is known wrong with it (landing-wrong.ts). */
+	readonly wrong?: string;
 	/**
 	 * The checkout its merge was asked from, where its branch is ended
 	 * once it lands; none in a note written before branches were.

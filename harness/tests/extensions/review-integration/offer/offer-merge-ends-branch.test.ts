@@ -39,7 +39,11 @@ import {
 } from "../../support/forge-beside-checkout.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
+const MERGE = {
+	action: "merge",
+	person: "The bar keeps its branch.",
+	wrong: "none",
+} as const;
 
 // Each case runs some twenty real git commands, more than the default
 // five seconds allow on a busy machine.

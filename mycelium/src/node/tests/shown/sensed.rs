@@ -58,7 +58,7 @@ fn wren_asks(shared: &Shared<Memory>, units: &[&str]) -> (Vec<Value>, Vec<String
     let fences = (units.iter())
         .map(|unit| (unit.clone(), Kind::None))
         .collect();
-    let asked = Request::MachineSenses {
+    let asked = Request::MachineSenses(crate::wire::MachineSenses {
         machine: "wren".to_owned(),
         source: "typed".to_owned(),
         fences,
@@ -66,7 +66,7 @@ fn wren_asks(shared: &Shared<Memory>, units: &[&str]) -> (Vec<Value>, Vec<String
         after: 0,
         ask: 0,
         opened: 0,
-    };
+    });
     match shared.answer(asked) {
         Ok(Response::MachineSensed { lines, shut, .. }) => (lines, shut),
         other => panic!("a worker machine's ask is answered what it senses: {other:?}"),

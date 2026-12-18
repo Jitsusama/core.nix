@@ -141,5 +141,13 @@ linux_7_3.override {
       name = "sched-delayed-run-delay";
       patch = ./sched-delayed-run-delay.patch;
     }
+    {
+      # Keeps a file Btrfs never copies on write, as the journal's are, in
+      # 4 KiB folios, so a write through a shared mapping rewrites the page
+      # it touched rather than up to 256 KiB around it. Written here;
+      # docs/kernel.md has the cause.
+      name = "btrfs-nocow-small-folios";
+      patch = ./btrfs-nocow-small-folios.patch;
+    }
   ];
 }

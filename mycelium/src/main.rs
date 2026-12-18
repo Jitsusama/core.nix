@@ -212,6 +212,9 @@ use attaching::Attaching;
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/opened_for.rs"]
+mod opened_for;
+use opened_for::{for_a_hands_key, opens_for_a_hand, unsaid};
 #[path = "main/piped.rs"]
 mod piped;
 #[path = "main/reader.rs"]
@@ -1249,9 +1252,9 @@ enum Action {
     ///
     /// What is said goes into the steer inbox of the session going by
     /// ADDRESS, on whichever machine it runs. The steer is read from
-    /// input, as the harness writes one: `{"text": "..."}`, words for the
-    /// session, with `"now": true` to say them in the turn under way, or
-    /// an `id` to open a talk whose replies come back. Or it does something,
+    /// input, as the harness writes one: `{"text": "..."}`, words for the session, with
+    /// `"now": true` to say them in the turn under way, `"no_turn": true` to ask no turn
+    /// for them, or an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
     /// in the prompt; park, saying when it was asked as `at` and nothing but
     /// who it is `from`; again, said as a park is, asking it to begin again on its own
@@ -2854,11 +2857,11 @@ fn sensed(socket: &Path, asked: SensedAsked, unasked: Option<&str>) -> io::Resul
     // it: one that answered at once would read as nothing having
     // moved, and a caller that waits again would ask on and on.
     let request = match asked.wait {
-        Some(within) => Request::SensedWithin {
+        Some(within) => Request::SensedWithin(mycelium::wire::SensedWithin {
             cell,
             after,
             within,
-        },
+        }),
         None => Request::Sensed { cell, after },
     };
     let reply = match answered(&mut client, &request) {
@@ -5838,7 +5841,16 @@ fn run_as_asked(
                 }
                 maker => maker,
             };
-            match through_here(&socket, &realm, this, (maker, &from), (&machine, &id)) {
+            let opened = through_here(&socket, &realm, this, (maker, &from), (&machine, &id));
+            let opened = match opened {
+                // A hand's key, on a machine none made.
+                Err(Unopened::Refused { kept, .. }) if opens_for_a_hand(way, copies, &kept) => {
+                    let keep = |why: &str| keep_refused(&state, &from, original, why);
+                    for_a_hands_key((&socket, this), &from, (&realm, &machine, &id), keep)
+                }
+                opened => opened,
+            };
+            match opened {
                 Ok(words) => join_through(&words),
                 // Told to its maker alone, as a hold that isn't there
                 // is to a key that attaches: no key asked what it may
@@ -5951,19 +5963,7 @@ fn through_here(
         // the node read them out for it.
         return opened_through(maker, from, None, (realm, machine, id));
     }
-    let stands = stands_of(socket, account).map_err(|(what, why)| {
-        let said = format!(
-            "this machine's node didn't say {what} ({why}), so no session on {machine} is \
-             opened through it now"
-        );
-        match cause_of(&why) {
-            Some(cause) => Unopened::Anothers {
-                said,
-                cause: cause.to_owned(),
-            },
-            None => Unopened::Missed(said),
-        }
-    })?;
+    let stands = stands_of(socket, account).map_err(|(what, why)| unsaid(machine, what, &why))?;
     opened_through(maker, from, Some(&stands), (realm, machine, id))
 }
 
@@ -6026,7 +6026,7 @@ fn maker_laid(places: &Places) -> Result<String, String> {
         .map_err(|error| {
             format!("the record of which machine made this one can't be read ({error})")
         })?
-        .ok_or("no machine is kept as the one that made this one")?;
+        .ok_or(opened_for::MADE_BY_NONE)?;
     // Read after the record, which is put in place after its mark.
     match places.maker_said_first() {
         Ok(false) => Ok(maker),

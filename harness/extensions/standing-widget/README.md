@@ -60,6 +60,31 @@ left Landed naming the change before.
   session on no hypha, or whose hypha proposed nothing, shows the
   row as before, and the `standing` tool's answer says the count is
   there, so a session knows what its person sees.
+- The strip also says the whole of the session's hypha by itself
+  (`whole.ts`), read as the session starts and each five minutes
+  after. In the fortnight to 18 December Joel typed twelve lines
+  asking a cell where it stood, nine of them worded "where are we"
+  or "where things stand", each at a window whose strip showed a Now
+  line and a wait: a session's lines say its last step, and he asked
+  for the whole, which its records hold.
+  - The count says how far the changes on trunk came against the
+    machines he works at, after when the last landed: "1 of 2 on
+    main, last 14:02, 1 not on your machines yet", then "on your
+    machines" or "all on your machines" once the build furthest
+    behind holds every one, and "2 on your machines" while another
+    is not known. A landing no machine's build can be held against
+    is said as nothing, never as not there, so the count reads as
+    before on a machine whose node says no build. Where a build's
+    point of a trunk isn't kept, its host is asked, and the read
+    after says what it answered.
+  - A last row, Open, muted and with no time, says what the hypha's
+    record holds open as the seal counts it: "3 plan items, 2 hyphae
+    under it, 1 waiting on you". Its open changes are the count's to
+    say, a kind that can't be read is left out, and the row is not
+    drawn where none of the three holds anything. It shows in a
+    window whose session said nothing and proposed nothing.
+  - It is not in the `standing` tool's answer: the session reads
+    the same counts in its own reading, below.
 - The answer to a call that says a landing ends with the session's
   own reading (`reading.ts`): a few fixed sentences of counts about
   its own record, under the header every automated turn takes. On 13
