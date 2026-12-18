@@ -41,8 +41,8 @@ import { reviewExec } from "../commands.ts";
 import { GLYPH } from "../render.ts";
 import { pageOf } from "./draft-at-home.ts";
 import { confirmWrite } from "./offer-gates.ts";
+import type { Answer } from "./shared.ts";
 import {
-	type Answer,
 	boundFor,
 	declined,
 	hostedChange,

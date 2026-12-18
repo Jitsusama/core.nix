@@ -527,7 +527,11 @@ That machine judges the push from what the host says
 pushes only to the head branch of the one open pull the account
 signed in there wrote from that same repository: never to a default
 branch, a branch with no open pull, another's pull or a fork's
-branch. A replace goes only where the host's head is the one the
+branch. A pull the host says is set to merge itself, or stands in a
+merge queue, is refused too: commits pushed to it could reach the
+default branch with nobody reading them. A row that names
+repositories (`--repo OWNER/NAME`, or `OWNER/*`) holds the push to
+them. A replace goes only where the host's head is the one the
 push named, and git's own lease holds it again at the push. The
 bundle is unpacked in a folder of its own, beside the commits it
 leans on, and no checkout of the person's is touched. Each pass and

@@ -49,7 +49,17 @@ export interface PushDeps {
 
 /** How the words are written, said where they are in no shape. */
 const SHAPE =
-	"its words are --host NAME [--host NAME]... PAGE, the page a branch's, as https://HOST/OWNER/NAME/tree/BRANCH";
+	"its words are --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE, the page a branch's, as https://HOST/OWNER/NAME/tree/BRANCH";
+
+/** A repository the row names: one, or every one of an owner's. */
+const ROW_REPO = /^[a-z0-9_.-]+\/(?:[a-z0-9_.-]+|\*)$/;
+
+/**
+ * What the host is asked of how a pull is to merge. Its list of pulls
+ * does not say whether one stands in a merge queue.
+ */
+const MERGING =
+	"query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){isInMergeQueue autoMergeRequest{enabledAt}}}}";
 
 /** A branch's page: a host, an owner, a repository and a branch's name. */
 const BRANCH_PAGE =
@@ -93,14 +103,21 @@ type Asked =
 	  }
 	| { readonly ok: false; readonly why: string };
 
-/** The words read, held to the hosts the row lists. */
+/**
+ * The words read, held to the hosts the row lists and, where it names
+ * any, to its repositories: with none named, every repository on a
+ * listed host.
+ */
 export function pushAsked(words: readonly string[]): Asked {
 	const hosts: string[] = [];
+	const repos: string[] = [];
 	const rows = words.slice(0, -1);
 	for (let at = 0; at < rows.length; at += 2) {
-		const value = rows[at + 1];
-		if (rows[at] !== "--host" || !value) return { ok: false, why: SHAPE };
-		hosts.push(value.toLowerCase());
+		const value = rows[at + 1]?.toLowerCase();
+		if (rows[at] === "--host" && value) hosts.push(value);
+		else if (rows[at] === "--repo" && value && ROW_REPO.test(value)) {
+			repos.push(value);
+		} else return { ok: false, why: SHAPE };
 	}
 	const page = words.at(-1) ?? "";
 	const [, host, owner, repo, branch] = BRANCH_PAGE.exec(page) ?? [];
@@ -116,11 +133,20 @@ export function pushAsked(words: readonly string[]): Asked {
 	) {
 		return { ok: false, why: SHAPE };
 	}
-	return hosts.includes(host)
+	if (!hosts.includes(host)) {
+		return {
+			ok: false,
+			why: `${host} is not on this machine's list of hosts a branch is pushed to for another machine`,
+		};
+	}
+	const named = [`${owner}/${repo}`, `${owner}/*`].map((name) =>
+		name.toLowerCase(),
+	);
+	return repos.length === 0 || repos.some((listed) => named.includes(listed))
 		? { ok: true, page, host, owner, repo, branch }
 		: {
 				ok: false,
-				why: `${host} is not on this machine's list of hosts a branch is pushed to for another machine`,
+				why: `${owner}/${repo} is not on this machine's list of repositories a branch is pushed to for another machine`,
 			};
 }
 
@@ -230,7 +256,48 @@ async function pullOf(
 			held: `the host says ${own.length} open pulls of ${login ?? "the account signed in here"} have ${ask.branch} of ${slug} as their head, and a branch is pushed to for another machine only where it says one`,
 		};
 	}
-	return { number, head };
+	const merging = await mergingOf(exec, ask, number);
+	return merging === undefined ? { number, head } : { held: merging };
+}
+
+/**
+ * Why a push to the pull could reach the default branch with nobody
+ * reading it, from how the host says it is to merge, or nothing where
+ * the host says it is not. A host that does not say is no answer, and
+ * throws.
+ */
+async function mergingOf(
+	exec: Exec,
+	ask: Asked & { ok: true },
+	number: number,
+): Promise<string | undefined> {
+	const said = await api(exec, [
+		"graphql",
+		"-f",
+		`query=${MERGING}`,
+		"-f",
+		`owner=${ask.owner}`,
+		"-f",
+		`name=${ask.repo}`,
+		"-F",
+		`number=${number}`,
+	]);
+	const data = isRecord(said) ? said.data : undefined;
+	const repository = isRecord(data) ? data.repository : undefined;
+	const pull = isRecord(repository) ? repository.pullRequest : undefined;
+	if (!isRecord(pull) || typeof pull.isInMergeQueue !== "boolean") {
+		throw new Error(
+			`the host did not say how pull ${number} of ${ask.owner}/${ask.repo} is to merge`,
+		);
+	}
+	const how = pull.isInMergeQueue
+		? "stands in a merge queue"
+		: pull.autoMergeRequest == null
+			? undefined
+			: "is set to merge itself";
+	return how === undefined
+		? undefined
+		: `the host says pull ${number} of ${ask.owner}/${ask.repo} ${how}, so a push to it could reach the default branch with no new read; take that off the pull first`;
 }
 
 /** What git said, both streams, on one line. */

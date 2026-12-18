@@ -15,15 +15,20 @@
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
  *         <install>/scripts/pi-branch-push-at-home.ts \
- *         --host NAME [--host NAME]... PAGE < fed
+ *         --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE < fed
+ *
+ * A row that names repositories, each as OWNER/NAME or OWNER/* for
+ * every one of an owner's, holds the push to them; one that names
+ * none lets it go to any repository on a listed host.
  *
  * The sign-in never crosses. What is fed is one line of JSON, naming
  * the commit pushed, the head the asker last read and whether the
  * push replaces, and after it a thin bundle of git's, at most
  * 16,777,216 bytes together. Whether it is pushed is judged here,
  * from what the host says: one open pull of the account signed in on
- * this machine has that branch of that repository as its head, and
- * the branch is not the default one
+ * this machine has that branch of that repository as its head, the
+ * branch is not the default one, and the pull is neither set to
+ * merge itself nor standing in a merge queue
  * (lib/core/review/posting/home/push-at-home.ts).
  *
  * It needs of the fence an act runs in: `git` and `gh` on its path
@@ -35,7 +40,8 @@
  * It ends 0 with its answer; 3 where its words, the page, the line or
  * the bundle are in no shape it reads; 4 where the host holds another
  * head than the push names, or commits it would drop; 5 where the
- * host names no one such pull, or the branch is the default one; and
+ * host names no one such pull, the branch is the default one or the
+ * pull is to merge with nobody reading it; and
  * 1 where the host could not be read or took no push. Each but 0
  * says why in one line on stderr.
  */

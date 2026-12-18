@@ -41,9 +41,11 @@ says and writes it.
 - **`push-at-home.ts`**: what the program the push's act runs
   (`scripts/pi-branch-push-at-home.ts`) does. It pushes only to the
   head branch of the one open pull the account signed in wrote from
-  that same repository, never to the default branch, and replaces
-  what the host holds only where the host's head is the one the push
-  named. The bundle is unpacked in a folder of its own.
+  that same repository, never to the default branch or to a pull the
+  host says is set to merge itself or stands in a merge queue, and
+  replaces what the host holds only where the host's head is the one
+  the push named. A row that names repositories holds it to them. The
+  bundle is unpacked in a folder of its own.
 
 Each pass and each refusal of the two branch acts is a line of
 `written-for-machines.jsonl` in the review state folder.

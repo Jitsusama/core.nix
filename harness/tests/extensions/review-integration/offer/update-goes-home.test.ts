@@ -39,14 +39,14 @@ const ANSWERS: ExecAnswers = {
 	"api user": { stdout: JSON.stringify({ login: "ada" }) },
 };
 
-/** What `gh` says of anything asked of an owner that lists addresses. */
+/** What the host's CLI says where an owner lists the addresses it answers. */
+const MACHINE_REFUSED =
+	"gh: the `harbour` organization has an IP allow list enabled, and your IP address is not permitted to access this resource. (HTTP 403)";
+
+/** A host that refuses this machine whatever it is asked of the owner. */
 const REFUSES: ExecAnswers = {
-	"harbour/quay": {
-		code: 1,
-		stderr:
-			"gh: Although you appear to have the correct authorization credentials, the `harbour` organization has an IP allow list enabled, and your IP address is not permitted to access this resource. (HTTP 403)",
-	},
 	"api user": { stdout: JSON.stringify({ login: "ada" }) },
+	"harbour/quay": { code: 1, stderr: MACHINE_REFUSED },
 };
 
 afterEach(() => vi.unstubAllEnvs());
