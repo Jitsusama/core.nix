@@ -26,6 +26,7 @@
 #   gcp-provider unread PLACE FROM                (MYCELIUM_ASKER said)
 #   gcp-provider keep PLACE --lasting 0           (the person alone; keep.sh)
 #   gcp-provider list                             (every machine rented; list.sh)
+#   gcp-provider list --mark WORD                 (MYCELIUM_ASKER said; the places that bear a mark)
 #   gcp-provider masters PLACE                    (its ssh masters: account, start, age, link)
 #
 # Each machine is a spot VM booting the image package.nix names, whose node
@@ -4124,12 +4125,13 @@ USAGE
   gcp-provider read PLACE FROM
   gcp-provider unread PLACE FROM
   gcp-provider keep PLACE --lasting 0
-  gcp-provider list
+  gcp-provider list [--mark WORD]
   gcp-provider masters PLACE
 
   A node asks these as mycelium's protocol says. make, stop,
-  start, adopt-boot, let-read, read and unread take who asks
-  from MYCELIUM_ASKER, and keep is the person's alone.
+  start, adopt-boot, let-read, read, unread and a list by a
+  mark take who asks from MYCELIUM_ASKER, and keep is the
+  person's alone.
 
 EXIT
   0 done · 1 refused or failed, with why on stderr

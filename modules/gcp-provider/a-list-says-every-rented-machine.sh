@@ -30,7 +30,14 @@
 #   zone or disks says no machine at all and ends 1. Only a stopped
 #   machine may say no disks: every one may be taken off it, and it
 #   then rents none.
-# - It takes no words.
+# - Asked `--mark WORD` for an asker, it says only the places that
+#   bear the mark, each as list says it, running or stopped, by the
+#   same one read, and changes nothing. A machine that bears the mark
+#   and is no place made here for that asker, one another machine
+#   made, another instance under a place's name or a place made for
+#   another asker, says no place at all and ends 1, naming it. No
+#   asker said, or a mark no place could bear, asks the cloud nothing.
+# - It takes no other word.
 #
 #   bash a-list-says-every-rented-machine.sh PROVIDER
 set -euo pipefail
@@ -269,7 +276,82 @@ says made-gcp-machine-b-2 '.state == "stopped" and .disks_gib == 0' ||
 unsaid "$(list_of "[${whole}]" 124)" "a read that ran out of time with a list said" 'ran past 20 seconds'
 unsaid "$(list_of "[${whole}]" 137)" "a read killed with a list said" 'was killed'
 
-# It takes no words, and asks nothing when given one.
+# The places that bear a mark, for the asker they were made for. None
+# bears one yet: no line, by one read.
+asked=$(reads)
+[[ "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" = 0 ]] ||
+  fail "a list of the places that bear a mark none bears failed"
+[[ ! -s "${work}/listed" ]] || fail "it said a place where none bears the mark"
+[[ "$(reads)" = "$((asked + 1))" ]] || fail "a list by a mark read Compute Engine other than once"
+# The agent's stopped machine is given the mark, as a hand lays it.
+printf 'mycelium-mark=stock\n' >>"${CLOUD}-beside/${spot}.labels"
+changed=$(find "${state}" "${CLOUD}" "${CLOUD}-beside" -printf '%p %T@\n' | sort)
+[[ "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" = 0 ]] ||
+  fail "a list of the one place that bears the mark failed"
+[[ "$(find "${state}" "${CLOUD}" "${CLOUD}-beside" -printf '%p %T@\n' | sort)" = "${changed}" ]] ||
+  fail "a list by a mark changed something here or in the cloud"
+[[ "$(jq -r .place "${work}/listed")" = "${spot}" ]] ||
+  fail "it said other than the one place that bears the mark"
+cmp -s <(jq -c --arg place "${spot}" 'select(.place == $place)' "${work}/here") "${work}/listed" ||
+  fail "it said the place that bears the mark otherwise than list says it"
+says "${spot}" '.state == "stopped"' || fail "the stopped place that bears the mark wasn't said as stopped"
+[[ "$(MYCELIUM_ASKER=Some-Agent_7 list --mark other)" = 0 && ! -s "${work}/listed" ]] ||
+  fail "it said a place for a mark the place doesn't bear"
+[[ "$(list)" = 0 && "$(wc -l <"${work}/listed")" = 3 ]] ||
+  fail "a mark on one machine changed the list of every machine"
+
+# A machine that bears the mark and is no place made here for the
+# asker says no place at all.
+unmarked() {
+  [[ "$1" = 1 ]] || fail "$2 didn't end 1"
+  [[ ! -s "${work}/listed" ]] || fail "$2 still said a place"
+  grep -q "$3" "${work}/said" || fail "$2 didn't say why: $3"
+}
+unmarked "$(MYCELIUM_ASKER=Roomer list --mark stock)" \
+  "a mark asked for another asker than its place was made for" \
+  "${spot} bears the mark stock and was made for another asker than Roomer, so no place is said"
+printf 'mycelium-mark=stock\n' >>"${CLOUD}-beside/${room}.labels"
+unmarked "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a mark borne by a place made for another asker too" \
+  "${room} bears the mark stock and was made for another asker than Some-Agent_7, so no place is said"
+sed -i '$d' "${CLOUD}-beside/${room}.labels"
+unmarked "$(XDG_STATE_HOME=${work}/elsewhere MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a mark borne by a place another machine made" \
+  "${spot} bears the mark stock and is no place made here, so no place is said"
+unmarked "$(INSTANCE_ID=77 MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a mark borne by another instance under a place's name" \
+  "${spot} bears the mark stock and is no place made here, so no place is said"
+unmarked "$(LIST_REFUSED=1 MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" \
+  "a list by a mark that Compute Engine refused" 'failed, so none is said'
+
+# No asker said, a mark no place could bear, no mark and a word more
+# each ask the cloud nothing.
+asked=$(reads)
+unmarked "$(
+  unset MYCELIUM_ASKER
+  list --mark stock
+)" "a list by a mark for no asker" "an asker that isn't said"
+for word in Stock sto_ck '' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; do
+  unmarked "$(MYCELIUM_ASKER=Some-Agent_7 list --mark "${word}")" \
+    "a list by the mark '${word}', which no place could bear" \
+    'a mark is 1 to 32 of a to z, 0 to 9 and -'
+done
+unmarked "$(MYCELIUM_ASKER=Some-Agent_7 list --mark)" "a list by a mark that names none" \
+  'list takes no word but --mark and the mark'
+unmarked "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock more)" "a list by a mark and a word more" \
+  'list takes no word but --mark and the mark'
+[[ "$(reads)" = "${asked}" ]] || fail "a list by a mark that was refused still read Compute Engine"
+
+# The place that bears the mark, started for its asker, is said as
+# running: the mark says which places, never how they stand.
+MYCELIUM_ASKER=Some-Agent_7 "${provider}" start "${spot}" >/dev/null 2>&1 ||
+  fail "the place that bears the mark wasn't started for its asker"
+[[ "$(MYCELIUM_ASKER=Some-Agent_7 list --mark stock)" = 0 ]] ||
+  fail "a list of a started place that bears the mark failed"
+says "${spot}" '.state == "running" and .stopped_since == null' ||
+  fail "the started place that bears the mark wasn't said as running"
+
+# It takes no other word, and asks nothing when given one.
 asked=$(reads)
 [[ "$(list "${room}")" = 1 ]] || fail "a list given a word didn't end 1"
 [[ "$(reads)" = "${asked}" ]] || fail "a list given a word still read Compute Engine"

@@ -312,8 +312,9 @@ function strictPaths(place: SandboxPlace): StrictPaths {
  * instead, and written only in what lies beside the way to each kept
  * path (`writableAround`): a command then makes no new entry in a folder
  * on that way, as it makes none in a folder above a repository the
- * sandbox keeps. One that is a kept path, or lies in one, is not
- * written at all. Each is judged where it leads, since Landlock grants
+ * sandbox keeps. One that is a kept path, or lies in one, is read and
+ * run and not written at all, so a command that stands in a folder kept
+ * whole still reads it. Each is judged where it leads, since Landlock grants
  * what a link leads to.
  */
 function aroundKept(
@@ -324,14 +325,14 @@ function aroundKept(
 	const left: string[] = [];
 	for (const path of written) {
 		const at = real(path);
-		if (kept.some((one) => at === one || at.startsWith(`${one}/`))) continue;
+		const closed = kept.some((one) => at === one || at.startsWith(`${one}/`));
 		const inside = kept.filter((one) => one.startsWith(`${at}/`));
-		if (inside.length === 0) {
+		if (!closed && inside.length === 0) {
 			left.push(path);
 			continue;
 		}
 		runnable.push(at);
-		left.push(...writableAround(at, inside));
+		if (!closed) left.push(...writableAround(at, inside));
 	}
 	return { runnable, written: left };
 }

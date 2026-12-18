@@ -577,7 +577,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
     ],
     facts: factsOf(cell, mark, web),
     ways: waysOf(cell),
-    acts: actsOf(cell),
+    acts: web.past === true ? [] : actsOf(cell),
   };
 }
 

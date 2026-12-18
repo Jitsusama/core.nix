@@ -23,7 +23,7 @@ import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, untoldWords } from "./n
 import { Outlining } from "./outlining.ts";
 import { browsers, footStands, frameOf, pageParts, turnTo, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
-import { PAST_OPENS_NONE, Playing } from "./playing.ts";
+import { Playing } from "./playing.ts";
 import { busiest } from "./said.ts";
 import { stepBy } from "./scale.ts";
 import { Seeing } from "./seeing.ts";
@@ -161,12 +161,6 @@ function openCell(id: string | null, his = true): void {
   // What the foot said was of the view before his act, which takes it; the page's own doesn't.
   if (his) {
     say("");
-  }
-  // An earlier moment is looked at whole: a cell is opened, and acted on, at now alone.
-  if (id !== null && playing.past) {
-    say(PAST_OPENS_NONE);
-    draw();
-    return;
   }
   if (open === id) {
     return;
@@ -470,8 +464,11 @@ function show(words = note): void {
   ({ now, web } = playing.drawn ?? { now: undefined, web: undefined });
   placing.lend(playing.whole);
   if (playing.past) {
-    // An earlier moment is looked at whole: what is open is shut, and its view let go.
-    openCell(null, false);
+    // A cell open stays open as the day is played, saying how it stood then, until a moment
+    // it wasn't there shuts it.
+    if (open !== null && web?.marks.has(open) !== true) {
+      openCell(null, false);
+    }
     [cursor, last] = [
       cursor !== null && web?.marks.has(cursor) === true ? cursor : null,
       undefined,

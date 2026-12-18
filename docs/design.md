@@ -774,7 +774,7 @@ that does. The kinds that follow from it:
 | palette | the launcher           | the accent                | centred on its screen, as far from the foot as from the top, Super+S's line in the same frame; its command line over a picture or a video low, a twelfth of the screen up, so what it acts on stays in view | large, monospace  | a command line over a list |
 | prompt  | polkit, the lock screen | the accent, the alert after a wrong answer | dead centre over windows; the lock screen and the greeter low, a twelfth of the screen up, so the picture's sky stays clear | large | a scrim stops what's behind it; who asks and why, in words, then the padlock beside the dots |
 | notice  | a notification         | the edge, the alert when critical; it never takes the keys | nowhere over his windows as it comes: a letter beside the cat where it wants him, and its row in the launcher; on a machine set to draw it (`notices.reach`), the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is, and what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens those on screen in the launcher, a row each, and with none there what needs him next, a letter at a time |
-| meter   | the volume, the microphone, the brightness, the charge when power comes or goes, dictation while it's on | the edge | bottom centre | body, monospace | reads a level back while it changes; dictation's says what it's doing in a word, with a wave rather than a bar, so it's never the microphone's volume |
+| meter   | the volume, the microphone, the brightness, the charge when power comes or goes, dictation while it's on, a session's copy to the clipboard as it's made | the edge | bottom centre | body, monospace | reads a level back while it changes; dictation's says what it's doing in a word, with a wave rather than a bar, so it's never the microphone's volume; a copy's sign says which session copied and how many bytes, in one line and no bar, for four seconds, a frame above where a meter stands, taking no pointer |
 | map     | the keyboard's layout  | the edge                  | bottom centre         | body, monospace   | the keys where they sit, their layer named, following the board while typing carries on |
 
 **Floating surfaces** are the deepest colour at `floating.opacity`, cloudy
@@ -2744,7 +2744,15 @@ works the same way everywhere.
   makes one other sound, softly, and it means something needs him now: when a
   pi session first stands stopped on his keys, a question or a yes
   (`sounds.wants`), never for a run that ended blocked while he was away
-  or an item For You lists, and never while notices are held. Nor does it
+  or an item For You lists, and never while notices are held. A yes left
+  unanswered is taken back by its session, which then says a mark in its
+  place that asks nothing new: the mark keeps its session on his list
+  (`unanswered`) and makes no sound where the yes it stands for reached
+  this desktop before it, which is read from the asks kept, so a start
+  of the daemon between the two changes nothing. Where that yes never
+  reached here, the machine asleep or the session's out of reach for
+  its ten minutes, the mark is the first he hears of it and sounds
+  once, as any yes. Nor does the desktop
   sound while he's away (his words, 2026-12-10: "when i am away it
   should be silenced"), which two things say: his own word, from the
   one that he's leaving until the one that he's back, as the machine's

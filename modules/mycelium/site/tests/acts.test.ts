@@ -1,7 +1,9 @@
 // What he can do to a session from the cell the map opens: which acts a
 // cell is offered by how it stands, each with the launcher's word, its key
-// and whether it is asked twice; that a paused cell says so; and how the
-// acts are drawn after the ways out, each a press and no link.
+// and whether it is asked twice; that a paused cell says so; that a cell
+// opened as it stood at an earlier moment offers none, since it would act
+// now; and how the acts are drawn after the ways out, each a press and no
+// link.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -100,6 +102,17 @@ it("draws the acts after the ways out, each a press wearing its key and none a l
 it("draws no acts, and no word for them, on a cell offered none", () => {
   const drawn = hung(lone({ standing: "unreachable", machine: "kestrel" }));
   assert.ok(!drawn.includes("acts"), `a cell out of reach is drawn with acts: ${drawn}`);
+});
+
+it("offers no act on a cell opened as it stood earlier, since what it is asked it does now", () => {
+  const then = webOf({
+    ...reading({ cells: [{ name: "SKIFF7", type: "session", standing: "moving" }] }),
+    past: true,
+  });
+  assert.ok(then);
+  const opened = openedOf(then, "SKIFF7");
+  assert.deepEqual(opened === undefined ? undefined : offered(opened), []);
+  assert.ok(opened !== undefined && !hung(opened).includes("acts"), "its acts are drawn");
 });
 
 it("offers a cell only what the server lets the page ask, and nothing until it has said", () => {

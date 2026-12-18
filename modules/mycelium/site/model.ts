@@ -137,6 +137,8 @@ interface Now {
   readonly waits?: readonly Wait[] | null;
   /** Each cell that landed work today, and how much (landed.ts); none while the node hasn't told. */
   readonly landed?: readonly Landing[] | null;
+  /** Whether it is of an earlier moment of the day (past.ts), where nothing is his to act on. */
+  readonly past?: boolean;
 }
 
 /**
