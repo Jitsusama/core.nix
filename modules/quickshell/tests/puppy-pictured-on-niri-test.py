@@ -785,6 +785,15 @@ def test_his_first_coming_at_his_pace(shell: Shell) -> None:
         time.sleep(1.5)
         say_letters(shell, 0)
         burst(shell, heard, "v2-going-along-the-tops", rests(second, 0), 20 + 20 * SLOW)
+        for name, window in (("third", kept["third"]), ("first", kept["first"])):
+            keys_to(shell, window)
+            waited(heard, rests(window, 0), 60 + 40 * SLOW, f"she sits on the {name}, no letter")
+            time.sleep(2)
+            say_letters(shell, 2)
+            burst(shell, heard, f"v3-the-long-run-to-the-{name}", rests(window, 2), 30 + 30 * SLOW)
+            time.sleep(1.5)
+            say_letters(shell, 0)
+            burst(shell, heard, f"v4-the-long-run-from-the-{name}", rests(window, 0), 20 + 20 * SLOW)
         say_letters(shell, "held")
 
     scene("his pace frame-by-frame", play)
