@@ -1300,7 +1300,11 @@ yes main's own then says is written on the host as the `merge-net/ready`
 status, where `review_offer merge` takes it for the minutes
 `.pi/merge-gate-yes.json` names, an hour, while main moves no path the
 head moves; a yes past them, or one main moved a path under, has the
-merge ask the gate again. A merge-net handed
+merge ask the gate again. A head that moves the held counts,
+`tests/rules/held-counts.nix`, which that file names under `wholeTree`,
+keeps its yes only while main hasn't moved at all: its figures are
+weighed against every file of the tree, so any merge after the yes can
+raise a count the head lowered. A merge-net handed
 the ask that is older too, as where main moved merge-net while the head
 was weighed, hands it on the same way, four times in one ask at the most,
 and the last one handed it refuses and says last to ask again. One built

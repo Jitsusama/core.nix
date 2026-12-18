@@ -1,1 +1,1 @@
-{ "status": "merge-net/ready", "minutes": 60 }
+{ "status": "merge-net/ready", "minutes": 60, "wholeTree": ["tests/rules/held-counts.nix"] }
