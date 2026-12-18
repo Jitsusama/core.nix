@@ -205,6 +205,37 @@ mod tests {
         );
     }
 
+    // Our council on the change that let a node empty a machine it
+    // didn't make (judge 000002, F33): such a node's cordon was
+    // believed by no other node, so each went on placing work on
+    // the machine it emptied.
+    #[test]
+    fn a_cordon_is_believed_of_a_machine_that_names_its_sayer_as_its_emptier() {
+        let heard = Heard::default();
+        let began = Instant::now();
+        let named = facts::Machine {
+            emptied_by: Some("kestrel".to_owned()),
+            ..harbour(Some("osprey"))
+        };
+        let first = [kestrel(0, &["harbour"]), named.clone()];
+        assert_eq!(
+            given(&heard, &first, began),
+            [],
+            "a word met and not yet seen to change is believed"
+        );
+        let second = [kestrel(1, &["harbour"]), named];
+        assert_eq!(
+            given(&heard, &second, began + LOOKED_AGAIN),
+            [Taint {
+                key: CORDONED.to_owned(),
+                effect: Effect::PreferNot,
+                why: "kestrel's node, which it names as its emptier, empties it".to_owned(),
+            }],
+            "harbour, which osprey made, names kestrel's node as its emptier in its own \
+             record, and isn't given the cordon's mark at kestrel's word"
+        );
+    }
+
     // The word is advice from the machine's maker and from no other:
     // it is believed only of a machine whose own record names the
     // sayer as its maker, only where a link spoke of the sayer since

@@ -64,6 +64,35 @@ pub(super) const OTHERS: &str = "emptied_by";
 /// say so once a look.
 const READ_EVERY: Duration = Duration::from_secs(10);
 
+/// Where the file lies that names the machines, beside the one that
+/// made it, whose node a machine takes as its emptier.
+pub(super) const EMPTIERS_AT: &str = "/etc/mycelium/emptied-by";
+
+/// How many machines that file names at most.
+pub(super) const EMPTIERS_MOST: usize = 8;
+
+/// The machines the file at `file` names, none where there is no
+/// file, taken only where the user `owner` owns it and its folder.
+pub(super) fn emptiers_as(_file: &Path, _owner: u32) -> Result<BTreeSet<String>, String> {
+    todo!()
+}
+
+/// What a node's log was last told of the emptiers its machine
+/// takes.
+#[derive(Debug, Default)]
+pub(super) struct Emptiers;
+
+impl Emptiers {
+    /// Takes what the file of emptiers says at a reading, answering
+    /// the machines it names and what the log is told.
+    pub(super) fn take(
+        &mut self,
+        _read: Result<BTreeSet<String>, String>,
+    ) -> (BTreeSet<String>, Option<String>) {
+        todo!()
+    }
+}
+
 /// Why a machine that keeps copies of this machine's hyphae is none
 /// to empty or to stop.
 pub(super) const KEEPS_COPIES: &str = "it keeps copies of the hyphae this machine shares";
@@ -132,6 +161,14 @@ impl Taken {
 }
 
 impl Slot {
+    /// Has this node read the file of its machine's emptiers at
+    /// `file`, as `owner`'s: a test's own, which lays nothing as
+    /// root.
+    #[cfg(test)]
+    pub(in crate::node) fn emptiers_laid_at(&self, _file: &Path, _owner: u32) {
+        todo!()
+    }
+
     /// The machine whose node this node's machine takes as its
     /// emptier at `now`: read anew, of what `read` says its maker is
     /// and its store holds, where it was last read [`READ_EVERY`]
