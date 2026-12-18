@@ -46,22 +46,25 @@ pub struct Raised {
 /// system lists none of them.
 #[must_use]
 pub fn open() -> Option<usize> {
-    None
+    // The listing holds one of its own for as long as it is read.
+    let listed = std::fs::read_dir("/dev/fd").ok()?.count();
+    Some(listed.saturating_sub(1))
 }
 
 /// The line a process says of a raise: what the soft limit rose from
 /// and to, and how many descriptors it holds `open` as it says so,
 /// where that was read.
 #[must_use]
-pub fn rose(raised: &Raised, _open: Option<usize>) -> String {
-    let said = |limit: Option<u64>| {
-        limit.map_or_else(|| "unlimited".to_owned(), |limit| limit.to_string())
-    };
-    format!(
+pub fn rose(raised: &Raised, open: Option<usize>) -> String {
+    let rose = format!(
         "open files: the soft limit rose from {} to {}",
         said(raised.from),
         said(raised.to)
-    )
+    );
+    match open {
+        Some(open) => format!("{rose}, with {open} open now"),
+        None => rose,
+    }
 }
 
 /// Raises this process's soft limit on open files to its hard limit, or

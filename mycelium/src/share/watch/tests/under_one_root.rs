@@ -168,7 +168,10 @@ fn a_stopped_stream_under_one_root_asks_for_the_root_again_and_stays_deaf() {
     let (counting, _) = Counting::holding_at_most(1);
     let asks = counting.asks();
     let mut watch = Watch::counted_under_one_root(scratch.clone(), records.clone(), counting);
-    assert!(watch.record_to_walk(QUEST), "walked as it is first looked at");
+    assert!(
+        watch.record_to_walk(QUEST),
+        "walked as it is first looked at"
+    );
     assert!(
         watch.record_heard_at(QUEST).is_some(),
         "the root alone is within what the stream starts with"
@@ -256,9 +259,7 @@ fn open_now() -> usize {
 fn the_system_s_watcher_holds_one_path_for_many_records() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
-    let ids: Vec<String> = (0..MANY)
-        .map(|n| format!("QEST-20261013-{n:06}"))
-        .collect();
+    let ids: Vec<String> = (0..MANY).map(|n| format!("QEST-20261013-{n:06}")).collect();
     for id in ids.iter().map(String::as_str).chain([OTHER]) {
         fs::create_dir_all(records.join(id)).expect("made");
     }
@@ -301,9 +302,8 @@ fn the_system_s_watcher_holds_one_path_for_many_records() {
         "a change in a record watched is heard"
     );
     let (beside, as_resolved) = (beside.clone(), resolved(&beside));
-    let of_the_one_beside = |heard: &&Heard| {
-        matches!(heard, Heard::At(at) if at.starts_with(&beside) || at.starts_with(&as_resolved))
-    };
+    let under = |at: &Path| at.starts_with(&beside) || at.starts_with(&as_resolved);
+    let of_the_one_beside = |heard: &&Heard| matches!(heard, Heard::At(at) if under(at));
     let reached: Vec<&Heard> = watch.early.iter().filter(of_the_one_beside).collect();
     assert_eq!(
         reached.len(),

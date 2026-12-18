@@ -1930,7 +1930,20 @@ starts the log says so, each quest is walked once more as it is
 watched again, and looks go on as before. So that it seldom comes to
 this, a link's end raises its own limit on open files to all its hard
 limit and the system allow as it starts, as a node does, its log
-saying from what to what.
+saying from what to what and how many it holds open as it says so.
+
+macOS's stream holds open, for each path it is given, that path and
+every folder above it, and macOS starts no program by a pipe whose
+descriptor is numbered 10,240 or higher. So on a Mac an end
+gives its watcher the folder that holds every quest's record once,
+whole, and no path a record. What that one path hears of a record the
+end doesn't watch is let go as it is heard, before a look or a link is
+told of it. A record that is a link out of that folder is watched by
+its own path, the log saying so once, and a named scratch folder is
+watched by its own path on every system. Where the folder itself is
+heard removed or renamed, each record under it is walked and the
+folder is put to the watcher again at the look after. On Linux, whose
+watch holds no descriptor a path, each record is watched by its own.
 
 Whether a quest has ended here is its README's word, read by one
 open that waits on no pipe, judged by what was opened and read no
