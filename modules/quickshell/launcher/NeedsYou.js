@@ -81,6 +81,17 @@ function theirWhy(back) {
     return String(back?.turned?.why ?? "").replace(SPACES, " ").trim();
 }
 
+// Which state of an item's owner its side says, by the word's name; ""
+// while it says none.
+function ownerWord(_each) {
+    return "";
+}
+
+// What History's done row of a to-do says at its side.
+function doneSide(_stands, _said, side) {
+    return side;
+}
+
 // Its note (VKCF3Z, 2026-11-07): that it's back under his word and why,
 // first, so it's the last to give way; its owner's words for when, unless its
 // side already says them or they're "now" for one ready; that nobody's

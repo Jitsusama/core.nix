@@ -516,5 +516,38 @@ QtObject {
         expect("one that isn't back says nothing of it",
             [NeedsYou.note(folder({}), phrases, told), NeedsYou.backWhy(null, phrases),
                 NeedsYou.backWhy(undefined, phrases)], ["waiting 15 h", "", ""]);
+
+        // One a session on another machine says, whose session can't be
+        // got to just now (the to-do daemon's `unheard`), says so at
+        // its side as one whose session ended does, and its note that a
+        // done is kept for it, where it said nobody was watching: the
+        // daemon is, and sends it (DM2UB0 and Y2YBTS, 2026-12-18).
+        const reach = Object.assign({}, phrases, {
+            doneKept: "a done is kept and sent once its session is back in reach",
+            doneOwed: "kept, its session is out of reach",
+            doneHanded: "handed to its session, which has said nothing of it" });
+        const owned = (state, far) => folder({ owner: { address: "KTT752", state }, far });
+        const unwatched = Object.assign({}, told, { watched: false });
+        expect("an item says its owner's state at its side only where that is one he reads",
+            ["unheard", "ended", "concluded", "running", undefined]
+                .map(state => NeedsYou.ownerWord(owned(state, { done: false }))),
+            ["unheard", "ended", "concluded", "", ""]);
+        expect("one out of reach says a done is kept for it, after how long it has waited",
+            NeedsYou.note(owned("unheard", { done: false }), reach, unwatched),
+            "waiting 15 h \u00b7 a done is kept and sent once its session is back in reach");
+        expect("one he said done says neither that nor that nobody's watching, in History",
+            NeedsYou.note(owned("unheard", { done: true }), reach, unwatched), "waiting 15 h");
+        expect("one whose session ended says nobody's watching, as before",
+            NeedsYou.note(owned("ended", { done: false }), reach, unwatched),
+            "nobody's watching this \u00b7 waiting 15 h");
+        // History's done row of such a to-do says where his done stands
+        // first, so that is the last to give way, then how it went and
+        // when, as every done row does (Y2YBTS, 2026-12-18).
+        expect("a done row says where his done stands, then that he said it and when",
+            ["owed", "handed", "", undefined]
+                .map(stands => NeedsYou.doneSide(stands, reach, "done by you 14:02")),
+            ["kept, its session is out of reach \u00b7 done by you 14:02",
+                "handed to its session, which has said nothing of it \u00b7 done by you 14:02",
+                "done by you 14:02", "done by you 14:02"]);
     }
 }
