@@ -573,6 +573,18 @@ describe("a line the person typed while a run was under way", () => {
 });
 
 describe("a reply left as it was", () => {
+	it("is any where only the switch's first file, which older harnesses read, names the session", () => {
+		const first = join(dirname(rereadSwitch()), "reread");
+		mkdirSync(dirname(first), { recursive: true });
+		writeFileSync(first, "all Ada\n");
+		const session = new Session();
+		session.line();
+		session.answers(LONG);
+
+		expect(session.ends()).toEqual({});
+		expect(session.draws(LONG)).toBe(LONG);
+	});
+
 	it("is any in a session no switch names", () => {
 		switchSays("s2 Ada\n");
 		const session = new Session();
