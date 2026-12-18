@@ -671,6 +671,46 @@ def test_he_goes_up_and_down_a_stack_in_a_middle_third(shell: Shell) -> None:
     scene("a stack in a middle third frame-by-frame", play)
 
 
+def test_her_window_is_taken_as_she_plays(shell: Shell) -> None:
+    """Slowed only: her window taken into a column while she is off her seat at a play."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        for title in ("play one", "play two", "play three"):
+            shell.opened(title)
+            shell.as_account("niri msg action set-column-width '33.333%'")
+            time.sleep(1)
+        taken = shell.opened("the played row")
+        say_letters(shell, 1)
+        waited(heard, rests(taken, 1), 60 + 60 * SLOW, "the letter lies on the played window")
+        level = f"qs -p {shell.folder} ipc call cat level"
+        for kind in ("yarn", "hop", "pounce"):
+            for _ in range(40):
+                shell.send_key("F24")
+                if shell.as_account(level).strip() == "typing":
+                    break
+                time.sleep(0.25)
+            note(f"p level: {shell.as_account(level).strip()}, asking {kind}")
+            shell.as_account(f"qs -p {shell.folder} ipc call cat next {kind}")
+            if waited(
+                heard,
+                lambda at: bool(at and (at.get("walk") or {}).get("play")),
+                40 + 20 * SLOW,
+                f"she is at the {kind} on the played window's top",
+            ):
+                break
+        note(f"p at play: {label(heard.last)}")
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        burst(shell, heard, "p1-taken-as-she-plays", lies(1, 300), 30 + 30 * SLOW)
+        time.sleep(2)
+        note("p1 windows: " + shell.as_account("niri msg --json windows").strip())
+        say_letters(shell, "held")
+
+    scene("her window is taken as she plays frame-by-frame", play)
+
+
 def lies(letters: int, low: float) -> Callable[[Json | None], bool]:
     """Test she's still at or under `low` with this many letters lying and the puppy at rest."""
 
