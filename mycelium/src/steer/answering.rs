@@ -128,6 +128,7 @@ pub(super) fn keep_showing(said: &Map<String, Value>, body: &mut Map<String, Val
 mod tests {
     use serde_json::{Value, json};
 
+    use crate::record::NAME_MOST;
     use crate::steer::Steer;
 
     /// The largest whole number the harness reads as a count.
@@ -191,6 +192,65 @@ mod tests {
                 &written(&naming(other, &json!(3))),
                 other,
                 "only an answer names a showing, so {other} is written without one"
+            );
+        }
+    }
+
+    /// What is written of `steer` saying `kept` of its answer.
+    fn kept_written(steer: &Value, kept: &Value) -> Value {
+        let mut said = steer.clone();
+        said["kept"] = kept.clone();
+        let steer = Steer::new("AB12", &said);
+        Value::Object(
+            steer
+                .unwrap_or_else(|why| panic!("{said} is refused: {why}"))
+                .body,
+        )
+    }
+
+    // An answer the person gave while its session's node was off was
+    // handed a minute and a half on, and its session read it as a
+    // line typed the second it was handed. The person's lists say
+    // when it was given beside the handing, on the answer they hand
+    // and on the person's own words handed as a talk; a node that
+    // wrote only the fields it knew dropped the word, so its session
+    // never read it.
+    #[test]
+    fn a_steer_keeps_what_it_says_of_an_answer_kept_where_that_is_shaped_right() {
+        let pick = json!({"act": "answer", "want": "question@t", "value": "yes", "raised": 2,
+            "at": "2026-12-18T06:59:33.982Z", "from": "joel"});
+        let words = json!({"act": "answer", "want": "question@t", "other": "roll it back"});
+        let talk = json!({"text": "the blue key", "id": "talk-1", "from": "joel",
+            "at": "2026-12-18T06:57:56.661Z"});
+        let whole = json!({"given": "2026-12-18T06:57:56.661Z",
+            "since": "2026-12-18T06:50:00.000Z", "hash": "00000000000000aa"});
+        let said = [
+            whole.clone(),
+            json!({"given": "2026-12-18T06:57:56.661Z"}),
+            json!({"given": "2026-12-18T06:57:56Z", "since": "s".repeat(NAME_MOST)}),
+            json!({"given": "2026-12-18T01:57:56-05:00", "hash": "0123456789abcdef"}),
+        ];
+        for steer in [&pick, &words, &talk] {
+            for kept in &said {
+                let mut as_said = steer.clone();
+                as_said["kept"] = kept.clone();
+                assert_eq!(
+                    kept_written(steer, kept),
+                    as_said,
+                    "what is written of {steer} saying it was kept as {kept}"
+                );
+            }
+        }
+        // It rides an answer or words and nothing else: an act that
+        // carries only itself stays bare, and is refused for no word.
+        let park = json!({"act": "park", "at": "t", "from": "joel"});
+        let pause = json!({"act": "pause", "from": "joel"});
+        for other in [&park, &pause] {
+            assert_eq!(
+                &kept_written(other, &whole),
+                other,
+                "what is written of {other}, which is no answer and no words, saying \
+                 it was kept"
             );
         }
     }
