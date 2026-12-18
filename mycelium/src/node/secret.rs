@@ -40,24 +40,6 @@ pub(super) fn request_said(line: String) -> Result<Request, String> {
     request
 }
 
-/// Whether `handed` is what the end of a link hands a node for the
-/// machine it links, each answered by [`Shared::of_an_end`].
-pub(super) const fn is_an_ends(handed: &Request) -> bool {
-    matches!(
-        handed,
-        Request::Unbegun(_)
-            | Request::SettleAsked(_)
-            | Request::LayAheadAsked(_)
-            | Request::SettleLanded(_)
-            | Request::Secret(_)
-            | Request::Stops(_)
-            | Request::StartsOf(_)
-            | Request::RelayedEnded(_)
-            | Request::EndedFrom(_)
-            | Request::RegrowFor(_)
-    )
-}
-
 impl<S: Store> Shared<S> {
     /// Answers what the end of a link hands this node for the machine
     /// it links: an ask after an arrival ([`Self::unbegun`]), an ask
