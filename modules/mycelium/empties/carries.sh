@@ -391,9 +391,10 @@ looks_at() {
 	fi
 }
 
-# Whether the lines of what stayed of a session's scratch
+# Sets `follows` where the lines of what stayed of a session's scratch
 # (`scratch_came`'s, from its third on) say the archive of that
-# scratch, by the session's id, is awaited: its laying named it as
+# scratch, by the session's id, is awaited, and empties it where they
+# don't; it is run on its own line, so a fault in it ends the run: its laying named it as
 # one that may be needed and that wasn't there. An arrival names it
 # so where the session came on ahead of the archive, and the
 # session's own pi lays it at a later look. One that landed and
@@ -403,12 +404,12 @@ looks_at() {
 # scratch, or a scratch that went in parts, whose row no run ends.
 archive_follows() {
 	local line
+	follows=""
 	for line in "${@:2}"; do
 		if [[ "$line" == "awaited$tab$1.scratch.tar" ]]; then
-			return 0
+			follows=1
 		fi
 	done
-	return 1
 }
 
 # What comes of the carry of an id, looked at for the last time: where
@@ -425,7 +426,7 @@ archive_follows() {
 ends_one() {
 	local id=$1 stood=$2 its=$3 said took asked whole scratch kept ended=""
 	local address=${out_address[$id]} quest=${out_quest[$id]}
-	local began=${out_began[$id]} under=${out_under[$id]} brought=()
+	local began=${out_began[$id]} under=${out_under[$id]} brought=() follows=""
 	if [[ -n "${out_why[$id]}" ]]; then
 		stands_no_more "$address" "$quest"
 	fi
@@ -491,8 +492,11 @@ ends_one() {
 		# would end an emptying at its first large scratch.
 		scratch=$(scratch_came "$quest" "$id")
 		mapfile -t brought <<<"$scratch"
-		if [[ "${brought[0]}" == unlaid ]] && archive_follows "$id" "${brought[@]:2}"; then
-			brought[0]=follows
+		if [[ "${brought[0]}" == unlaid ]]; then
+			archive_follows "$id" "${brought[@]:2}"
+			if [[ -n "$follows" ]]; then
+				brought[0]=follows
+			fi
 		fi
 		case "${brought[0]}" in
 		laid | unsaid | follows) ;;
