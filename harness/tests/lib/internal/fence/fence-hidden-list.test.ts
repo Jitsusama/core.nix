@@ -99,7 +99,7 @@ describe("Docker's settings, emptied when they hold a credential", () => {
 		);
 
 	it("holds to a registry's login and to a keychain helper", () => {
-		const login = { auths: { "ghcr.io": { auth: "bm90LWEtbG9naW4=" } } };
+		const login = { auths: { "ghcr.io": { auth: "not-a-login" } } };
 		const token = { auths: { "x.example": { identitytoken: "not-a-token" } } };
 		expect(holds(login), "a registry's login").toBe(true);
 		expect(holds(token), "an identity token").toBe(true);
@@ -118,7 +118,7 @@ describe("Docker's settings, emptied when they hold a credential", () => {
 	});
 
 	it("holds to logins however their names are cased, and to headers sent everywhere", () => {
-		const cased = { Auths: { "ghcr.io": { Auth: "bm90LWEtbG9naW4=" } } };
+		const cased = { Auths: { "ghcr.io": { Auth: "not-a-login" } } };
 		const store = { CredsStore: "desktop" };
 		const headers = { HttpHeaders: { Authorization: "Bearer not-a-token" } };
 		expect(holds(cased), "a login cased otherwise").toBe(true);

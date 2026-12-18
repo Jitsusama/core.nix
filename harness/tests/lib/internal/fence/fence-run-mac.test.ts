@@ -206,7 +206,7 @@ describe("the fence on a Mac", () => {
 		);
 		writeFileSync(
 			join(own, ".docker", "config.json"),
-			JSON.stringify({ auths: { "ghcr.io": { auth: "bm90LWEtbG9naW4=" } } }),
+			JSON.stringify({ auths: { "ghcr.io": { auth: "not-a-login" } } }),
 		);
 		const temporary = join(own, "tmp");
 		mkdirSync(temporary);

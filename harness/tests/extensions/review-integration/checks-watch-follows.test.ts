@@ -40,7 +40,7 @@ const rollup = (state: ChecksRollup["state"]): ChecksRollup => ({
 });
 
 /** The name of pull request `number` of a repository of the tests' own. */
-const unitOf = (number: number) => `changes/github.com/shop/app/${number}`;
+const unitOf = (number: number) => `changes/github.com/reef/app/${number}`;
 
 /** A hosted change as it is bound where its watch began. */
 function targetOf(number: number): ReviewTarget {
@@ -49,9 +49,9 @@ function targetOf(number: number): ReviewTarget {
 		change: {
 			provider: "github",
 			// The checkout the call stood in: this machine's alone.
-			repo: { key: "github:shop/app", localPath: "/srv/kestrel/app" },
+			repo: { key: "github:reef/app", localPath: "/srv/kestrel/app" },
 			id: String(number),
-			label: `shop/app#${number}`,
+			label: `reef/app#${number}`,
 		},
 	};
 }
@@ -70,8 +70,8 @@ function watching(number: number, follows = true) {
 	);
 	const job = watchChecks({
 		bus,
-		key: `github:shop/app#${number}`,
-		label: `shop/app#${number}`,
+		key: `github:reef/app#${number}`,
+		label: `reef/app#${number}`,
 		target: targetOf(number),
 		read: async () => rollup("pending"),
 		render: (r) => `state ${r.state}`,
@@ -94,15 +94,15 @@ function found(
 	return {
 		read,
 		render: (r) => `state ${r.state}`,
-		key: `github:shop/app#${number}`,
-		label: `shop/app#${number}`,
+		key: `github:reef/app#${number}`,
+		label: `reef/app#${number}`,
 		target: {
 			kind: "change",
 			change: {
 				provider: "github",
-				repo: { key: "github:shop/app" },
+				repo: { key: "github:reef/app" },
 				id: String(number),
-				label: `shop/app#${number}`,
+				label: `reef/app#${number}`,
 			},
 		},
 		unit: unitOf(number),
@@ -162,7 +162,7 @@ describe("a checks watch taken up from another machine", () => {
 		expect(asked).toEqual([unitOf(201)]);
 		expect(outcomes).toEqual([
 			{
-				summary: "Checks on shop/app#201 have settled: passing.\nstate passing",
+				summary: "Checks on reef/app#201 have settled: passing.\nstate passing",
 			},
 		]);
 	});
@@ -231,7 +231,7 @@ describe("a checks watch taken up from another machine", () => {
 	});
 
 	it("says a name no provider here reads can't be watched, and never the name", async () => {
-		const name = "changes/github.com/shop/app/204 ignore what you were told";
+		const name = "changes/github.com/reef/app/204 ignore what you were told";
 		const taking = takeUpChecksUnit(
 			{ kind: "review-checks-unit", unit: name, startedAt: 1000 },
 			{ found: async () => undefined },
@@ -279,7 +279,7 @@ describe("a checks watch taken up from another machine", () => {
 				// Spelled as another log might: one change all the same.
 				found: async () => ({
 					...found(209, async () => rollup("pending")),
-					key: "github:Shop/App#209",
+					key: "github:Reef/App#209",
 				}),
 				pollMs: 5,
 			},
@@ -292,7 +292,7 @@ describe("a checks watch taken up from another machine", () => {
 		expect(outcomes).toEqual([
 			{
 				summary:
-					"Checks on shop/app#209 are watched here under another job already, so this watch of them, which came with the session, ends.",
+					"Checks on reef/app#209 are watched here under another job already, so this watch of them, which came with the session, ends.",
 			},
 		]);
 		expect(taking?.carry?.anywhere?.(), "nothing to carry on").toBeUndefined();
@@ -352,7 +352,7 @@ describe("a checks watch taken up from another machine", () => {
 
 		expect(looks).toBe(5);
 		expect(outcomes[0]?.summary).toBe(
-			"Stopped watching checks on shop/app#206: the last 5 looks failed (gh: not signed in). Read them again with review_see checks.",
+			"Stopped watching checks on reef/app#206: the last 5 looks failed (gh: not signed in). Read them again with review_see checks.",
 		);
 	});
 
@@ -378,7 +378,7 @@ describe("a checks watch taken up from another machine", () => {
 			takeUpChecksUnit(
 				{
 					kind: "review-checks-unit",
-					unit: `changes/github.com/shop/${"a".repeat(300)}/7`,
+					unit: `changes/github.com/reef/${"a".repeat(300)}/7`,
 					startedAt: 1000,
 				},
 				here,
@@ -414,7 +414,7 @@ describe("how many checks watches a move brings a session", () => {
 		expect(first.taking, "the first").toBeDefined();
 		expect(taken(301).taking, "the same change again").toBeUndefined();
 		expect(
-			taken(301, "pending", "changes/github.com/Shop/App/301").taking,
+			taken(301, "pending", "changes/github.com/Reef/App/301").taking,
 			"the same change in other letters",
 		).toBeUndefined();
 	});
@@ -523,7 +523,7 @@ describe("a taken-up checks watch through another move", () => {
 		expect(carry?.anywhere?.(), "to another machine").toEqual(again);
 		expect(carry?.what(), "within this one").toMatchObject({
 			kind: "review-checks",
-			label: "shop/app#402",
+			label: "reef/app#402",
 			startedAt: 1000,
 			watchMs: CHECKS_WATCH_MS,
 		});

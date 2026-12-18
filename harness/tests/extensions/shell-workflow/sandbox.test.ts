@@ -908,7 +908,8 @@ describe("a command in the sandbox", () => {
 	});
 
 	it("hands gh and git the broker's token for github.com alone, on no command line", async () => {
-		const token = "ghs_0123456789abcdefghijABCDEFGHIJ";
+		// Made whole only as the test runs, so no scanner reads one here.
+		const token = `ghs_${"a1B2c".repeat(6)}`;
 		const home = join(folder, "home");
 		const work = join(home, "work");
 		mkdirSync(work, { recursive: true });

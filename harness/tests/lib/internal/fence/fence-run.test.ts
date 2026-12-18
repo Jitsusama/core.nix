@@ -556,14 +556,14 @@ describe("refusing to run where the fence can't hold", () => {
 				words: ["gcloud", "version"],
 			},
 			{
-				env: { CLOUDSDK_AUTH_ACCESS_TOKEN: "ya29.the-persons" },
+				env: { CLOUDSDK_AUTH_ACCESS_TOKEN: "the-persons-token" },
 				home,
 				platform: "linux",
 				sandbox: LAID,
 			},
 		);
 		if (!("text" in made)) throw new Error(JSON.stringify(made));
-		expect(made.text, "a token went in").not.toContain("ya29.");
+		expect(made.text, "a token went in").not.toContain("the-persons-token");
 		expect(made.text, "gcloud's settings aren't the fence's").toContain(
 			join(home, ".cache/pi-fence/gcloud"),
 		);
@@ -751,7 +751,7 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 		);
 		writeFileSync(
 			join(home, ".docker", "config.json"),
-			JSON.stringify({ auths: { "ghcr.io": { auth: "bm90LWEtbG9naW4=" } } }),
+			JSON.stringify({ auths: { "ghcr.io": { auth: "not-a-login" } } }),
 		);
 		const profile = join(home, ".config/google-chrome");
 		const key = join(home, ".config/agentic-harness/chrome-cookie-key");

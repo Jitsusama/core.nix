@@ -529,8 +529,8 @@ export function barOf(
 		keyToAccepted:
 			keys.later.hosted.p99 <= BAR_KEY_MS && firstHolds(keys.first.paired),
 		keyToDrawn:
-			keys.later.drawn.p99 <= BAR_KEY_MS &&
 			firstHolds(keys.first.drawnPaired) &&
+			keys.later.drawn.p99 <= BAR_KEY_MS &&
 			screen.unshown <= unshownAllowed,
 	};
 }

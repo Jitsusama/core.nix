@@ -39,7 +39,7 @@ const BOOTED = Date.parse("2026-12-05T03:49:19Z");
 const booted = (): number => BOOTED;
 
 /** A token as a Mac's boot goes by, and an earlier boot's; no machine's own. */
-const TOKEN = "1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D";
+const TOKEN = "11111111-2222-4333-8444-555555555555";
 const EARLIER = "0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77";
 const token = (): string => TOKEN;
 
@@ -97,7 +97,7 @@ function keptLines(): string[] {
 }
 
 const TWO_WENT =
-	"park: cleared 2 park markers made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-nov-17, s-second-before";
+	"park: cleared 2 park markers made before this boot (11111111-2222-4333-8444-555555555555, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-nov-17, s-second-before";
 
 describe("clearing what a boot outlived", () => {
 	it("takes each marker of another boot's token, whenever written, and none of this boot's", () => {
@@ -119,7 +119,7 @@ describe("clearing what a boot outlived", () => {
 		}).toEqual({
 			stand: ["s-live-before", "s-live-since"],
 			kept: [
-				"park: cleared 2 park markers made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-dead-before (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77), s-dead-since (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77)",
+				"park: cleared 2 park markers made before this boot (11111111-2222-4333-8444-555555555555, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-dead-before (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77), s-dead-since (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77)",
 			],
 		});
 	});
@@ -199,7 +199,7 @@ describe("clearing what a boot outlived", () => {
 
 		expect({ screen, kept: keptLines(), logged: written }).toEqual({
 			screen: [
-				`park: cleared 1 park marker made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are named in ${clearedLog(folder)}.`,
+				`park: cleared 1 park marker made before this boot (11111111-2222-4333-8444-555555555555, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are named in ${clearedLog(folder)}.`,
 			],
 			kept: [clearedSaid(NOV_17, BOOT)],
 			logged: [],
@@ -307,7 +307,7 @@ describe("the line a clearing says", () => {
 			opening(clearedSaid([{ session: "s-1" }], { token: TOKEN })),
 			opening(clearedSaid([{ session: "s-1" }], { at: BOOTED })),
 		]).toEqual([
-			"park: cleared 1 park marker made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D)",
+			"park: cleared 1 park marker made before this boot (11111111-2222-4333-8444-555555555555)",
 			"park: cleared 1 park marker made before this boot (begun 2026-12-05T03:49:19.000Z)",
 		]);
 	});

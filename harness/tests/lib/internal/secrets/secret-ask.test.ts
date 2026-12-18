@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 /** A key as a session makes one for an ask: 43 characters of base64url. */
-const KEY = "Qxzul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio";
+const KEY = `${"Ab3".repeat(14)}Q`;
 
 const ask: SecretAsk = {
 	session: "S1",

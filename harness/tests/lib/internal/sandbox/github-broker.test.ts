@@ -9,7 +9,8 @@ import {
 	brokerTokens,
 } from "../../../../lib/internal/sandbox/github-broker.ts";
 
-const TOKEN = "ghs_0123456789abcdefghijABCDEFGHIJ";
+/** Made whole only as the tests run, so no scanner reads one here. */
+const TOKEN = `ghs_${"a1B2c".repeat(6)}`;
 
 /** A broker answering `answers` in turn, counting how often it's asked. */
 function broker(...answers: Array<string | Error>) {

@@ -61,7 +61,7 @@ const SESSION_WITH_IDENTITY: QuestFrontMatter = {
 				hostId: "host-a",
 				pid: 4321,
 				startToken: "Sat Jul 12",
-				bootToken: "3152D2B4-B508-4118-BDE5-7804CA87C255",
+				bootToken: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE",
 				startTicks: 123_456,
 			},
 			terminal: {
@@ -100,7 +100,7 @@ describe("quest front-matter", () => {
 			hostId: "host-a",
 			pid: 4321,
 			startToken: "Sat Jul 12",
-			bootToken: "3152D2B4-B508-4118-BDE5-7804CA87C255",
+			bootToken: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE",
 		});
 	});
 
@@ -392,7 +392,7 @@ describe("every front-matter field", () => {
 						hostId: "host-a",
 						pid: 4321,
 						startToken: "Sat Jul 12",
-						bootToken: "3152D2B4-B508-4118-BDE5-7804CA87C255",
+						bootToken: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE",
 						startTicks: 123_456,
 						hosted: {
 							host: "host-a",
@@ -400,7 +400,7 @@ describe("every front-matter field", () => {
 							owner: {
 								pid: 4000,
 								startedAt: 1_780_000_000_000,
-								bootId: "3152D2B4-B508-4118-BDE5-7804CA87C255",
+								bootId: "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE",
 								session: "conversation-7",
 								host: "host-a",
 								startTicks: 120_000,

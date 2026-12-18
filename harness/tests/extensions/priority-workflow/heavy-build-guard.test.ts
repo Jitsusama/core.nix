@@ -82,7 +82,7 @@ beforeEach(() => {
 describe("a heavy build on the person's machine", () => {
 	it("is refused every time, naming a room", async () => {
 		const handler = guard("tern");
-		const command = bash("tec build //areas/tools/x:y");
+		const command = bash("tec build //tools/x:y");
 		for (const _ of [1, 2]) {
 			const verdict = await handler(command, HERE);
 			expect(verdict).toMatchObject({ block: true });

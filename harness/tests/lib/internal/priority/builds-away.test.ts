@@ -22,8 +22,8 @@ const inTree = { ...PLACE_TOLD, home, cwd: `${tree}/areas/tools`, ...own };
 const inSrc = { ...PLACE_TOLD, home, cwd: `${home}/src/core.nix`, ...own };
 
 const TEC_BUILDS = [
-	"tex build //areas/tools/x:y",
-	"tex test //areas/tools/x/...",
+	"tex build //tools/x:y",
+	"tex test //tools/x/...",
 	"tex install //a:b",
 	"timeout 3000 tex build //a:b 2>&1 | tail -5",
 	"cd ~/wharf/trees/fix/src && tex --verbose build //a:b",

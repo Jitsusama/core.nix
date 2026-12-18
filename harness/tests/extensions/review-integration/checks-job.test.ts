@@ -71,12 +71,12 @@ const rollup = (state: ChecksRollup["state"]): ChecksRollup => ({
 function watch(
 	bus: ReturnType<typeof createEventBus>,
 	read: () => Promise<ChecksRollup | null>,
-	key = "gh:shop/app#7",
+	key = "gh:reef/app#7",
 ) {
 	return watchChecks({
 		bus,
 		key,
-		label: "shop/app#7",
+		label: "reef/app#7",
 		read,
 		render: (r) => `state ${r.state}`,
 		pollMs: POLL_MS,
@@ -127,8 +127,8 @@ describe("watching checks", () => {
 			return watchChecks({
 				bus,
 				session,
-				key: "gh:shop/app#7",
-				label: "shop/app#7",
+				key: "gh:reef/app#7",
+				label: "reef/app#7",
 				read,
 				render: (r) => `state ${r.state}`,
 				pollMs: POLL_MS,
@@ -193,7 +193,7 @@ describe("watching checks", () => {
 });
 
 /** What a node's receptors name the change these watches are of. */
-const UNIT = "changes/github.com/shop/app/7";
+const UNIT = "changes/github.com/reef/app/7";
 
 /** A watch of a unit a stand-in watcher was asked for. */
 interface Asked {
@@ -254,8 +254,8 @@ describe("watching checks where the node senses the change", () => {
 		const seen = { looks: 0, state: "pending" as ChecksRollup["state"] };
 		const job = watchChecks({
 			bus,
-			key: "gh:shop/app#7",
-			label: "shop/app#7",
+			key: "gh:reef/app#7",
+			label: "reef/app#7",
 			unit: UNIT,
 			read: async () => {
 				seen.looks += 1;
@@ -480,8 +480,8 @@ describe("watching checks where the node senses the change", () => {
 		const seen = { looks: 0 };
 		watchChecks({
 			bus,
-			key: "gh:shop/app#7",
-			label: "shop/app#7",
+			key: "gh:reef/app#7",
+			label: "reef/app#7",
 			read: async () => {
 				seen.looks += 1;
 				return rollup("pending");
