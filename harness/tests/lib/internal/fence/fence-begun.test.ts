@@ -170,9 +170,10 @@ describe("a refusal in a session begun fenced by default", () => {
 		expect(back, "and the way where it didn't").toContain(
 			"Where it didn't, ask for a fresh session with none in its place.",
 		);
-		expect(back, "it no longer says a begin-again never brings it back").not.toContain(
-			"stays refused to this session",
-		);
+		expect(
+			back,
+			"it no longer says a begin-again never brings it back",
+		).not.toContain("stays refused to this session");
 	});
 
 	it("names the senses among what a cell fenced at home is refused", () => {

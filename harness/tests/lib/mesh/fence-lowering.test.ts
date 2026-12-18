@@ -11,8 +11,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
-	loweringFrom,
 	lowerFenceAt,
+	loweringFrom,
 	WHY_MOST_BYTES,
 } from "../../../lib/mesh/fence-lowering.ts";
 

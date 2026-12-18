@@ -218,9 +218,10 @@ describe("a session begun again with none that this call itself starts", () => {
 		expect(result.details, "the details carry it").toMatchObject({
 			lowered: made,
 		});
-		expect(begunAs(SESSION), "and it is listed as begun with none").toMatchObject(
-			{ fence: "none", why: WHY },
-		);
+		expect(
+			begunAs(SESSION),
+			"and it is listed as begun with none",
+		).toMatchObject({ fence: "none", why: WHY });
 	});
 
 	it("starts it with no finding to send where its node lowered nothing", async () => {
@@ -247,12 +248,13 @@ describe("a session begun again with none that this call itself starts", () => {
 
 		expect(spawned, "no window was opened").toBeUndefined();
 		expect(
-			result.guidance.startsWith(`${words} `),
-			`the node's own words open the refusal, which reads: ${result.guidance}`,
-		).toBe(true);
-		expect(result.guidance, "and it says nothing started").toContain(
-			"Nothing was started",
-		);
+			result.guidance,
+			"the node's own words, whole, then what that came to",
+		).toContain(`${words}. Nothing was started, and session ${SESSION} is`);
+		expect(
+			result.guidance.indexOf(here),
+			"nothing of ours stands before the node's words",
+		).toBeLessThan(3);
 	});
 
 	// The harness lifts the fence of a session listed none as it starts,
@@ -328,7 +330,7 @@ describe("a start the node is asked nothing for", () => {
 		expect(asked, "the node was asked to lower nothing").toEqual([]);
 		expect(spawned, "and nothing was started").toBeUndefined();
 		expect(result.message, "it says what the node goes on doing").toContain(
-			"Its node was asked nothing, since the session still stands",
+			"Its node was asked nothing, since a host or a holder still has the session",
 		);
 		expect(begunAs(SESSION)?.fence, "it is listed none, as before").toBe(
 			"none",
