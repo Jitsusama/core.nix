@@ -207,7 +207,7 @@ shipped and tested.
   that only works to the hypha tells that cell once. The person's
   edit by hand is held the same way. Each hold is one
   `hypha-part-held` entry in the session's log, the hypha and
-  which part and never its text, once a process. Left unjudged,
+  which part and never its text, once a session. Left unjudged,
   and said as before: a README another account owns, as the
   node's own account lays on a machine where it has one, since
   no session's command makes a file of that account's; a part no

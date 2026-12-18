@@ -17,10 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { standingRules } from "../../../../extensions/quest-workflow/orchestration/standing-rules.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import {
-	useOwnUidForTests,
-	vouchChanged,
-} from "../../../../lib/internal/quest/documents/vouched.ts";
+import { vouchChanged } from "../../../../lib/internal/quest/documents/vouched.ts";
+import { useOwnAccountForTests } from "../../../../lib/internal/quest/io.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard, fakeCtx, succeeded } from "../_helpers.ts";
 
@@ -75,7 +73,7 @@ beforeEach(() => {
 	toolWrite(FOLLOWER, readme(FOLLOWER, { "works-to": STEWARD }));
 });
 afterEach(() => {
-	useOwnUidForTests(undefined);
+	useOwnAccountForTests(undefined);
 	rmSync(root, { recursive: true, force: true });
 	envGuard.leave();
 });
@@ -117,7 +115,7 @@ describe("the Context of the hypha a session works to", () => {
 		const rulesFor = standingRules(() => root);
 		rulesFor(FOLLOWER);
 		plainWrite(STEWARD, readme(STEWARD, {}, "Laid from home: draft only."));
-		useOwnUidForTests((process.getuid?.() ?? 0) + 1);
+		useOwnAccountForTests({ uid: (process.getuid?.() ?? 0) + 1, gid: 0 });
 
 		expect(rulesFor(FOLLOWER)).toContain("Laid from home: draft only.");
 	});

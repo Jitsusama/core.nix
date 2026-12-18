@@ -42,6 +42,8 @@
 
 import { createHash } from "node:crypto";
 import {
+	accessSync,
+	constants,
 	lstatSync,
 	mkdirSync,
 	readdirSync,
@@ -52,11 +54,11 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { stateDir } from "../../paths.ts";
-import { processGlobal } from "../../process/process-global.ts";
 import { writeWhole } from "../../write-whole.ts";
 import { isHyphaId } from "../creation/id.ts";
 import { ASKER } from "../fields/asker.ts";
 import { WORKS_TO } from "../fields/works-to.ts";
+import { ownAccount } from "../io.ts";
 import { parseQuestFrontMatter } from "./frontmatter.ts";
 import { extractSection, extractTitle } from "./quest-doc.ts";
 
@@ -106,24 +108,19 @@ export const PART_HELD_ENTRY = "hypha-part-held";
 /** Who a reader has told of each hold it finds, to count it. */
 export type HoldTold = (hold: Hold) => void;
 
-interface Shared {
-	/** The holds told, so one is told once a process. */
-	readonly told: Set<string>;
-	/** The records folders whose pass this process tried. */
-	readonly passed: Set<string>;
-	/** The account files are judged against, where tests say. */
-	uid: number | undefined;
-}
-
-const shared = processGlobal<Shared>("agentic-harness.quest-vouched", () => ({
-	told: new Set(),
-	passed: new Set(),
-	uid: undefined,
-}));
-
-/** Judge a README's owner as though pi ran as `uid`; undefined puts its own back. */
-export function useOwnUidForTests(uid: number | undefined): void {
-	shared.uid = uid;
+/**
+ * `told`, hearing each part of each hypha once: a reader judges a
+ * README again whenever it changes, and a session makes one of these
+ * for its readers, so what its log keeps is one entry a part held.
+ */
+export function oncePerPart(told: HoldTold): HoldTold {
+	const heard = new Set<string>();
+	return (hold) => {
+		const key = `${hold.hypha} ${hold.part}`;
+		if (heard.has(key)) return;
+		heard.add(key);
+		told(hold);
+	};
 }
 
 const sumOf = (value: string) =>
@@ -191,7 +188,7 @@ function keptAt(file: string): Partial<Record<SaidPart, string>> | undefined {
 
 /** The account pi runs as, where the platform names one. */
 function ownUid(): number | undefined {
-	return shared.uid ?? process.getuid?.();
+	return ownAccount()?.uid;
 }
 
 /**
@@ -199,16 +196,15 @@ function ownUid(): number | undefined {
  * the machine: a record from before the sums has none, and holding
  * every one would leave no session its rules. Only a README of this
  * account's, and never over sums already kept. A pass that can't
- * write, as a pi inside a fence can't, is tried once a process and
- * leaves everything unjudged.
+ * write, as a pi inside a fence can't, reads nothing and leaves
+ * everything unjudged.
  */
 function takeStanding(records: string, folder: string): void {
-	if (shared.passed.has(records)) return;
-	shared.passed.add(records);
 	const mark = join(folder, PASSED);
 	try {
 		if (statSync(mark, { throwIfNoEntry: false })) return;
 		mkdirSync(folder, { recursive: true });
+		accessSync(folder, constants.W_OK);
 		for (const name of readdirSync(records)) {
 			if (isHyphaId(name)) takeOne(join(records, name, "README.md"), folder);
 		}
@@ -273,9 +269,9 @@ export function vouchChanged(
  * The said parts of the README at `readmePath`, reading `text`, that
  * are held: a sum is kept of each and it is not the part's. None for
  * a README another account owns, which the node's own account laid,
- * and none for a part no sum is kept of. Each hold is told to `told`
- * once a process, whichever reader finds it first, so a count of what
- * was told is a count of holds; a part left unjudged is none.
+ * and none for a part no sum is kept of. Each hold is told to `told`,
+ * which `oncePerPart` makes hear it once; a part left unjudged is
+ * none.
  */
 export function heldIn(
 	readmePath: string,
@@ -299,12 +295,7 @@ export function heldIn(
 	const held = [...now]
 		.filter(([part, sum]) => kept[part] !== undefined && kept[part] !== sum)
 		.map(([part]) => part);
-	for (const part of held) {
-		const key = `${readmePath} ${part} ${now.get(part)}`;
-		if (told === undefined || shared.told.has(key)) continue;
-		shared.told.add(key);
-		told({ hypha: place.hypha, part });
-	}
+	for (const part of held) told?.({ hypha: place.hypha, part });
 	return held;
 }
 

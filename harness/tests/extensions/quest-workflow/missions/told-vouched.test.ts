@@ -99,9 +99,10 @@ describe("who asked for a cell, where a plain write named them", () => {
 		expect(said).toContain("from who asked for this cell, one that changes");
 		expect(said).not.toContain("KESTREL");
 		expect(
-			said.endsWith(
-				` Who asked for this cell is not said: that line of its README ${CAUSE}.`,
-			),
-		).toBe(true);
+			said.slice(said.lastIndexOf(" Who asked")),
+			"the held asker is the last thing said",
+		).toBe(
+			` Who asked for this cell is not said: that line of its README ${CAUSE}.`,
+		);
 	});
 });

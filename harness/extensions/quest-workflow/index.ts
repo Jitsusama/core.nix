@@ -24,7 +24,7 @@ import { registerBuiltinTreeProviders } from "../../lib/core/tree/register.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { registerBuiltinUrlFetchers } from "../../lib/internal/quest/creation/url-fetchers.ts";
 import {
-	type HoldTold,
+	oncePerPart,
 	PART_HELD_ENTRY,
 } from "../../lib/internal/quest/documents/vouched.ts";
 import {
@@ -148,7 +148,7 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// wrote it (quest/documents/vouched.ts). Each part held back is one
 	// entry in the session's log, its hypha and which part and never its
 	// text, so a hold that was wrong can be counted.
-	const holdTold: HoldTold = (hold) => pi.appendEntry(PART_HELD_ENTRY, hold);
+	const holdTold = oncePerPart((hold) => pi.appendEntry(PART_HELD_ENTRY, hold));
 	const titleIsHeld = titleHeld(holdTold);
 	registerStandingContext(pi, QUEST_CONTEXT, () =>
 		renderQuestContext(state, titleIsHeld(state)),

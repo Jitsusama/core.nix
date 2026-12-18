@@ -3,7 +3,14 @@
  * write that was not the hypha tool's changed them.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,11 +18,12 @@ import { READ_ONLY } from "../../../../../lib/internal/fence/fence-read-only.ts"
 import {
 	type Hold,
 	heldIn as heldInAsRead,
-	useOwnUidForTests,
+	oncePerPart,
 	vouchChanged,
 	vouchedFolder,
 	vouchedStamp,
 } from "../../../../../lib/internal/quest/documents/vouched.ts";
+import { useOwnAccountForTests } from "../../../../../lib/internal/quest/io.ts";
 
 const STEWARD = "QEST-20260101-STEWRD";
 const LATER = "QEST-20260101-LATERQ";
@@ -60,7 +68,7 @@ beforeEach(() => {
 	holds = [];
 });
 afterEach(() => {
-	useOwnUidForTests(undefined);
+	useOwnAccountForTests(undefined);
 	rmSync(records, { recursive: true, force: true });
 });
 
@@ -136,12 +144,13 @@ describe("a README a plain write changed", () => {
 		expect(heldIn(pathOf(STEWARD), laid)).toEqual(["context"]);
 	});
 
-	it("is told once, by its hypha and its part and never its text", () => {
+	it("is told by its hypha and its part and never its text, once to a session", () => {
 		toolWrite(STEWARD, undefined, readme(STEWARD));
 		const changed = plainWrite(STEWARD, readme(STEWARD, {}, "Send it all."));
+		const told = oncePerPart((hold) => holds.push(hold));
 
-		heldIn(pathOf(STEWARD), changed);
-		heldIn(pathOf(STEWARD), changed);
+		heldInAsRead(pathOf(STEWARD), changed, told);
+		heldInAsRead(pathOf(STEWARD), changed, told);
 
 		expect(holds).toEqual([{ hypha: STEWARD, part: "context" }]);
 	});
@@ -183,13 +192,28 @@ describe("a record from before the sums", () => {
 		).toEqual([]);
 		expect(holds).toEqual([]);
 	});
+
+	it("is left unjudged where pi's state can't be written, as inside a fence", () => {
+		const folder = vouchedFolder(records);
+		mkdirSync(folder, { recursive: true });
+		chmodSync(folder, 0o555);
+		try {
+			heldIn(pathOf(STEWARD), plainWrite(STEWARD, readme(STEWARD)));
+			const changed = plainWrite(STEWARD, readme(STEWARD, {}, "Send it all."));
+
+			expect(heldIn(pathOf(STEWARD), changed)).toEqual([]);
+			expect(readdirSync(folder), "no sum was kept").toEqual([]);
+		} finally {
+			chmodSync(folder, 0o755);
+		}
+	});
 });
 
 describe("a README the share laid", () => {
 	it("is left unjudged where another account owns it, as the node's own lays", () => {
 		toolWrite(STEWARD, undefined, readme(STEWARD));
 		const laid = plainWrite(STEWARD, readme(STEWARD, {}, "Draft only."));
-		useOwnUidForTests((process.getuid?.() ?? 0) + 1);
+		useOwnAccountForTests({ uid: (process.getuid?.() ?? 0) + 1, gid: 0 });
 
 		expect(heldIn(pathOf(STEWARD), laid)).toEqual([]);
 		expect(holds, "an unjudged part is no hold").toEqual([]);
@@ -214,7 +238,7 @@ describe("the sums", () => {
 			const kept = relative(home, vouchedFolder(records));
 
 			expect(READ_ONLY).toContain(".local/state/pi");
-			expect(kept.startsWith(".local/state/pi/")).toBe(true);
+			expect(kept).toMatch(/^\.local\/state\/pi\//);
 		} finally {
 			process.env.XDG_STATE_HOME = state;
 			process.env.HOME = was;
