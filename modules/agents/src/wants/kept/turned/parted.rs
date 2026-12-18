@@ -39,11 +39,12 @@
 //! - One read no more, for the hour or the count, makes no record:
 //!   nothing says that answer failed.
 
+use serde_json::{Value, json};
+
 use super::super::ungiven::Ungiven;
-use super::super::{Kept, Stood};
+use super::super::{Kept, Stood, capitals};
 use super::{Mark, Read, Tie, letters};
 use crate::receipts::{self, Went};
-use serde_json::Value;
 
 /// The most ties waited on apart, the newest.
 const AT_MOST: usize = 32;
@@ -90,11 +91,13 @@ impl Tie {
         !self.handed.is_empty() && !self.mark.as_ref().is_some_and(counted)
     }
 
-    /// When the person gave the answer handed last, where it says:
-    /// one kept, by the keep, and one steered at once, by its talk.
-    pub(super) fn gave_at(&self) -> Option<i64> {
+    /// When the person gave the answer handed last, where it says
+    /// (one kept, by the keep, and one steered at once, by its
+    /// talk), and what they answered where it was steered at once
+    /// and the keep was told.
+    pub(super) fn gave(&self) -> (Option<i64>, Option<&Value>) {
         let steered = || receipts::answered_at(self.handed.last()?);
-        self.of.or_else(steered)
+        (self.of.or_else(steered), self.gave.as_ref())
     }
 }
 
@@ -159,7 +162,7 @@ impl Parted {
             if went.iter().any(said) {
                 if let Read::Back(why) = tie.read_of(address, went) {
                     lines.push(lowered(address, &why));
-                    records.made_turned(was, tie.gave_at(), now_ms);
+                    records.made_turned(was, tie.gave(), now_ms);
                 }
                 return false;
             }
@@ -176,9 +179,24 @@ impl Parted {
 impl Kept {
     /// Takes what the person answered under `talk`, to the ask of
     /// the session at `address` tied to that talk, as the node took
-    /// it steered at once.
+    /// it steered at once: what they chose or typed and no more,
+    /// held in memory alone and written to no file, for the record
+    /// of that answer turned back once its ask is gone.
     pub fn gave(&mut self, address: &str, talk: Option<&str>, answer: &Value) {
-        let _ = (address, talk, answer);
+        let address = capitals(address);
+        let tied = |one: &&mut Stood| {
+            let last = one.turned.handed.last().map(String::as_str);
+            one.address == address && talk.is_some() && last == talk
+        };
+        if let Some(one) = self.asks.iter_mut().find(tied) {
+            let mut gave = json!({});
+            for part in ["value", "other"] {
+                if !answer[part].is_null() {
+                    gave[part] = answer[part].clone();
+                }
+            }
+            one.turned.gave = Some(gave);
+        }
     }
 
     /// Keeps apart the ties of the asks kept `before` that left at
