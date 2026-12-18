@@ -552,7 +552,7 @@ in
       description = ''
         The mycelium machine `nix-offload ask` has gate this machine's
         commits, for a machine with no way to the builders of its own, such
-        as a Mac. It needs nothing else here: the quest is shared and the
+        as a Mac. It needs nothing else here: the hypha is shared and the
         gate started through mycelium, and the machine named answers with
         its own nix-offload.
       '';
