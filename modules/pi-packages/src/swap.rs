@@ -1,7 +1,8 @@
 //! One built version's swap: asked of its guard where the package names
 //! one, warmed, made unless the guard or a hold says it waits, then read
-//! and turned back where the reading says to (guard.rs), with what
-//! became of it kept among the package's lines (moves.rs).
+//! and turned back where the reading says to (guard.rs), with that it
+//! goes and how it comes back kept among the package's lines before it
+//! is made, and what became of it after (moves.rs).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -204,6 +205,34 @@ impl<'a> Guarded<'a> {
         })
     }
 
+    /// How the swap comes back, as it is said before `current` moves: by
+    /// itself where a reading after stands behind it, which `read` says,
+    /// and the link it leaves can be put back, and otherwise that
+    /// nothing turns it back.
+    fn comes_back(&self, read: bool) -> &'static str {
+        match (read, &self.back) {
+            (false, _) => "nothing reads it after, so nothing turns it back by itself",
+            (true, None) => "what current led to is gone, so nothing can turn it back",
+            (true, Some(_)) => {
+                "it comes back by itself: where its reading after says to, current is turned \
+                 back to what it left"
+            }
+        }
+    }
+
+    /// Keep, as the last thing before `current` moves, that the swap
+    /// goes and how it comes back, and say why that couldn't be kept. It
+    /// is kept once the guard was asked the last time and no hold
+    /// stands, so a swap that waits is never said to go. A link that
+    /// can't be moved after it leaves the line the newest, until the
+    /// next run's swap says what became of that one.
+    fn goes(&self, now: SystemTime, restarts: bool, read: bool) -> Option<String> {
+        let line = self
+            .line(now, What::Goes, restarts)
+            .because(self.comes_back(read));
+        moves::keep(self.place, &line).err()
+    }
+
     /// Turn `current` back to the link `back`, with `to` kept as
     /// turned back first: a run stopped between the two takes the
     /// commit no second time. A link that can't be moved takes the
@@ -321,9 +350,13 @@ pub(crate) fn swap_built(
             noted: None,
         });
     }
-    if let Some((guarded, restarts, _)) = &read {
-        guarded.owe(now, *restarts)?;
-    }
+    let unsaid = match &read {
+        Some((guarded, restarts, before)) => {
+            guarded.owe(now, *restarts)?;
+            guarded.goes(now, *restarts, before.is_some())
+        }
+        None => None,
+    };
     let crossing = built
         .from
         .filter(|_| built.crosses && built.again.is_none())
@@ -346,7 +379,7 @@ pub(crate) fn swap_built(
     Ok(Swapped {
         done,
         unwarmed,
-        unkept,
+        unkept: unkept.or(unsaid),
         noted,
     })
 }

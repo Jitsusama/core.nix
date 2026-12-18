@@ -2,6 +2,16 @@
 //! of `current`, each wait a guard put on one and each swap turned back,
 //! a line each, and the commits turned back, a file each.
 //!
+//! A guarded swap is kept twice: that it goes, as the last thing before
+//! `current` moves, with how it comes back, and then what became of it.
+//! A swap that restarts what runs the package ends sessions, and until
+//! 18 December 2026 nothing said, before one, whether anything would
+//! turn it back: the first line of it was written once its reading
+//! after had ended, minutes on, and never where the run died between.
+//! So whoever reads the lines while a swap is being read, or after one
+//! that never came to an end, finds that it went, when, and whether a
+//! turn back stood behind it.
+//!
 //! A session that waited for a version to reach a machine was told by a
 //! message from whoever swapped it in, eight of them at one swap on 17
 //! December 2026. The lines are that telling, for whoever reads them:
@@ -28,6 +38,9 @@ pub const KEPT: usize = 200;
 /// What a line says happened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum What {
+    /// `current` is about to move for a guarded swap: kept first, with
+    /// how the swap comes back, and followed by what became of it.
+    Goes,
     /// `current` moved, and nothing read after it said otherwise.
     Moved,
     /// A version was built and its guard said it waits.
@@ -43,6 +56,7 @@ impl What {
     #[must_use]
     pub fn word(self) -> &'static str {
         match self {
+            Self::Goes => "goes",
             Self::Moved => "moved",
             Self::Waits => "waits",
             Self::TurnedBack => "turned_back",
@@ -51,9 +65,15 @@ impl What {
     }
 
     fn of(word: &str) -> Option<Self> {
-        [Self::Moved, Self::Waits, Self::TurnedBack, Self::Unread]
-            .into_iter()
-            .find(|what| what.word() == word)
+        [
+            Self::Goes,
+            Self::Moved,
+            Self::Waits,
+            Self::TurnedBack,
+            Self::Unread,
+        ]
+        .into_iter()
+        .find(|what| what.word() == word)
     }
 }
 
@@ -70,8 +90,8 @@ pub struct Move {
     /// Whether its guard said it restarts something its person meets,
     /// where a guard was asked.
     pub restarts: Option<bool>,
-    /// Why it waits, was turned back or went unread, or what its
-    /// reading said as it kept a move.
+    /// Why it waits, was turned back or went unread, what its reading
+    /// said as it kept a move, or how a swap that goes comes back.
     pub why: Option<String>,
 }
 
@@ -126,6 +146,11 @@ impl Move {
         let from = self.from.as_deref().map_or("nothing", &short);
         let why = self.why.as_deref().unwrap_or("why wasn't said");
         match self.what {
+            // The newest line only while the swap is being read, or
+            // where the link couldn't be moved after it was kept.
+            What::Goes => {
+                format!("{name}: going since {at}, from {from} to {to}, and not read yet: {why}")
+            }
             What::Moved => match &self.why {
                 Some(said) => format!(
                     "{name}: last moved at {at}, from {from} to {to}, its reading saying: {said}"
@@ -160,7 +185,9 @@ pub(crate) fn line(moved: &Move) -> Value {
     })
 }
 
-pub(crate) fn read(line: &str) -> Option<Move> {
+/// The line of the file `line` is, where it reads as one.
+#[must_use]
+pub fn read(line: &str) -> Option<Move> {
     let value: Value = serde_json::from_str(line).ok()?;
     Some(Move {
         at: value["at"].as_u64()?,
