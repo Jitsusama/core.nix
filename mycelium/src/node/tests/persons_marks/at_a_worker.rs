@@ -5,9 +5,9 @@
 //! with the machine that made this one is marked for that link's
 //! end alone, at the node's own socket; its mark is told once, on
 //! the connection that holds a presence going by its address; a
-//! start's mark is told once, on the connection that holds the
-//! session asked for; and all the marks together stop at the node's
-//! whole bound.
+//! start's mark is told on the connection that holds the session
+//! asked for, as often as it asks; and all the marks together stop
+//! at the node's whole bound.
 
 use super::super::super::worker::Holdings;
 use super::super::super::worker::tests::reads::client_with;
@@ -17,14 +17,14 @@ use super::super::carries_itself::skiff_worker_machine;
 use super::*;
 
 /// The session a worker's pi presents, and the address it goes by.
-const SESSION: (&str, &str) = ("01b2", "7WRKR1");
+pub(super) const SESSION: (&str, &str) = ("01b2", "7WRKR1");
 
 /// The hold this process runs below on the worker machine.
 const HOLD: &str = "5e551011";
 
 /// What `machine`'s worker socket answers `ask`, the first ask of a
 /// connection of its own that presents nothing.
-async fn asked_alone(machine: &Shared<Memory>, ask: Value) -> Value {
+pub(super) async fn asked_alone(machine: &Shared<Memory>, ask: Value) -> Value {
     let machine = machine.clone();
     let asking =
         tokio::task::spawn_blocking(move || client_with(&machine, &Holdings::default()).ask(&ask));
@@ -34,7 +34,7 @@ async fn asked_alone(machine: &Shared<Memory>, ask: Value) -> Value {
 /// What `asking` makes of one connection to `machine`'s worker
 /// socket that has presented [`SESSION`], as a worker's pi presents
 /// it, and of `machine` itself.
-async fn present_then<Made, Asking>(machine: &Shared<Memory>, asking: Asking) -> Made
+pub(super) async fn present_then<Made, Asking>(machine: &Shared<Memory>, asking: Asking) -> Made
 where
     Made: Send + 'static,
     Asking: FnOnce(&mut Client, &Shared<Memory>) -> Made + Send + 'static,
@@ -59,7 +59,7 @@ where
 
 /// What `machine`'s worker socket answers each of `asks` in turn on
 /// one connection that first presents [`SESSION`].
-async fn asked_present(machine: &Shared<Memory>, asks: Vec<Value>) -> Vec<Value> {
+pub(super) async fn asked_present(machine: &Shared<Memory>, asks: Vec<Value>) -> Vec<Value> {
     present_then(machine, move |held, _| {
         asks.iter().map(|ask| held.ask(ask)).collect()
     })
@@ -77,7 +77,7 @@ fn joined_by(machine: &Shared<Memory>, joined: u32) {
 }
 
 /// The word that a line of `words` was typed in `session` now.
-fn typed_now(session: &str, words: &str) -> Value {
+pub(super) fn typed_now(session: &str, words: &str) -> Value {
     json!({"Typed": {"session": session, "sha": sum_of(words.as_bytes()), "at": now_ms()}})
 }
 
@@ -389,10 +389,10 @@ async fn marks_past_the_whole_bound_lose_the_oldest_of_all_whichever_kind() {
 
 // A worker's door proves which connection holds a session, so a
 // start's mark is told there only on the connection that holds the
-// session asked for, and once. Any other is refused, saying where
-// it is asked, and a refusal drops no mark.
+// session asked for, and to that session again. Any other is
+// refused, saying where it is asked, and a refusal binds no mark.
 #[tokio::test]
-async fn a_starts_mark_is_told_once_on_the_connection_that_holds_the_session_asked_for() {
+async fn a_starts_mark_is_told_on_the_connection_that_holds_the_session_asked_for_and_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
     let skiff = steered::skiff_listening(&dir);
@@ -412,7 +412,8 @@ async fn a_starts_mark_is_told_once_on_the_connection_that_holds_the_session_ask
     assert_eq!(
         first,
         &json!({"Ok": {"WasStarted": {"surface": "launcher", "at": at, "typed": false}}}),
-        "wanted the mark whole, after two refusals that dropped nothing"
+        "wanted the mark whole, after two refusals that bound nothing"
     );
-    assert_eq!(second, &none_of("WasStarted"), "wanted it told once");
+    assert!(at.is_some(), "wanted the mark to say when: {first}");
+    assert_eq!(second, first, "wanted its session told again");
 }

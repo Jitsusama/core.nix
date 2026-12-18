@@ -5,8 +5,10 @@
 //! where the node saw the person's own login ask it, and its mark is
 //! told once, to the session it was sent to; a start is marked where
 //! the node began it here for the person's own login, and its mark
-//! is told once, to a pi it proves owns the session it asks for;
-//! and every refusal is one line that ends on a way.
+//! is told to the first session whose proved pi asks of it, and to
+//! that session again; a node begun again answers of each as the
+//! node that laid it would; and every refusal is one line that ends
+//! on a way.
 //!
 //! Each case asks in the line a client writes and reads the line a
 //! client reads, and names no type of the marks, so each is refused
@@ -16,6 +18,7 @@
 use super::*;
 
 mod at_a_worker;
+mod begun_again;
 mod cleared;
 mod passed;
 mod started;

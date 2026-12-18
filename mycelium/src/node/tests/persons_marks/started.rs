@@ -2,12 +2,12 @@
 //! here a sprout it saw the person's own login ask, named by the sum
 //! of the first words that start hands its session, bearing the
 //! surface the node proved and whether the sprout said its words
-//! were typed there; told once, to a pi the node proves owns the
-//! session it asks for, and to no other asker. A sprout says its
-//! words were typed there only from a session the person signed in
-//! to at the machine's own screen and keys, or as the program the
-//! node proves asks for the surface it names, in words and for no
-//! cell.
+//! were typed there; told to the first session whose proved pi asks
+//! of it, and to that session again, and to no other asker. A
+//! sprout says its words were typed there only from a session the
+//! person signed in to at the machine's own screen and keys, or as
+//! the program the node proves asks for the surface it names, in
+//! words and for no cell.
 
 use super::super::sprout_said::surface::the_portals::{PROVED, portal_asks};
 use super::super::sprout_said::surface::{UNIT, grouped, handed, skiff_proving};
@@ -74,7 +74,7 @@ const TYPED_AN_AGENTS: &str = "`typed_here` says the person typed a sprout's wor
 
 /// The person's sprout of new work on skiff, begun in `dir`'s
 /// harbour, as the line a client writes says it, saying `more` too.
-fn sprout_saying(dir: &Path, more: &Value) -> Value {
+pub(super) fn sprout_saying(dir: &Path, more: &Value) -> Value {
     let mut asked = serde_json::to_value(sprout_on_skiff(dir)).expect("a sprout is JSON");
     for (key, said) in more.as_object().into_iter().flatten() {
         asked[key] = said.clone();
@@ -85,7 +85,7 @@ fn sprout_saying(dir: &Path, more: &Value) -> Value {
 /// What `skiff` answers the sprout `asked`, read as a node of this
 /// build reads the line, once it has waited a moment for a session
 /// of it.
-async fn sprouted(skiff: &Shared<Memory>, asked: Value) -> Value {
+pub(super) async fn sprouted(skiff: &Shared<Memory>, asked: Value) -> Value {
     let asked = serde_json::from_value::<Sprout>(asked);
     let asked = asked.expect("wanted a sprout this node reads");
     let answer = skiff.sprouted_within(asked, Duration::from_millis(20));
@@ -115,8 +115,26 @@ pub(super) fn was_started(session: &str, sha: &str) -> Value {
 }
 
 /// `skiff` as it answers [`PI`], the pi that owns [`SESSION`].
-fn its_pi(skiff: &Shared<Memory>) -> Shared<Memory> {
+pub(super) fn its_pi(skiff: &Shared<Memory>) -> Shared<Memory> {
     asked_by(skiff, PI, Some(started_at(PI)))
+}
+
+/// A second session on skiff, and the pi proved to own it.
+pub(super) const WHARFS: (&str, i32) = ("s-wharf", P7101);
+
+/// Has `skiff`, under `dir`, hold the session [`WHARFS`] too,
+/// listening there as WHARF1, its pi proved as [`PI`] is of its
+/// own, and answers `skiff` as that pi asks it.
+pub(super) fn wharfs_pi(skiff: &Shared<Memory>, dir: &Path) -> Shared<Memory> {
+    let (session, pid) = WHARFS;
+    let socket = dir.join("node.sock");
+    let mut presence = listening(session, &["WHARF1"]);
+    presence["owner"] = json!({"pid": pid, "startTicks": started_at(pid)});
+    skiff.store.start_here(session, presence, true);
+    skiff.read_sessions();
+    pi_runs(&socket, pid, UNFENCED);
+    holds_log(&socket, pid, session);
+    asked_by(skiff, pid, Some(started_at(pid)))
 }
 
 // A start's first words say who sprouted it, and any process of the
@@ -124,11 +142,13 @@ fn its_pi(skiff: &Shared<Memory>) -> Shared<Memory> {
 // node marks the starts it began itself for an asker it saw was the
 // person's own login, and the session asks whether its first words
 // are such a start's: by their sum, which no other words share. It
-// is told once, so a second pi handed the same words is vouched by
-// no mark of the first; a miss and a refusal drop nothing; and only
-// a pi the node proves owns the session it asks for is told.
+// is told to one session, the first whose pi asks, and to that
+// session again, since its pi begins again and asks anew; so a
+// second session handed the same words is vouched by no mark of the
+// first. A miss and a refusal bind nothing, and only a pi the node
+// proves owns the session it asks for is told.
 #[tokio::test]
-async fn a_start_the_persons_login_asks_is_marked_and_its_mark_told_once_to_a_proved_pi() {
+async fn a_starts_mark_is_told_to_the_first_session_whose_proved_pi_asks_and_to_no_second() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
     let skiff = skiff_listening(&dir);
@@ -163,12 +183,18 @@ async fn a_start_the_persons_login_asks_is_marked_and_its_mark_told_once_to_a_pr
     assert_eq!(
         answer,
         json!({"Ok": {"WasStarted": {"surface": "launcher", "at": at, "typed": false}}}),
-        "wanted the mark whole, after two refusals and a miss that dropped nothing"
+        "wanted the mark whole, after two refusals and a miss that bound nothing"
+    );
+    let wharfs = wharfs_pi(&skiff, &dir);
+    assert_eq!(
+        said(&wharfs, &was_started(WHARFS.0, &sha)).await,
+        none_of("WasStarted"),
+        "wanted a second session handed the same words told nothing"
     );
     assert_eq!(
         said(&pi, &was_started(SESSION, &sha)).await,
-        none_of("WasStarted"),
-        "wanted the mark told once"
+        answer,
+        "wanted the session it was told to told again, as a pi of it begun again asks"
     );
 }
 
@@ -176,7 +202,8 @@ async fn a_start_the_persons_login_asks_is_marked_and_its_mark_told_once_to_a_pr
 // were typed at it is said by the sprout: the mark says so only of
 // a sprout that said it, asked from the person's own login. Two
 // starts of the same words keep a mark each, the older told first,
-// so neither session is told the other's.
+// each to the first session that asks of it, so neither session is
+// told the other's.
 #[tokio::test]
 async fn a_sprout_that_says_its_words_were_typed_there_is_marked_typed_beside_one_that_didnt() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -189,16 +216,16 @@ async fn a_sprout_that_says_its_words_were_typed_there_is_marked_typed_beside_on
     let typed = json!({"typed_here": true});
     let (again, _held_too) = begun(&skiff, &dir, typed).await;
     assert_eq!(sha, again, "wanted the same words handed both starts");
-    let pi = its_pi(&skiff);
+    let (pi, wharfs) = (its_pi(&skiff), wharfs_pi(&skiff, &dir));
     let mut told = Vec::new();
-    for _ in 0..3 {
-        let answer = said(&pi, &was_started(SESSION, &sha)).await;
+    for (asker, session) in [(&pi, SESSION), (&wharfs, WHARFS.0), (&pi, SESSION)] {
+        let answer = said(asker, &was_started(session, &sha)).await;
         told.push(answer.pointer("/Ok/WasStarted/typed").cloned());
     }
     assert_eq!(
         told,
-        [Some(json!(false)), Some(json!(true)), None],
-        "wanted the older start's mark, then the typed one's, then none"
+        [Some(json!(false)), Some(json!(true)), Some(json!(false))],
+        "wanted the older start's mark, then the typed one's, then the first's own again"
     );
 }
 
@@ -236,10 +263,10 @@ async fn a_sprout_that_begins_nothing_here_keeps_no_mark() {
         "wanted nothing begun for a machine no link reaches: {answer}"
     );
     let (sha, _held) = begun(&skiff, &dir, json!({})).await;
-    let pi = its_pi(&skiff);
+    let (pi, wharfs) = (its_pi(&skiff), wharfs_pi(&skiff, &dir));
     let mut told = Vec::new();
-    for _ in 0..2 {
-        let answer = said(&pi, &was_started(SESSION, &sha)).await;
+    for (asker, session) in [(&pi, SESSION), (&wharfs, WHARFS.0)] {
+        let answer = said(asker, &was_started(session, &sha)).await;
         told.push(answer.pointer("/Ok/WasStarted/surface").cloned());
     }
     assert_eq!(

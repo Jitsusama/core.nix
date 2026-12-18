@@ -34,7 +34,7 @@ pub(super) fn skiff_listening(dir: &Path) -> Shared<Memory> {
 
 /// What `skiff` answers a steer of `words` told to [`ADDRESS`], the
 /// ask saying the surface launcher asks it.
-async fn told(skiff: &Shared<Memory>, words: Value) -> Value {
+pub(super) async fn told(skiff: &Shared<Memory>, words: Value) -> Value {
     let steer = json!({"address": ADDRESS, "steer": words, "surface": "launcher"});
     said(skiff, &json!({"Steer": steer})).await
 }
@@ -42,7 +42,7 @@ async fn told(skiff: &Shared<Memory>, words: Value) -> Value {
 /// The one file in the inbox [`ADDRESS`] has under `dir`, by its
 /// name and the sum of its bytes, as a session that takes it says
 /// them.
-fn delivered(dir: &Path) -> (String, String) {
+pub(super) fn delivered(dir: &Path) -> (String, String) {
     let inbox = dir.join("steer").join(ADDRESS);
     let mut files: Vec<PathBuf> = fs::read_dir(&inbox)
         .into_iter()
@@ -61,7 +61,7 @@ fn delivered(dir: &Path) -> (String, String) {
 
 /// The ask of the steer written as `name`, its bytes of the sum
 /// `sha`, sent to [`ADDRESS`] in its own letters.
-fn was_steered(name: &str, sha: &str) -> Value {
+pub(super) fn was_steered(name: &str, sha: &str) -> Value {
     json!({"WasSteered": {"address": "here01", "name": name, "sha": sha}})
 }
 
