@@ -43,7 +43,26 @@ describe("the folder a scratch's parts are kept in, right in a scratch", () => {
 		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "read\n" });
 	});
 
+	it("is passed over where it holds the parts of a pass sent ahead, and the folder one is laid in", async () => {
+		const at = places();
+		wrote(at.scratch, "notes.md", "read\n");
+		wrote(at.scratch, "bulk/kestrel/0199aaaa.ahead.3.1.tar", "a part\n");
+		wrote(at.scratch, "bulk/kestrel/0199aaaa.ahead.3.2.tar.partial", "half\n");
+		wrote(at.scratch, "bulk/osprey/0199bbbb.ahead/labs/a.bin", "laid\n");
+
+		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
+		expect(heldIn(join(at.into, NAME))).toEqual({ "notes.md": "read\n" });
+	});
+
 	it.each([
+		[
+			"a pass's part numbered from nothing",
+			"bulk/kestrel/0199aaaa.ahead.0.1.tar",
+		],
+		[
+			"a file named as the folder a pass is laid in",
+			"bulk/kestrel/0199aaaa.ahead",
+		],
 		["a file right in it", "bulk/measured.csv"],
 		["a file beside a machine's parts", "bulk/kestrel/notes.md"],
 		["a folder beside a machine's parts", "bulk/kestrel/runs/1.log"],

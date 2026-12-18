@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	A_FOLDER,
 	type AheadSaid,
 	aheadFileOf,
 	aheadFolderOf,
@@ -35,11 +36,18 @@ const TO = "osprey";
 
 const SUM = "a".repeat(64);
 
-/** A file as a walk found it, `bytes` long, written for the `nth` time. */
-const found = (bytes: number, nth = 1): Standing => ({
+/**
+ * A file as a walk found it, `bytes` long, written for the `nth`
+ * time, at a time that many seconds on unless `modified` says one.
+ */
+const found = (bytes: number, nth = 1, modified = 100 + nth): Standing => ({
 	size: bytes,
 	signature: `${bytes}.${nth}`,
+	modified,
 });
+
+/** A folder as a walk found it. */
+const folder: Standing = { size: 0, signature: A_FOLDER, modified: 100 };
 
 /** The files a walk found, by path. */
 const walk = (files: Record<string, Standing>) =>
@@ -251,6 +259,38 @@ describe("what a pass sends", () => {
 		);
 
 		expect([...changed.goes]).toEqual(["b.md"]);
+	});
+
+	it("takes away first a file whose time went back", () => {
+		const sent = first({ "a.md": found(3, 1, 500) });
+
+		const changed = changedSince(walk({ "a.md": found(4, 2, 400) }), sent);
+
+		expect([...changed.goes]).toEqual(["a.md"]);
+		expect(changed.gone).toEqual(["a.md"]);
+	});
+
+	it("takes it away by the latest time any pass sent it with", () => {
+		const one = first({ "a.md": found(3, 1, 500) });
+		const two = next(one, { "a.md": found(4, 2, 400) });
+
+		const changed = changedSince(walk({ "a.md": found(5, 3, 450) }), two);
+
+		expect(changed.gone).toEqual(["a.md"]);
+	});
+
+	it("takes away first a folder that is now a file, and a file now one", () => {
+		const sent = first({
+			labs: folder,
+			"labs/b.bin": found(9),
+			notes: found(2),
+		});
+		const now = walk({ labs: found(7), notes: folder, "notes/a.md": found(1) });
+
+		const changed = changedSince(now, sent);
+
+		expect([...changed.goes]).toEqual(["labs", "notes", "notes/a.md"]);
+		expect(changed.gone).toEqual(["labs", "labs/b.bin", "notes"]);
 	});
 
 	it("sends again a file its packing left out, and names it gone if it goes", () => {
