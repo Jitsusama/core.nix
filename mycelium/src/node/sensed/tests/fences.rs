@@ -171,12 +171,9 @@ async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() 
 /// Every machine the node of these tests lists, as a unit.
 const LISTED: &str = "machines/skiff";
 
-// A row of 18 December 2026: a session on a worker machine, in an agent's
-// fence, sensed the machines its maker lists, to be told once one ran a
-// newer build, and its maker said the unit shut to a cell so fenced, while
-// a strict cell there was told. What a node lists of itself was open by
-// the strictest fence's reading alone, which asks whose the source is; the
-// looser one read the table's lists, which never name it.
+// What a node lists of itself is open by whose the source is, which the
+// table's lists never name: so a machine's fenced or unfenced cell, judged
+// by those lists, is told of it as a strict one is, and never less.
 #[tokio::test]
 async fn what_home_lists_of_itself_is_told_to_a_machines_cell_whatever_fence_it_runs_in() {
     let dir = tempfile::tempdir().expect("a folder");
