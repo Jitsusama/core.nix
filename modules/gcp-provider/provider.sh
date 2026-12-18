@@ -1428,6 +1428,7 @@ adopt_boot() {
 # which runs carry one, so none compresses.
 reach() {
   local name=$1 dir=$2 user=$3 key=$4 terminal=$5 compression=$6 zone pinned every=15
+  local greet=13 started now
   shift 6
   zone=$(<"${dir}/zone")
   # An attach, as mycelium never compressed, is a person's window on a
@@ -1459,6 +1460,16 @@ reach() {
   # wait for the greeting (OpenSSH's ConnectTimeout, read by a run of
   # OpenSSH 10.6p1): a sshd that greets and then stalls before a session
   # opens is not ended by it, and nothing here bounds that stretch.
+  # In the minute after a start here ended (start_place's `started`),
+  # the bound is 6 s, twice the slowest dial read into a machine whose
+  # sshd listened, 2.9 s: a tunnel opened before sshd listens brings no
+  # greeting, so at 13 s home's first dial to a machine coming up hung
+  # 29.5 s and its login landed 5.4 and 12.3 s after sshd could answer
+  # (20JEF4 4b1f6f40, ZOW21A e2752de8). A start is one machine's, so no
+  # herd comes of it. A stamp ahead of now is taken as old.
+  started=$(cat "${dir}/started" 2>/dev/null) || started=
+  printf -v now '%(%s)T' -1
+  [[ ! "${started}" =~ ^[0-9]{1,12}$ ]] || ((now < started || now - started >= 60)) || greet=6
   kept_by "${name}"
   local through=${tunnel_gcloud} way=''
   [[ ! -s "${dir}/tunnel" ]] || way=$(<"${dir}/tunnel")
@@ -1467,7 +1478,7 @@ reach() {
     -o ForwardAgent=no -o ForwardX11=no -o PermitLocalCommand=no -o ServerAliveCountMax=3
     -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias="${name}"
     -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="${dir}/known_hosts"
-    -o ServerAliveInterval="${every}" -o Compression="${compression}" -o ConnectTimeout=13
+    -o ServerAliveInterval="${every}" -o Compression="${compression}" -o ConnectTimeout="${greet}"
     -o ProxyCommand="${keeping}${through} compute start-iap-tunnel ${name} 22 --listen-on-stdin --project=${project} --zone=${zone} --verbosity=error")
   # mycelium's master is a link's, which compresses. An attach, as
   # mycelium too, is a terminal that never compresses, and over a link's
