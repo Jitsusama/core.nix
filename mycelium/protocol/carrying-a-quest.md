@@ -1914,8 +1914,10 @@ from what a session says of itself:
   may switch its fence on after its pi began. So the node looks at
   its sessions' processes as their presences change, at most every
   two seconds, and keeps the strictest fence each was ever seen in as
-  `fences.json` beside `carries.jsonl`, which no session lowers. A
-  carry is judged by the strictest of what the presence names, what
+  `fences.json` beside `carries.jsonl`, which no session lowers of
+  itself: one seen in the agent fence by mistake is lowered only as
+  the node is asked by an asker it shows unfenced (A Fence Lowered).
+  A carry is judged by the strictest of what the presence names, what
   the process shows now and what was seen before, so a session once
   seen strict that later names a looser fence is refused. Where that
   file can't be read or kept, every ordered carry is refused. A

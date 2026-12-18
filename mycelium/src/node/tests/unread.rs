@@ -46,10 +46,10 @@ async fn a_hold_whose_record_is_longer_than_is_read_is_ended_for_the_person_alon
     let test = format!("{}::{TEST}", module_path!());
     let holding = crate::stand_in::listens(&answers, &test, false);
     let ends = || {
-        let end = Request::End {
+        let end = Request::End(crate::wire::EndAsked {
             held: "10a9".to_owned(),
             tree: None,
-        };
+        });
         ask(socket.clone(), end)
     };
 

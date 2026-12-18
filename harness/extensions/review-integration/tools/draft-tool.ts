@@ -44,9 +44,17 @@ const DRAFT_PARAMETERS = Type.Object({
 		{ description: "What to do with the draft." },
 	),
 	change: Type.Optional(
-		Type.String({ description: "The hosted change under review." }),
+		Type.String({
+			description:
+				"The hosted change under review: URL, short form, or a number alone, read in the checkout repo names or the session stands in.",
+		}),
 	),
-	repo: Type.Optional(Type.String({ description: "Checkout path." })),
+	repo: Type.Optional(
+		Type.String({
+			description:
+				"Checkout path, for a range or a change named by number alone.",
+		}),
+	),
 	base: Type.Optional(Type.String({ description: "Base of a range." })),
 	head: Type.Optional(
 		Type.String({

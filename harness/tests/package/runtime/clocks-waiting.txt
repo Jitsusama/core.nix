@@ -569,8 +569,6 @@ lib/internal/errors/model-failure.ts FIRST_WAIT_MS
 lib/internal/errors/model-failure.ts LONGEST_WAIT_MS
 lib/internal/fence/compile-cache-aging.ts AGE_EVERY_MS
 lib/internal/fence/compile-cache-aging.ts IDLE_IN_STATE_MS
-lib/internal/fence/compile-cache-sweep.ts IDLE_COMPILED_MS
-lib/internal/fence/compile-cache-sweep.ts SWEEP_EVERY_MS
 lib/internal/fence/fence-args-file.ts SWEEP_EVERY_MS
 lib/internal/fence/fence-args-file.ts UNUSED_FOR_MS
 lib/internal/fence/fence-census.ts SIGHTING_LASTS_MS

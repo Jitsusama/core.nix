@@ -44,6 +44,9 @@ What `../wire.rs` keeps apart from itself for its length:
   the node's answer.
 - `draft.rs`: a message as a client writes it, for the node to give
   its id and time.
+- `end.rs`: a held session ended for good, as whoever may end it
+  asks a node, and as the node of its starter's machine asks for
+  that cell.
 - `end_orphan.rs`: what a client from before asks to end a held
   session for the cell that led its ended starter, read and refused.
 - `entries.rs`: what is asked of a session's entries and of a recall,
@@ -80,6 +83,8 @@ What `../wire.rs` keeps apart from itself for its length:
   line each is answered.
 - `lend_beside.rs`: what a link's end asks to lend a model call to
   the machine beside that dialled it.
+- `lower.rs`: a session's fence to lower, as a socket is asked for
+  it, with its bounds, and the lowering a node keeps and answers.
 - `machine_senses.rs`: what a machine asks to be told of what its
   cells sense: its source and units, and what tells one ask from the
   next.
@@ -106,6 +111,8 @@ What `../wire.rs` keeps apart from itself for its length:
   wire's own such an ask names its view by.
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
+- `orchestrates.rs`: what a session says it orchestrates, which a
+  node answers and keeps nothing of.
 - `passed.rs`: a pick passed on: what the end of a node's link
   with the machine a pick was made on hands that node, for a
   session living on another machine again, read whatever its shape
@@ -145,8 +152,11 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
-- `sensed_within.rs`: what a cell asks to be told once a record of
-  its own has moved, or once its wait has passed.
+- `sense.rs`: what a receptor found its units hold, and what a
+  place that is no cell asks to sense of the node itself.
+- `sensed_within.rs`: what a cell asks to be told of what it
+  senses: at once, once a record of its own has moved, or once its
+  wait has passed.
 
 - `secret.rs`: a secret's value on its way to the one command the
   person approved for it, and the bounds it is held to.
@@ -178,6 +188,8 @@ What `../wire.rs` keeps apart from itself for its length:
   and a link carry it.
 - `take.rs`: a signed build a machine is asked to take, as a client
   or the end of a link asks it of a node.
+- `take_stood.rs`: the ask how the take of the build a machine
+  runs went.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.

@@ -95,10 +95,10 @@ import { TIMER_WORK } from "../../lib/internal/shell/timer-work.ts";
 import { HAND_OFF_MS, runsNested, spoken } from "../../lib/jobs/hand-off.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import { type AgentBash, agentBash, type ShellSettings } from "./agent-bash.ts";
+import { agesCompiledCode } from "./compiled-code.ts";
 import { askNothingOnScreen } from "./environment.ts";
 import { labelOf, runOrHandOff } from "./hand-off.ts";
 import { outlivingIt } from "./outliving.ts";
-import { agesTempCode } from "./temp-code.ts";
 import { takeUpTimer } from "./timer-again.ts";
 
 /** The settings pi builds its own bash with, as this project sees them. */
@@ -247,9 +247,10 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 	// Before anything this process starts: no git or ssh of pi's own asks
 	// on the person's screen (environment.ts).
 	askNothingOnScreen();
-	// As a run ends, never at a start: the compiled code pis share in
-	// the temporary folder is kept bounded by a pass of its own.
-	agesTempCode(pi);
+	// As a run ends, never at a start: the compiled code pis share, in
+	// the temporary folder and in the login's runtime folder, is kept
+	// bounded by a pass of its own.
+	agesCompiledCode(pi);
 	// With sudo's road out of the fence, which only this bash takes, and
 	// only where the machine's image allows it (fence-sudo.ts).
 	const sandbox = sessionsSudo(sandboxFor());

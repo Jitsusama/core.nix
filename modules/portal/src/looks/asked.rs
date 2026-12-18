@@ -183,6 +183,7 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
         told,
         names: Some(names),
         left,
+        back: None,
     };
     // Said last under what it tells, so no answer is picked over a
     // body he takes for whole.

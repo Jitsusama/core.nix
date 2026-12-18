@@ -39,8 +39,9 @@ export const MERGE_ASKED_AT_MOST = 3;
 /**
  * What holding a head to its repository's gate came to, where it
  * wasn't refused: the head a gate passed and the base it lands on,
- * the gate where one ran, what was said of a yes that stood or of a
- * base that moved, or why no gate is named.
+ * the gate where one ran, what was said of a yes that stood, of one
+ * not taken for a path weighed against the whole tree or of a base
+ * that moved, or why no gate is named.
  */
 export interface Held {
 	readonly passed?: string;

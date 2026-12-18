@@ -22,7 +22,9 @@
 //! start, since that is when it is read, and goes when a later start
 //! of a command named for that hold succeeds, or when a hold begins
 //! again as that id ([`super::forget`]). It is the holder's own, one a
-//! hold: no node keeps or counts it.
+//! hold: no node keeps or counts it. A node that tells what it says
+//! marks beside it that it did ([`told`]), and the mark goes when it
+//! does.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -112,6 +114,27 @@ pub fn path(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.unstarted"))
 }
 
+/// Where the node of this machine marks that it told what the holder
+/// of the hold `id` in `dir` tried: the node's own word beside the
+/// hold, holding when the start it told of failed, so a node started
+/// after it tells none twice. It goes whenever what was tried goes.
+#[must_use]
+pub fn told(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{id}.unstarted.told"))
+}
+
+/// The holds in `dir` of which something tried is kept, by their
+/// ids, from one reading of the folder.
+#[must_use]
+pub fn kept_in(dir: &Path) -> Vec<String> {
+    let entries = fs::read_dir(dir).into_iter().flatten();
+    let names = entries.filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    names
+        .filter_map(|name| name.strip_suffix(".unstarted").map(str::to_owned))
+        .filter(|id| crate::hold::is_an_id(id))
+        .collect()
+}
+
 /// `word` as it is kept and said: at most `most` characters, none a
 /// terminal would act on.
 fn kept_word(word: &str, most: usize) -> String {
@@ -183,10 +206,12 @@ pub fn read(dir: &Path, id: &str) -> Option<Unstarted> {
 }
 
 /// Takes away what is kept of the hold `id` in `dir`, as a start of a
-/// command named for it that succeeds does.
+/// command named for it that succeeds does, and with it the node's
+/// mark that it told it ([`told`]).
 pub fn forget(dir: &Path, id: &str) {
     // One never kept leaves nothing to take away.
     let _ = fs::remove_file(path(dir, id));
+    let _ = fs::remove_file(told(dir, id));
 }
 
 #[cfg(test)]
@@ -298,5 +323,53 @@ mod tests {
         keep(dir.path(), &tried("t8")).expect("it is kept again");
         crate::hold::outcome::forget(dir.path(), "t8");
         assert_eq!(read(dir.path(), "t8"), None, "a hold begun again as its id");
+    }
+
+    // A node marks beside a hold that it told what its holder tried.
+    // A mark that outlived what it is of would say a later failure of
+    // that hold was told, were it written at the same moment, and
+    // would lie in the folder for good.
+    #[test]
+    fn the_nodes_mark_that_it_told_goes_whenever_what_was_tried_goes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mark = told(dir.path(), "t9");
+        assert_eq!(
+            mark,
+            dir.path().join("t9.unstarted.told"),
+            "the mark lies beside what was tried, named for its hold"
+        );
+        let each: [fn(&Path, &str); 2] = [forget, crate::hold::outcome::forget];
+        for forgets in each {
+            keep(dir.path(), &tried("t9")).expect("it is kept");
+            fs::write(&mark, "2026-12-18T05:44:10Z").expect("the node marks it told");
+            forgets(dir.path(), "t9");
+            assert!(!mark.exists(), "the mark goes with it");
+        }
+    }
+
+    // The node reads which holds keep something tried at each look it
+    // makes, so it reads the folder once and opens no record: only
+    // what is named as an id's own file counts, never a mark, a part
+    // written one or a name that is no id.
+    #[test]
+    fn the_holds_that_keep_something_tried_are_listed_by_their_ids() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        assert!(kept_in(dir.path()).is_empty(), "none kept");
+        for id in ["b2", "a1"] {
+            keep(dir.path(), &tried(id)).expect("it is kept");
+        }
+        fs::write(told(dir.path(), "c3"), "a mark alone").expect("written");
+        fs::write(dir.path().join(".d4.unstarted.part"), "{").expect("written");
+        fs::write(dir.path().join("no id.unstarted"), "{}").expect("written");
+        fs::write(dir.path().join("a1.ended"), "{}").expect("written");
+
+        let mut kept = kept_in(dir.path());
+        kept.sort();
+
+        assert_eq!(
+            kept,
+            ["a1", "b2"],
+            "each hold a holder kept a failed start of, and no other file's"
+        );
     }
 }

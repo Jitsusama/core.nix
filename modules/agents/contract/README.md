@@ -389,9 +389,9 @@ and its folder's name), the door finds no row of Code's.
   one); Map; Pause or Resume; Park (`verb:agent:park`); Wake; Carry Home;
   Stop; Close; and last Copy It
   (`verb:copy`), which copies what today's row of its session does: its
-  quest's id, or for a cell on no quest its addresses. A session says
-  its own quest, so an id is one only in an id's shape (letters, digits
-  and dashes, 64 at most); any other is no quest here, on its row, on
+  hypha's id, or for a cell on no hypha its addresses. A session says
+  its own hypha, so an id is one only in an id's shape (letters, digits
+  and dashes, 64 at most); any other is no hypha here, on its row, on
   its page and in what an ended cell holds for its reopening. An ended cell's
   first act is Reopen, which the shell makes from what the row holds (see
   the lens of the ended, above). One out of reach has no act that must reach it:
@@ -648,7 +648,7 @@ Four groups, each after a gap:
    its row.
 
 `search` matches the start of a word of the title or short name, then the
-address, quest, folder, machine and repository, then words of its mission
+address, hypha, folder, machine and repository, then words of its mission
 and of the line it tells its peers; ended cells too; 50 at most. A
 closed orchestrator is found by it too, by its name and its title, as
 today's rows find one: no cell, so its row is the one Networks rests
@@ -665,7 +665,7 @@ there holds what a reopening needs (`held.closed`).
 The asks Cells answers, each on the daemon's socket:
 
 - `{"ask": "search", "place": "cells", "words": "reef"}` is answered as
-  the quests' search is: `keys`, the found in order; `rows`, each one's
+  the hyphae's search is: `keys`, the found in order; `rows`, each one's
   whole row by its key, since no watch serves a row for a cell that is
   not shown; `found`, how many in all; `grade`, 0, or 3 where nothing was
   found; and the `words` it answers. A `most` under fifty lists fewer,
@@ -759,7 +759,7 @@ are rows under it by `parent`, each with a steady id; then the names as
 | Part      | A cell                                   | A network                    | A machine                         |
 | --------- | ---------------------------------------- | ---------------------------- | --------------------------------- |
 | Standing  | doing, this turn, context                | none                         | none                              |
-| Work      | quest, plan, trees, runs, the queue      | none                         | none                              |
+| Work      | hypha, plan, trees, runs, the queue      | none                         | none                              |
 | Cells     | talks with, started by, started          | its cells, a lens            | the cells it holds, a lens        |
 | Networks  | the networks it is in                    | those it bridges to          | those it feeds                    |
 | Machines  | its machine, named Machine               | those it runs on             | those it links to                 |
@@ -790,9 +790,9 @@ On a cell's page as the daemon makes it today:
   line, so Plan says that id with the next item as its note, and Item
   the number ("none" where the item has none). No record the daemon
   hears says how many items a plan has, how many are done or its stage:
-  that is read through the Quest door (`quest/<id>`), where the
-  launcher's Quests place says it. Where its record says what it last
-  chose, the newest line of its quest's Journey, Plan has a drawer,
+  that is read through the Hypha door (`quest/<id>`), where the
+  launcher's Hyphae place says it. Where its record says what it last
+  chose, the newest line of its hypha's Journey, Plan has a drawer,
   `drawer:cell:<ADDRESS>:plan`, titled Plan, its one fact Journey with
   that line whole, and Peek is Plan's first act; a record that says
   none has no such drawer and no Peek. Runs, its jobs in the machine's
@@ -820,7 +820,7 @@ On a cell's page as the daemon makes it today:
   said in capitals: the node books a starter by the address it went by
   as it asked and follows it no further, so a starter that has since
   taken up another address is said as the old one. The cell itself
-  asking is none, as sessions of one quest share an address, and so is
+  asking is none, as sessions of one hypha share an address, and so is
   a `started_by` left out, null, empty or naming the cell itself: each
   is nothing said, and the page falls on. Any other `asked_by` the
   node says, and any other `started_by`, that nobody can be named
@@ -944,32 +944,32 @@ On a cell's page as the daemon makes it today:
     alone. Beside a floor of nothing it is that mark, and else "…"
     with why the watch says none: its harness counts no run.
 - A cell is its address, and a session's id is not. Beside its book by
-  session the watch keeps one by quest (`questsOver`: a quest's own
-  spend over the four spans, whatever sessions spent it, by the quest's
-  whole id). A cell on its own quest, one whose id ends in the cell's
-  address, is read by that quest wherever the book by quest names it
+  session the watch keeps one by hypha (`questsOver`: a hypha's own
+  spend over the four spans, whatever sessions spent it, by the hypha's
+  whole id). A cell on its own hypha, one whose id ends in the cell's
+  address, is read by that hypha wherever the book by hypha names it
   and a book by session names the cell's session, which says the watch
   reads that session's log: on its page, in its row in a list, its
   drawer's Spent Today, its figure among a machine's or a network's
-  costliest and each sum over it. Sessions of one quest share its
-  address, and each says the quest's figure, which a sum counts once
-  and a page's costliest list once. A cell on another's quest is read
+  costliest and each sum over it. Sessions of one hypha share its
+  address, and each says the hypha's figure, which a sum counts once
+  and a page's costliest list once. A cell on another's hypha is read
   by its session's id, so a helper's spend is in its own figure and in
-  that quest's cell's too. What a session spent on no quest is in no
-  quest's figure, so a cell read by quest can say less than its
-  session spent, and what earlier sessions of a quest spent on a
+  that hypha's cell's too. What a session spent on no hypha is in no
+  hypha's figure, so a cell read by hypha can say less than its
+  session spent, and what earlier sessions of a hypha spent on a
   machine whose logs the watch isn't brought is in none. A cell whose
   session no book by session names is read by that id: it says none
   only where its session is trusted (a network's page, below) and,
-  where the watch keeps a book by quest and the cell is on its own,
-  that book says `"questsOverNames": "month"` and leaves the quest
-  out; a quest it names spent under some session, so the cell is
+  where the watch keeps a book by hypha and the cell is on its own,
+  that book says `"questsOverNames": "month"` and leaves the hypha
+  out; a hypha it names spent under some session, so the cell is
   unread. Its Own, Its Runs, A Turn, Context Rebuilt and the
   day's graph are the watch's by session id alone. The contract's
   realm holds no `questsOver`, as a watch from before it; cases lay
   one.
-- Read by its id, under a watch that keeps no book by quest or of a
-  quest that book leaves out, a cell's spans are its session's alone.
+- Read by its id, under a watch that keeps no book by hypha or of a
+  hypha that book leaves out, a cell's spans are its session's alone.
   Where an earlier id held the cell's address, each span its
   id began inside says a floor, "$16+", and "…" where the id spent
   under a cent, with a drawer of its own (Peek, `verb:details`, after
@@ -983,19 +983,19 @@ On a cell's page as the daemon makes it today:
   cell's drawer says went on its councils and fleets beside Spent
   Today is a floor with them ("councils $4.00+"). A span that
   began after the id did says the amount. An earlier id is known only
-  so: the cell is on a quest whose id ends in its address, pi's id
+  so: the cell is on a hypha whose id ends in its address, pi's id
   opens with the instant it was made (a UUID of version 7), and the
-  day in the quest's id is before that instant's day, in UTC and where
+  day in the hypha's id is before that instant's day, in UTC and where
   Joel is alike. It is an inference, wrong three ways: an id begun on
-  the quest's own day is taken as the address's first, so a second
-  begun that day says whole what is short; a quest whose id holds no
-  day, as one a presence names bare, is never read so; and a quest
+  the hypha's own day is taken as the address's first, so a second
+  begun that day says whole what is short; a hypha whose id holds no
+  day, as one a presence names bare, is never read so; and a hypha
   filed a day before its cell's first id began says a floor of what
   is the whole. The spans are the watch's, weighed at the daemon's
   moment: today, the week from Monday and the month, each where Joel
   is, and its last hour from the start of the clock hour before this
   one, since it sums by the clock hour.
-- Among its identifying facts the quest's id is named Hypha Id
+- Among its identifying facts the hypha's id is named Hypha Id
   (`quest-id`), so no page says Hypha twice.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
@@ -1063,7 +1063,7 @@ On a cell's page as the daemon makes it today:
   nothing, as they keep no place for a mark, where its Today says
   "…".
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
-  what the cell's own quest delivered as the harness's daily measure
+  what the cell's own hypha delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
   and the open only where there are any, and "none live" where
   nothing is. The measure writes one file a UTC day in the folder
@@ -1073,7 +1073,7 @@ On a cell's page as the daemon makes it today:
   its written time or its length has changed. Only a plain file of 4
   MiB at the most is read, never a link or a pipe; one refused is
   journalled with why, once a write, and the other day's stands. A
-  quest's row there lists its changes under `live`, `merged` and
+  hypha's row there lists its changes under `live`, `merged` and
   `unknown`, each with a `ref`, an `at` and, where its host gave
   one, a `title`, and counts those `open` and `unread`. The
   counts are said only where the row says `whole` as true, says each
@@ -1086,7 +1086,7 @@ On a cell's page as the daemon makes it today:
   title is a host's words: it is held to one line and to eighty
   letters. The figure stands on every cell's page. With no file of
   those two days it says "…", as a count that exists and wasn't read;
-  of a cell on another's quest or none, and of a quest the file leaves
+  of a cell on another's hypha or none, and of a hypha the file leaves
   out, no count exists and it says "not counted". Either way its
   drawer says which. It says no amount, so it stands while the screen
   is shared.
@@ -1097,13 +1097,13 @@ On a cell's page as the daemon makes it today:
   the drawer says `eyebrowNames` and the shell sets them as written,
   not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
-  Answer, read or not, and while he hasn't read it names the talk as
-  `reads`: no stay on the drawer reads it, only a key of his, his Go To
-  the cell or his Talk showing the answer, said by the ask the shell
-  sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
-  writes that one as `drawer:cell:KELP01`. While a talk of his is still
-  on its way it leads with You Asked and How It Went instead, the stage
-  in Talks' words, and names nothing to read. Where its presence says
+  Answer, read or not, and names no talk to read: no stay on the drawer
+  reads it, only a key of his, his Go To the cell or his Talk showing
+  the answer, said by the ask the shell sends today
+  (`{"ask": "heard", "address": "KELP01"}`). The contract writes that
+  one as `drawer:cell:KELP01`. While a talk of his is still on its way
+  it leads with You Asked and How It Went instead, the stage in Talks'
+  words. Where its presence says
   when he last wrote in it (`spoken_at`, a time as text), the drawer
   says Last Spoke, a moment the shell words: among its facts, ahead of
   the first of what it waits on, landed, spent, holds of its context
@@ -1421,7 +1421,7 @@ the time itself, `{"as", "at"}`.
 
 Each network is a row of kind `network` under its shape's `heading`, the
 headings in this order always and only where a network has the shape:
-Working Together, Repositories, Quests, Trees, Files, Groups,
+Working Together, Repositories, Hyphae, Trees, Files, Groups,
 Orchestrations, Outside. The machines' own network is not listed. Under
 a heading: those with a cell that needs him, then those with one stuck,
 then by how many are moving, then by when last heard. Every network with
@@ -1446,12 +1446,12 @@ says no network of has no heading. The closed orchestrators rest under
 Orchestrations' fold, which is headed for them alone where none is
 open, theirs being the only row one is reopened from: each a row of
 kind `closed-orchestrator`,
-muted, saying that it is closed (`keep` 4) and what its quests spent
+muted, saying that it is closed (`keep` 4) and what its hyphae spent
 today (`keep` 3), with no act of the daemon's and its record as
 `held.closed`, which the shell reopens it from. Where the folder its
 session ran in is gone (`held.closed.gone`) its side leads with that,
 in the words of Start Afresh and the folders said from home: "~/x is
-gone · starts in ~/y", or "~/x is gone" where its quest's start folder
+gone · starts in ~/y", or "~/x is gone" where its hypha's start folder
 is gone too. Those words wear `hue` `text`, plain ink, so they read on
 a muted row, the row's own mark staying muted since one at rest needs
 nothing of him; they keep their place longest (`keep` 4), that it is
@@ -1459,7 +1459,7 @@ closed giving way before them (`keep` 3) and the spend before both
 (`keep` 2). The item names the folder the session ran in as its `path`,
 for a shell that reads it to fold on a row short of room. One
 with nowhere to start, which the shell gives no act of its own, names
-only the folder it ran in on its row. Where its quest named a start
+only the folder it ran in on its row. Where its hypha named a start
 folder, another than that one, and it is gone too, the row serves a
 `drawer` of its own, in the row and with no act of the daemon's for
 it: titled as the row is named, its two facts Folder and Starts In
@@ -2102,7 +2102,7 @@ that names no whole path of either folder is said in the journal as
 the daemon starts.
 
 Open work joins Asked For: `active` in the Open Work page's
-`count.json`, how many open items of quests marked driving or active
+`count.json`, how many open items of hyphae marked driving or active
 have no live session on them. Only that figure is ever judged, never
 all that is open. It is heard as the file lands, and is unread where
 the file is absent, says its record `stopped` coming, was written over
@@ -2155,7 +2155,7 @@ the most: past that, forty-nine carries and a last row of kind
 More") with no act, since nothing searches the carries. It is muted,
 or wears `alert` or `warning` where one it stands for does. The
 headline still counts every one. Each is named as its cell's row is where the realm
-holds the cell, else by its quest's title, else "A Session on Its Way"
+holds the cell, else by its hypha's title, else "A Session on Its Way"
 or "A Session That Ended". Its side is how it stands and when it was
 ordered (`as: came`); its note who carried it where and why, or the
 node's reason where it went wrong; `held` is the carry's `address`,
@@ -2294,7 +2294,7 @@ on the left, a test presses it from its new home.
 | Landed, a landing and its four acts | Landed, the seventh part, unchanged |
 | Start a Session | Start New Work › On a Hypha |
 | Start New Work | the eighth row, unchanged |
-| Quests and a quest's acts | by typing, and from a cell's Work |
+| Hyphae and a hypha's acts | by typing, and from a cell's Work |
 | Queue | Health › Queue, Footprint › Queue, and by typing |
 | Runs | AI Spend › Runs, a cell's Work, and by typing |
 | AI Spend | the fourth part; Super+U unchanged |

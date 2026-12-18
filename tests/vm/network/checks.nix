@@ -72,4 +72,8 @@ onLinux {
   # holding it, shows only with the reporter run as a system service
   # and its datagrams crossing a real network to the shaper's firewall.
   vm-the-house-holds-the-upload = import ./house.nix { inherit self pkgs; };
+  # Whether the firewall finds the control group of a packet's socket, both ways, and
+  # the reader reads it with the groups hidden from nft, shows only on a booted
+  # machine with an account's manager making the groups.
+  vm-the-slice-tally-counts-a-unit = import ./slice-tally.nix { inherit self pkgs; };
 }

@@ -11,6 +11,13 @@
 //! of those living elsewhere that the link tells as stubs, and to
 //! weighing none for a word of the other end's own session that
 //! leaves it working in the quests it worked in.
+//!
+//! A worker's link with a worker beside it is held to the same: it
+//! tells that worker few of its sessions, and which it tells turns
+//! on who lives here and never on what one of them says. So a word
+//! of a session it tells is weighed alone, with no walk of every
+//! presence for the machines this one links, and a word of one it
+//! leaves untold is weighed by none and said by none.
 
 use super::*;
 
@@ -252,5 +259,147 @@ async fn a_word_of_the_other_ends_own_session_moves_what_it_reads_of_one_here() 
     assert!(
         waited < paced::PACE,
         "it went {waited:?} after the lane's word, which the pass that word woke was to say"
+    );
+}
+
+/// Has `cells` sessions and a lane live on skiff, a worker, and
+/// links it with tern, a worker beside it, which has said what it
+/// declares and heard skiff's sessions, the pace of each passed
+/// since: what tern hears, and its half to say on.
+async fn linked_with_a_worker_beside(
+    skiff: &Memory,
+    dir: &std::path::Path,
+    cells: usize,
+) -> (FarLines, WriteHalf<DuplexStream>) {
+    for nth in 0..cells {
+        skiff.start_here(&format!("cell{nth:02}"), cell(nth, "a title"), true);
+    }
+    let lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
+    sibling_told_of(skiff, dir, lane).await
+}
+
+/// [`linked_with_a_worker_beside`] with as many sessions as a
+/// worker tells another, and then one more, `zed`, which tern is
+/// left untold of: what tern hears, from past skiff's word that it
+/// is.
+async fn linked_beside_past_the_most(skiff: &Memory, dir: &std::path::Path) -> FarLines {
+    // The lane and the marker its settling starts are two of them.
+    let (mut lines, _far) = linked_with_a_worker_beside(skiff, dir, stubs::MOST - 2).await;
+    skiff.start_here("zed", json!({"session": "zed", "title": "a title"}), true);
+    said_holding("isn't told of zed").await;
+    // A word of one tern is told, behind which is all the pass that
+    // left zed out said.
+    skiff.start_here("cell01", cell(1, "another title"), true);
+    heard_until(&mut lines, |frame| titled(frame, "cell01", "another title")).await;
+    lines
+}
+
+// A worker's store moves at each step and tick of each session on
+// it, and each change woke every link it has with a worker beside
+// it to weigh every session it tells that worker, and to walk
+// every presence for the machines it links: twenty-seven such links
+// on a worker of a thousand cells, each finding all but one session
+// as it had judged it.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_one_session_here_has_a_link_with_a_worker_beside_weigh_that_one_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let (mut lines, _far) = linked_with_a_worker_beside(&skiff, dir.path(), SESSIONS).await;
+    built::taken("weighed");
+
+    one_says_another_title(&skiff, &mut lines).await;
+
+    let done = built::taken_each(["weighed", "reach"]);
+    assert_eq!(
+        done,
+        [1, 0],
+        "one of skiff's sessions said another title, and its link with tern weighed \
+         {} sessions to say it and walked every presence {} times for the machines \
+         skiff links, which no title moves",
+        done[0],
+        done[1]
+    );
+}
+
+// A worker tells another no more than so many of its sessions, and
+// a session past them is left untold while those told live. Its
+// every word woke the link all the same, to weigh each session the
+// link does tell.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_a_session_a_worker_beside_is_left_untold_of_is_weighed_by_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let mut lines = linked_beside_past_the_most(&skiff, dir.path()).await;
+    built::taken("weighed");
+
+    let retitled = json!({"session": "zed", "title": "another title"});
+    skiff.start_here("zed", retitled, true);
+    skiff.start_here("cell00", cell(0, "another title"), true);
+    let heard = heard_until(&mut lines, |frame| titled(frame, "cell00", "another title")).await;
+
+    let weighed = built::taken("weighed");
+    assert_eq!(
+        weighed, 1,
+        "zed, which tern is left untold of, said another title and then cell00 did, and \
+         the link weighed {weighed} sessions over the two"
+    );
+    assert_eq!(
+        said_of(&heard),
+        ["cell00"],
+        "tern is told of cell00's word and of no other session's"
+    );
+}
+
+// Which sessions a worker tells another turns on who lives on it.
+// A link that weighed one session's word alone has still to say
+// one that begins and one that ends.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_begins_or_ends_is_said_to_a_worker_beside_after_anothers_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let (mut lines, _far) = linked_with_a_worker_beside(&skiff, dir.path(), SESSIONS).await;
+    one_says_another_title(&skiff, &mut lines).await;
+
+    skiff.start_here("zed", json!({"session": "zed"}), true);
+    let begun = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+    assert_eq!(
+        said_of(&begun),
+        ["zed"],
+        "tern is told of the one that began, and of no other session with it"
+    );
+
+    skiff.start_here("cell01", cell(1, "a title"), false);
+    let ends = |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "cell01");
+    let ended = heard_until(&mut lines, ends).await;
+    assert_eq!(
+        said_of(&ended),
+        ["cell01"],
+        "and then of the one that ended, and of no other session with it"
+    );
+}
+
+// A session left untold past the most a worker tells another has
+// its place once one told ends, whatever word the link last
+// weighed alone: the end changes which sessions are told.
+#[tokio::test(start_paused = true)]
+async fn a_session_a_worker_beside_was_left_untold_of_is_told_once_one_it_was_told_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let mut lines = linked_beside_past_the_most(&skiff, dir.path()).await;
+
+    // One of those tern is told as who it is alone, so none it is
+    // told so comes to be told whole in its place.
+    skiff.start_here("cell99", cell(99, "a title"), false);
+    let heard = heard_until(&mut lines, |frame| presence_of(frame, "zed")).await;
+
+    let others: Vec<_> = said_of(&heard)
+        .into_iter()
+        .filter(|said| *said != "cell99")
+        .collect();
+    assert_eq!(
+        others,
+        ["zed"],
+        "cell99 ended, and tern is told of zed, which has its place, and of no session \
+         it was told before"
     );
 }

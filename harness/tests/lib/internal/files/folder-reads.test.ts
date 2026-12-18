@@ -1,9 +1,15 @@
 /**
  * The one read as asked of each folder of a kind's files: every reader
  * of a folder is answered from one parse of each file, a file laid anew
- * is read for them all, and each folder keeps its own.
+ * is read for them all, and each folder and each kind keeps its own.
  */
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +32,11 @@ describe("a kind's read of each folder", () => {
 		read: (path) => said(path, readFileSync(path, "utf8")),
 		readOff: async (path) => said(path, await readFile(path, "utf8")),
 		laidWhole: true,
+	};
+	/** The same files read another way, as another kind would read them. */
+	const SHOUTS: MirroredFiles<{ words: string }> = {
+		...WORDS,
+		read: (path) => said(path, readFileSync(path, "utf8").toUpperCase()),
 	};
 
 	beforeEach(() => {
@@ -75,16 +86,51 @@ describe("a kind's read of each folder", () => {
 
 		const here = [...read(dir).files().values()];
 		const there = [...read(other).files().values()];
-		const anotherKinds = [...folderReads(WORDS)(dir).files().values()];
+		const anotherKinds = [...folderReads(SHOUTS)(dir).files().values()];
 
 		expect(here).toEqual([{ words: "hovers" }]);
 		expect(there).toEqual([{ words: "perches" }]);
-		expect(anotherKinds).toEqual(here);
-		expect(anotherKinds[0]).not.toBe(here[0]);
+		expect(anotherKinds).toEqual([{ words: "HOVERS" }]);
+		expect([...read(dir).files().values()][0]).toBe(here[0]);
 		expect(reads).toEqual([
 			"reads/kestrel.txt",
 			"others/kestrel.txt",
 			"reads/kestrel.txt",
 		]);
 	});
+
+	it("reads a folder removed and made again as it now stands", () => {
+		lay(join(dir, "kestrel.txt"), "hovers");
+		const read = folderReads(WORDS);
+		read(dir).files();
+
+		rmSync(dir, { recursive: true });
+		const gone = [...read(dir).files().values()];
+		mkdirSync(dir);
+		lay(join(dir, "merlin.txt"), "dashes");
+
+		expect(gone).toEqual([]);
+		expect([...read(dir).files().values()]).toEqual([{ words: "dashes" }]);
+	});
+
+	// Root reads a folder whatever its mode, so it meets no unreadable one.
+	it.skipIf(process.getuid?.() === 0)(
+		"answers what a folder last listed to a reader that asks while it can't be read",
+		() => {
+			lay(join(dir, "kestrel.txt"), "hovers");
+			const read = folderReads(WORDS);
+			const [first] = read(dir).files().values();
+
+			chmodSync(dir, 0o000);
+			let unreadable: unknown;
+			try {
+				[unreadable] = read(dir).files().values();
+			} finally {
+				chmodSync(dir, 0o700);
+			}
+
+			expect(first).toEqual({ words: "hovers" });
+			expect(unreadable).toBe(first);
+		},
+	);
 });
