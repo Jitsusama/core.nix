@@ -77,10 +77,10 @@ pub fn queue() -> Option<PathBuf> {
 }
 
 /// Where a node told of no queue's record looks for one another account
-/// keeps, as a room's door does where the room's node and its worker
-/// share a data home: `queue.json` in mycelium's folder of its data home
-/// ([`data_home_of`]). Nowhere where the account has no data home or
-/// it isn't named whole from the root.
+/// keeps, as an agents' machine's door does where the machine's node and
+/// its worker share a data home: `queue.json` in mycelium's folder of its
+/// data home ([`data_home_of`]). Nowhere where the account has no data home
+/// or it isn't named whole from the root.
 pub fn found_queue() -> Option<PathBuf> {
     let data_home = data_home_of(env::var_os("XDG_DATA_HOME").as_ref(), env::home_dir())?;
     found_queue_in(&data_home)

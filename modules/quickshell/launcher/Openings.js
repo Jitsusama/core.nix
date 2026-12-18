@@ -212,6 +212,14 @@ function upWord(one) {
     return one.late === true ? "upLater" : "up";
 }
 
+// Whether `line`, one notify-send printed for the notice saying a start is
+// up, says he took its Go To: it prints the name of the act taken, and the
+// notice offers only its default, so a click on its card, or Return on it
+// among the notices, prints "default"; one that goes untaken prints nothing.
+function noticeTaken(line) {
+    return String(line ?? "").trim() === "default";
+}
+
 // What the foot told once opening `one` takes back the words said of it
 // late (its `told`, toldOf's), as its window opens or its up word is
 // told: `footed` what's left, and `cleared` the foot it was shown in where

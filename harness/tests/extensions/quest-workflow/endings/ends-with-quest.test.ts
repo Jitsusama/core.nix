@@ -13,6 +13,7 @@ import {
 } from "../../../../extensions/quest-workflow/ends-with-quest.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { endedForGood } from "../../../../lib/internal/session/ended-for-good.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard, succeeded } from "../_helpers.ts";
 
@@ -301,6 +302,26 @@ describe("a look at a session", () => {
 			expect(asks[0]).toContain(
 				"by whom this machine's record does not say). ",
 			);
+		});
+
+		it("notes that it ends for good as it asks its close, so what it leaves here is taken", async () => {
+			const { state, ctx, shutdown } = await concludedSession([ownLine]);
+			watchForQuestEnd(state, ctx, 5);
+			await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
+			expect(endedForGood("sess-1")).toBe(
+				`its hypha ${state.questId} has ended (concluded)`,
+			);
+		});
+
+		it("takes that note back where its close fails", async () => {
+			const { state, ctx, shutdown } = await concludedSession([ownLine]);
+			shutdown.mockImplementation(() => {
+				throw new Error("this pi can't quit");
+			});
+			watchForQuestEnd(state, ctx, 5);
+			await vi.waitFor(() => expect(shutdown).toHaveBeenCalled());
+			stopWatchingForQuestEnd();
+			expect(endedForGood("sess-1")).toBeUndefined();
 		});
 
 		it("ends without the line too, asking only once", async () => {

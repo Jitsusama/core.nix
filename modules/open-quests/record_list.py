@@ -78,6 +78,13 @@ SPACE = re.compile(r"\s+")
 MARKS = ("driving", "active", "queued", "bench", "someday")
 # What the hypha tool says for each mark a record keeps, a copy of the tool's pairs: the
 # record is read beside that tool, so it names a hypha's growth by the same words.
+# How a tie reads from the hypha it holds, by its cause as the hypha tool writes one; the
+# hypha whose cell carries it is named where the braces are.
+TIES = {
+    "nourishes": "{} nourishes it",
+    "draws": "it draws from {}",
+    "fuses": "it fuses with {}",
+}
 SAID = {
     "driving": "apical",
     "active": "vegetative",
@@ -251,6 +258,17 @@ def seated(quest: Json) -> set[str]:
         else []
     )
     return {one for one in named if isinstance(one, str) and SESSION.fullmatch(one)}
+
+
+def tied(quest: Json) -> list[tuple[str, str]]:
+    """Give the ties a hypha's own record keeps, as its list names them: a cause and a hypha."""
+    ties = quest.get("ties")
+    found = []
+    for tie in ties if isinstance(ties, list) else []:
+        cause, to = (tie.get("cause"), tie.get("to")) if isinstance(tie, dict) else (None, None)
+        if isinstance(cause, str) and cause in TIES and its_quest(to):
+            found.append((cause, to))
+    return found
 
 
 def growth(quest: Json) -> str:

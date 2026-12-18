@@ -12,7 +12,8 @@
  * cookies, and the page comes back. Which hosts it reads so is that
  * machine's to say: its act's row lists them, its node refuses any
  * other before anything runs, and the program the act runs
- * (`scripts/pi-page-at-home.ts`) refuses any other again.
+ * (`scripts/pi-page-at-home.ts`) refuses any other again, and holds
+ * a host to the addresses the row names under it.
  *
  * Both ends of the answer are here, so they hold one form: `fitted`
  * writes it, under the bound the row gives, and `answerFrom` reads
@@ -82,8 +83,15 @@ export interface Ran {
 export interface HomeRoad {
 	/** The machine that made this one, or nothing where none did. */
 	home(signal?: AbortSignal): Promise<string | undefined>;
-	/** Run `mycelium` with `words`, and say how it ended. */
-	acts(words: readonly string[], signal?: AbortSignal): Promise<Ran>;
+	/**
+	 * Run `mycelium` with `words`, and say how it ended. `input` is
+	 * written to its standard input, for an act whose row takes one.
+	 */
+	acts(
+		words: readonly string[],
+		signal?: AbortSignal,
+		input?: string | Uint8Array,
+	): Promise<Ran>;
 	/** Wait `ms`; a test's road waits no time. */
 	pause?(ms: number, signal?: AbortSignal): Promise<void>;
 }
@@ -268,10 +276,71 @@ function withoutScripts(html: string): string {
 	return html.replace(SCRIPT, "");
 }
 
+/** An input's or a meta's opening tag, its quoted values read whole. */
+const INPUT = /<input\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const META = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+
+/** One attribute of an opening tag: its name, then its value if any. */
+const ATTRIBUTE = /\s+([^\s"'<>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]*))?/g;
+
+/** The inputs a page shows nobody, whose value is the page's own. */
+const UNSHOWN = new Set(["hidden", "password"]);
+
+/** The attributes a meta tag is named by, and a name that says a token. */
+const NAMES = new Set(["name", "property", "id", "itemprop", "http-equiv"]);
+const TOKEN = /csrf|xsrf|authenticity|token|nonce/i;
+
+/** Each attribute of `tag`, its name in small letters, and where it is. */
+function attributes(
+	tag: string,
+): { name: string; value: string; at: number; length: number }[] {
+	return [...tag.matchAll(ATTRIBUTE)].map((found) => ({
+		name: (found[1] ?? "").toLowerCase(),
+		value: (found[2] ?? "").replace(/^(["'])(.*)\1$/s, "$2"),
+		at: found.index,
+		length: found[0].length,
+	}));
+}
+
+/**
+ * `html` without the tokens a page keeps for its own forms: a hidden
+ * or password input's value, and a meta tag whose name says a token.
+ * The ruling that asked for it, 18 December 2026: "they are
+ * credentials of the signed-in page and no reader needs them". An
+ * input keeps its
+ * name, so a reader still sees the form's shape. Any other attribute
+ * crosses as the page wrote it.
+ */
+function withoutTokens(html: string): string {
+	return html
+		.replace(META, (tag) =>
+			attributes(tag).some(
+				(one) => NAMES.has(one.name) && TOKEN.test(one.value),
+			)
+				? ""
+				: tag,
+		)
+		.replace(INPUT, (tag) => {
+			const all = attributes(tag);
+			const unshown = all.some(
+				(one) => one.name === "type" && UNSHOWN.has(one.value.toLowerCase()),
+			);
+			if (!unshown) return tag;
+			return all
+				.filter((one) => one.name === "value")
+				.reduceRight(
+					(left, one) =>
+						left.slice(0, one.at) + left.slice(one.at + one.length),
+					tag,
+				);
+		});
+}
+
 /**
  * A page as the program at home writes it: one JSON object of at most
- * `most` bytes, its DOM without the page's scripts (`withoutScripts`
- * says why). Where the whole page is more, the screenshot tiles are
+ * `most` bytes, its DOM without the page's scripts and its forms'
+ * tokens (`withoutScripts` and `withoutTokens` say why). Where the
+ * whole page is more, the screenshot tiles are
  * left out first, then the DOM is cut short, then the text and the
  * article, and `cut` names each, so its reader says what is missing
  * rather than taking a part for the whole.
@@ -280,7 +349,7 @@ export function fitted(captured: Captured, most: number): string {
 	const { home: _home, ...page } = captured;
 	const answer: Written = {
 		...page,
-		html: withoutScripts(page.html),
+		html: withoutTokens(withoutScripts(page.html)),
 		cut: [],
 	};
 	if (bytesOf(answer) > most) {

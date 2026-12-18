@@ -302,15 +302,20 @@ fn a_word_git_does_not_make_here_is_no_join_of_the_heads() {
 // told as that by the join's merge and as a fault of the word, the
 // word told out, by any git that met it first. Here the word's main
 // is no object, so the first git asked leaves on, in a repository
-// whose list is a folder: its head is told the list, and the word
-// is at no fault.
+// whose list is a folder: its head is told the list first. Council
+// 000080, H and L: what the git said is kept after it, since the word
+// may be at fault all the same, as this one is; and the second git
+// of an ask, of a head that is no object, is told the same way.
 #[test]
-fn a_git_that_fails_in_a_repository_that_could_not_be_read_is_no_fault_of_the_word() {
+fn a_git_that_fails_in_a_repository_that_could_not_be_read_is_told_the_repository_first() {
     let (repo, [_, head, main]) = parted("join-unread");
-    let text = word(NAMED, &head, &tree_of(&repo, &main, &head));
+    let tree = tree_of(&repo, &main, &head);
+    let text = word(NAMED, &head, &tree);
     let plain = asked("unread-plain", &repo, Some(&text), &head, &main);
     fs::create_dir_all(repo.join(".git/info/attributes")).unwrap();
     let unread = asked("unread", &repo, Some(&text), &head, &main);
+    let lost = word(&main, NAMED, &tree);
+    let second = asked("unread-second", &repo, Some(&lost), NAMED, &main);
     fs::remove_dir(repo.join(".git/info/attributes")).unwrap();
     git_in(&repo, &["config", "merge.text.name", "x"]);
     let standing = asked("unread-set", &repo, Some(&text), &head, &main);
@@ -321,15 +326,23 @@ fn a_git_that_fails_in_a_repository_that_could_not_be_read_is_no_fault_of_the_wo
          repository reads, so it shows nothing of what is told where it doesn't: \
          {plain:?}"
     );
+    let also = "; git failed on the join.txt as well, which is read again with this mended: git ";
+    for (said, git) in [(&unread, "rev-list"), (&second, "merge-base")] {
+        let after = format!("{also}{git}");
+        assert!(
+            matches!(said, Err(Unjoined::Unread(why))
+                if why.starts_with("reading ") && why.contains(&after)),
+            "a git {git} that failed in a repository whose list of attributes couldn't \
+             be read was told as a fault of the join's word, or what it said was \
+             thrown away: {said:?}"
+        );
+    }
+    let after = format!("{also}rev-list");
     assert!(
-        matches!(&unread, Err(Unjoined::Unread(why)) if why.starts_with("reading ")),
-        "a git that failed in a repository whose list of attributes couldn't be read \
-         was told as a fault of the join's word: {unread:?}"
-    );
-    assert!(
-        matches!(&standing, Err(Unjoined::Here(why)) if why.contains("merge.text.name")),
+        matches!(&standing, Err(Unjoined::Here(why))
+            if why.starts_with("this tree's git sets merge.text.name,") && why.contains(&after)),
         "a git that failed in a repository no plain merge is made in was told as a \
-         fault of the join's word: {standing:?}"
+         fault of the join's word, or what it said was thrown away: {standing:?}"
     );
 }
 
@@ -471,6 +484,19 @@ fn started_by(
 // before it: what keeps it out is asked beside the merge.
 #[test]
 fn a_join_is_made_in_no_repository_whose_own_git_starts_a_program_no_pin_reaches() {
+    // Council 000080, L: the words the rows are shown to start a
+    // program by are built in this file, so they are held to the
+    // ones the join is handed where nothing keeps it from them.
+    let clean = scratch("join-words");
+    let handed = evenly(&clean).map(|git| format!("{git:?}"));
+    let copied = format!("{:?}", unasked(&clean));
+    fs::remove_dir_all(&clean).unwrap();
+    assert_eq!(
+        handed,
+        Ok(copied),
+        "the words this file builds unasked aren't the ones the join is handed, so \
+         the rows show nothing of the join's own merge"
+    );
     let rows: [(&str, Named<'_>, &str); 2] = [
         (
             "join-named",
@@ -511,7 +537,11 @@ fn a_join_is_made_in_no_repository_whose_own_git_starts_a_program_no_pin_reaches
 // is told that cause and where to read what is set, and not only that
 // the two conflict. Council 000079, C: it is told so apart from a
 // fault of the word, which isn't the first thing taken out, and the
-// command named reads every config the join's merge reads.
+// command named reads every config the join's merge reads. Council
+// 000080, I and G: the key lies in a file the repository's config
+// includes, which a listing of that one file leaves out, beside a
+// limit of the looking, which a search for the two keys' own name
+// passes over; the command named is run here and names both.
 #[test]
 fn a_join_this_repositorys_config_makes_otherwise_is_told_what_has_it_so() {
     let repo = scratch("join-unrenamed");
@@ -524,8 +554,15 @@ fn a_join_this_repositorys_config_makes_otherwise_is_told_what_has_it_so() {
     let main = git_in(&repo, &["rev-parse", "main"]);
     let text = word(&main, &head, &tree_of(&repo, &main, &head));
     let made = asked("unrenamed-made", &repo, Some(&text), &head, &main);
-    git_in(&repo, &["config", "merge.renames", "false"]);
+    fs::write(repo.join(".git/more"), "[merge]\n\trenames = false\n").unwrap();
+    git_in(&repo, &["config", "include.path", "more"]);
+    git_in(&repo, &["config", "diff.renameLimit", "7"]);
+    git_in(&repo, &["config", "merge.directoryRenames", "conflict"]);
+    git_in(&repo, &["config", "status.renames", "false"]);
     let said = asked("unrenamed", &repo, Some(&text), &head, &main);
+    let mut read = READ[1..].to_vec();
+    read.push(KEYS);
+    let named = git_in(&repo, &read);
     fs::remove_dir_all(&repo).unwrap();
     assert!(
         made.as_ref().is_ok_and(Option::is_some),
@@ -534,15 +571,110 @@ fn a_join_this_repositorys_config_makes_otherwise_is_told_what_has_it_so() {
     );
     let cause = "the two conflict; where a run made the tree named, its git isn't this one \
                  or a config git reads here has it merge otherwise, as by finding no \
-                 renamed file (merge.renames, diff.renames): git config --show-scope \
-                 --show-origin --get-regexp renames names each place that sets one, and \
-                 the join reads all of them but the account's and the machine's (global, \
-                 system)";
+                 renamed file or fewer of them, or by placing a file added to a renamed \
+                 folder otherwise (merge.renames, diff.renames, merge.renameLimit, \
+                 diff.renameLimit, merge.directoryRenames): git config --show-scope \
+                 --show-origin --get-regexp '^(merge\\.(directory)?|diff\\.)rename' names \
+                 each place that sets one, and the join reads all of them but the \
+                 account's and the machine's (global, system)";
     assert!(
         differs(&said, cause),
         "a join a run made, in a repository whose own config has git find no renamed \
          file, was taken, or its head wasn't told what has git here make no tree of \
          the two and where to read it: {said:?}"
+    );
+    let finds = |ends: &str| named.lines().any(|line| line.ends_with(ends));
+    assert!(
+        finds("more\tmerge.renames false")
+            && finds("diff.renamelimit 7")
+            && finds("merge.directoryrenames conflict"),
+        "the command the refusal names didn't name a key in a file the config \
+         includes with that file, a limit of how many renamed files git looks for, \
+         or where a file added to a renamed folder goes, so a head that ran it would \
+         take a true word out: {named}"
+    );
+    // Council 000081, O: the refusal's last step turns on whether the
+    // command names anything, so a key no merge reads isn't named.
+    assert!(
+        !named.contains("status.renames"),
+        "the command the refusal names took a key no merge reads for a cause, so a \
+         head that ran it would hunt a setting that changes nothing: {named}"
+    );
+}
+
+/// Nine lines of the file `of`, the first and the last as given and
+/// the rest its own, so git pairs it with no other file.
+fn nine(of: &str, first: &str, last: &str) -> String {
+    format!("{first}\n{of} 2\n{of} 3\n{of} 4\n{of} 5\n{of} 6\n{of} 7\n{of} 8\n{last}\n")
+}
+
+// Council 000081, R: the case above sets a limit that changes
+// nothing, so nothing held that a limit makes git here join
+// otherwise. Main names three files anew and moves a line of each,
+// so none is found without looking, and the head moves another line
+// of each: with nothing set git makes one tree of the two, and with
+// a limit of one it looks for none and makes no tree.
+#[test]
+fn a_limit_on_renamed_files_this_repository_sets_makes_the_join_otherwise() {
+    let repo = scratch("join-limited");
+    let files = ["a", "b", "c"];
+    for file in files {
+        laid(&repo, &format!("harness/{file}.ts"), &nine(file, "1", "9"));
+    }
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    for file in files {
+        laid(
+            &repo,
+            &format!("harness/{file}.ts"),
+            &nine(file, "1", "head"),
+        );
+    }
+    git_in(&repo, &["checkout", "-q", "main"]);
+    for file in files {
+        let (old, new) = (
+            format!("harness/{file}.ts"),
+            format!("harness/new-{file}.ts"),
+        );
+        git_in(&repo, &["mv", &old, &new]);
+        laid(&repo, &new, &nine(file, "main", "9"));
+    }
+    let head = git_in(&repo, &["rev-parse", "topic"]);
+    let main = git_in(&repo, &["rev-parse", "main"]);
+    let text = word(&main, &head, &tree_of(&repo, &main, &head));
+    let made = asked("limited-made", &repo, Some(&text), &head, &main);
+    git_in(&repo, &["config", "merge.renameLimit", "1"]);
+    let said = asked("limited", &repo, Some(&text), &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        made.as_ref().is_ok_and(Option::is_some),
+        "the case's join isn't made where the repository sets nothing, so it shows \
+         nothing of what a limit set there changes: {made:?}"
+    );
+    assert!(
+        differs(&said, "the two conflict; where a run made the tree named"),
+        "a join a run made, in a repository whose own config has git look for one \
+         renamed file where three are, was taken, or its head wasn't told that a \
+         config here may have git merge otherwise: {said:?}"
+    );
+}
+
+// Council 000081, Q: a config git can't read stops the read of the
+// repository and every git asked of the join's word alike. Told with
+// the same line of git's a second time, as git failing «on the
+// join.txt as well», it read as a fault of the file.
+#[test]
+fn a_config_git_cant_read_is_told_once_and_not_as_a_failure_on_the_joins_file() {
+    let (repo, [_, head, main]) = parted("join-unconfigured");
+    let text = word(&main, &head, &tree_of(&repo, &main, &head));
+    fs::write(repo.join(".git/config"), "[core\n").unwrap();
+    let said = asked("unconfigured", &repo, Some(&text), &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    let fatal = "fatal: bad config line 1 in file .git/config";
+    assert!(
+        matches!(&said, Err(Unjoined::Unread(why))
+            if why.matches(fatal).count() == 1 && !why.contains("as well")),
+        "a repository whose config git can't read was told that one cause twice, the \
+         second time as git failing on the join's file: {said:?}"
     );
 }
 

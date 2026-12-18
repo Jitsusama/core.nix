@@ -26,6 +26,7 @@ mod runs;
 mod secret;
 mod senses;
 mod sessions_on;
+mod settled;
 mod spawned;
 mod sprout_says;
 mod sprouts;

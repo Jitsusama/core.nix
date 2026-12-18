@@ -11,7 +11,12 @@ import {
 	collectedFalls,
 	HEAP_FALL_MB,
 	PSS_FALL_MB,
+	pssFallJudges,
+	pssSaid,
 } from "./collected-falls.ts";
+
+/** The most a collected child may hold, in MB, as the case that judges one sets it. */
+const BOUND_MB = 645;
 
 /** What a collection's line says after its heap, as the engine writes it. */
 const REST =
@@ -26,7 +31,14 @@ describe("a quiet collection's falls", () => {
 			words: "132 of 541 MB to 115 of 139 MB",
 			heap: 402,
 			pss: 467,
+			pssHeld: 695,
 		});
+		expect(pssFallJudges(falls, BOUND_MB), "its Pss's fall judges it").toBe(
+			true,
+		);
+		expect(pssSaid(falls, BOUND_MB)).toBe(
+			"467 MB less than the 695 MB it held",
+		);
 		expect(falls.heap, "MB off the heap").toBeGreaterThanOrEqual(HEAP_FALL_MB);
 		expect(falls.pss, "MB off the Pss").toBeGreaterThanOrEqual(PSS_FALL_MB);
 	});
@@ -48,7 +60,50 @@ describe("a quiet collection's falls", () => {
 			words: "240 of 300 MB to 240 of 300 MB",
 			heap: 0,
 			pss: 0,
+			pssHeld: 560,
 		});
+	});
+
+	it("judge nothing by the Pss's fall of 17 December's child, which held under its bound before it collected", () => {
+		const falls = collectedFalls(
+			`Collected while quiet in 251 ms, Pss 437 MB to 376 MB, heap 226 of 500 MB to 214 of 296 MB ${REST}`,
+		);
+		expect(falls).toEqual({
+			words: "226 of 500 MB to 214 of 296 MB",
+			heap: 204,
+			pss: 61,
+			pssHeld: 437,
+		});
+		// What failed the case twice on that machine: 61 MB under the bar.
+		expect(falls.pss, "MB off the Pss").toBeLessThan(PSS_FALL_MB);
+		expect(pssFallJudges(falls, BOUND_MB), "its Pss's fall judges it").toBe(
+			false,
+		);
+		expect(pssSaid(falls, BOUND_MB)).toBe(
+			"61 MB less than the 437 MB it held, under the 645 MB a collected child may hold, so of its Pss's fall it judged nothing",
+		);
+		// The heap's fall still judges it, and it passed.
+		expect(falls.heap, "MB off the heap").toBeGreaterThanOrEqual(HEAP_FALL_MB);
+	});
+
+	it("judge by the Pss's fall a child that held its bound and no more", () => {
+		const falls = collectedFalls(
+			`Collected while quiet in 40 ms, Pss 645 MB to 633 MB, heap 240 of 300 MB to 211 of 300 MB ${REST}`,
+		);
+		expect(pssFallJudges(falls, BOUND_MB), "its Pss's fall judges it").toBe(
+			true,
+		);
+		expect(falls.pss, "MB off the Pss").toBeLessThan(PSS_FALL_MB);
+	});
+
+	it("judge nothing by a Pss that went unread, and say so", () => {
+		const falls = collectedFalls(
+			`Collected while quiet in 812 ms, Pss unread, heap 132 of 541 MB to 115 of 139 MB ${REST}`,
+		);
+		expect(pssFallJudges(falls, BOUND_MB), "its Pss's fall judges it").toBe(
+			false,
+		);
+		expect(pssSaid(falls, BOUND_MB)).toBe("unread");
 	});
 
 	it("still read the heap where the Pss went unread, and no Pss fall", () => {

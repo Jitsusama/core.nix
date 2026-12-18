@@ -7,7 +7,8 @@ What `../sprout.rs` keeps apart from itself for its length:
   it may name too, and the id its quest is made under; what its lane
   is told first and runs as, a sprout's own command handed a seed
   where it names no quest to work, that id in the seed where it
-  names one; what its asker is answered of that
+  names one, and the kind of work it hands over where it says one
+  and names no model; what its asker is answered of that
   lane; and what the node says of its
   asking, how the asking hold stood and what its session says was
   typed, kept only from a process its pi started itself and fenced
@@ -59,7 +60,11 @@ What `../sprout.rs` keeps apart from itself for its length:
   tree cut there for its asker's zone, or of the repository its
   asker's tree is cut of, or with no repository; and on its asker's
   machine, as every other lane does, and as one does whose machine
-  chosen declares no way to cut a tree of that repository.
+  chosen declares no way to cut a tree of that repository. There,
+  one from a hold whose own tree its start cut begins in a tree cut
+  of what its asker's tree is cut of, where the machine declares a
+  way and the lane is not strict, and every other in its asker's
+  hold's folder.
 - `repository.rs`: a lane sprouted in a tree cut of another
   repository, named as `<host>:<owner>/<repo>`: on this machine,
   where its folder spells one and its asker's tree holds nothing so

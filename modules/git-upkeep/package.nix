@@ -2,12 +2,14 @@
 # clean-up for every repository under the roots it is given (upkeep.sh
 # says what it does and why), unless program names the test of whether
 # a night's run may start (may-start.sh), the one of whether a build
-# is on (a-build-is-on.sh) or what starts the night's run on a Mac
-# (once-free.sh). git-upkeep is given git by
+# is on (a-build-is-on.sh), what starts the night's run on a Mac
+# (once-free.sh) or what reads a Mac's nights for ones that went
+# unfinished (unkept.sh). git-upkeep is given git by
 # path, so each machine names its own, and takes the rest from here:
 # coreutils for stat, df, du and timeout as GNU spells them, on a Mac as
 # on Linux, findutils for the find that looks for a link in a clone, and
 # lsof to say whether a lock or a part-written pack is held open. The
+# reader of nights takes GNU's grep to keep the lines it judges by. The
 # test of a start takes timeout from coreutils and systemctl from
 # systemd, so it is Linux's alone. The test of a build asks pgrep, which
 # a Mac has of its own and Linux takes from procps. Each program is
@@ -16,6 +18,7 @@
 {
   coreutils,
   findutils,
+  gnugrep,
   lib,
   lsof,
   procps,
@@ -52,6 +55,14 @@ let
       name = "git-upkeep-once-free";
       runtimeInputs = [ coreutils ];
       text = builtins.readFile ./once-free.sh;
+    };
+    unkept = writeShellApplication {
+      name = "git-upkeep-unkept";
+      runtimeInputs = [
+        coreutils
+        gnugrep
+      ];
+      text = builtins.readFile ./unkept.sh;
     };
   };
 in

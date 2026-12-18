@@ -77,6 +77,12 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `held_already.rs`: a copy the machine that made this one sends
+  or names that this end holds already, as one a worker beside it
+  brought first: said held as its body comes, and at the next look
+  where it is named again while its ask still waited, so that
+  machine, which keeps a worker as holding only what the worker
+  says, reads the file held.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
@@ -133,6 +139,13 @@ in its own `tests`, under `tests/`, and:
   its other end, the coming due of a ledger that a word it heard
   left held back, and, for one link of the node, a folder of
   ledgers or of marks made.
+- `said_over.rs`: the version this end says its copy of a file
+  over, to a worker holding a count of its own that no ledger here
+  takes: kept as the worker says it holds this end's copy, and kept
+  on as it says one this end sent it before, which is no change of
+  the worker's and is counted as none of a worker that only reads.
+  A worker that only reads and names an earlier copy of this end's
+  after its link began again is said this end's copy over that.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked

@@ -191,6 +191,7 @@ describe("a question a session was carried with", () => {
 				asked: ASKED,
 				since: FIRST,
 				writtenTo: expect.any(String),
+				heardAt: expect.any(String),
 			},
 		]);
 	});
@@ -335,7 +336,14 @@ describe("a session its person is away from, at a desk", () => {
 
 		expect(session.known()).not.toContain("question ended");
 		expect(readKept(SESSION)).toEqual([
-			{ kind: "question", said: ASK, asked: ASKED, since: FIRST },
+			{
+				kind: "question",
+				said: ASK,
+				asked: ASKED,
+				since: FIRST,
+				// Their line came for it, which its file keeps as the mark leaves.
+				heardAt: expect.any(String),
+			},
 		]);
 	});
 

@@ -1,6 +1,7 @@
-//! The tests of who a room keeps as having asked a start relayed to
-//! it: what its maker's node says, kept only of a relay the room reads
-//! for itself as its maker's, and nothing of an asker it can't read.
+//! The tests of who an agents' machine keeps as having asked a start
+//! relayed to it: what its maker's node says, kept only of a relay the
+//! machine reads for itself as its maker's, and nothing of an asker it
+//! can't read.
 //!
 //! And the fence a start its maker relays begins in: the one it
 //! declares, or none where that fence holds no session of the agent's.
@@ -67,7 +68,7 @@ async fn a_machine_keeps_who_its_makers_node_says_asked_a_start() {
         "and one its maker's node says a cell asked"
     );
     assert_eq!(asked_last(dir.path()), by_a_cell, "kept as said, a cell's");
-    // Of no other relay: a room beside's, one no key proved, or a
+    // Of no other relay: a machine beside's, one no key proved, or a
     // carry's arrival, never weighed by its maker's word.
     let arriving = Start {
         carries: true,
@@ -134,8 +135,8 @@ async fn a_machine_keeps_the_surface_its_makers_node_says_asked_a_start() {
     }
 }
 
-// The same ask: what a room can't read of who asked costs the start
-// that word alone, as a later build may say it otherwise, and a word
+// The same ask: what an agents' machine can't read of who asked costs the
+// start that word alone, as a later build may say it otherwise, and a word
 // that could be no node's is kept as none: a cell that could be no
 // address, a hash that is no SHA-256 in lowercase hex, a time before
 // any, a key left out.
@@ -371,7 +372,7 @@ async fn a_machine_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
             "its maker's relay begins, whatever {said} says"
         );
         assert_eq!(asked_last(dir.path()), kept, "of {said}");
-        // Of a room beside's relay nothing is kept, as of who asked.
+        // Of a machine beside's relay nothing is kept, as of who asked.
         assert_eq!(
             relayed_as(&link, dir.path(), (BESIDE, true, false), start).await,
             Ok("FENCED=strict"),
@@ -554,5 +555,70 @@ async fn a_machine_keeps_who_asked_a_start_that_hands_no_seed_as_its_makers_node
         asked_last(dir.path()),
         asked,
         "kept as its maker's node said, with no hash of a seed"
+    );
+}
+
+/// Where the newest line of the book of starts in `dir` says its
+/// start landed: the machine and the hold.
+fn landed_last(dir: &Path) -> (String, String) {
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
+    let line: Value =
+        serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line");
+    let said = |key: &str| line[key].as_str().expect("where it landed").to_owned();
+    (said("machine"), said("held"))
+}
+
+/// What `link` answers an end of a link that asks who started `held`.
+fn started_by_said(link: &Shared<Memory>, held: &str) -> Value {
+    serde_json::to_value(link.started_by(vec![held.to_owned()])).expect("an answer")
+}
+
+// A cell at home that starts a session on a cloud machine is named
+// its starter by home's book alone: the machine it began on books its
+// maker's relay as the person's and named no starter, so each machine
+// but home read the session as started by nobody. Its line keeps
+// the cell its maker's node said asked, so it says that cell as the
+// hold's starter to a link's end that asks, and its book still names
+// none, so nothing weighs the word.
+#[tokio::test]
+async fn a_machine_says_the_cell_its_makers_node_says_asked_a_start_as_its_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let by_a_cell = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": "0a".repeat(32)});
+    let said = saying_asked(&declaring_none(&fenced), &by_a_cell);
+
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), said).await;
+
+    assert_eq!(began, Ok("FENCED=fence"), "its maker's relay begins");
+    let (machine, held) = landed_last(dir.path());
+    assert_eq!(
+        started_by_said(&link, &held),
+        json!({"StartedBy": {held.as_str(): "OSPREY"}}),
+        "wanted a link's end answered the cell its maker's node said asked"
+    );
+    assert_eq!(
+        link.starts.starters().of(&machine, &held),
+        None,
+        "wanted the book to name no starter of the person's line"
+    );
+}
+
+// Its maker's node says the person asked a start and no cell did, so
+// the machine it began on says no starter of its hold.
+#[tokio::test]
+async fn a_machine_says_no_starter_of_a_start_its_makers_node_says_the_person_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let persons = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let said = saying_asked(&declaring_none(&fenced), &persons);
+
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), said).await;
+
+    assert_eq!(began, Ok("FENCED=fence"), "its maker's relay begins");
+    let (_, held) = landed_last(dir.path());
+    assert_eq!(
+        started_by_said(&link, &held),
+        json!({"StartedBy": {}}),
+        "wanted no starter said of a start the person asked"
     );
 }

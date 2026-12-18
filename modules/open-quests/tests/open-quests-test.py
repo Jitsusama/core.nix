@@ -1772,6 +1772,44 @@ budget: none
     ]
 
 
+def a_quests_ties_are_those_its_record_keeps_to_other_hyphae(kept: Kept) -> None:
+    ties = """ties:
+  - cause: nourishes
+    to: QEST-20260101-CARRID
+    since: 2026-01-05T10:00:00.000Z
+  - cause: "draws"
+    to: 'QEST-20260102-FEEDER'
+  - to: HYPH-20260103-BESIDE
+    cause: fuses
+  - cause: nourishes
+    to: QEST-20260101-CARRID
+  - cause: admires
+    to: QEST-20260104-NOTONE
+  - cause: nourishes
+    to: somewhere
+  - cause: draws
+budget: none
+  - cause: draws
+    to: QEST-20260105-OUTSDE"""
+    tied = [
+        {"cause": "nourishes", "to": "QEST-20260101-CARRID"},
+        {"cause": "draws", "to": "QEST-20260102-FEEDER"},
+        {"cause": "fuses", "to": "HYPH-20260103-BESIDE"},
+    ]
+    text = readme(OPEN, "Tied").replace("status: active\n", f"status: active\n{ties}\n", 1)
+    kept.quest(OPEN, text)
+    # One kept home says its ties too: each is an id, as the parent it names is.
+    home = readme(HOME, "A Private Matter", "- [ ] A private line", documents="home")
+    kept.quest(HOME, home.replace("status: active\n", f"status: active\n{ties}\n", 1))
+    other = "QEST-20261204-UNTIED"
+    kept.quest(other, readme(other, "Untied", "- [ ] A line"))
+    assert kept.run().returncode == 0
+    listed = kept.listed()
+    assert listed[OPEN]["ties"] == tied
+    assert listed[HOME]["ties"] == tied
+    assert "ties" not in listed[other]
+
+
 def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
     lines = [f"- [ ] {at}. " + "a line of some length " * 20 for at in range(40)]
     names = [f"QEST-20261205-{at:06d}" for at in range(30)]
@@ -2227,6 +2265,7 @@ def main() -> None:
         a_part_is_under_its_most_at_every_size,
         a_quest_larger_than_a_part_lists_what_fits,
         a_quests_seats_are_the_sessions_its_record_calls_active,
+        a_quests_ties_are_those_its_record_keeps_to_other_hyphae,
         many_quests_go_in_parts_no_larger_than_one_may_be,
         a_pass_that_stops_midway_leaves_the_last_list_whole,
         only_a_file_that_moved_is_read_again,

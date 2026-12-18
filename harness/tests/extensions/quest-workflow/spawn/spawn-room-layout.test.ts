@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest";
 import {
 	folderFor,
 	roomFolderFor,
-	roomLaneFor,
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
+import { roomLaneFor } from "../../../../lib/internal/room/lane.ts";
 import type { RoomLayout } from "../../../../lib/internal/room/layout.ts";
 import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
 

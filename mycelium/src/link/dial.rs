@@ -191,10 +191,10 @@ pub trait Dial: Send + Sync + 'static {
     }
 
     /// Whether what carries the way ends it at an age of its own,
-    /// as a provider ends a tunnel into a room at its twelfth hour.
-    /// A node hands the link over such a way on to a newer one
-    /// before then ([`crate::link::successor`]), and never the link
-    /// over a way nothing ends, which one over SSH alone is.
+    /// as a provider ends a tunnel into a machine at its twelfth hour. A
+    /// node hands the link over such a way on to a newer one before then
+    /// ([`crate::link::successor`]), and never the link over a way nothing
+    /// ends, which one over SSH alone is.
     fn ends_by_age(&self) -> bool {
         false
     }

@@ -22,8 +22,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
 import { arrivalFolder } from "../../../lib/internal/carry/arrive.ts";
+import {
+	credentialsRead,
+	type ReadsCredentials,
+} from "../../../lib/internal/carry/credential-files.ts";
 import { underHome } from "../../../lib/internal/carry/handover.ts";
 import type { Sandbox } from "../../../lib/internal/sandbox/sandbox.ts";
+import { KEY, standIn } from "../../lib/internal/carry/support/gitleaks.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -50,6 +55,13 @@ const SCRATCHES = join(".cache", "pi", "scratch");
 // An id as pi makes one, begun at the epoch: every file a case makes
 // was made since, so each file never added goes.
 const ID = "00000000-0000-7000-8000-0000000fe2ce";
+
+/**
+ * A carry that reads no file for a credential, as a room's doesn't,
+ * so a case that isn't about that read goes the one way on every
+ * machine, with a gitleaks in its system's own profile or none.
+ */
+const UNREAD = () => undefined;
 
 /** The one session these cases carry, and the folders they make. */
 const leaving = carriedStart(ID, QUEST);
@@ -111,9 +123,14 @@ async function started(home: string, at: string) {
 /**
  * Carries the session started in `cwd` to skiff, keeping what it is
  * told and each git started while it went, as {@link witnessedGit}
- * wrote it down.
+ * wrote it down; its carry reads for a credential where `reads`
+ * says a read.
  */
-async function carriedFrom(home: string, cwd: string) {
+async function carriedFrom(
+	home: string,
+	cwd: string,
+	reads: () => ReadsCredentials | undefined = UNREAD,
+) {
 	loaded(ID, QUEST);
 	const told: string[] = [];
 	const path = process.env.PATH;
@@ -122,6 +139,7 @@ async function carriedFrom(home: string, cwd: string) {
 		await carryThisSession(session(ID, cwd, fileOf(cwd)), "skiff", {
 			home,
 			trees: treesOf(home),
+			reads,
 			note: (text) => {
 				told.push(text);
 			},
@@ -216,6 +234,53 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 		120_000,
 	);
 
+	// The run inside the fence takes gitleaks from the system's own
+	// profile and from nowhere a session's command could write, the
+	// path among them: a stand-in put first on the path, which names
+	// no file, is never the one that reads. So the key stays on every
+	// machine: read as one where that profile has a gitleaks, and read
+	// by nothing where it has none.
+	it("has the session's own runs read each file that would go for a credential, by no gitleaks the path names, and leaves a key where it lies, named to nobody", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home, "projects/app");
+		writeFileSync(join(tree, "deploy.key"), KEY);
+		const { dir, saw } = await standIn(made, [
+			'touch "$saw/ran"',
+			'printf \'[{"File":"read/staged/2","RuleID":"private-key"},{"File":"read/staged/0","RuleID":"carry-laid"},{"File":"read/staged/1","RuleID":"carry-laid"},{"File":"read/staged/2","RuleID":"carry-laid"}]\' > report.json',
+		]);
+		vi.stubEnv("PATH", `${dir}:${process.env.PATH}`);
+
+		const { done, told } = await carriedFrom(home, tree, () =>
+			credentialsRead(),
+		);
+
+		expect(existsSync(join(saw, "ran")), "the one on the path never ran").toBe(
+			false,
+		);
+		const patch = readFileSync(
+			join(leaving.handover(), done?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "its change goes").toContain("+changed, never committed");
+		expect(patch, "and the key doesn't").not.toContain("deploy.key");
+		expect(patch, "by its name or by what it holds").not.toContain(
+			"PRIVATE KEY",
+		);
+		const said = told.join("\n");
+		expect(said, "the session is told, by a count").toContain(
+			"Of its files never added that would have gone,",
+		);
+		expect(said, "and by no name").toContain(
+			"The read was made inside this session's fence, which passes out no name of",
+		);
+		expect(said).not.toContain("deploy.key");
+		expect(
+			done?.neverAdded,
+			"and its done file counts what its pack's own read kept back, and names no file",
+		).toMatchObject({ kept: expect.anything() });
+		expect(done?.neverAdded).not.toHaveProperty("files");
+	}, 120_000);
+
 	it("keeps the session where the read inside its fence finds a checkout the carry can't bring whole, saying why", async () => {
 		const home = folder(made, "home");
 		const { tree } = await started(home, "projects/app");
@@ -226,6 +291,7 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 			carryThisSession(session(ID, tree, fileOf(tree)), "skiff", {
 				home,
 				trees: treesOf(home),
+				reads: UNREAD,
 			}),
 		).rejects.toThrow(
 			`can't go with it whole, so nothing was carried: Its read, run inside this session's fence, said, in words nothing checked: "It has no origin, so the other machine has nowhere to clone it from."`,

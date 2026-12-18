@@ -235,13 +235,15 @@ export function unplacedRefusal(
 	request: TreeRequest,
 	homes: readonly RepositoryHome[],
 ): string {
-	const { key, remoteUrl } = request.repo;
-	const remote = remoteUrl ?? remoteSpelledBy(key);
-	if (remote === undefined) {
+	const { key } = request.repo;
+	// Named as a remote's URL so the package's watch on a remote said to
+	// a person reads the line below: a named remote may hold a token.
+	const remoteUrl = request.repo.remoteUrl ?? remoteSpelledBy(key);
+	if (remoteUrl === undefined) {
 		return `This machine can't tell where ${key} is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask ${callFrom(request, FOLDER)}, ${FOLDER} being a checkout of it on this machine.`;
 	}
-	const into = cloneFolder(remote, homes);
-	const clone = `\`git clone ${withoutCredentials(remote)} ${into ?? FOLDER}\``;
+	const into = cloneFolder(remoteUrl, homes);
+	const clone = `\`git clone ${withoutCredentials(remoteUrl)} ${into ?? FOLDER}\``;
 	const where =
 		into === undefined ? `, ${FOLDER} being one this session can write` : "";
 	return `This machine keeps no checkout of ${key} in the folders its settings name as homes of repositories, and the work tool cuts a tree from a checkout only: it clones none unasked, since a clone can take many minutes. Clone it once, with ${clone}${where}, then ask ${callFrom(request, into ?? FOLDER)}.`;

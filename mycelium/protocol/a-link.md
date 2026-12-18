@@ -47,7 +47,8 @@ The lines are:
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
    "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
-   "steers_surface", "ended_here", "got", "swears", "settles"}}`,
+   "steers_surface", "steers_on", "ended_here", "got", "swears",
+   "settles"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -239,6 +240,13 @@ The lines are:
    end older than it drops the word unread and delivers the steer
    with no mark, which its session reads as the person's own line,
    so no steer a page asked is sent to an end that doesn't say it.
+   `steers_on` says it passes on a steer whose frame names another
+   machine as the one its session lives on (`Steer`, frame 10); an
+   end older than it drops the word unread and writes the steer
+   into an inbox of its own machine, where no session reads it, so
+   no steer for another machine is sent to an end that doesn't say
+   it. An end that says it hands such a steer to its machine's
+   node, which alone passes one on.
    `ended_here` says it takes how the holds its machine's relayed
    starts began on the other end's machine ended (`EndedHere`,
    frame 41) for its own node; an end older than it skips the
@@ -516,7 +524,13 @@ The lines are:
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
-   answers (`re`) a message from a peer there; where it answers any,
+   answers (`re`) a message from a peer there; where it answers a
+   line a node said under its own name, as it says one for a program
+   that is no session (The Socket), and the other end is that node's
+   machine, or is no worker, which may pass it on to that machine,
+   and which keeps one that this machine's own node said and passes
+   it nowhere;
+   where it answers any,
    this end reached the other as a worker, or both are workers and
    the link proved the other, and a message sent to the
    address that signed the answer would go there; or where its
@@ -1201,7 +1215,8 @@ The lines are:
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts names as that hold's
-   starter, which the other end writes
+   starter, or keeps as asking a start relayed there that began it
+   (The Socket), which the other end writes
    into the presence as `startedByAs`, only where it is an address and
    the presence names a `held` id. A worker's node is whoever runs on
    the machine lent, so its word is kept only of an address the hearing
@@ -2062,7 +2077,8 @@ The lines are:
 9. `{"Started": {"ask", "reply"}}`: the other end's reply to the ask
    of that number: its node's, as its socket answered, for a start, and
    its own for a steer.
-10. `{"Steer": {"ask", "address", "steer", "checked", "surface"}}`:
+10. `{"Steer": {"ask", "address", "steer", "checked", "surface",
+    "on"}}`:
     put what the
     person says into the inbox of the session going by `address` on the
     other end's machine, as a `"Steer"` request says it. The other end
@@ -2110,7 +2126,58 @@ The lines are:
     say and nothing here proves it again, so it tells which surface
     a steer came by and guards nothing against a node that lies. An
     end built before the word says none and drops it unread, so its
-    reply names no surface and its steer is written as before. A
+    reply names no surface and its steer is written as before.
+    `on`, left out of a steer for the other end's own machine, is
+    the machine the steer's session lives on: one whose session the
+    other end's node told the sending end of by a stub, which says
+    where it lives as `relayedFrom`. The sending end's node lays it
+    from that stub and never from an asker's word, and the steer's
+    own words don't bear it. Only a pick goes so, an answer that
+    gives a `value` and no `other`, no `text` and no `typed`: what
+    the person types stays on the machine they typed it on, and any
+    other steer its node laid a machine on is answered `HERE passes
+    on only a pick, a choice an ask or a look shows, and this steer
+    for A on M is none: say it on that machine`, HERE the sending
+    machine, A the address and M the machine, and crosses no link.
+    A pick goes only to an end whose hello says `steers_on`; of any
+    other its asker is answered `T's mycelium is too old to pass a
+    steer on`, T the other machine. The end that hears a steer
+    naming a machine writes nothing of it into an inbox of its own
+    machine. It refuses one that is no pick in the same words,
+    HERE its own machine, and one for a session it told the
+    sending end no stub of, by that address and living on that
+    machine: `HERE told T of no session A living on M, so it passes
+    no steer there and writes none here: make the pick on that
+    machine`. It reads `on` whatever its shape, a null among them,
+    and never as left out, so one that is no name refuses the steer
+    in those words, M what was said, and fails no frame. In each
+    refusal A and M are cut to their first 40 characters. A pick
+    for a session it
+    did tell it hands to its machine's node (The Socket, The
+    Person's Marks, `SteerPassed`), with what only the end knows of
+    it: the machine at its far end, whether that end said `checked`,
+    the surface it said, where the word is one a surface is named
+    by, and whether this node dialled that machine itself by a line
+    of its SSH file that names it. The end judges none of them. Its
+    node vouches the pick or doesn't and sends it on to M, and the
+    end says the node's answer back as it came, in the node's own
+    time: the link carries on meanwhile. A node from before
+    `SteerPassed` answers that it is no request, in its own words,
+    which the end says back as any refusal. An end with no socket
+    of its node answers `HERE passes no steer on over this link, so
+    this pick for A is said to no session: answer on M`. One whose
+    node wasn't reached, or was written less than the ask's whole
+    line, wrote the pick nowhere for sure, which is no refusal of
+    the person's answer: it answers in the words a node says a
+    pick went nowhere by, `passed nowhere: HERE's node wasn't
+    reached, so A can't be told now. It failed: WHY`, and the
+    machine the pick was made on keeps it and hands it again. One
+    whose node was asked and gave no answer that reads can't know
+    that, and refuses: `HERE's node gave no answer that reads of
+    this pick, so A may have been told: look at its row before
+    picking again, or answer on M. It said: WHY`. WHY is last and
+    cut, so each is 240 characters at the most and its way is
+    never cut. A
     steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
@@ -2488,7 +2555,8 @@ The lines are:
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
-    from every machine (see A Carry an Orchestrator Orders). Each holds
+    from every machine (see A Node Tells a Session to Carry Itself).
+    Each holds
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
@@ -2498,8 +2566,8 @@ The lines are:
     one saying no such time, as an older harness writes it, was
     written when its file changed. A link, a pipe or a folder at a done
     file's name is no done file written. Those it asked another
-    machine's node to make and kept a line of (see A Carry an
-    Orchestrator Orders) are
+    machine's node to make and kept a line of (see A Node Tells a
+    Session to Carry Itself) are
     among them, each `left`, since that node answered that it carried.
     So is each it is asking another machine's node to make, from
     before the ask is sent until that node answers or the link to it
@@ -2597,9 +2665,12 @@ The lines are:
     or `{"Starter": address}` for the cell this end's book of starts
     names as that start's starter, proved to be asking. The other end
     takes it only if its membership proved which machine asked, as for
-    an update, and `by` is the person or the starter, since a session's
-    orchestration is proved only where both run; otherwise it refuses,
-    saying why. A worker machine takes of a sibling machine a starter's
+    an update, and `by` is the person or the starter, since the session
+    a hold runs asks its end where it is held; otherwise it refuses,
+    saying why: a session's end is refused as `HERE ends a held session
+    over a link for the person or the cell that started it, and ADDRESS
+    is neither: tell that session to end its own`. A worker machine
+    takes of a sibling machine a starter's
     end alone, by the proofs its whole start goes by (see what a worker
     is asked, below). A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
@@ -6032,7 +6103,12 @@ Three seams shape a link:
   held its session stands, so another worker's presence of that
   session, as one carried from the one to the other says, waits and
   is kept once the first one's goes, rather than dropped for the id
-  it shares. It waits 106 seconds at most from when it is first said:
+  it shares. It waits for no end where the newest carry of the
+  session the first worker's node told of is its carry to the
+  second, and the second's node told of none of it since: the first
+  worker's word of the session is let go as the second's is kept,
+  and an end the first says afterwards ends nothing. Any other waits
+  106 seconds at most from when it is first said:
   the 24 seconds the first worker's end may come after it, the 20
   that end is held, the 60 it is held again where the first worker's
   link is made anew inside those and its `Have` leaves the session
@@ -6562,7 +6638,8 @@ Three seams shape a link:
   same, and the command fails saying so and where the time is
   kept. The mark is made
   holding the lock a person's taking back holds (`given.lock`,
-  see A Carry an Orchestrator Orders), and only where the time
+  see A Node Tells a Session to Carry Itself), and only where
+  the time
   kept is still the one the arrival was judged against, so a
   taking back that comes between refuses that arrival. The
   mark is made away from the link's own work, since an end a

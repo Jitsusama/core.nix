@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Checks the quest backup reads the settings its module writes, and that
+# Checks the hypha backup reads the settings its module writes, and that
 # the file holds what two accounts were told: one that names a machine and
 # an identity, on a machine that keeps every sign of Joel at it, and one
 # that names only a remote and a recipient, on a machine that keeps none.

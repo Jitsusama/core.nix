@@ -249,7 +249,7 @@ function readOwn(value: unknown, problems: string[]): OwnRepository[] {
 
 /** The list of authors whose changes are posted on, as the section says it. */
 /** The keys an entry of the posting list takes. */
-const ENTRY_KEYS = ["author", "repos", "paths"];
+const ENTRY_KEYS = ["author", "repos", "paths", "whenAsked"];
 
 function readPosting(value: unknown, problems: string[]): ListedAuthor[] {
 	if (value === undefined) return [];
@@ -294,10 +294,20 @@ function readPosting(value: unknown, problems: string[]): ListedAuthor[] {
 			);
 			continue;
 		}
+		// Read as it is written or not at all: a word that isn't true or
+		// false must not leave the entry holding where they aren't asked.
+		const whenAsked = entry.whenAsked;
+		if (whenAsked !== undefined && typeof whenAsked !== "boolean") {
+			problems.push(
+				`${at} has "whenAsked" that is not true or false, so the entry is dropped rather than read as holding on any change.`,
+			);
+			continue;
+		}
 		listed.push({
 			author: entry.author.trim(),
 			...(repos === undefined ? {} : { repos }),
 			...(paths === undefined ? {} : { paths }),
+			...(whenAsked === true ? { whenAsked: true as const } : {}),
 		});
 	}
 	return listed;

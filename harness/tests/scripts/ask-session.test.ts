@@ -82,6 +82,22 @@ describe("sessionReader", () => {
 		expect(asks[0]?.outcome).toBe("taken-back");
 	});
 
+	it("reads an ask taken back by its own line's reason", () => {
+		const outcomes = (nothing: string) =>
+			read([
+				reply(0, "Needs you: may I post the reply in your name."),
+				reply(1, nothing),
+			]).asks.map((ask) => ask.outcome);
+		expect(
+			outcomes(
+				"Needs you: nothing, carried to another machine and asked again there",
+			),
+		).toEqual(["carried"]);
+		expect(
+			outcomes("Needs you: nothing, the write was approved and it is posted."),
+		).toEqual(["answered"]);
+	});
+
 	it("ends a blocked run's ask when a later run says nothing is left", () => {
 		const { asks } = read([
 			reply(0, "Blocked: the sign-in only you can do."),
@@ -162,6 +178,32 @@ describe("sessionReader", () => {
 				timestamp: "2026-12-10T12:00:00Z",
 			}),
 		).toEqual(held);
+	});
+
+	it("reads a held ask's words from its entry where none stands", () => {
+		const held = eventOf({
+			type: "custom",
+			customType: "away-settle-first",
+			timestamp: "2026-12-10T12:00:00Z",
+			data: { asked: "may I close the old sessions." },
+		});
+		expect(held).toEqual({
+			is: "held-first",
+			at: START,
+			asked: "may I close the old sessions.",
+		});
+		const { asks, heldFirst } = read([
+			...(held ? [held] : []),
+			reply(0.1, "Needs you: nothing"),
+		]);
+		expect(asks).toHaveLength(0);
+		expect(heldFirst).toMatchObject([
+			{
+				said: "may I close the old sessions.",
+				kind: "go-ahead",
+				next: "went-on",
+			},
+		]);
 	});
 
 	it("reads only his own words in a framed line, never the frame's", () => {

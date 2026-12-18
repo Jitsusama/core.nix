@@ -144,8 +144,9 @@ pub fn refused(repo: &Path) -> Result<(), String> {
 /// [`refused`], with what stands in the repository told apart from
 /// what couldn't be read: what reaches a plain merge there and how it
 /// is taken out, none where nothing does, and why where git or the
-/// list couldn't be read, which names nothing to take out and may
-/// read the next time it is asked (council 000078, D).
+/// list couldn't be read. That reason mostly stands until what it
+/// names is mended, as a list that is a folder does, so a caller
+/// sends its head there (councils 000078, D, and 000079, A).
 pub fn reaching(repo: &Path) -> Result<Option<String>, String> {
     let mut git = crate::gits::git();
     git.arg("-C").arg(repo);
@@ -402,27 +403,10 @@ mod tests {
                 unread,
                 name == "unpinned-unread",
                 "{name}: what stands in a repository was told as what couldn't be read \
-                 of it, which names nothing to take out, or what couldn't be read as \
-                 what stands: {refusal:?}"
+                 of it, or what couldn't be read as a setting or a line that stands: \
+                 {refusal:?}"
             );
         }
-    }
-
-    // Council 000079, F: a list that is there and can't be read, here
-    // a folder where the file lies, is no list that marks a file, and
-    // is told as what couldn't be read, with where it lies.
-    #[test]
-    fn a_list_that_could_not_be_read_is_told_apart_from_one_that_marks_a_file() {
-        let repo = scratch("unpinned-folder");
-        fs::create_dir_all(repo.join(".git/info/attributes")).unwrap();
-        let said = reaching(&repo);
-        fs::remove_dir_all(&repo).unwrap();
-        assert!(
-            matches!(&said, Err(why) if why.starts_with("reading ")
-                && why.contains("info/attributes: ")),
-            "a list of attributes that is a folder was read as marking nothing, or as \
-             a mark that stands, or was told without where it lies: {said:?}"
-        );
     }
 
     // Council 000071, D: a line is a mark where a word of it names how
@@ -468,9 +452,11 @@ mod tests {
             ("w conflict-marker-size=32", true),
             // Council 000079, B: the longest name with a sign before
             // it, and a longer name that opens with it, stand at the
-            // edge of what is looked through for a mark: one byte
-            // less would miss the first two or read the last two as
-            // the mark.
+            // edge of what is looked through for a mark. Looked
+            // through one byte less, the third row alone reads as
+            // the mark, its last letter cut; two bytes less, the
+            // first two are missed and the fourth reads as the mark
+            // (council 000080, J).
             ("w -conflict-marker-size=32", true),
             ("\"w\"-conflict-marker-size=32", true),
             ("w -conflict-marker-sizes", false),
@@ -646,7 +632,7 @@ mod tests {
         let marked = places.map(|place| refused(place).err().unwrap_or_default());
         fs::remove_file(&list).unwrap();
         fs::create_dir_all(&list).unwrap();
-        let unread = refused(&repo).err().unwrap_or_default();
+        let unread = reaching(&repo);
         let _ = fs::remove_dir_all(&linked);
         fs::remove_dir_all(&repo).unwrap();
         assert_eq!(
@@ -662,9 +648,14 @@ mod tests {
             "a list that marks a file -merge wasn't found from the repository's top, a \
              linked tree or a folder below the top, so a merge was made there"
         );
+        // Councils 000079, F, and 000080, L: it is what couldn't be
+        // read, and no line that stands, said with where it lies.
         assert!(
-            unread.starts_with("reading "),
-            "a list that can't be read, here a folder, was taken as none: {unread:?}"
+            unread
+                .as_ref()
+                .is_err_and(|why| why.starts_with("reading ") && why.contains("info/attributes: ")),
+            "a list that can't be read, here a folder, was taken as none, or as a line \
+             that stands, or was told without where it lies: {unread:?}"
         );
     }
 

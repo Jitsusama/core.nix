@@ -70,10 +70,19 @@ const session = (sessionId: string) => ({
 	lastSeen: daysAgo(1),
 });
 
-/** Rows of every kind, in two sessions, one mark's call not held. */
+/**
+ * Rows of every kind, in two sessions, one mark's call not held; one
+ * session started under a role and one under none.
+ */
 async function fill(into: TurnStore): Promise<void> {
 	await into.recordSession(session("s1"));
 	await into.recordSession(session("s2"));
+	await into.recordRoles(
+		new Map([
+			["s1", "find"],
+			["s2", null],
+		]),
+	);
 	await into.recordTurns([
 		turnAged("t1", 3, 1, served("acct-a")),
 		turnAged("t2", 2, 2, { sessionId: "s2", ...served("acct-b") }),

@@ -781,7 +781,7 @@ impl<Out: Write> Window<Out> {
                 }
                 for does in self.recording(does) {
                     match does {
-                        Does::Send(bytes) => self.joined.write(bytes),
+                        Does::Send(bytes) => self.hands(&event, at, bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Point { column, row } => self.joined.point(column, row),
                         Does::Scroll(by) => self.scrolls(by),

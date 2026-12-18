@@ -255,6 +255,22 @@ pub enum Frame {
             skip_serializing_if = "Option::is_none"
         )]
         surface: Option<String>,
+        /// The machine the steer's session lives on, where that is
+        /// another than the other end's: one whose session the
+        /// other end's node told this one of by a stub, and passes
+        /// the steer on to. Left out of a steer for the other end's
+        /// own machine, and said only to an end that says
+        /// `steers_on`: one older drops it unread and writes the
+        /// steer into an inbox of its own machine. Read whatever
+        /// its shape, a null among them, and never as left out: a
+        /// word that names no machine the hearing end told a stub
+        /// from refuses the steer, and fails no frame.
+        #[serde(
+            default,
+            deserialize_with = "as_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        on: Option<Value>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -480,26 +496,25 @@ pub enum Frame {
         /// Its store path.
         path: PathBuf,
         /// Whether this end's node proved the build by its own health
-        /// and passes it on ([`crate::take::passed`]). A room takes a
-        /// build from a room beside it only where this is said, and
-        /// only on top of what proved that room; an end older than
-        /// this never says so.
+        /// and passes it on ([`crate::take::passed`]). A machine takes a
+        /// build from a machine beside it only where this is said, and only
+        /// on top of what proved that machine; an end older than this never
+        /// says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
         /// Whether whoever asked it asked for the build to go onward,
-        /// from the other end's machine to rooms beside it once it
-        /// proves it there, and to which ([`crate::take::Onward`]):
-        /// the rooms named as `to`, never with `onward` beside them,
-        /// so an end from before rooms were named drops them and reads
-        /// a take of the one machine; every room as `onward` with
-        /// `to_all`, which such an end reads as it always read
-        /// `onward`.
+        /// from the other end's machine to machines beside it once it
+        /// proves it there, and to which ([`crate::take::Onward`]): the
+        /// machines named as `to`, never with `onward` beside them, so an
+        /// end from before machines were named drops them and reads a take
+        /// of the one machine; every machine as `onward` with `to_all`,
+        /// which such an end reads as it always read `onward`.
         #[serde(flatten)]
         onward: crate::take::Onward,
     },
     /// Carry a quest's sessions off the other end's machine, as the
-    /// person asked on this one; or, said with `asked`, its one seat
-    /// there to a room beside it, as a program on this one asks.
+    /// person asked on this one; or, said with `asked`, its one session
+    /// there to a machine beside it, as a program on this one asks.
     Carry {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -680,9 +695,9 @@ pub enum Frame {
         /// The ids of the lines kept.
         ids: Vec<String>,
     },
-    /// What the sending end's machine, a room, wants told of an outside
-    /// source the other end's machine reads: the units its own cells
-    /// sense there, whole, in place of all it said of that source
+    /// What the sending end's machine, an agents' machine, wants told of an
+    /// outside source the other end's machine reads: the units its own
+    /// cells sense there, whole, in place of all it said of that source
     /// before, and the count it has read up to. Sent only to an end
     /// that said it `senses`. Answered by [`Frame::Started`], at once
     /// where something moved after that count and else once something
@@ -761,39 +776,17 @@ where
     crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
 }
 
-/// Whether a presence says no lease: an end says a stub with a list of
-/// no leases, and a word that says no list says none either.
-fn unleased(leases: Option<&[Value]>) -> bool {
-    leases.is_none_or(<[Value]>::is_empty)
+/// The word `said` is, whatever its shape, so one an end says as
+/// null reads as said and never as one left out.
+fn as_said<'de, D>(said: D) -> Result<Option<Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(Some)
 }
 
-/// Whether `frame`, a presence, says its body alone: no lease, no
-/// hold, no starter, no hold stood in before and no return beside
-/// it. A word that is no presence says none of them, and is none.
-/// What its node says it is stuck on is not weighed: this weighs a
-/// worker's word of a session elsewhere, which is kept for the
-/// node's list alone and in no store, so nothing is kept of such a
-/// word there, one that bears it says no more that is taken than
-/// one that doesn't, and it stands with it as it does at an end
-/// older than the key.
-/// Every word of a presence is named, so one added later is weighed
-/// here or let by here by a line that says so.
-pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
-    matches!(
-        frame,
-        Frame::Presence {
-            session: _,
-            body: _,
-            leases,
-            held: None,
-            stuck: _,
-            started_by: None,
-            held_before,
-            returning: None,
-        } if unleased(leases.as_deref()) && held_before.is_empty()
-    )
-}
-
+mod alone;
+pub(in crate::link) use alone::says_its_body_alone;
 #[cfg(test)]
 mod built;
 #[cfg(test)]

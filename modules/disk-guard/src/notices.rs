@@ -29,6 +29,21 @@ pub struct Notice {
     pub summary: String,
     pub body: String,
     pub urgency: Urgency,
+    /// What it is about, a pass's figures left out: its summary, and
+    /// what a pass left short asks of its person or which writer was
+    /// frozen. A notice the person put away is shown again only once
+    /// this or its urgency changes. It is the desktop's to go by and
+    /// no part of the status file.
+    #[serde(skip)]
+    pub matter: String,
+}
+
+impl Notice {
+    /// This notice as one about `more` beside its summary.
+    fn about(mut self, more: &str) -> Notice {
+        self.matter = format!("{}: {more}", self.matter);
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -226,14 +241,19 @@ fn froze(frozen: &Frozen, status: &Status) -> Notice {
         ),
         Urgency::Critical,
     )
+    // Each freeze is told, whatever was put away: a writer of the
+    // same name frozen later is another, stopped with no other word.
+    .about(&frozen.unit)
 }
 
 /// A notice of `summary` and `body` as plain text on one line each,
 /// whatever they hold that another process chose: a writer's name, a
 /// tool's last words.
 fn said(summary: &str, body: &str, urgency: Urgency) -> Notice {
+    let summary = plain(summary);
     Notice {
-        summary: plain(summary),
+        matter: summary.clone(),
+        summary,
         body: plain(body),
         urgency,
     }
@@ -556,7 +576,23 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         _ if last.end == "exhausted" => "filling, with nothing left to clear",
         _ => "still filling",
     };
-    said(&format!("{disk} is {still}"), &body, urgency)
+    said(&format!("{disk} is {still}"), &body, urgency).about(asks(&body))
+}
+
+/// What the words of a pass left short ask of its person: to delete
+/// something, nothing yet, or to read the journal. Read off the words
+/// themselves, so what a notice is about turns exactly where what it
+/// says to do does, whichever end or band worded it: one put away
+/// comes back as the guard starts asking, and not for a pass's
+/// figures.
+fn asks(words: &str) -> &'static str {
+    if words.contains("Delete something you don't need") {
+        "delete"
+    } else if words.contains("is needed from you yet") {
+        "nothing"
+    } else {
+        "journal"
+    }
 }
 
 /// The account `status` gives of the disk `last` ran on, if it gives

@@ -225,6 +225,12 @@ export interface PromptCloser {
 	readonly listed?: boolean;
 	/** The guard whose gate asks, which the answer's entry is filed under. */
 	readonly guard?: string;
+	/**
+	 * Whether that guard keeps its gate to its session's window, so its
+	 * row on the person's list offers no choice
+	 * (`panel/panel-said.ts`).
+	 */
+	readonly atWindow?: boolean;
 }
 
 /** What an unanswered prompt is waiting for, and the line saying it. */

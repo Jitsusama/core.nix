@@ -31,9 +31,11 @@ import {
 import { shellHere } from "../../../../lib/internal/shell/shell-here.ts";
 import { SSH_GUARD_OFF } from "../../../../lib/internal/shell/ssh-guard.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { KEY } from "./support/gitleaks.ts";
 import {
 	bareOrigin,
 	cloneAhead,
+	cloneAt,
 	cloneIgnoringLogs,
 	exec,
 	folder,
@@ -125,6 +127,7 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 				bundle: "app-1234.bundle",
 				patch: "app-1234.patch",
 			},
+			never: { count: 1 },
 		});
 		const heads = await exec("git", [
 			"-C",
@@ -222,6 +225,39 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 		expect(patch, "its change").toContain("+changed, never committed");
 		expect(patch, "and no older file").not.toContain("never added");
 	}, 120_000);
+
+	// The steward's term on a credential holds on this road too, on
+	// both sides of the pipe at once: the run reads, and the carry
+	// takes its counts. The file holds what gitleaks names a key, so
+	// it stays on every machine: read as one where the system's own
+	// profile has a gitleaks, and unread where it has none.
+	it("tells the run to read for a credential, and takes that a checkout whose only new file was kept back holds nothing a carry takes", async () => {
+		const home = folder(made, "home");
+		const tree = await cloneAt(
+			await bareOrigin(made),
+			join(home, "projects", "quiet"),
+		);
+		writeFileSync(join(tree, "deploy.key"), KEY);
+		const runs = await fencedFor(
+			{ session: "s-fenced", cwd: tree },
+			INSIDE,
+			shellHere,
+			async () => SSH_GUARD_OFF,
+		);
+		if (!runs) throw new Error("no fence was laid for it");
+
+		const read = await fencedRead({ ...runs, began: 0, reads: true }, tree);
+
+		expect(read).toMatchObject({
+			kind: "clean",
+			left: { folder: tree, count: 0, names: [], kept: { names: [] } },
+		});
+		const kept = read.kind === "clean" ? read.left?.kept : undefined;
+		expect(
+			(kept?.matched ?? 0) + (kept?.unread ?? 0),
+			"the one file, read as a credential or unread",
+		).toBe(1);
+	}, 60_000);
 
 	// The note of what a carry leaves reads each tree that goes, and
 	// git started in this one as the person would start what it names.

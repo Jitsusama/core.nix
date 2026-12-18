@@ -88,6 +88,12 @@ impl Settled {
     /// 240 characters, which is no more.
     pub const WHY_MOST: usize = 1024;
 
+    /// The longest word of what became of a tree or a folder an
+    /// answer a session is handed says, in bytes, where it is a word
+    /// from later ([`TreeDid::Later`], [`ScratchDid::Later`]): far
+    /// more than a word of `pi-carry`'s runs to.
+    pub const DID_MOST: usize = 64;
+
     /// Whether this says no more than a session is handed: the
     /// machine asked chooses what it says, and the session reads it
     /// as that machine's word of its own trees.
@@ -99,9 +105,18 @@ impl Settled {
         };
         self.trees.len() <= Self::ROWS_MOST
             && self.scratch.len() <= Self::ROWS_MOST
+            && (self.trees.iter()).all(SettledTree::said_within)
+            && (self.scratch.iter()).all(SettledScratch::said_within)
             && (self.trees.iter()).all(|tree| named(&tree.path, tree.why.as_ref()))
             && (self.scratch.iter()).all(|folder| named(&folder.path, folder.why.as_ref()))
     }
+}
+
+/// Whether a word from later of what became of a tree or a folder
+/// is one an answer says: a word, no longer than
+/// [`Settled::DID_MOST`], that holds no control character.
+fn word_within(later: &str) -> bool {
+    !later.is_empty() && later.len() <= Settled::DID_MOST && !later.chars().any(char::is_control)
 }
 
 /// What became of one tree.
@@ -116,8 +131,17 @@ pub struct SettledTree {
     pub why: Option<String>,
 }
 
+impl SettledTree {
+    /// Whether what became of it is said in a word of this build's,
+    /// or in one from later within its bound.
+    #[must_use]
+    pub fn said_within(&self) -> bool {
+        !matches!(&self.did, TreeDid::Later(later) if !word_within(later))
+    }
+}
+
 /// What became of a tree, in `pi-carry`'s words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TreeDid {
     /// It was let go.
@@ -130,6 +154,12 @@ pub enum TreeDid {
     /// It holds what the carry didn't take, or something stands in
     /// it, and was kept.
     Kept,
+    /// A word this build doesn't know, which a later `pi-carry`
+    /// says, kept as it was said. The tree is settled by the time
+    /// the word is read, so the answer reads whole on it and whoever
+    /// reads the answer next reads the word.
+    #[serde(untagged)]
+    Later(String),
 }
 
 /// What became of one temporary folder of a hypha, in its scratch
@@ -148,9 +178,18 @@ pub struct SettledScratch {
     pub why: Option<String>,
 }
 
+impl SettledScratch {
+    /// Whether what became of it is said in a word of this build's,
+    /// or in one from later within its bound.
+    #[must_use]
+    pub fn said_within(&self) -> bool {
+        !matches!(&self.did, ScratchDid::Later(later) if !word_within(later))
+    }
+}
+
 /// What became of a hypha's temporary folder, in `pi-carry`'s
 /// words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ScratchDid {
     /// It was removed.
@@ -160,4 +199,9 @@ pub enum ScratchDid {
     Listed,
     /// It stays.
     Stays,
+    /// A word this build doesn't know, which a later `pi-carry`
+    /// says, kept as it was said, as a tree's is
+    /// ([`TreeDid::Later`]).
+    #[serde(untagged)]
+    Later(String),
 }

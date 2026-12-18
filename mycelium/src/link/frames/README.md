@@ -12,8 +12,8 @@ to the machine that keeps copies, and what is counted of them.
 - `kinds.rs`: every kind of frame one end sends the other, with what
   it carries. The words a frame carries that have a file of their
   own, such as a hello or a start, stay where they are. Whether a
-  presence says its body alone is read here too. Its tests are
-  in `kinds/`, as that folder's note says.
+  presence says its body alone is read in `kinds/alone.rs`, and
+  its tests are in `kinds/`, as that folder's note says.
 - `queued.rs`: the other end's frames taken off the link and yet to
   be heard. How many are looked through and heard ahead, what became
   of those held past their turn, and the taking of the next.

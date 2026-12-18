@@ -14,8 +14,8 @@ impl<S: Store> Shared<S> {
     /// The launcher a run `by` asks goes through here, standing on
     /// `ground` where it was judged, from machine `from`; it keeps in
     /// `started` the folder a judged run entered and what it was spared.
-    /// One a room `beside` asked goes through the words this machine
-    /// declares for such a run, so its launcher is told every one;
+    /// One an agents' machine `beside` asked goes through the words this
+    /// machine declares for such a run, so its launcher is told every one;
     /// and a `stranger`'s, whoever asked it, through the words
     /// declared for one and no other ([`Self::strangers_launcher`]),
     /// kept in `started` as one and spared no tree shared to its

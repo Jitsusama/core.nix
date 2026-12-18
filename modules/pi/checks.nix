@@ -51,6 +51,20 @@ import ./host-checks.nix args
       "pi-carry, which mycelium carry runs, isn't on the path of an account with pi."
       (carries (account workstation) && carries (account macWorkstation));
 
+  # gitleaks is among the account's packages on every machine with pi,
+  # which the system lays in its own profile: a session's carry reads
+  # each file never added with it before the file goes
+  # (harness/lib/internal/carry/credential-files.ts), takes it from that
+  # profile alone, and leaves every such file where it lies on a
+  # machine that has none there.
+  gitleaks-is-on-the-path =
+    let
+      reads = home: lib.any (package: lib.getName package == "gitleaks") home.home.packages;
+    in
+    holds "gitleaks-is-on-the-path"
+      "gitleaks, which a session's carry reads a file never added with, isn't among the packages of an account with pi."
+      (reads (account workstation) && reads (account macWorkstation));
+
   # A pi started from a shell compiles into pi's state, never the
   # temporary folder a fenced command can write, since node runs what it
   # reads back from there outside the fence. That the fence holds pi's

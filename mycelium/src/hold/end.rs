@@ -1,5 +1,5 @@
-//! Ending a held session for good, as its orchestrator or the person
-//! asks: its holder and its program's process group are told to end, are
+//! Ending a held session for good, as its own session, its starter or
+//! the person asks: its holder and its program's process group are told to end, are
 //! given a grace to save what they hold, and are killed past it, and the
 //! hold's record and socket go with them.
 //!
@@ -53,9 +53,9 @@ pub enum Asker {
     /// across a link, so the machine holding it ends it only where it
     /// started it as relayed from that node's machine, for an agent.
     Starter(String),
-    /// The orchestrator of a start's starter that has ended, as the node
-    /// it was first asked of proved it, sent across a link as a starter's
-    /// end is.
+    /// The cell that led a start's starter that has ended. Read, so
+    /// that such an asker from a node from before this is refused in
+    /// words; no node makes one, and none ends a hold for one.
     Orphaned(Orphaned),
 }
 
@@ -81,9 +81,9 @@ impl std::fmt::Display for Orphaned {
     }
 }
 
-/// An end passed from a start's starter that has ended to that starter's
-/// orchestrator, so a hold nobody living started can still be ended by
-/// whoever answers for the work it was for.
+/// An end asked for the cell that led a start's starter, once that
+/// starter has ended. It is read as a node from before this says it,
+/// at the socket and over a link, and refused; no node makes one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Orphaned {
     /// The cell whose start the hold is, by its address, which has ended.
@@ -96,11 +96,9 @@ pub struct Orphaned {
     pub tree: Tree,
 }
 
-/// What an ender says of the tree a hold worked in, where nobody living
-/// started the hold: an end is taken only once the hold's work has gone
-/// where its quest finds it, or its ender says it drops it. The node
-/// can't read a hold's tree, which is the harness's, so it keeps the
-/// ender's word in its log rather than judging it.
+/// What an ender may say of the tree a hold worked in. It is read, at
+/// the socket and in an [`Orphaned`], and nothing is judged or kept by
+/// it: the node can't read a hold's tree, which is the harness's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tree {

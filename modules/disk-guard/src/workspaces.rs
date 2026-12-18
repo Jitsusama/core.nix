@@ -341,6 +341,14 @@ pub fn pinned_trees(records: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Whether `error`, met listing the sessions' `folder`, says no
+/// folder is there: one that is a link to a folder that is gone, or
+/// that lies past such a link, is there and won't list
+/// (`parks::there`), and read as no folder it said no session lives.
+fn absent(folder: &Path, error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::NotFound && !crate::parks::there(folder)
+}
+
 /// Every record in `records` that reads, leaving out a torn one, or
 /// why they don't read whole (`whole::each_in`): a guard out of open
 /// files read a record it couldn't open as naming no tree, and the
@@ -382,23 +390,17 @@ struct Session {
 
 impl Session {
     /// The record `entry` holds, with the name its file goes by, or
-    /// the fault of the moment that kept it from being read, as
-    /// `parks::passing` tells one, where it says nothing. On 17
+    /// why nobody can say what it holds (`whole::told_at`), read as
+    /// a roster is: through no link, waited on by nobody. On 17
     /// December a guard out of open files read a parked session's
     /// marker as none; a record it can't open so said its session,
     /// running or parked, was nobody's, and its hypha's scratch and
     /// its trees' builds went by age.
     fn recorded(entry: &fs::DirEntry) -> std::io::Result<Option<Self>> {
         let path = entry.path();
-        // One that can't be read for a fault that stays, or holds no
-        // record, is no session's: the harness writes each whole,
-        // and a session that runs has one.
-        let read = match fs::read(&path) {
-            Ok(read) => read,
-            Err(error) if crate::parks::passing(&error) => return Err(error),
-            Err(_) => return Ok(None),
-        };
-        let Ok(mut session) = serde_json::from_slice::<Self>(&read) else {
+        // One that holds no record is no session's: the harness
+        // writes each whole, and a session that runs has one.
+        let Some(mut session) = whole::told_at::<Self>(&path)? else {
             return Ok(None);
         };
         session.file = path
@@ -516,7 +518,7 @@ pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
         Ok(entries) => Session::all(sessions, entries).map_or(true, |sessions| {
             sessions.iter().any(|session| session.quest.is_some())
         }),
-        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+        Err(error) => !absent(sessions, &error),
     };
     let held = |rosters: &Path| hosted(rosters).map_or(true, |hosted| !hosted.is_empty());
     sessions.is_some_and(recorded) || rosters.is_some_and(held)
@@ -568,7 +570,7 @@ pub fn worked_on(
         Ok(entries) => entries,
         // No folder holds no session, so none lives: a machine the harness
         // never ran on clears its scratch by age, as it did before.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(live),
+        Err(error) if absent(sessions, &error) => return Some(live),
         Err(_) => return None,
     };
     let working = Session::all(sessions, entries)
@@ -702,7 +704,7 @@ pub fn session_trees(
 ) -> Worked {
     let listed = |sessions: &Path| match fs::read_dir(sessions) {
         Ok(entries) => Session::all(sessions, entries),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) if absent(sessions, &error) => Ok(Vec::new()),
         Err(error) => Err(format!("{}: {error}", crate::quoted(sessions))),
     };
     let recorded = sessions.map_or_else(|| Ok(Vec::new()), listed);

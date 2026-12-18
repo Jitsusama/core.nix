@@ -188,7 +188,7 @@ holding none would have its lane told idle. So for ten minutes from
 a store's opening each such file reads as the session its name says
 holding one heavy lease, its subject `background command not known`
 and its `until` the end of those ten minutes: that session is told
-idle by no node, no orphan's end passes it and no easing carries it,
+idle by no node and no easing carries it,
 and nothing of it crosses a link. Past ten minutes it reads as none,
 so a file laid there keeps no session at work for good. Ten minutes
 is how long a harness lets a run's lease stand unrenewed, and one
@@ -726,7 +726,11 @@ either, each far word is written whole and none is behind its file.
 A session held
 only as the stub a home node relays of another machine's session,
 which says `relayedFrom`, says no `at` as a link keeps it, and
-with none it is read as no session at all. One kept with an `at` that
+with none it is read as no session at all. Where such a stub says
+`wants` or `looks` the node lists a row of it for its readers all
+the same, and lists it still once it says neither, while it is
+told (see The Daemon Interface), and it is a session to
+nothing else. One kept with an `at` that
 is a string, as a store from before links took it away may hold,
 is read, where the rest of its body reads, as a session of the
 machine that relayed it, under the first name it lists that is

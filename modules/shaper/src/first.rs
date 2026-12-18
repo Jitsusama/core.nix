@@ -171,7 +171,10 @@ fn names(want: &str, dir: &str) -> bool {
             .filter(|c| *c != '-')
             .collect::<String>()
             .to_ascii_lowercase();
-        want.to_ascii_lowercase().starts_with("qest-") && dir.ends_with(&format!("-{quest}.slice"))
+        // Either prefix a hypha's id opens with.
+        let opens = want.to_ascii_lowercase();
+        (opens.starts_with("qest-") || opens.starts_with("hyph-"))
+            && dir.ends_with(&format!("-{quest}.slice"))
     };
     unit() || cell()
 }
@@ -258,6 +261,29 @@ mod tests {
             find(&root, &run, SystemTime::now()),
             [vec![deploy], vec![shallow], vec![cell], vec![deep]],
             "each at its depth from 5 to 8, in jobs alone, and nothing else"
+        );
+    }
+
+    #[test]
+    fn a_hyphas_slice_is_named_by_its_id_under_either_prefix() {
+        let slice = "jobs-work-delta-hyph20261218kestr1.slice";
+        assert!(
+            names("HYPH-20261218-KESTR1", slice),
+            "a hypha minted under HYPH has a slice named for it"
+        );
+        assert!(
+            names(
+                "QEST-20261116-2LNVLS",
+                "jobs-work-delta-qest202611162lnvls.slice"
+            ),
+            "one minted under QEST is still found"
+        );
+        assert!(
+            !names(
+                "PLAN-20261218-KESTR1",
+                "jobs-work-delta-plan20261218kestr1.slice"
+            ),
+            "a document's id names no slice"
         );
     }
 

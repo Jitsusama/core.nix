@@ -3,17 +3,14 @@
  * fence: a stranger's words, so only what holds up, and nothing by a
  * name the stranger could have swapped. The runs here are stood in
  * for, saying whatever a fenced command could make them say; the
- * real ones run in start-fenced-runs.test.ts.
+ * real ones run in start-fenced-runs.test.ts, and what is taken of
+ * a read for a credential is in start-fenced-credentials.test.ts.
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
-import type {
-	Fenced,
-	FencedLimits,
-} from "../../../../lib/internal/carry/fenced-ran.ts";
 import {
 	fencedRead,
 	packedAway,
@@ -23,84 +20,20 @@ import {
 	startTakenBy,
 	tellOfStart,
 } from "../../../../lib/internal/carry/start-taken.ts";
-import { git } from "../../../support/git-fixture.ts";
+import {
+	filesIn,
+	HEAD,
+	PACKED,
+	pack,
+	saying,
+	sideCheckout,
+} from "./support/fenced-said.ts";
 import { bareOrigin, cloneAt, folder, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const HEAD = "a".repeat(40);
-
-/** What a run was asked, and how far it could go. */
-interface Asked {
-	readonly command: string;
-	readonly limits: FencedLimits;
-}
-
-/**
- * Runs that answer `wrote` as their standard output and end `code`,
- * as the real ones would: a file made only where the run ended 0.
- */
-function saying(wrote: string | Buffer, code = 0) {
-	const asked: Asked[] = [];
-	const bytes = Buffer.from(wrote);
-	const runs: Fenced = {
-		said: async (command, limits) => {
-			asked.push({ command, limits });
-			return {
-				code,
-				bytes: bytes.length,
-				said: code === 0 ? bytes.toString("utf8") : "",
-			};
-		},
-		into: async (command, file, limits) => {
-			asked.push({ command, limits });
-			if (code === 0) writeFileSync(file, bytes, { flag: "wx" });
-			return { code, bytes: bytes.length };
-		},
-	};
-	return { runs, asked };
-}
-
-/** A checkout of its own with a worktree linked to it, in a folder of its own. */
-async function checkout(): Promise<string> {
-	const top = await cloneAt(
-		await bareOrigin(made),
-		join(folder(made, "home"), "projects", "app"),
-	);
-	await git(
-		top,
-		"worktree",
-		"add",
-		"-q",
-		join(top, "..", "side"),
-		"-b",
-		"side",
-	);
-	return top;
-}
-
-/** What a pack's first line says of a tree that holds up. */
-const PACKED = {
-	kind: "packed",
-	origin: "https://example.com/app.git",
-	branch: "topic",
-	head: HEAD,
-	needs: [],
-};
-
-/** A pack as a run writes it: its line, then `bundle`, then `patch`. */
-function pack(line: Record<string, unknown>, bundle = "", patch = ""): Buffer {
-	return Buffer.from(
-		`${JSON.stringify({ ...line, bundle: bundle.length, patch: patch.length })}\n${bundle}${patch}`,
-	);
-}
-
-/** Every file under `dir`, named from it. */
-const filesIn = (dir: string) =>
-	readdirSync(dir, { recursive: true, withFileTypes: true })
-		.filter((entry) => entry.isFile())
-		.map((entry) => entry.name);
+const checkout = () => sideCheckout(made);
 
 describe("a checkout read inside its session's fence, as its carry takes the read", () => {
 	it("asks this package's pi-carry of the top, each word quoted, and reads one line's worth", async () => {
@@ -529,6 +462,27 @@ describe("the checkout a session was started in, where a fenced command can writ
 		).toContain(
 			"and its changes, 1 file never added among them, arrive as a tree",
 		);
+	});
+
+	// A read for a credential is asked after a start; with none said
+	// the run would be told of neither, and read nothing.
+	it("asks its read as of a start nothing knows, where its carry reads for a credential and no start is said, so every file never added stays", async () => {
+		const { tree, places, none } = await unkept();
+		const { runs, asked } = saying('{"kind":"brought","added":0,"older":1}');
+
+		const start = await startTakenBy(
+			"s-1",
+			tree,
+			[],
+			{ ...places, reads: async () => undefined },
+			none,
+			async () => runs,
+		);
+
+		expect(asked[0]?.command).toMatch(
+			/ 'reads' '[^']*' 'unknown' 'credentials'$/,
+		);
+		expect(start).toMatchObject({ older: { count: 1, since: "unknown" } });
 	});
 
 	it("keeps the session where the read inside its fence refuses the checkout or can't be made", async () => {

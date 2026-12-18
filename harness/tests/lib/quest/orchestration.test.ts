@@ -128,7 +128,7 @@ describe("a mark left on a hypha", () => {
 	it("is not followed by the name a README gives one, either", () => {
 		const read = store(
 			quest(MISSION, null, { orchestrator: true }),
-			quest(KARST, null, { orchestratedBy: MISSION }),
+			quest(KARST, null, { _extra: { orchestratedBy: MISSION } }),
 			quest(WORKER, KARST),
 		);
 

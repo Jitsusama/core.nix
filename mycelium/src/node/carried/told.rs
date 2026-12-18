@@ -55,15 +55,14 @@ impl<S: Store> Shared<S> {
     /// no session chooses whom the node speaks to. It is who started
     /// the session and the node knows no more of it, so the words say
     /// it is told as that. Nothing where the line names none, as of a
-    /// session the person started, nor where that cell is among
-    /// `told`, the carry's orderer and the address its asker goes by,
-    /// or is a session carried. The lines read are the ones
-    /// [`Self::keep_failed`] marked; where the record can't be read
-    /// nobody is told so, and the log says that and why.
+    /// session the person started, nor where that cell is `by`, the
+    /// carry's orderer, or is a session carried. The lines read are the
+    /// ones [`Self::keep_failed`] marked; where the record can't be
+    /// read nobody is told so, and the log says that and why.
     pub(in crate::node) fn tell_starters(
         &self,
         (quest, to): (&str, &str),
-        told: [Option<&str>; 2],
+        by: &str,
         (failed, here_again): (Option<&(String, String)>, &FailedHere),
     ) {
         let now = jiff::Timestamp::now();
@@ -80,7 +79,7 @@ impl<S: Store> Shared<S> {
             }
         };
         let marked = || (carries.iter()).filter(|carry| here_again.kept.contains(&carry.id));
-        let heard: Vec<&str> = (told.into_iter().flatten())
+        let heard: Vec<&str> = std::iter::once(by)
             .chain(marked().map(|carry| carry.said("address")))
             .collect();
         let mut started: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
@@ -95,7 +94,7 @@ impl<S: Store> Shared<S> {
                 .collect();
             let carry = (quest, names.join(", "));
             let carry = (carry.0, carry.1.as_str(), to);
-            self.tell_starter(starter, carry, (told[0], &heard), failed, ("", &after));
+            self.tell_starter(starter, carry, (Some(by), &heard), failed, ("", &after));
         }
     }
 

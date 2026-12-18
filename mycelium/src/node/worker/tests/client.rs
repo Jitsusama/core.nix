@@ -31,6 +31,34 @@ pub(in crate::node) fn served(
     ours
 }
 
+/// This process's end of a connection to `machine`'s worker socket,
+/// where that socket answers the sessions of the account `sessions`,
+/// served as to a client the kernel named `its`, by its account and
+/// its process: a case's own process is of one account alone, and
+/// who a client is told to be is the kernel's word and nothing a
+/// client says.
+pub(in crate::node) fn served_to(
+    machine: &Shared<Memory>,
+    sessions: u32,
+    its: (u32, i32),
+) -> tokio::net::UnixStream {
+    let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
+    let answers = super::super::socket::Answers {
+        uid: sessions,
+        senses: false,
+    };
+    let holdings = super::super::Holdings::default();
+    let named = Some((its.0, Some(its.1)));
+    tokio::spawn(super::super::serve_named(
+        theirs,
+        machine.clone(),
+        answers,
+        holdings,
+        named,
+    ));
+    ours
+}
+
 /// A client of the worker socket, once the node has bound it.
 pub(in crate::node) struct Client {
     pub(in crate::node::worker) lines: BufReader<UnixStream>,

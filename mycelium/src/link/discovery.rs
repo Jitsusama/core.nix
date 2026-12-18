@@ -1675,8 +1675,8 @@ mod tests {
             .expect("the one only a file gone names is named no longer");
     }
 
-    // Rooms made by one machine each linked only to it, so a session on
-    // one room reached a session on the next only through that machine.
+    // Machines made by one machine each linked only to it, so a session on
+    // one machine reached a session on the next only through that machine.
     #[tokio::test]
     async fn a_machine_added_to_the_ssh_file_is_dialled_over_ssh_without_a_restart() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -2054,12 +2054,11 @@ mod tests {
         );
     }
 
-    // And the other way about, which is a room's: its maker's list
-    // is read first and names each line, and a line that file lets
-    // go, as its maker lists the room no longer, passes to the file
-    // written from the ways. A name that file gives is one for the
-    // ways kept to bear out, and it held as its writer's word,
-    // weighed by nothing.
+    // And the other way about, which is a made machine's: its maker's list
+    // is read first and names each line, and a line that file lets go, as
+    // its maker lists the machine no longer, passes to the file written
+    // from the ways. A name that file gives is one for the ways kept to
+    // bear out, and it held as its writer's word, weighed by nothing.
     #[tokio::test]
     async fn a_line_a_writer_named_has_its_name_weighed_once_the_ways_file_takes_it() {
         let [first, passed] = handed_on([Some("plover"), Some("plover")], false).await;
@@ -2090,7 +2089,7 @@ mod tests {
 
     // And a line its first file named stayed held to that name
     // though the file that took it names nothing for it, as the
-    // file a room writes from its ways names none today.
+    // file a machine writes from its ways names none today.
     #[tokio::test]
     async fn a_line_a_writer_named_is_held_to_no_name_once_a_file_that_names_none_takes_it() {
         let [first, passed] = handed_on([Some("plover"), None], false).await;

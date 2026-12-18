@@ -3,5 +3,5 @@
 	"where": "lib/internal/carry/start-fenced.ts",
 	"number": 90,
 	"unit": "s",
-	"why": "How long the read of a checkout may take where pi-carry reads it inside its session's fence: the minute the read allows itself in all (START_READ_WHOLE_MS) and half a minute for a node to start inside a fence on a busy machine. A read still going then is stopped and the checkout said not to have been read, which keeps its session where it is."
+	"why": "How long the read of a checkout may take where pi-carry reads it inside its session's fence: the minute the read allows itself in all (START_READ_WHOLE_MS) and half a minute for a node to start inside a fence on a busy machine; where that read also reads files never added for a credential, gitleaks' own clock (CREDENTIALS_READ_MS) is added to it. A read still going then is stopped and the checkout said not to have been read, which keeps its session where it is."
 }

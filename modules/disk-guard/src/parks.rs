@@ -155,7 +155,7 @@ pub fn read(
         Ok(entries) => entries,
         // No folder holds no marker, as on a machine whose sessions never
         // park. A link to a folder that is gone is there, and won't list.
-        Err(error) if error.kind() == ErrorKind::NotFound && !linked(parked) => return found,
+        Err(error) if error.kind() == ErrorKind::NotFound && !there(parked) => return found,
         // A listing that fails, at its start or part way, told of fewer
         // markers than there are, which the folder is counted for. It
         // is short whichever, and reads no marker: one way for both,
@@ -273,10 +273,22 @@ fn says(path: &Path) -> Result<Option<serde_json::Value>, Unopened> {
     }
 }
 
-/// Whether something is at `path` itself, a link to nowhere among
-/// what may be.
-fn linked(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
+/// Whether something is at `path`: itself, a link to nowhere among
+/// what may be, or past a folder above it that is a link to one that
+/// is gone, as a state folder kept on a volume that isn't mounted.
+/// What lies past such a link is there and can't be reached: read as
+/// no folder, it held no session, no roster and no marker, and every
+/// session read as ended. A folder above that is there holds no such
+/// entry, and so does one that isn't: nothing tells that from a
+/// machine the harness never ran on.
+pub(crate) fn there(path: &Path) -> bool {
+    let found = |at: &Path| fs::symlink_metadata(at).ok();
+    if found(path).is_some() {
+        return true;
+    }
+    let mut folders = path.ancestors().skip(1);
+    let nearest = folders.find_map(|above| Some((above, found(above)?)));
+    nearest.is_some_and(|(above, kind)| kind.is_symlink() && fs::metadata(above).is_err())
 }
 
 /// Whether a failure is a fault of the moment, which says nothing of

@@ -67,6 +67,7 @@ import {
 	stood,
 } from "../ui/panel/panel-standing.ts";
 import type { PromptCloser } from "../ui/types.ts";
+import { keptToWindow } from "./policy.ts";
 import { reportGuard } from "./report.ts";
 
 /** How long an approval panel stands with nobody seen before it is taken back. */
@@ -304,6 +305,7 @@ export function askInTime(asking: Asking): AskInTime {
 			ask: {
 				title: asking.title,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				since: Date.now(),
 			},
 			takeBack: () => takeBack("withdrawn"),
 		};
@@ -370,6 +372,7 @@ export function askInTime(asking: Asking): AskInTime {
 				// Listed above and followed here, where the cause is known.
 				listed: true,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				...(keptToWindow(asking.guard ?? "") ? { atWindow: true } : {}),
 				get verdict() {
 					return `${OUTCOME_GLYPH.cancelled} ${VERDICT[taken.cause ?? "unanswered"]}`;
 				},
@@ -415,7 +418,8 @@ function seenFromTimer(): number | undefined {
  * guard's is drawn as it was, and that of a gate naming no guard,
  * which was never drawn, is kept to be counted. `since` is when its
  * panel had the screen, where it had: the report then says how long
- * it stood and the road it came down by, since the panel leaves this
+ * it stood, the road it came down by and that its guard keeps it to
+ * its window, where it does, since the panel leaves this
  * entry to its asker (lib/ui/panel/panel-answered.ts).
  */
 function refusalFor(asking: Asking, cause: Cause, since?: number): string {
@@ -425,6 +429,8 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 	}
 	const markdown = asking.guard !== undefined ? asking.body?.() : undefined;
 	const road = cause === "stopped" ? "stop" : "closer";
+	const atWindow = keptToWindow(asking.guard ?? "");
+	const kept = atWindow ? { atWindow: true as const } : {};
 	reportGuard({
 		guard: asking.guard ?? "",
 		kind: "unanswered",
@@ -432,7 +438,7 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 		...(markdown ? { body: markdown } : {}),
 		...(asking.guard === undefined ? { counted: true as const } : {}),
 		...(since !== undefined
-			? { answered: { road, waitedMs: Date.now() - since } as const }
+			? { answered: { road, waitedMs: Date.now() - since, ...kept } as const }
 			: {}),
 	});
 	return takenBackReason(asking, cause);

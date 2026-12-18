@@ -14,6 +14,10 @@ import {
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerToDo } from "../../../extensions/mesh-workflow/wait.ts";
+import {
+	endedForGood,
+	endsForGood,
+} from "../../../lib/internal/session/ended-for-good.ts";
 import { flowFile, flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { isRemainsSaid } from "../../../lib/mesh/remains.ts";
 import {
@@ -390,6 +394,17 @@ describe("a session ending itself over the mesh", () => {
 		expect(journey()).toContain("did not end after all");
 	});
 
+	it("notes that it ends for good as it quits, so what it leaves here is taken", async () => {
+		const { end, fire, quits } = await answered();
+		await end();
+
+		await fire("agent_end");
+
+		await expect.poll(() => quits.length).toBe(1);
+		expect(endedForGood(session)).toBe("it ended itself with mesh_end");
+		endsForGood(session, "the case is over")();
+	});
+
 	it("says it carried on where its close failed", async () => {
 		const { end, fire, quits } = await answered();
 		await end();
@@ -402,6 +417,9 @@ describe("a session ending itself over the mesh", () => {
 		await expect
 			.poll(() => fallow().at(-1))
 			.toMatchObject({ kind: "carried-on", why: "its close failed" });
+		expect(endedForGood(session), "a close that failed ends nothing").toBe(
+			undefined,
+		);
 	});
 });
 

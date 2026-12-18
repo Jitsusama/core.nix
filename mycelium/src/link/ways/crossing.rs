@@ -67,8 +67,8 @@ pub(in crate::link) fn ways_of(
 
 impl<S: Store> End<S> {
     /// Whether ways cross this link: this machine made the other, or
-    /// both declare themselves workers, as two rooms do, or the other
-    /// is kept as having made this one and this one declares itself a
+    /// both declare themselves workers, as two agents' machines do, or the
+    /// other is kept as having made this one and this one declares itself a
     /// worker. Any end can say in its hello that it made this machine,
     /// and one nobody made keeps the first that does, so that word
     /// counts only on a worker, as every machine made is. Unknown

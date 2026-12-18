@@ -51,10 +51,32 @@ turned back to be given at that window. Words you write to such an
 approval pick nothing: the session reads them as a line of yours and
 the approval still waits.
 
+A guard's panel on pi's screen that you leave unanswered says its
+row on your list with the same choices, Approve and each key the
+panel takes, and the panel whole. A pick there is taken as that key
+on the panel, on the same vouch of a window of your own. Where the
+row can't show all the panel does, a panel longer than a row carries
+or one holding what is said only scrubbed, it offers no choice and
+says to answer in the session's window.
+
+Four kinds of panel are answered in the session's window alone for
+now, so their rows offer no choice and say so: a command that reaches
+a production cloud project, anything sent to Slack, mail sent or the
+calendar changed, and what the review tools post or do to a change. Each goes out in your name or
+can't be put back. A guard says it with `atWindow` in its
+declaration (`lib/internal/guardian/guards.ts`), and taking that line
+off opens its row.
+
 Where pi draws the panel, its answer is counted and not said again,
 since the panel's own record stands in the transcript: one entry in
 the session's file says which gate asked, how long its panel stood
-and how it was answered, and `/guards` counts it.
+and how it was answered, and `/guards` counts it. The entry of a
+gate whose guard keeps it to its window says that too (`atWindow`),
+so the rows that offered no choice can be counted. A pick turned back
+for want of the node's vouch leaves an entry of its own,
+`mesh-gate-pick-unvouched`: which approval it was for and what the
+node proved of it (a `page`, your `login` at no window, or
+`nothing`), never what was picked.
 
 A session whose reply ended on a `Needs you:` line is told the second
 you answer an approval of its own, and which way, so a line that

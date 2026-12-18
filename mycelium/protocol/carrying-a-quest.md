@@ -630,12 +630,13 @@ that left it (see A Link), whether its node answered while the carry
 was made or not. Each minute its node reads what the machines it made
 told it so and, for each carry that left its teller for another
 machine it made, gives that machine the quest as a carry it asks
-itself gives it (A Carry an Orchestrator Orders, below): where the
+itself gives it (A Node Tells a Session to Carry Itself, below):
+where the
 machine held nothing of the quest its mark in `given` is the carry's
 own, as that ask writes it, a gift to read becomes a session marked
 as the person's, and a machine that writes the quest already is left
-as it is. So what the session writes of the quest's record where it landed
-is taken home. A machine's word gives no more than that machine
+as it is. So what the session writes of the quest's record where it
+landed is taken home. A machine's word gives no more than that machine
 holds. The quest is one this node's own marks say the teller was
 given to write, whole or as a session. The teller is one this node's
 own link let in as a worker, and the machine the session went to is
@@ -818,19 +819,9 @@ still had to cross.
 
 A carry the node carries on has no command left to say how it ended,
 so the node tells whoever ordered it, as a finding from
-`mycelium@<machine>`, at the address its orchestration was claimed by
-and, where the session that asked goes by another as it is told, at
-that one too. The first is proved, by the quests' record and the
-mesh's groups; the second is the session's own word, the address its
-presence lists first, so the node tells it only where that presence
-doesn't list the first too, and no other session it knows of, on this
-machine or another, that runs, waits parked or is out of reach goes
-by that address or lists it, nor one a pi host here woke within the
-last two minutes whose own pi hasn't named itself yet: a wake older
-than that, or one saying no time that reads, is nobody's. Otherwise
-it tells the first alone, and
-where another session kept it from the second, its log says that
-address and whose it is too. It says the step that
+`mycelium@<machine>`, at the address its line keeps as who ordered
+it, and at no other: a carry the person asked, and one the node made
+to ease its machine, are ordered by no address. It says the step that
 failed with that step's own `said`,
 or that it went through, with how many sessions started and which were
 passed over. A step's `said` may quote a session's own words, as a
@@ -1399,7 +1390,7 @@ line `whole` is how long the whole of it took, `end` is `ok`,
 `failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
 step that didn't happen is left out.
 
-### A Carry an Orchestrator Orders
+### A Node Tells a Session to Carry Itself
 
 No session orders another's carry. A steer `{"act": "ordered-carry",
 "to": <machine>, "why": <reason>}` is the line a node writes into a
@@ -1411,8 +1402,8 @@ record says of who orchestrates what: `a session carries only itself,
 so ADDRESS is carried at no other session's order: tell it to carry
 itself`. Nothing is written: no line in the inbox of the session it
 names or of one it names `with`, and no carry kept. For each ask
-that reads them, who asks, and who orchestrates what, is proved from
-the node's own record, never from what a session says of itself:
+that reads it, who asks is proved from the node's own record, never
+from what a session says of itself:
 
 - Who asks is the client's process, as the kernel names it: its line of
   parents is walked to the pi owning a session running here. A session
@@ -1472,7 +1463,7 @@ the node's own record, never from what a session says of itself:
   itself `pi`, writes a presence for a session not standing and holds
   a log of that name open is taken as that session, in every ask this
   proof backs: a reopening that leaves its fence behind, a fork, a
-  hold's end, an orchestration, a run's session, the reading of what
+  hold's end, a run's session, the reading of what
   that session's cell sensed, and a make's asker, the person's grant
   to that address included. No process shows a fence on a Mac: a
   sandbox profile is kept by all that runs below it, and no tool of
@@ -1577,54 +1568,19 @@ the node's own record, never from what a session says of itself:
   holder's id and start. The look kept in `fences.json` and the
   word that an asker shows no fence read no hold, and tell nothing
   on a Mac still.
-- Who orchestrates is the node's own record, `orchestrations.json` in
-  mycelium's folder, of what each orchestrator told it with
-  `{"Orchestrates": {"heads", "quests"}}`: the session asking, proved as
-  above, heads the orchestrating quest `heads` and orchestrates
-  `quests`, in place of what it said before. Pi says it as a session
-  loads an orchestrating quest and whenever the quests below it change,
-  and says it with neither as it unloads or concludes, which forgets
-  what that session held; `"Orchestrating"` asks what the session
-  asking holds, changing nothing, answered
-  `{"Orchestrating": {"heads", "quests"}}`, each left out where it holds
-  none. A quest another session holds is refused:
-  only that session hands it on, by forgetting it, or by ending once
-  continued, as a session whose log's first line, `<time>_<id>.jsonl`
-  under pi's `sessions` folder, names it as `parentSession`, by its id
-  or, as pi writes it, its log's path, read for the session its file
-  name names, else whole as an id, and never opened. Only a plain
-  file's first line, up to 64 KiB, is read. Where a lapse would read
-  what a session two logs are named for continues, every claim
-  lapsing then is kept as it is, since which log is its own can't be
-  told, and the node's log says so once; it lapses once one is gone.
-  A session
-  continuing one that still runs or waits parked, as a fork does,
-  takes nothing of its. A session a pi host here woke within the last
-  two minutes, whose own pi hasn't named itself yet, stands as one
-  parked does: it keeps what it claimed, and a fork of it takes
-  nothing. What a session
-  claimed passes, once it neither runs nor waits parked, to the one
-  session standing whose log continues its own, through at most eight
-  logs, where that session holds no claim of its own; where any other
-  number do, it lapses, as the record is next read or changed, so an
-  orchestrator started afresh claims its quests again and one ended
-  holds nothing; and the person's
-  own login, never an agent's, frees a quest from whichever session
-  holds it with `{"Free": {"quest"}}`, whole where that session heads
-  it. The file is the node's state, never written by hand; a fenced
-  session is kept from writing it only by its fence. The
+- Who orchestrates is kept by no node. The three asks of it are
+  answered all the same, for a harness from before this that says
+  them: to whoever asks, with nothing proved, read or written.
+  `{"Orchestrates": {"heads", "quests"}}`, whatever it names or
+  leaves out, and `{"Free": {"quest"}}` are answered
+  `"Orchestrated"`, and `"Orchestrating"` is answered
+  `{"Orchestrating": {}}`, as of a session that orchestrates none. A
+  file `orchestrations.json` that a node from before this left in
+  mycelium's folder is read by none and stands as it was left. The
   session's quest is the one whose `sessions` holds its id in the
-  quests' record the node serves as `quest`, and the asker must hold
-  that quest, or the quest the one holding it heads, and so on up.
-  A presence's `quest`, `orchestratedBy` and a pi's `PI_QUEST` are
-  claims and count for nothing.
-- The chain is believed only where the quests' record gives the same
-  one, by each quest's `orchestrator` address, and the mesh agrees:
-  every running or parked session of each quest in it has its
-  orchestrator's `#orchestration/<address>` among its presence's
-  `groups`, at least one does for each, and so does the asker for its
-  own. Pi works both out from the quests' front matter, so they check
-  the node's record and never prove it.
+  quests' record the node serves as `quest`. A presence's `quest`,
+  `orchestratedBy` and a pi's `PI_QUEST` are claims and count for
+  nothing.
 - The ground it lands on is at least as firm: `to` is another of this
   realm's machines, in reach, whose `declared` `fence` runs sessions
   in the fence the carried session's presence names as its `fence`
@@ -1944,8 +1900,8 @@ where the order was told is told `ordered-carry-withdrawn` and keeps
 the order no more, and the last line names those told, `{"step":
 "withdrawn", "sessions": [ADDRESS, ...]}`. A session that already
 left goes on, and so does one that took the order up before it read
-the steer: its node carries it on. `--stands` is refused with `--itself` or
-`--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
+the steer: its node carries it on. `--stands` is refused with `--itself`
+or `--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
 `--itself` or `--though-unshown`.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
@@ -1962,7 +1918,7 @@ nothing written, and one that stays keeps them all there, in its
 own words; where one can't be told once another was, those told
 are carried on and the answer says which went and which stays
 (The Socket, `"CarryAsked"`).
-Each session is judged as one an orchestrator orders carried is, and
+Each session is judged as one a node tells to carry itself is, and
 its quest holds a turn of the pair of machines as a carry between
 two machines made for agents does. It stays, told nothing, where
 its presence says the person wrote in it inside a day (`spoken_at`),
@@ -2542,7 +2498,7 @@ judged.
 
 A session carries itself with a steer `{"act": "self-carry", "to":
 <machine>, "why": <reason>}` to its own address. The node proves who
-asks as A Carry an Orchestrator Orders says, by the client's
+asks as A Node Tells a Session to Carry Itself says, by the client's
 process, never by what the session says, and takes it only where the
 session asking is the session carried; any other is refused, naming
 who asked. It needs no orchestrator and no quest's record to prove it,
@@ -2978,9 +2934,13 @@ carry's hypha it spoke of, the one in its scratch folder and one
 that lies apart from it alike, as `{"path", "did", "bytes",
 "why"}`, `did` being `let go`, `listed` or `stays`, and is left
 out where it spoke of none. `let` is how many trees it let go.
-Each `why` is said with no control character as itself and cut to
-240 characters, and a line of a tree or a folder in words this
-build doesn't read is left out, the log saying how many. Where
+A `did` this build doesn't know, as a `pi-carry` of a later build
+may say, is answered as it was said where it is a word of 64 bytes
+at the most that holds no control character: the tree or folder is
+settled by the time the word is read. Each `why` is said with no
+control character as itself and cut to 240 characters, and a line
+of a tree or a folder this build can't read, or whose `did` is no
+such word, is left out, the log saying how many. Where
 `pi-carry` settled nothing the answer is a refusal that opens with
 the machine and says which: it didn't run, a signal ended it, it
 refused the ask as put, exiting 2 or 64 as one from before `--tree`
@@ -2991,15 +2951,21 @@ way on, where the refusal says one, stands whole before it.
 
 The session's node hands on an answer only where it is a `Settled`
 of 1024 trees and 1024 folders at the most, each path within 4096
-bytes and each `why` within 1024: one that says more is `MACHINE
-answered more than a settling says, past 1024 trees or folders or a
-why past 1024 bytes, so HERE hands none of it on; look at what
-trees stand there before asking again`, and any other answer
-`MACHINE answered what is no settling's answer, so HERE can't say
-what it let go; look at what trees stand there before asking
-again`. A refusal is handed on in the words of the machine or the
-link that refused, with no control character as itself and cut to
-480 characters. A node from before this word answers `Settle` and
+bytes, each `why` within 1024 and each `did` it doesn't know a word
+of 64 bytes at the most, as above. Such a `did` it hands on as it
+was said, so a session whose node is the older reads what a machine
+of a later build did, and no ask that was carried out is refused.
+An answer that says more is `MACHINE answered more than a settling
+says, past 1024 trees or folders or a why past 1024 bytes, so HERE
+hands none of it on; look at what trees stand there before asking
+again`, and any other answer `MACHINE answered what is no
+settling's answer, so HERE can't say what it let go; look at what
+trees stand there before asking again`. KNOWN WRONG: that first
+refusal names neither a path past 4096 bytes nor a `did` that is no
+such word, though it is said of an answer that holds either. A
+refusal is handed on in the words of the machine or the link that
+refused, with no control character as itself and cut to 480
+characters. A node from before this word answers `Settle` and
 `SettleAsked` as it answers any line it can't read.
 
 ### A Machine Easing Itself
@@ -3011,8 +2977,8 @@ realm's balance as `mycelium balance --follow` does and holds what
 is seen in most of the last ten readings. A machine kept lively is
 over there once past its ceiling, as placement judges it, so it
 carries to one with room though its queue names no limit it is past;
-past its ceiling alone, it puts none to sleep. Once its readings have said
-for ten minutes that its machine is over its limits, whether or not
+past its ceiling alone, it puts none to sleep. Once its readings have
+said for ten minutes that its machine is over its limits, whether or not
 another has room, it would put its sessions that wait to sleep where
 they are while it is past its memory limit in eight of the last ten
 readings and in the latest, since a sleep frees memory and needs no
@@ -3249,8 +3215,8 @@ of the home folder than Linux's. A made machine's node takes a
 session by the session's own word, so its carry is judged as one
 asked and goes only within its system. Known wrong: a session
 carried to another system lands under that machine's own strict
-fence, and nothing weighs the difference (see A Carry an
-Orchestrator Orders).
+fence, and nothing weighs the difference (see A Node Tells a
+Session to Carry Itself).
 Nor does anything go to a machine whose facts are too old to place by
 (the `stale` flag: past 150 seconds, or saying no time they were
 measured at or one further ahead than that), since it may have filled

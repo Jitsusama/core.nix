@@ -259,3 +259,19 @@ describe("a peer's words that open as the harness's own sentences", () => {
 		expect(opening(delivery, "The hold [")).toHaveLength(1);
 	});
 });
+
+describe("a delivery's heading", () => {
+	// The heading is the harness's own line, so it names a hypha's group
+	// as a session types it; the text under it is a peer's, kept as written.
+	it("names a hypha's group by the word a session types, and leaves the peer's words as they were", () => {
+		const delivery = noted([
+			message({
+				to: ["#quest/5gv2ah", "@SKIFF1"],
+				text: "TERN01: said in #quest/5gv2ah.",
+			}),
+		]);
+
+		expect(delivery).toContain("from TERN01 to #hypha/5gv2ah, @SKIFF1 at ");
+		expect(delivery).toContain("TERN01: said in #quest/5gv2ah.");
+	});
+});

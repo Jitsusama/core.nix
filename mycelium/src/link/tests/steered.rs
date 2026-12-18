@@ -16,6 +16,8 @@
 
 use super::*;
 
+mod passed;
+
 /// The session on skiff a steer is carried to.
 const TO: &str = "LANE09";
 
@@ -27,8 +29,12 @@ const UNMARKED: &str = "it is delivered unmarked";
 enum Node {
     /// That the steer is marked.
     Marks,
+    /// That the pick it was handed is told on wren.
+    Passes,
     /// That it isn't, in these words.
     Refuses(&'static str),
+    /// A line that reads as no answer of a node's.
+    Garbles,
     /// Nothing, for as long as the test runs.
     Silent,
 }
@@ -90,7 +96,9 @@ fn node_in(kept: &std::path::Path, node: Node) -> Heard {
             let _ = heard.send((asked, lying(&kept)));
             let said = match node {
                 Node::Marks => json!({"Ok": "SteerCrossed"}),
+                Node::Passes => json!({"Ok": {"Steered": {"machine": "wren"}}}),
                 Node::Refuses(why) => json!({"Err": why}),
+                Node::Garbles => json!({"Neither": "of a reply's two"}),
                 Node::Silent => {
                     askers.push((lines, writing));
                     continue;
@@ -159,14 +167,13 @@ fn surface_answered(answer: &Result<Response, String>) -> Option<&str> {
 }
 
 // The launcher on the machine the person works at steers a session
-// on a room that machine made. The room's end writes the steer, and
-// the session that reads it asks its node whether the person asked:
-// so the end has the node mark it before any of it is written, by
-// the name its file is to have and the sum of its bytes, as typed
-// where the end laid that on its line, and by the surface the far
-// node proved. A link that ends while its node is asked so leaves
-// no file in the inbox, read or unread. The answer names the
-// surface once the node has marked it.
+// on a machine that machine made, whose end writes the steer, and the
+// session that reads it asks its node whether the person asked: so the end
+// has the node mark it before any of it is written, by the name its file is
+// to have and the sum of its bytes, as typed where the end laid that on its
+// line, and by the surface the far node proved. A link that ends while its
+// node is asked so leaves no file in the inbox, read or unread. The answer
+// names the surface once the node has marked it.
 #[tokio::test]
 async fn a_steer_its_maker_checked_is_marked_by_its_surface_before_any_of_it_is_written() {
     let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));

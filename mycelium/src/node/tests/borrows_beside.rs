@@ -1,6 +1,6 @@
-//! The tests of a machine borrowing a lend of the rooms beside it: at
-//! once where no link reaches the machine it borrows from, never while
-//! one does, and with the wait for its lender running on where no room
+//! The tests of a machine borrowing a lend of the machines beside it: at
+//! once where no link reaches the machine it borrows from, never while one
+//! does, and with the wait for its lender running on where no machine
 //! beside it lends.
 
 use super::*;
@@ -100,7 +100,7 @@ async fn a_machine_no_link_to_its_lender_reaches_borrows_of_the_worker_machine_b
     );
 
     // While a link to its lender stands, what the lender says is said,
-    // a refusal too, and no room beside it is asked.
+    // a refusal too, and no machine beside it is asked.
     let shared = borrowing_from("osprey");
     // One of the request's own shape, so nothing of it is kept past this test.
     let enough = refusing(403, "a lend may not ask DELETE");
@@ -205,9 +205,9 @@ async fn the_journal_says_once_a_change_that_lends_go_beside_and_come_back() {
     );
 }
 
-// A room beside whose link ends partway through its answer is said so
-// by its own name, whether one piece of it came or more: once the
-// lender was blamed for the second.
+// A machine beside whose link ends partway through its answer is said so by
+// its own name, whether one piece of it came or more: once the lender was
+// blamed for the second.
 #[tokio::test(start_paused = true)]
 async fn a_machine_beside_whose_answer_ends_partway_is_named_as_the_one_that_ended_it() {
     let (lend, _) = asked_and_refused_as_stopping();

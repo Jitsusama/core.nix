@@ -5,10 +5,14 @@
 # and answers as a case orders, cargo saying each test program's
 # result by a program that keeps how it stood. With them, what each suite does to a
 # case's orders, a repository whose main the run can tell an address
-# by, and how a suite that keeps a run's end judges it and its log.
+# by, one with a head cut on that main, and how a suite that keeps a
+# run's end judges it and its log.
 
 : "${work:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
 : "${failed:?Source gate-test-kit.sh before writers-gate-stand-ins.sh}"
+# A shell that names a main or a cargo to red-first, a place to fetch
+# main from, or a bound, names none to a suite's cases.
+unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
 
 # The stand-ins, first on the path. STUB names the folder a case's
 # orders lie in and what each was asked is kept in. The run asks nix
@@ -232,4 +236,24 @@ seasoned_at() {
   for nth in {1..20}; do
     git commit -q --allow-empty -m "main before these cases, ${nth}"
   done
+}
+# Such a repository at ${work}/origin, entered: a main whose
+# red-first judges nothing, and a branch `topic` cut on it whose one
+# commit changes the library. Main is left checked out.
+topic_on_main() {
+  local main
+  seasoned_at "${work}/origin"
+  mkdir -p scripts src tests
+  echo 'echo "0 red first, 0 pins that passed before. Named by the plain reading alone: 0."' \
+    > scripts/red-first.sh
+  printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
+  echo 'pub fn lent() {}' > src/lib.rs
+  echo '#[test] fn holds() {}' > tests/held.rs
+  git add scripts src tests Cargo.toml
+  main=$(commit "a main")
+  git checkout -q -b topic "${main}"
+  echo 'pub fn more() {}' >> src/lib.rs
+  git add src
+  commit "a head that changes the library" > /dev/null
+  git checkout -q main
 }

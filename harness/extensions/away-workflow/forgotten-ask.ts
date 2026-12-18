@@ -26,6 +26,7 @@ import { sessionEnv } from "../../lib/core/session/index.ts";
 import { isAway } from "../../lib/internal/away/state.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
+import { besideApprovals } from "./approval-stands.ts";
 import { askIn } from "./asking.ts";
 import { TAKEN_BACK_ENTRY } from "./carry-on.ts";
 import {
@@ -46,7 +47,6 @@ import {
 import { AWAY_ENTRY, isAwaySnapshot } from "./lifecycle.ts";
 import { askedOfNobody } from "./no-person.ts";
 import {
-	beforeAsking,
 	type CarriedAsk,
 	EARLIER_ASK_ENTRY,
 	freshSettleFirst,
@@ -163,7 +163,7 @@ function weighAtStart(
 	if (off) Object.assign(memory, freshSettleFirst());
 	const asked = off ? undefined : here.asksAnew(ask.lastText);
 	const words = nobody ? askedOfNobody : undefined;
-	const text = beforeAsking(asked, memory, words, true);
+	const text = besideApprovals(ctx)(asked, memory, words, true);
 	if (text === undefined) return false;
 	// An ask with no person to reach is none that did not reach them.
 	by.weigh(text, nobody ? undefined : asked);

@@ -15,6 +15,17 @@ async fn asked_to_end(dir: &Path, held: &Path, named: &str) -> Reply {
 /// As [`asked_to_end`], over a link a key pinned to tern's name let
 /// in where `by_a_key`, and over one nothing proved where not.
 async fn asked_over(dir: &Path, held: &Path, named: &str, by_a_key: bool) -> Reply {
+    asked_for(dir, held, named, by_a_key, hold::end::Asker::Person).await
+}
+
+/// As [`asked_over`], asked for `by`.
+async fn asked_for(
+    dir: &Path,
+    held: &Path,
+    named: &str,
+    by_a_key: bool,
+    by: hold::end::Asker,
+) -> Reply {
     let starting = Starting {
         node: dir.join("node.sock"),
         held: held.to_owned(),
@@ -53,7 +64,7 @@ async fn asked_over(dir: &Path, held: &Path, named: &str, by_a_key: bool) -> Rep
             Frame::End {
                 ask: 1,
                 held: named.to_owned(),
-                by: hold::end::Asker::Person,
+                by,
             },
         ],
     )
@@ -203,5 +214,32 @@ async fn an_end_refused_over_a_link_no_key_proved_keeps_nothing() {
     assert!(
         !held.with_extension("families").exists(),
         "an end refused kept that it was asked"
+    );
+}
+
+// A session's end asked over a link is refused whatever proved the
+// link, and ends and keeps nothing. Its refusal ended on where an
+// orchestration is proved, which is nothing its asker can do. It
+// says for whom a hold is ended over a link and what its asker does.
+#[tokio::test]
+async fn a_sessions_end_refused_over_a_proven_link_says_who_ends_a_hold_and_what_to_do() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    std::fs::create_dir(&held).expect("the folder of held sessions");
+    holds(dir.path(), &held);
+    let session = hold::end::Asker::Session("20KSI7".to_owned());
+
+    let reply = asked_for(dir.path(), &held, HELD, true, session).await;
+
+    let said = reply.expect_err("a refusal");
+    assert!(
+        held.join(format!("{HELD}.json")).exists() && !held.with_extension("families").exists(),
+        "the control: a session's end over a link took the hold's record or kept its ask: {said}"
+    );
+    assert_eq!(
+        said,
+        "skiff ends a held session over a link for the person or the cell that started it, \
+         and 20KSI7 is neither: tell that session to end its own",
+        "a session refused an end over a link isn't told for whom one is ended or what to do"
     );
 }

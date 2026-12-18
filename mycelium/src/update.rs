@@ -10,6 +10,11 @@
 //! The updater also keeps its last ending in a file the account may read,
 //! which the machine says as its `updated` fact. That, not what an asker
 //! heard, is what is kept, since a switch restarts the node that asked.
+//!
+//! A session that can't open its node's own socket asks the update of
+//! the machine it runs on at the worker socket ([`asked_of`]), which
+//! asks no updater: a machine such a session runs on is renewed by a
+//! follower, and that is asked for it ([`crate::follow::asked`]).
 
 use std::io;
 use std::path::Path;
@@ -61,6 +66,54 @@ pub async fn ask(socket: &Path, mut hear: impl FnMut(&Value)) -> Result<Value, S
         hear(&said);
     }
     Err("the updater stopped before saying how the update ended".to_owned())
+}
+
+/// Asks `machine`'s update through the worker socket at `worker`, by
+/// the daemon interface ([`crate::daemon`]), and answers what the
+/// node there says it asked of its follower.
+///
+/// # Errors
+///
+/// When no node answers at the socket or it couldn't be asked, naming
+/// the socket; when its answer was lost; or when it refuses, in the
+/// node's own words.
+pub fn asked_of(worker: &Path, machine: &str) -> Result<Value, String> {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    let at = worker.display();
+    let mut node = std::os::unix::net::UnixStream::connect(worker)
+        .map_err(|error| format!("no node answers at {at}: {error}"))?;
+    let update = serde_json::json!({"id": 1, "ask": ASK, "machine": machine});
+    for ask in [serde_json::json!({"id": 0, "ask": "hello"}), update] {
+        writeln!(node, "{ask}")
+            .map_err(|error| format!("the node at {at} wasn't asked the update: {error}"))?;
+    }
+    let lost = |how: &str| {
+        format!(
+            "the node at {at} was asked {machine}'s update, and {how}: `mycelium stood \
+             {machine}` says how that take went"
+        )
+    };
+    for line in BufReader::new(node).lines() {
+        let line = line
+            .map_err(|error| format!("{}. It failed: {error}", lost("its answer wasn't read")))?;
+        // The hello's answer, and whatever else isn't the update's.
+        let mut text = serde_json::Deserializer::from_str(&line);
+        let Ok(answer) = crate::heard::word(&mut text) else {
+            continue;
+        };
+        if answer.get("id").and_then(Value::as_u64) != Some(1) {
+            continue;
+        }
+        if let Some(updated) = answer.get("updated") {
+            return Ok(updated.clone());
+        }
+        let refused = answer.pointer("/error/message").and_then(Value::as_str);
+        return Err(refused.map_or_else(
+            || format!("the node answered the update with {answer}, which answers another ask"),
+            str::to_owned,
+        ));
+    }
+    Err(lost("it hung up before it answered"))
 }
 
 /// The last update's ending, as the updater keeps it in `file`, or none

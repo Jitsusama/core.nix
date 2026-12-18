@@ -11,6 +11,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::link::stubs::RELAYED_FROM;
 use crate::record::{Session, State};
 use crate::store;
 
@@ -105,7 +106,7 @@ pub fn parked(dir: &Path) -> HashSet<String> {
 /// `closed` here, ended this boot unparked; and nothing for one passed
 /// over, ended elsewhere unparked or before this boot.
 /// `parked` names the sessions parked here: those the harness marked
-/// ([`parked()`]) and, on a node whose seats run as an account of their
+/// ([`parked()`]) and, on a node whose sessions run as an account of their
 /// own, those whose presence it keeps for a parked hold. One parked
 /// elsewhere is parked by its presence's own word: a link's end tells
 /// a park only while its machine's boot holds it, and takes the
@@ -117,15 +118,21 @@ pub fn parked(dir: &Path) -> HashSet<String> {
 /// is still said to run.
 /// Where the boot's start isn't known, nothing ended is closed, and a
 /// session elsewhere runs, or is parked, however long ago it was heard.
+/// A stub's row (`session_made::stubs`) is heard of this boot whatever
+/// time it says: its time is when its session began to ask, which may
+/// be before this machine's boot, and its stub was told by a link.
 pub fn standing(
     session: &Session,
     here: bool,
     parked: &HashSet<String>,
     boot: &Boot,
 ) -> Option<&'static str> {
+    let relayed = !here && session.presence.get(RELAYED_FROM).is_some();
     let this_boot = || {
-        boot.began
-            .is_some_and(|began| changed(session).is_some_and(|at| at >= began))
+        relayed
+            || boot
+                .began
+                .is_some_and(|began| changed(session).is_some_and(|at| at >= began))
     };
     match session.state {
         State::Ended if here && parks(session, parked, boot) => Some("parked"),

@@ -134,8 +134,30 @@ describe("reading the authors whose changes are posted on", () => {
 
 		expect(config.posting).toEqual([{ author: "robin" }]);
 		expect(problems).toEqual([
-			'review.posting.authors[0] has "repo", which is no key an entry takes (author, repos, paths), so the entry is dropped rather than read without it.',
-			'review.posting.authors[1] has "Paths", which is no key an entry takes (author, repos, paths), so the entry is dropped rather than read without it.',
+			'review.posting.authors[0] has "repo", which is no key an entry takes (author, repos, paths, whenAsked), so the entry is dropped rather than read without it.',
+			'review.posting.authors[1] has "Paths", which is no key an entry takes (author, repos, paths, whenAsked), so the entry is dropped rather than read without it.',
+		]);
+	});
+
+	it("keeps an entry that holds only when the person is asked, and one that says it holds always", () => {
+		const { config, problems } = read([
+			{ author: "robin", whenAsked: true },
+			{ author: "sasha", whenAsked: false },
+		]);
+
+		expect(problems).toEqual([]);
+		expect(config.posting).toEqual([
+			{ author: "robin", whenAsked: true },
+			{ author: "sasha" },
+		]);
+	});
+
+	it("drops an entry whose asking is no true or false, rather than reading it as holding always", () => {
+		const { config, problems } = read([{ author: "robin", whenAsked: "yes" }]);
+
+		expect(config.posting).toBeUndefined();
+		expect(problems).toEqual([
+			'review.posting.authors[0] has "whenAsked" that is not true or false, so the entry is dropped rather than read as holding on any change.',
 		]);
 	});
 

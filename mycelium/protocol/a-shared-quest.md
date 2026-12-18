@@ -36,7 +36,8 @@ its hash, or its hash as the one copy sent. It names each in
 letter for the map it is of: `r`, `t`, `h` or `s`. A read lays the
 line's other parts and makes each such value again from `files`;
 a line whose `as_files` names a file the ledger then holds none
-of, or a letter that is none of the four, is one whose `moved`
+of, a letter that is none of the four or none at all, or an `h`
+or `s` of a file that holds no hash, is one whose `moved`
 doesn't read. Known wrong: a node from before `as_files` reads
 past it. So a node stepped back to such a build holds nothing of
 what a line named so, until a worker says again what it holds or
@@ -69,7 +70,7 @@ it is shared only as a quest above another or its own record still
 waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
-would pass the larger of half the whole's bytes and 65,536 bytes;
+would pass the larger of the whole's own bytes and 65,536 bytes;
 where a line that follows it was passed over; where a file of
 lines stands beside it; and where the disk holds anything but what
 the writing process last found there. A line whose count is more
@@ -113,7 +114,7 @@ link as no lines, and its keep writes the whole. And a mycelium
 older than lines
 reads none: a whole it writes is made from the whole before
 without them and names no number, so every line kept since that
-whole is lost, up to half its size, or 65,536 bytes where that is
+whole is lost, up to its size, or 65,536 bytes where that is
 more; of a file's lines the next read passes them over, and the
 log says so once a whole, with the quest and how many, and of the
 journal's it says nothing. A program outside mycelium
@@ -128,15 +129,22 @@ Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
-memory, reads from there, and writes once a quarter of a second has
-passed, at whichever look comes first: one the link that made the
+memory, reads from there, and writes once they have stood long
+enough: a quarter of a second where what a worker says it holds is
+among them, and ten seconds where a ledger holds back only copies
+sent, which only the node that sent them goes by. They are written
+at whichever
+look comes first after that: one the link that made the
 change takes then, or one of any of its links, which each look a
 second after their last look ended; sooner with any other change, as a
 link ends, and as it
 stops. A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
 dies between loses what a worker says again only once its link is
-made again, and the record of a copy sent it; another process
+made again, and the record of a copy sent it. A worker's late word
+of such a copy, where this machine's file changed since, is then
+read as the worker's own writing and kept beside this machine's
+copy, which stands. Another process
 reads them once written. Where one wrote the ledger meanwhile they
 are entered again in the ledger as it left it, and written at
 once; where one took the ledger away they are let go, which the
@@ -815,15 +823,29 @@ to the worker so too, for as long as the link stands, and so is each
 of a file the worker said it holds as this machine does under a
 version this machine's doesn't hold; a file the worker says again is
 said so again only once that copy is settled, so nothing it wrote and
-hasn't sent is said over. A version naming more than 16 machines, or
+hasn't sent is said over. One it says again as a copy this machine
+sent it before, under no change of its own past the version it last
+said, is said so on all the same: the copy is this machine's own, and
+the worker's word of it came as this machine wrote the file again.
+A version naming more than 16 machines, or
 one by a name past 255 bytes, is said over no further. A file of a
 quest the worker is given only to read, its own journal of a day
 apart (below), or one it may not write of a
 quest it may, as its harness log and a scratch folder's are, held
 other than as this machine holds it, is not said over yet, and stays
-as it is on the worker. A copy this machine's stands over, said
-again by the worker as it is, is answered with this machine's said
-newer once more, and isn't asked for again on that link until the
+as it is on the worker. One file of a quest given only to read is
+said over all the same: one the worker holds as an earlier copy of
+this machine's own, the copy it last said it held or one this machine
+sent it since, by this machine's ledger alone, under a version
+written apart from this machine's. Those bytes are this machine's
+whatever the worker wrote between, so its version is said over and
+this machine's copy is said to it again at once, and a worker whose
+link began again while this machine wrote takes what this machine
+holds now; bytes this machine never sent it stay, and so does an
+earlier copy it wrote over this machine's newer one, under a version
+that holds this machine's, which is its own change. A copy this machine's
+stands over, said again by the worker as it is, is answered with
+this machine's said newer once more, and isn't asked for again on that link until the
 worker has held this machine's copy or this machine's has changed: the
 same bytes said after that are a change like any other. Its harness
 log is never taken, nor a deletion but as said below, nor
@@ -914,7 +936,8 @@ is taken or told.
 Where such a worker says it holds another file of the record that a
 worker given the quest to write may write, other than as this machine
 holds it and under a change of its own that this machine's version of
-the file hasn't seen, the node's log says `WORKER, a worker given
+the file hasn't seen and this machine said no copy of its own over
+(above), the node's log says `WORKER, a worker given
 QUEST only to read, says it changed at least N of the files of its
 record there beside its own journal, which stay there; said once on
 this link while it stays given so`, and the node tells the quest's
@@ -1264,7 +1287,8 @@ held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
-Carry an Orchestrator Orders says of a carry the person's own login
+Node Tells a Session to Carry Itself says of a carry the person's
+own login
 asks; a carry ordered on the worker machine itself leaves its home giving
 none.
 
@@ -2606,7 +2630,14 @@ over all the links it keeps earns them. A link another machine
 dialled in is served by a process of its own, which is given no pace
 and sends unpaced. On a paced link a file asked for with no `at`
 still goes whole, and the bytes said before a `Start` or a `Carry`
-still go with it at once (see `Want`). FILE is JSON,
+still go with it at once (see `Want`). The bytes of a file of a
+hypha's handover that go to a worker take the allowance first: a
+worker is sent a carry's files only where the carry goes to it,
+and a session started there waits on them. A file's bytes on any
+other link the node keeps wait while such bytes are due to go or
+went within the last two seconds. One byte of theirs goes for
+every fifteen of the handover's, so none waits for good. FILE is
+JSON,
 `{"bytesPerMinute", "awayBytesPerMinute", "afterSeconds", "mark",
 "seen", "call"}`, and only `bytesPerMinute` must be there: the rate
 while the person is at the machine, then the rate while they are

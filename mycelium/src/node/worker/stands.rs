@@ -48,7 +48,7 @@ use crate::store::{Reading, Store};
 /// those that aren't parked, which may start a program again, then
 /// those that are, which start one again only once they are woken.
 /// One reading serves a whole look, however many presences stand,
-/// since a room may hold as many parked sessions as it has holds.
+/// since a worker may hold as many parked sessions as it has holds.
 pub(super) fn wakes(held: &Path) -> (HashSet<String>, HashSet<String>) {
     wakes_among(held, &crate::hold::held(held))
 }
@@ -303,12 +303,11 @@ impl Holdings {
     /// node started again takes up what the one before kept; past
     /// them nothing is read where none stands, and a held folder
     /// that can't be read ends nothing, since every hold would read
-    /// as gone. And tells what a pace held back of a seat not said
-    /// again ([`Self::tell_held_back`]), whether or not any stands,
-    /// and has the judge of what presents nothing count the holds
-    /// nothing presented in and settle what it keeps
-    /// ([`Self::sees_unnamed`], [`Self::settle`]), then weighs again
-    /// each record only parked sessions raised
+    /// as gone. And tells what a pace held back of a session not said again
+    /// ([`Self::tell_held_back`]), whether or not any stands, and has the
+    /// judge of what presents nothing count the holds nothing presented in
+    /// and settle what it keeps ([`Self::sees_unnamed`], [`Self::settle`]),
+    /// then weighs again each record only parked sessions raised
     /// ([`Self::weighs_parked_again`]). One look is made at a time
     /// ([`Self::looking`]).
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
@@ -521,7 +520,7 @@ impl<S: Store> Present<'_, S> {
     /// window to the join of its carried session and leaves by a
     /// park woken at once, so its hold lives on running no session,
     /// and the presence that stood for it refused the living word of
-    /// the machine the session went to. A seat whose program starts
+    /// the machine the session went to. A session whose program starts
     /// again in place while its carry is in flight goes so too, and
     /// is present again as it presents. What it gives: a carried
     /// session is read where it runs.
@@ -611,7 +610,7 @@ impl<S: Store> Present<'_, S> {
             // How it stands moves with the mark, and no session changes
             // as it is made, so those watching are told here.
             self.shared.parks_moved();
-            // A seat that parked with a line owed it is woken now.
+            // A session that parked with a line owed it is woken now.
             self.shared.rouse_parked(&session, marked);
         }
         self.unlease(&session);

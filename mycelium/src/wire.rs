@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::declared::Kind;
 use crate::facts::Machine;
-use crate::flow::{Crossing, Refusal};
+use crate::flow::Crossing;
 use crate::group::Pattern;
 use crate::placement::{Placement, Work};
 use crate::record::{Message, Session};
@@ -27,6 +27,8 @@ mod arrange;
 pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
+mod answer;
+pub use answer::Answer;
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -89,6 +91,7 @@ mod open;
 pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
 mod or_none;
 use or_none::{Keys, OrNone, once, text};
+pub mod passed;
 mod ran;
 pub use ran::Ran;
 mod reads_as;
@@ -107,7 +110,7 @@ pub use saying::Saying;
 pub mod sessions_on;
 pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod sprout;
-pub use sprout::{PersonsModel, Screen, Sprout};
+pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod start;
@@ -159,8 +162,8 @@ pub enum Request {
     Machine,
     /// Whether the person is at the machine that made this one, as
     /// that machine last said it ([`crate::facts::HereMark`]): what
-    /// a seat on a room reads to tell here from away. It changes
-    /// nothing and asks no other machine.
+    /// a session on an agents' machine reads to tell here from away. It
+    /// changes nothing and asks no other machine.
     HereMark,
     /// What every machine of the realm is: this one measured now, then
     /// each other one as its links last carried it.
@@ -168,9 +171,9 @@ pub enum Request {
     /// The builders this machine sends Nix builds to, which are no
     /// machines of the realm, each as it was last heard.
     Builders,
-    /// The cell this node's book says started each session held on this
-    /// machine under the ids given, for an end of a link to say beside
-    /// their presences, as one SSH started runs apart from the node.
+    /// The cell this node says started each session held here under the
+    /// ids given, its book's starter or else the cell its line keeps as asking
+    /// a start relayed here, for a link's end to say beside presences.
     StartedBy(Vec<String>),
     /// What this machine's node says of the return after a boot of
     /// each of its sessions named by its id, and of the holds each
@@ -371,7 +374,7 @@ pub enum Request {
     /// with no reply first, until it ends. A client that hangs up lets it
     /// go.
     Lend(crate::lend::Lend),
-    /// Lend a model call to `from`, a room beside this one, from what
+    /// Lend a model call to `from`, a machine beside this one, from what
     /// this machine was handed to lend itself, as the end of a link
     /// `from` dialled asks for it: answered as a `Lend` is, a
     /// [`crate::lend::Lent`] a line with no reply first, until it ends.
@@ -399,16 +402,16 @@ pub enum Request {
     /// machine running the session that goes by its address ([`Tell`]).
     Steer(Tell),
     /// End the session held as `held` for good, on the machine holding
-    /// it: here, or through the link reaching that machine. Only the
-    /// person's own login ends one, or, on the machine where both run,
-    /// the session the node's record proves orchestrates it. Where its
-    /// starter has ended, the starter's orchestrator ends it, saying how
-    /// its tree stands.
+    /// it: here, or through the link reaching that machine. The
+    /// person's own login ends one, and so does the session that runs
+    /// in it, on the machine where it runs, or the cell the asked
+    /// node's book names its starter. No other session ends one,
+    /// whatever it leads.
     End {
         /// Its held id, as `holds` lists it.
         held: String,
-        /// What the ender says of the tree it worked in, which an end
-        /// passed from a starter that has ended needs.
+        /// What the ender may say of the tree it worked in: read, and
+        /// nothing is judged or kept by it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tree: Option<crate::hold::end::Tree>,
     },
@@ -426,20 +429,20 @@ pub enum Request {
         /// The cell whose start it is, as that node proved it asks.
         cell: String,
     },
-    /// End the session held here as `held` for good, as [`Request::EndStart`]
-    /// does for its starter, where that starter has ended and the node of
-    /// `from` proved its orchestrator asks in its place. A variant of its
-    /// own, since a node too old to know it refuses it, where one would
-    /// drop a field it didn't know and end the hold as the starter's own
-    /// end, past every bar on an orphan's.
+    /// What a client from before this asks to end the session held here
+    /// as `held` for the cell that led its starter, once that starter
+    /// has ended. A node ends nothing for it and refuses in words. A
+    /// variant of its own that is still read, since read as
+    /// [`Request::EndStart`] with a field dropped it would end the hold
+    /// as the starter's own end.
     EndOrphan {
         /// Its held id, as `holds` lists it.
         held: String,
         /// The machine whose node asks it.
         from: String,
-        /// The ended starter, the orchestrator that node proved asks in
-        /// its place, the quest the work returns to and what the
-        /// orchestrator says of its tree.
+        /// The ended starter, the cell that led it and asks in its
+        /// place, the hypha the work returns to and what that cell
+        /// says of its tree.
         orphaned: crate::hold::end::Orphaned,
     },
     /// The latest messages to the groups `groups` hears, oldest first.
@@ -508,51 +511,48 @@ pub enum Request {
         within: u32,
     },
     /// Lay the mark that keeps `machine` on the build it runs,
-    /// whatever the rooms beside it pass on, or `lift` it, and say
-    /// what stands there after ([`crate::take::passed::STAYS`]). A
-    /// machine takes this only from the machine that made it, over a
-    /// link its key proved: the end of that link hands it to the
-    /// machine's node, saying which machine asked as `from`, and the
-    /// node believes that word as it believes a start or a run said
-    /// to be its maker's. Asked of a node for its own machine with no
-    /// `from`, it is refused: a room's own account lays the mark by
-    /// hand, and a session there has no say in it.
+    /// whatever the machines beside it pass on, or `lift` it, and say what
+    /// stands there after ([`crate::take::passed::STAYS`]). A machine takes
+    /// this only from the machine that made it, over a link its key proved:
+    /// the end of that link hands it to the machine's node, saying which
+    /// machine asked as `from`, and the node believes that word as it
+    /// believes a start or a run said to be its maker's. Asked of a node
+    /// for its own machine with no `from`, it is refused: a machine's own
+    /// account lays the mark by hand, and a session there has no say in it.
     Stays(Stay),
     /// Keep the record of a stop the person said in the stops folder
-    /// of `machine`, a room this machine made, or drop one there
+    /// of `machine`, a machine this machine made, or drop one there
     /// ([`crate::stop_kept::Asked`]), answered by how that ended
-    /// ([`Response::Stops`]). The node asked of another machine takes
-    /// it only from an asker it judges the person, and puts it to the
-    /// link that reaches that machine now, dialling none. A room
-    /// takes it only from the machine that made it, over a link its
-    /// key proved: the end of that link hands it to the room's node,
-    /// saying which machine asked as `from`, and the node believes
-    /// that word as it believes a mark asked laid or lifted
-    /// ([`Self::Stays`]). The folder is the one the room's node was
-    /// told of as it started, never one the ask names. A request of
-    /// its own, so a node too old to know it refuses it.
+    /// ([`Response::Stops`]). The node asked of another machine takes it
+    /// only from an asker it judges the person, and puts it to the link
+    /// that reaches that machine now, dialling none. A machine takes it
+    /// only from the machine that made it, over a link its key proved: the
+    /// end of that link hands it to the machine's node, saying which
+    /// machine asked as `from`, and the node believes that word as it
+    /// believes a mark asked laid or lifted ([`Self::Stays`]). The folder
+    /// is the one the machine's node was told of as it started, never one
+    /// the ask names. A request of its own, so a node too old to know it
+    /// refuses it.
     Stops(crate::stop_kept::Asked),
-    /// Stop, resume or list agents' starts on `machine`, a room this
-    /// machine made ([`crate::starts_of::Asked`]), answered by how
-    /// that ended ([`Response::StartsOf`]). The node asked of another
-    /// machine takes it only from an asker it judges the person, a
-    /// list too, and puts it to the link that reaches that machine
-    /// now, dialling none. A room takes it only from the machine
-    /// that made it, over a link its key proved, as it takes a
-    /// stop's record ([`Self::Stops`]). A request of its own and no
-    /// field on [`Self::Starts`]: a node too old to know a field
-    /// would stop its own starts for an ask that named another's.
+    /// Stop, resume or list agents' starts on `machine`, a machine this
+    /// machine made ([`crate::starts_of::Asked`]), answered by how that
+    /// ended ([`Response::StartsOf`]). The node asked of another machine
+    /// takes it only from an asker it judges the person, a list too, and
+    /// puts it to the link that reaches that machine now, dialling none. A
+    /// machine takes it only from the machine that made it, over a link its
+    /// key proved, as it takes a stop's record ([`Self::Stops`]). A request
+    /// of its own and no field on [`Self::Starts`]: a node too old to know
+    /// a field would stop its own starts for an ask that named another's.
     StartsOf(crate::starts_of::Asked),
-    /// Carry the one seat of a quest that stands on this machine to a
-    /// room beside it, as a program on the machine that made this
-    /// one asks ([`CarryAsked`]). A machine takes this only from the
-    /// machine that made it, over a link its key proved: the end of
-    /// that link hands it to the machine's node, saying which
-    /// machine asked as `from`, and the node believes that word as
-    /// it believes a mark asked laid or lifted ([`Self::Stays`]). The
-    /// node tells the seat, keeps the carry as ordered by its own
-    /// name and carries it on, or refuses it with the seat told
-    /// nothing.
+    /// Carry the one session of a quest that stands on this machine to a
+    /// machine beside it, as a program on the machine that made this one
+    /// asks ([`CarryAsked`]). A machine takes this only from the machine
+    /// that made it, over a link its key proved: the end of that link hands
+    /// it to the machine's node, saying which machine asked as `from`, and
+    /// the node believes that word as it believes a mark asked laid or
+    /// lifted ([`Self::Stays`]). The node tells the session, keeps the
+    /// carry as ordered by its own name and carries it on, or refuses it
+    /// with the session told nothing.
     CarryAsked(CarryAsked),
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
@@ -605,7 +605,7 @@ pub enum Request {
     /// only through a link that reaches it directly, whichever end
     /// dialled it, and takes it only where something proved which
     /// machine asked: the key its link came in by, or between two
-    /// rooms this node's own dial of a line of its SSH file.
+    /// machines this node's own dial of a line of its SSH file.
     Take {
         /// The machine to take it.
         machine: String,
@@ -622,39 +622,38 @@ pub enum Request {
         /// handing it heard of any end but the machine that made
         /// this one: the node of `from` proved the build by its own
         /// health and passes it on, or the take names this machine
-        /// among the rooms the build goes onward to. A
-        /// build of the revision this node runs is then
-        /// left, and the mark that keeps this machine on the build
-        /// it runs holds it, so it only ever has less taken.
+        /// among the machines the build goes onward to. A build of the
+        /// revision this node runs is then left, and the mark that keeps
+        /// this machine on the build it runs holds it, so it only ever has
+        /// less taken.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         passed: bool,
-        /// Whether a room beside this machine vouched for the
-        /// build, as the link's end handing the take knows: `true`
-        /// where it held its asker as a room beside this one and
-        /// heard it say its node proved the build and passes it on;
-        /// `false` where the take said no such thing and only names
-        /// this machine; left out where the end can't tell, the
-        /// asker having said so while the end held it as no such
-        /// room, and by an end older than the word. Read only
+        /// Whether a machine beside this one vouched for the build, as
+        /// the link's end handing the take knows: `true` where it held its
+        /// asker as a machine beside this one and heard it say its node
+        /// proved the build and passes it on; `false` where the take said
+        /// no such thing and only names this machine; left out where the
+        /// end can't tell, the asker having said so while the end held it
+        /// as no such machine, and by an end older than the word. Read only
         /// beside `passed`, and kept, never judged by: every take
         /// told as `passed` is held alike
         /// ([`crate::take::Passed`]).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         vouched: Option<bool>,
-        /// Whether the build is to go onward, and to which rooms: once
-        /// `machine` proves it, its node asks those of them beside it
-        /// to take it too, each asked the same
-        /// ([`crate::take::Onward`]). Rooms are named as `to`, every
-        /// room as `onward` with `to_all`, and a bare `onward` is
-        /// refused. Absent, the take is of `machine` alone.
+        /// Whether the build is to go onward, and to which machines: once
+        /// `machine` proves it, its node asks those of them beside it to
+        /// take it too, each asked the same ([`crate::take::Onward`]).
+        /// Machines are named as `to`, every machine as `onward` with
+        /// `to_all`, and a bare `onward` is refused. Absent, the take is of
+        /// `machine` alone.
         #[serde(flatten)]
         onward: crate::take::Onward,
     },
-    /// Records that the session asking, as the kernel and pi's records
-    /// prove it, heads the orchestrating quest `heads` and orchestrates
-    /// `quests`, in place of what it said before; with neither, forgets
-    /// what it said. Only that session hands a quest it holds on, so
-    /// another claiming it is refused.
+    /// Says that the session asking heads the orchestrating quest
+    /// `heads` and orchestrates `quests`, or with neither that it does
+    /// no more. No node keeps who orchestrates what: it is answered
+    /// [`Response::Orchestrated`] to whoever asks, changing nothing,
+    /// for a harness from before this that says it.
     Orchestrates {
         /// The orchestrating quest it has loaded.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -680,10 +679,10 @@ pub enum Request {
     Arranged(Arranged),
     /// Lay the realm's bearing ([`LayBearing`]); answered [`Response::Bearing`].
     LayBearing(LayBearing),
-    /// The machines named rooms for agents to share, after naming
-    /// `machine` one or taking it out, as `act` asks: the node writes
-    /// `agent-rooms` so, and names only a machine its own book holds as
-    /// made for an agent, though placement trusts a line put by hand.
+    /// The machines named for agents to share, after naming `machine` one
+    /// or taking it out, as `act` asks: the node writes `agent-rooms` so,
+    /// and names only a machine its own book holds as made for an agent,
+    /// though placement trusts a line put by hand.
     Rooms {
         /// What to do.
         act: AgentMachinesAct,
@@ -697,13 +696,13 @@ pub enum Request {
     /// What the program that made a machine did to it, said once at
     /// the node's own socket ([`MadeSaid`]).
     MadeSaid(MadeSaid),
-    /// What the session asking, as the kernel and pi's records prove it,
-    /// orchestrates by the node's record, changing nothing. Its own
-    /// request, so a node too old to know it refuses it rather than
-    /// reading it as an `Orchestrates` naming nothing, which forgets.
+    /// What the session asking orchestrates, which no node keeps: it
+    /// is answered [`Response::Orchestrating`] naming none, to whoever
+    /// asks, for a harness from before this that asks it. Its own
+    /// request, never read as an `Orchestrates` naming nothing.
     Orchestrating,
-    /// Frees `quest` from the session holding it by the node's record of
-    /// orchestrations, taken only from the person's own login.
+    /// Asks `quest` freed from whichever session orchestrates it, which
+    /// no node keeps: answered [`Response::Orchestrated`], freeing none.
     Free {
         /// The quest to free.
         quest: String,
@@ -750,6 +749,8 @@ pub enum Request {
     WasStarted(marked::Said<marked::WasStarted>),
     /// A link's end having its node mark a steer it carried ([`marked::SteerCrossed`]).
     SteerCrossed(marked::Said<marked::SteerCrossed>),
+    /// A link's end having its node pass on a pick it heard ([`passed::SteerPassed`]).
+    SteerPassed(marked::Said<passed::SteerPassed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -764,9 +765,9 @@ pub enum Request {
         /// those can't read; a link that doesn't say is handed none.
         #[serde(default)]
         hyphae: bool,
-        /// Whether the link carries an ask of what a room senses,
-        /// which one older than those can't read; a link that doesn't
-        /// say is handed none.
+        /// Whether the link carries an ask of what a machine senses, which
+        /// one older than those can't read; a link that doesn't say is
+        /// handed none.
         #[serde(default)]
         senses: bool,
         /// Whether the link carries a run, which one older than that
@@ -795,14 +796,14 @@ pub enum Request {
         #[serde(default)]
         held: bool,
         /// Whether the link's end holds a take of mycelium that
-        /// names its machine to a room beside this one, which one
-        /// older than that hold sends on whatever the machine is; a
-        /// link that doesn't say is handed none.
+        /// names its machine to a machine beside this one, which one older
+        /// than that hold sends on whatever the machine is; a link that
+        /// doesn't say is handed none.
         #[serde(default)]
         beside: bool,
         /// Whether the link's end asks such a take only of an end
         /// that says it holds one (`brakes`), which one older than
-        /// that asks of any room beside; a link that doesn't say is
+        /// that asks of any machine beside; a link that doesn't say is
         /// handed none.
         #[serde(default)]
         braked: bool,
@@ -842,7 +843,7 @@ pub enum Request {
         /// none.
         #[serde(default)]
         stops: bool,
-        /// Whether the link carries a node's ask of a room's starts
+        /// Whether the link carries a node's ask of a machine's starts
         /// ([`Request::StartsOf`]), which one older than that can't
         /// read; a link that doesn't say is handed none.
         #[serde(default)]
@@ -951,8 +952,8 @@ pub enum Request {
     /// node answers it only where it keeps which machine made it and
     /// would take a start the same asker relayed in these words as
     /// that maker's ([`Request::Relayed`]). A machine that keeps no
-    /// maker answers none, so no room is answered what the sessions
-    /// of the person's own machine wrote. A variant of its own: a
+    /// maker answers none, so no agents' machine is answered what the
+    /// sessions of the person's own machine wrote. A variant of its own: a
     /// node too old to know it refuses it whole.
     Recall(RecallFor),
     /// Say the entries of the log a session writes, as the reader
@@ -1011,10 +1012,10 @@ pub enum Request {
         source: String,
         /// The units its cells sense of that source.
         units: Vec<String>,
-        /// The count the room has read up to, or none for all.
+        /// The count the machine has read up to, or none for all.
         #[serde(default)]
         after: u64,
-        /// The number the room's end gave the ask, which an end that
+        /// The number the machine's end gave the ask, which an end that
         /// asks is to count upward over one link; nought from an end
         /// built before the word.
         #[serde(default)]
@@ -1030,12 +1031,11 @@ pub enum Request {
         #[serde(default)]
         opened: i64,
         /// The fence the cell that senses each unit runs in on the
-        /// room, by the unit as `units` says it: handed on only by
-        /// the end of a link this node dialled by its own program
-        /// to a machine a make of its booked under that very name.
-        /// A unit none is said of, and every unit of an ask from any
-        /// other end or one built before the word, is judged at the
-        /// strictest.
+        /// machine, by the unit as `units` says it: handed on only by the
+        /// end of a link this node dialled by its own program to a machine
+        /// a make of its booked under that very name. A unit none is said
+        /// of, and every unit of an ask from any other end or one built
+        /// before the word, is judged at the strictest.
         #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
         fences: BTreeMap<String, Kind>,
     },
@@ -1160,34 +1160,6 @@ impl Secret {
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
-/// The node's answer to a request that may be refused by a flow: a
-/// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
-/// apart.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Answer {
-    /// Done, as a reply's `Ok` says it.
-    Ok(Response),
-    /// Failed, as a reply's `Err` says it.
-    Err(String),
-    /// Refused by a flow, and why.
-    Refused(Refusal),
-}
-
-impl From<Reply> for Answer {
-    fn from(reply: Reply) -> Self {
-        match reply {
-            Ok(response) => Self::Ok(response),
-            Err(why) => Self::Err(why),
-        }
-    }
-}
-
-impl From<Refusal> for Answer {
-    fn from(refusal: Refusal) -> Self {
-        Self::Refused(refusal)
-    }
-}
-
 /// What a request is answered with when it succeeds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Response {
@@ -1208,8 +1180,8 @@ pub enum Response {
     Machines(Vec<Machine>),
     /// The builders this machine sends Nix builds to.
     Builders(Vec<crate::builders::Builder>),
-    /// The starter of each held id asked about that the book names one
-    /// for, by held id; an id it names none for is left out.
+    /// The starter this node says of each held id asked about, by held
+    /// id, as [`Request::StartedBy`] tells; one it says none of is left out.
     StartedBy(BTreeMap<String, String>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row
@@ -1333,12 +1305,11 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stands: Option<String>,
     },
-    /// How a stop's record asked kept or dropped on a room ended
+    /// How a stop's record asked kept or dropped on a machine ended
     /// ([`Request::Stops`]): done, or which of the ways it wasn't.
     Stops(crate::stop_kept::Answered),
-    /// How an ask of a room's starts ended ([`Request::StartsOf`]):
-    /// how they stand there after it, or which of the ways it wasn't
-    /// answered.
+    /// How an ask of a machine's starts ended ([`Request::StartsOf`]): how
+    /// they stand there after it, or which of the ways it wasn't answered.
     StartsOf(crate::starts_of::Answered),
     /// How the holds a machine's relayed starts began here ended
     /// ([`Request::RelayedEnded`]), by this node's book of starts.
@@ -1354,10 +1325,10 @@ pub enum Response {
     /// naming the machine it went to and each session started there.
     #[serde(deserialize_with = "words::word")]
     Carried(serde_json::Value),
-    /// The orchestrations asked for, recorded.
+    /// What a say of who orchestrates, or a free, is answered: none kept.
     Orchestrated,
-    /// What the session asking orchestrates by the node's record: the
-    /// quest it heads and those below it, or none where it claims none.
+    /// What the session asking orchestrates, as a node that keeps none
+    /// answers it: no quest it heads, and none below it.
     Orchestrating {
         /// The orchestrating quest it heads.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1388,7 +1359,7 @@ pub enum Response {
     Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The bearing the node keeps ([`Request::LayBearing`]), summed.
     Bearing(Box<Bearing>),
-    /// The machines named rooms for agents to share, after the act asked.
+    /// The machines named for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
         rooms: Vec<String>,
@@ -1471,7 +1442,7 @@ pub enum Response {
         lines: Vec<serde_json::Value>,
         /// The count to ask after next.
         count: u64,
-        /// The units this machine opens to no room.
+        /// The units this machine opens to no agents' machine.
         #[serde(default)]
         shut: Vec<String>,
     },

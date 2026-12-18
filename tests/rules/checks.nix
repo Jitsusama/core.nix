@@ -441,6 +441,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             { };
         git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
         git-upkeep-once-free = script "git-upkeep-once-free" ../../modules/git-upkeep/once-free.sh { };
+        git-upkeep-unkept = script "git-upkeep-unkept" ../../modules/git-upkeep/unkept.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";

@@ -1,0 +1,7 @@
+{
+	"name": "AHEAD_ALLOWED_MS",
+	"where": "extensions/review-integration/mirrored-ledgers.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How far ahead of this machine's clock a mirrored ledger's newest file may be dated and still be said as just written. A mirror copied with its writer's times carries that machine's clock, and two machines kept by a time service differ by well under a second, so a file a few seconds ahead is new. Past it a refusal says the file is dated ahead of this machine's clock, since an age read from it would be a guess."
+}

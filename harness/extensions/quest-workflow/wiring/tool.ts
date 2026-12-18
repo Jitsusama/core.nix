@@ -33,6 +33,7 @@ import { boundedByDetails } from "../../../lib/core/result/details.ts";
 import { openSessionStore } from "../../../lib/core/result/location.ts";
 import { hiddenAtHead } from "../../../lib/internal/cache/head-hidden.ts";
 import { keepDoingSaid } from "../../../lib/internal/quest/sessions/doing.ts";
+import { releasedThere } from "../../../lib/internal/quest/workspace/tree-there.ts";
 import { sayDid, stageTitle } from "../../../lib/internal/session/events.ts";
 import { asText, drawInto, renderToolCall } from "../../../lib/ui/tool-call.ts";
 import { firstText } from "../../../lib/ui/tool-result.ts";
@@ -50,6 +51,20 @@ import { currentSessionId } from "../verbs/shared.ts";
 import { KEPT_PARAMETERS, QUEST_PARAMETERS } from "./parameters.ts";
 import { withRenamedAction, withTagsNamed } from "./renames.ts";
 import { updateScoreboard } from "./scoreboard.ts";
+
+/**
+ * One call of the tool, answered. A release asked of another machine
+ * reads and writes nothing here and may wait minutes on a node, so it
+ * takes no turn of the tool's and holds none; every other call is
+ * handled on this machine, in its turn.
+ */
+export function answered(
+	...[state, pi, ctx, params, signal]: Parameters<typeof handle>
+): ReturnType<typeof handle> {
+	return (
+		releasedThere(params, signal) ?? handle(state, pi, ctx, params, signal)
+	);
+}
 
 /** The actions that take a hypha's kind, where others take a document's. */
 const TAKES_HYPHA_KIND: ReadonlySet<string> = new Set([
@@ -139,7 +154,7 @@ function hyphaTool(
 			"Read a hypha's document with `show` rather than reading or grepping its file: its `id` gives the outline (sections and their sizes, open items, the next), `title` one section, `query` one item and its notes, by its number or first words. `query` with words and a hypha's id finds the lines holding them in its README and its Journey. Plans grow past 400 KB.",
 			"`retract` puts a hypha down and changes nothing on disk. `autolyse` seals one that has landed, for good (status, priority, documents, trees), `regress` one that is abandoned, closing the drafts it proposed that nobody else spoke on, and each needs its `id`; never autolyse a hypha to put it down. When unsure which was meant, retract.",
 			"`focus` and `unfocus` set or clear the focused document. While a plan is focused and being foraged for or colonised, edits to already-tracked code in the hypha's trees (any tree, while it tracks none) wait until it fruits; the plan itself, attachments, any scratch folder and brand-new files still flow.",
-			"A hypha's folder holds only its README, its Journey (written by journal, a file for each day and machine in attachments/journey/), its ID documents and attachments/ (cited charts, notes and summaries within the limits). Clones, raw data, labs, runs and builds go in its scratch folder. While this session extends it $TMPDIR is its temporary folder, the scratch's tmp/ or on a cloud room a folder of its own: use $TMPDIR or mktemp for temporary files, never a path named in /tmp. Autolyse and regress remove the whole scratch folder and that temporary folder, so move what is worth keeping into attachments/ first. When a result says a call left a record out of shape, move the files where it says.",
+			"A hypha's folder holds only its README, its Journey (written by journal, a file for each day and machine in attachments/journey/), its ID documents and attachments/ (cited charts, notes and summaries within the limits). Clones, raw data, labs, runs and builds go in its scratch folder. While this session extends it $TMPDIR is its temporary folder, the scratch's tmp/ or on a cloud room a folder of its own: use $TMPDIR or mktemp for temporary files, never a path named in /tmp. A move to another machine takes the scratch folder and leaves $TMPDIR behind, so put what a later step reads in the scratch folder. Autolyse and regress remove the whole scratch folder and that temporary folder, so move what is worth keeping into attachments/ first. When a result says a call left a record out of shape, move the files where it says.",
 			"A document grows as a mycelium does: `forage` explores for what it is about, `colonise` settles on it, writing the document and minting its id, `fruit` lets you implement, and it ends sporulated, or aborted. `forage` accepts a kind on a fresh loop (default plan). With nothing in hand, `colonise` given a note and a title forages and colonises in one call. `sporulate` or `abort` puts the focused document down, and a finished document never regrows: forage or colonise beside it starts a fresh loop. `forage` with a kind, or `colonise` with a title, beside a document being colonised or fruited puts that one down where it stands and starts the new one; `forage` with no kind sends the focused document back to foraging.",
 			"A refused act returns guidance and changes nothing. Nobody approves one and nothing prompts for one.",
 		],
@@ -154,7 +169,7 @@ function hyphaTool(
 			) as Static<typeof QUEST_PARAMETERS>,
 		async execute(_toolCallId, said, signal, _onUpdate, ctx) {
 			const params = keptCall(said as SaidCall);
-			const result = await handle(state, pi, ctx, params, signal);
+			const result = await answered(state, pi, ctx, params, signal);
 			if (!result.ok) {
 				return {
 					content: [{ type: "text", text: result.guidance }],

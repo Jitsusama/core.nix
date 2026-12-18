@@ -207,6 +207,13 @@ export function holderNamed(written: string): HolderNamed {
  * What a need's message asks of the cell it reached, beside what its
  * intent asks: said after its words, so that cell knows it came by
  * shared words and not by its name, and how to send it on.
+ *
+ * Most needs a first cell turns away come to rest with a cell it
+ * named, whose title and subjects say no word of the need, so no route
+ * by words finds that cell first. Only the cell itself knows what it
+ * takes, so one a need reaches by another's naming is told how to say
+ * it, where a like need can then find it: in plain words, since a
+ * subject with a colon, dot or slash counts by its last part alone.
  */
 export function needAsks(put: NeedPut, id: string): string {
 	// An asker that passed itself over turned nothing away: it only says
@@ -220,5 +227,9 @@ export function needAsks(put: NeedPut, id: string): string {
 		turned.length > 0
 			? ` ${turned.join(", ")} already said it is none of theirs.`
 			: "";
-	return `[${id}] reached you as a need about ${put.about.join(" ")}, ${found}, not by your name.${before} If no part of it is your work, don't answer it in its asker's place: send mesh_send with re set to its id and notMine naming the cell that holds it, or ${UNKNOWN}, and it goes on from there, to that cell, the next that works on it or a cell of its own.`;
+	const takes =
+		put.by.length === 0 && turned.length > 0
+			? " A need finds a cell by the words of its hypha's title and subjects, and those led this one to another cell, which named you. Where work of this kind is yours, add it in a few plain words to your hypha's subjects (hypha config, ref subjects= naming those it has and the new one), and the next need like it reaches you on its first way."
+			: "";
+	return `[${id}] reached you as a need about ${put.about.join(" ")}, ${found}, not by your name.${before} If no part of it is your work, don't answer it in its asker's place: send mesh_send with re set to its id and notMine naming the cell that holds it, or ${UNKNOWN}, and it goes on from there, to that cell, the next that works on it or a cell of its own.${takes}`;
 }

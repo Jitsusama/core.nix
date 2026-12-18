@@ -155,11 +155,17 @@ impl<S: Store> End<S> {
             steer,
             checked,
             surface,
+            on,
         } = frame
         else {
             return Ok(());
         };
-        let reply = self.steered(&address, &steer, checked, surface).await;
+        let told = self.steered(&address, &steer, checked, surface, (ask, on));
+        // One handed to this machine's node to pass on is answered
+        // by the link's loop, once the node answers.
+        let Some(reply) = told.await.transpose() else {
+            return Ok(());
+        };
         send(writing, &Frame::Started { ask, reply }).await
     }
 
@@ -183,19 +189,30 @@ impl<S: Store> End<S> {
     /// which no mark was laid is refused and nothing of it written,
     /// since unmarked its session would read a page's words as the
     /// person's own line.
+    ///
+    /// A steer whose frame names the machine its session lives `on`
+    /// is none for this machine: nothing of it is written here, and
+    /// it is handed to this machine's node to pass on, which answers
+    /// the ask `ask` in its own time, or refused in words
+    /// (`passed_on.rs`). Nothing is answered of one handed on.
     async fn steered(
         &mut self,
         address: &str,
         said: &Value,
         checked: bool,
         surface: Option<String>,
-    ) -> Result<Response, String> {
+        (ask, on): (u64, Option<Value>),
+    ) -> Result<Option<Response>, String> {
         let here = self.here.clone();
         let makers = self.homed.made && self.proven;
         if self.following.is_none() {
             return Err(format!("{here} carries no steers over this link"));
         }
         let (steer, named) = taken(address, said, Crossed { checked, makers })?;
+        if let Some(on) = on {
+            let seen = (checked, surface);
+            return self.pass_on(ask, (&steer, said), &on, seen).map(|()| None);
+        }
         let persons = steer::claims_the_person(said);
         let surface = surface.filter(|word| persons && Sprout::is_a_surface(word));
         let marked = checked && makers && self.marked(&steer, &named, surface.clone()).await;
@@ -209,13 +226,13 @@ impl<S: Store> End<S> {
         if let Some(following) = self.following.as_mut() {
             following.delivered(&steer, named)?;
         }
-        Ok(Response::Steered {
+        Ok(Some(Response::Steered {
             machine: here,
             by: None,
             carries_on: false,
             carries_with: false,
             surface: surface.filter(|_| marked),
-        })
+        }))
     }
 
     /// Has this machine's node mark `steer`, `named` and not yet

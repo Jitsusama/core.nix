@@ -74,7 +74,9 @@ pub fn word(asker: &Asker, own: bool) -> Option<String> {
     let said = match asker {
         Asker::Person => PERSON.to_owned(),
         Asker::Session(address) | Asker::Starter(address) => address.to_ascii_uppercase(),
-        Asker::Orphaned(orphaned) => orphaned.ender.to_ascii_uppercase(),
+        // An end for the cell that led an ended starter is refused
+        // wherever it is asked, so nobody is kept as its asker.
+        Asker::Orphaned(_) => return None,
     };
     Some(said).filter(|said| is_one(said))
 }

@@ -27,12 +27,11 @@ use tokio::io::AsyncWrite;
 /// next, and before any later link's reach. A day and no longer,
 /// since an older line reaching a session through that machine alone
 /// is a question whose use is gone, and a week of a busy machine's
-/// lines is a burst at the one node every room's link ends at. One
-/// that kept no mark reads back [`HELD_FOR`] before its link's
-/// reach and no further ([`Back::Hour`]). The end that hears a
-/// worker keeps what it reads back from further than that before
-/// its own reach, but wakes nobody for it
-/// ([`End::brings_none_so_old`]).
+/// lines is a burst at the one node every machine's link ends at. One that
+/// kept no mark reads back [`HELD_FOR`] before its link's reach and no
+/// further ([`Back::Hour`]). The end that hears a worker keeps what it
+/// reads back from further than that before its own reach, but wakes nobody
+/// for it ([`End::brings_none_so_old`]).
 pub(in crate::link) const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How many of those lines a reading sends at once, the oldest

@@ -273,8 +273,10 @@ impl Quests {
     fn of(&self, group: &Path, proc: &Path) -> Option<String> {
         let named = group.iter().find_map(|part| {
             let part = part.to_string_lossy();
+            // Either prefix a hypha's id opens with names its slice.
             let rest = part
-                .strip_prefix("jobs-work-qest")?
+                .strip_prefix("jobs-work-qest")
+                .or_else(|| part.strip_prefix("jobs-work-hyph"))?
                 .strip_suffix(".slice")?;
             // The quest's id after its date, as `20261107ol0st3`.
             rest.get(8..).map(str::to_uppercase)
@@ -395,6 +397,24 @@ mod tests {
             found, expected,
             "a group was named for the wrong quest, slice or service"
         );
+    }
+
+    #[test]
+    fn a_slice_names_its_hypha_under_either_prefix() {
+        let quests = Quests {
+            by_session: BTreeMap::new(),
+            by_pid: BTreeMap::new(),
+        };
+        let proc = Path::new("/nonexistent");
+        for (slice, tag) in [
+            ("jobs-work-hyph20261218kestr1.slice", "KESTR1"),
+            ("jobs-work-qest20261107ol0st3.slice", "OL0ST3"),
+        ] {
+            let group = Path::new("jobs.slice/jobs-work.slice")
+                .join(slice)
+                .join("a");
+            assert_eq!(quests.of(&group, proc).as_deref(), Some(tag), "{slice}");
+        }
     }
 
     #[test]

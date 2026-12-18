@@ -1,0 +1,7 @@
+{
+	"name": "SETTLE_PATIENCE_MS",
+	"where": "lib/mesh/settled-there.ts",
+	"number": 150,
+	"unit": "s",
+	"why": "How long this machine's node gets to answer a session's ask that the machine it left let go its carry's trees. The node waits two minutes on that machine, which may take as long to remove a large tree, and says so itself where no answer comes; the half minute over lets that word arrive, so the session reads the node's account and not its own guess. Past it the session is told the settling may run there yet."
+}

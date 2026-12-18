@@ -288,8 +288,8 @@ pub(super) fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
     crate::fork::new_id(u64::try_from(at).expect("after 1970"), [mark; 10])
 }
 
-/// Skiff as a room's node, started in `dir`: what it starts runs as
-/// another account than its own, so every presence here was said on
+/// Skiff as an agents' machine's node, started in `dir`: what it starts
+/// runs as another account than its own, so every presence here was said on
 /// its worker socket, and it has looked once already.
 pub(super) fn worker_machine(dir: &Path, store: &Memory) -> Shared<Memory> {
     let mut skiff = started(dir, store);
@@ -300,9 +300,9 @@ pub(super) fn worker_machine(dir: &Path, store: &Memory) -> Shared<Memory> {
 
 /// Holds for real, as `hold`, a program started by `command`, as its
 /// holder keeps it, and has it say `says` of `session` on skiff the
-/// way a room's node keeps a presence said on its worker socket: its
-/// owner is the node's, and its wake file, which names its hold, is
-/// the node's word, by the process that said it.
+/// way an agents' machine's node keeps a presence said on its worker
+/// socket: its owner is the node's, and its wake file, which names its
+/// hold, is the node's word, by the process that said it.
 pub(super) fn said_in(
     (store, folder): (&Memory, &Path),
     (hold, command): (&str, &[&str]),
@@ -328,8 +328,8 @@ pub(super) fn said_in(
 }
 
 /// Ends the hold `hold` kept in `dir`, started by `command`, as
-/// asked, its presence of `session` let go as a room's node lets a
-/// seat's go.
+/// asked, its presence of `session` let go as an agents' machine's node
+/// lets a session's go.
 fn over(dir: &Path, store: &Memory, (hold, command): (&str, &[&str]), session: &str) {
     fs::remove_file(dir.join("held").join(format!("{hold}.json"))).expect("its record goes");
     let how = json!({"code": 0, "asked": true, "command": command});
@@ -472,10 +472,10 @@ async fn a_park_a_held_program_says_of_another_session_is_no_end() {
 
 // The other side of the cases above, each as the fleet runs it: a
 // hold's end is still the end of the session the hold is for. One
-// pi began in the hold; one a start named, as a room's seat is
-// started again after its room was (`--session`), as a fork is
-// (`--session-id`) and as a carry arrives; none by a line laid in
-// the book of starts, which a room's node writes for none of them.
+// pi began in the hold; one a start named, as an agents' machine's session
+// is started again after its machine was (`--session`), as a fork is
+// (`--session-id`) and as a carry arrives; none by a line laid in the book
+// of starts, which a machine's node writes for none of them.
 #[tokio::test]
 async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
     const QUEST: &str = "QEST-20261115-HARBOR";
@@ -533,10 +533,10 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
     assert_eq!(told, all, "each hold's own session ended with it");
 }
 
-// A seat carried away from its own hold on a room: the hold's end
-// comes first and the mark that kestrel started it comes later. Each
-// look after judges that same end again, which is how the record
-// learns where the seat went. And a carry that brings it back, by a
+// A session carried away from its own hold on an agents' machine: the
+// hold's end comes first and the mark that kestrel started it comes later.
+// Each look after judges that same end again, which is how the record
+// learns where the session went. And a carry that brings it back, by a
 // start that names it, is what forgets that line: it stands here
 // again, and the end of the hold it came back into is noted of it:
 // as an end where that hold began after what said it left, which

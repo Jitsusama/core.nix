@@ -188,6 +188,14 @@ const FIVE_MINUTES_MS = 300_000;
 /** A turn that read less than this from the cache read nothing useful. */
 const FULL_MISS_READ_TOKENS = 1000;
 
+/**
+ * Columns added to `sessions` after its first shape, in either shape a
+ * ledger stands in (numbered.ts). `role` is the role a session was
+ * started under, kept as a turn's booking is: null while no log was
+ * read for it, and the empty string where one was and named none.
+ */
+export const SESSION_COLUMNS = [{ column: "role", type: "TEXT" }] as const;
+
 /** The views a query is written against, made again on every open. */
 /**
  * Columns added to `days_said_elsewhere` after its first shape. A row
@@ -250,13 +258,14 @@ export async function remakeViews(db: Db): Promise<void> {
 async function migrate(db: Db): Promise<void> {
 	await addColumns(db, "turns", FACT_COLUMNS);
 	await addColumns(db, "turns", ROLLED_COLUMNS);
+	await addColumns(db, "sessions", SESSION_COLUMNS);
 	await addColumns(db, "days_said_elsewhere", ELSEWHERE_COLUMNS);
 }
 
 /** Add to a table each of these columns it lacks, answering whether it added any. */
 export async function addColumns(
 	db: Db,
-	table: "turns" | "turn_rows" | "days_said_elsewhere",
+	table: "turns" | "turn_rows" | "sessions" | "days_said_elsewhere",
 	added: ReadonlyArray<{ readonly column: string; readonly type: string }>,
 ): Promise<boolean> {
 	const held = await columnsOf(db, table);

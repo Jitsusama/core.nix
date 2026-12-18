@@ -74,7 +74,7 @@ fn asked_by_its_harness(dir: &Path) {
 
 /// How many of `logged` are `line`, said of the cell 4UHC5Q in its
 /// hold.
-fn times(logged: &[String], line: &str) -> usize {
+pub(super) fn times(logged: &[String], line: &str) -> usize {
     let line = format!("4UHC5Q in 5e551011 {line}");
     logged.iter().filter(|said| **said == line).count()
 }
@@ -294,15 +294,10 @@ async fn a_lane_whose_models_are_of_any_other_shape_is_refused_whole_and_nothing
 /// node is stopped once the words are read.
 #[cfg(target_os = "linux")]
 async fn told_at_its_own_socket(fenced: bool, hypha: Option<&str>) -> (Vec<String>, Vec<String>) {
-    use super::typed::at_its_own_socket_given;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("mycelium").join("work.sock");
     let store = Memory::default();
-    let (mut node_given, given) = sprouting(dir.path(), &socket, None);
-    let logs = dir.path().join("logs");
-    node_given.logs.clone_from(&logs);
-    let (stop, node) = at_its_own_socket_given(dir.path(), &socket, &store, node_given).await;
-    asker::proved_as_its_pis(dir.path(), &socket, &store, &logs).await;
+    let ((stop, node), given) = asker::proved_at_its_own_socket(dir.path(), &socket, &store).await;
     stands(dir.path(), 1, None);
     if fenced {
         let status = format!("Name:\tmycelium\nPPid:\t{P4242}\nNoNewPrivs:\t1\n");

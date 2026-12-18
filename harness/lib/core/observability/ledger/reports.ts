@@ -45,7 +45,8 @@ export type CostDimension =
 	| "repo"
 	| "quest"
 	| "document"
-	| "thinking";
+	| "thinking"
+	| "role";
 
 const TOTAL = sqlFile(new URL("./total.sql", import.meta.url));
 const VERIFIER_OUTCOMES = sqlFile(
@@ -59,6 +60,12 @@ const DROPPED_IN_SCOPE = sqlFile(
 	new URL("./dropped-in-scope.sql", import.meta.url),
 );
 const REGRET = sqlFile(new URL("./regret.sql", import.meta.url));
+
+/** What a slice of spend by role is keyed by where a session was started under none. */
+const NO_ROLE = "no role";
+
+/** What joins the two keys of a slice by one dimension within another. */
+const WITHIN = " on ";
 
 const GROUP_BY: Record<CostDimension, string> = {
 	model: "turns.model",
@@ -75,6 +82,11 @@ const GROUP_BY: Record<CostDimension, string> = {
 	quest: `COALESCE(${questOf("turns", "sessions")}, '')`,
 	document: "COALESCE(NULLIF(turns.document, ''), '')",
 	thinking: "COALESCE(turns.thinking_level, '')",
+	// The role its session was started under. None is said by name and
+	// not as the unattributed slice: it is what a session a person
+	// opens is started under, not spend whose role was lost. A session
+	// no log was read for has named none either.
+	role: `COALESCE(NULLIF(sessions.role, ''), '${NO_ROLE}')`,
 };
 
 /** Everything the ledger holds, with what it holds no cost for. */
@@ -243,12 +255,20 @@ export async function paybackReplay(db: Db): Promise<PaybackReplay> {
 	return { compactions: rows.length, evaluable, agreed, disagreed };
 }
 
-/** Spend sliced by one dimension, the costliest slice first. */
+/**
+ * Spend sliced by one dimension, the costliest slice first; or by it
+ * and `within` together, each slice keyed by both, as a role and the
+ * model that answered under it.
+ */
 export async function costBy(
 	db: Db,
 	dimension: CostDimension,
+	within?: CostDimension,
 ): Promise<CostSlice[]> {
-	const column = GROUP_BY[dimension];
+	const column =
+		within === undefined
+			? GROUP_BY[dimension]
+			: `${GROUP_BY[dimension]} || '${WITHIN}' || ${GROUP_BY[within]}`;
 	const rows = await db.all<{
 		key: string;
 		cost: number | null;

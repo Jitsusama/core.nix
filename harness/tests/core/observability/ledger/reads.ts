@@ -20,7 +20,8 @@ const byDigest = <T extends { digest?: string; callDigest?: string }>(
 /** What a ledger says through its store: every sum and every row a report reads. */
 export async function read(of: TurnStore) {
 	const by: Record<string, unknown> = {};
-	for (const way of ["model", "session", "kind", "day", "repo", "quest"]) {
+	const ways = ["model", "session", "kind", "day", "repo", "quest", "role"];
+	for (const way of ways) {
 		by[way] = await of.costBy(way as "model");
 	}
 	return {

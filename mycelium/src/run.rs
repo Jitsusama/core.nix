@@ -254,7 +254,8 @@ pub fn journal(journal: &Path, line: &Value) {
 }
 
 /// Hands on what run `id` says, from `said`, and keeps how it ended in the
-/// record of runs at `file`: as it said, or stopped once its reader let go.
+/// record of runs at `file`: as it said, or stopped once its reader let go,
+/// for the reason `let_go` gives then.
 /// Where the run is fed, `input` counts the bytes of its input that went on
 /// from here, and that line keeps how many had by then, never the bytes.
 /// Taking the count for that line ends the taking: a piece that comes after
@@ -264,20 +265,20 @@ pub fn journaled(
     file: PathBuf,
     (id, input): (String, Option<fed::Taken>),
     mut said: mpsc::Receiver<Ran>,
+    let_go: impl Fn() -> &'static str + Send + 'static,
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(BACKLOG);
     tokio::spawn(async move {
-        let hung_up = json!({"Stopped": "its asker let go"});
         let ended = loop {
             let next = tokio::select! {
                 next = said.recv() => next.unwrap_or_else(|| {
                     Ran::Failed("the run ended without saying how".to_owned())
                 }),
-                () = ran.closed() => break hung_up,
+                () = ran.closed() => break json!({"Stopped": let_go()}),
             };
             let ends = next.ends().then(|| json!(next));
             if ran.send(next).await.is_err() {
-                break hung_up;
+                break json!({"Stopped": let_go()});
             }
             if let Some(ended) = ends {
                 break ended;
@@ -498,13 +499,14 @@ pub async fn here_without(
 /// Runs `words` exactly, the first the program, as an act a machine
 /// declares is run ([`crate::acts`]): in the root folder, with nothing
 /// on its standard input and no variable of the node's environment or
-/// of anyone's, through no shell and no launcher, handing what it says
+/// of anyone's but the one `given`, a folder under its name, through
+/// no shell and no launcher, handing what it says
 /// to `ran` as it says it and then how it ended. Once `ran`'s reader
 /// lets go it stops those words, in the process group they lead; what
 /// they started as another account, as root where they reach it, is
 /// not the node's to signal, and runs on.
-pub async fn declared(words: Vec<String>, ran: mpsc::Sender<Ran>) {
-    let ended = match alone(&words).and_then(|mut run| run.spawn()) {
+pub async fn declared(words: Vec<String>, given: Option<Variable>, ran: mpsc::Sender<Ran>) {
+    let ended = match alone(&words, given.as_ref()).and_then(|mut run| run.spawn()) {
         Ok(child) => follow(child, &ran, false).await,
         Err(error) => Some(Ran::Failed(format!("it didn't start: {error}"))),
     };
@@ -514,9 +516,13 @@ pub async fn declared(words: Vec<String>, ran: mpsc::Sender<Ran>) {
     }
 }
 
+/// The one variable [`declared`] gives what it runs, and the folder
+/// it holds.
+pub type Variable = (&'static str, PathBuf);
+
 /// `words` to start as [`declared`] runs them: in a process group of
-/// its own, in the root folder, its environment empty.
-fn alone(words: &[String]) -> io::Result<tokio::process::Command> {
+/// its own, in the root folder, its environment `given` alone.
+fn alone(words: &[String], given: Option<&Variable>) -> io::Result<tokio::process::Command> {
     let (program, arguments) = words
         .split_first()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "nothing to run"))?;
@@ -527,6 +533,7 @@ fn alone(words: &[String]) -> io::Result<tokio::process::Command> {
         .args(arguments)
         .current_dir("/")
         .env_clear()
+        .envs(given.map(|(name, folder)| (name, folder)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

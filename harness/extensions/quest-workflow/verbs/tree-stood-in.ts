@@ -546,7 +546,8 @@ function whatFrees(hows: ReadonlySet<Standing>): string {
  * what of the machine couldn't be read, with whether a live session
  * is among what stands; or nothing where every read was whole and
  * nobody stands there. `own` is the quest that asks, whose sessions
- * are held to no day. The sessions are asked after first and the
+ * are held to no day, and `but` a session passed over, as the one
+ * that asks while it stands there itself. The sessions are asked after first and the
  * processes only where none of them stands and every read was whole,
  * since the walk of every process's links is the costly part and one
  * sign already withholds the word; where the walk finds nobody the
@@ -557,6 +558,7 @@ export async function elseStoodIn(
 	path: string,
 	reads: MachineReads = machineHere(),
 	own?: string,
+	but?: string,
 ): Promise<StoodIn | undefined> {
 	const tree = canonicalPath(path);
 	// A folder that is gone is still within the tree it was made in,
@@ -571,6 +573,7 @@ export async function elseStoodIn(
 		await sessionsStanding(reads, within, found, own);
 		await hostedStanding(reads, within, found);
 		await presentStanding(reads, within, found);
+		if (but !== undefined) found.stands.delete(but);
 	};
 	const clear = () => found.stands.size === 0 && found.unsaid.size === 0;
 	await sessions();

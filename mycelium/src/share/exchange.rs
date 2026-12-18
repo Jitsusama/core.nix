@@ -62,6 +62,7 @@ mod ended_owed;
 mod failed_named;
 mod gifts_moved;
 mod given_kept;
+mod held_already;
 mod kept_beside;
 mod kept_word;
 mod known_there;
@@ -73,6 +74,7 @@ mod passed_by;
 mod quest_looked;
 mod removed;
 mod rests;
+mod said_over;
 mod scratch_swept;
 mod session_sent;
 mod session_shared;
@@ -3627,7 +3629,8 @@ pub struct Exchange {
     /// holding a count this end's lacks reads this end's copy newer and
     /// takes it. Forgotten as the worker says the file again, until that
     /// copy is settled too, so nothing it wrote and hasn't sent is said
-    /// over.
+    /// over; but kept on where it says a copy this end sent it before
+    /// ([`Self::held_alike`]).
     settled: BTreeMap<String, BTreeMap<String, Version>>,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
@@ -5870,30 +5873,6 @@ impl Exchange {
         }
     }
 
-    /// Forgets the version kept of each of `files` of quest `id` as the
-    /// other end, a worker, says it again, since what it holds now may
-    /// be a copy this end has yet to read, and keeps the version of one
-    /// it holds as this end does, where this end's ledger holds less
-    /// ([`Self::settle_over`]): what this end writes of it next is then
-    /// said over that, and the worker takes it.
-    fn held_alike(&mut self, id: &str, files: &BTreeMap<String, State>) {
-        let Ok(ledger) = self.places.ledgers().look(id) else {
-            return;
-        };
-        for (key, theirs) in files {
-            if let Some(kept) = self.settled.get_mut(id) {
-                kept.remove(key);
-            }
-            let alike = theirs.hash.is_some()
-                && ledger.files.get(key).is_some_and(|ours| {
-                    ours.hash == theirs.hash && !ours.version.holds(&theirs.version)
-                });
-            if alike {
-                self.settle_over(id, key, &theirs.version);
-            }
-        }
-    }
-
     /// What this end says in `says`, to a worker with the version of each
     /// file over the one the worker said of the copy settled
     /// ([`Self::settled`]): a ledger takes only a worker's own changes of
@@ -7754,7 +7733,8 @@ impl Exchange {
     /// is taken ([`Self::takes_own`]), which is asked for
     /// ([`Self::asks_own`]), held other than as this end
     /// holds it under a change of the worker's own that this end's
-    /// version hasn't seen. A copy it only took from here carries no
+    /// version hasn't seen and this end said no copy of its own over
+    /// ([`Self::seen_of_theirs`]). A copy it only took from here carries no
     /// change of its own, and one it wrote while it was given the
     /// quest to write, taken here since, carries none this end
     /// lacks, so a worker that reads a quest and writes nothing has
@@ -7785,7 +7765,7 @@ impl Exchange {
                 && !self.takes_own(id, key)
                 && theirs.hash.as_deref().is_some_and(is_hash)
                 && ours.hash != theirs.hash
-                && !ours.version.holds(&theirs.version.of(&self.other))
+                && !self.seen_of_theirs((id, key), &ours.version, &theirs.version)
                 && (ours.version.against(&theirs.version) == Standing::Older
                     || !only_behind(&ledger, &self.other, key, theirs))
         };
@@ -9510,8 +9490,8 @@ impl Exchange {
         }
         match say {
             Say::Holds { quest, files } if self.serves(quest) => {
-                self.held_alike(quest, files);
-                let mut wants = self.gates_wanted(quest, files);
+                let mut wants = self.held_alike(quest, files);
+                wants.extend(self.gates_wanted(quest, files));
                 if self.writes(quest) {
                     wants.extend(self.heard_of_writer(quest, files));
                 } else if !self.undeclared {
@@ -10350,7 +10330,7 @@ impl Exchange {
     /// here already, and returns what this end asks for of it. One
     /// stopped meanwhile is heard of nothing: this begins no share.
     fn hear_held(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<Vec<Say>> {
-        let wants = self.held(id, files.clone())?;
+        let wants = self.held_waited(id, files)?;
         let heard = self.places.ledgers().hold_shared(id).and_then(|held| {
             // Stopped since it was taken up, as another link may stop
             // it: what was heard is kept nowhere.
@@ -11747,12 +11727,11 @@ impl Exchange {
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
-        // The copy sent a worker is marked once a file a worker, so
-        // that mark alone is written soon and not now.
+        // A copy sent is marked once a file, so it waits for another line.
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
+            held.keep_sent_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);
@@ -12794,15 +12773,11 @@ impl Exchange {
         }
         if let Some(entry) = entry {
             held.ledger.enter(key.to_owned(), entry);
-            let state = held.ledger.state_of(key);
-            // Said even when this end now holds just what was sent, so the
-            // other end knows it was taken: a wait for the quest to reach
-            // this machine counts on it.
-            says.push(Say::Holds {
-                quest: id.to_owned(),
-                files: BTreeMap::from([(key.to_owned(), state)]),
-            });
         }
+        // Said even when this end now holds just what was sent, so the
+        // other end knows it was taken: a wait for the quest to reach
+        // this machine counts on it.
+        says.extend(self.says_held((id, key), &held.ledger, entered, theirs));
         let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, entered && !stands);
         if entered || sight.is_new() || heard {
             held.keep()?;
@@ -15311,6 +15286,7 @@ mod tests {
     mod failed_named;
     mod gift_named_next;
     mod given_read_once;
+    mod held_already;
     mod known_there;
     mod laid_before;
     mod made_here;
@@ -15324,7 +15300,9 @@ mod tests {
     mod reopened_files;
     mod reopened_here;
     mod rests;
+    mod said_over;
     mod scratch_named;
+    mod sent_marked;
     mod session_sent;
     mod shed_asked;
     mod took_said;

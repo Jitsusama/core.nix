@@ -56,6 +56,7 @@ import {
 	FIRST_WORDS_VARIABLE,
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import type { SessionView } from "../../../lib/internal/quest/sessions/session-liveness.ts";
+import { roomLaneFor } from "../../../lib/internal/room/lane.ts";
 import {
 	type RoomLayout,
 	roomCheckouts,
@@ -1063,42 +1064,6 @@ export function roomFolderFor(
 	return repository === undefined
 		? undefined
 		: `${roomCheckouts(room)}/${repository}`;
-}
-
-/**
- * The folder a lane started on a room works in, under the room's trees,
- * named as start-world names one: its quest's short id, the minute and
- * second its start was named (month to second, UTC), and the last eight
- * characters of that name. `once` is the start's own name, a session's
- * kind of id, so a start asked again under its kept name names the same
- * folder. Only lowercase letters, digits and hyphens reach the name.
- */
-export function roomLaneFor(
-	questId: string,
-	once: string,
-	room: RoomLayout = roomLayout(),
-): string {
-	const plain = (word: string) => word.toLowerCase().replace(/[^a-z0-9]/g, "");
-	const hex = once.replace(/-/g, "");
-	const at = new Date(Number.parseInt(hex.slice(0, 12), 16));
-	const two = (n: number) => String(n).padStart(2, "0");
-	const stamp = Number.isNaN(at.getTime())
-		? ""
-		: [
-				at.getUTCMonth() + 1,
-				at.getUTCDate(),
-				at.getUTCHours(),
-				at.getUTCMinutes(),
-				at.getUTCSeconds(),
-			]
-				.map(two)
-				.join("");
-	const parts = [
-		plain(questId.split("-").pop() ?? ""),
-		stamp,
-		plain(hex.slice(-8)),
-	].filter((part) => part !== "");
-	return `${roomTrees(room)}/${parts.join("-") || "lane"}`;
 }
 
 /** Whether `folder` is one a room holds: its root, or a path beneath it. */

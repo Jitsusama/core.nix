@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { answered } from "../../../../extensions/quest-workflow/wiring/tool.ts";
 import type {
 	ReleaseTreeInput,
 	TreeProvider,
@@ -16,6 +17,7 @@ import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/
 import { harnessLogPath } from "../../../../lib/internal/quest/documents/harness-log.ts";
 import { addTreeToQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
 import { displayPath } from "../../../../lib/ui/path.ts";
+import { markingNode } from "../../../lib/mesh/support/marking-node.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { until } from "../../../support/until.ts";
 import { createEnvGuard } from "../_helpers.ts";
@@ -31,6 +33,10 @@ vi.mock("node:os", async (actual) => ({
 	...(await actual<typeof import("node:os")>()),
 	hostname: () => "osprey",
 }));
+
+/** The way on a refused release of kestrel's tree at `path` ends with. */
+const carriedAsks = (path: string) =>
+	`, which a session carried from kestrel asks of it by tree-release with machine: "kestrel" and cwd: "${path}", its path there; machine alone asks it of every tree the carry left`;
 
 let tmpRoot: string;
 
@@ -476,10 +482,78 @@ describe("a tree the quest cut whose record names other machines only", () => {
 
 		expect(result).toMatchObject({
 			ok: false,
-			guidance: `⊘ Tree at ${displayPath(away)} is on kestrel, not this machine; only kestrel can release it.`,
+			guidance: `⊘ Tree at ${displayPath(away)} is on kestrel, not this machine; only kestrel can release it${carriedAsks(away)}.`,
 		});
 		expect(seen.pruned).toEqual([]);
 		expect(recordsOn(state)).toEqual([`${away} on kestrel`]);
+	});
+
+	it("is asked of that machine through this one's node where the release names it, and nothing here changes", async () => {
+		const seen = recordingProvider();
+		const away = join(tmpRoot, "away");
+		const state = await questRecordedOn(away, ["kestrel"], "scaffolded");
+		const socket = join(tmpRoot, "node.sock");
+		const node = await markingNode(socket, () =>
+			JSON.stringify({
+				Ok: { Settled: { trees: [{ path: away, did: "let go" }], let: 1 } },
+			}),
+		);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", socket);
+
+		const result = await answered(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			machine: "kestrel",
+			cwd: away,
+		}).finally(() => {
+			vi.unstubAllEnvs();
+			return node.close();
+		});
+
+		expect(result).toMatchObject({
+			ok: true,
+			message: `kestrel judged 1 tree this session's carry left there: 1 let go.\n  ${away}: let go`,
+		});
+		expect(node.heard).toEqual([
+			[{ Settle: { machine: "kestrel", tree: away } }],
+		]);
+		expect(seen.pruned).toEqual([]);
+		expect(recordsOn(state)).toEqual([`${away} on kestrel`]);
+	});
+
+	it("holds no other call of the tool while that machine's node is yet to answer", async () => {
+		const state = await questRecordedOn(
+			join(tmpRoot, "away"),
+			["kestrel"],
+			"scaffolded",
+		);
+		const socket = join(tmpRoot, "node.sock");
+		const node = await markingNode(socket, () => undefined);
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", socket);
+		const stopping = new AbortController();
+
+		const asking = answered(
+			state,
+			fakePi(),
+			fakeCtx(tmpRoot),
+			{ action: "tree-release", machine: "kestrel" },
+			stopping.signal,
+		);
+		await until("the node to take the ask", () => node.heard[0]?.length === 1);
+		const listed = await answered(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-list",
+		});
+		stopping.abort();
+		const asked = await asking.finally(() => {
+			vi.unstubAllEnvs();
+			return node.close();
+		});
+
+		expect(listed.ok, "a listing made while the ask waited").toBe(true);
+		expect(asked).toMatchObject({
+			ok: false,
+			guidance:
+				"⊘ This ask was stopped after this machine's node took it, so kestrel may be settling yet; ask again, which says what became of each tree.",
+		});
 	});
 
 	it.each([
@@ -501,7 +575,7 @@ describe("a tree the quest cut whose record names other machines only", () => {
 
 			expect(result).toMatchObject({
 				ok: false,
-				guidance: `⊘ Tree at ${displayPath(moved)} is on kestrel, not this machine; only kestrel can release it.`,
+				guidance: `⊘ Tree at ${displayPath(moved)} is on kestrel, not this machine; only kestrel can release it${carriedAsks(moved)}.`,
 			});
 			expect(seen.pruned).toEqual([]);
 			expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);

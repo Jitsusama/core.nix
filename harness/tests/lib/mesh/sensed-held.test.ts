@@ -8,7 +8,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { heldOf, news, type Sensed } from "../../../lib/mesh/sensed.ts";
+import { news, type Sensed } from "../../../lib/mesh/sensed.ts";
+import { heldOf } from "../../../lib/mesh/sensed-held.ts";
 
 const UNIT = "changes/git.example/jsama/tern/12";
 const WANT = "sense@2026-12-04T23:40:00.000Z";

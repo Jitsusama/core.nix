@@ -8,7 +8,7 @@ use std::path::Path;
 use super::{Doors, Kind, STORE, Unrunnable, kept_sealed, takes_fault_kept, unrunnable};
 use crate::run::stranger::ITS_WORDS;
 
-/// The words a command a room beside asked is put after to run in the
+/// The words a command a machine beside asked is put after to run in the
 /// `kind` fence here: its `runs_beside` where `file` declares any,
 /// read and held as [`super::launcher`] holds `runs`, and never `runs` in
 /// their place where they are unfit, since they tell the launcher what

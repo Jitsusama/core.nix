@@ -39,6 +39,32 @@ impl Asks {
     }
 }
 
+/// The asks a stand-in holds unanswered: where each one's answer
+/// goes, as it was taken.
+pub(crate) type Unanswered = mpsc::UnboundedReceiver<oneshot::Sender<Reply>>;
+
+impl Asks {
+    /// Stands in for a link reaching `machine` that takes each ask
+    /// and answers none, as the link to a machine slow to answer
+    /// does: what this answers yields where each ask's answer goes
+    /// as the ask is taken, and the ask stands for as long as that
+    /// is held.
+    pub(crate) fn holding_unanswered_as(&self, machine: &str) -> Unanswered {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let (taken, held) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Some(Ask { answer, .. }) = asked.recv().await {
+                if taken.send(answer).is_err() {
+                    break;
+                }
+            }
+            drop(reaching);
+        });
+        held
+    }
+}
+
 /// A take a stand-in was asked: whether its asker said its node
 /// proved the build and passes it on, the build, and where its answer
 /// goes.
@@ -118,8 +144,8 @@ impl Asks {
     }
 
     /// As [`Self::lending_as`], its far end saying nothing of a lend
-    /// it took until `late` has passed since it took it, as a room
-    /// does that waits on a model's first word.
+    /// it took until `late` has passed since it took it, as an agents'
+    /// machine does that waits on a model's first word.
     pub(crate) fn lending_late_as(
         &self,
         machine: &str,
@@ -253,10 +279,22 @@ impl Asks {
     /// handed, in order, as this machine's node handed it. The link
     /// stands for as long as these asks do.
     pub(crate) fn steering_as(&self, machine: &str) -> Arc<Mutex<Vec<crate::steer::Steer>>> {
+        self.steering_for(machine, machine)
+    }
+
+    /// Stands in as [`Self::steering_as`] does for a link reaching
+    /// `machine`, whose far end answers each steer as delivered on
+    /// the machine `on`: as a node does that passed a pick on to
+    /// the machine its session lives on.
+    pub(crate) fn steering_for(
+        &self,
+        machine: &str,
+        on: &str,
+    ) -> Arc<Mutex<Vec<crate::steer::Steer>>> {
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, reaching) = self.reach(machine, there);
         let steers = Arc::new(Mutex::new(Vec::new()));
-        let (kept, machine) = (steers.clone(), machine.to_owned());
+        let (kept, machine) = (steers.clone(), on.to_owned());
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Steer(steer) = asked else {

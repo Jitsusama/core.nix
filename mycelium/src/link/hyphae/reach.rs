@@ -34,11 +34,11 @@ use crate::unlike::Kind;
 use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
 
 impl Answering {
-    /// It, counting in the file `kept` each quest it refuses an end
-    /// that doesn't reach it: a session on this machine reads any
-    /// quest it holds, so each is a difference this machine makes
-    /// ([`Kind::LinkQuestRead`]). With none it counts nothing, as an
-    /// end told no folder of its machine's own.
+    /// It, counting in the file `kept` each quest this machine holds
+    /// that it refuses an end that doesn't reach it: a session on
+    /// this machine reads any quest it holds, so each is a difference
+    /// this machine makes ([`Kind::LinkQuestRead`]). With none it
+    /// counts nothing, as an end told no folder of its machine's own.
     pub(in crate::link) fn counting(&self, kept: Option<PathBuf>) -> Self {
         Self {
             unlike: kept,
@@ -48,19 +48,44 @@ impl Answering {
 
     /// Says `line` on the log as any is said ([`Self::tell`]), of an
     /// ask that was judged and went as `went`, counted first where
-    /// the other end was refused the quest for not reaching it. One
-    /// this machine's node refused or didn't answer is refused any
-    /// session so, and counted as nothing.
-    pub(super) fn tell_judged(&self, line: String, went: &Went) {
+    /// the other end was refused the quest for not reaching it and
+    /// `held` says this machine holds a record of it ([`held_here`]).
+    /// One this machine's node refused or didn't answer is refused
+    /// any session so, and counted as nothing; so is one held on
+    /// another machine alone, which a session here is read none of
+    /// either, or an end that asks every machine for a quest would be
+    /// counted on each of them.
+    pub(super) fn tell_judged(&self, line: String, went: &Went, held: (&Path, &str)) {
         let unreached = matches!(
             went,
             Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) | Went::Unread(_)
         );
-        if unreached && let Some(kept) = &self.unlike {
+        if unreached
+            && let Some(kept) = &self.unlike
+            && held_here(held.0, held.1)
+        {
             crate::unlike::count_in(kept, Kind::LinkQuestRead, None);
         }
         self.tell(line, went);
     }
+}
+
+/// Whether the store `quests` holds a record of the quest asked for
+/// as `quest`, by its id or by the tag its id ends in: a folder so
+/// named. The refusal's words never say which, so only the count
+/// does, and it names no quest.
+fn held_here(quests: &Path, quest: &str) -> bool {
+    if is_quest(quest) {
+        return quests.join(quest).is_dir();
+    }
+    let ends_in =
+        |name: &str| is_quest(name) && name.rsplit_once('-').is_some_and(|(_, tag)| tag == quest);
+    is_tag(quest)
+        && std::fs::read_dir(quests).is_ok_and(|mut records| {
+            records.any(|record| {
+                record.is_ok_and(|record| record.file_name().to_str().is_some_and(ends_in))
+            })
+        })
 }
 
 /// By which of this machine's records an end reaches a quest.

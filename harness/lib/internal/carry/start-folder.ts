@@ -107,9 +107,11 @@ import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
 import { ROOM_TREES_LINK } from "./arrival-place.ts";
+import type { Kept, ReadsCredentials } from "./credential-files.ts";
 import { HELPER_ORIGIN, helperIn } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
+import { lying, type Went } from "./never-added.ts";
 import {
 	type Began,
 	byAge,
@@ -119,6 +121,7 @@ import {
 	type Older,
 } from "./older-files.ts";
 import { sparseOf } from "./sparse.ts";
+import { type Left, leftClean } from "./start-left.ts";
 
 /** How long one git may take to read a start folder. */
 const START_READ_MS = 10_000;
@@ -138,6 +141,10 @@ export interface StartPlaces {
 	readonly largest?: number;
 	/** When the session asked for began; left out where a folder is asked of and no session. */
 	readonly began?: Began;
+	/** Reads each file never added that would go for a credential (credential-files.ts); left out where no carry is made, and on a room. */
+	readonly reads?: ReadsCredentials;
+	/** Told each file never added that goes, with its bytes. */
+	readonly went?: (files: readonly Went[]) => void;
 }
 
 /** What a session's own carry would do with the folder it was started in. */
@@ -154,6 +161,8 @@ export type StartFolder =
 			readonly added: number;
 			/** Those never added that stay for their age; absent where none does. */
 			readonly older?: Older;
+			/** Those that would go and stay as read for a credential, or unread; absent where none does. */
+			readonly kept?: Kept;
 	  }
 	| {
 			/**
@@ -176,11 +185,11 @@ export type StartFolder =
 			readonly kind: "clean" | "apart" | "refused" | "unread";
 			readonly why: string;
 			/**
-			 * Of a `clean` checkout holding files never added that stay
-			 * for their age: its top and those files, for its session to
-			 * be told of.
+			 * Of a `clean` checkout holding files never added that stay,
+			 * for their age or as read for a credential: its top and
+			 * those files, for its session to be told of.
 			 */
-			readonly left?: Older & { readonly folder: string };
+			readonly left?: Left;
 	  };
 
 /**
@@ -492,6 +501,8 @@ interface Held {
 	readonly inside: readonly string[];
 	/** The files never added that stay for their age; absent where none does. */
 	readonly older?: Older;
+	/** Those that would go and stay as `reads` says; absent where none does. */
+	readonly kept?: Kept;
 }
 
 /**
@@ -504,15 +515,17 @@ interface Held {
  * every linked worktree does, and is named for the patch to leave out.
  * So is a file never added that is older than `began`, which counts
  * toward nothing; more of those than a patch leaves out by name
- * refuses it.
+ * refuses it. And so is one that would go and that `places.reads`
+ * keeps back.
  */
 async function heldWithin(
 	asks: Asks,
 	real: string,
 	dotGit: string,
 	largest: number,
-	began: Began | undefined,
+	places: Pick<StartPlaces, "began" | "reads" | "went">,
 ): Promise<Held> {
+	const { began } = places;
 	const ahead = numberSaid(
 		await asks(
 			"rev-list",
@@ -562,21 +575,25 @@ async function heldWithin(
 		);
 	}
 	const back = await lostAgain(asks, real, weighed.older, largest);
-	const files = [...weighed.going, ...back];
+	// As each lies before it is read, which its patch holds it to.
+	const lay = lying(real, [...weighed.going, ...back]);
+	const kept = await places.reads?.(real, weighed.going);
+	const stays = new Set(kept?.names);
+	const went = lay.filter((one) => !stays.has(one.name));
+	const files = went.map((one) => one.name);
 	const older = weighed.older.filter((name) => !back.has(name));
-	let added = 0;
-	for (const name of files) {
-		try {
-			added += lstatSync(join(real, name)).size;
-		} catch {
-			// Gone since it was listed: it adds nothing.
-		}
+	if (older.length + stays.size > OLDER_MOST) {
+		throw new Refused(
+			`It holds ${count(older.length + stays.size, "file")} never added that stay, for their age, as read for a credential or as unread for one${kept?.why === undefined ? "" : ` (${kept.why})`}, more than the ${OLDER_MOST} a carry leaves out by name: have git ignore them, or move them out, first.`,
+		);
 	}
+	const added = went.reduce((sum, one) => sum + one.bytes, 0);
 	if (added > largest) {
 		throw new Refused(
 			`Its files never added take ${sized(added)}, over the ${sized(largest)} the share carries in one file: have git ignore what needn't go, or move it out, first.`,
 		);
 	}
+	places.went?.(went);
 	return {
 		any: ahead > 0 || files.length > 0,
 		added: files.length,
@@ -584,6 +601,7 @@ async function heldWithin(
 		...(older.length === 0 || began === undefined
 			? {}
 			: { older: { count: older.length, names: older, since: began } }),
+		...(kept === undefined ? {} : { kept }),
 	};
 }
 
@@ -605,7 +623,7 @@ async function gitRead(
 	real: string,
 	dotGit: string,
 	largest: number,
-	began: Began | undefined,
+	places: Pick<StartPlaces, "began" | "reads" | "went">,
 ): Promise<StartFolder> {
 	const until = Date.now() + START_READ_WHOLE_MS;
 	const asks = asking(exec, dotGit, real, until);
@@ -641,27 +659,36 @@ async function gitRead(
 	);
 	if (sparse !== undefined && "why" in sparse) throw new Refused(sparse.why);
 	await submodulesWhole(exec, asks, real, dotGit, until);
-	const held = await heldWithin(asks, real, dotGit, largest, began);
+	// The read for a credential has a clock of its own, and spends
+	// none of git's: what it took is given back to what follows it.
+	let took = 0;
+	const reads: ReadsCredentials | undefined =
+		places.reads &&
+		(async (top, names) => {
+			const from = Date.now();
+			const kept = await places.reads?.(top, names);
+			took = Date.now() - from;
+			return kept;
+		});
+	const held = await heldWithin(asks, real, dotGit, largest, {
+		...places,
+		...(reads === undefined ? {} : { reads }),
+	});
 	// Staged or not; a repository inside is asked only where it stands,
 	// so no git is started in one.
 	const changed =
-		(await asks(
+		(await asking(exec, dotGit, real, until + took)(
 			"diff-index",
 			"--quiet",
 			"--ignore-submodules=dirty",
 			"HEAD",
 		)) === undefined;
 	if (!held.any && !changed) {
-		if (held.older !== undefined) {
-			return {
-				kind: "clean",
-				why: `It holds nothing of its session's own: a remote has every commit of its branch, no file git tracks in it is changed, and its ${count(held.older.count, "file")} never added ${held.older.since === "unknown" ? "can't be weighed against a start nothing says" : "lay there before its session began"}.`,
-				left: { ...held.older, folder: real },
-			};
-		}
 		return {
 			kind: "clean",
-			why: "It holds nothing of its own: a remote has every commit of its branch, and no file in it is changed or new.",
+			...(leftClean(real, held.older, held.kept) ?? {
+				why: "It holds nothing of its own: a remote has every commit of its branch, and no file in it is changed or new.",
+			}),
 		};
 	}
 	return {
@@ -671,6 +698,7 @@ async function gitRead(
 		inside: held.inside,
 		added: held.added,
 		...(held.older === undefined ? {} : { older: held.older }),
+		...(held.kept === undefined ? {} : { kept: held.kept }),
 	};
 }
 
@@ -699,14 +727,14 @@ function noneHalfDone(dotGit: string): void {
  * lies: for whoever has judged where it lies, which is this file's
  * own read of a checkout the fence keeps and the read of any other
  * made inside a session's fence (fenced-forms.ts). Told when the
- * session asked for `began`, it weighs each file never added against
- * it. It never throws.
+ * session asked for began, in `places`, it weighs each file never
+ * added against it. It never throws.
  */
 export async function checkoutRead(
 	exec: Exec,
 	top: string,
 	largest: number = SHARE_TAKES,
-	began?: Began,
+	places: Pick<StartPlaces, "began" | "reads" | "went"> = {},
 ): Promise<StartFolder> {
 	try {
 		const dotGit = join(top, ".git");
@@ -714,7 +742,7 @@ export async function checkoutRead(
 			return { kind: "apart", why: "It is no checkout of its own." };
 		}
 		noneHalfDone(dotGit);
-		return await gitRead(exec, top, dotGit, largest, began);
+		return await gitRead(exec, top, dotGit, largest, places);
 	} catch (error) {
 		return thrownAs(error);
 	}
@@ -762,7 +790,7 @@ export async function startFolderRead(
 			noneHalfDone(dotGit);
 			return { kind: "fenced", folder: top };
 		}
-		return await checkoutRead(exec, top, places.largest, places.began);
+		return await checkoutRead(exec, top, places.largest, places);
 	} catch (error) {
 		return thrownAs(error);
 	}

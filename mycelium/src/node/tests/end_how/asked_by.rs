@@ -182,21 +182,26 @@ async fn an_end_a_cell_asks_of_its_node_keeps_that_cell_beside_the_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();
-    let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], true).await;
-
-    let ended = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Drop)).await;
-
-    assert!(
-        ended.is_ok(),
-        "its starter's orchestrator ends it: {ended:?}"
+    let kestrel = standing_as(
+        "s-kestrel",
+        "KESTRL",
+        P7006,
+        &["#orchestration/ospht4"],
+        "QEST-20261120-KESTRL",
     );
+    let (_node, held, holder, program) =
+        kestrels_start_held(&store, &socket, &[kestrel], false).await;
+
+    let ended = ends_e0d4(&socket, P7006).await;
+
+    assert!(ended.is_ok(), "its starter ends it: {ended:?}");
     assert!(
         !runs(holder) && !runs(program),
         "its holder and program are gone"
     );
     assert_eq!(
         kept_beside(&held, "e0d4"),
-        kept("2026-11-16T15:00:00Z", "OSPHT4"),
+        kept("2026-11-16T15:00:00Z", "KESTRL"),
         "who asked, and when the hold it asked the end of began"
     );
 }
@@ -219,7 +224,7 @@ async fn a_starters_end_relayed_here_keeps_that_starter_beside_the_hold() {
     let (holder, program) = holds_for_real(&skiff.held, "e0d4");
     let _let_go = LetGo(vec![holder, program]);
 
-    let ended = skiff.end_start("e0d4", "wren", "HARBOR", None).await;
+    let ended = skiff.end_start("e0d4", "wren", "HARBOR").await;
 
     assert!(ended.is_ok(), "its starter's end is taken: {ended:?}");
     assert_eq!(

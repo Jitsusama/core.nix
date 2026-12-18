@@ -1,7 +1,9 @@
 //! A watch a worker's session keeps of the messages within its reach:
 //! what goes to a group it hears and asked for, and the end of a hold
 //! the machine's group said, each judged by what the session holds as
-//! the message comes.
+//! the message comes. And the watch a program of a declared account
+//! keeps of what answers the lines said under its label
+//! ([`Answered`]).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,10 +14,12 @@ use tokio::io::BufReader;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::{Shared, WATCH_PATIENCE, write};
-use super::{Heard, Holding, Holdings, Reply, Said};
+use super::message::id_parts;
+use super::{Heard, Holding, Holdings, Reply, SINCE_AT_MOST, Said};
 use crate::group::{Group, Pattern};
 use crate::mesh;
 use crate::record::Message;
+use crate::stimuli::speaks_as_node;
 use crate::store::Store;
 use crate::wire::Event;
 
@@ -320,17 +324,144 @@ impl Watch {
             })
     }
 
-    /// Whether `message` comes after the watch's marker: a later time, or
-    /// the same time and a later id, so a marker the node doesn't hold
-    /// starts from its time.
+    /// Whether `message` comes after the watch's marker ([`after`]).
     pub(super) fn after(&self, message: &Message) -> bool {
-        let Some(since) = &self.since else {
-            return true;
+        after(self.since.as_deref(), message)
+    }
+}
+
+/// Whether `message` comes after the marker `since`, where a watch
+/// names one: a later time, or the same time and a later id, so a
+/// marker the node doesn't hold starts from its time.
+fn after(since: Option<&str>, message: &Message) -> bool {
+    let Some(since) = since else {
+        return true;
+    };
+    let time = |id: &str| {
+        id.split_once('-')
+            .and_then(|(millis, _)| millis.parse::<i64>().ok())
+    };
+    (time(&message.id), message.id.as_str()) > (time(since), since)
+}
+
+/// A watch of what answers the lines this node said under a
+/// program's label, kept by a program of the account the machine's
+/// declaration gives that label.
+///
+/// Nobody answers to a node's name, so an answer is found by the
+/// line it names in `re` alone, wherever it is sent: one whose `re`
+/// is the id of a line this node said under the label. The id says
+/// who said a line, so only an answer to a line of this machine's
+/// node costs a read of that line, for its label.
+pub(super) struct Answered {
+    /// The label, one its account says under.
+    pub(super) label: String,
+    /// The message after which its first state begins.
+    pub(super) since: Option<String>,
+}
+
+impl Answered {
+    /// Sends the latest `recent` answers to the label's lines, after
+    /// its marker if it names one, a thousand at most where it names
+    /// a marker and no count, then each new one, until the client
+    /// says anything more, hangs up or falls behind. The first are
+    /// walked off the node's thread, as a session's are
+    /// ([`Watch::keep`]).
+    pub(super) async fn keep<S: Store>(
+        self,
+        shared: &Shared<S>,
+        recent: Option<usize>,
+        mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
+        mut writing: OwnedWriteHalf,
+    ) {
+        let watching: Reply = Ok(Said::Watching);
+        if write(&mut writing, &watching).await.is_err() {
+            return;
+        }
+        let recent = recent.unwrap_or(self.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
+        let mut held = Vec::new();
+        let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), true, |state| {
+            if recent > 0 {
+                held = state.shared_messages();
+            }
+            Vec::new()
+        });
+        let (store, machine) = (shared.store.clone(), shared.machine.clone());
+        let watch = Arc::new(self);
+        let walking = Arc::clone(&watch);
+        let walked = tokio::task::spawn_blocking(move || {
+            let file = |id: &str| store.message(id);
+            let answers = held.iter().rev().filter(|message| {
+                after(walking.since.as_deref(), message) && walking.hears(message, &machine, file)
+            });
+            let mut first: Vec<Value> = answers
+                .take(recent)
+                .filter_map(|message| file(&message.id))
+                .collect();
+            first.reverse();
+            first
+        });
+        let mut first = walked
+            .await
+            .ok()
+            .map(|messages| Heard::MessagesChanged { messages });
+        let file = |id: &str| shared.store.message(id);
+        let answers = |message: &Message| watch.hears(message, &shared.machine, file);
+        loop {
+            tokio::select! {
+                event = events.recv() => {
+                    // The first messages the node says are the none
+                    // taken above: what was walked stands for them.
+                    // Any it says whole after that are judged anew.
+                    let heard = match event {
+                        Some(Event::MessagesChanged { messages }) => first.take().or_else(|| {
+                            let since = watch.since.as_deref();
+                            let newer = messages
+                                .iter()
+                                .filter(|message| after(since, message) && answers(message));
+                            let messages = newer.filter_map(|message| file(&message.id));
+                            Some(Heard::MessagesChanged {
+                                messages: messages.collect(),
+                            })
+                        }),
+                        Some(Event::Message { message }) if answers(&message) => {
+                            file(&message.id).map(|message| Heard::Message { message })
+                        }
+                        Some(_) => None,
+                        None => break,
+                    };
+                    let Some(heard) = heard else { continue };
+                    let written =
+                        tokio::time::timeout(WATCH_PATIENCE, write(&mut writing, &heard)).await;
+                    if !matches!(written, Ok(Ok(()))) {
+                        break;
+                    }
+                }
+                // Anything it sends, or its hanging up, ends the watch.
+                _ = lines.next_line() => break,
+            }
+        }
+        shared.unwatch(id);
+    }
+
+    /// Whether `message` answers a line `machine`'s node said under
+    /// the label, as `file` reads that line: its id names that node
+    /// as who said it, and the line as kept is that node's, under
+    /// this label.
+    fn hears(
+        &self,
+        message: &Message,
+        machine: &str,
+        file: impl Fn(&str) -> Option<Value>,
+    ) -> bool {
+        let own = |from: &str| speaks_as_node(from, machine);
+        let Some(re) = message.re.as_deref() else {
+            return false;
         };
-        let time = |id: &str| {
-            id.split_once('-')
-                .and_then(|(millis, _)| millis.parse::<i64>().ok())
-        };
-        (time(&message.id), message.id.as_str()) > (time(since), since.as_str())
+        id_parts(re).is_some_and(|(_, from, _)| own(from))
+            && file(re).is_some_and(|answered| {
+                let said = |key: &str| answered.get(key).and_then(Value::as_str);
+                said("from").is_some_and(own) && said("program") == Some(self.label.as_str())
+            })
     }
 }

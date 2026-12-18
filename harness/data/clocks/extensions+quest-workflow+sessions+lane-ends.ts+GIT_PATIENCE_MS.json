@@ -1,0 +1,7 @@
+{
+	"name": "GIT_PATIENCE_MS",
+	"where": "extensions/quest-workflow/sessions/lane-ends.ts",
+	"number": 120,
+	"unit": "s",
+	"why": "How long one git may take as what is only in a session's folder on a cloud room is captured, before the folder a spawn made for it is taken: a patch of a repository's changes, a count of its commits no remote holds, or their bundle. A git that hasn't ended by then fails the capture, and the folder stays, said with why."
+}

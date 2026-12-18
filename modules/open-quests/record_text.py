@@ -55,6 +55,8 @@ class Record:
     sessions: int = 0
     held: list[Json] = field(default_factory=list)
     worded: list[Json] = field(default_factory=list)
+    # Of those, the tie that holds each one a tie holds, in words, by its id.
+    tied: dict[str, str] = field(default_factory=dict)
     unheld: list[Json] = field(default_factory=list)
     # Those no live cell holds whose own cell, or one that helps carry them, is dormant.
     dormant: list[Json] = field(default_factory=list)
@@ -77,6 +79,12 @@ def tally(quests: list[Json]) -> str:
 def short(quest: str) -> str:
     """Give the part of a quest's id a person says."""
     return quest.rsplit("-", 1)[-1]
+
+
+def carried(quest: Json, tied: dict[str, str]) -> str:
+    """Name a hypha a cell carries, with the tie that holds it where one does."""
+    tie = tied.get(quest["id"])
+    return f"{short(quest['id'])} ({tie})" if tie else short(quest["id"])
 
 
 def day(stamp: object) -> str:
@@ -231,7 +239,7 @@ def head(found: Record) -> list[str]:
     )
     worded = (
         f"{tally(found.worded)} are held by no cell on them, only by a live cell kept as "
-        f"carrying them: {', '.join(short(quest['id']) for quest in found.worded)}."
+        f"carrying them: {', '.join(carried(quest, found.tied) for quest in found.worded)}."
     )
     notes = [
         (

@@ -26,7 +26,6 @@
  * left out is said.
  */
 
-import { createHash } from "node:crypto";
 import { count } from "../ui/count.ts";
 import { cutWhole, oneLine } from "./one-line.ts";
 import {
@@ -38,6 +37,7 @@ import {
 	unitRefusal,
 } from "./sense.ts";
 import { SENSED_RUNS, type SensedRuns } from "./sensed-below.ts";
+import { type Held, heldOf } from "./sensed-held.ts";
 import { shownLines } from "./shown-line.ts";
 import type { RunProgram } from "./sprout.ts";
 
@@ -51,9 +51,6 @@ const TOLD_MOST = 50;
 
 /** The most fields read of one unit, and values of one field. */
 const FIELDS_MOST = 32;
-
-/** How many letters of its digest say what a unit holds. */
-const HELD_CHARS = 16;
 
 /** The most characters of the node's reason for a refusal that are said. */
 const WHY_CHARS = 200;
@@ -118,6 +115,12 @@ export interface Told {
 	readonly fields: Readonly<Record<string, readonly string[]>>;
 	/** Some of what it held fell outside the grammar's letters and is left out. */
 	readonly cut?: true;
+	/**
+	 * The fields some of whose values were left out, where that is all
+	 * that was: none where only fields outside the grammar or changes
+	 * named so were, and absent where more fields were told than kept.
+	 */
+	readonly cutOf?: readonly string[];
 }
 
 /** One want's record in the tray. */
@@ -160,12 +163,16 @@ function toldFrom(value: unknown): Told | undefined {
 	if (typeof at !== "string" || !STAMP.test(at)) return undefined;
 	const read: Record<string, readonly string[]> = {};
 	let whole = true;
+	let past = false;
+	const partly: string[] = [];
 	if (typeof fields === "object" && fields !== null) {
 		const named = Object.entries(fields);
-		whole = named.length <= FIELDS_MOST;
+		past = named.length > FIELDS_MOST;
+		whole = !past;
 		for (const [name, held] of named.slice(0, FIELDS_MOST)) {
 			const kept = valuesOf(held);
 			if (isSenseKey(name) && kept.values.length > 0) read[name] = kept.values;
+			if (isSenseKey(name) && !kept.whole) partly.push(name);
 			whole &&= isSenseKey(name) && kept.whole;
 		}
 	}
@@ -181,6 +188,7 @@ function toldFrom(value: unknown): Told | undefined {
 		changed: changes,
 		fields: read,
 		...(whole ? {} : { cut: true as const }),
+		...(whole || past ? {} : { cutOf: partly }),
 	};
 }
 
@@ -281,40 +289,6 @@ export function saysSomething(record: Sensed): boolean {
 	return (
 		record.state !== "taken" || record.told.length > 0 || record.unread > 0
 	);
-}
-
-/** What each unit a record tells of holds, by the unit: a digest, never a value. */
-export type Held = Readonly<Record<string, string>>;
-
-/** The fields what a want `said` asks word of with `on`; none where it names none. */
-function askedOf(said: string | undefined): readonly string[] {
-	const on = said?.split(" ").find((term) => term.startsWith("on="));
-	return on === undefined ? [] : on.slice("on=".length).split(",");
-}
-
-/**
- * What each unit `record` tells of holds, by its latest telling: the
- * fields its want asks word of with `on`, or every field where it
- * names none, as a digest. Nothing of the node that wrote it is in
- * it, neither its count nor when it read nor what it named as
- * changed, so a record another node wrote, or the same node at a new
- * count, holds the same where the unit stands as it stood. A check's
- * name is a stranger's text, which is why it is a digest.
- */
-export function heldOf(record: Sensed): Held {
-	const asked = askedOf(record.said);
-	const held: Record<string, string> = {};
-	const oldestFirst = [...record.told].sort((a, b) => (a.at < b.at ? -1 : 1));
-	for (const told of oldestFirst) {
-		const fields = Object.entries(told.fields)
-			.filter(([name]) => asked.length === 0 || asked.includes(name))
-			.sort(([a], [b]) => (a < b ? -1 : 1));
-		held[told.unit] = createHash("sha256")
-			.update(JSON.stringify([fields, told.cut === true]))
-			.digest("hex")
-			.slice(0, HELD_CHARS);
-	}
-	return held;
 }
 
 /**

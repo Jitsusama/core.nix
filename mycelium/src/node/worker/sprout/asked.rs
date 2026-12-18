@@ -1,7 +1,7 @@
 //! What a sprout asks, as the worker socket takes it, what the lane
 //! it starts is told first and runs as, what its asker is answered
 //! of that lane, and what the node says of its asking: how the
-//! asking hold stood, and what the lane's seat is told of it.
+//! asking hold stood, and what the lane's session is told of it.
 
 use std::path::PathBuf;
 
@@ -14,7 +14,9 @@ use crate::node::asking_hold;
 use crate::node::starts::Kept;
 use crate::placement::{FenceKind, Need};
 use crate::store::Store;
-use crate::wire::{Asked, Asker, Maker, Model, PersonsModel, Started, Typed, Unattended};
+use crate::wire::{
+    Asked, Asker, KindOfWork, Maker, Model, PersonsModel, Started, Typed, Unattended,
+};
 
 /// A sprout as the worker socket takes it: its words, where it
 /// begins and what a person's sprout may name too, nothing else. Any
@@ -31,18 +33,19 @@ pub(in crate::node::worker) struct Sprouting {
     /// nothing so named ([`super::asks_none`]).
     #[serde(default)]
     pub(super) folder: Option<PathBuf>,
-    /// The room beside this one it begins on, where it names one
+    /// The worker beside this one it begins on, where it names one
     /// ([`super::beside::begins`]); else it begins here, as it does
     /// where it names this machine itself and no zone.
     #[serde(default)]
     pub(super) on: Option<String>,
-    /// The zone that room cuts a tree of its own for, where the lane
+    /// The zone that machine cuts a tree of its own for, where the lane
     /// begins: named with `on`, and only with it.
     #[serde(default)]
     pub(super) zone: Option<PathBuf>,
-    /// Its asker's own name for the start asked of that room, as a
-    /// [`crate::wire::Start`]'s `once` is: asked again under it, the lane that
-    /// began is answered and no second is begun, here as on that room.
+    /// Its asker's own name for the start asked of that machine, as a
+    /// [`crate::wire::Start`]'s `once` is: asked again under it, the lane
+    /// that began is answered and no second is begun, here as on that
+    /// machine.
     #[serde(default)]
     pub(super) once: Option<String>,
     /// The model its session runs on, as pi names one; where it names
@@ -50,8 +53,8 @@ pub(in crate::node::worker) struct Sprouting {
     #[serde(default)]
     pub(super) model: Option<Model>,
     /// What the machine it begins on must be, beside being this one or
-    /// the room named: placement judges each as it does a person's,
-    /// and no machine is made for one.
+    /// the machine named: placement judges each as it does a person's, and
+    /// no machine is made for one.
     #[serde(default)]
     pub(super) needs: Vec<Need>,
     /// The taints of the machine it begins on that its work doesn't
@@ -95,7 +98,7 @@ pub(in crate::node::worker) struct Sprouting {
     /// What its asker says the person typed to it, which the lane
     /// comes of ([`Typed`]): its word alone, kept with the start
     /// beside how the asking hold stood ([`stood`]) and told to the
-    /// lane's seat ([`told`]). One that couldn't be so, or that a
+    /// lane's session ([`told`]). One that couldn't be so, or that a
     /// command the session fenced may have said
     /// ([`asking_hold::stood`]), is dropped whole and the lane starts
     /// all the same.
@@ -124,6 +127,15 @@ pub(in crate::node::worker) struct Sprouting {
     /// and nowhere else. Any other shape refuses the ask.
     #[serde(default)]
     pub(super) persons_model: PersonsModel,
+    /// The kind of work it hands over, where its asker says one, as
+    /// a sprout at the node's own socket may ([`KindOfWork`]): its
+    /// asker's word alone, laid in the seed the lane's command
+    /// hands its session ([`lane`]) and nowhere else, and left out
+    /// of it where the sprout names a `model`, which then stands.
+    /// This node keeps no kind and judges nothing by one. Any other
+    /// shape refuses the ask.
+    #[serde(default, deserialize_with = "KindOfWork::said")]
+    pub(super) kind: Option<KindOfWork>,
 }
 
 impl Sprouting {
@@ -216,7 +228,7 @@ impl Stood {
     }
 }
 
-/// What a hold's seat is told of the asking of its start, among who
+/// What a hold's session is told of the asking of its start, among who
 /// started it ([`super::own::started`]): `typed`, what the session
 /// that asked it said the person typed, and `behind`, that it said
 /// the person is behind it, each that session's word alone; and
@@ -256,11 +268,11 @@ struct AskedOf {
 }
 
 /// What the line `kept` of a hold's start says of its asking, for
-/// that hold's seat: nothing where there is no line, or its line
-/// keeps no reading of an asking hold, which only a sprout this node
-/// counted for a hold of its own, a start at its own socket that
-/// said the person is behind its asker and a relay it took as its
-/// maker's leave on one ([`Kept::asked`]).
+/// that hold's session: nothing where there is no line, or its line keeps
+/// no reading of an asking hold, which only a sprout this node counted for
+/// a hold of its own, a start at its own socket that said the person is
+/// behind its asker and a relay it took as its maker's leave on one
+/// ([`Kept::asked`]).
 pub(in crate::node::worker) fn told(kept: Option<&Kept>) -> Told {
     let asking = kept.and_then(|kept| {
         let said = kept.asked.as_ref()?;
@@ -335,16 +347,19 @@ pub(super) type Named<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 /// session a seed to make it from: the one a sprout at the node's
 /// own socket naming its asker makes
 /// ([`crate::sprout::Sprouted::lane_made_under`]), in it the id its
-/// quest is made under where it names one and the `models` the
-/// person named where its asker said some, kept of it ([`stood`]).
+/// quest is made under where it names one, the `models` the
+/// person named where its asker said some, kept of it ([`stood`]),
+/// and the `kind` of work it hands over where it says one and names
+/// no `model`, which stands where it names one.
 /// The hash is that seed's ([`crate::sprout::seed_hash`]). What the
 /// seed leaves out is said in the node's log here, by who asked;
 /// where it leaves the seed out whole, the lane is told its first
 /// words alone, as one that names its quest is.
 ///
 /// A lane that names the quest it works makes none, so its session
-/// is handed no seed, and none that holds the models: the log says
-/// so. It runs a bare `pi` told its first words here, or a sprout's
+/// is handed no seed, and none that holds the models or says the
+/// kind: the log says so of each said. It runs a bare `pi` told
+/// its first words here, or a sprout's
 /// own command where its machine is to tell it apart
 /// ([`told_apart`]): a machine keeps a fence looser than strict only
 /// for a session it can tell, as it can a sprout's own command word
@@ -358,7 +373,7 @@ pub(super) fn lane(
     (from, quest, under): Named<'_>,
     words: &str,
     (own, told_apart): (bool, bool),
-    (model, models): (Option<&Model>, &PersonsModel),
+    (model, models, kind): (Option<&Model>, &PersonsModel, Option<&KindOfWork>),
 ) -> (Vec<String>, String) {
     let note = own.then_some(crate::sprout::NO_REPOSITORY);
     let mut first = first_words(address, from, quest, words);
@@ -379,10 +394,17 @@ pub(super) fn lane(
              to hold them, so its session is told of none"
         );
     }
+    if !seeds && kind.is_some() {
+        said!(
+            "{address} in {hold} sprouts a lane and says the kind of work it hands over: its \
+             lane works a hypha the sprout names, and a session started so is handed no seed \
+             to hold it, so its session is handed none"
+        );
+    }
     let seeded = seeds.then(|| {
         let asks = (address, from);
-        let (command, left_out) =
-            crate::sprout::Sprouted::lane_made_under(asks, words, note, (under, models));
+        let said = (under, models, (kind, model));
+        let (command, left_out) = crate::sprout::Sprouted::lane_made_under(asks, words, note, said);
         for why in left_out {
             said!("{address} in {hold} sprouts a lane{naming}: {why}");
         }

@@ -1,5 +1,5 @@
 //! A receptor's saying taken into the tray ([`Tray::found`]): each line
-//! of a unit some sense here is of, or some room asks of, is kept, and
+//! of a unit some sense here is of, or some machine asks of, is kept, and
 //! where it moved, every sense that takes it is told. A line of a unit
 //! that lay unsensed is the reading its new askers waited on, and is
 //! told to each of them whether it moved or not ([`super::unsensed`]).
@@ -37,10 +37,10 @@ pub(super) enum Sayer {
     /// The node's own reader's, or the person's own login's: a move
     /// it makes may wake a parked cell it moves a record of.
     Own,
-    /// The lanes' account's, on a room ([`super::lanes`]): any lane's
-    /// word, so a move it makes wakes no parked cell, since a wake is
-    /// a turn the cell pays for, until the node's own word says the
-    /// same ([`rouse_for`]).
+    /// The lanes' account's, on an agents' machine ([`super::lanes`]): any
+    /// lane's word, so a move it makes wakes no parked cell, since a wake
+    /// is a turn the cell pays for, until the node's own word says the same
+    /// ([`rouse_for`]).
     Lanes,
     /// The machine's that made this one, read there and asked of it
     /// over the link ([`super::here`]): the node's own word as
@@ -74,7 +74,7 @@ pub(in crate::node) struct Found {
     pub moved: usize,
     /// Changes that hold what they held.
     pub same: usize,
-    /// Lines of a unit neither a sense here nor a room is of.
+    /// Lines of a unit neither a sense here nor an agents' machine is of.
     pub unwanted: usize,
     /// Lines refused.
     pub refused: usize,
@@ -202,10 +202,10 @@ impl Tray {
 
     /// Takes `lines`, what a receptor of `source` said its units hold
     /// at `now` (milliseconds since the epoch): each of a unit some
-    /// sense here is of, or some room asks of, is kept, and where it
-    /// moved, every sense that takes it is told; one kept for a room
-    /// alone counts as moved and feeds no cell. A line of a unit that
-    /// holds a name is kept only where a sense or a worker machine's
+    /// sense here is of, or some machine asks of, is kept, and where it
+    /// moved, every sense that takes it is told; one kept for an agents'
+    /// machine alone counts as moved and feeds no cell. A line of a unit
+    /// that holds a name is kept only where a sense or a worker machine's
     /// ask is of that very unit, and told only to such a sense. A line
     /// that is none of the source's is refused whole and the rest are
     /// still taken.
@@ -294,8 +294,8 @@ impl Tray {
                 continue;
             }
             if was.is_none() && room == 0 && !full {
-                // Those neither a sense nor a room is of any longer go
-                // first, once a saying.
+                // Those neither a sense nor an agents' machine is of any
+                // longer go first, once a saying.
                 let others = (&*machines, &*asking);
                 units.retain(|unit, _| wanted(records, others, unit, reads.named(unit)));
                 (room, full) = (reads.room(units.keys()), true);

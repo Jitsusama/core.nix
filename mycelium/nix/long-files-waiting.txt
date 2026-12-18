@@ -6,7 +6,6 @@ src/carry/ease.rs
 src/carry/easing.rs
 src/carry/kept.rs
 src/carry/mod.rs
-src/carry/ordered.rs
 src/carry/settle.rs
 src/carry/through.rs
 src/declared.rs

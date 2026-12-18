@@ -21,7 +21,7 @@ const STARVED: &str = "DISK_GUARD_TEST_ROSTERS_OUT_OF_OPEN_FILES";
 /// each to stand where a folder goes, and in the rosters' and the
 /// records' folders a folder named as their files are: it is refused
 /// for good, so it is left out and makes nothing short.
-fn laid(root: &Path) {
+pub(crate) fn laid(root: &Path) {
     let at = |name: &str| root.join(name);
     let (quests, records, rosters, unnamed) =
         (at("quests"), at("cut"), at("rosters"), at("unnamed"));

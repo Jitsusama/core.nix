@@ -217,13 +217,19 @@ function shakes(way) {
 
 // The window it sat on closed (`at.closed`), and the one over it in its
 // column grown down over where it sat, as niri lays a column out again
-// as a row goes: it falls at once ahead of that window's edge, on niri's
-// own spring, onto what's under where the edge stops, lands and shakes
-// it off, rather than hanging there or shoved across the face (Joel,
-// 2026-11-14 17:24: "it seems to hang out in the middle then walk
-// across, that is not believable"). True where it fell.
+// as a row goes: it falls at once onto what's under where that window's
+// edge stops, lands and shakes it off, rather than hanging there or
+// shoved across the face (Joel, 2026-11-14 17:24: "it seems to hang out
+// in the middle then walk across, that is not believable"). It falls by
+// its weight from where it sat, as any fall of its does, over the windows
+// for the fall alone (`aboard`), the one grown into its place behind it,
+// and under them again as it lands in the gap. It rode that window's
+// edge down on niri's spring, which is done in a fifth of a second: told
+// of it 72 ms late its first frame was three quarters of the way down
+// (Joel, 2026-12-14: "things don't ever just pop into view"). True where
+// it fell.
 function drops(way, cols, at) {
-    if (!at.closed || !at.spring || way.legs.length !== 0) {
+    if (!at.closed || way.legs.length !== 0) {
         return false;
     }
     const inWindow = within(way, cols, at);
@@ -237,20 +243,9 @@ function drops(way, cols, at) {
     // GPU rig, 2026-11-15: from the closed row's old bottom it fell
     // through that row's face to the floor).
     const lands = under({ x: way.x, y: inWindow === null ? way.y : bottom + at.air }, cols, at);
-    const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
-    const ms = MarginCat.slides(spring);
-    const ahead = Math.min(at.grows ?? at.ahead ?? 0, ms - 1);
-    const edge = t => MarginCat.slid(t + ahead, spring);
-    // The window's edge leads it down, done once that edge has under a
-    // pixel to go, rather than holding still in the air.
-    const ground = Math.abs(lands.y - way.y);
-    let lasts = ms - ahead;
-    while (lasts > 1 && ground * (1 - edge(lasts - 1)) < 1) {
-        lasts -= 1;
-    }
     way.turn = 0;
-    Ways.rides(way, { x: way.x, y: lands.y }, { ms: lasts, frame: at.frame, edge,
-        leads: true, falls: true });
+    Ways.falls(way, { x: way.x, y: lands.y });
+    way.legs[0].aboard = true;
     Ways.holds(way, "lands", MarginCat.LANDS);
     shakes(way);
     return true;
@@ -296,9 +291,11 @@ function closedUnder(way, at) {
 // bottom. She was shoved clear of that window as if it had grown into her: crouched, up
 // its face to its top in 140 ms (Joel, 2026-12-15: "consistent animation speeds,
 // particularly when traveling over distances"). Not where she stands on a floating
-// window, or on one closed from under her (`at.floated`), which has its own way off.
+// window, or on one closed from under her (`at.floated`), which has its own way off; nor
+// partway down her fall from a row closed under her, which drops() takes on.
 function fallsOn(way, cols, at) {
-    if (!at.drawnAboard || way.legs.length !== 0 || within(way, cols, at) === null) {
+    if (!at.drawnAboard || way.legs.length !== 0 || within(way, cols, at) === null
+        || drops(way, cols, at)) {
         return;
     }
     const tops = floats => (floats ?? []).filter(one => way.x >= one.left - 0.5

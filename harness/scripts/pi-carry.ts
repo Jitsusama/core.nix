@@ -110,6 +110,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
 import { onRoom } from "../lib/internal/away/room.ts";
@@ -173,6 +174,7 @@ import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
+import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
 import { settledHere } from "../lib/internal/carry/settle-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
@@ -261,6 +263,9 @@ if (positionals[0] === "takes") {
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
+	// Held until this process ends, however it does: another asking for
+	// the session, a pi's turn or the node's, waits for this one.
+	process.on("exit", await layingClaimedFor(at.workspaces, values.session));
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
@@ -327,7 +332,8 @@ if (settling) {
 		refuse("Say which session's old place to let go, with --session.");
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
-	process.exit(await settledHere({ ...asked, self: process.pid }));
+	const lane = laneAtSettle();
+	process.exit(await settledHere({ ...asked, lane, self: process.pid }));
 }
 
 if (arriving) {

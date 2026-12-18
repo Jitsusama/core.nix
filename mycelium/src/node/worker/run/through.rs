@@ -96,6 +96,6 @@ pub(super) async fn asked<S: Store>(
     let said = run_asked::afar(&node.asks, (maker, &node.machine), asked, None).await?;
     crate::run::journal(&node.runs.journal, &started);
     let journal = node.runs.journal.clone();
-    let said = crate::run::journaled(journal, (id, None), said);
+    let said = crate::run::journaled(journal, (id, None), said, node.stopped.let_go());
     Ok((named.to_owned(), said))
 }

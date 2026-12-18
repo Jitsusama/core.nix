@@ -106,7 +106,7 @@ import {
 	scratchSaid,
 } from "./arrival-record.ts";
 import { doneOf, type Handover, sizeIn } from "./handover.ts";
-import { ASKED_WRONGLY } from "./help.ts";
+import { ASKED_WRONGLY, LAYS_AWAITS } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
 import {
@@ -413,14 +413,17 @@ export function layLanded(
 /** What one asking of `pi-carry lays` did. */
 export type Lays =
 	| { readonly did: "read"; readonly late: LaidLate }
-	| { readonly did: "home"; readonly unsaid: readonly string[] };
+	| { readonly did: "home"; readonly unsaid: readonly string[] }
+	/** What its record lacks hasn't all landed, so nothing was read. */
+	| { readonly did: "awaits" };
 
 /**
  * What `pi-carry lays` does for `session`, by its newest arrival
  * under `workspaces` as its record reads now: says home a late
  * reading whose word is still owed, on a room; or lays the archive
  * that record says wasn't laid, whatever its why, once it has landed
- * ({@link layLanded}). Nothing where there is neither.
+ * ({@link layLanded}), and says it awaits it until then. Nothing
+ * where there is neither.
  */
 export function laysLate(at: {
 	readonly workspaces: string;
@@ -440,8 +443,9 @@ export function laysLate(at: {
 		return { did: "home", unsaid: saidHome(scratch, session, anew) };
 	}
 	const awaited = awaitedBy(newest, workspaces, session, true);
-	const late = awaited && layLanded(awaited, session, at);
-	return late && { did: "read", late };
+	if (awaited === undefined) return undefined;
+	const late = layLanded(awaited, session, at);
+	return late ? { did: "read", late } : { did: "awaits" };
 }
 
 /** How `pi-carry lays` is asked. */
@@ -456,7 +460,10 @@ const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
  * a `room` or not, and exits: 0 with a line where it read an archive
  * or said one home, and with none where there was nothing to do; 1
  * where the record or the word home couldn't be written, each said
- * on stderr; and what an asking that is wrong gets, with its line.
+ * on stderr, or the archive was read and not laid; 75 where what it
+ * lacks hasn't all landed; and what an asking that is wrong gets,
+ * with its line. Ending in 1 or 75, its last line on stderr says
+ * which in under 240 bytes, for a node that logs one line.
  * An archive the scratch was laid whole from is then taken away, or
  * kept, with a line of its own (scratch-taken.ts). `before` is what
  * a laying ahead of this one, of the session's parent
@@ -482,8 +489,10 @@ export function laysAsked(
 	}
 	const did = laysLate({ ...at, session, now: Date.now(), ended: Date.now });
 	const took = takesLaid({ ...at, session, now: Date.now() });
+	const awaits = did?.did === "awaits";
+	const unlaid = did?.did === "read" && !did.late.laid.laid;
 	const lines = [
-		did === undefined
+		did === undefined || did.did === "awaits"
 			? undefined
 			: did.did === "home"
 				? { kind: "said-home", session }
@@ -502,16 +511,22 @@ export function laysAsked(
 	].filter((line) => line !== undefined);
 	const unsaid = [
 		...before,
-		...(did === undefined
-			? []
-			: did.did === "home"
-				? did.unsaid
-				: did.late.unsaid),
+		...(did?.did === "home" ? did.unsaid : []),
+		...(did?.did === "read" ? did.late.unsaid : []),
 		...(took?.unsaid ?? []),
 	];
+	const failed = unlaid || unsaid.length > 0;
+	const last = unlaid
+		? `its scratch was read and not laid whole; arrivals/${session}.json says what stayed`
+		: failed
+			? "something of it couldn't be written or said home, as the lines before this say"
+			: "what its scratch lacks hasn't all landed yet, so nothing was laid";
 	for (const line of lines) process.stdout.write(`${JSON.stringify(line)}\n`);
 	for (const why of unsaid) process.stderr.write(`pi-carry: ${why}\n`);
-	process.exit(unsaid.length > 0 ? 1 : 0);
+	if (failed || awaits) {
+		process.stderr.write(`pi-carry: lays ${session}: ${last}\n`);
+	}
+	process.exit(failed ? 1 : awaits ? LAYS_AWAITS : 0);
 }
 
 /**

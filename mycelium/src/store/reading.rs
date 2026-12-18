@@ -32,6 +32,9 @@ pub(super) struct Shared {
     generation: AtomicU64,
     /// How many watches of the folder stand.
     watching: AtomicUsize,
+    /// How many watches hear the folder that keeps this one's copies,
+    /// which is read in its place where other accounts may write here.
+    copies: AtomicUsize,
     /// The stamp each watch last saw each presence file with, by its name,
     /// so only the first watch to see a file change moves the generation.
     /// One gone is kept as none, so its going moves the generation once,
@@ -111,6 +114,18 @@ impl Drop for Watching {
     }
 }
 
+/// Each watch of the folder that keeps this one's copies, counted
+/// while it stands.
+pub(super) struct Copies(Arc<Shared>);
+
+impl Drop for Copies {
+    fn drop(&mut self) {
+        self.0.copies.fetch_sub(1, Ordering::AcqRel);
+        // A copy that moves from here goes unheard.
+        self.0.missed();
+    }
+}
+
 impl Shared {
     /// Moves the generation, so no reading made before is served again:
     /// called once the change it follows has landed.
@@ -135,6 +150,21 @@ impl Shared {
     /// Whether a watch of the folder stands.
     pub(super) fn watched(&self) -> bool {
         self.watching.load(Ordering::Acquire) > 0
+    }
+
+    /// Counts a watch of the folder that keeps this one's copies from
+    /// now until what this answers is dropped. Whatever moved among
+    /// them before it began went unheard, so the generation moves as
+    /// it does.
+    pub(super) fn watch_copies(self: &Arc<Self>) -> Copies {
+        self.copies.fetch_add(1, Ordering::AcqRel);
+        self.missed();
+        Copies(Arc::clone(self))
+    }
+
+    /// Whether a watch hears the folder that keeps this one's copies.
+    pub(super) fn copies_watched(&self) -> bool {
+        self.copies.load(Ordering::Acquire) > 0
     }
 
     /// What was told moved, where a look has begun its keeping.

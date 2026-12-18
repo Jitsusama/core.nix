@@ -101,6 +101,7 @@ Start here. Find the row, make the call.
 | Put it back into draft | `review_offer unready` |
 | Ask people to look | `review_offer reviewers` |
 | Run CI again | `review_offer rerun` |
+| Bring your own pull's branch up from its base | `review_offer update` |
 | Withdraw it | `review_offer close` |
 | Put a withdrawn one back | `review_offer reopen` |
 | Land it | `review_offer merge expectedHead:...` |

@@ -9,7 +9,8 @@ What `../membership.rs` keeps apart from itself for its length:
   with the word that its far machine keeps copies of the quests
   shared with it, and what such an end's log says as it opens.
 - `passers.rs`: whether a word is one a machine that passed a way
-  on may be named by.
+  on may be named by, and the wrap of a membership whose end was
+  started naming such a machine.
 - `withdrawn.rs`: the look a link that stands takes, every two
   seconds, for an end admitted no longer.
 - `tests.rs`: its tests, which try each wrap of a membership apart:
