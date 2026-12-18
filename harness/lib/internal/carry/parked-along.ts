@@ -18,7 +18,9 @@
  *   machine it lands on and is said only so a reader can tell a park
  *   its node held, which names none, from one a launcher held;
  * - a timed wake as the instant its will names, never a count begun
- *   again;
+ *   again, with the will's cell and last flow, since a start at that
+ *   instant is told it was its timed wake only by a will kept where
+ *   it starts (own-wake.ts's `takeWoken`);
  * - the cache carry, copied as it lay beside the done file, and the
  *   warms sent while it was parked. A carry holds the last request as
  *   it was sent, so it is its owner's alone wherever it lies.
@@ -67,6 +69,10 @@ export interface ParkedSaid {
 	readonly wake?: string;
 	/** A timed wake's instant, as an ISO time. */
 	readonly wakesAt?: string;
+	/** The address that will signs with, said where {@link wakesAt} is. */
+	readonly willCell?: string;
+	/** When what last flowed to it was written, in milliseconds, said where {@link wakesAt} is. */
+	readonly willSince?: number;
 	/** The flags a session that packed itself was started with, which say its model. */
 	readonly flags?: readonly string[];
 	/** Its cache carry, a file beside the done file. */
@@ -257,7 +263,7 @@ export function parkedAlong(
 	const { session } = marker;
 	const warm = warmCopied(session, from, folder, largest);
 	const pending = pendingCopied(session, from, folder);
-	const wakesAt = willOf(from.flow, session)?.wakes_at;
+	const will = willOf(from.flow, session);
 	const placed = [warm, pending].flatMap((one) => (one ? [one.name] : []));
 	const said: Required<ParkedHandover> = {
 		landsParked: true,
@@ -267,7 +273,13 @@ export function parkedAlong(
 			...(marker.afterMs === undefined ? {} : { afterMs: marker.afterMs }),
 			...(marker.goesOn === true ? { goesOn: true } : {}),
 			wake: marker.wake,
-			...(wakesAt === undefined ? {} : { wakesAt }),
+			...(will === undefined
+				? {}
+				: {
+						wakesAt: will.wakes_at,
+						willCell: will.cell,
+						willSince: will.since,
+					}),
 			...(warm === undefined ? {} : { warm: warm.name, warmBytes: warm.bytes }),
 			...(pending === undefined
 				? {}
