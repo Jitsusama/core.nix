@@ -148,7 +148,7 @@ fn socket_in(dir: &Path, machine: &str) -> PathBuf {
     dir.join(machine).join("work.sock")
 }
 
-// A line sent to a seat that no session answered to went nowhere and
+// A line sent to a session that no session answered to went nowhere and
 // said nothing: its sender waited on an answer that could not come.
 #[tokio::test(start_paused = true)]
 async fn the_sender_of_a_line_that_reached_nobody_is_told_after_a_minute() {
@@ -472,9 +472,9 @@ async fn a_workers_line_for_a_session_long_out_of_reach_is_told() {
     );
 }
 
-/// Where the node of tern listens, a room no person works at that
-/// declares a worker, and the dial that reaches it as one, its link
-/// on `store`.
+/// Where the node of tern listens, an agents' machine no person works at
+/// that declares a worker, and the dial that reaches it as one, its link on
+/// `store`.
 fn worker_machine_of_tern(dir: &Path, store: &Memory) -> (PathBuf, PipedToWorker) {
     let socket = socket_in(dir, "tern");
     let declared = json!({"reach": [], "outlives": [], "costs_money": true, "taints": []});
@@ -580,14 +580,13 @@ async fn a_workers_line_whose_path_it_names_is_never_told() {
 }
 
 // A burst to a dead address is one finding a minute for its sender,
-// and each line of it is named. A session that asked two seats that
-// had moved was told of the first; the second was only counted, and
-// the count said only if a later line of its also reached nobody, so
-// a sender that had seen the node speak up took its silence for a
-// line delivered. Lines judged at one look are told together, and
-// those judged within the minute after are held and told together
-// once the minute is up, whether or not their sender says more: the
-// first eight by name, the rest as a count.
+// and each line of it is named. A session that asked two sessions that had
+// moved was told of the first; the second was only counted, and the count
+// said only if a later line of its also reached nobody, so a sender that
+// had seen the node speak up took its silence for a line delivered. Lines
+// judged at one look are told together, and those judged within the minute
+// after are held and told together once the minute is up, whether or not
+// their sender says more: the first eight by name, the rest as a count.
 #[tokio::test(start_paused = true)]
 async fn a_sender_is_told_once_a_minute_of_every_line_that_reached_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -2003,19 +2002,19 @@ async fn a_line_for_a_machine_whose_way_waits_its_first_turn_is_told_of_only_aft
     lines_wait_out_a_first_turn(true).await;
 }
 
-// The rooms of that morning were ways a file gave, which name no
-// machine until their links say hello: the store keeps which machine
-// each reached before the node last started, and it is by that name
-// that a line for a session there waits its way's first turn.
+// The machines of that morning were ways a file gave, which name no machine
+// until their links say hello: the store keeps which machine each reached
+// before the node last started, and it is by that name that a line for a
+// session there waits its way's first turn.
 #[tokio::test(start_paused = true)]
 async fn a_line_for_a_machine_its_way_reached_before_waits_that_ways_first_turn() {
     lines_wait_out_a_first_turn(false).await;
 }
 
-/// Twenty-one rooms a provider's program reaches, each named as it
-/// is dialled where `named`, and otherwise known only as the machine
-/// the store keeps its way reached before: a line for a session on
-/// one that waits its first turn is told of only after that turn.
+/// Twenty-one agents' machines a provider's program reaches, each named as
+/// it is dialled where `named`, and otherwise known only as the machine the
+/// store keeps its way reached before: a line for a session on one that
+/// waits its first turn is told of only after that turn.
 async fn lines_wait_out_a_first_turn(named: bool) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let provider = told_provider(dir.path());
@@ -2053,7 +2052,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     );
     started(dir.path(), &["skiff"]).await;
 
-    // Each room whose program hasn't started yet waits its turn: no
+    // Each machine whose program hasn't started yet waits its turn: no
     // program says hello, so each holds its turn as long as one may.
     let waits = |number: &usize| {
         !dir.path()

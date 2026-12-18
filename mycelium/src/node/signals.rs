@@ -7,7 +7,7 @@
 //! a finding that answers nothing, which a link and a share write by
 //! paths of their own. A link asks the node nothing of a line under
 //! that name: it carries one as any other, and one carried in to the
-//! machine whose node it names is kept and wakes no parked seat. What
+//! machine whose node it names is kept and wakes no parked session. What
 //! reads the store's folder itself, as a session does, isn't the node's
 //! to vouch for.
 
@@ -182,7 +182,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// own name is taken unsaid, since a link and a share write it by
     /// paths of their own: a finding that answers nothing, replaces
     /// nothing, ends no hold, crosses no realm and invites nobody,
-    /// which starts no turn and wakes no seat. One it refuses is
+    /// which starts no turn and wakes no session. One it refuses is
     /// remembered, so reading the store whole skips it, and one under
     /// its own name is said in the log, the first few of a run. One
     /// that bears words the judge of what leaves a machine is asked

@@ -24,11 +24,11 @@
 //! flip two written seconds apart. Both are read whole instead, and
 //! what reads them takes a mark in either, which is the safe side: a
 //! mark that is stale costs a hold's command its word and no session
-//! its seat. A session both keep is in the hold it was taken as
-//! later, by the time each line keeps of that, and where those are
-//! one time, as the file the node writes says. That time is a clock's
-//! too: flipped, the session is seen out of its seat while the hold
-//! it runs in lives, and no end is taken of it meanwhile.
+//! its place. A session both keep is in the hold it was taken as later, by
+//! the time each line keeps of that, and where those are one time, as the
+//! file the node writes says. That time is a clock's too: flipped, the
+//! session is seen out of its place while the hold it runs in lives, and no
+//! end is taken of it meanwhile.
 
 use std::path::{Path, PathBuf};
 use std::{fs, io};

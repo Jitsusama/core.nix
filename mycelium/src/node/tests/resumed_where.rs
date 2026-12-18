@@ -2,8 +2,8 @@
 //! that resumes a session is refused that folder, since pi would open
 //! the session's log in home and ask whether to fork it there; one
 //! that brings a session back naming no folder is refused nothing; a
-//! cell's fresh one begun under another account's home, as a room
-//! begins it, is refused that folder too; and any other fresh one
+//! cell's fresh one begun under another account's home, as an agents'
+//! machine begins it, is refused that folder too; and any other fresh one
 //! begins at home as it did, the log saying so.
 
 use super::*;
@@ -111,7 +111,7 @@ async fn the_log_says_a_fresh_start_began_at_home_for_want_of_its_folder() {
 // begins in it. One bringing a session back that names no folder is
 // held to none: the node pins the folder the session ran in, and where
 // that one is gone it begins at home, as before, since a rescue that
-// is refused leaves its seat closed.
+// is refused leaves its session closed.
 #[tokio::test]
 async fn a_resume_naming_a_folder_here_or_none_is_refused_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -215,12 +215,12 @@ async fn a_cells_start_begun_under_another_accounts_home_is_refused_a_folder_it_
 // What stays as it was on a machine that begins sessions under another
 // account's home. The person's own start comes there in no fence, and
 // their launcher's start of a session on a machine names their quest's
-// folder, which no room has, leaning on home: it begins in the
-// worker's home as it did, the log saying so, until that caller names
-// none. And a session brought back carries the folder a node pinned
-// as where it ran, never one its asker named, so it isn't strict:
-// where that folder is gone it begins at home there too, since a
-// rescue that is refused leaves its seat closed.
+// folder, which no machine has, leaning on home: it begins in the worker's
+// home as it did, the log saying so, until that caller names none. And a
+// session brought back carries the folder a node pinned as where it ran,
+// never one its asker named, so it isn't strict: where that folder is gone
+// it begins at home there too, since a rescue that is refused leaves its
+// session closed.
 #[tokio::test]
 async fn the_persons_start_and_a_session_brought_back_still_begin_in_a_machines_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");

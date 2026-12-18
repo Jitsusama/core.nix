@@ -1,7 +1,7 @@
-//! Which machine a sprout beside may name: a room by its own node's
-//! word that no person works there, by the word of the machine that
-//! made this one, or by its own node's word that the same machine
-//! made it, and what the refusal says of one that is none of them.
+//! Which machine a sprout beside may name: a worker by its own node's word
+//! that no person works there, by the word of the machine that made this
+//! one, or by its own node's word that the same machine made it, and what
+//! the refusal says of one that is none of them.
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
@@ -16,7 +16,7 @@ type Fences = BTreeMap<Kind, Doors>;
 /// A change to them, as one record declares them.
 type Change<'a> = &'a dyn Fn(&mut Fences);
 
-/// A quest the machine that made the room gave one beside it.
+/// A quest the machine that made the worker gave one beside it.
 const QUEST: &str = "QEST-20261204-3FF1KI";
 
 /// Keeps `name`'s record on `machine` as its node saying `attended`.
@@ -31,8 +31,8 @@ pub(in crate::node::worker) fn says(machine: &Shared<Memory>, name: &str, attend
         .expect("its record is kept");
 }
 
-/// Keeps for the room in `dir`, as the machine that made it said so,
-/// the mark `word` of `sibling` and [`QUEST`].
+/// Keeps for the machine in `dir`, as the machine that made it said so, the
+/// mark `word` of `sibling` and [`QUEST`].
 pub(in crate::node::worker) fn maker_said(dir: &Path, sibling: &str, word: &str) {
     let pair = dir.join("state").join("siblings").join(sibling).join(QUEST);
     fs::create_dir_all(&pair).expect("the mark's folder");
@@ -100,7 +100,7 @@ async fn a_machine_the_makers_record_names_is_sprouted_on_whatever_its_node_says
 
 // A worker that declares a way to cut a tree may be a machine lent
 // where a person does work: only the maker's word, or its own node's,
-// tells a room from it. A mark for another machine, a quest's folder
+// tells a worker from it. A mark for another machine, a quest's folder
 // holding neither word, and a word of some other kind name it not.
 #[tokio::test]
 async fn a_worker_the_maker_doesnt_name_is_no_made_machine_unless_its_node_says_no_person_works() {
@@ -134,7 +134,7 @@ async fn a_worker_the_maker_doesnt_name_is_no_made_machine_unless_its_node_says_
 }
 
 // A record last kept with a fault may name a machine its maker no
-// longer names, so it names none until it is kept whole again; a room
+// longer names, so it names none until it is kept whole again; a worker
 // whose own node says no person works there needs no record.
 #[tokio::test]
 async fn a_makers_record_last_kept_with_a_fault_names_no_worker_machine_beside() {
@@ -174,7 +174,7 @@ async fn a_makers_record_last_kept_with_a_fault_names_no_worker_machine_beside()
 }
 
 // The record names machines beside this one, so a mark a hand left
-// under this machine's name, or under its maker's, names no room: its
+// under this machine's name, or under its maker's, names no worker: its
 // maker is its home whatever is kept of it.
 #[tokio::test]
 async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it() {
@@ -311,9 +311,9 @@ async fn a_machine_the_makers_record_names_declares_an_agent_fence_that_opens_no
         "tern is asked nothing"
     );
     assert!(!given.exists(), "and nothing was started on skiff");
-    // A room its own node tells of is named whatever its record's
-    // fence opens: placement, not the naming, weighs that fence against
-    // this machine's, and the room asked judges its own.
+    // A worker its own node tells of is named whatever its record's fence
+    // opens: placement, not the naming, weighs that fence against this
+    // machine's, and the machine asked judges its own.
     keeps(Attended::ByNone, each[2].1);
     let placed = sprouts(&machine, beside("tern"))
         .await
@@ -435,7 +435,7 @@ pub(in crate::node::worker) fn says_made_by(machine: &Shared<Memory>, name: &str
         .expect("its record is kept");
 }
 
-/// Has `machine` declare itself a worker, as a room's image does, so it
+/// Has `machine` declare itself a worker, as a worker's image does, so it
 /// reads its own record of which machine made it.
 pub(in crate::node::worker) fn declares_a_worker(machine: &Shared<Memory>) {
     let said = fs::read(&machine.declared).expect("it declares");
@@ -498,12 +498,11 @@ async fn a_machine_whose_node_says_this_ones_maker_made_it_is_sprouted_on_unname
     assert!(!given.exists(), "nothing was started on skiff");
 }
 
-// The word is the far machine's own, so it names a room only where it
-// is the very machine this node reads as its own maker: one that says
-// another made it, and one whose node says none, as a node too old to
-// say does, are told from a room by the other two words alone, and
-// the refusal says which bar the word failed beside what the maker's
-// record lacked.
+// The word is the far machine's own, so it names a worker only where it is
+// the very machine this node reads as its own maker: one that says another
+// made it, and one whose node says none, as a node too old to say does, are
+// told from a worker by the other two words alone, and the refusal says
+// which bar the word failed beside what the maker's record lacked.
 #[tokio::test]
 async fn a_worker_whose_node_says_another_maker_or_none_is_no_worker_machine_and_is_told_which() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -565,8 +564,8 @@ async fn reads_no_maker(machine: &Shared<Memory>, why: &str) {
 // for itself, on the reading it grants its maker's relay by: a record
 // kept on the first word of an end that said it made this machine, and
 // a machine that declares no worker, read no maker, so a machine that
-// said that first word to a room is not thereby a room beside every
-// room it names. Why goes to the log, as it names this node's files.
+// said that first word to a worker is not thereby a worker beside every
+// machine it names. Why goes to the log, as it names this node's files.
 #[tokio::test]
 async fn a_machine_that_reads_no_maker_for_itself_names_none_on_a_nodes_word_of_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -188,10 +188,10 @@ async fn stopped(
     node.await.expect("the node's task").expect("the node ends");
 }
 
-// The loss itself: a seat that ran across its node's start says its
-// presence, and its row stands in the store, where an end of a link
-// reads who lives, while the node still reads its messages. What the
-// seat sends on that connection waits for the read, in its turn.
+// The loss itself: a session that ran across its node's start says its
+// presence, and its row stands in the store, where an end of a link reads
+// who lives, while the node still reads its messages. What the session
+// sends on that connection waits for the read, in its turn.
 #[tokio::test]
 async fn a_session_says_its_presence_and_stands_while_its_node_reads_its_store() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -540,13 +540,13 @@ async fn the_first_word_that_waits_is_said_in_the_log() {
 #[cfg(target_os = "linux")]
 pub(super) const LET_GO: &str = "is let go unanswered, since its asker hung up";
 
-// A seat that gave up while what it sent waited leaves at once: its
-// row goes from the store while the node still reads its messages,
-// where it stood until the read's end and a link's end said it lived.
-// What it sent is not done: nothing of it is put once the read is
-// over, as nobody was left to be told how it went. The control is
+// A session that gave up while what it sent waited leaves at once: its row
+// goes from the store while the node still reads its messages, where it
+// stood until the read's end and a link's end said it lived. What it sent
+// is not done: nothing of it is put once the read is over, as nobody was
+// left to be told how it went. The control is
 // `a_seat_says_its_presence_and_stands_while_its_node_reads_its_store`,
-// whose seat stays and whose same send is answered `Sent`.
+// whose session stays and whose same send is answered `Sent`.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_session_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends() {

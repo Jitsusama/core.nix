@@ -214,14 +214,23 @@ run in, read from the line and the files with no git started:
 the session's folder, then wherever a `cd` joined by `&&`
 moves to, then what `git -C` names. Where the line leaves
 that unsaid the command is refused in any repository, and the
-refusal says so and names the form that is read,
-`git -C PATH gc` as a step of its own. That is so of a folder
-named by a variable or a substitution, a `cd` that may not
-have run (after `;`, or once its run of `&&` has ended), a
+refusal says so and names the form that is read: `git -C` as
+a step of its own, the folder's path written out. That is so
+of a folder named by a variable or a substitution, a `cd`
+that may not have run (after `;`, or once its run of `&&`
+has ended), a
 `pushd`, a group, a loop or a substitution around the command,
 git behind another program (`sudo`, `time`, `xargs`), a
 variable of git's set before it, and a git folder named by
 `--git-dir` or `GIT_DIR`.
+
+Two variables are read, since a session keeps its scratch
+under one: `$TMPDIR` and `$HOME`, plain or in braces, opening
+a path, bare or in double quotes. Each is written out as the
+value a command of the session starts with. Neither is read
+in a sandbox, which hands its commands folders of its own,
+nor on a line that names the variable anywhere but to read
+it, nor where its value is one the shell would split.
 
 Not held: the gc or maintenance git starts by itself after a
 fetch or a commit, where its settings don't shut it; the words

@@ -105,7 +105,7 @@ pub fn parked(dir: &Path) -> HashSet<String> {
 /// `closed` here, ended this boot unparked; and nothing for one passed
 /// over, ended elsewhere unparked or before this boot.
 /// `parked` names the sessions parked here: those the harness marked
-/// ([`parked()`]) and, on a node whose seats run as an account of their
+/// ([`parked()`]) and, on a node whose sessions run as an account of their
 /// own, those whose presence it keeps for a parked hold. One parked
 /// elsewhere is parked by its presence's own word: a link's end tells
 /// a park only while its machine's boot holds it, and takes the

@@ -1,5 +1,5 @@
 //! A builder a worker's session borrows of the machine that made it,
-//! asked on the worker socket, since a room's session has no node socket
+//! asked on the worker socket, since a worker's session has no node socket
 //! to ask a start through. The node relays exactly the start that
 //! machine's gate admits, `nix-offload lend QUEST ID`, over the link that
 //! machine dialled, and answers as it does.

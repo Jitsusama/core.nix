@@ -1,5 +1,5 @@
-//! A share of a quest made on a room that a seat there asks of its
-//! own node's worker socket: the node shares a quest whose record is
+//! A share of a quest made on an agents' machine that a session there asks
+//! of its own node's worker socket: the node shares a quest whose record is
 //! a folder of its own quests, with its handover alone, gives it to
 //! no machine, lifts no stop of a person's and changes nothing of
 //! one shared already.
@@ -8,7 +8,7 @@ use super::carries_itself::{asks, skiff_given_a_session_alone};
 use super::*;
 mod how;
 
-/// A quest a seat made on skiff.
+/// A quest a session made on skiff.
 const MADE: &str = "QEST-20261210-MADE01";
 
 /// Where skiff's node keeps what it shares, under `dir`.
@@ -16,15 +16,15 @@ fn places(dir: &Path) -> PathBuf {
     dir.join("places")
 }
 
-/// The record of quest `id` as a seat's making leaves one on skiff:
-/// a folder of the room's quests that nobody shared.
+/// The record of quest `id` as a session's making leaves one on skiff: a
+/// folder of the machine's quests that nobody shared.
 fn made_here(dir: &Path, id: &str) {
     let record = places(dir).join("quests").join(id);
     fs::create_dir_all(&record).expect("its folder");
     fs::write(record.join("README.md"), "# Made on a room\n").expect("its README");
 }
 
-/// The share of quest `id` a seat asks of its node.
+/// The share of quest `id` a session asks of its node.
 fn share_of(id: &str) -> Value {
     json!({"ShareOwn": {"quest": id}})
 }
@@ -35,7 +35,8 @@ fn ledger_of(dir: &Path, id: &str) -> PathBuf {
     shared.join(format!("{id}.json"))
 }
 
-/// What a seat is told of a share of `id`, whose record is no folder here.
+/// What a session is told of a share of `id`, whose record is no folder
+/// here.
 fn no_folder(id: &str) -> String {
     format!(
         "{id} is no folder of this room's hyphae, so its node shares nothing of it. A seat's \
@@ -76,7 +77,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     fs::create_dir_all(&notes).expect("a folder beside its handover");
     fs::write(notes.join("kept.md"), "kept here\n").expect("a file in it");
 
-    // One whose record is no folder of the room's quests is refused.
+    // One whose record is no folder of the machine's quests is refused.
     let none = "QEST-20261210-NONE01";
     let refused = asks(&here, share_of(none)).await;
     assert_eq!(
@@ -136,10 +137,10 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// What a seat words is an id and nothing else, and its ask does no
-// more than a share of the quest's own record: no path, no link out
-// of the room's quests, no stop of a person's lifted, and none on a
-// machine nothing made, which has its own socket to ask.
+// What a session words is an id and nothing else, and its ask does no more
+// than a share of the quest's own record: no path, no link out of the
+// machine's quests, no stop of a person's lifted, and none on a machine
+// nothing made, which has its own socket to ask.
 #[tokio::test]
 async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -165,7 +166,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     let why = said_of(&fields).expect_err("a field beside the quest refuses the ask");
     assert!(why.contains("unknown field"), "{why}");
 
-    // A link a seat plants among the quests leads its node nowhere.
+    // A link a session plants among the quests leads its node nowhere.
     let linked = "QEST-20261210-LINK01";
     std::os::unix::fs::symlink(quests.join(MADE), quests.join(linked)).expect("a link laid");
     let refused = asks(&node, share_of(linked)).await;
@@ -179,7 +180,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
         "and no ledger is made"
     );
 
-    // A person's stop of the quest's sharing stands against a seat.
+    // A person's stop of the quest's sharing stands against a session.
     let ledgers = node.shares.as_ref().expect("skiff shares").ledgers();
     ledgers.stop(MADE).expect("its sharing stopped by a person");
     let stopped = asks(&node, share_of(MADE)).await;
@@ -194,7 +195,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     assert!(ledgers.unshared(MADE), "and the stop stands");
 
     // A ledger that can't be read is a fault the log says with the
-    // quest, and the seat hears nothing of this node's files.
+    // quest, and the session hears nothing of this node's files.
     let torn = "QEST-20261210-MADE03";
     made_here(dir.path(), torn);
     fs::write(ledger_of(dir.path(), torn), "no ledger").expect("a ledger torn");
@@ -254,9 +255,9 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// The machine that made a room takes up a new quest only among the
-// first 1,024 a link names, so a room that shares so many shares no
-// more at a seat's ask: what a seat's asks grow in its node's state
+// The machine that made an agents' machine takes up a new quest only among
+// the first 1,024 a link names, so a machine that shares so many shares no
+// more at a session's ask: what a session's asks grow in its node's state
 // ends there.
 #[tokio::test]
 async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for_a_session() {
@@ -296,8 +297,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
 }
 
 // A quest above one the node's own account shared is shared for its
-// README alone. A seat's ask leaves it so, and says what makes it
-// whole.
+// README alone. A session's ask leaves it so, and says what makes it whole.
 #[tokio::test]
 async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -342,12 +342,12 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// A seat's ask shares one quest and judges all of it before anything
-// is kept. The README is the seat's to write, so the quest it names
-// above is shared by no ask of the one under it, where a link or a
-// person's stop of that one would be judged by nothing. A README
-// that is no plain file and a record that waits to move aside for
-// another machine's copy refuse the ask the same.
+// A session's ask shares one quest and judges all of it before anything is
+// kept. The README is the session's to write, so the quest it names above
+// is shared by no ask of the one under it, where a link or a person's stop
+// of that one would be judged by nothing. A README that is no plain file
+// and a record that waits to move aside for another machine's copy refuse
+// the ask the same.
 #[tokio::test]
 async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -389,8 +389,8 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
         "under the one above it: {said}"
     );
 
-    // A README that is no plain file is read by nothing at a seat's
-    // ask: a pipe there would hold every seat's turn for good.
+    // A README that is no plain file is read by nothing at a session's ask:
+    // a pipe there would hold every session's turn for good.
     let piped = "QEST-20261210-PIPE01";
     let record = places(dir.path()).join("quests").join(piped);
     fs::create_dir_all(&record).expect("its folder");
@@ -439,9 +439,9 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// A handover is the seat's to lay as it likes, so a seat's ask
-// judges it before any ledger is kept, and by nothing that leads
-// the node out of the quest's scratch or into a read with no end.
+// A handover is the session's to lay as it likes, so a session's ask judges
+// it before any ledger is kept, and by nothing that leads the node out of
+// the quest's scratch or into a read with no end.
 #[tokio::test]
 async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -519,8 +519,8 @@ async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// A quest's scratch folder is the seat's to lay as its handover is,
-// so one laid as a link leads the node to no handover elsewhere.
+// A quest's scratch folder is the session's to lay as its handover is, so
+// one laid as a link leads the node to no handover elsewhere.
 #[tokio::test]
 async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     use std::os::unix::fs::PermissionsExt as _;
@@ -588,8 +588,8 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// A README is a seat's to write at whatever length, and it is read
-// with every seat's turn held: so no further than a bound.
+// A README is a session's to write at whatever length, and it is read with
+// every session's turn held: so no further than a bound.
 #[tokio::test]
 async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -662,7 +662,7 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_as
         "and no ledger is kept"
     );
 
-    // The control: a quest above that is a folder of the room's quests.
+    // The control: a quest above that is a folder of the machine's quests.
     fs::remove_file(quests.join(above)).expect("the link taken away");
     made_here(dir.path(), above);
     let first = asks(&node, share_of(above)).await;
@@ -673,11 +673,10 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_as
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// A pipe's open waits for a writer a seat need never give, and the
-// turn every seat's ask waits in is held as a README is read: one
-// laid as a pipe is read by nothing. Were it opened to be read, the
-// ask would wait: the reader is let go once the wait is up, so the
-// case ends either way.
+// A pipe's open waits for a writer a session need never give, and the turn
+// every session's ask waits in is held as a README is read: one laid as a
+// pipe is read by nothing. Were it opened to be read, the ask would wait:
+// the reader is let go once the wait is up, so the case ends either way.
 #[tokio::test]
 async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -426,9 +426,20 @@ pub fn on_page(survey: &Survey, machine: &Value, row: Row) -> Row {
     };
     let most = Over::of(&read(survey)).most();
     let title = spoken.name("agents:footprint:node");
-    row.side(cost.side(spoken, most))
+    let side = cost.side(spoken, most);
+    let mut drawer = cost.drawer(spoken, &title);
+    // A figure its node leaves out says the mark, and the drawer says
+    // why ahead of the figures.
+    let unread = spoken.unread();
+    if side.iter().any(|item| item["said"] == unread.as_str())
+        && let Some(facts) = drawer["facts"].as_array_mut()
+    {
+        let why = spoken.word("agents:footprint/nodePartly");
+        facts.insert(0, json!({"name": title, "said": why}));
+    }
+    row.side(side)
         .acts(vec![page::peek()])
-        .with("drawer", cost.drawer(spoken, &title))
+        .with("drawer", drawer)
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
-//! What a node's log says of a room past a bound on what rooms ask
-//! of, and what such an ask leaves standing, on the helpers of
+//! What a node's log says of an agents' machine past a bound on what
+//! machines ask of, and what such an ask leaves standing, on the helpers of
 //! `machines.rs` and `refusals.rs`.
 
 use std::path::Path;
@@ -10,7 +10,7 @@ use super::refusals::{FULL, SHARE, said_of, terns};
 use super::*;
 
 /// A repository whose changes the table of `asked_by_its_link`
-/// shuts to a room.
+/// shuts to an agents' machine.
 const SKIFF: &str = "changes/git.example/jsama/skiff";
 
 /// A unit of the source `threads` that [`of_two_sources`] opens.
@@ -26,7 +26,7 @@ fn of_two_sources(dir: &Path) -> Shared<Memory> {
     asked_under(dir, &table)
 }
 
-/// `count` rooms a link in `shared`'s process reaches, by name.
+/// `count` agents' machines a link in `shared`'s process reaches, by name.
 fn reached(shared: &Shared<Memory>, count: u32) -> Vec<String> {
     let machines: Vec<String> = (1..=count)
         .map(|number| format!("rook{number:02}"))
@@ -175,8 +175,8 @@ async fn the_machines_bound_names_the_sixteen_machines_that_ask_of_most_and_coun
     let machines = reached(&shared, 18);
     let many = terns(241);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    // Sixteen rooms ask of 240 each and the seventeenth of 241:
-    // 4,081 between them.
+    // Sixteen machines ask of 240 each and the seventeenth of 241: 4,081
+    // between them.
     for machine in &machines[..16] {
         told_to(&shared, machine, &many[..240], 0);
     }
@@ -211,8 +211,8 @@ async fn the_machines_bound_says_what_of_the_ask_is_open_and_whose_place_it_woul
     }
     told_to(&shared, "plover", &many[..1018], 0);
     told_to(&shared, "siskin", &many[..2], 0);
-    // Ten changes open to a room, one of them named twice, and one
-    // shut to it.
+    // Ten changes open to an agents' machine, one of them named twice, and
+    // one shut to it.
     let mut asked = many[..10].to_vec();
     asked.extend([many[0], SKIFF]);
     let before = crate::lines::said().len();
@@ -283,8 +283,8 @@ async fn an_ask_refused_at_the_machines_bound_leaves_its_machines_last_standing_
     let shared = asked_by_its_link(dir.path());
     let many = terns(1034);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    // Four rooms ask of 4,094 between them, and siskin of two
-    // changes none of them asks of.
+    // Four machines ask of 4,094 between them, and siskin of two changes
+    // none of them asks of.
     for machine in ["wren", "heron", "dipper"] {
         told_to(&shared, machine, &many[..1024], 0);
     }

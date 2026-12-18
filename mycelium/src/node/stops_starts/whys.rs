@@ -32,7 +32,9 @@ pub(super) enum Why {
     /// The node began to look too lately to be the one to act
     /// ([`Line::listening`]).
     Listening,
-    /// It stands down to another node ([`Line::yields_to`]).
+    /// It stands down to another node ([`Line::yields_to`]), or for
+    /// an emptying to the node that empties
+    /// ([`super::ToEmpty::yields_to`]).
     StandsDown,
     /// Another machine that looks is unknown still
     /// ([`Line::unknown`]).
@@ -206,7 +208,10 @@ fn why(
     if line.listening {
         return alone(Why::Listening);
     }
-    if let Some(other) = &line.yields_to {
+    let due = |act| acts::due_to(line, may, act) == Some(machine);
+    // A node that stands down from stops may still be the one to
+    // empty, and says so of the machine it is to empty.
+    if let Some(other) = line.yields_to.as_ref().filter(|_| !due(Act::Empty)) {
         return of(Why::StandsDown, other);
     }
     if let Some(other) = line.unknown.first() {
@@ -227,15 +232,24 @@ fn why(
     if !listed(&weighing.weighed) {
         return alone(Why::Unweighed);
     }
-    let due = |act| acts::due_to(line, may, act) == Some(machine);
     let at_work = || weighing.first(machine).is_some_and(balance::at_work);
-    match counted {
-        Some((other, _)) if other != machine => of(Why::Another, other),
-        Some(_) if due(Act::Stop) || due(Act::Empty) => alone(Why::Due),
-        Some((_, quiet)) if at_work() => (Why::AtWork, None, Some(quiet)),
-        Some((_, quiet)) => (Why::Quiet, None, Some(quiet)),
-        None if at_work() => alone(Why::AtWork),
-        None => alone(Why::NoFewer),
+    // The node that empties, where its watch would empty the
+    // machine and this node stands down for emptyings. Where no
+    // node empties, the machine is due as one to stop is: the log
+    // says that no file has this node empty.
+    let would_empty = (line.would.as_ref())
+        .filter(|would| would.act == Act::Empty && would.machine.as_deref() == Some(machine));
+    let other = would_empty.and(line.to_empty.yields_to.as_ref());
+    let by_none = would_empty.is_some() && line.acts && !line.to_empty.empties;
+    match (counted, other) {
+        (Some((other, _)), _) if other != machine => of(Why::Another, other),
+        (Some(_), _) if due(Act::Stop) || due(Act::Empty) => alone(Why::Due),
+        (Some(_), Some(other)) => of(Why::StandsDown, other),
+        (Some(_), None) if by_none => alone(Why::Due),
+        (Some((_, quiet)), None) if at_work() => (Why::AtWork, None, Some(quiet)),
+        (Some((_, quiet)), None) => (Why::Quiet, None, Some(quiet)),
+        (None, _) if at_work() => alone(Why::AtWork),
+        (None, _) => alone(Why::NoFewer),
     }
 }
 

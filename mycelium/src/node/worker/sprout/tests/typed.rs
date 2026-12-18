@@ -105,7 +105,7 @@ async fn a_sprouts_line_keeps_how_its_hold_stood_and_what_its_asker_says_was_typ
     assert_eq!(asked["by"], json!({"cell": "7WRKR1"}), "{line}");
     assert_eq!(line["at"], asked["at"], "counted when its line was: {line}");
     // Its command hands the lane a seed, so the hash is of the words
-    // that seed says, which its seat hashes as handed.
+    // that seed says, which its session hashes as handed.
     let ran = fs::read_to_string(&given).expect("the holder was started");
     let told = ran.lines().rfind(|word| word.contains("=The cell "));
     let first = told.expect("its first words");

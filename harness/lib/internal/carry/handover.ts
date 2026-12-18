@@ -80,8 +80,9 @@ export interface HandedTree {
 	readonly others?: OtherBranches;
 	/**
 	 * Set where it is a checkout of the session's own, carried by its
-	 * folder (start-placed.ts): an arrival makes it apart from a
-	 * checkout there that has its branch checked out.
+	 * folder (start-placed.ts), or a tree of its hypha's named at a
+	 * place of its own (along-placed.ts): an arrival makes it apart
+	 * from a checkout there that has its branch checked out.
 	 */
 	readonly own?: true;
 }

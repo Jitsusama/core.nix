@@ -439,7 +439,7 @@ export function formatTalk(day: string, talk: Talk): string {
 }
 
 /** The realm of the mesh a session of this machine's first realm reads. */
-const meshRealm = (): string | undefined =>
+export const meshRealm = (): string | undefined =>
 	sessionRealm().kind === "home" ? nodesRealm() : undefined;
 
 /** An address as the folder of counts holds one. */

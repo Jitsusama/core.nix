@@ -26,8 +26,8 @@ fn asked(machine: &str, kind: &str, path: &Path, word: &Value) -> Request {
 }
 
 /// What `take`, a frame that crossed, says of going onward: whether
-/// it was passed on, the rooms it names, the bare word and the word
-/// for every room.
+/// it was passed on, the machines it names, the bare word and the word for
+/// every machine.
 fn word_of(take: &Value) -> [Option<Value>; 4] {
     ["passed", "to", "onward", "to_all"].map(|field| take.get(field).cloned())
 }
@@ -151,8 +151,8 @@ async fn a_take_crosses_with_the_machines_it_names_and_never_the_bare_word_besid
 }
 
 // What a node from before a take named its machines hands on is the
-// bare word, the only one it has. It is taken, since the room is one
-// the older node meant to ask, and nothing is kept to pass it on by.
+// bare word, the only one it has. It is taken, since the machine is one the
+// older node meant to ask, and nothing is kept to pass it on by.
 #[tokio::test]
 async fn a_bare_word_a_link_hands_on_is_taken_and_keeps_no_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");

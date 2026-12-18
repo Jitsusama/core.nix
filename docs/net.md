@@ -1638,29 +1638,30 @@ again.
 
 Mycelium's crate lands by its own gate once it is brought in under
 `mycelium/`, and that gate's pass is kept on the room that ran it, said by
-no commit. So where a merge since the last main the net called good moved
+no commit. So where a merge between a round's base and its head moved
 a path under `mycelium/`, the net calls the new main good only once it
 holds, at that main, a pass of each check
 `tools/merge-net/mycelium-gate.txt` names, moved or not. It reads the list
-from that last good main, the round's base, so a change can't thin the list
-that judges it; a merge that changes the list alone is judged by the old
-one and, once good, is the base whose list judges the next.
+from the round's base, so a change can't thin the list that judges it; a
+merge that changes the list alone is judged by the old one and is the base
+whose list judges the next.
 
 A listed check the main doesn't have, or can't evaluate, one that failed
 or stalled, and one that passed only because main's quarantine list names
 the subtests it failed in, each is a `gate-unpassed` finding with the
 check's name and why. None goes on behind the round, and no quarantine
-entry excuses one. A main refused so is told as a failed round, and is not
-the next round's base as a main that failed a test is: `passed` in
-`state.json` stays the last good main, so the next main is compared with
-it and held to the same list. A main that puts the folder back as that
-main held it, as a revert does, owes nothing, which is the way out of a
-refusal no fix forward can pass: a listed check renamed or dropped lands
-as a change to the list first, and the rename after it.
+entry excuses one. A main refused so is told as a failed round, and is the
+next round's base as a main that failed a test is. Each name it left with
+no pass is handed to the next round with the base whose list named it
+(What a Round Hands the Next, below), so the next main owes those names
+still, whatever the list says by then. A main that puts the folder back as
+that base held it, as a revert does, owes none of them, which is the way
+out of a refusal no fix forward can pass: a listed check renamed or
+dropped lands as a change to the list first, and the rename after it.
 
 Only a check that failed is searched for its merge and held. A main
-refused for a check it lacks holds no switch: nothing but `passed` and the
-finding say it. A base whose list is absent, or names no check, owes
+refused for a check it lacks holds no switch: nothing but its round's
+line and the finding say it. A base whose list is absent, or names no check, owes
 nothing, which the net says. It reads nothing of what else that gate asks,
 its red-first cases and its keepers' yeses.
 
@@ -1672,6 +1673,35 @@ repository that keep entries for the folder's files. Each row is
 judged alone: a main owes a folder's gate only where that folder moved,
 by that folder's list, and the net says each pass and each refusal by the
 folder's name. A main that moved two is good only past both.
+
+## What a Round Hands the Next
+
+A round compares main's newest head with the head the round before it
+ended at, whatever that round came to, and runs what main moved between
+the two. A round that ended red would leave its red unrun until a merge
+moved it, so it hands the next round what it owes, kept in `handed.json`
+beside `state.json` (`tools/merge-net/src/watch/handed.rs`):
+
+- each test that failed twice in it, and each that no builder took;
+- each test still running behind it, by the head it runs at, until the
+  record says how it ended there: a pass lets it go, and two failures hand
+  it to the round that reads them;
+- each name it left with no pass of a folder's gate, with the base whose
+  list named it.
+
+The next round runs these at its own head beside what main moved, in the
+round and never behind it. One that fails there again is red at that head
+and is searched for no merge a second time, since its search began where
+it first failed. One that no builder took has no search yet, and a search
+for it begins at the base of the round it first belonged to. A round cut
+short, as by a restart, begins again with all it was handed. A test that
+stalled twice isn't handed on, nor one main keeps out.
+
+Until 18 December a round that failed with a folder's gate unpassed kept
+its base, and each round after it ran everything main had moved since: on
+17 December one ran some 470 checks across 104 merges for two hours. A
+state a build of then left has no `handed.json`, so its first round under
+a later build compares from the base it kept.
 
 ## What Holds Nothing
 
@@ -2015,9 +2045,10 @@ round. A head is green once four things hold:
 - no test is broken that this head's round didn't run: one that failed or
   stalled twice at a head, or no longer evaluates there, and hasn't passed at
   that head or a later one since; one of which nothing was heard, below; or
-  one a hold stands on. A held test runs again only where a head moves what
-  it is built from, so a round can pass at a head as broken as the one
-  before.
+  one a hold stands on. A test that failed twice in a round runs again in
+  each round after it until it passes. One that stalled twice, or that no
+  longer evaluates, runs again only where a head moves what it is built
+  from, so a round can pass at a head broken so still.
 
 The net says a head green then, once, in one line, and keeps it in
 `~/.local/state/net/green.json` with what it still waits on and what is
@@ -2033,10 +2064,10 @@ passes there. Only the newest eight heads are waited on: a head let go with
 a test still unheard takes with it each head after it up to the first that
 ran the test, which is said, and where no head since has the test's result
 it is kept as broken until it passes or runs in a round that does, as is a
-test no builder took in a round that failed, which the next round doesn't
-run again. A round that fails with a folder's gate unpassed keeps its base,
-so the next head is compared with that base and builds its tests: what
-passed at the failed head mends no break and frees no later head. Only a
+test no builder took in a round that failed, until the next round has run
+it. A file a build from before 18 December left may hold a head whose
+round failed with a folder's gate unpassed and kept its base: what passed
+at such a head mends no break and frees no later head. Only a
 pass mends: a test that fails twice where main's list keeps it out leaves a
 break standing until a round passes at a head whose own list names the test.
 

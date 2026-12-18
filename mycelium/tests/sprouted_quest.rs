@@ -70,7 +70,8 @@ const AT_A_SOCKET: &str = "\"not a quest\" isn't a hypha's id, so nothing was st
                            first, as a hypha's id is written: `mycelium --realm work hyphae \
                            list` lists them";
 
-/// What a room's node answers an ask for the quests it holds: one.
+/// What an agents' machine's node answers an ask for the quests it holds:
+/// one.
 fn a_page_of_quests() -> serde_json::Value {
     serde_json::json!({"Ok": {"Hyphae": {"records": [{"id": QUEST}], "more": 0}}})
 }

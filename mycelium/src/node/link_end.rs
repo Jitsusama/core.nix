@@ -60,8 +60,9 @@ pub(super) fn speaks_for_a_link(
 /// what the kernel doesn't name, a session's claim, a mark of a fence
 /// or an agent's unit, privileges it can't gain, a start by its
 /// account's service manager and an id taken again. A line that said
-/// only that the asker was no link's end left a room's own link, which
-/// looked from outside as one that speaks, with no cause to mend.
+/// only that the asker was no link's end left an agents' machine's own
+/// link, which looked from outside as one that speaks, with no cause to
+/// mend.
 #[must_use]
 pub(super) fn no_links_end_because(
     asker: Option<i32>,

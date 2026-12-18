@@ -27,8 +27,8 @@ pub struct Given {
     /// whatever else runs there, so a node standing in for another
     /// machine, as a test's does on its builder, leaves it unsaid.
     pub counts_busy: bool,
-    /// The queue's record another account than its own keeps, as a
-    /// room's worker does, read for what its machine's queue would start
+    /// The queue's record another account than its own keeps, as an agents'
+    /// machine's worker does, read for what its machine's queue would start
     /// now ([`facts::Sources::told_queue`]); none where its own account
     /// keeps the queue.
     pub queue_record: Option<PathBuf>,

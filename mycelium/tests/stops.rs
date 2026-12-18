@@ -133,7 +133,7 @@ fn stops_asks_this_machines_node_to_have_a_worker_machine_keep_a_record_or_drop_
     );
 
     // A stop's id may open with a dash, so whatever asks says `--`
-    // before the room.
+    // before the machine.
     let words = ["stops", "drop", "--", "tern", "-stop-1"];
     let (status, printed, failed) = ended(home.path(), &words);
     assert_eq!(

@@ -244,7 +244,8 @@ impl<S: Store> Shared<S> {
                 asker: cell.clone(),
             }));
             // Counted as handed on before its machine answers, as a
-            // run is, so a room it is on its way to isn't let go.
+            // run is, so an agents' machine it is on its way to isn't let
+            // go.
             let handed = (self.demand.running_on(&on), lent);
             heard_from(self.asks.run(&on, sent).await?, &on, older(&on), handed)
         };

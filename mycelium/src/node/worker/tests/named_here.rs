@@ -4,7 +4,7 @@
 //! lists it by its id and an address all the same
 //! (`crate::mesh::session`), so neither is a worker's to take. The
 //! reader that passes such a presence over, where the orchestrator
-//! a seat names is weighed as answered, is held in
+//! a session names is weighed as answered, is held in
 //! `stands/named_here.rs`.
 
 use std::path::Path;

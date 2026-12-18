@@ -1,6 +1,6 @@
-//! A run asked at this node's socket, or at a room's worker socket by
-//! a seat held there: where it runs is written to its asker, and then
-//! what it says as it goes.
+//! A run asked at this node's socket, or at an agents' machine's worker
+//! socket by a session held there: where it runs is written to its asker,
+//! and then what it says as it goes.
 //!
 //! A run fed its asker's input ([`crate::run::fed`]) names its command
 //! beside how many bytes follow; the lines after its ask carry them, a

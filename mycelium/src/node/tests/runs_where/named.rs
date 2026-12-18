@@ -282,7 +282,7 @@ async fn a_start_told_to_say_it_may_cost_is_told_after_of_no_flag_that_asks_past
     );
 }
 
-/// Skiff, a room that takes no work that doesn't tolerate
+/// Skiff, an agents' machine that takes no work that doesn't tolerate
 /// `stepping`, its declaration kept under `dir`.
 fn skiff_refusing_by_stepping(dir: &Path) -> Shared<Memory> {
     let skiff = a_machine_sharing(dir);

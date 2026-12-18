@@ -45,7 +45,9 @@
 //! the node cordon it, and empty it once it says no heavy run in
 //! hand ([`cordons`]); the machines it cordons are said in its
 //! machine's record beside when it looked, for every node that
-//! hears it to turn new work from them too. How long a start or a
+//! hears it to turn new work from them too. Emptyings are judged
+//! apart from stops and starts ([`ToEmpty`]), and a machine
+//! takes one emptier's word ([`emptied_by`]). How long a start or a
 //! stop it asked took is a line of the node's timings ([`timed`]).
 //! A machine whose link is let in is filled, by a program a third
 //! file of root's names ([`fills`]): the machines the node may
@@ -85,6 +87,7 @@ use crate::store::Store;
 mod acts;
 mod armed;
 mod cordons;
+mod emptied_by;
 mod empties;
 mod fills;
 mod fills_too;
@@ -141,15 +144,23 @@ struct Laid {
     armed: bool,
     /// The machines it cordons.
     cordons: Vec<String>,
+    /// The machines it asks to empty or is emptying, where a file
+    /// of root's has it empty machines.
+    empties: Option<Vec<String>>,
+    /// The node its own machine takes as the one that empties it.
+    taken: emptied_by::Taken,
 }
 
 impl Slot {
     /// What the machine's record says of it now.
     pub(super) fn said(&self) -> Option<StopsAndStarts> {
         let laid = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        (laid.looked).map(|looked| StopsAndStarts {
-            armed: Some(laid.armed),
-            ..StopsAndStarts::cordoning(looked, laid.cordons.clone())
+        (laid.looked).map(|looked| {
+            let said = StopsAndStarts::cordoning(looked, laid.cordons.clone());
+            StopsAndStarts {
+                armed: Some(laid.armed),
+                ..said.emptying(laid.empties.clone())
+            }
         })
     }
 
@@ -171,6 +182,15 @@ impl Slot {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .cordons = cordons;
+    }
+
+    /// Lays the machines it asks to empty or is emptying now, none
+    /// said where no file of root's has it empty machines.
+    fn empty(&self, empties: Option<Vec<String>>) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .empties = empties;
     }
 }
 
@@ -274,6 +294,9 @@ pub(super) struct Line {
     /// hears looking and that is before its own.
     #[serde(skip_serializing_if = "Option::is_none")]
     yields_to: Option<String>,
+    /// What it read of who empties machines.
+    #[serde(flatten)]
+    to_empty: ToEmpty,
     /// The machines that kept it from acting, unknown still:
     /// [`NAMED_AT_MOST`] of them at the most.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -297,6 +320,19 @@ pub(super) struct Line {
     /// kept in no line.
     #[serde(skip)]
     stays: Vec<String>,
+}
+
+/// What one look read of who empties machines, which is judged
+/// apart from who stops and starts them
+/// ([`facts::JudgedToEmpty`]), as its kept line says it.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub(super) struct ToEmpty {
+    /// Whether this node was the one to empty machines.
+    #[serde(skip_serializing_if = "is_none")]
+    empties: bool,
+    /// The machine it stood down to for emptyings.
+    #[serde(rename = "yields_emptying_to", skip_serializing_if = "Option::is_none")]
+    yields_to: Option<String>,
 }
 
 /// Whether `count` is none of its kind, which a kept line leaves
@@ -353,6 +389,7 @@ impl Looking {
         self.looks.see(&judged, now);
         self.went.see(own, &judged, now);
         let read = self.looks.judged(own, now);
+        let to_empty = self.looks.judged_to_empty(own, now);
         let mut unknown = read.unknown;
         let said = self.stood.say(&unknown, now);
         let unknown_more = unknown.len().saturating_sub(NAMED_AT_MOST);
@@ -372,6 +409,10 @@ impl Looking {
             acts: read.acts,
             listening: read.listens,
             yields_to: read.yields_to,
+            to_empty: ToEmpty {
+                empties: to_empty.empties,
+                yields_to: to_empty.yields_to,
+            },
             unknown,
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
@@ -689,6 +730,7 @@ impl<S: Store> Shared<S> {
             if let Some(said) = said {
                 said!("{said}");
             }
+            self.reads_how_it_empties(&mut hands).await;
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
             let past = may
@@ -718,11 +760,14 @@ impl<S: Store> Shared<S> {
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
                 self.starts_by(&line, &may, held, &folder).await;
+                self.says_it_empties(&line, Some(&may), &hands, &folder)
+                    .await;
                 acting = line.acts.then_some(may);
             } else {
                 acting = None;
                 self.acts_no_more(&hands);
                 hands.starting.leaving.none();
+                self.says_it_empties(&line, None, &hands, &folder).await;
             }
             self.fills_named(acting.as_ref(), &hands, &folder).await;
             self.stops_itself_by(&line, went, &mut asking, &folder)

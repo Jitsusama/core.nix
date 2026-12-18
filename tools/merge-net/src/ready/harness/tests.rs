@@ -346,7 +346,12 @@ fn a_head_with_no_folder_named_is_told_how_a_pass_is_made_and_read() {
     for words in [
         "19d3faf73563 moves harness/a/b.ts, which merges on the harness's gate",
         "HARNESS_GATE_OUT names no folder here",
-        "on a cloud room, in a tree of this repository at the head",
+        "its writer runs main's copy of one program at the pushed head",
+        "`git fetch -q origin main && git show \
+         FETCH_HEAD:harness/scripts/head-lands/lay.sh | bash -s -- ADDRESS \
+         19d3faf735635eaed94dbe97c44b0450d4a92668 BRANCH`",
+        "ends 0 on a yes written on the head, and asks no cell",
+        "By hand in its place: on a cloud room, in a tree of this repository at the head",
         "`pnpm install --frozen-lockfile` there",
         "run main's copy of the gate from that folder, `cd harness && \
          HARNESS_GATE_OUT=FOLDER bash MAINTREE/harness/scripts/merge-gate.sh \
@@ -417,22 +422,23 @@ fn a_pass_in_the_folder_named_is_told_and_another_is_refused_with_what_is_wrong(
         (stale, "is no pass of it: main moved"),
         (
             refused,
-            "is no pass of it: its log ends this head's own run with rc=3, not rc=0; on a cloud",
+            "is no pass of it: its log ends this head's own run with rc=3, not rc=0; its \
+             writer runs",
         ),
         (
             failed,
             "is no pass of it: it holds no gate-19d3faf7.log; the last run into that \
-             folder, whichever head's it was, ended rc=3; on a cloud",
+             folder, whichever head's it was, ended rc=3; its writer runs",
         ),
         (
             unsaid,
             "is no pass of it: it holds no gate-19d3faf7.log; the folder is there, and \
-             its rc.txt says no run's end; on a cloud",
+             its rc.txt says no run's end; its writer runs",
         ),
         (
             gone,
-            "is no pass of it: it holds no gate-19d3faf7.log, and no folder is there; on \
-             a cloud",
+            "is no pass of it: it holds no gate-19d3faf7.log, and no folder is there; \
+             its writer runs",
         ),
     ] {
         assert!(
@@ -624,6 +630,7 @@ fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
                      where nothing is set the join.txt is taken out of the folder for a \
                      pass at the head itself to be read",
                 )
+                && !why.contains("its writer runs")
                 && !why.contains("on a cloud room")
         }),
         "a head whose join's word names another tree than git makes here was told to \

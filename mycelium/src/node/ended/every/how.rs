@@ -16,12 +16,12 @@ use serde_json::Value;
 use super::Ends;
 use crate::hold::outcome::{self, Outcome};
 
-/// The hold was the session's seat, as the node keeps seats where
-/// its sessions run as another account than its own.
+/// The hold was the session's place, as the node keeps places where its
+/// sessions run as another account than its own.
 pub const SEAT: &str = "seat";
 
 /// The hold was the one this node last saw the session running in,
-/// as its own, where sessions have no seats.
+/// as its own, where sessions have no places.
 pub const SEEN: &str = "seen";
 
 /// The node knew no hold of the session, and the hold is the newest

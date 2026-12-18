@@ -1,5 +1,5 @@
-//! A room's ask held by the node until what it asks of moves, as the
-//! node's socket serves it: a room asks once a source and is told
+//! An agents' machine's ask held by the node until what it asks of moves,
+//! as the node's socket serves it: a machine asks once a source and is told
 //! when something moves, rather than asking again each minute.
 
 use std::time::Duration;

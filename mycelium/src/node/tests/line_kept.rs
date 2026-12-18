@@ -1,14 +1,14 @@
 //! The line of a hold, kept as a session is found in it: at the
-//! judgement that first finds the seat, and by no clock, the
-//! minute's look staying as the sweep that mends one missed.
+//! judgement that first finds the place, and by no clock, the minute's look
+//! staying as the sweep that mends one missed.
 
 use super::begins_again::{asked, begun, booted, left_by_a_boot, looks_and_begins_none};
 use super::comes_back::{goes, holds, keeping, line, stands_in, stands_unheld};
 use super::*;
 
-// What the event rests on: a judgement that finds every seat as the
-// one before found it writes nothing, so a line a hand took away
-// stays away until the minute's look, which lays it again.
+// What the event rests on: a judgement that finds every place as the one
+// before found it writes nothing, so a line a hand took away stays away
+// until the minute's look, which lays it again.
 #[tokio::test]
 async fn a_judgement_that_finds_no_session_anew_writes_no_line_and_the_look_mends_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -115,9 +115,8 @@ async fn a_session_an_older_line_names_keeps_that_line_alone_until_the_look() {
     assert_eq!(line(dir.path(), "d1"), None, "and takes the older away");
 }
 
-// A session that ends is no seat found anew: nothing is written
-// for it, so a shutdown that ends every session in turn costs no
-// write a session.
+// A session that ends is no place found anew: nothing is written for it, so
+// a shutdown that ends every session in turn costs no write a session.
 #[tokio::test]
 async fn a_session_that_ends_moves_no_judgement_to_write_a_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");

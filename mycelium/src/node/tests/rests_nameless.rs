@@ -1,6 +1,7 @@
-//! A room's dial of a room beside it over a way that never keeps the
-//! name of the machine it reaches, as the node's own `--ssh` doesn't:
-//! it rests on the room whose newer link took its own link over.
+//! An agents' machine's dial of a machine beside it over a way that never
+//! keeps the name of the machine it reaches, as the node's own `--ssh`
+//! doesn't: it rests on the machine whose newer link took its own link
+//! over.
 
 use super::*;
 
@@ -35,7 +36,7 @@ async fn a_way_that_keeps_no_name_rests_on_the_machine_beside_whose_link_took_it
 }
 
 // The rest is the greater name's alone, over such a way too: the
-// room whose name sorts first dials on, whoever took its link over.
+// machine whose name sorts first dials on, whoever took its link over.
 #[tokio::test(start_paused = true)]
 async fn a_way_that_keeps_no_name_is_dialled_on_by_the_worker_machine_whose_name_sorts_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");

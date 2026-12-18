@@ -1,9 +1,9 @@
-//! What a room is told of the units its own cells sense: asked only
-//! by the node's own process, of units this machine opens to every
-//! cell, each that moved after the room's count, cut to what one
-//! answer holds. And what the node keeps of an ask: the units asked
-//! of, five minutes on, so what is said of them meanwhile is held
-//! for the room though no cell here senses them.
+//! What an agents' machine is told of the units its own cells sense: asked
+//! only by the node's own process, of units this machine opens to every
+//! cell, each that moved after the machine's count, cut to what one answer
+//! holds. And what the node keeps of an ask: the units asked of, five
+//! minutes on, so what is said of them meanwhile is held for the machine
+//! though no cell here senses them.
 
 use std::time::Duration;
 
@@ -37,7 +37,7 @@ pub(super) fn asked_by_its_link(dir: &Path) -> Shared<Memory> {
     asked_under(dir, &table)
 }
 
-/// The rooms a link in the node's process reaches, in these tests.
+/// The machines a link in the node's process reaches, in these tests.
 const MACHINES: [&str; 5] = ["wren", "heron", "dipper", "plover", "siskin"];
 
 /// A node under `dir` asked by its own process, as a link it keeps
@@ -54,8 +54,8 @@ pub(super) fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     shared
 }
 
-/// What `shared` answers the room wren, asking of `units` of
-/// `source` after the count `after`.
+/// What `shared` answers the machine wren, asking of `units` of `source`
+/// after the count `after`.
 fn asks_of(shared: &Shared<Memory>, source: &str, units: &[&str], after: u64) -> Reply {
     asks_as(shared, "wren", source, units, after)
 }
@@ -108,7 +108,7 @@ pub(super) fn refused(shared: &Shared<Memory>, source: &str, units: &[&str]) -> 
     asks_of(shared, source, units, 0).expect_err("it is refused")
 }
 
-/// The line a room is told of change `number` of tern holding
+/// The line an agents' machine is told of change `number` of tern holding
 /// `fields`, which `ends` or goes on.
 fn tells(number: u32, fields: Value, ends: bool) -> Value {
     let mut told = line(number, fields);
@@ -485,8 +485,8 @@ async fn a_machine_is_told_of_a_source_the_table_says_as_of_changes() {
         why.contains("is no unit of threads"),
         "and a unit of another source asked beside it refuses the ask: {why}"
     );
-    // The room's node, whose table says the source alike and whose
-    // cell senses the room.
+    // The machine's node, whose table says the source alike and whose cell
+    // senses the machine.
     let far = tempfile::tempdir().expect("a folder");
     let machines = asked_under(far.path(), &table);
     machines.sensing.tray.stand(&one(&[channel]), 3_000);

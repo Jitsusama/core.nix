@@ -155,11 +155,11 @@ async fn nothing_is_made_through_a_link_or_over_a_file_and_the_start_says_which(
     }
 }
 
-// A room's node runs as one account and its sessions as another, whose
-// home the node can't write, and the room's launcher begins each
-// session with no tree in that home whatever folder it names. So there
-// nothing is made and the sprout begins in that home, as every start
-// with no tree does there, rather than being refused a folder no
+// An agents' machine's node runs as one account and its sessions as
+// another, whose home the node can't write, and the machine's launcher
+// begins each session with no tree in that home whatever folder it names.
+// So there nothing is made and the sprout begins in that home, as every
+// start with no tree does there, rather than being refused a folder no
 // machine could have.
 #[tokio::test]
 async fn where_its_launcher_runs_it_as_another_account_it_begins_in_that_accounts_home() {

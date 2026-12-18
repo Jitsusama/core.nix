@@ -1,8 +1,8 @@
 //! Which session a hold's own is, where its program names the
 //! command the hold starts next: the one the hold's command names,
-//! and where that names none, the seat the node took first there,
-//! alone at its look. Any other's naming marks the hold, which is
-//! told of no asker from then on.
+//! and where that names none, the session the node took first there, alone
+//! at its look. Any other's naming marks the hold, which is told of no
+//! asker from then on.
 
 use std::sync::Arc;
 
@@ -140,9 +140,8 @@ async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
 }
 
 // The same finding: a look comes each minute, so one may find two
-// sessions said in a hold that had no seat yet, and which of them
-// the hold was started for is then nobody's to tell. Neither is
-// its own.
+// sessions said in a hold that had no session yet, and which of them the
+// hold was started for is then nobody's to tell. Neither is its own.
 #[tokio::test]
 async fn sessions_first_held_in_a_hold_at_one_look_are_neither_that_holds_own() {
     for named in [0, 1] {
@@ -217,7 +216,7 @@ async fn the_session_its_holds_command_names_is_that_holds_own_before_any_look()
 }
 
 // And the other side of the same: where a hold's command names its
-// session, no seat taken there is its own in that session's place,
+// session, no session taken there is its own in that session's place,
 // though it was the first and alone at its look.
 #[tokio::test]
 async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_held_first() {
@@ -387,12 +386,11 @@ async fn a_command_that_names_its_session_inside_one_word_names_none() {
 }
 
 // The keeper of these tests, on the same change: the open ends
-// PROTOCOL.md says of a first seat stood on no case, so a change
-// that closed one, or opened it wider, would have gone unseen. Two
-// of them, held as they are: where a hold's first seat was moved to
-// another hold, the one seated next is first; and a host's
-// conversation seated first that says a host runs it no more is
-// taken as a seat.
+// PROTOCOL.md says of a first session stood on no case, so a change that
+// closed one, or opened it wider, would have gone unseen. Two of them, held
+// as they are: where a hold's first session was moved to another hold, the
+// one seated next is first; and a host's conversation seated first that
+// says a host runs it no more is taken as a session.
 #[tokio::test]
 async fn a_first_session_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -405,7 +403,7 @@ async fn a_first_session_moved_away_or_hosted_no_more_leaves_the_open_ends_the_p
         [&["pi"], &["pi"]],
         first,
     );
-    // A seat moves only where the hold it is found in names it.
+    // A session moves only where the hold it is found in names it.
     let theirs = ["pi", "--session-id", &*its];
     records(
         &session.held.join("b0b0d1ce.json"),

@@ -136,7 +136,7 @@ pub(super) fn lifts(began: jiff::Timestamp) -> String {
 // machine's session is this node's as an agent, and closed the
 // session however often such carries had failed. It is refused in a
 // program's words, since no session reads them where they are said,
-// before the seat is told and with no carry kept.
+// before the session is told and with no carry kept.
 #[tokio::test]
 async fn a_programs_carry_of_a_session_at_its_count_waits_and_tells_the_session_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -1,6 +1,6 @@
 //! What a sprout says of who attends its lane, as the worker socket
 //! takes it: the start it makes says nobody does only where its asker
-//! said so, below its own hold as on a room beside.
+//! said so, below its own hold as on a worker beside.
 
 use super::beside::{a_machine, skiff_beside_machines, sprouts};
 use super::*;

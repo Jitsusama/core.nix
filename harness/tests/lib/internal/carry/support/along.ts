@@ -7,7 +7,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createTreeMemory } from "../../../../../lib/core/work/memory.ts";
 import type { AlongPlaces } from "../../../../../lib/internal/carry/quest-trees-along.ts";
 import { serializeQuestFrontMatter } from "../../../../../lib/internal/quest/documents/frontmatter.ts";
@@ -34,6 +34,22 @@ export const rostersKeep = (
 ): RostersRead => ({ holds: new Map(kept), unread: [] });
 
 /**
+ * The folder `tree`, made the worktree git links to the checkout two
+ * folders above it, as `tree-add`'s built-in provider cuts one in a
+ * checkout's hidden folder: the checkout's git folder names where it
+ * stands, and its `.git` file names that folder back.
+ */
+export function linkedTree(tree: string): string {
+	const checkout = dirname(dirname(tree));
+	const own = join(checkout, ".git", "worktrees", basename(tree));
+	mkdirSync(own, { recursive: true });
+	mkdirSync(tree, { recursive: true });
+	writeFileSync(join(own, "gitdir"), `${join(tree, ".git")}\n`);
+	writeFileSync(join(tree, ".git"), `gitdir: ${own}\n`);
+	return tree;
+}
+
+/**
  * A machine's stores, each a folder of its own among `made`, and a
  * home; no host keeps anything on it unless a case says one does.
  */
@@ -46,6 +62,9 @@ export function alongMachine(
 		records: folder(made, "records"),
 		handover: folder(made, "handover"),
 		home: folder(made, "home"),
+		// No cloud room, whatever machine a case runs on: a carry's git
+		// there reads a tree only where the fence keeps its settings.
+		room: false,
 		now: () => NOW,
 		rosters: () => rostersKeep(),
 	};

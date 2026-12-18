@@ -1,16 +1,16 @@
-//! A room's brake, laid and lifted at the word of the machine that
-//! made it: the mark beside its link that has it take no build a room
-//! beside it passes on ([`crate::take::passed::STAYS`]).
+//! An agents' machine's brake, laid and lifted at the word of the machine
+//! that made it: the mark beside its link that has it take no build a
+//! machine beside it passes on ([`crate::take::passed::STAYS`]).
 //!
-//! The mark was the room's own account's to lay, by hand. A session
-//! in the room runs as another account and can't write there, which
-//! is as it should be: it has no say in what its room runs. But the
-//! machine that made the room had no say short of a login either, and
-//! a build passed on reaches a room in minutes. So the node lays and
-//! lifts the mark itself, for one asker alone: the end of its link
-//! with the machine that made it, which the link's key proved and
-//! this node believes as it believes a start or a run said to be its
-//! maker's ([`Shared::is_its_makers`]).
+//! The mark was the machine's own account's to lay, by hand. A session on
+//! the machine runs as another account and can't write there, which is as
+//! it should be: it has no say in what its machine runs. But the machine
+//! that made it had no say short of a login either, and a build passed on
+//! reaches an agents' machine in minutes. So the node lays and lifts the
+//! mark itself, for one asker alone: the end of its link with the machine
+//! that made it, which the link's key proved and this node believes as it
+//! believes a start or a run said to be its maker's
+//! ([`Shared::is_its_makers`]).
 
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -151,21 +151,21 @@ impl<S: Store> Shared<S> {
     }
 }
 
-/// What a room does only at the word of the machine that made it, as
-/// its refusal of any other asker says it ([`Shared::makers_word`]).
+/// What an agents' machine does only at the word of the machine that made
+/// it, as its refusal of any other asker says it ([`Shared::makers_word`]).
 pub(super) struct ItsMakers<'a> {
     /// What it does so, as the words after its name: `lays and lifts
     /// its mark`.
     pub does: &'a str,
-    /// What whoever asks at the room itself is told to run at the
+    /// What whoever asks at the machine itself is told to run at the
     /// machine that made it.
     pub asked_there: String,
     /// What its log calls the ask: `stay`.
     pub logged: &'a str,
 }
 
-/// The room `name` as a command typed at the machine that made it
-/// names it: itself where it is one plain word
+/// The machine `name` as a command typed at the machine that made it names
+/// it: itself where it is one plain word
 /// ([`crate::ssh::shaped_as_a_machine`]), and `MACHINE` where it
 /// isn't, since a command could read such a name as an option.
 fn typed(name: &str) -> &str {
@@ -178,11 +178,11 @@ fn typed(name: &str) -> &str {
 
 /// At whose word a mark is laid, and how that word is typed.
 struct Word {
-    /// The machine that asked, which made the room.
+    /// The machine that asked, which made it.
     maker: String,
-    /// The realm of the room's node, which the command names.
+    /// The realm of the machine's node, which the command names.
     realm: String,
-    /// The room, as the command names it ([`typed`]).
+    /// The machine, as the command names it ([`typed`]).
     name: String,
     /// The name the machine's node goes by, which what stands names it
     /// by. It is kept beside the name as the command names it, which

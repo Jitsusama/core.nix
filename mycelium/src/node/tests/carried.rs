@@ -433,7 +433,7 @@ async fn a_take_that_names_its_machine_is_handed_only_to_a_link_that_says_it_hol
         "the node answers the take itself"
     );
     // A take the node says nothing of is no ask by name, whatever
-    // rooms it names, and the link is handed it as it always was.
+    // machines it names, and the link is handed it as it always was.
     let mut asking = std::pin::pin!(shared.asks.take("tern", worded(["tern", "wren"], false)));
     let next = handed(&mut lines, &mut asking).await;
     assert_eq!(
@@ -792,7 +792,7 @@ async fn a_carry_is_refused_to_a_fenced_process_and_to_a_claim_opened_and_not_he
     let refused =
         |answer: &Value, why: &str| (answer["Err"].as_str()).is_some_and(|said| said.contains(why));
     // A machine no person works on is held to the same, where the
-    // kernel's folder tells its processes, as a room's does.
+    // kernel's folder tells its processes, as an agents' machine's does.
     let mut unattended = shared.clone();
     unattended.processes = Arc::new(Processes::Folder("/nowhere/proc".into()).unattended());
     let answer = asks_to_carry(&unattended, &carry_tern()).await;

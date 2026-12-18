@@ -119,12 +119,12 @@ pub const FRESH_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_mins(1
 /// maker read the same clock.
 const AHEAD: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
 
-/// How long a seat is kept once its hold neither lives nor is kept as
+/// How long a place is kept once its hold neither lives nor is kept as
 /// ended: as long as an end is.
 pub const KEPT_FOR: jiff::SignedDuration = super::every::KEPT_FOR;
 
-/// How far behind the newest sight of its hold a seat's kept sight
-/// may fall before it is written again.
+/// How far behind the newest sight of its hold a place's kept sight may
+/// fall before it is written again.
 const SEEN_EVERY: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 
 /// The most bytes of the file read.
@@ -134,7 +134,7 @@ const KEPT_MOST: u64 = 8 * 1024 * 1024;
 /// take up one that ran before, and to begin one by a given id.
 const NAMING: [&str; 2] = ["--session", "--session-id"];
 
-/// A session's seat, as the file keeps it.
+/// A session's place, as the file keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct SessionHeld {
     session: String,
@@ -144,20 +144,19 @@ struct SessionHeld {
     /// When the node last knew of its hold, living or kept as ended,
     /// to within [`SEEN_EVERY`].
     seen: jiff::Timestamp,
-    /// Whether it last said, in its seat, that it is a conversation
-    /// a host runs: the hold's end is no end of such a one.
+    /// Whether it last said, in its place, that it is a conversation a host
+    /// runs: the hold's end is no end of such a one.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hosted: bool,
-    /// What it last said in its seat, as its presence there said
-    /// when the node last read it: kept at each look, and written
-    /// once a look finds its presence there no more. None where no
-    /// node read one since it kept this.
+    /// What it last said in its place, as its presence there said when the
+    /// node last read it: kept at each look, and written once a look finds
+    /// its presence there no more. None where no node read one since it
+    /// kept this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spoke: Option<jiff::Timestamp>,
-    /// The leaving a look saw of it while it stood in its seat,
-    /// kept since what said so may be cleared away before its hold
-    /// ends, and is found through its presence alone where no carry
-    /// of it was kept here.
+    /// The leaving a look saw of it while it stood in its place, kept since
+    /// what said so may be cleared away before its hold ends, and is found
+    /// through its presence alone where no carry of it was kept here.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -166,10 +165,9 @@ struct SessionHeld {
     left: Option<Went>,
 }
 
-/// The leaving a seat's line keeps, or none where what it keeps
-/// under that word reads as none: a seat is its hold's whatever
-/// else its line says, so a word of it that doesn't read costs
-/// that word and never the seat.
+/// The leaving a place's line keeps, or none where what it keeps under that
+/// word reads as none: a place is its hold's whatever else its line says,
+/// so a word of it that doesn't read costs that word and never the place.
 fn went_or_none<'de, D: serde::Deserializer<'de>>(line: D) -> Result<Option<Went>, D::Error> {
     let said = serde_json::Value::deserialize(line)?;
     Ok(serde_json::from_value(said).ok())
@@ -188,14 +186,13 @@ struct Went {
     to: Option<String>,
 }
 
-/// The longest name of a machine kept as where a seat started, as
-/// long as a mesh name gets.
+/// The longest name of a machine kept as where a place started, as long as
+/// a mesh name gets.
 const TO_MOST: usize = 64;
 
-/// `to`, the machine a mark says a seat started on, where it is a
-/// machine's name and no longer than one: the mark is a file any
-/// program of the seat's account writes, so nothing else of it is
-/// kept.
+/// `to`, the machine a mark says a place started on, where it is a
+/// machine's name and no longer than one: the mark is a file any program of
+/// the place's account writes, so nothing else of it is kept.
 pub(super) fn named(to: Option<&String>) -> Option<String> {
     to.filter(|to| to.len() <= TO_MOST && crate::store::folders::safe(to).is_ok())
         .cloned()
@@ -207,7 +204,7 @@ pub(super) fn named(to: Option<&String>) -> Option<String> {
 #[serde(deny_unknown_fields)]
 struct Named {
     named: String,
-    /// When the node last knew of that hold, as a seat's `seen`.
+    /// When the node last knew of that hold, as a place's `seen`.
     seen: jiff::Timestamp,
 }
 
@@ -249,15 +246,15 @@ struct Kept {
     named: BTreeMap<String, jiff::Timestamp>,
     /// The holds that lived here at the last look.
     live: BTreeSet<String>,
-    /// Each session a living hold's command names whose seat is
-    /// another hold, with that living hold: kept while it lives and
-    /// names the session, and while it is neither living nor kept
-    /// as ended, as one the holder's list leaves out for a while.
+    /// Each session a living hold's command names whose place is another
+    /// hold, with that living hold: kept while it lives and names the
+    /// session, and while it is neither living nor kept as ended, as one
+    /// the holder's list leaves out for a while.
     claims: BTreeMap<String, String>,
     /// The sessions whose presence the last look found in their
-    /// seats.
+    /// places.
     present: BTreeSet<String>,
-    /// Whether no node here kept seats before this one looked.
+    /// Whether no node here kept places before this one looked.
     first: bool,
     /// Whether what was kept here couldn't be read, so which holds
     /// were marked isn't known: no hold's command is trusted then.
@@ -265,7 +262,7 @@ struct Kept {
     unwritten: bool,
 }
 
-/// The seats a node keeps.
+/// The places a node keeps.
 #[derive(Debug)]
 pub struct SessionsHeld {
     kept: Mutex<Kept>,
@@ -319,7 +316,7 @@ pub fn named_by(command: &[String]) -> Vec<&str> {
 
 impl SessionsHeld {
     /// None kept, and kept in `file` from here on where one is named;
-    /// `first` where no node here kept seats before.
+    /// `first` where no node here kept places before.
     #[must_use]
     pub fn keeping_in(file: Option<PathBuf>, first: bool) -> Self {
         let kept = Kept {
@@ -340,9 +337,9 @@ impl SessionsHeld {
     }
 
     /// These, as kept by a node that couldn't read what was kept
-    /// before it: no hold's command seats a session, since a hold
-    /// whose program named its command can't be told from another,
-    /// and each hold it sees is marked so for those after it.
+    /// before it: no hold's command places a session, since a hold whose
+    /// program named its command can't be told from another, and each hold
+    /// it sees is marked so for those after it.
     #[must_use]
     pub fn trusting_none(self) -> Self {
         self.lock().blind = true;
@@ -351,12 +348,12 @@ impl SessionsHeld {
 
     /// What `file` keeps with what the file by its other name does
     /// ([`super::either_name`]), and kept in `file` from here on;
-    /// none, as the first node here to keep seats, where nothing
-    /// stands at either. A mark in either stands, and a session both
-    /// keep is where it was taken later, or as `file` says where
-    /// neither is later. A line that doesn't read as a seat is passed
-    /// over. Each is read where it is a plain file of [`KEPT_MOST`]
-    /// bytes at most, never through a link.
+    /// none, as the first node here to keep places, where nothing stands at
+    /// either. A mark in either stands, and a session both keep is where it
+    /// was taken later, or as `file` says where neither is later. A line
+    /// that doesn't read as a place is passed over. Each is read where it
+    /// is a plain file of [`KEPT_MOST`] bytes at most, never through a
+    /// link.
     ///
     /// # Errors
     ///
@@ -407,9 +404,9 @@ impl SessionsHeld {
     }
 
     /// Marks `hold`, at `now`, as one whose program named the
-    /// command it starts next: from here on no command of it seats a
-    /// session. The mark is let go as a seat is, [`KEPT_FOR`] after
-    /// the node last knew of that hold.
+    /// command it starts next: from here on no command of it places a
+    /// session. The mark is let go as a place is, [`KEPT_FOR`] after the
+    /// node last knew of that hold.
     ///
     /// # Errors
     ///
@@ -442,16 +439,16 @@ impl SessionsHeld {
         kept.blind || kept.named.contains_key(hold)
     }
 
-    /// Each session a living hold's command names whose seat is
-    /// another hold, as the last look found: the end of the hold
-    /// that is its seat is no end of it meanwhile.
+    /// Each session a living hold's command names whose place is another
+    /// hold, as the last look found: the end of the hold that is its place
+    /// is no end of it meanwhile.
     #[must_use]
     pub fn claimed(&self) -> Vec<String> {
         self.lock().claims.keys().cloned().collect()
     }
 
-    /// Whether the seat of `session` is a hold that lived here at
-    /// the last look.
+    /// Whether the place of `session` is a hold that lived here at the last
+    /// look.
     #[must_use]
     pub fn hold_lives(&self, session: &str) -> bool {
         let kept = self.lock();
@@ -460,13 +457,13 @@ impl SessionsHeld {
 
     /// Takes in one look, at `now`: each of `found`, a session with the
     /// hold its presence here is in by the node's own word, is given
-    /// that hold as its seat where it has none and is seen as it
-    /// begins, or where the hold's command names it, whatever seat it
-    /// had, unless that hold's program named its command
-    /// ([`Self::name`]); `live` are the holds living here, and `over`
-    /// those kept as ended. One in its seat is kept as a host's conversation or
-    /// not as it says now. A seat whose hold is neither living nor
-    /// kept is let go [`KEPT_FOR`] after the node last knew of it.
+    /// that hold as its place where it has none and is seen as it begins,
+    /// or where the hold's command names it, whatever place it had, unless
+    /// that hold's program named its command ([`Self::name`]); `live` are
+    /// the holds living here, and `over` those kept as ended. One in its
+    /// place is kept as a host's conversation or not as it says now. A
+    /// place whose hold is neither living nor kept is let go [`KEPT_FOR`]
+    /// after the node last knew of it.
     ///
     /// # Errors
     ///
@@ -493,10 +490,9 @@ impl SessionsHeld {
                     }
                 }
             }
-            // What each seat last said is its presence's own word,
-            // read wherever that presence is in its seat, its hold
-            // living or over, so no reading of one look takes
-            // another time for it.
+            // What each place last said is its presence's own word, read
+            // wherever that presence is in its place, its hold living or
+            // over, so no reading of one look takes another time for it.
             let mut present = BTreeSet::new();
             for one in found {
                 let held_in = kept.sessions_held.get_mut(one.session);
@@ -562,11 +558,10 @@ impl SessionsHeld {
         self.write()
     }
 
-    /// What `session` last said in its seat, as the node last read
-    /// its presence there, or, where none kept that, when it was
-    /// taken as its hold's; none of a session with no seat. A
-    /// hold's end is no word of its seat later than this
-    /// ([`super::every::Gone::spoke`]).
+    /// What `session` last said in its place, as the node last read its
+    /// presence there, or, where none kept that, when it was taken as its
+    /// hold's; none of a session with no place. A hold's end is no word of
+    /// its place later than this ([`super::every::Gone::spoke`]).
     #[must_use]
     pub fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
         (self.lock().sessions_held.get(session)).map(|one| one.spoke.unwrap_or(one.since))
@@ -640,24 +635,24 @@ impl SessionsHeld {
         seen
     }
 
-    /// Whether `hold` is the seat of `session`.
+    /// Whether `hold` is the place of `session`.
     #[must_use]
     pub fn sits(&self, session: &str, hold: &str) -> bool {
         (self.lock().sessions_held.get(session)).is_some_and(|held_in| held_in.hold == hold)
     }
 
-    /// The hold that is the seat of `session`, and whether it last
-    /// said there that it is a conversation a host runs.
+    /// The hold that is the place of `session`, and whether it last said
+    /// there that it is a conversation a host runs.
     #[must_use]
     pub fn hold_of(&self, session: &str) -> Option<(String, bool)> {
         (self.lock().sessions_held.get(session))
             .map(|held_in| (held_in.hold.clone(), held_in.hosted))
     }
 
-    /// Whether `hold` is the seat of `session` and of no other
-    /// session this record keeps, running there or not, whatever
-    /// either says of a host: a book names one starter of a hold,
-    /// and of two seated in one it can't say which it started.
+    /// Whether `hold` is the place of `session` and of no other session
+    /// this record keeps, running there or not, whatever either says of a
+    /// host: a book names one starter of a hold, and of two placed in one
+    /// it can't say which it started.
     #[must_use]
     pub fn sits_alone(&self, session: &str, hold: &str) -> bool {
         let kept = self.lock();
@@ -665,8 +660,8 @@ impl SessionsHeld {
         its.next().is_some_and(|one| one.session == session) && its.next().is_none()
     }
 
-    /// The sessions whose seat `hold` is, less each conversation a
-    /// host runs: those `hold`'s end is the end of.
+    /// The sessions whose place `hold` is, less each conversation a host
+    /// runs: those `hold`'s end is the end of.
     #[must_use]
     pub fn of(&self, hold: &str) -> Vec<String> {
         let kept = self.lock();
@@ -675,14 +670,14 @@ impl SessionsHeld {
         its.map(|one| one.session.clone()).collect()
     }
 
-    /// The session whose seat `hold` was first, where the node took
-    /// it alone: the one seated there before every other still
-    /// seated there, at a look that seated no other there, and no
-    /// conversation a host runs. None where a look first seated two
-    /// there, since which of them the hold was started for is
-    /// nobody's to tell, and none of a hold with no seat. It rests
-    /// on what presences said: a seat is taken of one, and what a
-    /// seat says of a host is its presence's word at the last look.
+    /// The session whose place `hold` was first, where the node took it
+    /// alone: the one placed there before every other still placed there,
+    /// at a look that placed no other there, and no conversation a host
+    /// runs. None where a look first placed two there, since which of them
+    /// the hold was started for is nobody's to tell, and none of a hold
+    /// with no place. It rests on what presences said: a place is taken of
+    /// one, and what a place says of a host is its presence's word at the
+    /// last look.
     #[must_use]
     pub fn first_of(&self, hold: &str) -> Option<String> {
         let kept = self.lock();
@@ -730,10 +725,10 @@ impl SessionsHeld {
 
 impl Kept {
     /// Takes in which sessions the holds `live` claim, those `over`
-    /// being kept as ended: each seated session a living hold's
-    /// command names whose seat is another hold. A claim stands
-    /// while its hold lives and names the session still, and while
-    /// that hold is neither living nor kept as ended.
+    /// being kept as ended: each placed session a living hold's command
+    /// names whose place is another hold. A claim stands while its hold
+    /// lives and names the session still, and while that hold is neither
+    /// living nor kept as ended.
     fn claim(&mut self, live: &[Hold<'_>], over: &[&str]) {
         let sessions_held = &self.sessions_held;
         self.claims.retain(|session, hold| {
@@ -776,10 +771,9 @@ fn began_in(id: &str, since: &str) -> bool {
         .is_some_and(|(session, hold)| session.as_millisecond() >= hold.as_millisecond())
 }
 
-/// What `file` keeps of the seats ([`SessionsHeld::kept_in`]), or, where it
-/// can't be read, none, not as the first here to keep them and
-/// trusting no hold's command ([`SessionsHeld::trusting_none`]), which the
-/// log says.
+/// What `file` keeps of the places ([`SessionsHeld::kept_in`]), or, where
+/// it can't be read, none, not as the first here to keep them and trusting
+/// no hold's command ([`SessionsHeld::trusting_none`]), which the log says.
 #[must_use]
 pub fn kept_in(file: &Path) -> SessionsHeld {
     SessionsHeld::kept_in(file.to_path_buf()).unwrap_or_else(|error| {

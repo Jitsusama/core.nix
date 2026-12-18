@@ -136,9 +136,9 @@ fn asked_ago(dir: &Path, id: &str, seconds: i64) {
     fs::write(file, kept.to_string()).expect("its line");
 }
 
-// A mark that keeps new seats off a machine refused the return of a
+// A mark that keeps new sessions off a machine refused the return of a
 // session that stood there when the boot took it. A return is no new
-// seat: it is begun.
+// session: it is begun.
 #[tokio::test]
 async fn a_return_is_begun_on_a_machine_marked_to_take_no_new_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -162,10 +162,10 @@ async fn a_return_is_begun_on_a_machine_marked_to_take_no_new_session() {
     );
 }
 
-// A room started again is handed what its sessions need some seconds
-// after its node's first look. Until then no return is begun and no
-// line is marked, the log saying why once, and the look after the
-// room lacks nothing begins it.
+// An agents' machine started again is handed what its sessions need some
+// seconds after its node's first look. Until then no return is begun and no
+// line is marked, the log saying why once, and the look after the machine
+// lacks nothing begins it.
 #[tokio::test]
 async fn a_return_held_back_for_what_its_room_lacks_is_begun_once_the_room_lacks_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -335,14 +335,13 @@ async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
     );
 }
 
-// A room's record sits in a folder every boot empties, and nothing
-// orders its keeper's first write ahead of the node's first look. A
-// node told of a record that isn't there can't tell what a session
-// would lack, so it begins none and marks no line, the log saying
-// why once. The record's first word, that the room lacks a feed,
-// holds the return back as any lack does, and the look after it
-// lacks nothing begins the session, on a room marked to take no new
-// seat.
+// An agents' machine's record sits in a folder every boot empties, and
+// nothing orders its keeper's first write ahead of the node's first look. A
+// node told of a record that isn't there can't tell what a session would
+// lack, so it begins none and marks no line, the log saying why once. The
+// record's first word, that the machine lacks a feed, holds the return back
+// as any lack does, and the look after it lacks nothing begins the session,
+// on a machine marked to take no new session.
 #[tokio::test]
 async fn a_return_waits_for_the_record_its_queue_has_not_written_yet() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -393,7 +392,7 @@ async fn a_return_waits_for_the_record_its_queue_has_not_written_yet() {
 }
 
 // A keeper that has stopped writing leaves a record that says what
-// the room lacked once. A node reads one nobody has kept within two
+// the machine lacked once. A node reads one nobody has kept within two
 // minutes as no word at all, so it begins none, marks no line and
 // says why once; the look after the record is kept again begins the
 // session.

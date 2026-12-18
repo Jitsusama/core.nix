@@ -279,7 +279,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
     let machine = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
-        // The hold is a sprout's, as a room's lanes are.
+        // The hold is a sprout's, as a worker's lanes are.
         let record = held.join("5e551011.json");
         let mut kept: Value =
             serde_json::from_slice(&fs::read(&record).expect("its record")).expect("it is JSON");
@@ -323,7 +323,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
                 assert!(!held.join(file).exists(), "{file} isn't written: {rest}");
             }
         }
-        // What a seat names: its session's id and the model it began
+        // What a session names: its session's id and the model it began
         // with, whatever its hold's record opens with.
         let session = json!([
             "pi",

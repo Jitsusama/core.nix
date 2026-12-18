@@ -1,7 +1,7 @@
-//! A session a room tells this node of, living on a room it links
-//! itself and this node doesn't: a row of the list a person reads, said
-//! as the room told it, and nothing else. Nothing that judges holds it,
-//! it stands for no session this node or a link of its own knows, and
+//! A session an agents' machine tells this node of, living on a machine it
+//! links itself and this node doesn't: a row of the list a person reads,
+//! said as the machine told it, and nothing else. Nothing that judges holds
+//! it, it stands for no session this node or a link of its own knows, and
 //! its going notes no end.
 
 use super::*;
@@ -39,7 +39,7 @@ impl Dial for PlayedDial {
     }
 }
 
-/// A room the test plays: what it says to skiff, once it opens.
+/// An agents' machine the test plays: what it says to skiff, once it opens.
 pub(super) struct PlayedMachine {
     name: &'static str,
     dials: mpsc::UnboundedReceiver<tokio::io::DuplexStream>,
@@ -47,8 +47,8 @@ pub(super) struct PlayedMachine {
 }
 
 impl PlayedMachine {
-    /// Opens its link as the room would, saying it links each of
-    /// `links` itself: who it is, and that none of its own lives yet.
+    /// Opens its link as the machine would, saying it links each of `links`
+    /// itself: who it is, and that none of its own lives yet.
     pub(super) async fn opens(&mut self, links: &[&str]) {
         let far = tokio::time::timeout(PATIENCE, self.dials.recv())
             .await
@@ -92,7 +92,8 @@ impl PlayedMachine {
 
     /// Says each of `frames` to skiff in one write, so no turn of
     /// skiff's falls between them: its link takes them off the pipe
-    /// together, as it takes what a room said while it was busy.
+    /// together, as it takes what an agents' machine said while it was
+    /// busy.
     pub(super) async fn breathes(&mut self, frames: &[link::Frame]) {
         let writing = self.writing.as_mut().expect("the room opened its link");
         let mut breath = Vec::new();
@@ -103,7 +104,7 @@ impl PlayedMachine {
         writing.write_all(&breath).await.expect("the room speaks");
     }
 
-    /// Ends its link, as a room that stops does.
+    /// Ends its link, as an agents' machine that stops does.
     pub(super) async fn stops(&mut self) {
         let mut writing = self.writing.take().expect("the room opened its link");
         writing.shutdown().await.expect("its end closes");
@@ -111,7 +112,7 @@ impl PlayedMachine {
 }
 
 /// Skiff's node, nobody's worker, dialling each of `machines` as a worker,
-/// with each of `book` a worker in its book, and the rooms to play.
+/// with each of `book` a worker in its book, and the machines to play.
 pub(super) fn home(
     dir: &Path,
     store: &Memory,
@@ -283,8 +284,8 @@ fn listed_at(socket: &Path) -> Vec<Session> {
     all
 }
 
-/// A room's word of `session`, going by `address`, living on `on`,
-/// another room: who it is and nothing else, as a stub says it.
+/// An agents' machine's word of `session`, going by `address`, living on
+/// `on`, another machine: who it is and nothing else, as a stub says it.
 pub(super) fn tells(session: &str, address: &str, on: &str) -> link::Frame {
     told(json!({
         "session": session, "addresses": [address], "groups": [],
@@ -292,7 +293,8 @@ pub(super) fn tells(session: &str, address: &str, on: &str) -> link::Frame {
     }))
 }
 
-/// A room's word of the session `body` names, with nothing beside it.
+/// An agents' machine's word of the session `body` names, with nothing
+/// beside it.
 pub(super) fn told(body: Value) -> link::Frame {
     link::Frame::presence(
         body["session"].as_str().expect("it names one").to_owned(),
@@ -300,7 +302,7 @@ pub(super) fn told(body: Value) -> link::Frame {
     )
 }
 
-/// A room's word of `session` of its own, going by `address`.
+/// An agents' machine's word of `session` of its own, going by `address`.
 pub(super) fn runs(session: &str, address: &str) -> link::Frame {
     told(json!({
         "session": session, "addresses": [address], "groups": [], "busy": true,
@@ -678,7 +680,8 @@ async fn a_carry_to_a_machine_isnt_judged_arrived_by_what_another_machine_tells(
     );
 
     // Wren comes into this node's book only now: a carry is ordered to
-    // no worker yet, and a room's word is taken of none outside it.
+    // no worker yet, and an agents' machine's word is taken of none outside
+    // it.
     store.mark_worker("wren", true);
     tern.opens(&["wren"]).await;
     let said = [

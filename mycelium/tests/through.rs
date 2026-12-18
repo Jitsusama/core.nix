@@ -92,7 +92,7 @@ struct Node {
     unsaid: Option<&'static str>,
 }
 
-/// Skiff's node, as a room's: it shares quests.
+/// Skiff's node, as an agents' machine's: it shares quests.
 const SKIFF: Node = Node {
     here: "skiff",
     sessions: ON_SKIFF,
@@ -262,9 +262,9 @@ fn served(machine: &mut Command, asked: &str) -> (Output, String) {
     (ran, said)
 }
 
-/// What the room whose node stands at `socket` does as SSH runs it for
+/// What the machine whose node stands at `socket` does as SSH runs it for
 /// `from`'s pinned key asking `asked`, by a line that names no state
-/// folder, as a room's lines name none.
+/// folder, as an agents' machine's lines name none.
 fn asking(dir: &Path, socket: &Path, from: &str, asked: &str) -> (Output, String) {
     served(mycelium(dir, socket).args(["ssh", "--from", from]), asked)
 }
@@ -351,7 +351,7 @@ fn a_machine_asked_from_a_terminal_holds_it_raw_for_the_join_and_as_found_where_
     fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
     let cooked = LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
     let steered = InputModes::IXON | InputModes::ICRNL;
-    // What the room ended with, asked `asked` from a terminal found
+    // What the machine ended with, asked `asked` from a terminal found
     // cooked, and the modes it left that terminal in.
     let from_a_terminal = |asked: &str| {
         let (_terminal, pts) = pty_process::blocking::open().expect("a terminal");
@@ -414,7 +414,7 @@ fn a_machine_asked_plainly_holds_its_terminal_raw_while_the_join_runs_and_leaves
     program(dir.path(), "ssh", &ssh);
     let cooked = LocalModes::ICANON | LocalModes::ECHO | LocalModes::ISIG | LocalModes::IEXTEN;
     let steered = InputModes::IXON | InputModes::ICRNL;
-    // What the room ended with, asked plainly for the hold `id` from a
+    // What the machine ended with, asked plainly for the hold `id` from a
     // terminal found cooked, and the modes it left that terminal in.
     let from_a_terminal = |id: &str| {
         let (_terminal, pts) = pty_process::blocking::open().expect("a terminal");
@@ -523,7 +523,7 @@ fn a_machine_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_a
         let ended = machine.wait().expect("it ends");
         let left = tcgetattr(&kept).expect("its modes");
         // Read before anything is asserted, and the join ended here
-        // where the room left it, so a failure leaves none behind.
+        // where the machine left it, so a failure leaves none behind.
         let went_on = kill("-0", &join);
         let _ = kill("-KILL", &join);
         assert_eq!(
@@ -1188,13 +1188,13 @@ const ON_KESTREL_REACHING_TERN: &str = concat!(
     r#""attach","5e551111"],"at":"2026-12-06T21:00:00Z"}"#,
 );
 
-// A session opened through a room is joined by the way to that room,
-// which may stand where no link of this machine's node reaches the
-// session's machine. Were the way swapped for the node's own words
-// once it says some, the window would be left on them when that link
-// went, the node then saying none, where the way through the room
-// still reached it. So a join through a room keeps its way, whatever
-// its node comes to say joins the session.
+// A session opened through an agents' machine is joined by the way to that
+// machine, which may stand where no link of this machine's node reaches the
+// session's machine. Were the way swapped for the node's own words once it
+// says some, the window would be left on them when that link went, the node
+// then saying none, where the way through the machine still reached it. So
+// a join through a machine keeps its way, whatever its node comes to say
+// joins the session.
 #[test]
 fn a_cell_opened_through_a_machine_keeps_its_way_though_the_node_says_words_that_join_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1301,8 +1301,8 @@ const ON_KESTREL_BY_A_PROGRAM: &str = concat!(
     r#""work","attach","5e551111"],"at":"2026-12-06T21:00:00Z"}"#,
 );
 
-/// What a room asked as a plain command says of a hold on tern, and
-/// how it ended: `mycelium attach --on tern ID --through-here`.
+/// What an agents' machine asked as a plain command says of a hold on tern,
+/// and how it ended: `mycelium attach --on tern ID --through-here`.
 fn asked_plainly(dir: &Path, socket: &Path, id: &str) -> (Option<i32>, String) {
     let (ran, said) = attach(dir, socket, &["--on", "tern", id, "--through-here"]);
     (ran.status.code(), said)

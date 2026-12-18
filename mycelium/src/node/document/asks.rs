@@ -185,15 +185,14 @@ impl<S: Store> Shared<S> {
     /// or, where no person works and sessions run as an account of
     /// their own, one that speaks for a link
     /// ([`link_end::no_links_end_because`]), as the end of a link
-    /// another machine dialled does on a room. A session is neither,
-    /// so what it says of who asked is never written. It errs towards
-    /// no: where a person works a session runs as this node's account
-    /// and may shed every mark of what it is, so the end SSH started
-    /// there is believed no more than it, nor is any asker but this
-    /// node's own process on a machine whose kernel proves no link's
-    /// end, as a Mac. Only an
-    /// asker on a room is judged, so an ask elsewhere waits on nothing
-    /// for it.
+    /// another machine dialled does on an agents' machine. A session is
+    /// neither, so what it says of who asked is never written. It errs
+    /// towards no: where a person works a session runs as this node's
+    /// account and may shed every mark of what it is, so the end SSH
+    /// started there is believed no more than it, nor is any asker but this
+    /// node's own process on a machine whose kernel proves no link's end,
+    /// as a Mac. Only an asker on such a machine is judged, so an ask
+    /// elsewhere waits on nothing for it.
     async fn no_links_end_because(&self) -> Option<String> {
         if self.client_user != Some(rustix::process::geteuid().as_raw()) {
             return Some("it is no process of this node's account".to_owned());

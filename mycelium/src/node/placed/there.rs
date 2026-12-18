@@ -59,10 +59,10 @@ impl<S: Store> Shared<S> {
     /// when `weighed`, and, each time the machine asked answers that it
     /// hasn't the folder the start names ([`lacks_its_folder`]), of the
     /// other machine placement chooses with each such machine refused:
-    /// it began nothing there, so it weighs there no longer, and a room
-    /// that hasn't a folder doesn't fail a start the next room has it
-    /// for. It asks no more than [`FOLDER_ASKED_OF_MOST`] machines so,
-    /// and none once only [`RELAYED_ANSWERED_LEAST`] is left of the
+    /// it began nothing there, so it weighs there no longer, and an agents'
+    /// machine that hasn't a folder doesn't fail a start the next machine
+    /// has it for. It asks no more than [`FOLDER_ASKED_OF_MOST`] machines
+    /// so, and none once only [`RELAYED_ANSWERED_LEAST`] is left of the
     /// start's while, nor where placement would take it here, which is
     /// its caller's to place, or nowhere. However it stops, the start
     /// weighs on no machine that hadn't its folder.

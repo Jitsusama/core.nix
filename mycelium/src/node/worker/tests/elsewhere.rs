@@ -1,7 +1,7 @@
-//! Which machine a quest was read from, said to a room's session: on
-//! the quest's own answer where another machine answered it, and in
-//! the index's list for each of the last quests the node read so,
-//! until its own index holds the quest.
+//! Which machine a quest was read from, said to a worker's session: on the
+//! quest's own answer where another machine answered it, and in the index's
+//! list for each of the last quests the node read so, until its own index
+//! holds the quest.
 
 use std::fs;
 use std::sync::Arc;
@@ -97,7 +97,7 @@ async fn a_quest_read_from_another_machine_is_said_and_listed_with_that_machine(
         json!({"Ok": {"Hypha": {"record": record_of(BOTH), "from": "tern"}}}),
         "read from the room beside, and said so"
     );
-    // A quest the room's own index holds is from nowhere else.
+    // A quest the machine's own index holds is from nowhere else.
     let own = asking(&machine, json!({"Hyphae": {"quest": SKIFF}})).await;
     let own = own.expect("the reader's run")["Ok"]["Hypha"].take();
     assert_eq!(own["record"]["id"], json!(SKIFF), "{own}");
@@ -237,9 +237,9 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     );
 }
 
-// The same: a quest is listed as read elsewhere only while the room's
-// own index holds none of it. Once its files come, it is the room's
-// own, listed once and with no machine.
+// The same: a quest is listed as read elsewhere only while the machine's
+// own index holds none of it. Once its files come, it is the machine's own,
+// listed once and with no machine.
 #[tokio::test]
 async fn a_quest_the_machines_own_index_comes_to_hold_is_listed_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");

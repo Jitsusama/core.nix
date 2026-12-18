@@ -18,8 +18,8 @@
  * So the session is told, in its own conversation and before that is
  * carried, so that it reads it where it arrives: each tree's ignored
  * paths by name, a folder holding nothing else as one name, how many
- * facts stay, the scratch folder's paths that stay by name and how
- * many its `tmp` holds. Nothing is refused for them and none is carried:
+ * facts stay, the scratch folder's paths that stay by name, and how
+ * many its `tmp` holds with the first of them. Nothing is refused for them and none is carried:
  * an ignored file is as often a credential or a gigabyte of packages
  * as it is work, and which it is isn't the carry's to say. What that
  * costs is one listing a tree, which walks no folder git ignores
@@ -482,8 +482,9 @@ function reasonSaid(reason: string): string {
  * The line for the quest's scratch folder, where it holds what stays
  * or couldn't be listed: the paths its archive leaves out, those it
  * leaves out only for their size, which a carry in parts takes, then
- * how many entries its `tmp` holds. A quest's name and a folder's are written as
- * a tree's is, so neither starts a line of its own.
+ * how many entries its `tmp` holds and the first of them. A quest's
+ * name and a folder's are written as a tree's is, so neither starts a
+ * line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 	if (scratch === undefined) return [];
@@ -502,9 +503,7 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 			: []),
 		...sizedSaid(scratch.sized),
 		...(scratch.tmp > 0
-			? [
-					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
-				]
+			? [tempSaid(scratch.tmp, "its tmp/", scratch.tmpNamed)]
 			: []),
 		...apartSaid(scratch.apart),
 	];
@@ -534,12 +533,29 @@ function sizedSaid(sized: ScratchThere["sized"]): string[] {
  */
 function apartSaid(apart: ScratchThere["apart"]): string[] {
 	if (apart === undefined) return [];
-	const where = `${codesShown(apart.folder)}, the TMPDIR of its commands`;
+	const where = codesShown(apart.folder);
 	return [
 		apart.held === undefined
-			? `what is in ${where}, which couldn't be listed`
-			: `${counted(apart.held, "entry", "entries")} in ${where}`,
+			? `what is in ${where}, the TMPDIR of its commands, which couldn't be listed`
+			: tempSaid(apart.held, where, apart.named),
 	];
+}
+
+/**
+ * The `held` entries of the temporary folder said as `where`, which
+ * no carry takes, and the first of them by name: a session that kept
+ * a result there reads what it left, and not only how many. Each name
+ * is written as an ignored path's is, since a command chose it.
+ */
+function tempSaid(
+	held: number,
+	where: string,
+	named: readonly string[] = [],
+): string {
+	const said = `${counted(held, "entry", "entries")} in ${where}, the TMPDIR of its commands, which no carry takes`;
+	if (named.length === 0) return said;
+	const rest = held > named.length ? ` and ${held - named.length} more` : "";
+	return `${said}: ${named.map(nameSaid).join(", ")}${rest}`;
 }
 
 /** The line for the facts under no quest, where any stay or went uncounted. */

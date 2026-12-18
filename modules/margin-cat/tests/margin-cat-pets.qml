@@ -29,6 +29,7 @@ QtObject {
         shaded(expect);
         sits(expect);
         drops(expect);
+        shakes(expect);
         smiles(expect);
         strokes(expect);
         rests(expect);
@@ -110,6 +111,21 @@ QtObject {
         expect("falling, he is one size legs out and legs down",
             falls.filter(fall => Math.abs(top(`${fall}A`) - top(`${fall}B`)) > 1
                 || Math.abs(lit(`${fall}A`) - lit(`${fall}B`)) * 12 > lit(`${fall}A`)), []);
+    }
+
+    // Fallen with the letters he shakes it off sat as he landed, as she does on her feet (the
+    // same words of Joel's): in each view of his sit his crown is a column toward his shoulder
+    // and then a column away, his eyes shut with no glint in them, and from his haunches down
+    // he's his sit's own pixels. Landed, he sat up as if he hadn't fallen.
+    function shakes(expect) {
+        const his = name => Drawings.poses[name];
+        const crown = name => his(name)[9].search(/[^.]/);
+        const planted = (name, sat) => his(name).slice(26).join() === his(sat).slice(26).join();
+        const shaken = sat => ["A", "B"].map(turn => `${sat}Shaking${turn}`).map(name =>
+            [crown(name) - crown(sat), planted(name, sat), /w/.test(his(name).join())]);
+        expect("shaking a fall off, his head tosses a column each way and his feet stay",
+            ["puppySettling", "puppyWaiting"].map(shaken),
+            [[[1, true, false], [-1, true, false]], [[1, true, false], [-1, true, false]]]);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,

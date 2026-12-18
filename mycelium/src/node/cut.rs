@@ -50,9 +50,9 @@ use crate::wire::Start;
 pub(in crate::node) mod of;
 
 /// How much longer a sprout carrying a zone waits for its session to be
-/// present than one carrying none, since a room cuts its tree before pi
-/// starts: a cold cut of a many-zoned repository's zone on a room took
-/// about three minutes.
+/// present than one carrying none, since an agents' machine cuts its tree
+/// before pi starts: a cold cut of a many-zoned repository's zone on a
+/// machine took about three minutes.
 const CUT_WITHIN: Duration = Duration::from_secs(180);
 
 /// How long a sprout's start waits for its session to be present, given

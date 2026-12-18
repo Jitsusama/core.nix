@@ -349,8 +349,8 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
     );
 }
 
-// A room told a sibling its first sixty-four sessions whole, their
-// steps and doings with them, whatever the sibling worked on. It
+// An agents' machine told a sibling its first sixty-four sessions whole,
+// their steps and doings with them, whatever the sibling worked on. It
 // tells whole only a session that works with one of the sibling's
 // own, so a sibling with no session reads each as who it is, and the
 // first sixty-four whole once a session of its own works where they

@@ -32,7 +32,8 @@ fn the_start_of_a_hold_a_session_names_outlasts_the_books_bound() {
 
 // A hold no session names is kept a day from its start and no
 // longer: a link that is down says nothing of what lives on its
-// far side, and a room gone for good must keep no line for ever.
+// far side, and an agents' machine gone for good must keep no line for
+// ever.
 #[test]
 fn a_hold_no_session_names_goes_a_day_after_it_was_started() {
     let (_dir, starts) = book();

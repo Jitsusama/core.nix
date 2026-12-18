@@ -1,4 +1,4 @@
-//! The realm read through the worker socket by a room's session, which
+//! The realm read through the worker socket by a worker's session, which
 //! can't open the node's own: every session and machine, where work
 //! would go, and what a read of the cells lists, from a hold the node
 //! started looser than strict; its own machine's cells alone from any

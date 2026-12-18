@@ -360,12 +360,12 @@ fn a_join_through_a_pi_host_here_tells_a_node_that_came_up_after_it_began() {
     ended(attach);
 }
 
-// A window's seat is a hold whose own program is this join, and it
-// runs on with no terminal joined to its hold: nobody is at it
-// then. Said for as long as it ran, every seat the person had ever
-// opened would count as one viewing. So a join that is a hold's own
-// program is said only while its hold counts a terminal, let go as
-// the last leaves and said again as one comes.
+// A window's session is a hold whose own program is this join, and it runs
+// on with no terminal joined to its hold: nobody is at it then. Said for as
+// long as it ran, every session the person had ever opened would count as
+// one viewing. So a join that is a hold's own program is said only while
+// its hold counts a terminal, let go as the last leaves and said again as
+// one comes.
 #[test]
 fn a_join_that_is_a_holds_own_program_is_told_only_while_its_hold_counts_a_terminal() {
     let home = short_home();

@@ -194,12 +194,11 @@ async fn ended_at_its_time(said: &mut Said, already: Duration) -> Value {
 /// What `said`, the answer to a follow over a link, ends with once
 /// its time has passed ([`ended_at_its_time`]), each `Quiet` said
 /// first passed over, however many. Until a case holds the clock
-/// the node's beat runs on the room's own: where fifteen seconds
-/// pass there between an answer's last line and here, the node has
-/// said so, truly, and a case that took that line for the answer's
-/// end fails on a busy room. It ends as the answer does, which the
-/// node cuts at its time, each line waited for no longer than
-/// [`next`] waits.
+/// the node's beat runs on the machine's own: where fifteen seconds pass
+/// there between an answer's last line and here, the node has said so,
+/// truly, and a case that took that line for the answer's end fails on a
+/// busy machine. It ends as the answer does, which the node cuts at its
+/// time, each line waited for no longer than [`next`] waits.
 async fn followed_to_its_end(said: &mut Said, already: Duration) -> Value {
     let mut ended = ended_at_its_time(said, already).await;
     while ended == json!("Quiet") {
@@ -344,10 +343,9 @@ async fn a_follow_past_its_time_that_named_no_entry_and_sent_none_is_cut_naming_
 
 // A beat said before a follow's time is up is no end of it: an asker
 // that has read `Quiet` reads the cut after it all the same, with
-// the entry to ask again after. So a room slow enough for the node
-// to say a beat before a case holds the clock changes nothing of
-// how the answer ends. Asked over a link, as each follow is that
-// has a time.
+// the entry to ask again after. So an agents' machine slow enough for the
+// node to say a beat before a case holds the clock changes nothing of how
+// the answer ends. Asked over a link, as each follow is that has a time.
 #[tokio::test]
 async fn a_follow_said_quiet_and_then_past_its_time_is_cut_after_the_beat() {
     let dir = tempfile::tempdir().expect("a temporary folder");

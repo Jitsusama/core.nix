@@ -1,6 +1,6 @@
 //! The tests of a run that names a folder this machine hasn't: an
-//! agent's that its launcher runs as another account, as a room runs
-//! one, is refused as naming a folder that isn't there, where it was
+//! agent's that its launcher runs as another account, as an agents' machine
+//! runs one, is refused as naming a folder that isn't there, where it was
 //! begun in the node's own home, which that account can't enter and
 //! the run never asked for; any other still begins in that machine's
 //! home, as a start begun under its asker's own home does. And of
@@ -170,9 +170,9 @@ fn bars_its_node(why: &str, folder: &Path, barred: &Path) -> bool {
         )
 }
 
-/// Skiff as a room, whose launcher runs what an agent asks as an
-/// account whose home is `theirs`, made here: its own account, which
-/// no test can change, stands in for the worker's.
+/// Skiff as an agents' machine, whose launcher runs what an agent asks as
+/// an account whose home is `theirs`, made here: its own account, which no
+/// test can change, stands in for the worker's.
 fn a_machine_launching_under(dir: &Path, theirs: &Path) -> Shared<Memory> {
     let mut link = a_machine_sharing(dir);
     link.launches_as = Some(rustix::process::geteuid().as_raw());
@@ -203,8 +203,8 @@ async fn stood(link: &Shared<Memory>, asked: Run) -> PathBuf {
 }
 
 // An agent's run naming no folder, as the person's plain run sent
-// to a room is there, was begun in the node's own home and refused,
-// since the account its launcher runs it as can't enter that. The
+// to an agents' machine is there, was begun in the node's own home and
+// refused, since the account its launcher runs it as can't enter that. The
 // node reads that account's home already, and begins a start that
 // names no folder there: a run that names none, and is told no
 // scratch, begins there too. The run here is a cell's, asked of its

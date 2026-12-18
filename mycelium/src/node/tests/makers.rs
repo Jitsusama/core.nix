@@ -7,7 +7,7 @@ use super::*;
 /// The machine kept as having made skiff.
 pub(super) const MAKER: &str = "tern";
 
-/// A room beside skiff, which made nothing.
+/// A machine beside skiff, which made nothing.
 pub(super) const BESIDE: &str = "wren";
 
 /// What skiff keeps of the machine that made it.
@@ -16,18 +16,18 @@ pub(super) enum Keeps {
     /// No record, on a machine that declares itself a worker: one made
     /// before any was kept.
     None,
-    /// [`MAKER`], on a machine that declares itself a worker, as a
-    /// room does.
+    /// [`MAKER`], on a machine that declares itself a worker, as an agents'
+    /// machine does.
     AsAWorker,
     /// [`MAKER`], on a machine that declares itself no worker: the
     /// person's own, where an end said first that it made it.
     AsNoWorker,
 }
 
-/// Skiff as [`a_machine_opening_nothing`] makes it, a room whose asker is
-/// a link's end, keeping of its maker what `keeps` says, and a person
-/// working on it where `attended` does, with the start that room's
-/// tests relay.
+/// Skiff as [`a_machine_opening_nothing`] makes it, an agents' machine
+/// whose asker is a link's end, keeping of its maker what `keeps` says, and
+/// a person working on it where `attended` does, with the start that
+/// machine's tests relay.
 pub(super) fn a_machine(dir: &Path, keeps: Keeps, attended: bool) -> (Shared<Memory>, Start) {
     let (mut link, fenced) = a_machine_opening_nothing(dir);
     if keeps != Keeps::AsNoWorker {
@@ -126,7 +126,7 @@ async fn ran_on(link: &Shared<Memory>, asked: Run) -> Result<String, String> {
 
 /// A run of [`SAYS_ITS_FENCE`] on skiff asked from `from`, which says
 /// `by` asked it, by an end that says `made` as given, and lets it as
-/// no room beside's: an end that hands on what a machine asks itself
+/// no machine beside's: an end that hands on what a machine asks itself
 /// drops that mark as it hears the run.
 fn run_from(from: &str, by: By, made: bool) -> Run {
     Run {
@@ -187,7 +187,7 @@ async fn a_machine_a_person_works_on_takes_a_machine_besides_relay_as_an_agents(
         "refused as an agent's, saying how it was judged: {why}"
     );
     // Its maker's isn't, and lands as it always did: in the fence it
-    // declares, one declaring none at the room's own level, booked as
+    // declares, one declaring none at the machine's own level, booked as
     // the person's.
     let persons = (json!("Person"), json!(MAKER), false);
     assert_eq!(
@@ -250,8 +250,8 @@ async fn a_relay_no_key_proved_is_never_the_persons_where_a_maker_is_kept() {
     );
 }
 
-// A room's journal said of a proven sibling's start only that its
-// asker wasn't a link's end, of an end that read from outside as one
+// An agents' machine's journal said of a proven sibling's start only that
+// its asker wasn't a link's end, of an end that read from outside as one
 // that speaks: nothing told which bar held, nor what the start ran as
 // in place of the fence it declared. The line names both.
 #[tokio::test]
@@ -304,9 +304,9 @@ async fn a_fence_unkept_for_its_asker_says_which_bar_held_and_what_it_starts_as(
     );
 }
 
-// The other half: a room whose node says no person works there took
-// its maker's relay as any agent's, strict where it declared no fence,
-// which a room's launcher refuses, and ran nothing asked from another
+// The other half: an agents' machine whose node says no person works there
+// took its maker's relay as any agent's, strict where it declared no fence,
+// which a machine's launcher refuses, and ran nothing asked from another
 // machine, its maker's packing among it. Keeping which machine made
 // it, it takes what its link's end says that one relayed as a machine
 // a person works on takes its link's relay.
@@ -331,9 +331,9 @@ async fn a_machine_no_person_works_on_takes_its_makers_relay_as_the_persons() {
         }),
         "and the log says so, for the hand that reads how a room's starts landed"
     );
-    // A room beside it is key-proved too, and its end says no such
-    // word of it; nor is the word taken of a link no key proved, or of
-    // a carry's arrival, whose look before it was judged its asker's.
+    // A machine beside it is key-proved too, and its end says no such word
+    // of it; nor is the word taken of a link no key proved, or of a carry's
+    // arrival, whose look before it was judged its asker's.
     let arriving = Start {
         carries: true,
         ..none.clone()
@@ -472,7 +472,7 @@ async fn a_machine_no_person_works_on_runs_what_its_maker_asks() {
 // declares was read and is a worker's.
 #[tokio::test]
 async fn a_machine_no_person_works_on_believes_its_makers_word_only_on_what_it_reads_itself() {
-    /// What a case leaves in the room's state and of what it declares.
+    /// What a case leaves in the machine's state and of what it declares.
     type Left = fn(&Path, &Path);
     /// Leaves a folder where `file` was, which can't be read as one.
     fn unreadable(file: &Path) {
@@ -645,9 +645,9 @@ async fn a_machine_no_person_works_on_grants_nothing_on_a_maker_kept_at_an_ends_
     );
 }
 
-// And of a run on a room a person works on: a room beside it's ran as
-// the person's, unfenced. It runs as an agent's, strictly fenced,
-// whoever the room beside says asked it, and its maker's as before.
+// And of a run on an agents' machine a person works on: a machine beside
+// it's ran as the person's, unfenced. It runs as an agent's, strictly
+// fenced, whoever that machine says asked it, and its maker's as before.
 #[tokio::test]
 async fn a_machine_a_person_works_on_runs_a_machine_besides_ask_strictly_fenced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -779,10 +779,10 @@ async fn a_machine_whose_node_owns_its_sessions_presence_takes_its_links_relay_a
     );
 
     // The bound of that, at the node's own door: with the node's claim
-    // marking nothing, a seat's own process is told from a link's end
-    // by its fence's marks alone. One barred from gaining privileges,
-    // as a fence bars it and this node isn't, speaks for no link with
-    // its seat present, so the fence its relay declares isn't kept.
+    // marking nothing, a session's own process is told from a link's end by
+    // its fence's marks alone. One barred from gaining privileges, as a
+    // fence bars it and this node isn't, speaks for no link with its
+    // session present, so the fence its relay declares isn't kept.
     let barred = format!("Name:\tmycelium\nPPid:\t{node}\nNoNewPrivs:\t1\n");
     fs::write(procs.join("31").join("status"), barred).expect("a fence bars it");
     let before = crate::lines::said().len();

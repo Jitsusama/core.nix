@@ -92,12 +92,12 @@ impl<S: Store> Shared<S> {
     /// is ([`Self::relays_as_end_of`]), and only where that machine
     /// is the one this node's record says made this machine: a
     /// session's process can say a link's words at this socket, and
-    /// a room beside is no place a person releases a secret. A
-    /// client that says no `from` is refused. Then what it names
-    /// must be within its bounds ([`Secret::amiss`]). Each refusal is
-    /// one fixed line that says nothing the asker chose, and until
-    /// the asker is proved the log says nothing of it, since any
-    /// process that reaches this socket chooses how often it asks.
+    /// a machine beside is no place a person releases a secret. A client
+    /// that says no `from` is refused. Then what it names must be within
+    /// its bounds ([`Secret::amiss`]). Each refusal is one fixed line that
+    /// says nothing the asker chose, and until the asker is proved the log
+    /// says nothing of it, since any process that reaches this socket
+    /// chooses how often it asks.
     ///
     /// What it gives: a value reaches this node's hands only from
     /// the machine where the person said yes, and is run as that

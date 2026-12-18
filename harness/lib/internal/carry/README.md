@@ -15,7 +15,10 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `room-git.ts`, `held-once.ts`, `stays-here.ts`, `last-copy.ts`,
 `own-top.ts`, `went.ts`, `made-at.ts`, `carry-failed.ts`,
 `quest-trees-along.ts` for the trees a hypha holds that go with
-its last session here and those it leaves, `stayed-said.ts` for
+its last session here and those it leaves, `along-placed.ts` for
+one of them that lies where no arrival takes a tree and the place
+its carry names it at, `handed-name.ts` for what a tree's files
+and such a place are named, `stayed-said.ts` for
 how a carry that went says what it left,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,

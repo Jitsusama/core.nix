@@ -343,8 +343,8 @@ impl Kept {
     /// where it was named, judged as it stands opened: this
     /// account's own, that no group and no other may enter, read or
     /// write. A named folder lies where another account may write
-    /// beside it, as a room's worker may beside its node's, so one
-    /// made there by another, or opened to others since, holds lines
+    /// beside it, as an agents' machine's worker may beside its node's, so
+    /// one made there by another, or opened to others since, holds lines
     /// the node never wrote. What is judged is what is then listed,
     /// read and written, whatever its name is given to meanwhile.
     ///
@@ -623,7 +623,7 @@ impl<S: Store> Shared<S> {
             let Ok(lies) = hold::lies(&self.held, &line.id) else {
                 continue;
             };
-            // By its own hold alone: a session's id is its seat's own
+            // By its own hold alone: a session's id is its place's own
             // word, so one said in another hold takes no line of a
             // hold that still lies here.
             if let Some(newer) = in_hold.get(line.session.as_str()).filter(|_| !lies) {
