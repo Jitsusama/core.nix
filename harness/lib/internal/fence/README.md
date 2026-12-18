@@ -68,6 +68,21 @@ would miss what another binds over it.
   and waits for none of it, since that folder is disk and has held
   four hundred thousand entries; starts that come together in one
   process share one pass, and it never rejects.
+- **`temp-code-aging.ts`**: keeps the compiled code pis share in the
+  temporary folder's `jiti` bounded, which jiti only ever adds to and
+  every tree and install of the harness adds a few thousand files to.
+  The rule: a file neither read nor written for a week goes, and
+  while the files hold more than 2 GiB on the disk the least lately
+  read or written go first until they hold no more, but never one
+  read or written within the hour, so a miss costs a compile and
+  never a file a pi is writing. Only a plain file named as jiti
+  names one is taken: no link is followed or removed, no folder
+  entered, and a cache that is a link or another account's is left
+  whole. One pass runs on a machine at a time, by a hold in the
+  folder, an hour after the last began, 20,000 files or 256 MiB at
+  the most, in a process of its own that a session starts as a run
+  of its ends (`scripts/age-temp-code.ts`). node's folder there is
+  left: it held 8.6 MB where jiti's held gigabytes.
 - **`fence-dev.ts`**: the session's own writable copies of dev's
   settings and git's global settings, one set for each pi process,
   made outside and bound over the person's, so a fenced `dev up` can
