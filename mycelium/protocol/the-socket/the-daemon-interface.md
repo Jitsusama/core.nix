@@ -1455,9 +1455,11 @@ second again after a stream that held. It closes once the answer says
 `reads no session held as`, straight after the answering machine's
 name, after five streams in a row that ended as they began, or after
 ten minutes with nothing joined. The crate keeps these words in
-`src/wire/join_back.rs` alone. `mycelium attach --on MACHINE ID`
-asks it first and falls back to the words `mycelium sessions`
-gives.
+`src/wire/join_back.rs` alone. `mycelium attach --on MACHINE ID
+--joined-back` asks it first and joins as it does without that
+word where the node has it joined back by none; no other join
+asks it. The word is a row's, for a session on a machine that
+dialled this one's link.
 
 The same line with `from` said, the name of the machine the window
 waits on, is what the end of a link this node dialled hands it for a
