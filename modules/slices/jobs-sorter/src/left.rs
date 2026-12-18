@@ -95,7 +95,7 @@ mod tests {
         let mut left = Left::default();
         assert!(!left.stands("run-1.scope", "7\n8\n"), "never looked at");
         left.leave("run-1.scope", "7\n8\n");
-        assert!(left.stands("run-1.scope", "7\n8\n"));
+        assert!(left.stands("run-1.scope", "7\n8\n"), "left as it lists");
         assert!(!left.stands("run-1.scope", "7\n8\n9\n"), "one joined it");
         assert!(!left.stands("run-1.scope", "7\n"), "one left it");
         assert!(!left.stands("run-2.scope", "7\n8\n"), "another scope");
@@ -107,8 +107,8 @@ mod tests {
         left.leave("run-1.scope", "7\n");
         left.leave("run-2.scope", "8\n");
         left.begin(&names(&["run-2.scope"]));
-        assert!(!left.stands("run-1.scope", "7\n"));
-        assert!(left.stands("run-2.scope", "8\n"));
+        assert!(!left.stands("run-1.scope", "7\n"), "it was not found");
+        assert!(left.stands("run-2.scope", "8\n"), "it was found");
     }
 
     #[test]
@@ -116,7 +116,7 @@ mod tests {
         let mut left = Left::default();
         left.leave("run-1.scope", "7\n");
         left.forget();
-        assert!(!left.stands("run-1.scope", "7\n"));
+        assert!(!left.stands("run-1.scope", "7\n"), "all were forgotten");
     }
 
     #[test]
@@ -134,12 +134,15 @@ mod tests {
         // And the minute starts again from the whole look.
         left.leave("run-1.scope", "7\n");
         left.begin(&found);
-        assert!(left.stands("run-1.scope", "7\n"));
+        assert!(
+            left.stands("run-1.scope", "7\n"),
+            "left after the whole look"
+        );
     }
 
     #[test]
     fn a_scope_is_settled_once_its_newest_process_is_past_its_first_seconds() {
-        assert!(settled([100, 200], Some(200 + YOUNG)));
+        assert!(settled([100, 200], Some(200 + YOUNG)), "both are past it");
         assert!(
             !settled([100, 200], Some(199 + YOUNG)),
             "its newest is young"

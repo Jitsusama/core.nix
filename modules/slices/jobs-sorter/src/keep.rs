@@ -548,7 +548,7 @@ mod tests {
         let gone = addresses(&mut presences, &dir);
         fs::remove_dir_all(&dir).unwrap();
         assert_eq!(grown, ["BBBBBBB"]);
-        assert!(gone.is_empty());
+        assert_eq!(gone, Vec::<String>::new());
     }
 
     #[test]

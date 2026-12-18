@@ -3938,6 +3938,7 @@ fn return_strays(
 /// src/left.rs says why and for how long.
 fn return_stray(scope: &Path, root: &Path, manager: &str, slice: &str, returns: &mut Returns) {
     let name = scope.file_name().unwrap_or_default().to_string_lossy();
+    // A scope that ended since it was listed has no file, and holds no process to send back.
     let listed = fs::read_to_string(scope.join("cgroup.procs")).unwrap_or_default();
     if returns.left.stands(&name, &listed) {
         return;
