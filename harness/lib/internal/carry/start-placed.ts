@@ -37,14 +37,17 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
+import type { Kept } from "./credential-files.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { type HandedTree, underHome, withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
+import type { Went } from "./never-added.ts";
 import type { Began } from "./older-files.ts";
 
-/** The runs inside a session's fence, and when that session began where its carry weighs a file never added by it (older-files.ts). */
+/** The runs inside a session's fence, when that session began where its carry weighs a file never added by it (older-files.ts), and whether its carry reads one that would go for a credential (credential-files.ts). */
 export interface FencedFor extends Fenced {
 	readonly began?: Began;
+	readonly reads?: true;
 }
 
 /** The checkout a session was started in, and the place its tree is named at. */
@@ -55,8 +58,10 @@ export interface StartPlaced {
 	readonly place: string;
 	/**
 	 * What lies inside it that its patch leaves out, each named from
-	 * its top: the worktrees linked to it, never added, and the files
-	 * never added that are older than its session (older-files.ts).
+	 * its top: the worktrees linked to it, never added, the files
+	 * never added that are older than its session (older-files.ts),
+	 * and those read as holding a credential or read by nothing
+	 * (credential-files.ts).
 	 */
 	readonly inside?: readonly string[];
 	/**
@@ -66,6 +71,20 @@ export interface StartPlaced {
 	 * started in it (start-fenced.ts).
 	 */
 	readonly fenced?: FencedFor;
+	/**
+	 * Each file never added that goes with it, as it lay when the
+	 * checkout was read, for its done file to name (never-added.ts);
+	 * absent where it was read inside a fence, which names none.
+	 */
+	readonly went?: readonly Went[];
+	/**
+	 * That those files were read for a credential: its patch then
+	 * takes, of the files never added that lie there when it is made,
+	 * only those among `went` that lie as they did.
+	 */
+	readonly read?: true;
+	/** Those that would have gone and stay as read for a credential, or unread, for its done file to count; absent where none does. */
+	readonly kept?: Kept;
 }
 
 /**
@@ -79,6 +98,8 @@ export interface StartStays {
 	readonly folder: string;
 	/** Why it stays, as the session is told. */
 	readonly stays: string;
+	/** Its files never added that would have gone and stay as read for a credential, or unread, for the done file to count; absent where none does. */
+	readonly kept?: Kept;
 }
 
 /** `start` where a carry takes it; nothing where it takes none or the checkout stays. */

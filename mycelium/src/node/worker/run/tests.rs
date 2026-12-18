@@ -26,6 +26,7 @@ use crate::wire::Ran;
 mod act;
 mod at_commit;
 mod maker;
+mod node_stops;
 mod stranger;
 mod through;
 

@@ -33,6 +33,7 @@ import { boundedByDetails } from "../../../lib/core/result/details.ts";
 import { openSessionStore } from "../../../lib/core/result/location.ts";
 import { hiddenAtHead } from "../../../lib/internal/cache/head-hidden.ts";
 import { keepDoingSaid } from "../../../lib/internal/quest/sessions/doing.ts";
+import { releasedThere } from "../../../lib/internal/quest/workspace/tree-there.ts";
 import { sayDid, stageTitle } from "../../../lib/internal/session/events.ts";
 import { asText, drawInto, renderToolCall } from "../../../lib/ui/tool-call.ts";
 import { firstText } from "../../../lib/ui/tool-result.ts";
@@ -50,6 +51,20 @@ import { currentSessionId } from "../verbs/shared.ts";
 import { KEPT_PARAMETERS, QUEST_PARAMETERS } from "./parameters.ts";
 import { withRenamedAction, withTagsNamed } from "./renames.ts";
 import { updateScoreboard } from "./scoreboard.ts";
+
+/**
+ * One call of the tool, answered. A release asked of another machine
+ * reads and writes nothing here and may wait minutes on a node, so it
+ * takes no turn of the tool's and holds none; every other call is
+ * handled on this machine, in its turn.
+ */
+export function answered(
+	...[state, pi, ctx, params, signal]: Parameters<typeof handle>
+): ReturnType<typeof handle> {
+	return (
+		releasedThere(params, signal) ?? handle(state, pi, ctx, params, signal)
+	);
+}
 
 /** The actions that take a hypha's kind, where others take a document's. */
 const TAKES_HYPHA_KIND: ReadonlySet<string> = new Set([
@@ -154,7 +169,7 @@ function hyphaTool(
 			) as Static<typeof QUEST_PARAMETERS>,
 		async execute(_toolCallId, said, signal, _onUpdate, ctx) {
 			const params = keptCall(said as SaidCall);
-			const result = await handle(state, pi, ctx, params, signal);
+			const result = await answered(state, pi, ctx, params, signal);
 			if (!result.ok) {
 				return {
 					content: [{ type: "text", text: result.guidance }],

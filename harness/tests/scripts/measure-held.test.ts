@@ -169,6 +169,9 @@ describe("a measure beside a pass holding the ledger", () => {
 			expect(report).toContain(
 				"- waits-on-one: left out: this machine's mesh is not the work realm's",
 			);
+			expect(report).toContain(
+				"- talk-sorted: left out: this machine's mesh is not the work realm's",
+			);
 			expect(readStamp(stateDir("observability"))).toMatchObject({
 				ok: true,
 				by: "measure",
@@ -261,6 +264,8 @@ describe("a measure beside a pass holding the ledger", () => {
 				"\n## What the Judge Let Leave This Machine, on ",
 			);
 			expect(report).toContain("- judge-answers: ");
+			expect(report).toContain("\n## What the Busiest Cells Were Sent, ");
+			expect(report).toContain("- talk-sorted: written, 1 rows");
 			expect(readFileSync(week, "utf8")).not.toContain(
 				"Counts a Run From Another Machine May Read",
 			);

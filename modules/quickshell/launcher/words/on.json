@@ -441,6 +441,19 @@
         "due": "due {time}",
         "overdue": "overdue since {time}",
         "waitedFor": "waiting {span}",
+        "back": "back \u00b7 {why}",
+        "backAnewDone": "asked again since you said done",
+        "backAnewPutOff": "asked again since you put it off",
+        "backChangedDone": "{changed} changed since you said done",
+        "backChangedPutOff": "{changed} changed since you put it off",
+        "backUnreadDone": "what it asked when you said done can't be read",
+        "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "askTitle": "its title",
+        "askSteps": "its steps",
+        "askAt": "its time",
+        "askDeadline": "its deadline",
+        "askDone": "how it's known done",
+        "askAnd": "{all} and {last}",
         "spanMinutes": "{count} min",
         "spanHours": "{count} h",
         "spanDays": "{count} d",
@@ -488,6 +501,9 @@
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
         "answerRefused": "your answer could not be given: {why}",
         "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
+        "changedAfter": "changed since your word {clock} \u00b7 needs your answer",
+        "changedAfterThere": "changed since your word {clock} \u00b7 answer in its window",
+        "changedAfterWhole": "asks something else since your word in its session, {clock}",
         "wordsLaid": "what you typed before is laid in",
         "wordsLaidMaybe": "what you typed before is laid in \u00b7 it may not be all of it",
         "wordsLaidCut": "what you typed before is laid in \u00b7 it was cut short",
@@ -595,6 +611,21 @@
       "name": "Last Checked"
     },
     {
+      "id": "on:waiting:back",
+      "in": "on:waiting",
+      "name": "Back"
+    },
+    {
+      "id": "on:waiting:saidDone",
+      "in": "on:waiting",
+      "name": "You Said Done"
+    },
+    {
+      "id": "on:waiting:putOff",
+      "in": "on:waiting",
+      "name": "You Put It Off"
+    },
+    {
       "id": "on:waiting:resolved",
       "in": "on:waiting",
       "name": "Resolved"
@@ -609,6 +640,11 @@
       "id": "on:waiting:answeredBefore",
       "in": "on:waiting",
       "name": "Your Answer"
+    },
+    {
+      "id": "on:waiting:changedAfter",
+      "in": "on:waiting",
+      "name": "Changed"
     },
     {
       "id": "on:waiting:answeredWords",
@@ -841,7 +877,8 @@
         "options": "Options: {part}.",
         "chooses": "I'd choose: {part}.",
         "answered": "You answered {part}, {clock} \u00b7 it asks again.",
-        "answeredOwn": "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again."
+        "answeredOwn": "You answered \u201c{part}\u201d, {clock} \u00b7 it asks again.",
+        "changedAfter": "It asks something else since your word there, {clock}."
       },
       "empty": "Nothing needs you."
     },

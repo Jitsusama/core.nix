@@ -30,6 +30,8 @@ import { type PiScreen, pinStdout, piScreen } from "../pi-screen.ts";
 
 const COLUMNS = 120;
 const ROWS = 30;
+/** When a panel was asked: the clock's own, so any time at all. */
+const ASKED_AT = expect.any(Number);
 
 /** A gate's own panel, as such a write's is: no closer. */
 const gate = (name: string): SinglePromptConfig => ({
@@ -164,10 +166,13 @@ describe("a panel its session takes back", () => {
 		const answer = promptSingle(s.ctx(), gate("Run slack_send_message"));
 		await s.settled();
 
-		expect(standingAsks()).toEqual([{ title: "Run slack_send_message" }]);
+		expect(standingAsks()).toEqual([
+			{ title: "Run slack_send_message", since: ASKED_AT },
+		]);
 
 		expect(takeBackStanding("run SLACK_send_message")).toEqual({
 			title: "Run slack_send_message",
+			since: ASKED_AT,
 		});
 		expect(await answer).toBeNull();
 		expect(await s.settled()).not.toContain("Run slack_send_message body");
@@ -183,11 +188,11 @@ describe("a panel its session takes back", () => {
 			"Run one",
 			"BATCH",
 		]);
-		expect(takeBackStanding(2)).toEqual({ title: "BATCH" });
+		expect(takeBackStanding(2)).toMatchObject({ title: "BATCH" });
 		expect(await batched).toBeNull();
-		expect(standingAsks()).toEqual([{ title: "Run one" }]);
+		expect(standingAsks()).toMatchObject([{ title: "Run one" }]);
 
-		expect(takeBackStanding(1)).toEqual({ title: "Run one" });
+		expect(takeBackStanding(1)).toMatchObject({ title: "Run one" });
 		expect(await first).toBeNull();
 	});
 

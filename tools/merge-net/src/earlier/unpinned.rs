@@ -144,8 +144,9 @@ pub fn refused(repo: &Path) -> Result<(), String> {
 /// [`refused`], with what stands in the repository told apart from
 /// what couldn't be read: what reaches a plain merge there and how it
 /// is taken out, none where nothing does, and why where git or the
-/// list couldn't be read, which names nothing to take out and may
-/// read the next time it is asked (council 000078, D).
+/// list couldn't be read. That reason mostly stands until what it
+/// names is mended, as a list that is a folder does, so a caller
+/// sends its head there (councils 000078, D, and 000079, A).
 pub fn reaching(repo: &Path) -> Result<Option<String>, String> {
     let mut git = crate::gits::git();
     git.arg("-C").arg(repo);
@@ -192,7 +193,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use super::{LONGEST, marked_by, marks, reaches, refused};
+    use super::{LONGEST, marked_by, marks, reaches, reaching, refused};
     use crate::gits::{asked_tree, plain};
     use crate::tests::{commit, git_in, scratch};
 
@@ -364,6 +365,7 @@ mod tests {
             let apart = trace.exists() || made != Some(0);
             let _ = fs::remove_file(&trace);
             let refusal = refused(&repo).err();
+            let unread = reaching(&repo).is_err();
             let merge = plain(&repo).err();
             let caller = asked_tree(&repo, (&base, &head), (&main, &main)).err();
             let started = trace.exists();
@@ -394,6 +396,16 @@ mod tests {
                 "{name}: a merge was refused where nothing reaches it, made where a \
                  program or a mark does, or refused without naming which: {refusal:?}"
             );
+            // Council 000079, F: the two kinds of refusal are told
+            // apart where they are decided, and a caller says each
+            // by what its head does next.
+            assert_eq!(
+                unread,
+                name == "unpinned-unread",
+                "{name}: what stands in a repository was told as what couldn't be read \
+                 of it, or what couldn't be read as a setting or a line that stands: \
+                 {refusal:?}"
+            );
         }
     }
 
@@ -403,7 +415,7 @@ mod tests {
     // form feed before the `#` leaves a line git reads as a file's.
     #[test]
     fn a_line_of_the_list_is_a_mark_only_where_it_can_reach_a_merge() {
-        let rows: [(&str, bool); 38] = [
+        let rows: [(&str, bool); 42] = [
             ("", false),
             (" \t\r", false),
             (" \t# w -merge", false),
@@ -438,6 +450,17 @@ mod tests {
             ("w binary", true),
             ("w -binary", true),
             ("w conflict-marker-size=32", true),
+            // Council 000079, B: the longest name with a sign before
+            // it, and a longer name that opens with it, stand at the
+            // edge of what is looked through for a mark. Looked
+            // through one byte less, the third row alone reads as
+            // the mark, its last letter cut; two bytes less, the
+            // first two are missed and the fourth reads as the mark
+            // (council 000080, J).
+            ("w -conflict-marker-size=32", true),
+            ("\"w\"-conflict-marker-size=32", true),
+            ("w -conflict-marker-sizes", false),
+            ("w conflict-marker-sizes=1", false),
             ("[attr]mine diff", true),
             (" \t[attr]mine diff", true),
             ("\u{c}# w -merge", true),
@@ -609,7 +632,7 @@ mod tests {
         let marked = places.map(|place| refused(place).err().unwrap_or_default());
         fs::remove_file(&list).unwrap();
         fs::create_dir_all(&list).unwrap();
-        let unread = refused(&repo).err().unwrap_or_default();
+        let unread = reaching(&repo);
         let _ = fs::remove_dir_all(&linked);
         fs::remove_dir_all(&repo).unwrap();
         assert_eq!(
@@ -625,9 +648,14 @@ mod tests {
             "a list that marks a file -merge wasn't found from the repository's top, a \
              linked tree or a folder below the top, so a merge was made there"
         );
+        // Councils 000079, F, and 000080, L: it is what couldn't be
+        // read, and no line that stands, said with where it lies.
         assert!(
-            unread.starts_with("reading "),
-            "a list that can't be read, here a folder, was taken as none: {unread:?}"
+            unread
+                .as_ref()
+                .is_err_and(|why| why.starts_with("reading ") && why.contains("info/attributes: ")),
+            "a list that can't be read, here a folder, was taken as none, or as a line \
+             that stands, or was told without where it lies: {unread:?}"
         );
     }
 

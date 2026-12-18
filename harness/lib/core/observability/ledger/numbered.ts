@@ -31,6 +31,7 @@ import {
 	NUMBERED_AS,
 	ROLLED_COLUMNS,
 	remakeViews,
+	SESSION_COLUMNS,
 } from "./shape.ts";
 
 /** The shape a ledger is first made in. */
@@ -163,8 +164,8 @@ export async function makeOldNames(db: Db): Promise<void> {
 
 /**
  * Bring a numbered ledger up to this version on opening it: the facts
- * a turn has gained since it was numbered, and the views a query is
- * written against. It changes no row and numbers nothing.
+ * a turn and a session have gained since it was numbered, and the views
+ * a query is written against. It changes no row and numbers nothing.
  */
 export async function shapeNumbered(db: Db): Promise<void> {
 	const facts = [...FACT_COLUMNS, ...ROLLED_COLUMNS].map((fact) => {
@@ -181,5 +182,8 @@ export async function shapeNumbered(db: Db): Promise<void> {
 		const again = await turnsAndRefusals(db, true);
 		await asOneStep(db, `DROP VIEW IF EXISTS turns;\n${again}`);
 	}
+	// Its sessions are a table under their own name, so no view of them
+	// is made again.
+	await addColumns(db, "sessions", SESSION_COLUMNS);
 	await remakeViews(db);
 }

@@ -24,6 +24,10 @@ of every session is here.
 - `seeded-hypha-end.ts`: the hypha a sprout's start made goes as
   abandoned when its session quits, where a cell asked the start,
   nobody is behind it and nothing was written under it.
+- `lane-ends.ts`: the folder a spawn made for a session on a cloud
+  room goes at that session's end for good and at the settle of its
+  carry, as this machine reads itself for either
+  (`lib/internal/room/lane-goes.ts` has the rule).
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;

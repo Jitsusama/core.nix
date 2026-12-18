@@ -554,8 +554,12 @@ fn moved_past(name: &str) -> (PathBuf, String, String) {
 // told that apart: the one thing named to take out is what keeps the
 // merge from being made, never the word, and no run is told. Council
 // 000078, D: where whether one is made couldn't be read, here a list
-// of attributes that is a folder, that is no standing fact of the
-// repository and names nothing to take out, and is told so.
+// of attributes that is a folder, that isn't told as no join being
+// made. Council 000079, A: such a reason mostly stands until it is
+// mended, as this folder does, so the head is sent to what it names
+// and not to ask again; C: a word that names another tree than git
+// makes here may be no fault of the word's, so the head is told what
+// to read first, no run, and the word is taken out last.
 #[test]
 fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
     let (repo, head, main) = moved_past("harness-unmade");
@@ -574,6 +578,11 @@ fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
     git_in(&repo, &["config", "--unset", "merge.text.name"]);
     fs::create_dir_all(repo.join(".git/info/attributes")).unwrap();
     let unread = ask();
+    fs::remove_dir(repo.join(".git/info/attributes")).unwrap();
+    let heads = git_in(&repo, &["rev-parse", &format!("{head}^{{tree}}")]);
+    let other = format!("main {main}\nhead {head}\ntree {heads}\n");
+    fs::write(folder.join(join::FILE), other).unwrap();
+    let differs = ask();
     fs::remove_dir_all(&folder).unwrap();
     fs::remove_dir_all(&repo).unwrap();
     assert!(
@@ -593,12 +602,31 @@ fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
             why.contains(
                 "holds a join.txt, and whether a join is made in this repository \
                  couldn't be read: reading ",
-            ) && why.ends_with("nothing is taken out for that, and the next ask reads it anew")
+            ) && why.contains("info/attributes: ")
+                && why.ends_with(
+                    "; the join.txt stays in the folder, and what the reason names is \
+                     mended for the read to be made",
+                )
                 && !why.contains("no join is made in this repository")
         }),
         "a head whose repository's list of attributes couldn't be read was told that \
-         as a standing fact of the repository, or given something to take out: \
-         {unread:?}"
+         no join is made there, or something of the word's own fault, which nothing \
+         has shown, or wasn't sent to the list: {unread:?}"
+    );
+    assert!(
+        differs.as_ref().is_err_and(|why| {
+            why.contains("is no pass of it as it stands: its join.txt names the tree ")
+                && why.contains("--show-origin --get-regexp rename names each place")
+                && why.ends_with(
+                    "with what is set taken out the join.txt is read as it stands, and \
+                     where nothing is set the join.txt is taken out of the folder for a \
+                     pass at the head itself to be read",
+                )
+                && !why.contains("on a cloud room")
+        }),
+        "a head whose join's word names another tree than git makes here was told to \
+         take the word out before reading what is set, or to run the gate, or wasn't \
+         told where to read it: {differs:?}"
     );
 }
 

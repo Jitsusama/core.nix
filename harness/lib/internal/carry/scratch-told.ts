@@ -114,7 +114,7 @@ export function scratchLacksSaid(
 	);
 	const follow = lacked.some(({ why }) => why.startsWith(PARTS_AWAITED));
 	const lays = `\`pi-carry lays --session ${session}\` lays`;
-	const asked = `which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names`;
+	const asked = `which a pi of this harness asks as a turn of this session next begins on this machine, while this arrival's record still names`;
 	const after =
 		"and the session is told then; nothing else of it is laid later by itself";
 	const later =
