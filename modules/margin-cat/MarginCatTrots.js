@@ -33,10 +33,11 @@ const ARRIVES = (STOOD + STRIDES - 1) % STRIDES;
 const LEAVES = (STOOD + 1) % STRIDES;
 // Its way in and out, in drawing pixels: the last NEAR of it stepped as beside the
 // pile, the EASE before that at the cat's amble, a pixel a frame, and before that, to
-// FAR from where it stops, at the gait its visit at play has (Puppy.trot), which is
-// her amble or, on a long way, her trot, two pixels a frame. The page's step alone
-// would take half a minute from the end of a wide window's top, and her trot a
-// quarter of one from the end of the widest, with no letter shown until it's in: so
+// FAR from where it stops, at the gait its visit at play has (Puppy.trot), her amble or,
+// on a long way, her trot, two pixels a frame. Hurrying after her, no pile where it
+// stops, it's at its trot to BRAKES of there (E6N55C, 2026-12-18: the pile's bands
+// with no pile lying "reads as wading"). Her trot would take a quarter of a minute
+// from the end of the widest top, with no letter shown until it's in: so
 // what's further off than FAR it covers at her chase's pace (Runs.PACE), four pixels a
 // frame, its trot's drawings turning by the clock as her gallop's do, slowing over
 // SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
@@ -48,11 +49,11 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // for the ground under them, Joel, 2026-12-17: "way less care and attention than the
 // kitty in so many ways, timing, sizing, animation quality"; and at six all the way
 // it was no dog that races, Joel, 2026-12-16: "the puppy is not racing across the
-// screen"). A bound flies at its own pace, FLIES, pushed off into and eased out
-// of. At those paces it gallops (galloped()), in the four drawings the
-// theme has of it with its bag on, or with a letter in its jaws too.
+// screen"). A bound flies at its own pace, FLIES, pushed off into and eased out of. At
+// those paces it gallops (galloped()), in the theme's four drawings of it with its bag on.
 const NEAR = 12;
 const EASE = 16;
+const BRAKES = 4;
 const FAR = 240;
 const SLOWS = 24;
 const FURTHER = 480;
@@ -164,7 +165,7 @@ function far(from, to, how) {
     const bolt = Math.round(BOLTS * (how.glass ?? 1));
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
-    const close = Math.min(span, NEAR);
+    const close = Math.min(span, hurries ? BRAKES : NEAR);
     const trotted = over ?? Math.max(0, Math.min(span, FAR) - NEAR - EASE);
     const gait = Puppy.trot(trotted / MarginCat.FINE);
     const fast = hurries?.pace
@@ -173,7 +174,7 @@ function far(from, to, how) {
     // a frame's ground at it, and the ground a drawing covers at it.
     const clocked = frame => ({ frame, drawing: frame * TURNS });
     const runs = hurries?.from ?? FAR;
-    const reach = banded(runs, hurries?.within);
+    const reach = [hurries ? close : NEAR + EASE].concat(banded(runs, hurries?.within).slice(1));
     const paces = [
         { frame: 1, drawing: 2 * STEP },
         { frame: fast, drawing: gait.stride * MarginCat.FINE },
@@ -291,10 +292,10 @@ function between(from, to, hurries, how) {
     // After her, its trot is her walk's pace however short the way.
     const over = Math.max(0, (hurries ? 2 * FAR : Math.min(span, 2 * FAR)) - 2 * eased);
     const back = far(middle, to, { stops: true, over, glass, rounds: how.rounds,
-        hurries: hurries ? { from: runs.back, most: band(meets, runs.out), pace: hurries.pace }
-            : undefined });
+        hurries: hurries ? { from: runs.back, most: Math.max(1, band(meets, runs.out)),
+            pace: hurries.pace } : undefined });
     const out = far(from, middle, { stops: false, over, glass, turned: how.turned,
-        hurries: hurries ? { from: runs.out, most: band(span - meets, runs.back),
+        hurries: hurries ? { from: runs.out, most: Math.max(1, band(span - meets, runs.back)),
             pace: hurries.pace } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
     const last = out[out.length - 1];

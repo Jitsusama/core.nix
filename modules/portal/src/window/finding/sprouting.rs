@@ -373,10 +373,11 @@ impl<Out: Write> Window<Out> {
 
     /// What the row under the line says while no note stands there
     /// and no screen is waited for: how long work asked has been on
-    /// its way, or what the record shown is.
+    /// its way, or what the record shown is, a page over the cell
+    /// or the cell itself.
     pub(in crate::window) fn rests(&self) -> Option<&[String]> {
         let asked = Some(self.awaited.says.as_slice()).filter(|says| !says.is_empty());
-        asked.or(self.record_says())
+        asked.or(self.record_says()).or(self.own_says())
     }
 
     /// Takes which session holds a start, where the node said one.

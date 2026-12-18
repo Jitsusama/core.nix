@@ -1,4 +1,4 @@
-"""The map's day played back: the scale at its left edge, and the map as it stood then.
+"""The map's day played back: the scale at its edge, and the map as it stood then.
 
 The page built by Nix, live in headless Chromium beside a stand-in node, as
 map-reads-live-test.py reads it, on node.json's small realm, the page's clock
@@ -13,14 +13,16 @@ left out, with the pairs that had talked, a ring for the question that waited,
 a bud on the cell just made and a cap for work landed by then; that the title
 and the foot say the moment; that no mark the web holds now moves as the day
 is played or once it is now again; that the scale is one slider to a screen
-reader, which a drag and a slider's keys move, hidden while a cell is open, in
-the outline and on a phone; that a cell opens at an earlier moment as it stood
-then, and stays open as the day is played until a moment it wasn't there; that
-Escape comes back to now; that who needs him is said as of now whatever moment is
+reader, which a drag and a slider's keys move, hidden while a cell is open and
+in the outline; that a cell opens at an earlier moment as it stood then, and
+stays open as the day is played until a moment it wasn't there; that Escape
+comes back to now; that who needs him is said as of now whatever moment is
 drawn; that a node which tells no day's talk is said so, the map left at now;
 and that the outline lists the moment shown, the cells that were there and
 nothing the node keeps of now alone, the brackets playing the day in it and
-Escape, minus and the key to who needs him coming back to now.
+Escape, minus and the key to who needs him coming back to now; and that a
+phone's scale lies across its window over the foot, a finger's target tall, in
+a band no mark stands in, a press along it going to the moment under it.
 """
 
 import re
@@ -247,12 +249,6 @@ def test_a_cell_opens_as_it_stood_then_until_a_moment_it_was_not_there(noon: Pag
     expect(noon.locator("#day"), "the scale didn't come back").to_be_visible(timeout=SOON_MS)
 
 
-def test_a_phone_has_no_scale(browser: Browser, served: Served) -> None:
-    with visiting(browser, home(served), PHONE_SIZE, before=held_at_noon) as phone:
-        phone.first(at_rest)
-        expect(phone.page.locator("#day"), "a phone was given the scale").to_be_hidden()
-
-
 def test_a_node_that_tells_no_days_talk_is_said_so_and_the_map_stays_at_now(
     noon: Page, node: StandIn
 ) -> None:
@@ -342,3 +338,54 @@ def test_the_outline_lists_the_moment_shown_and_the_brackets_play_the_day_in_it(
     expect(
         noon.locator('#outline [data-id="c:TERN02"]'), "n opened no cell that needs him"
     ).to_have_attribute("aria-expanded", "true", timeout=SOON_MS)
+
+
+# How far in from each side a phone's ground starts, and how tall a finger's target is, in px.
+EDGE, TARGET = 12, 44
+
+
+def test_a_phone_plays_the_day_on_a_scale_across_its_foot(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    tell_the_day(node)
+    with visiting(browser, home(served), PHONE_SIZE, before=held_at_noon) as phone:
+        phone.first(at_rest)
+        page = phone.page
+        scale = page.locator("#day")
+        expect(scale, "a phone has no scale of the day").to_be_visible()
+        expect(scale, "a phone's scale isn't one slider").to_have_role("slider")
+        expect(scale, "a phone's scale isn't said to lie across").to_have_attribute(
+            "aria-orientation", "horizontal"
+        )
+        expect(scale.locator(".when"), "the moment is said over the scale at now").to_be_hidden()
+        box, under = scale.bounding_box(), foot(page).bounding_box()
+        assert box is not None, "the scale isn't drawn"
+        assert under is not None, "the foot isn't drawn"
+        # A whole day between the edges the ground keeps, each hour a whole number of px.
+        wide: int = page.evaluate("() => document.querySelector('.page').clientWidth")
+        pitch = (wide - 2 * EDGE) // 24
+        left, right, low = box["x"], box["x"] + box["width"], box["y"] + box["height"]
+        assert box["width"] == 24 * pitch, f"a day isn't the scale's width: {box}"
+        assert left >= EDGE, f"the scale leaves the ground at its left: {box}"
+        assert right <= wide - EDGE, f"the scale leaves the ground at its right: {box}"
+        assert abs(left - (wide - right)) <= 1, f"the scale isn't in the window's middle: {box}"
+        assert box["height"] >= TARGET, f"the scale is no finger's target tall: {box}"
+        assert low <= under["y"], f"the scale lies over the foot's line: {box} over {under}"
+        lowest = max(place[1] for place in placed(page).values())
+        assert lowest < box["y"], f"a mark stands in the scale's band, {lowest} under {box['y']}"
+        # A press along it goes to the moment under it, said over it, and its head is now.
+        level = box["y"] + box["height"] / 2
+        page.mouse.move(left + 9.5 * pitch, level)
+        page.mouse.down()
+        shows(page, "09:30", MARKS)
+        when = scale.locator(".when")
+        expect(when, "the moment isn't said over the scale").to_have_text("09:30")
+        said_at = when.bounding_box()
+        assert said_at is not None, "the moment's time isn't drawn"
+        assert said_at["y"] >= box["y"], f"the moment's time stands over the map: {said_at}"
+        page.mouse.move(left + 10 * pitch, level)
+        shows(page, "10:00", MARKS)
+        page.mouse.move(right - 1, level)
+        shows(page, None, MARKS)
+        page.mouse.up()
+        assert page.evaluate("() => document.activeElement?.id") == "web", "a drag kept the keys"

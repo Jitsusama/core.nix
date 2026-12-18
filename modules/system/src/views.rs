@@ -1,9 +1,10 @@
-//! The system's screens. Bare, it is a line for each part and where to go
-//! further, short enough to read at a glance: a realm of dozens of cloud
-//! machines once drew 200 lines there. `system machines` adds a line for
-//! each machine, each wearing its health as a mark and a word, then where
-//! each surface goes deeper. What a line says is the point of it, so in a terminal it
-//! wraps under itself rather than giving way. Every line that starts a
+//! The system's screens. Bare, it is a line for each part and no more,
+//! short enough to read at a glance: a realm of dozens of cloud machines
+//! once drew 200 lines there, and where to go further is help's to say.
+//! `system machines` adds a line for each machine, each wearing its health
+//! as a mark and a word, then where each surface goes deeper. What a line
+//! says is the point of it, so in a terminal it wraps under itself rather
+//! than giving way. Every line that starts a
 //! record names it, as docs/commands.md asks, so `system | grep network`
 //! reads alone, and into a pipe each record is one line. A thing with a home
 //! on the local sites is a link to it, where the terminal draws links.
@@ -80,14 +81,10 @@ fn records(records: &[Record], pen: &Pen, room: Room) -> Vec<String> {
 }
 
 /// The system at a glance: a line for each part, which counts its things
-/// and names only those worth a look, then where to read further.
+/// and names only those worth a look. It ends on the last part: where to
+/// read further is help's work (docs/commands.md, Every Line Is an Answer).
 pub fn system(system: &System, pen: &Pen, room: Room) -> String {
-    let further = format!("every machine: system machines{ITEMS}one whole: system machine NAME");
-    layout::joined(vec![
-        head(system, pen),
-        records(&parts(system), pen, room),
-        vec![pen.role("muted", &layout::hung(&further, 0, room))],
-    ])
+    layout::joined(vec![head(system, pen), records(&parts(system), pen, room)])
 }
 
 /// The screen's first line: what it is and where it was read.
@@ -381,7 +378,10 @@ mod tests {
     }
 
     #[test]
-    fn bare_it_is_a_line_a_part_and_where_to_read_further() {
+    fn bare_it_is_a_line_a_part_and_ends_on_the_last_of_them() {
+        // Until 18 December 2026 a line of where else to look closed the
+        // page, which is help's work (docs/commands.md, Every Line Is an
+        // Answer); help's examples name both places.
         let said = system(&whole(), &Pen::plain(), Room::Unbounded);
         let lines: Vec<&str> = said.lines().collect();
         assert_eq!(
@@ -392,8 +392,6 @@ mod tests {
                 "! machines  watch     laptop is short of memory and processor, has a filling \
                  disk, 248 GB free, runs 70 busy and 20 idle sessions",
                 "  network   not read  net isn't on this machine",
-                "",
-                "every machine: system machines · one whole: system machine NAME",
             ],
             "no machine's own line and no table of where to go deeper: {said}"
         );

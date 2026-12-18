@@ -536,11 +536,9 @@ fn find_device<'a>(
         [] => Err(off_now(model, name, clock).unwrap_or_else(|| {
             let names: Vec<Cow<'_, str>> = model.devices.iter().map(device_name).collect();
             let names: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-            Missed::new(format!("no device on now is called {name}")).try_nearest(
-                "eero devices",
-                name,
-                &names,
-            )
+            Missed::new(format!("no device on now is called {name}"))
+                .because(looked_among(model.devices.len(), name))
+                .try_nearest("eero devices", name, &names)
         })),
         many => {
             let each: Vec<String> = many
@@ -557,6 +555,21 @@ fn find_device<'a>(
                     .try_this("eero devices"),
             )
         }
+    }
+}
+
+/// Why no device on now answered to `name`: how many were looked among,
+/// so a miss says what there is between what was asked and what to try
+/// (docs/commands.md, Errors). One device has only its name to miss by,
+/// and none on now is said as that.
+fn looked_among(on: usize, name: &str) -> String {
+    match on {
+        0 => "no device is on now".to_owned(),
+        1 => format!("1 device is on now, and it isn't called {name}"),
+        many => format!(
+            "{} devices are on now, and none is called {name} or has that address",
+            figures::count(many as u64)
+        ),
     }
 }
 

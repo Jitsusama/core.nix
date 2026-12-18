@@ -106,6 +106,11 @@ onLinux {
   vm-updates-itself-to-signed-main = import ./update-to-main.nix {
     inherit self pkgs;
   };
+  # Whether a holder of an older build runs as mycelium says under this
+  # tree's node shows only with two accounts, where a node names a
+  # hold's next start, and with that build beside this tree's, which
+  # nix builds from its pin.
+  vm-an-older-holder-runs-under-this-node = import ./older-holder.nix { inherit self pkgs; };
   # Whether an agent's run reaches nothing its fence keeps out shows only
   # with a live user bus, runtime folder and the kernel's Landlock.
   vm-a-fenced-run-stays-fenced = import ./fenced-runs.nix { inherit self pkgs; };

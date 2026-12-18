@@ -189,3 +189,12 @@ it("sees no mark under an opened cell's outline or the head's words, where the g
   assert.equal(seen({ x: 195, y: 700 }, PHONE, narrow), false, "all under a phone's outline");
   assert.equal(seen({ x: 195, y: 290 }, PHONE, narrow), true, "the cell above it");
 });
+
+// A phone's scale of the day lies across the window over the foot's line (day.css), and the
+// ground thins out above its band as it does above the foot at a desk: closer, a mark moved
+// under the scale would be pressed through it, and one half seen behind its hairs is noise.
+it("sees no mark on a phone under the band its scale of the day lies in, over the foot", () => {
+  assert.equal(seen({ x: 195, y: 844 - 34 - 44 }, PHONE, []), true, "the last px drawn");
+  assert.equal(seen({ x: 195, y: 844 - 34 - 43 }, PHONE, []), false, "under the scale");
+  assert.equal(seen({ x: 195, y: 866 }, DESK, []), true, "a desk's foot is where it was");
+});

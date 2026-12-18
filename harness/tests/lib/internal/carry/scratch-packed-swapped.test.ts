@@ -8,7 +8,7 @@
  * reached through such a link goes.
  */
 
-import { renameSync } from "node:fs";
+import { readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { folder, removeAll } from "./support/machines.ts";
@@ -89,6 +89,29 @@ describe("a scratch packed while a folder of it is swapped for a link", () => {
 			],
 			stayedNeededBytes: 5,
 		});
+	});
+
+	it("stamps the first header it writes, where the first file the walk found was moved away", async () => {
+		const scratch = folder(made, "scratch");
+		const into = folder(made, "staging");
+		wrote(scratch, "first.txt", "moved\n");
+		wrote(scratch, "notes.md", "mine\n");
+		hand.before = {
+			ends: "/first.txt",
+			does: () =>
+				renameSync(join(scratch, "first.txt"), join(scratch, "gone.txt")),
+		};
+
+		await packScratch({ scratch, into, name: NAME, taken: [] });
+
+		expect(hand.before).toBeUndefined();
+		expect(heldIn(join(into, NAME))).toEqual({ "notes.md": "mine\n" });
+		// The field of a header that names its file's owner, where the
+		// stamp of a packing lies: an archive without one is the bytes
+		// the carry before it packed, which a share never sends again.
+		const held = readFileSync(join(into, NAME));
+		const stamp = held.toString("latin1", 265, held.indexOf(0, 265));
+		expect(stamp).toMatch(/^[0-9a-z]+-[0-9a-f]{16}$/);
 	});
 
 	it("takes none reached so in the quest's folder under another root, and names it under that folder", async () => {

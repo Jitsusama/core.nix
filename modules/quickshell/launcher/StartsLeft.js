@@ -15,8 +15,11 @@
 // notice alone, a start that failed was gone with the notice.
 //
 // A cell he left, `{ address, title, machine, at, far }`: a start come up
-// once he'd moved on, told as a notice and held by For You until he's been
-// to it. Where no card is drawn, as on his laptop, that notice was only
+// once he'd moved on, told as a notice and held by For You until a key of
+// his reads it: Return on its row, which goes to it, a Talk he sends it, a
+// line he types in its own window (typedIn), or his d. The keys staying in
+// its window read nothing; it then gains `there`, when he was at it, which
+// its row says (wentTo). Where no card is drawn, as on his laptop, that notice was only
 // counted and then kept in History, which offers no Go To, so the cell
 // opened from Agents alone (a VM set as his machine, 2026-12-16). `far` is
 // true for one on another machine, which a link down hides without ending.
@@ -161,6 +164,47 @@ function away(kept, sessions) {
 // window of its own he walked to or a portal he typed.
 function shown(kept, shows) {
     return kept.filter(one => whole(one) && shows(one.address)).map(one => one.address);
+}
+
+// `kept` with each cell left at `addresses` said been at, at `at`: the
+// window with the keys showed it for a stay. That reads nothing, since
+// what he did on purpose counts and what merely happened doesn't (the
+// design of 2026-12-18), so it's held still and its row says he was
+// there. The same list where it holds none of them.
+function wentTo(kept, addresses, at) {
+    const those = addresses.map(capitals);
+    const there = one => whole(one) && those.includes(capitals(one.address));
+    return kept.some(there)
+        ? kept.map(one => (there(one) ? Object.assign({}, one, { there: at }) : one)) : kept;
+}
+
+// When he last wrote in a session, in milliseconds, as its `presence` says
+// it (`spoken_at`, a time as text, which its harness moves only as he
+// writes), or null where it says none: a harness from before the key says
+// no time, and a bare count could be any number.
+function spokeAt(presence) {
+    const said = presence?.spoken_at;
+    const at = typeof said === "string" ? Date.parse(said) : Number.NaN;
+    return Number.isFinite(at) ? at : null;
+}
+
+// The cells left in `kept` he has typed a line in since each was left,
+// `spoke` saying when he last wrote at an address, or null: a line he
+// types in a cell's own window reads its row, which the keys only staying
+// there never does (Joel, 11 December: "i visit this, 20 times, and it
+// doesn't go away"). The words he started it with came before it was
+// left, so they read none.
+function typedIn(kept, spoke) {
+    return kept.filter(one => whole(one) && (spoke(one.address) ?? 0) > one.at)
+        .map(one => one.address);
+}
+
+// What the cell left `one` says at its row's side once he's been at it and
+// typed nothing: Start New Work's `leftThere` of `said`, `time` when he was
+// there as For You says a moment; "" for one he hasn't been at.
+function thereSaid(one, said, time) {
+    return Number.isFinite(one?.there)
+        ? String(said?.leftThere ?? "").replace("{time}", () => time) : "";
 }
 
 // `kept` with the start `one` (`{ asked, token, key, words, folder, on }`)

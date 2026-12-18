@@ -173,6 +173,6 @@ nix-offload has left it out.
 `system status --json` says the same as one record.
 
 The system asks each owner rather than reading their sources:
-`mycelium machines`, `mycelium health`, `net --json` and `repos --json`,
+`mycelium machines`, `mycelium health`, `net status --json` and `repos --json`,
 at once, each given twenty seconds. `mycelium machines` says the
 builders on a line after its machines.

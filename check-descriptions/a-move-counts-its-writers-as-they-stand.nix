@@ -3,7 +3,8 @@
   says every writer it is told that goes on running, in one line, two joined and three listed,
   so whoever stops them for the move reads them all there, waits out none beside them, and
   says them again only when others run than it last said; gives one only starting, stopping
-  or reloading a look a second on, saying nothing where it has ended by then, and thirty such
+  or reloading a look a second on, saying once that it waits for it and nothing more where it
+  has ended by then, and thirty such
   looks and a last one, or half a minute by the clock where looks are slow, before it says it
   and waits as for one that goes on; takes one standing with no process, or ended and waiting
   to be started again, as not running; asks a manager that doesn't answer again the same way,

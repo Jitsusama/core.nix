@@ -343,7 +343,17 @@ shipped and tested.
   name it by and the release noted as blocked, and the answer says
   what the folder holds at its top and which provider to tell. A
   hypha's pruning at its end still takes the provider's answer as
-  the tree gone. `tree-adopt`'s
+  the tree gone. That pruning (`sessions/trees-at-end.ts`) releases
+  only the trees on the machine it runs on, so it is asked a
+  second way, by no session: the machine's sweeper lists each tree
+  of a hypha that is sealed, or is live and has had no live cell
+  on any machine for seven days, and asks the same release, with
+  no force, of those it listed a day or more before
+  (`sessions/ended-trees-swept.ts`). It takes nothing where this
+  machine's node doesn't answer, a cell present that says it
+  extends the hypha keeps its trees, and a tree its provider
+  refuses, or couldn't be told its work has ended, stays, said
+  with why. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving

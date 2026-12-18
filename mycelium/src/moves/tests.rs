@@ -131,6 +131,7 @@ fn moves(own: &[Carry], dir: &Path, machine: &str) -> Vec<Move> {
         machine,
         made: &BTreeSet::new(),
         told: &dir.join("told-of-none"),
+        landed: &dir.join("landed-of-none"),
     };
     read(&held, hour())
 }
@@ -540,6 +541,7 @@ fn the_hours_line_names_where_a_far_move_went_only_where_it_is_known() {
             machine,
             made: &made,
             told: &dir.path().join("told-of-none"),
+            landed: &dir.path().join("landed-of-none"),
         };
         said(&read(&held, hour()), 1).expect("the hour's line")
     };

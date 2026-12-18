@@ -148,6 +148,18 @@ in
   inherit packages checks;
   outPath = source;
 
+  # The command as the oldest holder a node carries was built
+  # (older.nix), for the one check that runs such a holder under this
+  # tree's node. No package of the flake's: nothing takes it but that
+  # check, on the Linux it runs on.
+  older = nixpkgs.lib.genAttrs [ "x86_64-linux" ] (
+    system:
+    import ./older.nix {
+      pkgs = nixpkgs.legacyPackages.${system};
+      package = packages.${system}.default;
+    }
+  );
+
   # This mycelium as a machine names it for its nodes, the build of
   # one commit: the same folder, the commit's time and name as a flake
   # given as an input says them (`lastModified`, `rev`), and each

@@ -1,6 +1,7 @@
-//! `mycelium act NAME --on MACHINE [-- WORD]`: the act asked of this
-//! machine's node by its name and its machine, with the one word it
-//! takes where it takes one, or, by a session a worker's
+//! `mycelium act NAME --on MACHINE [--input] [-- WORD]`: the act
+//! asked of this machine's node by its name and its machine, with
+//! the one word it takes where it takes one and this command's
+//! standard input where it is fed, or, by a session a worker's
 //! node holds, which has no node's socket, of the worker socket its
 //! node named to it.
 
@@ -10,7 +11,8 @@ use std::process::ExitCode;
 
 use mycelium::wire::Request;
 
-use super::{DIDNT_RUN, Went, asked_once, run_below};
+use super::below::fed_below;
+use super::{DIDNT_RUN, Went, asked_once};
 
 /// What `mycelium act` is asked with.
 #[derive(clap::Args)]
@@ -21,6 +23,11 @@ pub(super) struct Acted {
     /// The machine that runs it, by name.
     #[arg(long)]
     on: String,
+    /// Feed it this command's standard input, read whole first,
+    /// where its machine says it is fed: as many bytes as the act
+    /// names at most.
+    #[arg(long)]
+    input: bool,
     /// The one word it is asked with, after `--`, where its machine
     /// says it takes one: an https address on a host the act names.
     #[arg(last = true, value_name = "WORD")]
@@ -46,15 +53,28 @@ const WORD_UNKNOWN_HERE: &str = "this machine's node is from before an act's wor
                                  whoever keeps this machine to bring about. No ask from \
                                  here hands an act a word until then: ";
 
+/// What `mycelium act` says where this machine's node reads named
+/// acts and no input with one, so no machine was asked anything and
+/// none of the input was sent: what would mend that and whose it
+/// is, as [`ACTS_UNKNOWN_HERE`] does.
+const INPUT_UNKNOWN_HERE: &str = "this machine's node is from before an act's input, so \
+                                  nothing ran. What mends it is a build of mycelium here \
+                                  that feeds an act its input, this command's build or a \
+                                  later, which is for whoever keeps this machine to bring \
+                                  about. No ask from here feeds an act until then: ";
+
 /// Why the node sent an act nowhere, as `mycelium act` says it:
 /// `why`, its own words, but where they are a node's that reads no
-/// such request ([`ACTS_UNKNOWN_HERE`], then who is told) or no word
-/// with one ([`WORD_UNKNOWN_HERE`], then the same).
+/// such request ([`ACTS_UNKNOWN_HERE`], then who is told), no word
+/// with one ([`WORD_UNKNOWN_HERE`], then the same) or no input with
+/// one ([`INPUT_UNKNOWN_HERE`], then the same).
 fn act_refused(why: &str) -> String {
     if why.starts_with("not a request: unknown variant `Act`") {
         format!("{ACTS_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
     } else if why.starts_with("not a request: unknown field `with`") {
         format!("{WORD_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
+    } else if why.starts_with("not a request: unknown field `fed`") {
+        format!("{INPUT_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
     } else {
         why.to_owned()
     }
@@ -64,17 +84,33 @@ fn act_refused(why: &str) -> String {
 /// names, writing what it writes as it comes, and ends as it ended,
 /// or as a run that couldn't run does ([`DIDNT_RUN`]), saying why. It
 /// is asked once: an act refused, or one no node could be asked for,
-/// is never asked again here. A worker machine's session can't open
+/// is never asked again here. Asked with `--input` it is fed this
+/// command's standard input, which is read whole before anything is
+/// asked: one longer than a run is fed is refused with nothing
+/// asked, and what its row lets it be fed is its machine's to say.
+/// A worker machine's session can't open
 /// the node's own socket, so it asks the worker socket its node told
 /// it for the realm it is held in, `below`, as a run of that
 /// socket's that names the act in a command's place
-/// ([`run_below`]); any other asks `socket`.
+/// ([`fed_below`]); any other asks `socket`.
 ///
 /// # Errors
 ///
-/// Where the worker socket can't be asked, or its answer can't be
-/// read.
+/// Where its input can't be read, the worker socket can't be asked,
+/// or its answer can't be read.
 pub(super) fn act_there(socket: &Path, below: Option<&Path>, asked: Acted) -> io::Result<ExitCode> {
+    let input = if asked.input {
+        match mycelium::run::fed::whole(io::stdin().lock())? {
+            Ok(input) => Some(input),
+            Err(why) => {
+                tell!("mycelium act: {why}");
+                return Ok(ExitCode::from(DIDNT_RUN));
+            }
+        }
+    } else {
+        None
+    };
+    let fed = input.as_ref().map(|input| input.len() as u64);
     if let Some(worker) = below {
         let mut ask = serde_json::json!({"on": asked.on, "act": asked.name});
         let mut took = "took an act";
@@ -82,14 +118,19 @@ pub(super) fn act_there(socket: &Path, below: Option<&Path>, asked: Acted) -> io
             ask["with"] = word.into();
             took = "took an act's word";
         }
-        return run_below(worker, &ask, ("mycelium act", took));
+        if let Some(bytes) = fed {
+            ask["fed"] = bytes.into();
+            took = "took an act's input";
+        }
+        return fed_below(worker, &ask, ("mycelium act", took), input);
     }
     let act = mycelium::wire::Act {
         name: asked.name,
         on: asked.on,
         with: asked.with,
+        fed,
     };
-    let code = match asked_once(socket, &Request::Act(act), None) {
+    let code = match asked_once(socket, &Request::Act(act), input) {
         Ok(Went::Ended { code, .. }) => code,
         Ok(Went::Refused(why)) => {
             tell!("mycelium act: {}", act_refused(&why));
