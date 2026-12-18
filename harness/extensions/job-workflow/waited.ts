@@ -90,14 +90,36 @@ function named(wait: CutWait, time: (at: number) => string): string {
 }
 
 /**
+ * What a session is told to do about `waited`, the person away. A
+ * call a guard asks is held for their return made again, asks
+ * nobody and is listed for them, so it is made once: told not to
+ * make it, a session kept the act off the list they answer from. A
+ * panel no guard asks would ask them anew, so that call is not made
+ * until they are back. Neither is offered another road: a way round
+ * a gate does the act on no yes of the person's.
+ */
+function awaySaid(waited: readonly CutWait[]): string {
+	const held = waited.filter((wait) => wait.guard !== undefined).length;
+	const one = waited.length === 1;
+	const not =
+		"again until they are back: carry on with work that does not depend on it, and do not try another way round the gate.";
+	if (held === 0)
+		return `The person is away, so do not make ${one ? "that call" : "those calls"} ${not}`;
+	if (held < waited.length)
+		return `The person is away: made again, a call named above by its guard is held for their return and asks nobody now, so make it once where its act is still wanted. A call named by its title alone would ask them now, so do not make it ${not}`;
+	return one
+		? "The person is away: made again, that call is held for their return and asks nobody now, so make it once where the act is still wanted, carry on with work that does not depend on it, and do not try another way round the gate."
+		: "The person is away: made again, each of those calls is held for their return and asks nobody now, so make each once where its act is still wanted, carry on with work that does not depend on them, and do not try another way round the gate.";
+}
+
+/**
  * What a returning session is told of the approvals its calls stood
  * waiting on, or nothing where they waited on none. The call did not
  * fail, so the session is told not to take the cut for a failure:
  * while the person is here the call may be made again, once, where
  * no run has made it since, as one its host carried on may have;
- * while they are `away` it is not to be made again. A panel no guard
- * asks would ask them anew then; a guard's gate asks nobody while
- * they are away, and the words are kept the same for both.
+ * while they are `away` it is told what the call does made again
+ * ({@link awaySaid}).
  */
 export function waitedSaid(
 	cut: CutOff,
@@ -112,7 +134,7 @@ export function waitedSaid(
 		? "the call did not fail, and its panel went down with the session"
 		: "the calls did not fail, and their panels went down with the session";
 	const next = away
-		? `The person is away, so do not make ${one ? "that call" : "those calls"} again until they are back: take another road where there is one, or go on with other work.`
+		? awaySaid(waited)
 		: one
 			? "Where the act is still wanted and your log shows no such call made since, make that call again, once: its panel asks the person again."
 			: "Where an act is still wanted and your log shows no such call made since, make its call again, once: its panel asks the person again.";

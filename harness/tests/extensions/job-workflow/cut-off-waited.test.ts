@@ -12,9 +12,11 @@
  *
  * So the record a cut leaves names each approval the session's calls
  * stood waiting on, and the return says them: what was waited on, by
- * its guard and its act, and, while the person is away, not to make
- * the call again until they are back. Made again, the same act's
- * panel says when it first stood.
+ * its guard and its act, and, while the person is away, what the
+ * call does made again: one a guard asks is held for their return
+ * and asks nobody, so it is made once; a panel no guard asks would
+ * ask them anew, so it is not made until they are back. Made again,
+ * the same act's panel says when it first stood.
  */
 
 import { EventEmitter } from "node:events";
@@ -64,6 +66,16 @@ const CUT: CutOff = {
 	jobs: [],
 	waited: [{ guard: GUARD, title: TITLE, act: ACT, since: SINCE }],
 };
+
+/** A cut mid-run with a panel no guard asks standing. */
+const PAST: CutOff = {
+	...CUT,
+	waited: [{ title: "Run slack_send_message", since: SINCE }],
+};
+
+/** What a session is told, the person away, of a call a guard asks. */
+const HELD =
+	"The person is away: made again, that call is held for their return and asks nobody now, so make it once where the act is still wanted, carry on with work that does not depend on it, and do not try another way round the gate.";
 
 /** Each time said by which it is, so a case reads which was said where. */
 const time = (at: number) => (at === SINCE ? "16:31" : "17:54");
@@ -118,16 +130,66 @@ describe("a session told where it stopped, its call having stood at an approval 
 		);
 	});
 
-	it("is told not to make the call again until the person is back, while they are away", () => {
+	it("is told its guard's call is held made again, and to make it once, while the person is away", () => {
 		expect(resumeText(CUT, time, undefined, true)).toBe(
-			`This session ended at 17:54, when the machine stopped it rather than the person, mid-run, and nothing has resumed it since.${REST} When it ended, its call stood waiting on the person's approval of ${GUARD} ("${TITLE}"), unanswered since 16:31: the call did not fail, and its panel went down with the session. The person is away, so do not make that call again until they are back: take another road where there is one, or go on with other work.`,
+			`This session ended at 17:54, when the machine stopped it rather than the person, mid-run, and nothing has resumed it since.${REST} When it ended, its call stood waiting on the person's approval of ${GUARD} ("${TITLE}"), unanswered since 16:31: the call did not fail, and its panel went down with the session. ${HELD}`,
 		);
+	});
+
+	it("is told not to make a call no guard asks until the person is back, while they are away", () => {
+		expect(resumeText(PAST, time, undefined, true)).toBe(
+			`This session ended at 17:54, when the machine stopped it rather than the person, mid-run, and nothing has resumed it since.${REST} When it ended, its call stood waiting on the person's approval of "Run slack_send_message", unanswered since 16:31: the call did not fail, and its panel went down with the session. The person is away, so do not make that call again until they are back: carry on with work that does not depend on it, and do not try another way round the gate.`,
+		);
+	});
+
+	it("is told each way where both stood, while the person is away", () => {
+		const cut: CutOff = {
+			...CUT,
+			waited: [...(CUT.waited ?? []), ...(PAST.waited ?? [])],
+		};
+
+		expect(
+			resumeText(cut, time, undefined, true).endsWith(
+				"their panels went down with the session. The person is away: made again, a call named above by its guard is held for their return and asks nobody now, so make it once where its act is still wanted. A call named by its title alone would ask them now, so do not make it again until they are back: carry on with work that does not depend on it, and do not try another way round the gate.",
+			),
+			resumeText(cut, time, undefined, true),
+		).toBe(true);
+	});
+
+	it("is told several guards' calls are each held, while the person is away", () => {
+		const cut: CutOff = {
+			...CUT,
+			waited: [...(CUT.waited ?? []), ...(CUT.waited ?? [])],
+		};
+
+		expect(
+			resumeText(cut, time, undefined, true).endsWith(
+				"The person is away: made again, each of those calls is held for their return and asks nobody now, so make each once where its act is still wanted, carry on with work that does not depend on them, and do not try another way round the gate.",
+			),
+			resumeText(cut, time, undefined, true),
+		).toBe(true);
+	});
+
+	it("is offered no other road to the act, whatever stood", () => {
+		const both: CutOff = {
+			...CUT,
+			waited: [...(CUT.waited ?? []), ...(PAST.waited ?? [])],
+		};
+
+		for (const cut of [CUT, PAST, both]) {
+			const said = resumeText(cut, time, undefined, true);
+			expect(said).not.toContain("another road");
+			expect(
+				said.endsWith("and do not try another way round the gate."),
+				said,
+			).toBe(true);
+		}
 	});
 
 	it("is told it last, after what it is told of carrying on", () => {
 		expect(
-			resumeText(CUT, time, undefined, true).endsWith("other work."),
-			"the call not to make again is the last thing read",
+			resumeText(CUT, time, undefined, true).endsWith(HELD),
+			"what the call does made again is the last thing read",
 		).toBe(true);
 	});
 
@@ -147,7 +209,7 @@ describe("a session told where it stopped, its call having stood at an approval 
 
 	it("is told the same where its host carried the run on and it failed", () => {
 		expect(carriedRunFailedText(CUT, time, true)).toContain(
-			"unanswered since 16:31: the call did not fail, and its panel went down with the session. The person is away, so do not make that call again until they are back",
+			`unanswered since 16:31: the call did not fail, and its panel went down with the session. ${HELD}`,
 		);
 	});
 
@@ -286,7 +348,7 @@ describe("a session that returns from a cut its call stood at a panel through", 
 		);
 	});
 
-	it("is told not to make the call again where its own session says the person is away", async () => {
+	it("is told its call is held made again where its own session says the person is away", async () => {
 		const pi = activate(
 			[message("user"), ended(CUT), aborted],
 			new EventEmitter(),
@@ -296,12 +358,7 @@ describe("a session that returns from a cut its call stood at a panel through", 
 
 		await pi.fire("session_start", { reason: "startup" });
 
-		expect(
-			pi.said[0]?.endsWith(
-				"The person is away, so do not make that call again until they are back: take another road where there is one, or go on with other work.",
-			),
-			pi.said[0],
-		).toBe(true);
+		expect(pi.said[0]?.endsWith(HELD), pi.said[0]).toBe(true);
 	});
 
 	it("says no earlier start where a run has taken the record up since", async () => {

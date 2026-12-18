@@ -475,13 +475,17 @@ seconds later, which asked the person anew while they were away. So
 the record names each approval that stood, by its guard, its title,
 the sum of its act and when it first stood ([`waited.ts`](waited.ts)),
 and the turn says them: that the call did not fail, and to make it
-again once where the act is still wanted, or, while the person is
-away, not to make it again until they are back. The session that
-returns also keeps when each act first stood, whether or not it is
-given a turn, so the gate that asks an act again says its first start
-beside the new one and the person's list ages the ask from there
-(`lib/internal/session/stood-before.ts`). A cut whose calls waited on
-nothing reads as it did.
+again once where the act is still wanted. While the person is away
+it says what the call does made again: one a guard asks is held for
+their return and asks nobody, so it is made once and listed for
+them; a panel no guard asks would ask them anew, so that call is not
+made until they are back. Neither is offered another road, since a
+way round a gate does the act on no yes of the person's. The session
+that returns also keeps when each act first stood, whether or not it
+is given a turn, so the gate that asks an act again says its first
+start beside the new one and the person's list ages the ask from
+there (`lib/internal/session/stood-before.ts`). A cut whose calls
+waited on nothing reads as it did.
 
 - A run stopped with Escape has settled before the session ends, so
   it is never read as cut off.
