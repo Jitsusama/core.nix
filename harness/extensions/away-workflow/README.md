@@ -903,7 +903,8 @@ sent back once, then said. Three things differ.
 - What releases something is refused as it is laid and never said:
   an approval gate, a secret's ask, and an act or a hypha's close
   held for your word, each in a sentence that says to take no other
-  way round. No yes typed in its window is taken for one.
+  way round. No yes is taken for one while it is a rehearsal; a
+  line typed in its window ends that, as below.
 - Nothing else of it reaches you. A look and a to-do are refused. A
   question nobody answers comes down after the time it would have
   been parked, and is never parked on your look list, whatever your
@@ -918,6 +919,23 @@ sent back once, then said. Three things differ.
   you and is counted so. Its `away-settle-first`,
   `away-ask-carried` and `away-blocked-unwoken` entries each say
   `rehearsal: true` too, for a reader of one entry alone.
+
+A line you type in its window ends the rehearsal for that session,
+at once and for good: you are in it, so it is yours. Before
+anything else is done with the line its log says so in a
+`session-rehearsal-lifted` entry, written once a log, and each ask
+that stands is said again with no mark, under the name it had, so
+your machine lists it and rings for it as any ask, once. From then
+nothing above is refused it, its wants and its log's entries bear
+no mark, the ask sensor counts what it asks as yours, and the
+session is told, in a message of the same name. Every later start
+of that log, by a reload, a resume, a carry to another machine or a
+fork, reads the entry and is no rehearsal, whatever its node says.
+A typed line is one pi's editor sent that its command line did not
+start it with, which is how a rehearsal is given its work. Nothing
+proves whose hand typed it and nothing asks, so keys a program
+writes to the window end the rehearsal too, which only shows you a
+row.
 
 A start its node says has no person is no rehearsal, whatever the
 node says of one: it is refused as the paragraph before this says

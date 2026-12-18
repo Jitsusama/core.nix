@@ -128,7 +128,12 @@ waiting. No other kind bears the word. An approval and a secret's
 ask are refused as they are laid there, and one raised all the
 same is said in no presence. What such a session lands is told to
 its repository's network and kept out of its presence's
-`landings`, which the person's list reads.
+`landings`, which the person's list reads. A line the person types
+in its window ends the rehearsal for good: each want that stands
+is said again at once with no mark, under the start and the
+raising it had, and none after bears one, so a reader shows them
+as any session's though its node still says the start was a
+rehearsal.
 
 The session says each want as it starts and ends, over the bus
 (`session:wants:v1`, see `lib/internal/session/wants.ts`): a

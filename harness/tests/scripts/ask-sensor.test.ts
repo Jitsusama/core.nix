@@ -123,6 +123,30 @@ describe("tally", () => {
 		);
 	});
 
+	// A line he typed in its window lifted the word: from that entry
+	// on its asks are his, in every count.
+	it("counts as his what a rehearsal asked from the line that lifted its word", () => {
+		const lifted = Date.parse("2026-12-11T09:30:00Z");
+		const both = tally(
+			[{ ...read, rehearsal: 0, lifted }],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-12T01:00:00Z"),
+		);
+
+		expect(
+			both.map((day) => day.rehearsal),
+			"a rehearsal's until then",
+		).toEqual([2, 1, 0]);
+		expect(
+			both.map((day) => [day.asks, day.heldFirst]),
+			"his from then",
+		).toEqual([
+			[0, 0],
+			[1, 1],
+			[0, 0],
+		]);
+	});
+
 	it("says how many asks were said again at a carry's landing", () => {
 		expect(days.map((day) => day.saidAgain)).toEqual([0, 1, 0]);
 		expect(renderReport(days)).toContain(
@@ -228,5 +252,50 @@ describe("readSessions", () => {
 			[1, Date.parse("2026-12-09T11:00:00Z")],
 			[1, false],
 		]);
+	});
+
+	it("reads from a session's log when a typed line lifted its rehearsal's word", () => {
+		const folder = mkdtempSync(join(tmpdir(), "ask-sensor-"));
+		mkdirSync(join(folder, "cwd"));
+		const log = join(folder, "cwd", "2026-12-09T11-00-00-000Z_abc.jsonl");
+		const entry = line("e1", {
+			type: "custom",
+			customType: "session-rehearsal",
+			timestamp: "2026-12-09T11:00:00Z",
+			data: { rehearsal: true },
+		});
+		const lifted = line("e2", {
+			type: "custom",
+			customType: "session-rehearsal-lifted",
+			timestamp: "2026-12-10T11:30:00Z",
+			data: { lifted: true },
+		});
+		// The message that tells the session so is no entry of the lift.
+		const told = line("e3", {
+			type: "custom_message",
+			customType: "session-rehearsal-lifted",
+			timestamp: "2026-12-10T11:45:00Z",
+			content: "The person typed a line in this session's window",
+		});
+		writeFileSync(log, `${entry}\n${lifted}\n${told}\n${reply}\n`);
+
+		const reads = readSessions(
+			[log],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-10T14:00:00Z"),
+		);
+		const days = tally(
+			reads,
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-10T14:00:00Z"),
+		);
+
+		expect(reads.map((one) => [one.rehearsal, one.lifted])).toEqual([
+			[Date.parse("2026-12-09T11:00:00Z"), Date.parse("2026-12-10T11:30:00Z")],
+		]);
+		expect(
+			days.map((day) => [day.asks, day.rehearsal]),
+			"the ask after the lift is his",
+		).toEqual([[1, 0]]);
 	});
 });

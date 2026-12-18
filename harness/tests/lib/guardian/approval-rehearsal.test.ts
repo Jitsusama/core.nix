@@ -22,6 +22,7 @@ import {
 	forgetRehearsal,
 	learnRehearsal,
 	rehearsalGate,
+	rehearsalLiftedAs,
 } from "../../../lib/internal/session/rehearsal.ts";
 import { forgetWants } from "../../../lib/internal/session/wants.ts";
 
@@ -72,6 +73,16 @@ describe("an approval gate in a session started as a rehearsal", () => {
 
 		expect(away.kind === "held" ? away.reason : "").toBe(rehearsalGate("Send"));
 		expect(heldCalls()).toEqual([]);
+	});
+
+	// A line the person typed in its window: the gate asks them, as
+	// any session's does.
+	it("asks as any session's gate does once the word is lifted", () => {
+		rehearsalLiftedAs(true);
+
+		const approval = approvalUnder(GUARD, "Send", () => "hi");
+
+		expect(approval.kind, "refused no longer").toBe("ask");
 	});
 
 	it("still goes ahead where its guard asks nobody", () => {

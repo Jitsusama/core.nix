@@ -35,6 +35,14 @@
  * that one learnt. A start its node says has no person is no
  * rehearsal, whatever its node says of one: it is refused everything
  * there and nothing here changes it.
+ *
+ * One thing ends a rehearsal: a line its person types in its window
+ * ({@link rehearsalLiftedAs}). They are in it then, so from that line
+ * it is a session like any other, for good: the lift is kept beside
+ * the node's word and wins over it, read by the one reader every road
+ * asks ({@link rehearsalHere}), so nothing is refused it after, and
+ * no want or log entry bears the mark. Nothing proves whose hand
+ * typed, and nothing asks: a lift that is wrong shows a row.
  */
 
 import { hosted, sessionSlot } from "../../core/session/index.ts";
@@ -63,6 +71,19 @@ export interface Rehearsed {
  * the message that tells the session so goes by the same name.
  */
 export const REHEARSAL_ENTRY = "session-rehearsal";
+
+/**
+ * The log entry that says the person typed a line in a rehearsal's
+ * window, which lifted the word: once a log and before anything else
+ * is done with the line, its data `{ lifted: true }`. Every later
+ * start of that log reads it and is no rehearsal, whatever its node
+ * says; the message that tells the session goes by the same name.
+ */
+export const REHEARSAL_LIFTED_ENTRY = "session-rehearsal-lifted";
+
+/** What a rehearsal is told once a line typed in its window has lifted the word. */
+export const REHEARSAL_LIFTED_TOLD =
+	"The person typed a line in this session's window, so it is a rehearsal no longer, whatever its node says of its start: its log says so, and every later start of this log reads it there. What it asks reaches the person from here as any session's does, each ask that stands is said to them again, and nothing is refused it as a rehearsal's. Ask as you would, and lay what needs the person's yes where it needs it.";
 
 /** What a rehearsal is told as it starts. */
 export const REHEARSAL_TOLD =
@@ -97,6 +118,8 @@ interface Learnt {
 	unanswered: number;
 	/** Whether the node said the start is a rehearsal. */
 	rehearsal: boolean;
+	/** Set once a line typed in the session's window lifted the word. */
+	lifted?: true;
 }
 
 /** The process's own, since only a session that is its process asks. */
@@ -141,19 +164,48 @@ export function learnRehearsal(
 	return asking;
 }
 
-/**
- * Whether this session was started as a rehearsal, once learnt. Never
- * where its start has no person, which is that and nothing more.
- */
-export function rehearsalHere(): boolean {
+/** Whether this session's node said its start is a rehearsal, and has a person. */
+function startedAsOne(): boolean {
 	return !hosted() && learnt().rehearsal && !noPersonHere();
 }
 
-/** Forget what was learnt, for a test. */
+/**
+ * Whether this session is a rehearsal: started as one, once learnt,
+ * and its word not lifted. Never where its start has no person, which
+ * is that and nothing more.
+ */
+export function rehearsalHere(): boolean {
+	return startedAsOne() && learnt().lifted !== true;
+}
+
+/**
+ * Have the word lifted, or not, from now: lifted as the person types
+ * a line in the session's window, and as a log is opened that says
+ * one did; not, as a log is opened that says none. Kept whether or
+ * not the node has said the start is a rehearsal, so a line typed
+ * before its answer lifts the word it then says.
+ */
+export function rehearsalLiftedAs(lifted: boolean): void {
+	if (hosted()) return;
+	const kept = learnt();
+	if (lifted) kept.lifted = true;
+	else delete kept.lifted;
+}
+
+/**
+ * Whether this session was started as a rehearsal and the word is
+ * lifted: what its log says once, in {@link REHEARSAL_LIFTED_ENTRY}.
+ */
+export function rehearsalLifted(): boolean {
+	return startedAsOne() && learnt().lifted === true;
+}
+
+/** Forget what was learnt, and any lift, for a test. */
 export function forgetRehearsal(): void {
 	if (hosted()) return;
 	const kept = learnt();
 	delete kept.asking;
+	delete kept.lifted;
 	kept.rehearsal = false;
 	kept.unanswered = 0;
 }

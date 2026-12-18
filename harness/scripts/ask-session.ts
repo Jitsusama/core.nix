@@ -22,7 +22,10 @@ import { SETTLE_FIRST_ENTRY } from "../extensions/away-workflow/settle-first.ts"
 import { isAutomatedText } from "../lib/internal/automated.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import { blockedLine, endingOf } from "../lib/internal/session/ending.ts";
-import { REHEARSAL_ENTRY } from "../lib/internal/session/rehearsal.ts";
+import {
+	REHEARSAL_ENTRY,
+	REHEARSAL_LIFTED_ENTRY,
+} from "../lib/internal/session/rehearsal.ts";
 import {
 	type DecisionKind,
 	kindOfDecision,
@@ -143,7 +146,9 @@ export type LogEvent =
 	  }
 	| { readonly is: "picked"; readonly at: number; readonly text: string }
 	/** Its log says, from `at`, that the session was started as a rehearsal (rehearsal.ts). */
-	| { readonly is: "rehearsal"; readonly at: number };
+	| { readonly is: "rehearsal"; readonly at: number }
+	/** Its log says, at `at`, that a line typed in its window lifted that word. */
+	| { readonly is: "rehearsal-lifted"; readonly at: number };
 
 /** A call to one of the tools that put something before him. */
 export interface ToolCall {
@@ -200,6 +205,8 @@ export function eventOf(entry: unknown): LogEvent | undefined {
 			return { is: "taken-back", at };
 		if (entry.customType === SAID_AGAIN_ENTRY) return { is: "said-again", at };
 		if (entry.customType === REHEARSAL_ENTRY) return { is: "rehearsal", at };
+		if (entry.customType === REHEARSAL_LIFTED_ENTRY)
+			return { is: "rehearsal-lifted", at };
 		if (entry.customType === SETTLE_FIRST_ENTRY) {
 			const asked = isRecord(entry.data) ? entry.data.asked : undefined;
 			return typeof asked === "string" && asked !== ""
@@ -290,26 +297,43 @@ export interface SessionRead {
 	readonly lines: number;
 	/**
 	 * From when its log says it was started as a rehearsal, where it
-	 * does: nothing it asked from then reached him, so those asks are
-	 * counted apart from every other ({@link reachedHim}). What it
-	 * asked before, while its node had not answered, did.
+	 * does: nothing it asked from then, until `lifted`, reached him,
+	 * so those asks are counted apart from every other
+	 * ({@link reachedHim}). What it asked before, while its node had
+	 * not answered, did.
 	 */
 	readonly rehearsal?: number;
+	/**
+	 * When its log says a line he typed in its window lifted that
+	 * word, where it does: what it asked from then is his again.
+	 */
+	readonly lifted?: number;
+}
+
+/**
+ * Whether what `read` asked at `at` reached nobody: asked while it
+ * was a rehearsal, from when its log says it was started as one
+ * until its log says a typed line lifted the word.
+ */
+export function reachedNobody(read: SessionRead, at: number): boolean {
+	const from = read.rehearsal ?? Number.POSITIVE_INFINITY;
+	return at >= from && at < (read.lifted ?? Number.POSITIVE_INFINITY);
 }
 
 /**
  * What of `read` reached him: all of it, or where its log says it was
- * started as a rehearsal, what came before the log said so.
+ * started as a rehearsal, what came before the log said so and what
+ * came once a line he typed had lifted the word.
  */
 export function reachedHim(read: SessionRead): SessionRead {
-	const from = read.rehearsal;
-	if (from === undefined) return read;
+	if (read.rehearsal === undefined) return read;
+	const his = (at: number) => !reachedNobody(read, at);
 	return {
 		...read,
-		asks: read.asks.filter((ask) => ask.at < from),
-		sentBack: read.sentBack.filter((line) => line.at < from),
-		heldFirst: read.heldFirst.filter((held) => held.at < from),
-		saidAgain: read.saidAgain.filter((at) => at < from),
+		asks: read.asks.filter((ask) => his(ask.at)),
+		sentBack: read.sentBack.filter((line) => his(line.at)),
+		heldFirst: read.heldFirst.filter((held) => his(held.at)),
+		saidAgain: read.saidAgain.filter(his),
 	};
 }
 
@@ -341,8 +365,10 @@ export function sessionReader(
 	// The ask held first whose answering run has yet to end.
 	let answering: HeldFirst | undefined;
 	let lines = 0;
-	// From when its log said it was started as a rehearsal.
+	// From when its log said it was started as a rehearsal, and when
+	// it said a typed line lifted that.
 	let rehearsal: number | undefined;
+	let lifted: number | undefined;
 	// Marks of typed messages whose user message is yet to be saved: one
 	// typed while a run worked is saved once the run reaches it.
 	const typed: number[] = [];
@@ -519,6 +545,11 @@ export function sessionReader(
 				rehearsal ??= Number.isFinite(event.at) ? event.at : 0;
 				return;
 			}
+			// Once a log too. A time no date holds lifts all it asked: his.
+			if (event.is === "rehearsal-lifted") {
+				lifted ??= Number.isFinite(event.at) ? event.at : 0;
+				return;
+			}
 			const mark = event.is === "said" ? typed.indexOf(event.text.length) : -1;
 			if (mark >= 0) typed.splice(mark, 1);
 			// A time no date holds is before any span.
@@ -576,7 +607,11 @@ export function sessionReader(
 				ask.outcome = now - ask.at >= DAY_MS ? "unanswered" : "open";
 			}
 			const read = { asks, sentBack, heldFirst, saidAgain, lines };
-			return rehearsal === undefined ? read : { ...read, rehearsal };
+			return {
+				...read,
+				...(rehearsal === undefined ? {} : { rehearsal }),
+				...(lifted === undefined ? {} : { lifted }),
+			};
 		},
 	};
 }

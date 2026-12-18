@@ -1,8 +1,10 @@
 /**
  * The away workflow, loaded whole, in a session its node says was
  * started as a rehearsal: the one line that has it learn the word as
- * it starts, before anything of it is said, and the notice a blocked
- * run raises on the person's desktop, which a rehearsal's never does.
+ * it starts, before anything of it is said, the notice a blocked
+ * run raises on the person's desktop, which a rehearsal's never does,
+ * and that the first of it to hear a typed line is what lifts the
+ * word.
  */
 
 import { rmSync } from "node:fs";
@@ -21,6 +23,7 @@ import {
 	forgetRehearsal,
 	learnRehearsal,
 	REHEARSAL_ENTRY,
+	REHEARSAL_LIFTED_ENTRY,
 	rehearsalHere,
 } from "../../../../lib/internal/session/rehearsal.ts";
 import { forgetWants } from "../../../../lib/internal/session/wants.ts";
@@ -100,6 +103,9 @@ function activate() {
 	const fire = async (name: string, event: unknown = {}) => {
 		for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
 	};
+	/** Fire the first of the workflow's handlers of `name`, and no other. */
+	const fireFirst = (name: string, event: unknown) =>
+		handlers.get(name)?.[0]?.(event, ctx);
 	disposers.push(() => fire("session_shutdown"));
 	/** The person leaving, as the away tool takes it. */
 	const goAway = () => tool?.execute("t1", {}, undefined, undefined, ctx);
@@ -124,7 +130,7 @@ function activate() {
 		await runEnds("Built it.\n\nBlocked: needs your npm one-time password.");
 		await runEnds("Blocked: needs your npm one-time password.");
 	};
-	return { fire, entries, goAway, blockedRuns };
+	return { fire, fireFirst, entries, goAway, blockedRuns };
 }
 
 beforeEach(() => {
@@ -188,6 +194,26 @@ describe("a session's start, as the away workflow runs it", () => {
 
 		expect(rehearsalHere(), "no word, no rehearsal").toBe(false);
 		expect(saidIn(room.entries)).toEqual([]);
+	});
+
+	// Nothing of the workflow reads the session as a rehearsal while it
+	// handles the line that ended one: the lift hears the line first.
+	it("lifts the word in the first of its handlers to hear a typed line", async () => {
+		await nodeSaying({ rehearsal: true });
+		const room = activate();
+		await room.fire("session_start");
+
+		await room.fireFirst("input", {
+			type: "input",
+			source: "interactive",
+			text: "this one is mine",
+		});
+
+		expect(rehearsalHere(), "before any other handler has run").toBe(false);
+		expect(room.entries.at(-1)).toMatchObject({
+			customType: REHEARSAL_LIFTED_ENTRY,
+			data: { lifted: true },
+		});
 	});
 
 	// A start with no person is that and nothing more.

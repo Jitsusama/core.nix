@@ -77,7 +77,10 @@
  * node answered as it started. No ask it made from that entry on is
  * in any count above; `rehearsal` counts them apart, those raised and
  * those held first together. What a log asked before the entry
- * reached him, and is counted as any ask is.
+ * reached him, and is counted as any ask is. So is what it asked
+ * once a line he typed in its window had lifted the word, which its
+ * log says in a `session-rehearsal-lifted` entry: from that entry on
+ * its asks are his, in every count above and not in `rehearsal`.
  *
  * Both readings are high-precision patterns, as the convention sensor's
  * are: a trend that bends is the goal, not a census. What it gets
@@ -122,6 +125,7 @@ import {
 	eventOf,
 	type Outcome,
 	reachedHim,
+	reachedNobody,
 	type SessionRead,
 	sessionReader,
 } from "./ask-session.ts";
@@ -234,9 +238,8 @@ export function tally(
 	for (const whole of reads) {
 		// What a rehearsal asked reached nobody: counted apart, and
 		// nowhere else.
-		const from = whole.rehearsal ?? Number.POSITIVE_INFINITY;
 		for (const { at } of [...whole.asks, ...whole.heldFirst]) {
-			const row = at >= from ? days.get(dayOf(at)) : undefined;
+			const row = reachedNobody(whole, at) ? days.get(dayOf(at)) : undefined;
 			if (row) row.rehearsal += 1;
 		}
 		const read = reachedHim(whole);
@@ -404,6 +407,7 @@ const READ_HEADS: readonly string[] = [
 	'"customType":"away-ask-taken-back"',
 	'"customType":"away-settle-first"',
 	'"customType":"session-rehearsal"',
+	'"customType":"session-rehearsal-lifted"',
 	'"customType":"mesh-look-picked"',
 ];
 

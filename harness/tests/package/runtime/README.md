@@ -4,7 +4,9 @@ State and processes while the package runs: session state is keyed by
 session rather than held for the process, a turn's end has one listener,
 a reviewer's run gets one grace to flush, one way to be stopped, and
 a journal bound on disk, every clock, pace and bound has its row in
-one table, and every ask's take names what became of its answer.
+one table, every ask's take names what became of its answer, and
+what lifts a rehearsal's word hears a typed line before any other
+extension does.
 
 `session-state.ts` finds the sites the keyed-state test counts.
 `session-state-waiting.txt` lists the sites still to be keyed, and only
