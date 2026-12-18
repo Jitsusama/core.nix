@@ -112,6 +112,7 @@ import {
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch, timedAs } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
+import { heldBackWith, packedInOrder, packsTogether } from "./trees-packed.ts";
 import {
 	type StandingCarried,
 	type StandingHandover,
@@ -309,7 +310,7 @@ async function carryAll(
 		largest,
 		watch,
 		pins,
-		carrying.room?.store,
+		carrying.room,
 		false,
 		start,
 	);
@@ -508,7 +509,7 @@ export async function carryQuestTrees(
 			largest,
 			watch,
 			pins,
-			room?.store,
+			room,
 			true,
 		);
 		const refused = trees.find((one) => one.kind === "refused");
@@ -554,7 +555,9 @@ export async function carryQuestTrees(
  * timed on `watch`, which hears of every one refused; one of `pinned`,
  * the snapshots the work tool pinned, stays here where its checkout is
  * gone ({@link carryTreeAway}). Each tree `start` names at a place of
- * its own is staged under that place's name, as its done file names it.
+ * its own is staged under that place's name, as its done file names
+ * it, and goes alone; those in `room`'s shared trees go several at a
+ * time (trees-packed.ts).
  */
 async function stageTrees(
 	exec: Exec,
@@ -565,13 +568,14 @@ async function stageTrees(
 	largest: number,
 	watch: Stopwatch,
 	pins: Pins,
-	store: string | undefined,
+	room: RoomTrees | undefined,
 	untilRefused = false,
 	start?: Placing,
 ): Promise<TreeCarried[]> {
-	const trees: TreeCarried[] = [];
-	for (const path of paths) {
-		const within = await watch.step("tree", async () =>
+	const pack = (path: string) =>
+		// Timed since the step before it ended: for trees packed together
+		// that is the tree before, so the steps still sum to the time spent.
+		watch.step("tree", async () =>
 			withinShare(
 				await wholeOrNotRun<TreeCarried>(
 					exec,
@@ -583,7 +587,7 @@ async function stageTrees(
 							home,
 							owner,
 							pins.pinned(path) ? pins : undefined,
-							store,
+							room?.store,
 							startAt(path, start),
 						),
 					(why) => ({ kind: "refused", path, why }),
@@ -592,33 +596,16 @@ async function stageTrees(
 				largest,
 			),
 		);
-		trees.push(within);
-		if (within.kind !== "refused") continue;
-		watch.fail("tree");
-		if (untilRefused) break;
-	}
-	return trees;
-}
-
-/**
- * Each of `paths` as a quest's carry refused for `refused` answers it:
- * that one with its own why, one skipped (gone, or on no branch) with
- * its own, since it would never have gone, and every other held back
- * with it, whether it was staged or not yet tried. Where the carry is
- * held before any is staged, each is held back.
- */
-function heldBackWith(
-	refused: string,
-	paths: readonly string[],
-	staged: readonly TreeCarried[],
-): TreeCarried[] {
-	return paths.map(
-		(path) =>
-			staged.find((one) => one.kind !== "carried" && one.path === path) ?? {
-				kind: "refused",
-				path,
-				why: `held back, since ${refused} was refused and a hypha's own trees go together; its earlier carry stays as it was`,
-			},
+	const alone = (path: string) => startAt(path, start) !== undefined;
+	return packedInOrder(
+		paths,
+		(path) => !alone(path) && packsTogether(path, room),
+		pack,
+		(one) => {
+			if (one.kind !== "refused") return true;
+			watch.fail("tree");
+			return !untilRefused;
+		},
 	);
 }
 
