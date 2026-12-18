@@ -8,7 +8,10 @@ use super::*;
 use daemon_serve::asks::Ask;
 
 use crate::homekit::thermostat::{self, Mode, Running, Sensor, Writes};
-use crate::model::{Day, Role, ScreenApp, Thermostat};
+use crate::model::{Role, ScreenApp, Thermostat};
+
+#[path = "serve_home_day_tests.rs"]
+mod day;
 
 const THERMOSTAT: &str = "mac:02:00:00:00:00:0d";
 
@@ -160,49 +163,6 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
     );
     let held = served.held.lock().unwrap_or_else(PoisonError::into_inner);
     assert!(held.set.is_empty(), "the change was kept past a later read");
-}
-
-/// The served thermostat's day.
-fn day_now(served: &Served) -> Option<Day> {
-    served.house().and_then(|house| {
-        let mut devices = house.devices.into_iter();
-        devices.find_map(|device| device.thermostat?.day)
-    })
-}
-
-#[test]
-fn a_change_keeps_the_day_the_round_worked_out() {
-    let day = Day {
-        over_s: 3_600,
-        temperature_c: None,
-        humidity: None,
-        heating_s: 600,
-        cooling_s: 0,
-        settings: Vec::new(),
-    };
-    let with_day = golden_with(|said| {
-        Some(Thermostat {
-            day: Some(day.clone()),
-            ..said
-        })
-    });
-    let served = serving(Some(Words::launchers()));
-    served.network(&with_day);
-    served.mended(
-        THERMOSTAT,
-        Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
-    );
-    assert_eq!(
-        day_now(&served),
-        Some(day.clone()),
-        "the act's reading lost the day"
-    );
-    served.network(&with_day);
-    assert_eq!(
-        (thermostat_now(&served), day_now(&served)),
-        (Some((true, Some(21.5))), Some(day)),
-        "a round read before the act lost its day under the act's reading"
-    );
 }
 
 /// The golden record with each of its thermostats as `change` leaves it,

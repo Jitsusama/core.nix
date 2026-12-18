@@ -87,15 +87,7 @@ thermostat are net's alone, and `eero` keeps only what's eero's.
   each downstream channel's `lost_lately`, counted from the earliest
   reading since the modem last started and only once that reaches back an
   hour. The busy and lost concerns say them when they're known. And each
-  thermostat's `day` (`src/thermostat_day.rs`), once the day holds a
-  reading of it before this minute: `over_s`, how far back its readings
-  reach; `temperature_c` and `humidity`, each its `low` and `high` with
-  `low_at` and `high_at`, the first time it read so, this minute's
-  reading included; `heating_s` and `cooling_s`; and `settings`, each mode
-  with only the set points that mode holds to and its `held_s`, longest
-  first. A reading counts until the next, two minutes at most, so time
-  net didn't see, as across a suspend, isn't counted. Only a minute it
-  answered is kept, so a silent thermostat's day ends at its last answer.
+  thermostat's `day` (`src/thermostat_day.rs`).
 
 A figure keeps its unit in its key (`speed_mbps`, `power_dbmv`, `up_s`),
 and one a source doesn't give is `null`, never a guess. The day's figures
@@ -132,9 +124,8 @@ watch is told only what moved:
 The record's `collected_at` isn't served: a device and a source carry
 their own `read_at`, and the internet its `measured_at`. Health says each
 source's state, with its reason when it isn't answering.
-Each minute it also appends the figures that swing, each channel's losses,
-each radio's busy share and what each thermostat that answered read and
-was set to, to `$XDG_STATE_HOME/net/day.jsonl`, and
+Each minute it also appends the figures that swing to
+`$XDG_STATE_HOME/net/day.jsonl`, and
 reads the last day of them back before writing the record. The file is
 trimmed to the day about once an hour, through `day.jsonl.new` and a
 rename, and a line that doesn't parse is skipped, so a crash costs a
@@ -482,10 +473,7 @@ as `net devices NAME` is, saying when it was last on.
 The daemon serves the house to the launcher's Home place as ready rows
 (`src/home/rows.rs`, ../ready-rows), records of the kind `row` in the
 place `home`, which a watch names to hear: a row for each device, saying
-what it does and is set to, its figures in its drawer, a thermostat's
-past day among them (its ranges, heating, cooling and each setting held
-for a minute or more, though not when each low and high came), and when
-it was
+what it does and is set to, its figures in its drawer and when it was
 read as a time the shell words; inside it a row for each control; and
 inside each control a row for each value, a set point's every half
 degree three degrees either side of where it stands; and inside a TV a
@@ -524,7 +512,7 @@ as not answering with no power or app, rather than as the round had it,
 so its row doesn't go back to on once the launcher stops holding what it
 drew. What a done act changed is served before it's answered
 (`Served::mended`): a thermostat as it read just
-after the write, with the day the round worked out, kept over any round's reading taken before it or in its
+after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
 and one where eero lists the thermostat off the network, given up once
