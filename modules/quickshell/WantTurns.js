@@ -18,11 +18,13 @@
 // or its session, handed it at last, turned it back. The ask is then
 // served again as it was, saying when he answered and why the answer
 // could not be given, at the very raising that went by the bell: as
-// silent, and held on him the same. It rings once as an answer
-// turned back does, once for its row whichever of the two came
-// first, and is told by the daemon's own word for the why's kind,
-// never by its sentence (VV0WMB's ruling and DM2UB0's terms,
-// 2026-12-17).
+// silent, and held on him the same. It rings once for each answer of
+// his let go, and is told by the daemon's own word for the why's
+// kind, never by its sentence (VV0WMB's ruling and DM2UB0's terms,
+// 2026-12-17). A second answer to the same row, let go in its turn,
+// rings too: it is news after a new act of his, which he believes
+// given, and none comes without an answer of his before it (DM2UB0's
+// word, 2026-12-18).
 .pragma library
 .import "SessionLines.js" as SessionLines
 .import "Viewers.js" as Viewers
@@ -174,6 +176,38 @@ function weighedAt(rows, names) {
     return next;
 }
 
+// When he gave an answer, as a number its moments are told apart by:
+// the daemon's count of milliseconds, or the moment a written time
+// names. No number for one that says neither.
+function moment(at) {
+    const count = Number(at);
+    return Number.isFinite(count) ? count : Date.parse(at);
+}
+
+// Whether the answer he gave at `at`, let go on `row`, is newer than
+// each one the file (`rows`) keeps as weighed on that row, whatever
+// came of it. One whose moment can't be read is taken as newer: he
+// hears of an answer that could not be given sooner than he is left
+// believing it was.
+function letNewer(rows, row, at) {
+    const open = `${row} `;
+    const gave = moment(at);
+    return Object.keys(rows ?? {}).filter(name => name.startsWith(open))
+        .every(name => !(gave <= moment(name.slice(open.length))));
+}
+
+// What becomes of an answer the daemon let go as its ask stands:
+// "older" where it is no newer than one weighed on its row before
+// (`newer`), which the daemon served late and he has heard past,
+// "shown" where the window with his keys shows its session (`shows`,
+// asked only then, being a file's read), and "bell" otherwise.
+function letCame(newer, shows) {
+    if (!newer) {
+        return "older";
+    }
+    return shows() ? "shown" : "bell";
+}
+
 // The name the file keeps beside its rows once a shell that weighs
 // answers let go has heard the daemon: no row's, each of which opens
 // with an address in capitals. The first shell to weigh them finds
@@ -271,8 +305,9 @@ function again(rows, row, by) {
 // The journal's counts of them since the shell began, none yet: the
 // answers turned back heard, the bells rung and held for either kind,
 // those turned back past a row's first, and of those the daemon let
-// go, how many were weighed, how many said no kind, how many were
-// past their row's first and how many stood so as the shell began.
+// go, how many were weighed, how many said no kind, how many came
+// again no newer than one weighed on their row and rang for nothing,
+// and how many stood so as the shell began.
 function none() {
     return { all: 0, rang: 0, held: 0, twice: 0, gone: 0, kindless: 0, again: 0, stood: 0 };
 }
@@ -309,7 +344,7 @@ function letTallied(counts, what, by) {
     }
     return Object.assign({}, counts, { gone: counts.gone + 1,
         kindless: counts.kindless + (by === "" ? 1 : 0),
-        again: counts.again + (what === "twice" ? 1 : 0) });
+        again: counts.again + (what === "older" ? 1 : 0) });
 }
 
 // The counts with `many` more that stood let go as the shell began.
@@ -338,7 +373,7 @@ const WEIGHED = {
 // And of one the daemon let go.
 const LET_WEIGHED = {
     bell: WEIGHED.bell,
-    twice: "not the first answer to that ask to come back, so no want bell is asked",
+    older: "it is an older answer than one to that ask already let go, so no want bell is asked",
     shown: WEIGHED.shown,
     paired: "its session's own word of it came before, so nothing more is asked",
 };

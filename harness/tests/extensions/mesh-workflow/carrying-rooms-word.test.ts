@@ -47,7 +47,7 @@ afterEach(() => {
 	removeAll(made);
 });
 
-const ROOM = "v2s-gcp-provider-lane-1";
+const ROOM = "skiff-cloud-room-lane-1";
 const QUEST = "QEST-20261107-CARRYW";
 
 /** What a refusal by the word says of a tree a room's sessions share. */

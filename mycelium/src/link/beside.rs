@@ -1,5 +1,5 @@
-//! A build a room asks of a room beside it by name: a take said at
-//! the asking room's own socket, which no room has proved yet.
+//! A build a machine asks of a machine beside it by name: a take said at
+//! the asking machine's own socket, which no machine has proved yet.
 //!
 //! A room took a build from a room beside it only where that room's
 //! node had proved the build and passed it on, and from the machine
@@ -9,18 +9,17 @@
 //! rooms that take a build first (KP0L6A 0a50f54f), the machine that
 //! made them asked nothing.
 //!
-//! So a room asks a room beside it to take a build of mycelium where
-//! the take names its rooms and that room among them, and a room
-//! hands such a take to its node. Every room it restarts is one the
-//! asker named: it names its rooms, so it goes on from each to the
-//! rooms named and no others ([`crate::take::word`]). The build is
-//! held as any is, by the one key its node was started with and by
-//! its floor. And it is taken as a build passed on is, so the mark
-//! that keeps a room on the build it runs holds it
-//! ([`crate::take::passed::stays`]), which the machine that made the
-//! room lays over its link ([`super::brake`]). A room is asked so
-//! only where its end says it hands that brake on: an end from
-//! before it could be held by no hand but one at the room.
+//! So a machine asks a machine beside it to take a build of mycelium where
+//! the take names its machines and that machine among them, and a machine
+//! hands such a take to its node. Every machine it restarts is one the
+//! asker named: it names its machines, so it goes on from each to the
+//! machines named and no others ([`crate::take::word`]). The build is held
+//! as any is, by the one key its node was started with and by its floor.
+//! And it is taken as a build passed on is, so the mark that keeps a
+//! machine on the build it runs holds it ([`crate::take::passed::stays`]),
+//! which the machine that made it lays over its link ([`super::brake`]). A
+//! machine is asked so only where its end says it hands that brake on: an
+//! end from before it could be held by no hand but one at the machine.
 //!
 //! Only a room beside takes it so. A worker's node sends on a take
 //! that names any machine but the one its record says made it, and
@@ -332,8 +331,8 @@ impl<S: Store> End<S> {
     /// passed on to no end nothing proved
     /// ([`Self::passed_no_build_because`]), and one this machine's
     /// node says it let by only for naming the other end
-    /// ([`crate::take::Take::named`]) is asked only of a room beside
-    /// this one, and only as that room can be held
+    /// ([`crate::take::Take::named`]) is asked only of a machine beside
+    /// this one, and only as that machine can be held
     /// ([`Self::asks_no_worker_machine_beside_because`]). Any other take is
     /// the other machine's to judge.
     ///

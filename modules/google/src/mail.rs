@@ -12,6 +12,7 @@ use serde_json::Value;
 use crate::calendar;
 use crate::done::Done;
 use crate::invitation::{self, Invitation};
+use crate::sorted::Sort;
 
 /// What mail wants Joel, as Gmail's search writes it.
 pub const WANTS: &str = "in:inbox is:unread is:important";
@@ -72,6 +73,8 @@ pub struct Mail {
     /// its sender, whom the reply goes to, aren't among them.
     pub others: Vec<String>,
     pub subject: String,
+    /// Which sort of mail its headers say it is (sorted.rs).
+    pub sort: Sort,
     /// The meeting it's about, when Calendar sent it (invitation.rs).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub invitation: Option<Invitation>,
@@ -225,6 +228,7 @@ pub fn read(answer: &Value) -> Option<Mail> {
             &[header("Delivered-To"), header("From")],
         ),
         subject: header("Subject").trim().to_owned(),
+        sort: Sort::of(header),
         invitation: invitation::read(header("Subject").trim()),
         sent,
         went: if sent {
@@ -515,6 +519,7 @@ mod tests {
                 cc: String::new(),
                 others: Vec::new(),
                 subject: "Lunch?".into(),
+                sort: Sort::Direct,
                 invitation: None,
                 sent: false,
                 went: Vec::new(),

@@ -28,6 +28,7 @@ import {
 import { followHostStamps } from "../../../../extensions/quest-workflow/sessions/signal-stamp.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { load } from "../../../../extensions/quest-workflow/verbs/lifecycle.ts";
 import { followSessionLife } from "../../../../extensions/quest-workflow/wiring/session.ts";
 import {
 	isSessionStamp,
@@ -123,8 +124,10 @@ it("lists co-hosted peers, detaches only the closing lease and keeps its sibling
 		handle(a, pi, contexts("a"), { action: "create", title: "Shared host" }),
 	);
 	succeeded(created);
+	// Loaded past the tool's refusal of a second live session, as a start
+	// that restores its quest comes onto one.
 	const loaded = await withSession("b", () =>
-		handle(b, pi, contexts("b"), {
+		load(b, pi, contexts("b"), {
 			action: "load",
 			id: a.questId ?? undefined,
 		}),

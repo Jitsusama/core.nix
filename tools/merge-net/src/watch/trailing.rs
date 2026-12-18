@@ -183,14 +183,30 @@ fn gone(world: &dyn World, head: &str, broken: &[String]) -> Vec<String> {
 /// failed here, a folder's gate among it (`handed.rs`), so what
 /// passed here mends what was broken.
 pub fn failed_round(state: &State, head: &str, (ran, outcomes): (&[String], &[Outcome])) {
+    let (passed, unsent) = passed_and_unsent(ran, outcomes);
+    crate::green::failed_round(state, head, (&passed, &unsent));
+}
+
+/// Tell `green.rs` that the round at `head` ended with nothing
+/// failed and a test of `ran` that no builder took. It is the next
+/// round's base all the same, and that round is handed the test
+/// (`handed.rs`): until 18 December the round was looked at again
+/// at its own head, minute after minute, while main moved on.
+pub fn unsent_round(state: &State, head: &str, (ran, outcomes): (&[String], &[Outcome])) {
+    let (passed, unsent) = passed_and_unsent(ran, outcomes);
+    crate::green::unsent_round(state, head, (&passed, &unsent));
+}
+
+/// The tests of `ran` that passed, on a first run or a second, and
+/// those no builder took.
+fn passed_and_unsent(ran: &[String], outcomes: &[Outcome]) -> (Vec<String>, Vec<String>) {
     let came = |as_one: &dyn Fn(Outcome) -> bool| -> Vec<String> {
         let tests = ran.iter().zip(outcomes);
         let tests = tests.filter(|(_, outcome)| as_one(**outcome));
         tests.map(|(test, _)| test.clone()).collect()
     };
     let passed = came(&|outcome| matches!(outcome, Outcome::Passed | Outcome::Flaky));
-    let unsent = came(&|outcome| outcome == Outcome::Unsent);
-    crate::green::failed_round(state, head, (&passed, &unsent));
+    (passed, came(&|outcome| outcome == Outcome::Unsent))
 }
 
 /// What a round that passed at `head` says, naming each test that goes

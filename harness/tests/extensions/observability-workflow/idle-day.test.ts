@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	CLOSE_OFFERS,
 	COUNT_STARTS_MOST,
 	COUNTING_STALE_MS,
 	claimCount,
@@ -20,6 +21,8 @@ import {
 	DAY_SETTLES_MS,
 	dayToCount,
 	idleDayPath,
+	offeredSign,
+	sayOffered,
 	startCount,
 } from "../../../extensions/observability-workflow/idle-day.ts";
 import { fakePi } from "../../support/fake-pi.ts";
@@ -40,9 +43,24 @@ afterEach(() => {
 	rmSync(folder, { recursive: true, force: true });
 });
 
-/** Have `day` counted: its sums stand in the folder. */
-function counted(day: string): void {
-	writeFileSync(idleDayPath(day, folder), "{}\n");
+/** What a close prints of the sections `offered`, each written. */
+const printed = (offered: readonly string[]) =>
+	offered.map((section) => `- ${section}: written, 1 rows\n`).join("");
+
+/**
+ * Have `day` counted: its sums stand in the folder, with the sign
+ * that their close offered `offered`.
+ */
+function counted(day: string, offered: readonly string[] = CLOSE_OFFERS): void {
+	countedByOlder(day);
+	sayOffered(idleDayPath(day, folder), printed(offered));
+}
+
+/** Have `day` counted as an older harness did: its sums, and no sign. */
+function countedByOlder(day: string): void {
+	const path = idleDayPath(day, folder);
+	writeFileSync(path, "{}\n");
+	rmSync(offeredSign(path), { force: true });
 }
 
 /** A marker of `day`'s count, started `starts` times, the last at `at`. */
@@ -79,6 +97,41 @@ describe("the day a worker machine counts", () => {
 			dayToCount(now, folder),
 			"seven days back are counted, and an eighth is never asked for",
 		).toBeUndefined();
+	});
+
+	it("is the day before again where an older harness counted it", () => {
+		const now = MIDNIGHT + DAY_SETTLES_MS;
+		countedByOlder(YESTERDAY);
+		expect(dayToCount(now, folder), "no sign of what was offered").toBe(
+			YESTERDAY,
+		);
+		counted(YESTERDAY, CLOSE_OFFERS.slice(0, 1));
+		expect(dayToCount(now, folder), "a close that offered fewer").toBe(
+			YESTERDAY,
+		);
+		counted(YESTERDAY);
+		countedByOlder("2026-11-11");
+		expect(
+			dayToCount(now, folder),
+			"a day further back keeps the count it has",
+		).toBe("2026-11-10");
+		claimed(YESTERDAY, COUNT_STARTS_MOST, now - DAY_MS);
+		countedByOlder(YESTERDAY);
+		expect(
+			dayToCount(now, folder),
+			"a second count that failed as often as one is started is given up",
+		).toBe("2026-11-10");
+	});
+
+	it("says a section its close left out as offered all the same", () => {
+		const path = idleDayPath(YESTERDAY, folder);
+		sayOffered(
+			path,
+			"## Counts\n\n- waits-on-one: left out: two realms\n- asks-reached: written, 1 rows\n",
+		);
+		expect(readFileSync(offeredSign(path), "utf8")).toBe(
+			"waits-on-one\nasks-reached\n",
+		);
 	});
 
 	it("passes over a day whose count was started as often as one is", () => {

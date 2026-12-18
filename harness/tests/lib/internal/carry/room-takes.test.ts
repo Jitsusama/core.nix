@@ -27,7 +27,7 @@ import {
 import { git } from "../../../support/git-fixture.ts";
 import { bareOrigin, cloneAt, exec, removeAll } from "./support/machines.ts";
 
-const ROOM = "v2s-gcp-provider-lane-1";
+const ROOM = "skiff-cloud-room-lane-1";
 
 let root: string;
 let here: LeavingFrom;

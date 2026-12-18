@@ -26,6 +26,11 @@ mod read;
 #[path = "main_unreached_tests.rs"]
 mod unreached;
 
+/// Cases of a pick for a session this machine only hears of, in a
+/// file of their own for the same reason.
+#[path = "main_relayed_tests.rs"]
+mod relayed;
+
 /// Cases of who may clear an answer of his that reached nobody, in a
 /// file of their own for the same reason.
 #[path = "main_ungiven_tests.rs"]

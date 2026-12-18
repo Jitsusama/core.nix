@@ -21,6 +21,10 @@ mod asked_twice;
 mod ended_well;
 // And how the session itself said it ended, carried in its record.
 mod said_itself;
+// A starter's end, which asks the lane's session for its own words.
+mod words_first;
+// And of a lane parked, or in a turn as its wait runs out.
+mod words_parked;
 
 /// What the end skiff tells of `session` says of how its hold ended:
 /// how, the code, the signal, and what the node knew its hold by.

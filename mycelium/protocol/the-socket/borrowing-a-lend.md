@@ -749,6 +749,51 @@ longer given is out of the node's reach, so what it wrote there is
 left to run out where it is. Without `--feeds-dir` nothing is
 written, and the log says so once.
 
+A worker passes on to a machine beside it what its own lender fed
+it, so a machine just started holds its tokens as its nearest link
+comes up and not only as its lender's does. Each `"Hands"` a lender
+says to a worker it feeds carries
+`"would_feed": {"prefix", "not_prefix"?, "cut"?}`, the machines it
+would feed, read as the hand is made and kept nowhere: `prefix` each
+prefix one entry of its lend file says, `not_prefix` each prefix more
+than one says, and `cut` each machine nothing is passed on to: one
+cut off; one an entry names whole, which only its lender feeds; and
+`*` where every machine is cut off or the cuts can't be read. A look that
+finds them changed, as by a cut of another machine, hands at once, so
+a cut reaches every worker within a minute of it; until then a worker
+passes on by what it was last told. A worker passes on only over a
+link its node keeps, to an end that takes hands and that something
+proved as a machine beside it as the link opened, as for a lend
+asked beside; only where the longest of the prefixes it was told
+that starts that machine's name is in `prefix`, the name is not in
+`cut` and its own cuts don't cut it off; only the tokens its
+lender's last hand carried that still stand, each with its name,
+token and `until` unchanged; and only while that hand is no older
+than twenty minutes, so a worker whose lender has stopped handing
+to it stops.
+It mints none and keeps them, with what its lender would feed, in
+memory alone. A lender that says no `would_feed`, as a node from
+before this, has nothing passed on, and so has one whose `would_feed`
+can't be read whole, the log saying why once a change and never what
+it held; the hand itself is taken all the same. What it passes on it
+says as a `"Hands"` of no key whose `lend` is
+`{"vms": [], "budgets": {}, "passed_on": true}`, as the link comes
+up, within a minute of what it holds changing and every ten minutes;
+a node from before this reads that as a take-back from a machine it
+doesn't borrow from, and lets it pass. The end that takes one keeps
+`passed_on` only where its own link proved the other end a machine
+beside it, and takes it off any other hand, so the node reads its
+link's judgement and never the far end's word. A node that borrows
+from a machine writes what a machine beside passes on, into the same
+folders and record, only until that machine's first hand since the
+node started: from then its lender's hands alone write or end a
+token, that first hand takes away each token a machine beside passed
+on whose name it carries none of, and a take-back that carries none
+takes them all away. Where that hand never comes, each ends as its
+`until` says. What a machine beside passed on is never passed on
+again: a loan is never lent on. The log of each end names the machine
+and the feeds, never a token.
+
 #### What a Model's Lend May Spend
 
 A model's lend spends money, so the lender, which alone sees the

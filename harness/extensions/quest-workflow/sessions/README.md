@@ -85,6 +85,10 @@ of every session is here.
   sealed it, for that look where a node says home ended one a worker
   machine still holds open: its status, and its Journey naming the
   scratch and trees that still stand here. It removes nothing.
+- `one-at-the-tip.ts`: `extend` and `inoculate` refuse to put a
+  second live session at a hypha's tip, read from its records and
+  from the cells present on the mesh, and say how a piece of its
+  work is started: a ramus, or from a room a cell of its own.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its hypha left as it ended.
 - `left-close.ts`: what a close the person left is told, and the

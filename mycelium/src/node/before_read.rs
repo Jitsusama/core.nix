@@ -52,15 +52,14 @@
 //! the store is read: the loop ran through the read before this,
 //! and judged at each presence a link's end wrote of another
 //! machine's sessions. A judgement tells the links, keeps what is
-//! seated, and looks at what the room's parked seats are owed
-//! (`worker::rouse`): that look reads the lines that landed since
-//! this node watched and leaves its floor where it was until the
-//! store's are read, then looks again as that read hands them over.
-//! So a seat is woken for a line the store held no sooner than it
-//! was, and for none it would not have been, and no session is
-//! woken or started off a part. The records made of the
-//! messages, the unanswered, the ties and the latest of each group,
-//! are made on the node's thread with what it holds and made again
+//! seated, and looks at what the machine's parked sessions are owed
+//! (`worker::rouse`): that look reads the lines that landed since this node
+//! watched and leaves its floor where it was until the store's are read,
+//! then looks again as that read hands them over. So a session is woken for
+//! a line the store held no sooner than it was, and for none it would not
+//! have been, and no session is woken or started off a part. The records
+//! made of the messages, the unanswered, the ties and the latest of each
+//! group, are made on the node's thread with what it holds and made again
 //! as the read ends, as they were while it ran, and no client reads
 //! one before then.
 //!

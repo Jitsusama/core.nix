@@ -108,12 +108,14 @@ pub(crate) fn end_asked(folder: &Path, id: &str, asker: &Asker, own: bool) -> io
 /// ([`super::beside::ended`]), as the node's own socket ends a hold
 /// for its starter and in the words its log says that in: that lane
 /// alone ([`end_asked`]), a cell's end as any other, so what it
-/// sprouted lives.
+/// sprouted lives, once its session was asked for its own words
+/// ([`Shared::words_first`]).
 pub(super) async fn for_its_starter<S: Store>(
     shared: &Shared<S>,
     (address, below): (&str, &str),
     held: &str,
 ) -> Result<Ending, String> {
+    shared.words_first(held, address).await;
     let (folder, id) = (shared.held.clone(), held.to_owned());
     let starter = Asker::Starter(address.to_owned());
     let ended = tokio::task::spawn_blocking(move || end_asked(&folder, &id, &starter, false));

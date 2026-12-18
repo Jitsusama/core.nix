@@ -39,6 +39,23 @@ afterEach(() => removeAll(made));
 
 const { carried, arriveAt } = arrivals(made);
 
+/**
+ * What an arrival that is told its own lines, notes or timings is given
+ * beside them: the handover at `from`, taken up on a machine of its own,
+ * on a clock that moves only as it is slept on.
+ */
+function taking(from: string) {
+	return {
+		exec,
+		from,
+		session: SESSION,
+		home: folder(made, "arriving"),
+		scratch: scratchOf(from),
+		sessions: folder(made, "store"),
+		clock: fakeClock(),
+	};
+}
+
 describe("timing an arrival", () => {
 	it("times each step, from waiting for the done file to placing the session", async () => {
 		const { from } = await carried(undefined, {
@@ -175,13 +192,7 @@ describe("timing an arrival", () => {
 		const timings: Timed[] = [];
 
 		const whole = await arrive({
-			exec,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
+			...taking(from),
 			say: (line) => said.push(line),
 			signal: stop.signal,
 			takeNotes: async (_quest, notes) => {
@@ -222,13 +233,7 @@ describe("timing an arrival", () => {
 		let noted = false;
 
 		const whole = await arrive({
-			exec,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
+			...taking(from),
 			say: (line) => {
 				said.push(line);
 				if (line.kind === "tree") stop.abort("a person stopped it");
@@ -264,13 +269,7 @@ describe("timing an arrival", () => {
 		const timings: Timed[] = [];
 
 		const whole = await arrive({
-			exec,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
+			...taking(from),
 			say: (line) => {
 				said.push(line);
 				if (line.kind === "sessions") stop.abort("a person stopped it");
@@ -314,13 +313,7 @@ describe("timing an arrival", () => {
 		const timings: Timed[] = [];
 
 		const whole = await arrive({
-			exec,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
+			...taking(from),
 			say: () => {},
 			takeNotes: () => Promise.reject(new Error("the store is locked")),
 			timed: (timed) => {
@@ -347,13 +340,7 @@ describe("timing an arrival", () => {
 		const timings: Timed[] = [];
 
 		const arriving = arrive({
-			exec,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
+			...taking(from),
 			say: (line) => {
 				if (line.kind === "tree") throw new Error("its output is closed");
 			},
@@ -373,13 +360,7 @@ describe("timing an arrival", () => {
 		const { from } = await carried();
 
 		const whole = await arrive({
-			exec,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
+			...taking(from),
 			say: () => {},
 			takeNotes: async (_quest, notes) => notes.length,
 			timed: () => {
@@ -399,13 +380,8 @@ describe("timing an arrival", () => {
 		const timings: Timed[] = [];
 
 		const arriving = arrive({
+			...taking(from),
 			exec: failing,
-			from,
-			session: SESSION,
-			home: folder(made, "arriving"),
-			scratch: scratchOf(from),
-			sessions: folder(made, "store"),
-			clock: fakeClock(),
 			say: () => {},
 			takeNotes: async (_quest, notes) => notes.length,
 			timed: (timed) => {

@@ -30,6 +30,7 @@ import {
 	seatSessionsIfRead,
 	withSeatSessions,
 } from "../sessions/seat-sessions.ts";
+import { HyphaeById, HyphaeUnder } from "./by-id.ts";
 import type {
 	DiscoveryError,
 	DiscoveryResult,
@@ -149,7 +150,13 @@ export function merged(
 		...last.errors.filter((error) => !among(error.path)),
 		...found.errors,
 	];
-	return { index: { quests, children: childrenOf(quests) }, errors };
+	return {
+		index: {
+			quests: new HyphaeById(quests),
+			children: new HyphaeUnder(childrenOf(quests)),
+		},
+		errors,
+	};
 }
 
 /** The root entry `path` sits in, or "" for a path not under the root. */
@@ -463,5 +470,11 @@ function walkEntries(
 		});
 	}
 
-	return { index: { quests, children }, errors };
+	return {
+		index: {
+			quests: new HyphaeById(quests),
+			children: new HyphaeUnder(children),
+		},
+		errors,
+	};
 }

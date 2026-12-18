@@ -24,7 +24,8 @@
 # for their case or the marks beside them: the code host's name is one
 # only with its capital and where no path of a program's names lead to it,
 # since another crate has a type of that name, and the build program's
-# three letters only as a word of their own. A zone's top folder after two
+# three letters only as a word of their own, which the end of a hyphened
+# name isn't: a lock maker's name ends in them. A zone's top folder after two
 # slashes isn't one where a file's address in a home folder puts them
 # there. A line stands-alone-waits already counts, by one of
 # its eight spellings, is that list's and isn't counted here, so no line is
@@ -43,7 +44,7 @@ let
     ''(?<!::)\bDelta\b(?!::)|(?i:\bdelta[-_](?:token|provider|changes?|review|skill|host|api)\b)''
     ''\bdelta/config\b''
     ''(?i:\bmeteorite\b)''
-    ''\btec\b''
+    ''(?<![\w-])tec\b''
     ''\bdev (?:up|tree|cd)\b''
     ''\bdt (?:pr|get|undo|modify|submit|key)\b''
     ''\bTool Gateway\b|\btool_gateway_''

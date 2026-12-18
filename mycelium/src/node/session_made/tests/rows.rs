@@ -358,6 +358,28 @@ async fn a_stubs_row_says_whether_a_pick_made_here_can_cross() {
     );
 }
 
+// A Mac's kernel names no unit of a process, yet it tells which
+// process launchd itself started, and its node proves a surface by
+// that. So a pick made on a Mac that declares a prover crosses as
+// one made on a Linux machine does: a row that said it couldn't
+// would keep the choices off every desk there for good.
+#[tokio::test]
+async fn a_stubs_row_on_a_mac_whose_kernel_tells_of_launchds_jobs_says_a_pick_crosses() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("h-1", "kestrel", stub(("h-1", "HERON1"), &asking()));
+    let mut skiff = skiff(dir.path(), &store);
+    skiff.declared = declaring_a_prover(dir.path());
+    let mac = dir.path().join("mac");
+    std::fs::create_dir_all(mac.join("kernel")).expect("what a Mac's kernel tells is laid");
+    skiff.processes = Arc::new(Processes::Listed(mac));
+    assert_eq!(
+        said(&skiff, "session")["session:h-1"]["picks_cross"],
+        json!(true),
+        "a pick crosses from a Mac whose node can prove a surface by launchd's own start"
+    );
+}
+
 #[tokio::test]
 async fn a_stub_told_again_keeps_the_time_its_session_began_to_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");

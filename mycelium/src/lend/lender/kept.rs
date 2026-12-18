@@ -223,6 +223,7 @@ impl Keeps {
             lend: kept.lend,
             key: kept.key,
             feeds: Vec::new(),
+            would_feed: None,
         };
         Ok(Some((hands, ago)))
     }

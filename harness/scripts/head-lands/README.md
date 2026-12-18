@@ -17,13 +17,19 @@ them and what to do with each answer.
   While it waits it says so in the road's folder, `waits/` and the
   run's name, holding the pid of a live program named for the run: a
   road that reads that file says nothing on the mesh of an end a
-  writer's own program is about to read.
+  writer's own program is about to read. A waiter that dies under
+  the lay is started again and said anew. Where the head moves a file
+  `tools/merge-net/his-side.txt` lists, it says as it lays that a
+  his-side reader must read the head, so the writer asks for that
+  read while the run goes and not at its end.
 - `laid-run.sh`: the run it lays, as that run's `run.sh`, which runs
   on the run machine in its own folder. It runs the harness's whole gate (`../hgate-run.sh`, as
   origin's main holds it) at what git makes of main and the head,
   beside the checks the change moved; weighs the merged folder where
   main moved it meanwhile, or gates again where that can't weigh the
-  move; and last asks `merge-net ready`, naming what each left. Its
+  move; and last asks `merge-net ready`, naming what each left. Where
+  ready's one no is that no his-side reader has read the head yet, it
+  asks again for fifteen minutes, for a read written meanwhile. Its
   `out/result.txt` opens `GREEN`, `RED` or `NOT RUN`.
 
 Both live in a folder of their own, and not beside the gate's scripts,

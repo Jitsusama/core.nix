@@ -76,3 +76,26 @@ fn a_key_the_window_takes_a_paste_and_a_key_let_go_say_nothing() {
     let heard = rows.iter().any(|row| row.trim() == "170 170");
     assert!(heard, "the cell heard the paste and the key: {rows:?}");
 }
+
+#[test]
+fn a_key_let_go_that_a_cell_asks_to_be_sent_is_sent_and_says_nothing() {
+    // A cell that asks to be told how each key was pressed is sent
+    // one let go, which is still no key he pressed there.
+    let asks = "stty raw -echo; printf '\\033[>3u'; echo ready; \
+                dd bs=1 count=1 2>/dev/null | od -An -to1; sleep 30";
+    let mut opened = opened(asks);
+    opened.until("ready");
+    opened.window.clipboard.here = crossing::here::Here::named("wren");
+    opened.gives();
+    let told = hears(&mut opened);
+    let mut let_go = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE);
+    let_go.kind = KeyEventKind::Release;
+    let let_go = Told::Terminal(Event::Key(let_go), Instant::now());
+    opened.window.hear(let_go).expect("it hears");
+    let said = told.try_iter().count();
+    assert_eq!(said, 0, "a key let go was said pressed at the cell");
+    // What the cell was sent begins as an escape does.
+    let (rows, _) = opened.until("033");
+    let heard = rows.iter().any(|row| row.trim() == "033");
+    assert!(heard, "the cell was sent no key let go: {rows:?}");
+}

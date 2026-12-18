@@ -18,7 +18,14 @@ import {
 } from "../../../lib/mesh/biddings.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../support/worker-node.ts";
-import { AT, arranged, bid, CHANGE, OF } from "./support/bidden-records.ts";
+import {
+	AT,
+	arranged,
+	bid,
+	CHANGE,
+	lists,
+	OF,
+} from "./support/bidden-records.ts";
 
 const listing = (...records: object[]) => JSON.stringify({ id: 2, records });
 
@@ -180,16 +187,6 @@ describe("the bid a row's choice carries", () => {
 		expect(choiceBidFrom(said)).toBeUndefined();
 	});
 });
-
-/** A node that speaks the daemon interface and lists `held` by kind. */
-const lists = (held: Record<string, object[]>) =>
-	node((asked) => {
-		if (asked.ask === "hello") return ['{"id":1,"domain":"node"}'];
-		const records = held[String(asked.kind)];
-		return records === undefined
-			? ['{"id":2,"error":{"code":"unknown-kind","message":"none such"}}']
-			: [JSON.stringify({ id: 2, records })];
-	});
 
 describe("asking a machine's node what the person bid", () => {
 	useStandInNode();

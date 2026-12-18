@@ -1,6 +1,6 @@
-//! The tests of what the person's stop of agents' starts keeps of a
-//! room whose machine is gone for good: one the node's book holds
-//! released, with none made under its name since, that no link
+//! The tests of what the person's stop of agents' starts keeps of an
+//! agents' machine whose machine is gone for good: one the node's book
+//! holds released, with none made under its name since, that no link
 //! reaches. They lean on the node and links of `machines_stopped.rs`.
 //!
 //! The node keeps which rooms its stop stopped until each is let go

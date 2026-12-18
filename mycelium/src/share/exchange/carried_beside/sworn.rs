@@ -14,7 +14,12 @@
 //! make booked it over, so it keeps nothing of a worker beside its
 //! book of makes and can judge the word of one long gone, and a
 //! machine made again under a name at another place holds another
-//! key than the one before it. The
+//! key than the one before it. A worker no make booked, which that
+//! machine's own dial reached at a place that is the worker's name,
+//! is given a key of its name alone ([`HeldBy::Place`]), derived
+//! under other words than any make's: the book keeps no way to read
+//! once such a worker is gone, and the key is all that says this
+//! machine once held a worker to that name. The
 //! worker a session leaves says the worker it goes to the carry's
 //! line with its hash under that key ([`swear`]). That worker keeps
 //! the line ([`Places::keep_sworn`]) and tells the machine that made
@@ -59,6 +64,22 @@ const TOLD: &str = "sworn-told";
 /// What the key a worker's key is hashed under is derived for.
 const CONTEXT: &str =
     "mycelium 2026-12-17 the key a made worker swears its carries by, of its name and its way";
+
+/// What the key of a worker no make booked is hashed under is
+/// derived for, so no make's key of a name is that name's own.
+const PLACED_CONTEXT: &str =
+    "mycelium 2026-12-18 the key a worker at a place of its name swears its carries by";
+
+/// What held a worker to its name before it said one, which its key
+/// is of beside that name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldBy<'a> {
+    /// A make of this machine's that booked the name over this way.
+    Make(&'a str),
+    /// This machine's own dial by a provider's program at a place
+    /// that is the name, which no make booked.
+    Place,
+}
 
 /// How many sworn lines a machine keeps of one worker beside it.
 pub const KEPT_OF_ONE: usize = 32;
@@ -107,11 +128,19 @@ fn key_read(text: &str) -> Option<[u8; 32]> {
     (text.len() == 64).then(|| *hash.as_bytes())
 }
 
-/// The key of worker `name`, which a make booked over `way`, under
-/// a maker's `secret`: the two hashed as a line's words are
-/// ([`hashed`]), so no make of the name at another place shares it.
-fn key_of(secret: &[u8; 32], name: &str, way: &str) -> [u8; 32] {
-    *hashed(&blake3::derive_key(CONTEXT, secret), &[name, way]).as_bytes()
+/// The key of worker `name`, held to that name as `held` says, under
+/// a maker's `secret`. One a make booked has its name and the way
+/// hashed as a line's words are ([`hashed`]), so no make of the
+/// name at another place shares it. One at a place of its name has
+/// its name alone, under what the secret derives for such a worker
+/// and no make ([`PLACED_CONTEXT`]), so whatever way a make of that
+/// name is booked over, the two keys differ.
+fn key_of(secret: &[u8; 32], name: &str, held: HeldBy<'_>) -> [u8; 32] {
+    let key = match held {
+        HeldBy::Make(way) => hashed(&blake3::derive_key(CONTEXT, secret), &[name, way]),
+        HeldBy::Place => hashed(&blake3::derive_key(PLACED_CONTEXT, secret), &[name]),
+    };
+    *key.as_bytes()
 }
 
 /// The five words `line` says ([`SAID`]), where it says each as text
@@ -284,9 +313,10 @@ impl Places {
         }
     }
 
-    /// The key this machine gives `worker`, one a make of its booked
-    /// over `way`, to swear its carries by: its one secret hashed
-    /// with the worker's name and that way.
+    /// The key this machine gives `worker`, one it held to that name
+    /// as `held` says, to swear its carries by: its one secret
+    /// hashed with the worker's name, and with the way a make of
+    /// its booked that name over where one did ([`HeldBy`]).
     /// A machine that keeps no secret makes one first, drawn from
     /// the system and laid whole, so two links that open at once
     /// read the same. One that lost its secret makes another, and
@@ -295,12 +325,12 @@ impl Places {
     /// # Errors
     ///
     /// When the secret can't be read, drawn or laid.
-    pub fn swears_by(&self, worker: &str, way: &str) -> io::Result<SwornBy> {
+    pub fn swears_by(&self, worker: &str, held: HeldBy<'_>) -> io::Result<SwornBy> {
         let secret = match self.sworn_secret()? {
             Some(secret) => secret,
             None => self.sworn_secret_made()?,
         };
-        let key = blake3::Hash::from_bytes(key_of(&secret, worker, way));
+        let key = blake3::Hash::from_bytes(key_of(&secret, worker, held));
         Ok(SwornBy(key.to_hex().to_string()))
     }
 
@@ -367,20 +397,23 @@ impl Places {
 
     /// Whether `line`, a sworn line a worker this machine made told
     /// it of, bears the hash of its words under the key this machine
-    /// gave the worker the line says the session left, one a make
-    /// booked over `way`: so that worker swore it, or one that holds
-    /// its key, and no machine made under its name over another way.
-    /// Never where this machine keeps no secret.
+    /// gave the worker the line says the session left, one it held
+    /// to that name as `held` says: so that worker swore it, or one
+    /// that holds its key, and no machine made under its name over
+    /// another way, nor one held to it otherwise. The name is the
+    /// line's own word, read as it is written: a line that names a
+    /// worker this machine said no such key holds under no key any
+    /// end was said. Never where this machine keeps no secret.
     ///
     /// # Errors
     ///
     /// When the secret can't be read.
-    pub fn sworn_holds(&self, line: &Value, way: &str) -> io::Result<bool> {
+    pub fn sworn_holds(&self, line: &Value, held: HeldBy<'_>) -> io::Result<bool> {
         let (Some(words), Some(secret)) = (said(line), self.sworn_secret()?) else {
             return Ok(false);
         };
         let sworn = blake3::Hash::from_hex(says(line, SWORN)).ok();
-        let under = hashed(&key_of(&secret, words[0], way), &words);
+        let under = hashed(&key_of(&secret, words[0], held), &words);
         // A hash is compared in time that tells nothing of where two
         // differ.
         Ok(sworn.is_some_and(|sworn| sworn == under))
