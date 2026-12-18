@@ -17,12 +17,24 @@
  * began a turn after it, which it does only from idle
  * (../automated.ts). A run no message ended and no such turn
  * followed is read as still going, so what can't be told is theirs.
+ *
+ * A log that rolled holds only what the model still saw
+ * (./rollover.ts), so the line that began the run under way may
+ * stand in the log it left. Where such a log holds no line of
+ * theirs and nothing in it ended a run, that can't be told, and it
+ * is theirs too.
+ *
+ * A record made before this rule names the person wherever they had
+ * ever typed to its maker, so a close reads the same of the run a
+ * hypha was made in, from its maker's log up to its making
+ * (../quest/sessions/made-aside.ts).
  */
 
 import { automatedReasonOf } from "../automated.ts";
 import { isRecord } from "../record.ts";
 import { userTextOf } from "./driven.ts";
 import { commandLine, ownLines, startDoubted } from "./person-behind.ts";
+import { rolledFrom } from "./rollover.ts";
 
 /** Whether the log entry `entry` ends a run, or is a turn the harness began. */
 function endsTheirRun(entry: unknown): boolean {
@@ -42,7 +54,8 @@ function endsTheirRun(entry: unknown): boolean {
  * person's, a page's line and an open's unvouched words among
  * theirs: their newest line stands in it, and nothing after that
  * line ended the run or began another. False where the log holds no
- * line of theirs.
+ * line of theirs, but for one that rolled and holds no end of a run
+ * either: the run under way may have begun in the log it left.
  */
 export function runOnTheirLine(
 	branch: readonly unknown[],
@@ -50,6 +63,8 @@ export function runOnTheirLine(
 	doubted: boolean = startDoubted(),
 ): boolean {
 	const newest = ownLines(branch, args, doubted, true).at(-1);
-	if (newest === undefined) return false;
+	if (newest === undefined) {
+		return rolledFrom(branch) !== undefined && !branch.some(endsTheirRun);
+	}
 	return !branch.slice(branch.lastIndexOf(newest.entry) + 1).some(endsTheirRun);
 }

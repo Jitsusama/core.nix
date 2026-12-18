@@ -214,7 +214,7 @@ function entryIn(line: Buffer): unknown {
  * that went on to a tool kept only as that. Nothing for any other,
  * and nothing for a line cut short.
  */
-function turnIn(line: Buffer): unknown {
+export function turnIn(line: Buffer): unknown {
 	const reply = line.includes(REPLY.said);
 	if (reply && line.includes(REPLY.went)) return WENT_ON;
 	if (!reply && !MAY_BE_TYPED.some((mark) => line.includes(mark))) {
@@ -235,7 +235,7 @@ function turnIn(line: Buffer): unknown {
  * the default), or nothing where it is no file that can be read. It
  * is read a piece at a time, so a long log is never held whole.
  */
-function entriesIn(
+export function entriesIn(
 	path: string,
 	entryOf: (line: Buffer) => unknown = entryIn,
 ): unknown[] | undefined {
@@ -345,6 +345,18 @@ export function wroteInAnother(
 		if (said.wrote !== undefined) after = newerAsk(after, said.wrote);
 	}
 	return after ?? (unread ? "unread" : undefined);
+}
+
+/**
+ * The sessions on the hypha at `questDir`, by id: each its record
+ * lists, as `listed`, and each another machine keeps beside its
+ * README, where those can be read.
+ */
+export function sessionsOn(
+	questDir: string,
+	listed: readonly QuestSession[],
+): string[] {
+	return [...listed.map((one) => one.id), ...(keptBeside(questDir) ?? [])];
 }
 
 /**

@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { automatedText } from "../../../../lib/internal/automated.ts";
+import { ROLLOVER_RECORD } from "../../../../lib/internal/session/rollover.ts";
 import { runOnTheirLine } from "../../../../lib/internal/session/run-on-their-line.ts";
 
 /** A line a log keeps as a user's, typed or handed by the harness. */
@@ -29,6 +30,13 @@ const said = (stopReason: string) => ({
 
 /** What a tool answered, as a log keeps it. */
 const answered = { type: "message", message: { role: "toolResult" } };
+
+/** What a log that rolled from another keeps of the roll. */
+const rolled = {
+	type: "custom",
+	customType: ROLLOVER_RECORD,
+	data: { parentSession: "older.jsonl", parentLeaf: "m9", carried: {} },
+};
 
 /** Whether a log's run under way is on a line of theirs, no words handed at its start. */
 const theirs = (log: readonly unknown[]) => runOnTheirLine(log, [], false);
@@ -63,5 +71,17 @@ describe("the run under way in a session", () => {
 
 	it("is on no line of theirs where they typed none", () => {
 		expect(theirs([automated, said("toolUse")]), "no line").toBe(false);
+	});
+
+	it("is read as theirs where the log rolled and holds neither a line of theirs nor the end of a run, since the log it left may hold the line that began this one", () => {
+		const log = [said("toolUse"), answered, rolled, said("toolUse")];
+
+		expect(theirs(log), "a run begun before the roll").toBe(true);
+	});
+
+	it("is on no line of theirs in a log that rolled once a run has ended in it", () => {
+		const log = [rolled, said("stop"), automated, said("toolUse")];
+
+		expect(theirs(log), "a run begun in this log").toBe(false);
 	});
 });

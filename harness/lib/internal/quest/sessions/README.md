@@ -13,6 +13,8 @@ whether a spawn's answer says a session was started, the
 seed a sprouted session keeps in its own log, whether the person
 wrote in a session on a hypha other than the one closing it, read
 from those sessions' logs on this machine, a log without the lines
-of theirs that only answered what its session asked, and the necromass each
+of theirs that only answered what its session asked, whether a
+hypha whose record names the person was made by a session's own
+judgement, read from its maker's log, and the necromass each
 cell leaves its hypha as it ends, read from the humus core's sweep
 writes.

@@ -14,7 +14,9 @@
  * in a run on a line of theirs, and else the quest its session is
  * on, which closes it on its own word. One led by another that
  * names no asker is that quest's work too, and never theirs
- * (lib/internal/quest/fields/asker.ts). Where a session means to
+ * (lib/internal/quest/fields/asker.ts), and one made before that
+ * names them is read again by its maker's log as it closes
+ * (../sessions/says-at-close.ts). Where a session means to
  * conclude the quest it has loaded, one of theirs, with something
  * open, or to retire it, nothing is sealed: the act is held for
  * their word (lib/guardian/wanted.ts). Their yes on its row, or a
@@ -194,6 +196,7 @@ import {
 	leftRefused,
 	yesForWhatItShowed,
 } from "../sessions/left-close.ts";
+import { journalMadeAside, saysAtClose } from "../sessions/says-at-close.ts";
 import {
 	heldByUnanswered,
 	heldByWriting,
@@ -652,15 +655,20 @@ export function sealHeld(
 	// may have asked, or one where the newest line they typed in its
 	// session has no finished reply. The logs are read last.
 	// Whose it is goes by the one judge a session's own end reads too.
+	// A record that names them is read by its making first.
+	const record = saysAtClose(state, quest, session);
 	const judged = whoseWork({
-		says: recordSays(discoverQuests(state.questsRoot).index, quest),
+		says: record,
 		node: start,
 		told: told !== undefined,
 		wrote: () => heldByWriting(state, quest, session, onIt),
 		unanswered: () => heldByUnanswered(state, quest, session, onIt),
 		unread: HELD_AS_THEIRS.unread,
 	});
-	if (judged.whose === "cell") return goesOn();
+	if (judged.whose === "cell") {
+		journalMadeAside(state, record);
+		return goesOn();
+	}
 	// One that is nobody's has no why: it stays open, and nothing rings.
 	const why =
 		judged.whose === "nobody"

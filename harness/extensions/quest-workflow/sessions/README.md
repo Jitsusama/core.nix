@@ -56,6 +56,11 @@ of every session is here.
   the logs of the sessions its record lists, without the lines
   that only answered what a session asked them, which its Journey
   names as it closes.
+- `says-at-close.ts`: what a hypha's record says of whose it is as
+  it closes: one that names the person is read again by the log of
+  the session that made it, and closes as the work of the hypha
+  that session was on where it was made in a run no line of theirs
+  began, which its Journey then says.
 - `held-as-theirs.ts`: the words a held close says of why the hypha
   is read as the person's, and what a hypha that stays open with
   no row is told: one nobody is named for, and one they may have
