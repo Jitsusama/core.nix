@@ -450,6 +450,8 @@ struct Counted {
     refusing_folder: std::sync::atomic::AtomicBool,
     /// Each listing of the messages kept.
     messages_listed: AtomicU64,
+    /// Each opening of a folder of the mesh's by its name.
+    opened: AtomicU64,
 }
 
 /// What the scans of the presence folder keep of where they fell short.
@@ -1561,6 +1563,8 @@ impl Folders {
     /// own while put aside, and put back with what it held, would be
     /// read so.
     fn folder(&self, name: &str) -> io::Result<Folder> {
+        #[cfg(test)]
+        (self.counted.opened).fetch_add(1, Ordering::Relaxed);
         self.asks_again();
         let root = Folder::open(&self.dir, &[])?;
         let folder = root.folder(name)?;
@@ -3930,6 +3934,7 @@ mod tests {
 
     use super::*;
 
+    mod asked;
     #[cfg(target_os = "linux")]
     mod copied;
     pub(super) mod lagged;
