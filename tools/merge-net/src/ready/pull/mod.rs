@@ -9,9 +9,10 @@
 //! and as the yes is said GitHub is asked whether the pull request
 //! merges as it stands (`host.rs`). A yes GitHub holds on the pull
 //! request's head is kept where main has since moved only pages
-//! (`still.rs`), and a yes for a head that moves what the merge tools
-//! are built from sends it to the keeper of main (`tools.rs`). They
-//! stand together here because
+//! (`still.rs`). A yes for a head that raises a held count sends it
+//! to the reader of raises (`raised.rs`), and one for a head that
+//! moves what the merge tools are built from sends it to the keeper
+//! of main (`tools.rs`). They stand together here because
 //! each answers for the pull request rather than for what its commits
 //! build, and none reads a run.
 
@@ -39,4 +40,14 @@ pub fn refused(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, 
         return Ok(Some(held));
     }
     his_side::told(repo, commit, main)
+}
+
+/// Says what follows the yes on the head at `commit`, by its whole
+/// name, which moves `files`, where origin's main is `main`: whom a
+/// raised count sends it to, and then whom a move of what the merge
+/// tools are built from does. That one is said last, since it says
+/// who merges whatever is said above it.
+pub fn beside(commit: &str, main: &str, files: &[String]) {
+    raised::beside(commit, main, files);
+    tools::beside(commit, main, files);
 }
