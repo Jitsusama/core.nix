@@ -1,7 +1,8 @@
 //! What the node that made a machine tells whoever its make was for of
 //! the taints that machine declares of itself that would rather not
 //! take work: each once as it comes, once more as it goes, the
-//! cordon's key aside, and none of it again by a node started again.
+//! cordon's key aside, and none of it again by a node started again
+//! or for a machine stopped and started.
 
 use super::*;
 use crate::declared::{Effect, Taint};
@@ -30,6 +31,29 @@ fn started(dir: &Path, store: &Memory, makes: &[Made]) -> Shared<Memory> {
     }
     skiff.tell_idle();
     skiff
+}
+
+/// Skiff's node over `dir` with a book of its own there, which holds
+/// nothing yet and books nothing.
+fn keeping_a_book(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let processes = Processes::Folder("/nowhere/proc".into()).unattended();
+    let mut skiff = holding_skiff(dir, store.clone(), None, processes);
+    skiff.book = Book::at(dir.join("made.jsonl")).of_realm("work");
+    skiff
+}
+
+/// Skiff's node over `dir` with a book of its own, which holds a make
+/// of tern for OAR001 that the node booked: tern declares it would
+/// rather not, and a look has told OAR001 so once.
+fn told_of_tern(dir: &Path, store: &Memory) -> (Shared<Memory>, Made) {
+    would_rather_not(store, "tern");
+    let made = made_for("tern", Some("OAR001"));
+    let skiff = keeping_a_book(dir, store);
+    skiff.book.made(&made).expect("the make is kept");
+    drop(skiff.book_for(&made));
+    skiff.tell_idle();
+    assert_eq!(told(store, "OAR001").len(), 1, "told as it stands declared");
+    (skiff, made)
 }
 
 /// Keeps in `store` what `name` says of itself now: that it declares
@@ -312,9 +336,11 @@ async fn a_record_that_says_nothing_of_what_it_declares_clears_nothing() {
 
 // A name is a make's only at its place: a machine released and made
 // again under the name is another machine, whose asker is told of
-// what it declares though the one before it declared the same.
+// what it declares though the one before it declared the same. It is
+// told of by what it says itself: the record the one before it left
+// stands in the store until it does, and says nothing of it.
 #[tokio::test]
-async fn a_machine_made_again_under_its_name_is_told_of_anew() {
+async fn a_machine_made_again_under_its_name_is_told_of_by_what_it_says_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     would_rather_not(&store, "tern");
@@ -337,9 +363,201 @@ async fn a_machine_made_again_under_its_name_is_told_of_anew() {
     skiff.tell_idle();
     assert_eq!(
         told(&store, "OAR001").len(),
-        2,
-        "the make after it is told of as a machine of its own"
+        1,
+        "the record the machine before it left says nothing of the one made after"
     );
+
+    would_rather_not(&store, "tern");
+    skiff.tell_idle();
+    assert_eq!(
+        told(&store, "OAR001").len(),
+        2,
+        "the make after it is told of as a machine of its own, once it says so itself"
+    );
+}
+
+// A node started again books the makes its book holds one by one, as
+// its loop takes each, and its first look may run before any is
+// booked. A taint told of before stands through that look: a make
+// the book still holds was not let go.
+#[tokio::test]
+async fn a_look_before_the_books_makes_are_booked_tells_of_none_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, made) = told_of_tern(dir.path(), &store);
+    drop(skiff);
+
+    let again = keeping_a_book(dir.path(), &store);
+    again.tell_idle();
+    drop(again.book_for(&made));
+    again.tell_idle();
+    again.tell_idle();
+    assert_eq!(
+        told(&store, "OAR001").len(),
+        1,
+        "a look that ran before the make was booked forgot nothing told"
+    );
+}
+
+// A provider that stops a machine has its booking taken away, and one
+// that starts it books it again at its place. It is the same machine,
+// declaring what it declared, and its asker was told.
+#[tokio::test]
+async fn a_made_machine_stopped_and_started_is_told_of_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, made) = told_of_tern(dir.path(), &store);
+
+    // It is stopped: booked no longer, and held by the book still.
+    skiff.unbook(&made);
+    skiff.tell_idle();
+    drop(skiff.book_for(&made));
+    skiff.tell_idle();
+    assert_eq!(
+        told(&store, "OAR001").len(),
+        1,
+        "a machine started again is the machine that was told of"
+    );
+}
+
+// Two findings the store refuses in one look are two troubles, and a
+// refusal names the message it refused, which differs each look. The
+// log says each trouble once, however many looks meet it.
+#[tokio::test]
+async fn two_troubles_in_one_look_are_each_said_in_the_log_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    would_rather_not(&store, "tern");
+    would_rather_not(&store, "osprey");
+    store.refuse_messages_to(&["@OAR001", "@HARBOR"]);
+    let makes = [
+        made_for("tern", Some("OAR001")),
+        made_for("osprey", Some("HARBOR")),
+    ];
+    let skiff = started(dir.path(), &store, &makes);
+    skiff.tell_idle();
+    skiff.tell_idle();
+    let said = crate::lines::said_holding("can't be told of the taints that changed");
+    assert_eq!(said.len(), 2, "each asker's trouble once: {said:?}");
+    assert!(
+        said.iter().any(|line| line.starts_with("OAR001 "))
+            && said.iter().any(|line| line.starts_with("HARBOR ")),
+        "naming each: {said:?}"
+    );
+}
+
+// A write of what was told that fails leaves the file behind what the
+// node holds, and a node started again would tell again of what the
+// file lacks. So the write is made again at each look until it lands,
+// not left until a taint next changes.
+#[tokio::test]
+async fn what_was_told_and_couldnt_be_written_is_written_at_a_later_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    would_rather_not(&store, "tern");
+    // A folder where the file is set aside as it is written refuses
+    // each write.
+    let aside = dir.path().join("rather-not-told-work.jsonl.new");
+    fs::create_dir(&aside).expect("a folder in the way");
+    let skiff = started(dir.path(), &store, &[made_for("tern", Some("OAR001"))]);
+    assert_eq!(told(&store, "OAR001").len(), 1, "told, though unwritten");
+
+    fs::remove_dir(&aside).expect("the folder goes");
+    skiff.tell_idle();
+    let file = dir.path().join("rather-not-told-work.jsonl");
+    let kept = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        kept.contains(KEY),
+        "the next look writes what the last couldn't, though nothing changed: {kept:?}"
+    );
+    assert_eq!(told(&store, "OAR001").len(), 1, "and tells nothing again");
+}
+
+// A taint told of as one that would rather not, which its machine
+// comes to declare as one that refuses, has not stopped being
+// declared: the machine now takes no work at all by it, and its asker
+// is told that, not that the taint went.
+#[tokio::test]
+async fn a_taint_that_comes_to_refuse_is_told_as_refusing_not_as_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    would_rather_not(&store, "tern");
+    let skiff = started(dir.path(), &store, &[made_for("tern", Some("OAR001"))]);
+    assert_eq!(
+        told(&store, "OAR001").len(),
+        1,
+        "told as it stands declared"
+    );
+
+    declares(&store, "tern", &[(KEY, Effect::Never, WHY)]);
+    skiff.tell_idle();
+    skiff.tell_idle();
+    let said = told(&store, "OAR001");
+    let refusing = format!(
+        "A taint changed on a machine this node made for you:\n\
+         tern now declares that it refuses work by its taint \"{KEY}\", where it declared \
+         that it would rather not take work: \"{WHY}\""
+    );
+    assert!(
+        said.len() == 2 && said.contains(&refusing),
+        "told once that it refuses: {said:?}"
+    );
+    assert!(
+        cleared(&said).is_empty(),
+        "and never that it went: {said:?}"
+    );
+
+    declares(&store, "tern", &[]);
+    skiff.tell_idle();
+    assert_eq!(
+        told(&store, "OAR001").len(),
+        2,
+        "a taint that refuses is told of no more, as it goes too"
+    );
+}
+
+// A machine that declares keys without end would fill its asker's
+// findings and what the node keeps. Sixteen of one machine's are told
+// of at once; the log says once that there are more, and the rest are
+// told as those go.
+#[tokio::test]
+async fn a_machine_is_told_of_as_declaring_sixteen_taints_at_most() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let keys: Vec<String> = (1..=18).map(|n| format!("lacks-{n:02}")).collect();
+    let declared = |keys: &[String]| {
+        let taints: Vec<(&str, Effect, &str)> = (keys.iter())
+            .map(|key| (key.as_str(), Effect::PreferNot, WHY))
+            .collect();
+        declares(&store, "tern", &taints);
+    };
+    declared(&keys);
+    let skiff = started(dir.path(), &store, &[made_for("tern", Some("OAR001"))]);
+    skiff.tell_idle();
+    let said = told(&store, "OAR001");
+    assert_eq!(
+        said.len(),
+        1,
+        "one finding, and no more at the next look: {said:?}"
+    );
+    assert_eq!(said[0].lines().count(), 17, "of sixteen taints: {said:?}");
+    let over = crate::lines::said_holding("tern declares over 16 taints");
+    assert_eq!(
+        over.len(),
+        1,
+        "the log says once that it declares more: {over:?}"
+    );
+
+    declared(&keys[2..]);
+    skiff.tell_idle();
+    let said = told(&store, "OAR001");
+    let next = said.iter().find(|one| one.starts_with("4 taints changed"));
+    let next = next.expect("a finding of the two that went and the two that then fit");
+    assert!(
+        next.contains("\"lacks-17\"") && next.contains("\"lacks-18\""),
+        "the rest are told as others go: {next:?}"
+    );
+    assert_eq!(cleared(&said).len(), 1, "in the one finding: {said:?}");
 }
 
 // One finding lists twenty changes at most, so a node that made many
