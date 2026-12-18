@@ -5,6 +5,20 @@ use serde_json::{Value, json};
 
 use crate::carry::Standing;
 
+/// A steer as a client asks it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SteerAsk {
+    /// The session's address.
+    pub address: String,
+    /// What is said, in the harness's own shape.
+    pub said: Value,
+    /// Which of the person's surfaces asks it, as its asker says
+    /// it under `surface`, whole and unjudged: what a surface is
+    /// named by is the daemon's to say ([`super::Steers::steer`]).
+    /// None where it is left out.
+    pub surface: Option<Value>,
+}
+
 /// A carry as a client asks it, or the taking back of one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CarryAsk {
@@ -64,13 +78,9 @@ pub enum What {
     },
     /// The end of the watch asked with this id.
     Unwatch,
-    /// What the person says, put to the session going by `address`.
-    Steer {
-        /// The session's address.
-        address: String,
-        /// What is said, in the harness's own shape.
-        said: Value,
-    },
+    /// What the person says, put to the session going by its
+    /// `address` ([`SteerAsk`]).
+    Steer(SteerAsk),
     /// How the daemon and each of its sources stand.
     Health,
     /// An update of `machine` to its configuration's main.
@@ -212,14 +222,15 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
         },
         "unwatch" => What::Unwatch,
         "health" => What::Health,
-        "steer" => What::Steer {
+        "steer" => What::Steer(SteerAsk {
             address: named("address", "a steer names no `address`")?,
             said: value
                 .get("steer")
                 .filter(|said| said.is_object())
                 .cloned()
                 .ok_or_else(|| refused(Refusal::NotAnAsk("a steer says nothing".to_owned())))?,
-        },
+            surface: value.get("surface").cloned(),
+        }),
         "update" => What::Update {
             machine: named("machine", "an update names no `machine`")?,
         },
@@ -314,10 +325,11 @@ mod tests {
             read(r#"{"id":6,"ask":"steer","address":"AB12CD","steer":{"act":"pause"}}"#),
             Ok(Ask {
                 id: json!(6),
-                what: What::Steer {
+                what: What::Steer(SteerAsk {
                     address: "AB12CD".to_owned(),
                     said: json!({"act": "pause"}),
-                },
+                    surface: None,
+                }),
             }),
             "a steer names its session's address and what is said"
         );

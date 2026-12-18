@@ -109,7 +109,11 @@ left Landed naming the change before.
     a rollover. A carry takes the log to another machine and leaves
     the record, so a session that starts where the record holds no
     line of its last reading writes it there again, unchanged, unless
-    it is more than seven days old.
+    it is more than seven days old. The daily measure judges the
+    day's lines against the bars the saying is held to
+    (`scripts/readings-day.ts`) and writes the counts where a run
+    from another machine reads them, so a machine's day is read with
+    no session there asked.
   - The line keeps when the mission was stated as `mission_at`, the
     time the hypha's record holds, since a mission stated anew starts
     the count of landings again: the measure reads fewer landings as

@@ -1,4 +1,4 @@
-# The checks of the quest backup, which checks.nix gathers with every other
+# The checks of the hypha backup, which checks.nix gathers with every other
 # folder's; its opening comment says what each kind of check proves.
 {
   account,
@@ -98,7 +98,7 @@ let
     ) (throw "the account has no quest-backup") home.home.packages;
 in
 onLinux {
-  # The quest backup's own tests, which run as it builds: a run commits the
+  # The hypha backup's own tests, which run as it builds: a run commits the
   # records, seals what's new as a bundle only its recipients open and
   # pushes it, a piece a push where it is heavy and never while Joel is at
   # the machine; a restore merges a chain into the stores, and refuses one
@@ -106,7 +106,7 @@ onLinux {
   # Python backup before it made.
   quest-backup-keeps-a-chain-it-opens-again = pkgs.callPackage ./package.nix { };
 
-  # clippy finds nothing in the quest backup, its tests included.
+  # clippy finds nothing in the hypha backup, its tests included.
   quest-backup-passes-clippy = passesClippy "quest-backup-passes-clippy" (
     pkgs.callPackage ./package.nix { }
   );

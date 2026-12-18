@@ -67,7 +67,7 @@ in
           quests = lib.mkOption {
             type = lib.types.listOf lib.types.str;
             default = [ ];
-            description = "The quests that head the tier, by id.";
+            description = "The hyphae that head the tier, by id.";
           };
         };
       }

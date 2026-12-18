@@ -54,8 +54,8 @@ pub struct Choice {
 const OPEN_IT: &str = "Open it";
 
 /// What it reads where the list is a session's own question's
-/// (asked.rs): nothing of one opens, and Return there goes to the
-/// cell that asks.
+/// (asked.rs) or a to-do's (todos.rs): nothing of one opens, and
+/// Return there goes to the cell that asks or waits.
 const GO_TO_IT: &str = "Go to its cell";
 
 /// One row of a look's own list, a level in from the looks: what
@@ -72,11 +72,11 @@ pub struct Offer {
 
 impl Offer {
     /// What the row reads: the choice's label, or that it opens the
-    /// look, or goes to the cell of a question.
+    /// look, or goes to the cell of a question or a to-do.
     pub fn says(&self) -> &str {
         let choice = self.pick.and_then(|nth| self.look.offers.choices.get(nth));
         let first = match self.look.kind {
-            Kind::Asked => GO_TO_IT,
+            Kind::Asked | Kind::ToDo => GO_TO_IT,
             _ => OPEN_IT,
         };
         choice.map_or(first, |choice| &choice.label)

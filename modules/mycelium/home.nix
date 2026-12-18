@@ -848,7 +848,7 @@ in
             quest = lib.mkOption {
               type = lib.types.strMatching "[A-Za-z0-9_-]{1,64}";
               example = "QEST-20260101-ABC123";
-              description = "The quest whose live cells on this machine are fed.";
+              description = "The hypha whose live cells on this machine are fed.";
             };
             by = lib.mkOption {
               # A login or an address, which is all the node takes.

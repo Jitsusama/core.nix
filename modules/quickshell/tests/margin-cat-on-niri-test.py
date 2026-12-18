@@ -1886,7 +1886,7 @@ def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell
 def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     """A row of its column closed under it, it falls at once, never waiting for the keys to rest.
 
-    Its fall ahead of the window grown down over it, and its climb from there, are
+    Its fall in front of the window grown down over it, and its climb from there, are
     MarginCatFalls.js's, frame by frame in Qt's engine; here, only that niri's own close reaches
     it: it sets off in the turn niri says the close, falling first, never shoved, and sits on the
     window left (Joel, 2026-11-14 17:24: "it seems to hang out in the middle then walk across,
@@ -1914,7 +1914,7 @@ def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     walk = from_the_close(steps(shell, since), told)[0]["walk"]
     way = walk["beats"]
     assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}: {told}"
-    assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"
+    assert way[:3] == ["falls", "lands", "shakes"], f"the cat's way off was {way}: {told}"
     assert "shoved" not in way, f"the cat was shoved across a window: {way}: {told}"
 
 
@@ -1948,7 +1948,7 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     way = walked[0]["walk"]["beats"]
     said, _ = shell.said_since(since)
     told = told_briefly(said)
-    assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"
+    assert way[:3] == ["falls", "lands", "shakes"], f"the cat's way off was {way}: {told}"
     # Onto the row below, never through its face to the floor and back up (the GPU rig,
     # 2026-11-15).
     assert "climbs" not in way, f"the cat fell past the row below, its way {way}: {told}"
@@ -1961,7 +1961,7 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     # Falling wherever a frame of its fall is drawn. The slow software niri may draw none (a
     # builder, 2026-11-17: from y 258 straight to its landing), so the drawing every frame of
     # it shows is margin-cat-rides.qml's to prove, at 120 Hz.
-    falling = {step["walk"]["pose"] for step in walked if step["walk"]["beat"] == "rides"}
+    falling = {step["walk"]["pose"] for step in walked if step["walk"]["beat"] == "falls"}
     assert falling <= {"falling"}, f"the cat fell as {falling}: {told}"
 
 
@@ -2006,8 +2006,8 @@ def test_the_closes_walk_is_known_by_the_shells_word_wherever_it_falls() -> None
     the close's that began another way, was shoved or was set off by the keys' rest each fail.
     """
     rode = stepped(["rides", "turns", "lands"])
-    fell = stepped(["rides", "lands", "shakes"], "closed")
-    climbed = stepped(["rides", "lands", "shakes", "turns", "goes"], "closed")
+    fell = stepped(["falls", "lands", "shakes"], "closed")
+    climbed = stepped(["falls", "lands", "shakes", "turns", "goes"], "closed")
     assert from_the_close([rode, fell, climbed], []) == [fell, climbed]
     assert from_the_close([rode, rode, fell], []) == [fell]
     assert from_the_close([fell, climbed], []) == [fell, climbed]

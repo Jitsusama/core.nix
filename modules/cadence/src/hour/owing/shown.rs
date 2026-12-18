@@ -388,16 +388,8 @@ pub fn senders(ledger: &[Entry], questions: &[Message]) -> BTreeSet<String> {
     let mut senders: BTreeSet<String> = held(ledger)
         .flat_map(|e| e.owner.iter().chain(&e.put_to).cloned())
         .collect();
-    senders.extend(questions.iter().flat_map(to_whom));
+    senders.extend(questions.iter().flat_map(Message::went_to));
     senders
-}
-
-/// Each address `question` went to, without the mesh's `@`.
-fn to_whom(question: &Message) -> impl Iterator<Item = String> + '_ {
-    question
-        .to
-        .iter()
-        .map(|to| to.strip_prefix('@').unwrap_or(to).to_owned())
 }
 
 /// Takes each of `replies` to one of the hour's `questions` as the word
@@ -444,10 +436,7 @@ pub fn hear(
             else {
                 continue;
             };
-            let may = entry.owner.as_deref() == Some(reply.from.as_str())
-                || entry.put_to.contains(&reply.from)
-                || to_whom(question).any(|to| to == reply.from);
-            if !may {
+            if !entry.answered_by(&reply.from, question) {
                 // Each is a stranger's text, so none of it reaches the
                 // terminal as a control character.
                 if at >= now - 3600 {

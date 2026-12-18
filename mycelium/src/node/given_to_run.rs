@@ -87,9 +87,6 @@ pub struct Given {
     /// Where pi's hosts each keep their record of the sessions they hold,
     /// which proves who owns a session a host holds.
     pub hosts: PathBuf,
-    /// Where it keeps who orchestrates which quests, as each orchestrator
-    /// told it (`carry::chain`).
-    pub orchestrations: PathBuf,
     /// Where pi keeps each session's log, whose first line says which
     /// session it continues.
     pub logs: PathBuf,

@@ -1,0 +1,48 @@
+# The checks `changed-checks` leaves to the run on the merge's own tree
+# where it must build mycelium's tests, each with the twin it builds in
+# their place (tools/changed-checks/src/left/merge.rs).
+#
+# The checks left-to-the-gate.txt names build mycelium's crate again to
+# run its tests: optimised, in a debug build and linked statically.
+# Where the writers' gate speaks for a change, a run before its merge
+# builds none of them. Where it doesn't, as for a change that moves,
+# with the crate's lines, a file outside mycelium/ their derivations
+# read, a run built all three, the longest chains it has: on 13
+# December 2026 they took 1224 s whole against 722 s without them, and
+# 1210 s with the static one alone kept (left-to-the-gate.txt).
+#
+# So a run that must build them builds the debug tests alone. A line
+# here is two names, a space between: the check left, then its twin,
+# which the run builds. `changed-checks --build` leaves the first
+# unbuilt and says so, by both names, in the line it says a check left
+# to the net by, which `merge-net ready` says again with its yes. The
+# main that holds the merge builds it: the net builds there each check
+# a merge moved, and the set mycelium's keeper lays at each main that
+# moved the crate builds these too. A red there is the merge's writer's
+# to take back, by one revert of the merge.
+#
+# Not where the change can part one build of the tests from another. A
+# change that moves a manifest, a lock, Cargo's or the flake's, a build
+# script, a toolchain file, cargo's configuration, a Nix file under
+# mycelium/, or a line of conditional compilation in the crate's Rust
+# other than `#[cfg(test)]`, has each check built, as before. So has a
+# change to this list, a tree that is no commit, a run of another
+# system's checks than Intel Linux's, and a check whose twin the same
+# run leaves to the writers' gate.
+#
+# Known wrong: a fault only the optimised or the static build of the
+# tests shows, in a change that moved none of those, is found on main
+# after the merge and by no run before it. The bars of time only an
+# optimised build is held to are among what that is
+# (mycelium/nix/checks.nix).
+#
+# changed-checks reads this list from the change's merge base, so a
+# change can't write the line that leaves its own check out. A name
+# added here is left only by changes cut after its merge.
+#
+# Both names are checks as the flake holds them, never a derivation's
+# own, and the twin is no check this list or left-to-the-net.txt leaves
+# unbuilt: a line that isn't so fails
+# every-check-left-to-the-merge-has-its-twin.
+mycelium mycelium-tests-pass-in-dev
+mycelium-needs-no-libraries mycelium-tests-pass-in-dev
