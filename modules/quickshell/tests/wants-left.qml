@@ -704,6 +704,20 @@ QtObject {
         expect("and it is kept under the sum the ask has now from then, so it holds once "
             + "the daemon says the sum it had no more",
             [stands.SKIFF?.sum, held(stands, call(8, {}))], [NOW, true]);
+        // A gate that says the call it is for is served the sum every
+        // gate that reads alike had, so one put off is kept under the
+        // sum it has, its call summed in, and never under that one: a
+        // gate for another call that reads alike is a new ask, under
+        // the name of the one put off and raised anew.
+        const acted = WantsLeft.left({}, "SKIFF", call(8, { sumWas: WAS }), putAt);
+        const alike = raised => call(raised, { sum: OTHER, sumWas: WAS });
+        expect("an ask put off while the daemon says the sum it had is kept under the sum "
+            + "it has: said again it is the one put off, under its own name and raised "
+            + "anew, and one that sums otherwise and had the same sum is a new ask",
+            [acted.SKIFF?.sum, held(acted, call(8, { sumWas: WAS })),
+                held(acted, call(9, { sumWas: WAS })), held(acted, alike(8)),
+                held(acted, alike(9))],
+            [NOW, true, true, false, false]);
     }
 
     function run() {

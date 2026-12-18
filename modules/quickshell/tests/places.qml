@@ -1973,7 +1973,10 @@ QtObject {
         // back so, 148 ms earlier, and was judged for a bell again
         // (DM2UB0's read, 2026-12-17). The stamp is the harness's to
         // keep; the journal is told the want its sum went by under,
-        // the newest kept of that session and kind.
+        // the newest kept of that session and kind. By the sum it has
+        // alone: a gate that says the call it is for is served the sum
+        // every gate that reads alike had (`sumWas`), and one for
+        // another call is no ask that went by.
         const moved = [summed(started, sameSum, "approval@first"),
             summed(started, sameSum, "approval@second"),
             summed(started, sameSum, "question@kept")]
@@ -1982,13 +1985,16 @@ QtObject {
                     summed(started, "fedcba9876543210", "approval@theirs")));
         expect("an ask of a want that never went by the bell names the want of its session "
             + "and kind its sum went by under, the newest kept: none where its own want "
-            + "went by, where its sum went by under another kind or session or nowhere, or "
-            + "where it says no sum or names no want of a kind",
+            + "went by, where its sum went by under another kind or session or nowhere, "
+            + "where only the sum the daemon says it had went by, or where it says no sum "
+            + "or names no want of a kind",
             [[moved, "nw0krt", summed(restarted, sameSum, "approval@moved")],
                 [moved, "NW0KRT", summed(restarted, other, "approval@moved")],
                 [moved, "NW0KRT", summed(started, sameSum, "question@moved")],
                 [moved, "NW0KRT", summed(restarted, sameSum, "approval@first")],
                 [moved, "NW0KRT", summed(restarted, "fedcba9876543210", "approval@moved")],
+                [moved, "NW0KRT", Object.assign(summed(restarted, "fedcba9876543210",
+                    "approval@moved"), { sumWas: sameSum })],
                 [moved, "OTHER1", summed(restarted, sameSum, "approval@moved")],
                 [moved, "NW0KRT", summed(restarted, "constructor", "approval@moved")],
                 [moved, "NW0KRT", summed(restarted, "", "approval@moved")],
@@ -2000,7 +2006,7 @@ QtObject {
                 .map(([heard, address, one]) =>
                 WantMoves.wantElsewhere(heard, address, one)),
             ["approval@second", "approval@kept", "question@kept", "", "", "", "", "", "", "",
-                "", "", ""]);
+                "", "", "", ""]);
         // What became of the bell asked for an ask is kept beside its
         // want, so one that sounds for the same act under another want
         // is told as the pain it is: he is rung twice for one act, or
