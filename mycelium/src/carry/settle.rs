@@ -906,7 +906,7 @@ mod tests {
     }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
-    fn carried(hours: i64) -> Kept {
+    pub(super) fn carried(hours: i64) -> Kept {
         let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
         Kept {
             id: format!("s-harbour:{at}"),

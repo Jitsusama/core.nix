@@ -114,13 +114,75 @@ impl<S: Store> Shared<S> {
             .ok()
             .and_then(|unwhole| u32::try_from(unwhole.len()).ok())
     }
+
+    /// How many times this node read the files its count is made
+    /// from: a stand-in that says none.
+    #[cfg(test)]
+    pub(in crate::node) fn unwhole_reads(&self) -> usize {
+        0
+    }
+}
+
+/// One file as a count read it: a stand-in that says no file moved.
+#[cfg(test)]
+struct Read;
+
+#[cfg(test)]
+impl Read {
+    /// `path` as it stands.
+    fn of(_path: &std::path::Path) -> std::io::Result<Self> {
+        Ok(Self)
+    }
+
+    /// Whether the file at its path is the one read, unmoved.
+    fn stands(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::{fs, io};
+
+    use crate::carry::settle::put_whole;
 
     use super::*;
+
+    // A file is read anew where it moved: made, added to, gone, or
+    // made aside and moved into place, which shows whatever the
+    // clock says, though the file put is as long as the one it
+    // took the place of and both are written in one tick of it.
+    #[test]
+    fn a_file_that_moved_since_it_was_read_is_seen_to_have() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("kept.jsonl");
+        let read = Read::of(&file).expect("no file is read as none");
+        assert!(read.stands(), "no file stands while there is none");
+        fs::write(&file, "one\n").expect("the file is made");
+        assert!(!read.stands(), "a file made since is seen");
+        let read = Read::of(&file).expect("the file is read");
+        assert!(read.stands(), "a file untouched stands");
+        let mut added = fs::OpenOptions::new().append(true).open(&file).expect("it");
+        io::Write::write_all(&mut added, b"two\n").expect("a line more");
+        assert!(!read.stands(), "a line added is seen");
+        for turn in 0..64 {
+            let read = Read::of(&file).expect("the file is read");
+            let whole = if turn % 2 == 0 {
+                "odd\nodd\n"
+            } else {
+                "evn\nevn\n"
+            };
+            put_whole(&file, whole.as_bytes()).expect("a file as long is put in its place");
+            assert!(
+                !read.stands(),
+                "a file put in its place is seen, turn {turn}"
+            );
+        }
+        let read = Read::of(&file).expect("the file is read");
+        fs::remove_file(&file).expect("the file goes");
+        assert!(!read.stands(), "a file gone is seen");
+    }
 
     // A record is measured many times a minute, and a count reads
     // the node's carries and what settling each came to: so one is

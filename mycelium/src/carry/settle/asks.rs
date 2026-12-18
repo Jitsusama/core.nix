@@ -12,6 +12,8 @@ use super::{Outcome, Settler, judged, said_beside};
 use crate::carry::PI_CARRY;
 use crate::carry::kept::Kept;
 
+#[cfg(test)]
+mod left_unwhole;
 mod recorded;
 
 /// How asking `pi-carry` to settle a carry ended.
