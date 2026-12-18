@@ -16,14 +16,15 @@
 //! of this node's at all, since the link with a machine that is none
 //! is never one to end. A quest shared with the machine, a lend, a
 //! start or a carry on its way there, a line waiting for it and the
-//! sessions it tells of rooms beside it ([`crate::link::shown`], which
+//! sessions it tells of machines beside it ([`crate::link::shown`], which
 //! leave as its link ends) are not weighed yet, so a machine said
 //! with nothing may still have one of those, and the answer names
 //! what was weighed so no reader takes the rest as none.
 //!
 //! A row is said as soon as its link holds its machine's claim, which
 //! is before that machine's sessions are heard: read just after the
-//! node started, a room reads with none it will say a moment on.
+//! node started, an agents' machine reads with none it will say a moment
+//! on.
 
 use std::collections::{BTreeMap, BTreeSet};
 
