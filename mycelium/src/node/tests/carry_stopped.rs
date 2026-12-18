@@ -7,6 +7,9 @@
 //! was refused, so it ran nowhere. These tests hold the session's own carry
 //! to the stop at each of its judgings, with the machine beside a stand-in
 //! that answers when the test says.
+//!
+//! Under it, as modules of it, the cases of a carry a stop of the
+//! node itself left: one a run of the node told and kept no end of.
 
 use super::carries_itself::{
     asks as session_asks, carry_to, skiff_given_a_session_alone, told_its_session,
@@ -83,3 +86,6 @@ async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_worker_machin
     assert!(stop_refused(&said), "refused for the stop: {said}");
     assert!(untold(dir.path()), "its seat is told nothing");
 }
+
+mod left_standing;
+mod unended;

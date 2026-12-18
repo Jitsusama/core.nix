@@ -116,12 +116,12 @@ QtObject {
             [["trails", "follows", "hails"], 4, ["Leaping", "Tucked", "Reaching", "Landing"], 19,
                 421, 360, Follows.LEAPS.rises, 1]);
         expect("he trails her at her pace, never within 62 pixels of her as she walks, and "
-            + "halts at the bag's place with his bag on inside 1.1 seconds of her sitting",
+            + "halts at the bag's place with his bag on inside 1.2 seconds of her sitting",
             [ground.every((stands, at) => at === 0
                 || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
                 came.least, came.all.length - came.sits, came.showing.done.puppy,
                 came.showing.steps[came.showing.steps.length - 1].rest],
-            [true, true, 66, 63, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+            [true, true, 66, 70, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
                 set: "laden" }, true]);
         const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
         expect("she sits and he lays the pile out beside her, on the side she came from",
@@ -336,29 +336,38 @@ QtObject {
             [14, 14, 8, 6, 0]);
         const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
         const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
+        // How many frames the briefest drawing of some frames is in, but their last's.
+        const briefest = all => Math.min.apply(null, all.reduce((runs, on, nth) =>
+            (on.pose === all[nth - 1]?.pose ? runs.slice(0, -1).concat(runs[runs.length - 1] + 1)
+                : runs.concat(1)), []).slice(0, -1));
+        const eased = [air[air.length - 1].x - ran[0].x].concat(strides);
         expect("he lands into his gallop with no drawing held, and eases along her top from "
-            + "the pace he flew at: no frame a stop, none faster than the one before",
-            [ran.some(on => on.pose.includes("Landing")), ran[0].x < 304, strides[0],
-                strides.every(size => size > 0),
-                strides.every((size, nth) => nth === 0 || size <= strides[nth - 1])],
-            [false, true, 7, true, true]);
+            + "the ten pixels a frame he flew at, eight, then seven, then his run's five: no "
+            + "frame a stop, none faster than the one before, no drawing under three frames",
+            [ran.some(on => on.pose.includes("Landing")), ran[0].x < 304, eased.slice(0, 3),
+                eased.every(size => size > 0), eased.every((size, nth) =>
+                    size <= (nth === 0 ? paces[paces.length - 1] : eased[nth - 1])),
+                briefest(ran)],
+            [false, true, [8, 7, 5], true, true, 3]);
         const to = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
             screen: lies.screen };
         const sat = Posts.shows(Mail.bare(), Ledge.want(1, false), to).done;
         const went = Ledge.drawn(Posts.shows(sat, Ledge.want(0, false), Object.assign(
             { chase: { exits: Comes.exits(lies, at, [tiles.lone]) } }, to)));
         const aloft = flown(went);
-        const before = went.filter(on => on.beat === "goes").map(on => on.stands.puppy.x)
-            .filter(x => x <= aloft[0].x);
-        expect("out is its mirror: at his bolt by her top's end, off it in a small rise, "
-            + "then falling away to go out over the edge 100 pixels under her top's level, "
-            + "42 frames from where his stride left him, never up to the screen's top",
-            [aloft.length, aloft[0].x - before[before.length - 2], ups(aloft).indexOf(11),
+        const outs = went.filter(on => on.beat === "goes").map(on => on.stands.puppy);
+        const lift = outs.findIndex(on => aired.test(on.pose));
+        expect("out is its mirror: at his run by her top's end and pushed off it into the "
+            + "ten he flies at, from a drawing he's in three frames at the least, in a small "
+            + "rise, then falling away to go out over the edge 100 pixels under her top's "
+            + "level, 42 frames from where his stride left him, never up to the screen's top",
+            [aloft.length, outs[lift - 1].x - outs[lift - 2].x, outs[lift].x - outs[lift - 1].x,
+                briefest(outs.slice(lift - 30, lift).reverse()), ups(aloft).indexOf(11),
                 aloft[aloft.length - 1].up, aloft[aloft.length - 1].x > 700,
                 ["Rising", "Leaping", "Tucked", "Reaching", "Falling"]
                     .map(pose => held(aloft, pose)),
                 went.some(on => on.stands.puppy.pose.includes("Springing"))],
-            [42, 10, 8, -100, true, [0, 6, 8, 14, 14], false]);
+            [42, 5, 10, 3, 8, -100, true, [0, 6, 8, 14, 14], false]);
         const far = sought("third", 704, ["third"]);
         const third = flown(brought("third", ["third"], { seat: 704, count: 1 }).to);
         expect("within 502 pixels of the glass and 54 frames at his gallop: a third alone on "
@@ -395,12 +404,12 @@ QtObject {
                 true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [198, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [239, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [198, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [239, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "
@@ -418,11 +427,11 @@ QtObject {
             return showing.steps.slice(0, showing.steps.map(told).lastIndexOf(false) + 1)
                 .reduce((ms, step) => ms + step.ms, 0) - to.length * Trots.TICK;
         };
-        expect("his laying out is under 2.6 seconds however many the letters, so "
+        expect("his laying out is under 2.9 seconds however many the letters, so "
             + "after a way in of five at the most no coming's news takes over eight and a half",
             [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
                 [1, 4].map(count => Math.round(lays(count, true)))],
-            [[2533, 2567, 2200, 1817], [2150, 2450]]);
+            [[2767, 2800, 2433, 2050], [2383, 2683]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

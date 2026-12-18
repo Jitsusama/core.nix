@@ -223,9 +223,18 @@ work rebase tree:… onto:main
 replaying onto the wrong base rewrites every commit on the
 branch.
 
-Uncommitted work is refused rather than stashed. Git's own
-autostash would hide the problem, and moving somebody's
-changes is not a decision to take quietly.
+A change to a tracked file is refused rather than stashed. Git's
+own autostash would hide the problem, and moving somebody's
+changes is not a decision to take quietly: `record` it, then
+rebase again.
+
+Untracked files are left where they are, and the answer counts
+them. One is in the way only where the base holds something at
+it, under it or as a file over it, or a commit being replayed
+writes there: that one is refused by name, to be recorded or
+moved out of the tree. Nothing untracked is ever moved or
+removed for you. A file git ignores is another matter: git
+writes over one where the base or a commit holds its path.
 
 ### When It Halts
 

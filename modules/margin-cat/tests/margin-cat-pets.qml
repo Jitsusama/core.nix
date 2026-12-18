@@ -136,12 +136,39 @@ QtObject {
     // His ear is flung out behind as his head comes down and swung forward as it comes up,
     // so each drawing differs above his legs from the one before it.
     function flicks(expect) {
-        const above = name => Drawings.poses[name].slice(0, 24).map(row => row.slice(0, 24));
-        const strides = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"];
-        const still = trot => strides.filter((on, at) =>
-            above(trot + on).join() === above(trot + strides[(at + 1) % 8]).join());
+        const above = (name, wide) =>
+            Drawings.poses[name].slice(0, 24).map(row => row.slice(0, wide)).join();
+        const still = (gait, strides, wide) => strides.filter((on, at) => above(gait + on, wide)
+            === above(gait + strides[(at + 1) % strides.length], wide));
         expect("at a trot with no bag, no drawing holds his head still",
-            ["puppyTrotting", "puppyCarrying"].map(still), [[], []]);
+            ["puppyTrotting", "puppyCarrying"].map(trot =>
+                still(trot, ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"], 24)), [[], []]);
+        // His gallop was his trot's first drawing over four pairs of legs: two of its four
+        // steps changed nothing above them, where a check holds hers to moving all of her.
+        // His head, his ear, his tail and the bag on his back each go on a beat of their
+        // own now, the bag with his back and never with his head.
+        const tops = gait => ["A", "B", "C", "D"].map(on => Drawings.poses[gait + on])
+            .map(rows => [rows.findIndex(row => /[^.]/.test(row.slice(0, 12))),
+                rows.findIndex(row => /[%&]/.test(row))]);
+        expect("at a gallop every drawing moves all of him, his head one way and his bag another",
+            ["puppyBolting", "puppyRushing"].map(gait =>
+                [still(gait, ["A", "B", "C", "D"], 32), tops(gait)]),
+            [[[], [[10, 11], [11, 12], [12, 11], [11, 10]]],
+                [[], [[7, 11], [8, 12], [9, 11], [8, 10]]]]);
+        // Between his trot and his gallop he canters (Joel, 2026-12-16 19:24Z: "not racing
+        // across the screen"): his gallop's gathered, launched and landed drawings round one
+        // of its own, where he's upright. His leg is six rows, too short to hold a foot down
+        // through a drawing at that pace, so it's his gallop with less reach.
+        const his = name => Drawings.poses[name];
+        const reach = name => Math.max(...his(name).slice(26)
+            .map(row => row.replace(/\.+$/, "").length - row.search(/[^.]/)));
+        const backed = name => his(name).findIndex(row => /[%&]/.test(row));
+        expect("at a canter he runs upright, his paws five columns nearer than flat out",
+            ["puppyBolting", "puppyRushing"].map(gait =>
+                [still(gait, ["D", "A", "Upright", "C"], 32),
+                    reach(gait + "B") - reach(gait + "Upright"),
+                    backed(gait + "B") - backed(gait + "Upright")]),
+            [[[], 5, 1], [[], 5, 1]]);
     }
 
     // His bag goes on and comes off by way of his sit (the same words of Joel's; it was

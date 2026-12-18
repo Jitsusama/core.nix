@@ -140,6 +140,36 @@ let
     listedIn ../margin-cat/MarginCatPuppy.js ''const TROTS = \[''
       '']\.map\(on => "puppyTrotting" \+ on\);''
   );
+  # His gallops as his code turns them: the four drawings `gallops` lists
+  # and the four `rushes` lists in modules/margin-cat/MarginCatMail.js,
+  # and the same of his canter (`canters`, `lopes`), each read from its
+  # one line there.
+  puppyGallops = map (list: listedIn ../margin-cat/MarginCatMail.js "    ${list}: \\[" "],") [
+    "gallops"
+    "rushes"
+    "canters"
+    "lopes"
+  ];
+  # With its bag on its back, or going on or coming off, the puppy may be
+  # lit by as much more as the bag is: the bag is bigger than a letter
+  # (Joel, 2026-12-16 06:19Z: "the mailbag is smaller than the
+  # letters"), and near as big as the puppy.
+  puppyLaden =
+    let
+      cells = rows: lib.stringToCharacters (lib.concatStrings rows);
+      lit = rows: lib.length (lib.filter (cell: cell != ".") (cells rows));
+      bag = lit (import ./animals.nix).mailbag;
+      bagged = [
+        "Posting"
+        "Bearing"
+        "Bolting"
+        "Rushing"
+        "Shouldering"
+        "Unslinging"
+      ];
+      wears = name: lib.any (worn: lib.hasPrefix "puppy${worn}" name) bagged;
+    in
+    lib.genAttrs (lib.filter wears puppyPoses) (_: bag);
   # The pose rules, and the reader of the cat's walk, each shown refusing
   # what it's for as well as passing, for the two checks that say so.
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
@@ -368,27 +398,38 @@ in
       "puppyLyingLidded"
       "puppyLyingShut"
     ] (_: 16);
-    # With its bag on its back, or going on or coming off, it may be lit
-    # by as much more as the bag is: the bag is bigger than a letter
-    # (Joel, 2026-12-16 06:19Z: "the mailbag is smaller than the
-    # letters"), and near as big as the puppy.
-    laden =
-      let
-        cells = rows: lib.stringToCharacters (lib.concatStrings rows);
-        lit = rows: lib.length (lib.filter (cell: cell != ".") (cells rows));
-        bag = lit (import ./animals.nix).mailbag;
-        bagged = [
-          "Posting"
-          "Bearing"
-          "Bolting"
-          "Rushing"
-          "Shouldering"
-          "Unslinging"
-        ];
-        wears = name: lib.any (worn: lib.hasPrefix "puppy${worn}" name) bagged;
-      in
-      lib.genAttrs (lib.filter wears puppyPoses) (_: bag);
+    laden = puppyLaden;
   };
+
+  # Every drawing of the puppy's gallop moves all of him, as hers must
+  # (Joel, 2026-12-17 23:10Z: "the puppy currently has way less care and
+  # attention than the kitty in so many ways, timing, sizing, animation
+  # quality"): round the four his code turns with his bag on and the four
+  # with a letter too (puppyGallops), each moves his feet from the one
+  # before and what's above them, by the rule her gallop is held to. It
+  # was his trot's first drawing over four pairs of legs, and two of its
+  # four steps moved nothing above them.
+  every-drawing-of-the-puppys-gallop-moves-him =
+    let
+      found = map (
+        strides:
+        poseFaults {
+          sitting = "puppySettling";
+          poses = [ ];
+          inherit strides;
+          walkedFrom = "gallops, rushes, canters and lopes in modules/margin-cat/MarginCatMail.js";
+          meant = "the margin's puppy, in one of its own poses";
+          inherit (catShape) legs fore tail;
+          within = 18;
+          whole = true;
+          laden = puppyLaden;
+        }
+      ) puppyGallops;
+      said = lib.concatMapStringsSep "; " (one: one.said) found;
+    in
+    holds "every-drawing-of-the-puppys-gallop-moves-him"
+      "The puppy's gallop must move all of him in each drawing: ${said}."
+      (lib.all (one: one.ok) found);
 
   # The pose rules refuse what they're for: the cat's own strides out of
   # order, alone, with a pair never stepping, a pair stepping twice

@@ -15,17 +15,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	mirroredRunsDir,
 	runDir,
-} from "../../../../extensions/review-integration/engine.ts";
+} from "../../../../../extensions/review-integration/engine.ts";
 import {
 	councilFirst,
 	witnessCouncilsWith,
-} from "../../../../extensions/review-integration/reviewed-first.ts";
-import type { Exec } from "../../../../lib/core/exec/index.ts";
+} from "../../../../../extensions/review-integration/reviewed-first.ts";
+import type { Exec } from "../../../../../lib/core/exec/index.ts";
 import {
 	type ChangeRef,
 	createRunStore,
-} from "../../../../lib/core/review/index.ts";
-import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+} from "../../../../../lib/core/review/index.ts";
+import {
+	disposeRepo,
+	freshRepo,
+	git,
+} from "../../../../support/git-fixture.ts";
 
 const REPO = "github:example/tools";
 
@@ -142,7 +146,7 @@ describe("a change whose commits the checkout doesn't hold", () => {
 		await councilOn(change, GONE);
 
 		expect(await councilFirst(exec, topic(), "marked ready")).toContain(
-			`Its commits were asked of its host, since main..${HEAD} can't be read in ${repo}.`,
+			`Its commits were asked of its host, since ${repo} holds its base and not its head: the commit ${HEAD.slice(0, 12)} its host names for topic isn't there.`,
 		);
 	});
 
@@ -153,7 +157,7 @@ describe("a change whose commits the checkout doesn't hold", () => {
 		expect(refusal).toContain(
 			"No council of ours has been held on example/tools#7 itself, so it isn't marked ready",
 		);
-		expect(refusal).toContain(`main..${HEAD} can't be read in ${repo}`);
+		expect(refusal).toContain(`${repo} holds its base and not its head`);
 		expect(asked).toBe(0);
 	});
 
@@ -257,7 +261,7 @@ describe("a change whose commits the checkout doesn't hold", () => {
 			expect(refusal).toContain(
 				"so whether our own council read it can't be told",
 			);
-			expect(refusal).toContain("Push the branch, or pass repo");
+			expect(refusal).toContain("Fetch topic into that checkout, or push it");
 			expect(refusal).toContain(
 				`Its host was asked for its commits as well, and ${how}.`,
 			);
