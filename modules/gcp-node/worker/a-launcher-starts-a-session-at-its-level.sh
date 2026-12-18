@@ -10,7 +10,12 @@
 # program as worker, its words as they came; a start behind a cut is
 # one only where the cut's program is the launcher's own, which then
 # runs as worker and says where the session begins, and behind any
-# other program is a plain run; the node's pass that lays a scratch
+# other program is a plain run; a carried session's arrival, eight
+# words or ten, held or not, goes to the session's program as root
+# as `--arrive` and its three names, who ordered it and why joined to
+# their flags where one did, then `--` and the word pi is told first,
+# its script never run, while the same words nine long or behind a
+# cut are a plain run; the node's pass that lays a scratch
 # ahead has the level's program that cuts trees ahead run first, as
 # worker by the unfenced level's under timeout, with the pass's three
 # names and `dropped` for a drop, standing in the root folder with no
@@ -19,8 +24,9 @@
 # none, the beside launcher and a run whose words are any other run
 # it no such program; a
 # launcher that isn't the beside one
-# refuses a room beside's run, and the beside one refuses pi and any
-# run not a room beside's; and a launcher never told
+# refuses a room beside's run, and the beside one refuses pi, a
+# carried session's arrival and any run not a room beside's; and a
+# launcher never told
 # the trees' folder starts no session, so the word nixos.nix, beside
 # this, gives it is the one the launcher reads.
 set -o errexit
@@ -157,6 +163,52 @@ gave level-given sh -c x cut "${here}/other" name zone sh -lc x mycelium r k pi 
 gave as worker
 [[ ! -e session-given && ! -e cut-given ]] || fail "took another program for the one a cut may run"
 
+# Fails unless the run just made went whole to the level's program,
+# as worker, its words after $1 as they came, and started no session;
+# $1 says which run it was.
+plainly() {
+  local which=$1
+  shift
+  ((ended == 0)) || fail "ended ${ended} at ${which}: $(<said)"
+  gave level-given "$@"
+  gave as worker
+  [[ ! -e session-given ]] || fail "started a session for ${which}"
+}
+
+# A carried session's arrival goes to the session's program, as root:
+# `--arrive` and its three names, then `--` and the word pi is told
+# first. Its script is never run, so what follows mycelium's own
+# arrive in it is nothing to the launcher.
+# shellcheck disable=SC2016 # mycelium's script, read as it's written.
+arrives='pi-carry arrive "$1" --from "$2" --session "$3"'
+arrival=(sh -c "${arrives} || exit; and what follows" pi-carry QEST-1 kestrel s-1 'carry on')
+from run elsewhere -- "${arrival[@]}"
+((ended == 0)) || fail "ended ${ended} at a carried session's arrival: $(<said)"
+gave session-given strict --arrive QEST-1 kestrel s-1 -- 'carry on'
+gave as root
+[[ ! -e level-given ]] || fail "handed a carried session's arrival to the level's program too"
+# Held, it comes behind the login shell's words, and goes the same way.
+from run elsewhere -- sh -lic x mycelium r k "${arrival[@]}"
+((ended == 0)) || fail "ended ${ended} at a held arrival: $(<said)"
+gave session-given strict --arrive QEST-1 kestrel s-1 -- 'carry on'
+gave as root
+# One an orchestrator ordered says who and why, each joined to its
+# flag, so a reason opening with a dash is read as no flag.
+# shellcheck disable=SC2016 # mycelium's script, read as it's written.
+ordered=(sh -c "${arrives}"' --by="$5" --why="$6" || exit; and what follows' pi-carry QEST-1
+  kestrel s-1 'carry on' ORCH1 '-a reason')
+from run elsewhere -- "${ordered[@]}"
+((ended == 0)) || fail "ended ${ended} at an ordered arrival: $(<said)"
+gave session-given strict --arrive QEST-1 kestrel s-1 --by=ORCH1 '--why=-a reason' -- 'carry on'
+gave as root
+[[ ! -e level-given ]] || fail "handed an ordered arrival to the level's program too"
+# Nine words long, or behind a cut, the same words are a plain run.
+from run elsewhere -- "${ordered[@]:0:9}"
+plainly "an arrival nine words long" "${ordered[@]:0:9}"
+from run elsewhere -- sh -c x cut "${here}/no-cut" name zone "${arrival[@]}"
+plainly "an arrival behind a cut" sh -c x cut "${here}/no-cut" name zone "${arrival[@]}"
+[[ ! -e cut-given ]] || fail "cut a tree for an arrival behind a cut"
+
 # The node's pass that lays a scratch ahead has the level's program
 # that cuts trees ahead run first, as worker by the unfenced level's
 # program and under timeout, with the pass's three names; then the
@@ -243,6 +295,9 @@ from run elsewhere --beside -- echo hello
 from only-beside elsewhere --beside -- sh -lc x mycelium r k pi first
 ((ended == 77)) || fail "ended ${ended}, not 77, at a room beside's start of pi"
 [[ ! -e as ]] || fail "started a room beside's pi"
+from only-beside elsewhere --beside -- "${arrival[@]}"
+((ended == 77)) || fail "ended ${ended}, not 77, at a room beside's arrival"
+[[ ! -e as ]] || fail "started a room beside's arrival"
 from only-beside elsewhere --beside -- echo hello
 ((ended == 0)) || fail "ended ${ended} at a room beside's run: $(<said)"
 gave level-given echo hello
