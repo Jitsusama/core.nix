@@ -102,7 +102,7 @@ impl Starts {
     /// What holds `start`'s words against the id of the hold it is
     /// about to begin ([`Minting::minted`]).
     #[must_use]
-    pub fn minting(&self, start: &Start) -> Minting {
+    pub fn mints(&self, start: &Start) -> Minting {
         let words = Words {
             unattended: start.unattended.said(),
             rehearsal: start.rehearsal.said(),

@@ -50,7 +50,7 @@ mod told;
 pub use fed::Fed;
 pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
-pub use minted::{Minting, Words};
+pub use minted::Minting;
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Said, Starters};
 pub use new_pi::{opens_a_new_pi, persons_pi};
