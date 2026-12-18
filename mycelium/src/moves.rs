@@ -367,6 +367,9 @@ pub struct Held<'a> {
     pub machine: &'a str,
     /// The machines its book says it made, let go since or not.
     pub made: &'a BTreeSet<String>,
+    /// The folder its node keeps what each machine told it of its
+    /// carries in, a file a machine.
+    pub told: &'a Path,
 }
 
 /// The folders in `folder`, by name; none where it can't be listed.
