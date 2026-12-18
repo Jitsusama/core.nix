@@ -47,6 +47,9 @@ const IN = { HGATE_PACKAGE: PACKAGE };
 /** Main's list of what its gate judges by, and the one path it names. */
 const JUDGES = `${PACKAGE}/scripts/judged-by-main.txt`;
 const JUDGE = `${PACKAGE}/scripts/gate-objects.sh`;
+/** Main's list of the files that decide what a lane runs, and the one it names. */
+const LANES = `${PACKAGE}/scripts/lanes-decided-by-main.txt`;
+const LANE = `${PACKAGE}/scripts/gate-lanes.sh`;
 /** A file of the package both a head and a main write, lines apart. */
 const LIST = `${PACKAGE}/list.txt`;
 const HEADS = { [LIST]: "the head's\ntwo\nthree\nfour\nfive\n" };
@@ -60,7 +63,8 @@ const holding = (more: Record<string, string> = {}) =>
 	kept({
 		[`${PACKAGE}/scripts/lent-check.sh`]: CHECK,
 		[JUDGE]: `GATE_FOLDER=${PACKAGE}\n`,
-		[JUDGES]: `# What main's gate judges by.\n${JUDGE}\n`,
+		[JUDGES]: `# What main's gate judges by.\n${JUDGE}\n${LANE}\n`,
+		[LANES]: `# What decides a lane's run.\n${LANE}\n`,
 		[`${PACKAGE}/package.json`]: "{}\n",
 		[LIST]: "one\ntwo\nthree\nfour\nfive\n",
 		host: "unowed\n",
@@ -482,24 +486,57 @@ describe("hgate-run.sh refusing a join", SLOW, () => {
 		unjoined(on, result);
 	});
 
-	it("ends 96 where origin's main has moved a path its gate judges by since the main named", async () => {
+	it("ends 96 where origin's main has moved a file that decides what a lane runs since the main named", async () => {
 		const on = await holding();
 		const { head, main } = await parted(on);
+		const later = await landed(on, { [LANE]: "# Moved since.\n" });
+
+		const { code, result } = await joinedRun(on, head, main);
+
+		expect(code).toBe(96);
+		expect(result).toContain(
+			`stopped: since the main named, ${main}, origin's main ${later} moved 1 path(s) that decide what a lane runs, such as ${LANE} (${LANES} names them), so the main named's gate runs what main's no longer does: the join is laid again with origin's main\n`,
+		);
+		unjoined(on, result);
+	});
+
+	// A judge that decides no lane may move past the main named: what
+	// it judges, a run over what git makes of the newer main and the
+	// head judges again. The result says which main it moved since.
+	it("joins the head with the main named, saying a judge moved since, where origin's main has since moved a path its gate judges by that decides no lane", async () => {
+		const on = await holding();
+		const { head, main, tree, joined } = await parted(on);
 		const later = await landed(on, {
 			[JUDGE]: `GATE_FOLDER=${PACKAGE}\n# Moved since.\n`,
 		});
 
 		const { code, result } = await joinedRun(on, head, main);
 
-		expect(code).toBe(96);
+		expect(code).toBe(0);
 		expect(result).toContain(
-			`stopped: since the main named, ${main}, origin's main ${later} moved 1 path(s) its gate judges by, such as ${JUDGE} (${JUDGES} names them), so the main named judges as main no longer does: the join is laid again with origin's main\n`,
+			`note: judge moved since: ${main}: origin's main ${later} moved 1 path(s) its gate judges by, such as ${JUDGE} (${JUDGES} names them), and none that decides what a lane runs (${LANES} names those), so the join is judged by the main named's gate all the same\n`,
 		);
-		unjoined(on, result);
+		expect(left(on, "join.txt")).toBe(
+			`main ${main}\nhead ${head}\ntree ${tree}\n`,
+		);
+		expect(result).toContain(
+			`pass gate-${joined.slice(0, 8)}.log: head ${joined} base ${main} tip none\n`,
+		);
 	});
 
-	it("ends 96 at a main named behind origin's main, where that main's list of its judges names no path", async () => {
-		const on = await holding({ [JUDGES]: "# Nothing named.\n" });
+	it("says nothing of a judge where origin's main has moved none since the main named", async () => {
+		const on = await holding();
+		const { head, main } = await parted(on);
+		await landed(on, { [`${PACKAGE}/later.txt`]: "later\n" });
+
+		const { code, result } = await joinedRun(on, head, main);
+
+		expect(code).toBe(0);
+		expect(result).not.toContain("judge moved since");
+	});
+
+	it("ends 96 at a main named behind origin's main, where that main's list of what decides a lane's run names no path", async () => {
+		const on = await holding({ [LANES]: "# Nothing named.\n" });
 		const { head, main } = await parted(on);
 		const later = await landed(on, { [`${PACKAGE}/later.txt`]: "later\n" });
 
@@ -507,7 +544,7 @@ describe("hgate-run.sh refusing a join", SLOW, () => {
 
 		expect(code).toBe(96);
 		expect(result).toContain(
-			`stopped: origin's main ${later} keeps no list of what its gate judges by, ${JUDGES}, or one that names no path, so nothing says the main named, ${main}, judges as main does: the join is laid with origin's main itself\n`,
+			`stopped: origin's main ${later} keeps no list of what decides a lane's run, ${LANES}, or one that names no path, so nothing says the main named, ${main}, runs the lanes main does: the join is laid with origin's main itself\n`,
 		);
 		unjoined(on, result);
 	});
