@@ -2315,6 +2315,27 @@ absent from a node from before the key; where the machine keeps no
 such group, as on macOS and where its node runs under no account's
 manager; where the group says either count as none; and where a node
 hears a word in no shape it knows.
+Its `disk_uses` is what holds the disk of its account's home, and
+any other its disk guard counts, as that guard last counted them: a
+node walks no disk, and reads at each measure the one file the
+machine's guard keeps its counts in, 4 MiB of it at the most. `at`
+is when the oldest count read ended, which may be a day old or more.
+`parts` is each part by `name`, the one word of 1 to 32 lowercase
+letters its class declares, with its `bytes`: the bytes only that
+part's classes hold, summed over every disk counted. Last is `rest`:
+what the counted classes that name no part hold, with what more than
+one class holds, counted once. What a class holds that something
+outside every class holds too is in no part, and nothing no class
+counted is in one. A record holds 16 parts at the most, `rest`
+among them: of a machine that declares more, the 15 that hold most
+are said and the others are counted into `rest`, as is a part
+declared under a name in another shape. `whole` is `false` where a
+count was cut at its bound, so a part's bytes are at least that
+many. It is absent from a node from before the key; from a machine
+whose guard keeps no such count or whose file is past reading; where
+no counted class declares a part; and where a node hears a word in
+no shape it knows, with no part or more than 16, or with a part
+under a name in another shape.
 Its `node` is what its node of the realm itself takes of it, as that
 node counts once a minute of its one process, its threads with it:
 `since`, the second the node started; `seconds`, how many the rates
@@ -4045,6 +4066,7 @@ so one write of fewer than the 512 bytes a pipe keeps whole on
 every system. The keys are
 `accelerators`, `agents_slice`, `attended`,
 `beside`, `booted`, `built_from`, `declared`, `disk_band`,
+`disk_uses`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`, `runs_listed`,

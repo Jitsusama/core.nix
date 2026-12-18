@@ -30,6 +30,11 @@ What `../facts.rs` keeps apart from itself for its length:
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.
+- `disk_uses.rs`: what holds a machine's disks, by part, as its
+  disk guard last counted them: how the file the guard keeps its
+  counts in is read, never a disk walked, how each part its classes
+  declare is summed, and how such a word another machine's node said
+  is read.
 - `hardware.rs`: what a machine is made of: its processor, its
   graphics and neural processors, and what it runs on, with how
   that last is read alone.

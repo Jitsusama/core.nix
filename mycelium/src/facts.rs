@@ -21,6 +21,7 @@ mod attended;
 mod booted;
 mod built_from;
 mod declares;
+mod disk_uses;
 mod emptied_by;
 mod hardware;
 mod how_busy;
@@ -50,6 +51,7 @@ pub use agents_slice::AgentsSlice;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
+pub use disk_uses::{DiskUses, PARTS_MOST, Part};
 pub use hardware::{Accelerator, Cpu, Power, power};
 use how_busy::{busy_now, busy_of};
 pub use keeps_unattended::KeepsUnattended;
@@ -651,6 +653,13 @@ pub struct Machine {
         deserialize_with = "agents_slice::heard"
     )]
     pub agents_slice: Option<AgentsSlice>,
+    /// What holds its disks, by part ([`DiskUses`]); none where its guard counts none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "disk_uses::heard"
+    )]
+    pub disk_uses: Option<DiskUses>,
     /// What its node of the realm refused sessions because they run
     /// on a worker machine, the UTC day and the day before
     /// ([`crate::unlike`]). None from a machine measured to stand in
@@ -1186,6 +1195,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         here_mark: None,
         booted: Booted::read(&sources.procs),
         agents_slice: AgentsSlice::read(sources, &now.to_string()),
+        disk_uses: DiskUses::read(sources.disk_account.as_deref()),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(sources),
