@@ -11,7 +11,7 @@ import {
 	REFUSAL_KEPT_AGAIN_MS,
 	type RefusalKeeper,
 	refusalKeeping,
-} from "../../../../extensions/mesh-workflow/peer/refusal-kept.ts";
+} from "../../../extensions/mesh-workflow/peer/refusal-kept.ts";
 
 /** Why a node's carry is refused for a session's background command. */
 const HELD_BY_WAKE =
