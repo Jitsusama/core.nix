@@ -13,12 +13,17 @@ description: >
 - Format: `username/short-description`
 - Keep total length under 40 characters
 - Lowercase, hyphens between words
-- Be specific: `joel/oauth-refresh` not `joel/fix`
+- Be specific: `username/oauth-refresh` not `username/fix`
 
-Get the username prefix via
+The `username` prefix is the person's own on that remote,
+and a name that is theirs on one remote may be other
+people's on another. Where the repository's guide or its own
+convention skill says what the prefix is, take it from there.
+On GitHub, where neither says, it is the authenticated user's
+login:
 `gh api user --jq .login | tr '[:upper:]' '[:lower:]'`.
-Do not infer from existing branches or ask; always use
-the authenticated GitHub user.
+Do not copy it from an example, infer it from existing
+branches or ask.
 
 ## Name Conflicts
 
