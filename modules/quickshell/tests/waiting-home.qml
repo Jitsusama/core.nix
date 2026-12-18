@@ -180,6 +180,12 @@ QtObject {
         expect("a done on file given before the record's word is not read over the record",
             ids(lists(again, older, told([FolderToDo.record({ raisedAt: second },
                 { joel: { said: "done", at: at, anew: true } })], again)).now), ["cable"]);
+        // The file's done and the record's are then one word: where the
+        // record says it is asked again, the file's holding still on the
+        // to-do as it is asked is not a later word of his.
+        expect("nor is a done on file given at the record's own moment",
+            ids(lists(asked({}), settled, told([FolderToDo.record({},
+                { joel: { said: "done", at: at, anew: true } })], asked({}))).now), ["cable"]);
 
         // The daemon holds no record of a file it couldn't read for a
         // turn: what it said last stands while the node tells the to-do.
