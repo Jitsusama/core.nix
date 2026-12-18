@@ -342,7 +342,8 @@ pub fn make(needed: u64, before: u64, memory: &mut dyn Memory) -> Made {
         }
     }
     made.gave = gave.len();
-    (made.waited, made.dearest) = spared.across(memory).unzip();
+    let across = spared.across(memory);
+    (made.waited, made.dearest) = (across.map(|(all, _)| all), across.and_then(|(_, one)| one));
     made
 }
 
@@ -365,11 +366,13 @@ fn allowed(needed: u64, before: u64) -> u32 {
 /// waited as they began, none where no count of it is kept, how much
 /// longer as last read, and the most it rose between two reads, which
 /// one ask and its pause lie between, all in millionths of a second.
+/// That most is none once a read between two asks has failed, since
+/// the next read's rise is then across more than one.
 struct Spared {
     most: u64,
     begun: Option<u64>,
     rose: u64,
-    dearest: u64,
+    dearest: Option<u64>,
 }
 
 impl Spared {
@@ -397,7 +400,7 @@ impl Spared {
             most,
             begun,
             rose: 0,
-            dearest: 0,
+            dearest: Some(0),
         })
     }
 
@@ -410,10 +413,18 @@ impl Spared {
             return Ok(());
         };
         let now = memory
-            .waited()?
-            .ok_or("no group the user touches says it any more")?;
+            .waited()
+            .and_then(|now| now.ok_or_else(|| "no group the user touches says it any more".into()));
+        let now = match now {
+            Ok(now) => now,
+            Err(why) => {
+                self.dearest = None;
+                return Err(why);
+            }
+        };
         let rose = now.saturating_sub(begun);
-        self.dearest = self.dearest.max(rose.saturating_sub(self.rose));
+        let one = rose.saturating_sub(self.rose);
+        self.dearest = self.dearest.map(|dearest| dearest.max(one));
         self.rose = rose;
         Ok(())
     }
@@ -424,27 +435,30 @@ impl Spared {
     /// where it names one. Never before the first ask: the wait was
     /// read as the asks began, so a rise by then is none of theirs,
     /// and a round always makes one. Never where no count is kept.
+    /// Where the machine names no most the count is read all the same,
+    /// for what each ask cost, and nothing read ends the asking.
     fn passed(&mut self, asks: u32, memory: &mut dyn Memory) -> Option<String> {
-        if self.most == 0 || asks == 0 || self.begun.is_none() {
+        if asks == 0 || self.begun.is_none() {
             return None;
         }
         match self.read(memory) {
-            Ok(()) if self.rose > self.most => Some(format!(
+            Ok(()) if self.most > 0 && self.rose > self.most => Some(format!(
                 "its asks ended for costing what the user touches more than the {} \
                  millionths of a second they may",
                 self.most
             )),
-            Ok(()) => None,
-            Err(why) => Some(unread_wait(&why)),
+            Err(why) if self.most > 0 => Some(unread_wait(&why)),
+            Ok(()) | Err(_) => None,
         }
     }
 
     /// How much longer what the user touches had waited once the asks
-    /// were over, read then, and the most of it across one ask; none
-    /// where no count of it is kept, and none where it can't be read
-    /// then, since a rise read before the last ask, or before any,
-    /// would be said as the cost of them all.
-    fn across(&mut self, memory: &mut dyn Memory) -> Option<(u64, u64)> {
+    /// were over, read then, and the most of it across one ask, where
+    /// every read between them was made; none where no count of it is
+    /// kept, and none where it can't be read then, since a rise read
+    /// before the last ask, or before any, would be said as the cost
+    /// of them all.
+    fn across(&mut self, memory: &mut dyn Memory) -> Option<(u64, Option<u64>)> {
         self.begun?;
         self.read(memory).ok().map(|()| (self.rose, self.dearest))
     }
@@ -667,7 +681,9 @@ impl Touched {
     /// have risen since the first read that found one, in millionths
     /// of a second; none where no group keeps one; or why one that is
     /// kept isn't read. A group first found after that read counts
-    /// from where it then stands, its waits before being no round's.
+    /// from where it then stands, its waits before being no round's,
+    /// and one that ended and began again under the same name between
+    /// two reads, its count having fallen, adds nothing for that one.
     pub(crate) fn read(&mut self, users: &[PathBuf]) -> Result<Option<u64>, String> {
         let now = waits_under(users)?;
         if now.is_empty() {
@@ -1295,6 +1311,8 @@ pub mod stand_in {
         pub waits: u64,
         /// Why its wait can't be read, from the read after this many.
         pub unread_waited: Option<(usize, String)>,
+        /// The one read of its wait, counted from 1, that fails.
+        pub unread_once: Option<usize>,
         pub read_waited: usize,
         /// The most it may wait across a room's asks, none unless a
         /// case names one, or why what the machine names for it can't
@@ -1342,6 +1360,7 @@ pub mod stand_in {
                 waited: Ok(Some(0)),
                 waits: 0,
                 unread_waited: None,
+                unread_once: None,
                 read_waited: 0,
                 most: Ok(0),
                 did: Vec::new(),
@@ -1459,6 +1478,9 @@ pub mod stand_in {
 
         fn waited(&mut self) -> Result<Option<u64>, String> {
             self.read_waited += 1;
+            if self.unread_once == Some(self.read_waited) {
+                return Err("busy".to_owned());
+            }
             match &self.unread_waited {
                 Some((after, why)) if self.read_waited > *after => Err(why.clone()),
                 _ => self.waited.clone(),
@@ -1980,6 +2002,25 @@ mod tests {
             (5, Some(250_000), None),
             "a machine that names no most had its asking ended for a wait, or the wait \
              went unsaid"
+        );
+        assert_eq!(
+            made_unheld.dearest,
+            Some(50_000),
+            "a machine that names no most read no wait between its asks, so what they \
+             all cost was said as one ask's"
+        );
+        // A read between two asks that fails there ends nothing, and
+        // the next read's rise is across two asks: no one ask's cost
+        // is said.
+        let mut skipped = Stood::with(13 * GIB, 9 * GIB);
+        skipped.waits = 700;
+        skipped.unread_once = Some(2);
+        let made_skipped = made(16 * GIB, &mut skipped);
+        assert_eq!(
+            (made_skipped.asks, made_skipped.waited, made_skipped.dearest),
+            (3, Some(2100), None),
+            "a read that failed between two asks ended them, or two asks' cost was said \
+             as one's"
         );
     }
 

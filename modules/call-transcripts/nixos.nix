@@ -191,7 +191,9 @@ in
       otherwise looked at again in half an hour, as any room its asks
       left short. Where root's round leaves the model's size free and
       its step to spare not, the account's own groups are asked for no
-      more, so one round's bound is a summary's. Each group is held to
+      more, so one round's bound is a look's; only where the memory
+      free has fallen under the model's size since do the account's
+      asks follow, held to the figure anew. Each group is held to
       its own count, so one that ends as a user logs out hides no
       other's rise. The wait is the kernel's own count of how long some
       task waited for memory (the some line's total of memory.pressure)
