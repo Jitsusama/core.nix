@@ -46,6 +46,7 @@ let
       dataDisk
       dataGib
       dataType
+      dataClones
       roomBar
       metadataFiles
       feeders
@@ -269,6 +270,31 @@ in
         Each machine's data disk's kind, held as the boot disk's is.
       '';
     };
+    dataClones = mkOption {
+      type = types.bool;
+      default = false;
+      description = ''
+        Whether a make gives a machine its data disk by a clone of a
+        disk kept filled of the data snapshot in its zone, which the
+        cloud makes in seconds where it fills one of the snapshot in
+        minutes. Each zone a make lands in then keeps one disk of
+        `dataGib` and `dataType`, billed whether or not a machine is
+        made. It needs `apiToken`, by which alone a clone is asked; a
+        make that finds no filled disk ready fills as it would
+        without. Every make that ends with a machine deletes, in
+        the zones it read, the filled disks no make here would
+        clone: one of a snapshot kept before, and each of them once
+        this is unset while `apiToken` stays. A provider built
+        before this option, or with no `apiToken`, deletes none, so
+        going back to one leaves them to be deleted by hand. So the
+        providers of one `project` and
+        `namePrefix` keep one snapshot, `dataGib` and `dataType`
+        between them and set this alike, or each deletes the
+        other's. One in a zone taken out of `zones`, or named by a
+        `namePrefix` or `dataDisk` since changed, is seen by no make
+        and is deleted by hand.
+      '';
+    };
     roomBar = mkOption {
       type = types.nullOr (types.either types.path types.str);
       default = null;
@@ -350,8 +376,9 @@ in
         The program that says the token of `actsAs` for Compute
         Engine's API, asked as `auth print-access-token
         --impersonate-service-account=NAME`: a start and a stop then
-        ask the cloud over HTTPS, and start no gcloud. None leaves
-        every call to gcloud.
+        ask the cloud over HTTPS, and start no gcloud, and a make
+        reads the cloud so around its create, which is gcloud's
+        still. None leaves every call to gcloud.
       '';
     };
     gcloudPath = mkOption {
