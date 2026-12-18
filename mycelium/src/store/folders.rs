@@ -6090,15 +6090,15 @@ mod tests {
 
     /// Whether `changes` tells the message `id`, written in `store`'s
     /// folder now, within `PATIENCE`: a watch tells in the order it
-    /// hears, so what was written before is heard, and each process
-    /// it named held, by then.
+    /// hears, so what was written before is heard by then, and the
+    /// look made at it, as a reader told makes one, holds each process.
     #[cfg(target_os = "linux")]
     async fn heard_to_here(changes: &mut Changes, store: &Folders, id: &str) -> bool {
         fs::write(store.messages().join(format!("{id}.json")), b"{}").expect("a message written");
         let told = async {
             while let Some(change) = changes.changes.recv().await {
                 if change == Change::Message(id.to_owned()) {
-                    return true;
+                    return !store.presences().is_empty();
                 }
             }
             false
