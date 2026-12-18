@@ -128,6 +128,20 @@ An entry written wrong is left out, and that checkout fetches and
 pushes as it always did. `extensions/work-integration/README.md`
 says why each exists and shows the section written out.
 
+## Trees a Carry Brought
+
+A tree a carry's arrival made is filed as cut by `carried`, no
+provider's, so the tree sweep and `release` pass it by. The
+sweeper's own pass takes it (`carried-swept.ts`) once every session
+its records name is over, by the node's word or by its hypha's end,
+every holder they name is proved gone, nobody works in it and it
+holds nothing its remote lacks: a worktree only, by `git worktree
+remove`, unforced, its records marked going while git runs. It lists
+before it takes. `listed-first.ts` keeps the list such a pass
+writes of what it would take, and holds each tree a day from its
+first listing; the pass over ended hyphae's trees keeps its own by
+the same file's helpers.
+
 ## Folders
 
 - `providers/`: the providers this package ships to cut trees.

@@ -3085,13 +3085,29 @@ home too, which code from before this doesn't weigh as that
 snapshot's last copy: so where this is undone, let each handover a
 room wrote since arrive, or be fetched, first. A carried tree is
 filed as cut by
-`carried`, a worktree cut from a checkout here too, which no sweep
-and no release takes, and which never reads as a tree an agent cut
-when a folder's trust is weighed. `release` refuses one in a line
-of its own, whether git runs in it or not: its record is what the
-session's return finds the tree by, and that costs a move by hand
-once the session is done there, the record going when its folder
-has. It refuses by any name: a folder the tool has since filed
+`carried`, a worktree cut from a checkout here too, which the tree
+sweep and the tool's release never take, and which never reads as a
+tree an agent cut when a folder's trust is weighed. `release`
+refuses one in a line of its own, whether git runs in it or not: its
+record is what the session's return finds the tree by. It goes two
+ways, neither the tool's: as its hypha is sealed on the machine it
+stands on (`lib/internal/quest/workspace/carried-here.ts`), and by
+the sweeper's own pass over carried trees
+(`lib/core/work/carried-swept.ts`, `scripts/pi-sweep-carried-trees.ts`),
+which before 18 December nothing did: 68 such trees stood then on
+three cloud machines no session sat on. That pass takes a worktree,
+never a repository of its own, by `git worktree remove` in its
+checkout, unforced, once every session its records name is over
+(ended by the node's word, or of a hypha that is sealed or seven
+days without a live cell), every holder its records name is proved
+gone from the machine's own pid namespace, nobody works in it, and
+it holds nothing its remote lacks as the sealing judges that. It
+lists each tree a day before it takes it, in the sweeper's journal
+and in `carried-trees-listed.json` beside the sweep's log, judges
+it afresh then under the going mark a sweep's removal runs under,
+says each tree it keeps with why, and takes none where a record,
+the node's word or the hyphae go unread; `--carried-trees=list`
+lists and changes nothing. `release` refuses by any name: a folder the tool has since filed
 under its own name too is still a carry's while any record of it,
 by the path as written or as followed, says so. A sweep holds to
 the same: a worktree its open session left idle a day is passed

@@ -263,7 +263,9 @@ stands between two archives),
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written
 for the machine it came to (the end of its hypha gives such a tree
-back, by `../quest/workspace/carried-here.ts`),
+back, by `../quest/workspace/carried-here.ts`, and the machine's
+sweep once its sessions have ended, by
+`../../core/work/carried-swept.ts`),
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's

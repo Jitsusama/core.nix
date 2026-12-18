@@ -119,6 +119,12 @@ of every session is here.
   of a tree once its provider has answered. A sealing asks it from a
   session (`../verbs/seal.ts`). Here, and not among the acts, since
   that folder is full.
+- `carried-hyphae.ts`: what this machine's hyphae say of the trees a
+  carry brought, for the sweeper's pass over them
+  (`lib/core/work/carried-swept.ts`): which hyphae name a tree's
+  sessions or list its folder, which of those nobody will come back
+  to, by `ended-trees-swept.ts`'s one judgement, and the sessions the
+  cells present run as.
 - `ended-trees-swept.ts`: the same release asked from the machine's
   sweeper, outside every session, for a tree no session will ever
   ask for: one whose hypha is sealed, or is live and has had no live
