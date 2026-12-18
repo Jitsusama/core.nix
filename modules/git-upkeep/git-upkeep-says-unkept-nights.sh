@@ -22,10 +22,12 @@
 # under four hours ago that has said no end yet; holds a night that
 # said a failure unfinished whichever side of a good last line it
 # lies; never passes on a word the log holds; keeps a night's opening
-# in view however much the night said, and reads no further back than
-# eight mebibytes; hands the word «unread» where the log is a link, a
-# folder or unreadable; refuses a program that isn't one and a wrong
-# call; and says so where the program fails. On a Mac the program
+# in view however much the night said and behind a run of NUL bytes,
+# and reads no further back than eight mebibytes; tells the program
+# even where its own line can't be written; hands the word «unread»
+# where the log is a link, a folder, a pipe or unreadable; refuses a
+# program that isn't one and a wrong call; and says so where the
+# program fails. On a Mac the program
 # that says the line is asked for each wrong call too, which says
 # nothing into the Mac's log.
 #
@@ -77,7 +79,10 @@ chmod +x "${here}/says" "${here}/date" "${here}/bars"
 export UPKEEP_DATE=${here}/date UPKEEP_ASKS_APART=0
 
 # A kind of night, said by the real programs into its own file and
-# held to the word that makes it that kind.
+# held to the word that makes it that kind. The nights that run the
+# job are a minute's tries apart, which they never wait out, so that a
+# second passing between the starter's two looks at its clock isn't
+# read as a sleep.
 says_a_night() {
 	local kind=$1 due=$2 holds=$3
 	shift 3
@@ -90,9 +95,9 @@ says_a_night() {
 }
 the_job=("${upkeep}" "${git}")
 ln -s "${here}/roots" "${here}/through-a-link"
-says_a_night finished now '; repacked: ' 1 0 --then "${the_job[@]}" "${here}/state" --keep "${here}/roots" 1
-says_a_night failed now 'git-upkeep: failed run: ' 1 0 --then "${the_job[@]}" "${here}/state-failed" --keep "${here}/through-a-link" 1
-says_a_night resting now 'so this one rests' 1 0 --then "${the_job[@]}" "${here}/state-failed" --keep "${here}/roots" 1
+says_a_night finished now '; repacked: ' 1 60 --then "${the_job[@]}" "${here}/state" --keep "${here}/roots" 1
+says_a_night failed now 'git-upkeep: failed run: ' 1 60 --then "${the_job[@]}" "${here}/state-failed" --keep "${here}/through-a-link" 1
+says_a_night resting now 'so this one rests' 1 60 --then "${the_job[@]}" "${here}/state-failed" --keep "${here}/roots" 1
 says_a_night barred now 'still bars it at the last of 2 tries' 2 0 "${here}/bars" --then false
 says_a_night refused now "isn't a program" 1 0 "${here}/no-bar" --then false
 says_a_night miscalled now '--help says more' none 0 --then false
@@ -270,6 +275,15 @@ night cut-short $((8 * 60))
 yes "git-upkeep: git said: $(printf '%0100d' 0)" 2>/dev/null | head -n 20000 >>"${log}" || true
 unkept_and_told "a loud night"
 
+# A run of NUL bytes, as a crash can leave at a log's end, hides no
+# opening laid after it.
+fresh
+night failed $((56 * 60))
+night failed $((32 * 60))
+head -c 4096 /dev/zero >>"${log}"
+night failed $((8 * 60))
+unkept_and_told "a night opened after a run of NUL bytes"
+
 # And it reads no further back than eight mebibytes: a night whose
 # opening lies before that isn't judged, so the two after it are two.
 fresh
@@ -287,6 +301,15 @@ timeout 120 "${unkept}" "${log}" >"${here}/said" 2>&1 || status=$?
 ended 1 "no program"
 says ": ${the_line}" "no program"
 
+# The program is told even where this can't write its own line, as
+# with nowhere left to write it.
+rm -f "${here}/told"
+status=0
+timeout 120 "${unkept}" "${log}" "${here}/says" >&- 2>&- || status=$?
+: >"${here}/said"
+[[ ${status} != 0 ]] || fail "a line it can't write: it ended 0"
+tells 3 "a line it can't write"
+
 # A program that fails is said, since only this log then holds it.
 touch "${here}/says-fails"
 reads
@@ -295,7 +318,8 @@ says "the program that says it failed" "a program that fails"
 rm "${here}/says-fails"
 
 # What it won't read, and says so through the program: a link at the
-# log's name, a folder there, and a file it can't read, where the
+# log's name, a folder there, a pipe there, which a reader that opened
+# it would wait on for good, and a file it can't read, where the
 # account isn't one that reads every file.
 mv "${log}" "${here}/kept"
 ln -s "${here}/kept" "${log}"
@@ -308,6 +332,11 @@ mkdir "${log}"
 reads
 ended 69 "a folder at the log's name"
 tells unread "a folder at the log's name"
+fresh
+mkfifo "${log}"
+reads
+ended 69 "a pipe at the log's name"
+tells unread "a pipe at the log's name"
 fresh
 account=$(id -u)
 if [[ ${account} != 0 ]]; then

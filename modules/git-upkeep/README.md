@@ -81,16 +81,21 @@ say `barred by` and after how many repositories, which is the figure to watch.
   nights it ran` as an error in the Mac's own log, which `health` shows under
   `git-upkeep`. It says so on the morning after each such night and on no other: a
   night a sleep passed by counts for nothing, so a Mac asleep through its nights says
-  nothing, and says nothing again of nights it has already told of. A night the
-  starter refused, as for a bar that is no program, is one that didn't finish.
-- Where the log is there and can't be read, being a link, a folder or closed to the
-  account, the reader says `git upkeep: the log of its nights can't be read` the same
-  way. `~/Library/Logs/git-upkeep-unkept.log` holds each morning's count, a line a
-  day, and nothing trims it.
+  nothing, and nothing is said of a night once it is a day old. A night the starter
+  refused, as for a bar that is no program, is one that didn't finish.
+- Where the log is there and can't be read, being a link, a folder, a pipe or closed
+  to the account, or failing part way through the read, the reader says `git upkeep:
+  the log of its nights can't be read` the same way.
+  `~/Library/Logs/git-upkeep-unkept.log` holds each morning's count, a line a day,
+  and nothing trims it.
 - Known wrongs, each read by nothing yet. A Mac whose agent never starts at all, or
   whose job stops running after it failed, logs no night, so the reader goes quiet the
   next morning. A log that is gone reads as no night yet. A night whose opening
   holds a date that can't be read is taken as long past, so three such say nothing.
+  A third unfinished night whose morning the reader missed, as on a Mac shut from
+  before 07:39 until over a day after the night opened, is never said: its age is
+  taken for its having been told, and nothing records that it was. Three nights that
+  said over eight mebibytes between them read as fewer than three, and say nothing.
   A night still waiting when a Mac wakes over four hours after it opened is read as
   unfinished that morning, though it then says it was passed by. Whoever can write
   the log decides what the reader finds in it: the fixed words keep a stranger's text

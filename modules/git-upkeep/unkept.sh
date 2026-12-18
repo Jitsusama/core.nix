@@ -29,6 +29,8 @@
 # log's last eight mebibytes, so that a night that said a great deal
 # pushes no opening out of what is read, and has grep keep the lines
 # it judges by, so that reading that much stays the work of a moment.
+# The NUL bytes a crash can leave at a log's end are taken out first,
+# or the opening laid after them would begin no line.
 #
 # Usage: git-upkeep-unkept LOG [SAYS]
 # SAYS is a program given one word, as the one that says a line of its
@@ -101,17 +103,21 @@ untold() {
 }
 
 today=$(date '+%F %T')
+# A log that is there and can't be read, said through SAYS in the
+# words says-unkept.c says for that word, which a check holds the two
+# to.
+unread() {
+	tells unread
+	echo "${today}: git upkeep: the log of its nights can't be read" >&2
+	untold
+	exit 69
+}
 if [[ ! -e ${log} && ! -L ${log} ]]; then
 	echo "${today}: no night is logged yet"
 	exit 0
 fi
 if [[ -L ${log} || ! -f ${log} || ! -r ${log} ]]; then
-	tells unread
-	# The words says-unkept.c says for that word, which a check holds
-	# the two to.
-	echo "${today}: git upkeep: the log of its nights can't be read" >&2
-	untold
-	exit 69
+	unread
 fi
 now=$(date +%s)
 
@@ -140,6 +146,9 @@ passed='^git-upkeep: (came to try [0-9]+ over [0-9]+ s later than it was due|was
 # The job's last line where nothing stopped or barred it: what
 # follows the roots is then what it repacked.
 finished='^git-upkeep: repositories found: [0-9]+ in [0-9]+ s under [0-9]+ roots; repacked: '
+# A read that fails part way is a log it can't read, and no line found
+# is none: grep's own end of 1 says only that.
+lines=$(tail -c "${reads}" -- "${log}" | tr -d '\0' | { grep -a -E -- "${judged}" || (($? == 1)); }) || unread
 while IFS= read -r line; do
 	if [[ ${line} =~ ${opening} ]]; then
 		closes
@@ -157,7 +166,7 @@ while IFS= read -r line; do
 	elif [[ -z ${end} && ${line} =~ ${finished} ]]; then
 		end=finished
 	fi
-done < <(tail -c "${reads}" -- "${log}" | grep -a -E -- "${judged}" || true)
+done <<<"${lines}"
 closes
 
 # The last nights it ran, newest first, as many as it judges by, and
@@ -185,7 +194,7 @@ if ((kept > 0)); then
 	exit 0
 fi
 if ((now - newest > news)); then
-	echo "${today}: none of the last ${nights} nights it ran finished, the newest over a day ago, which was said then"
+	echo "${today}: none of the last ${nights} nights it ran finished, the newest over a day ago, too old to be news"
 	exit 0
 fi
 # The words says-unkept.c says too, which a check holds the two to.
