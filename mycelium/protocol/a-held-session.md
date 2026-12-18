@@ -1134,6 +1134,39 @@ start again stays parked and says why on its terminal, and the next
 wake tries again, with any command named since. A parked program is no
 work: it keeps no machine awake and holds up no handover.
 
+A holder whose start of its parked program fails keeps what it tried
+beside its record, as `<id>.unstarted` (mode 0600): `{"id", "at",
+"named"?, "program", "words", "error", "errno"?, "failed", "build"?,
+"as_held"?}`. `program` is the first of the words it started, the
+launcher's where it starts through one, cut to 200 characters, and
+`words` is how many they were, never the words themselves. `error` is
+the system's words, as a first start that fails keeps them in its
+tail, cut to 400 characters, and `errno` is its number. `failed` is
+whether it was the `program` or the `folder` it starts in. `named` is
+which naming gave the command, `next`, `again` or `resume`, left out
+where it was the record's own. `at` is when, and `build` is the path
+the holder's own program runs from.
+
+The holder falls back where three things hold: the command that
+failed was one named for the hold, its program and not its folder
+failed, and the command its record held before names the same
+session. It then starts that command in its place and puts its record
+back to it: `as_held` says `started` where that started, and its
+terminal says the program named, the error, that it starts as it was
+held before and where what it tried is kept; `unstarted` where that
+failed too, and it stays parked saying both. It falls back to no
+command that names no session or another, since a first command run
+again would begin its work a second time: such a hold stays parked as
+above, its record keeping the command named, and its terminal says
+the program, the error and the file. The file stands through a
+fall-back's start, and goes when a command named for the hold next
+starts, when a hold is taken again as that id, or past a week, as
+`<id>.ended` does. It crosses no link. `mycelium holds <id>` says it
+as `unstarted` in the hold's line, and of a hold that has ended it
+and `attach` say, after how it ended, `its last start that failed was
+of PROGRAM at TIME: ERROR`, to a machine asking over its link key
+too.
+
 A program that wrote `<id>.wake` itself before it exited with 75
 restarts: its holder starts it again at once, and it stands parked
 only where that start fails. Its run's end reads in the journal as

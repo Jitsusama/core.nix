@@ -24,14 +24,17 @@
 //! again as that id ([`super::forget`]). It is the holder's own, one a
 //! hold: no node keeps or counts it.
 
-#[cfg(test)]
 use std::fs;
-use std::io;
+use std::io::{self, Read as _, Write as _};
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::{LINE_MOST, shows};
+
+/// The most of the file read, far past what it keeps.
+const READ_MOST: u64 = 8 * 1024;
 
 /// The most characters kept of the system's error, which names a
 /// folder where the folder is what failed.
@@ -141,11 +144,22 @@ impl Unstarted {
 ///
 /// Where the file can't be written.
 pub fn keep(dir: &Path, tried: &Unstarted) -> io::Result<()> {
-    let kept = path(dir, &tried.clone().plain().id);
-    Err(io::Error::other(format!(
-        "{} isn't kept: not written yet",
-        kept.display()
-    )))
+    let writing = dir.join(format!(".{}.unstarted.part", tried.id));
+    // One left part-written goes first, and one put there since is
+    // refused rather than followed, as an outcome's is.
+    let _ = fs::remove_file(&writing);
+    let said = serde_json::to_vec(&tried.clone().plain()).map_err(io::Error::other)?;
+    let written = fs::File::options()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&writing)
+        .and_then(|mut file| file.write_all(&said))
+        .and_then(|()| fs::rename(&writing, path(dir, &tried.id)));
+    if written.is_err() {
+        let _ = fs::remove_file(&writing);
+    }
+    written
 }
 
 /// What the holder of the hold `id` in `dir` tried when a start of
@@ -155,14 +169,24 @@ pub fn keep(dir: &Path, tried: &Unstarted) -> io::Result<()> {
 /// anything of this login may have put one there.
 #[must_use]
 pub fn read(dir: &Path, id: &str) -> Option<Unstarted> {
-    let _ = path(dir, id);
-    None
+    use rustix::fs::{Mode, OFlags};
+    let flags =
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
+    let file = fs::File::from(rustix::fs::open(path(dir, id), flags, Mode::empty()).ok()?);
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut said = Vec::new();
+    file.take(READ_MOST).read_to_end(&mut said).ok()?;
+    let tried: Unstarted = serde_json::from_slice(&said).ok()?;
+    Some(tried.plain()).filter(|tried| tried.id == id)
 }
 
 /// Takes away what is kept of the hold `id` in `dir`, as a start of a
 /// command named for it that succeeds does.
 pub fn forget(dir: &Path, id: &str) {
-    let _ = path(dir, id);
+    // One never kept leaves nothing to take away.
+    let _ = fs::remove_file(path(dir, id));
 }
 
 #[cfg(test)]

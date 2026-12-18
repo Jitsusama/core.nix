@@ -4,15 +4,47 @@
 //! start ([`unstarted`]), which `mycelium holds ID` says of a hold
 //! that still stands too.
 
+use std::io;
 use std::path::Path;
 
-use mycelium::hold::Held;
-#[cfg(test)]
-use mycelium::hold::outcome::unstarted;
-use mycelium::hold::outcome::unstarted::Unstarted;
+use mycelium::hold::outcome::unstarted::{self, Unstarted};
+use mycelium::hold::{self, Held};
 
-#[cfg(test)]
-use super::not_held;
+/// That nothing is held as `id` in `dir`: how it ended and the last its
+/// program showed when its holder kept them, else where to look for what
+/// is held, and after either the last start of its program that failed,
+/// where its holder kept one ([`failed_start`]).
+pub(super) fn not_held(dir: &Path, id: &str) -> io::Error {
+    let said = match hold::outcome::read(dir, id) {
+        Err(error) => format!("nothing is held as {id}: it ended, but how can't be read: {error}"),
+        Ok(None) => format!("nothing is held as {id}; `mycelium holds` lists what is"),
+        // What a program typed in shows may hold what was typed.
+        Ok(Some(ended)) if ended.typed && ended.tail.is_empty() => format!(
+            "nothing is held as {id}: it {} at {}; what it showed isn't kept, as a key \
+             was typed in it",
+            ended.how(),
+            ended.at,
+        ),
+        Ok(Some(ended)) if ended.tail.is_empty() => format!(
+            "nothing is held as {id}: it {} at {}, showing nothing",
+            ended.how(),
+            ended.at,
+        ),
+        // One line, as every line said is, each of its words quoted.
+        Ok(Some(ended)) => format!(
+            "nothing is held as {id}: it {} at {}, its last words: {}",
+            ended.how(),
+            ended.at,
+            ended
+                .tail
+                .iter()
+                .map(|line| format!("{line:?}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
+    };
+    io::Error::new(io::ErrorKind::NotFound, said + &failed_start(dir, id))
+}
 
 /// What is said, after how the hold `id` in `dir` ended, of the last
 /// start of its program that failed: the program its holder ran,
@@ -21,8 +53,12 @@ use super::not_held;
 /// system's words of a start and none of the login's, so a machine
 /// asking over its link key is told them too.
 pub(super) fn failed_start(dir: &Path, id: &str) -> String {
-    let _ = (dir, id);
-    String::new()
+    unstarted::read(dir, id).map_or_else(String::new, |tried| {
+        format!(
+            "; its last start that failed was of {} at {}: {}",
+            tried.program, tried.at, tried.error
+        )
+    })
 }
 
 /// The record of a hold as `mycelium holds ID` prints it: what its
@@ -38,10 +74,9 @@ pub(super) struct Said<'a> {
 
 /// What `mycelium holds ID` prints of `held`, a hold in `dir`.
 pub(super) fn said<'a>(dir: &Path, held: &'a Held) -> Said<'a> {
-    let _ = dir;
     Said {
         held,
-        unstarted: None,
+        unstarted: unstarted::read(dir, &held.id),
     }
 }
 

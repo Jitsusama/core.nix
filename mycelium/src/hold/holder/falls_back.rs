@@ -27,8 +27,12 @@
 
 use std::io;
 
-use super::{Holding, Launcher};
-use crate::hold::outcome::unstarted::{Failed, Named, Unstarted};
+use tokio::process::Child;
+
+use super::starting::entering;
+use super::{Holding, Launcher, PARKED_WAKES, Record, Shown};
+use crate::hold::outcome::unstarted::{self, AsHeld, Failed, Named, Unstarted};
+use crate::hold::{hands, turn};
 
 /// A start a holder makes of its parked program: which naming gave
 /// its command, if one did, and the command its record held before.
@@ -64,13 +68,91 @@ impl<'a> Naming<'a> {
         }
     }
 
+    /// What became of this start, `first` being how the start of
+    /// `command` went: the program it started, or the line its
+    /// windows are told as it parks. A start that failed is kept
+    /// ([`unstarted`]); where it may fall back, `command` and
+    /// `record` go back to the command held before and `start` is
+    /// asked to start that, `shown` being told so where it did.
+    pub(super) fn started(
+        self,
+        first: io::Result<Child>,
+        command: &mut Vec<String>,
+        (record, shown): (&Record, &Shown),
+        start: impl FnOnce(&[String]) -> io::Result<Child>,
+    ) -> Result<Child, Vec<u8>> {
+        let (dir, id) = (self.holding.dir, self.holding.id);
+        let error = match first {
+            Ok(child) => {
+                if self.by.is_some() {
+                    unstarted::forget(dir, id);
+                }
+                return Ok(child);
+            }
+            Err(error) => error,
+        };
+        let mut tried = self.tried(command, &error);
+        if !self.falls_back(command, tried.failed) {
+            let kept = self.keeps(&tried);
+            let (program, error) = (&tried.program, &tried.error);
+            return Err(lines(&[
+                &format!("It couldn't start {program} again: {error}."),
+                &kept.map_or_else(String::new, |kept| {
+                    format!("What it tried is kept in {kept}.")
+                }),
+                PARKED_WAKES,
+            ]));
+        }
+        command.clone_from(&self.held);
+        record.changes(|kept| kept.held.command.clone_from(command));
+        let (program, error) = (tried.program.clone(), tried.error.clone());
+        let named = format!("It couldn't start {program} as it was named: {error}.");
+        match start(command) {
+            Ok(child) => {
+                tried.as_held = Some(AsHeld::Started);
+                let kept = self.keeps(&tried);
+                let kept = kept.map_or_else(String::new, |kept| {
+                    format!("; what it tried is kept in {kept}")
+                });
+                said!(
+                    "mycelium: {} couldn't start {program} as it was named, so it starts as \
+                     it was held before{kept}: {error}",
+                    id.as_bytes().escape_ascii(),
+                );
+                let falls = format!("It starts as it was held before{kept}.");
+                shown.show(&lines(&[&named, &falls]));
+                Ok(child)
+            }
+            Err(second) => {
+                tried.as_held = Some(AsHeld::Unstarted);
+                let kept = self.keeps(&tried);
+                let held = self.tried(command, &second);
+                Err(lines(&[
+                    &named,
+                    &format!(
+                        "It couldn't start {} as it was held before: {}.",
+                        held.program, held.error
+                    ),
+                    &kept.map_or_else(String::new, |kept| {
+                        format!("What it tried is kept in {kept}.")
+                    }),
+                    PARKED_WAKES,
+                ]))
+            }
+        }
+    }
+
     /// Whether a start of `command` in which `failed` failed falls
     /// back to the command held before: one named for it that is
     /// another command, of a program the system wouldn't run, where
     /// the two name one session, so nothing new begins.
     fn falls_back(&self, command: &[String], failed: Failed) -> bool {
-        let _ = (command, failed, &self.held);
-        false
+        let session = turn::resumed(&self.held);
+        self.by.is_some()
+            && failed == Failed::Program
+            && self.held != command
+            && session.is_some()
+            && session == turn::resumed(command)
     }
 
     /// What a start of `command` that failed with `error` tried, as
@@ -78,20 +160,58 @@ impl<'a> Naming<'a> {
     /// launcher's among them, and how many they were, less those it
     /// hands its session in no word ([`hands`]).
     fn tried(&self, command: &[String], error: &io::Error) -> Unstarted {
-        let _ = (command, error, self.holding, self.launcher);
+        let holding = self.holding;
+        let through = self.launcher.through(holding.id, holding.through);
+        let shown = hands::apart(command).shown;
+        let words = through.len() + shown.len();
+        let program = through.first().or_else(|| shown.first());
+        let folder = entering(holding.folder, error);
+        let build = std::env::current_exe().ok();
         Unstarted {
-            id: String::new(),
-            at: String::new(),
-            named: None,
-            program: String::new(),
-            words: 0,
-            error: String::new(),
-            errno: None,
-            failed: Failed::Program,
-            build: None,
+            id: holding.id.to_owned(),
+            at: jiff::Timestamp::now().to_string(),
+            named: self.by,
+            program: program.cloned().unwrap_or_default(),
+            words: u32::try_from(words).unwrap_or(u32::MAX),
+            error: error.to_string(),
+            errno: folder.as_ref().unwrap_or(error).raw_os_error(),
+            failed: if folder.is_some() {
+                Failed::Folder
+            } else {
+                Failed::Program
+            },
+            build: build.map(|build| build.display().to_string()),
             as_held: None,
         }
+        .plain()
     }
+
+    /// Keeps `tried` beside the hold's record, answering where, or
+    /// none where it couldn't be kept, which the log says.
+    fn keeps(&self, tried: &Unstarted) -> Option<String> {
+        let (dir, id) = (self.holding.dir, self.holding.id);
+        let kept = unstarted::path(dir, id).display().to_string();
+        match unstarted::keep(dir, tried) {
+            Ok(()) => Some(kept),
+            Err(error) => {
+                said!(
+                    "mycelium: {} couldn't start, and what it tried couldn't be kept in \
+                     {kept}: {error}",
+                    id.as_bytes().escape_ascii(),
+                );
+                None
+            }
+        }
+    }
+}
+
+/// `sentences`, those that say something, as one line a window is
+/// told between the lines its program draws.
+fn lines(sentences: &[&str]) -> Vec<u8> {
+    let said: Vec<&str> = (sentences.iter().copied())
+        .filter(|sentence| !sentence.is_empty())
+        .collect();
+    format!("\r\n{}\r\n", said.join(" ")).into_bytes()
 }
 
 #[cfg(test)]

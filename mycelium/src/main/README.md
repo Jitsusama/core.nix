@@ -139,6 +139,10 @@ than fewer, longer ones.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
+- `unheld.rs`: what `mycelium holds ID` and `mycelium attach` say of
+  a hold that isn't held any more, how it ended and the last it
+  showed, and of the last start of its program that failed, which
+  `holds ID` says of a hold that stands too.
 - `worker_reads.rs`: which socket a read of the realm goes through
   where a session has no node socket of its own.
 - `timed.rs`: what `mycelium timings` takes and prints: how long
