@@ -35,7 +35,7 @@ shopt -s inherit_errexit
 listed() {
 	local list there
 	if [[ "$1" == machines ]]; then
-		if ! list=$("${asks[@]}" machines -o json </dev/null) ||
+		if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
 			! jq -e '.Ok.Machines | type == "array"' >/dev/null 2>&1 <<<"$list"; then
 			say "the node's list of $1 can't be read, so nothing more is asked" >&2
 			return
@@ -47,38 +47,31 @@ listed() {
 				"so nothing more is asked" >&2
 			return
 		fi
-		# The filter is one jq call. Its failure means no list, not an exit.
-		# shellcheck disable=SC2310
+		# Read both answers together to parse the realm's list once. Keep
+		# the session's current hypha on every machine and the id itself:
+		# a carry may have been heard of before its hypha was.
 		if ! list=$(
 			{
 				printf '%s\n' "$there"
-				"${asks[@]}" sessions -o json </dev/null
-			} | sessions_together "${2-}"
+				"${asks[@]}" "$1" -o json </dev/null
+			} | jq -ces --arg from "$from" --arg id "${2-}" '
+				select(length == 2 and (.[1].Ok.Sessions | type == "array"))
+				| .[0].Ok.SessionsOn as $there | .[1]
+				| (.Ok.Sessions | map(select(.machine? == $from))) as $cut
+				| .Ok.Sessions = ((.Ok.Sessions - $cut) + [$there[] | objects | . as $one
+					| .told = {carry: ([$cut[] | select(.id == $one.id)
+						| (try .presence.carry catch null)][0] // null)}])
+				| if $id == "" then .
+					else [$there[] | objects | select(.id == $id) | .quest] as $kin
+						| .Ok.Sessions |= map(select(.id == $id or
+							(.quest as $quest | any($kin[]; . == $quest))))
+					end'
 		); then
 			say "the node's list of $1 can't be read, so nothing more is asked" >&2
 			return
 		fi
 	fi
 	printf '%s\n' "$list"
-}
-
-# Read the two answers together so the realm's list is parsed only
-# once. When judging one session again, keep its hypha on every
-# machine, by the hypha it has now. Keep the id itself too: a carry
-# may have been heard of elsewhere before its hypha was.
-sessions_together() {
-	jq -ces --arg from "$from" --arg id "$1" '
-		select(length == 2 and (.[1].Ok.Sessions | type == "array"))
-		| .[0].Ok.SessionsOn as $there | .[1]
-		| (.Ok.Sessions | map(select(.machine? == $from))) as $cut
-		| .Ok.Sessions = ((.Ok.Sessions - $cut) + [$there[] | objects | . as $one
-			| .told = {carry: ([$cut[] | select(.id == $one.id)
-				| (try .presence.carry catch null)][0] // null)}])
-		| if $id == "" then .
-			else [$there[] | objects | select(.id == $id) | .quest] as $kin
-				| .Ok.Sessions |= map(select(.id == $id or
-					(.quest as $quest | any($kin[]; . == $quest))))
-			end'
 }
 
 # Asks the machine left of its own sessions once through the node
