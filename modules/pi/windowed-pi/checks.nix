@@ -20,14 +20,16 @@ let
     root = ./.;
     fileset = lib.fileset.fileFilter (file: file.hasExt "patch") ./.;
   };
-  # The three tests of how a windowed pi starts and the helper beside them
-  # that makes their starts, which each imports.
+  # The three tests of how a windowed pi starts, the helper beside them
+  # that makes their starts, which each imports, and the one that holds
+  # what the test of a start held at a gate is made of.
   starts = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
       ./pi-windowed-starts.mjs
       ./pi-windowed-forks-nothing-unattended.mjs
       ./pi-windowed-begins-only-where-named.mjs
+      ./pi-windowed-held.mjs
       ./pi-windowed-starts-at-a-go.mjs
     ];
   };
@@ -86,12 +88,15 @@ in
   # outright, calls no factory, loads nothing of a package that isn't
   # keyed, opens no session and writes nothing in its home; told to go, it
   # begins in the folder the go names with the go's words, the module not
-  # loaded again, and holds the go's word that it may begin nowhere else. A
-  # gate closed with no line, or a line that is no go, ends it with 70 and
+  # loaded again, and holds the go's word that it may begin nowhere else,
+  # under the launcher's own where both are said. A gate closed with no
+  # line, or one that said anything but a whole go, ends it with 70 and
   # one line, a go to a folder that doesn't stand with 65, and a go that
-  # says how to end with that code and no word; a name that is no pipe pi
-  # holds ends it before it reads, and nothing pi starts inherits the
-  # name. The test starts pi itself, the gate a pipe it inherits.
+  # says only how to end with that code and no word; a name that is no
+  # pipe pi holds, a socket and a file among them, ends it before it
+  # loads a module, and nothing pi loads or starts sees the name, nor a
+  # module loaded ahead the launcher's other words. The test starts pi
+  # itself, the gate a pipe by a name, as a launcher's shell makes one.
   pi-windowed-starts-at-a-go = pkgs.runCommandLocal "pi-windowed-starts-at-a-go" { } ''
     HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
       ${starts}/pi-windowed-starts-at-a-go.mjs \

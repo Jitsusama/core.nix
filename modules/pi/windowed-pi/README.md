@@ -8,7 +8,8 @@ takes none of them; its own are in ../host-patches. Each has a check in
 the build to a repository built on core as `lib.windowedPi`. A check's
 test is the `.mjs` of its name here, beside the patch it holds, and
 `pi-windowed-starts.mjs` makes the starts the three tests of how pi
-starts share.
+starts share, and `pi-windowed-held.mjs` holds what the test of a start
+held at a gate is made of.
 
 `over-the-loader/` keeps the windowed patches written over the host's
 loader patches below, which the build lays after them. Its one patch

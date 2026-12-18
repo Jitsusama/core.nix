@@ -6,187 +6,97 @@
 // run side by side. Held, pi loads the modules of each extension named
 // outright whose package says its state is keyed, calls no factory, opens
 // no session and writes nothing; the launcher's one line through the gate
-// says the folder the start begins in and its further words, and pi begins
-// as a pi started there with those words would, loading nothing twice. A
-// gate that closes with no line, as a launcher that died or refused
-// closes it, ends pi with 70 and one line, and a line that says how to
-// end ends it so with none. Nothing pi starts inherits the gate's name.
+// says the folder the start begins in, its further words and whether it
+// may begin nowhere else, and pi begins as a pi started there with those
+// words would, loading nothing twice. A gate that closes with no line, as
+// a launcher that died or refused closes it, ends pi with 70 and one
+// line, so does anything said that is no go, and a line that says how to
+// end ends it so with none. Nothing pi loads or starts sees the gate's
+// name, and nothing it loads ahead sees the launcher's other words.
 //
-// Every start here has a pipe for a terminal. The starts are made by the
-// helper beside this file.
+// Every start here has a pipe for a terminal, and every gate is a pipe
+// by a name, as a shell makes one. The starts are made by the two helpers
+// beside this file.
 // Run as: node THIS PI_ROOT [CLI]
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, sep } from "node:path";
+import { closeSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
+import {
+  ahead,
+  breaks,
+  endsBeforeItLoads,
+  endsHavingBegunNothing,
+  every,
+  GATE,
+  goesOn,
+  goesOnWhereMade,
+  held,
+  heldStart,
+  holds,
+  laidHeld,
+  loadedAhead,
+  NOTHING,
+  saying,
+  slow,
+  UNREAD,
+  WATCHED_MS,
+} from "./pi-windowed-held.mjs";
 import {
   forkedNothing,
   ID,
-  laid,
   ONLY,
   own,
   probed,
-  started,
+  root,
   swept,
   top,
   WORD,
 } from "./pi-windowed-starts.mjs";
 
-const GATE = "PI_GO_FD";
-
-/** Where node keeps its compiled code of a program that asks it to, in the temporary folder. */
-const NODES_OWN = join("tmp", "node-compile-cache");
-
-/** How each line of a start that began nothing ends, as a pattern. */
-const NOTHING = "nothing begun, nothing written\\.";
-
-/** How long a held pi is watched for what it must not do, once it has loaded ahead. */
-const WATCHED_MS = 400;
-
-/** How long a held pi gets to load what it loads ahead, before the test gives up on it. */
-const WITHIN_MS = 60_000;
-
-/**
- * A package that says its state is keyed, with one extension that says,
- * in the file its environment names, the folder pi stood in as its module
- * was evaluated and, each time its factory is called, the folder pi
- * stands in then and whether the gate's name is still in the environment.
- */
-const keyed = join(top, "keyed");
-mkdirSync(join(keyed, "extensions"), { recursive: true });
-writeFileSync(
-  join(keyed, "package.json"),
-  JSON.stringify({
-    name: "held",
-    type: "module",
-    pi: { extensions: ["./extensions"], sessionStateKeyed: true },
-  }),
-);
-writeFileSync(
-  join(keyed, "extensions", "held.js"),
-  [
-    'import { appendFileSync } from "node:fs";',
-    "const say = (what) =>",
-    '  appendFileSync(process.env.HELD_SAYS, JSON.stringify(what) + "\\n");',
-    "say({ loaded: process.cwd() });",
-    "export default function () {",
-    `  say({ made: process.cwd(), gate: process.env.${GATE} ?? null });`,
-    "}",
-    "",
-  ].join("\n"),
-);
-
-/**
- * A home as the helper lays it, with where the keyed extension says what
- * it says and a temporary folder inside the home.
- */
-function laidHeld(name, madeIn) {
-  const at = laid(name, madeIn, "pi's own");
-  const turned = join(at.home, "tmp");
-  mkdirSync(turned);
-  return { ...at, heldSays: join(top, `${name}-held-says`), turned };
-}
-
-/** What the keyed extension said in the pi started over `at`. */
-function held(at) {
-  if (!existsSync(at.heldSays)) {
-    return [];
-  }
-  return readFileSync(at.heldSays, "utf8")
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => JSON.parse(line));
-}
-
-/**
- * Every file and folder the home holds, pi's own folder and its temporary
- * one among them, but for the two caches of compiled code kept in the
- * temporary one. pi's loader makes the folder it keeps the modules it
- * turns in as it first loads a module, and a module turned ahead of a go
- * is the one the start would turn: anything kept in that folder is told,
- * and a package that needs no turning keeps nothing. Node keeps its own
- * compiled code of pi's program, which the built program asks of it in its
- * first line, before any of pi's code runs, so no gate can stand ahead of
- * it: that folder is left out whole, as any start fills it.
- */
-const holds = (at) =>
-  readdirSync(at.home, { recursive: true })
-    .filter((name) => name !== join("tmp", "jiti"))
-    .filter((name) => !`${name}${sep}`.startsWith(`${NODES_OWN}${sep}`))
-    .sort();
-
-/** Waits until the keyed extension's module has been evaluated in the pi started over `at`. */
-async function loadedAhead(at) {
-  const until = Date.now() + WITHIN_MS;
-  while (held(at).length === 0) {
-    assert.ok(Date.now() < until, "the held pi loads the keyed extension ahead of its go");
-    await later(20);
-  }
-}
-
-/** pi started over `at`, the keyed package named outright, held until `go` answers its line. */
-const heldStart = (at, go, env = {}) =>
-  started(
-    at,
-    ["-e", keyed],
-    { HELD_SAYS: at.heldSays, TMPDIR: at.turned, ...env },
-    { closed: true, go },
-  );
-
-/** The line a launcher says through the gate. */
-const saying = (go) => `${JSON.stringify(go)}\n`;
-
-/** The words that go on with the session `at` was laid with. */
-const goesOn = (at) => ["--session-dir", dirname(at.record), "--session", ID, "-p", "say nothing"];
-
-/**
- * That a pi held over `at`, its gate answered with `says` once it had
- * loaded ahead, ended with `code`, said on stderr only what matches
- * `expected`, called no factory, loaded no extension of a package that
- * isn't keyed, and left the home as it was laid; `why` names the case.
- */
-async function endsHavingBegunNothing(at, why, { says, code, expected }) {
-  const before = holds(at);
-  const ran = await heldStart(at, async () => {
-    await loadedAhead(at);
-    return says;
-  });
-  assert.equal(ran.code, code, `${why}, ends ${code}:\n${ran.out}\n${ran.err}`);
-  assert.match(ran.err.trim(), expected, `${why}: what it says`);
-  assert.equal(ran.out, "", `${why}: nothing where its answers go`);
-  assert.deepEqual(held(at), [{ loaded: at.elsewhere }], `${why}: no factory called`);
-  assert.deepEqual(probed(at), [], `${why}: nothing of a folder loaded`);
-  assert.deepEqual(holds(at), before, `${why}: nothing written`);
-  forkedNothing(at, why);
-}
+/** What a start says that ends with no word of its own. */
+const SILENT = /^$/u;
 
 try {
+  // The file a launcher looks for before it holds a start, since a pi
+  // without it would begin at once.
+  assert.ok(
+    existsSync(join(root, "dist", "core", "starts-at-a-go.js")),
+    "pi's package holds the file a launcher's guard looks for",
+  );
+
   // Held, it loads the keyed package's module in the folder it was started
   // in and does nothing else, however long the gate stays shut: no factory
   // is called, the extension of no keyed package isn't loaded, and its
-  // home is as it was laid. Told to go, it begins in the folder the go
-  // names, with the go's words, as the session they name: the module is
-  // not loaded again, its factory is called there, the start may begin
-  // only there, and nothing pi starts inherits the gate's name.
+  // home is as it was laid. So it stays with its go said and the gate
+  // still open, since a second holder may yet say more. Told to go, it
+  // begins in the folder the go names, with the go's words, as the
+  // session they name: the module is not loaded again, its factory is
+  // called there, the start may begin only there, and nothing pi starts
+  // inherits the gate's name.
   {
     const made = join(top, "made-go");
     mkdirSync(made);
     const at = laidHeld("go", made);
     const before = holds(at);
-    const ran = await heldStart(at, async () => {
+    const ran = await heldStart(at, async (say) => {
       await loadedAhead(at);
       await later(WATCHED_MS);
-      assert.deepEqual(held(at), [{ loaded: at.elsewhere }], "held: no factory called");
+      assert.deepEqual(held(at), [ahead(at)], "held: no factory called");
       assert.deepEqual(probed(at), [], "held: nothing of a folder loaded");
       assert.deepEqual(holds(at), before, "held: nothing written");
       forkedNothing(at, "held");
-      return saying({ cwd: made, args: goesOn(at), only: true });
+      say(saying({ cwd: made, args: goesOn(at), only: true }));
+      await later(WATCHED_MS);
+      assert.deepEqual(held(at), [ahead(at)], "its go said, its gate open: no factory called");
+      assert.deepEqual(probed(at), [], "its go said, its gate open: nothing of a folder loaded");
+      return "";
     });
     assert.equal(ran.ended, false, `it ends by itself:\n${ran.out}\n${ran.err}`);
     assert.deepEqual(own(ran.err), [], `nothing of its own:\n${ran.err}`);
     assert.deepEqual(
       held(at),
-      [{ loaded: at.elsewhere }, { made, gate: null }],
+      [ahead(at), { made, gate: null, pwd: made }],
       `loaded once, and made where the go begins it:\n${ran.err}`,
     );
     assert.deepEqual(
@@ -195,6 +105,34 @@ try {
       `it goes on with the session the go names, in its folder:\n${ran.err}`,
     );
     forkedNothing(at, "begun at its go");
+  }
+
+  // A keyed module that can't be loaded while pi is held is left to the
+  // start, which loads it again where the go begins it: the start is not
+  // ended for it, and the gate is not blamed.
+  {
+    const made = join(top, "made-breaks");
+    mkdirSync(made);
+    const at = laidHeld("breaks", made);
+    const ran = await heldStart(
+      at,
+      async () => {
+        await loadedAhead(at, 2);
+        return saying({ cwd: made, args: goesOn(at), only: true });
+      },
+      { HELD_BREAKS_IN: at.elsewhere },
+      [breaks],
+    );
+    assert.equal(ran.ended, false, `it ends by itself:\n${ran.out}\n${ran.err}`);
+    assert.deepEqual(own(ran.err), [], `nothing of its own:\n${ran.err}`);
+    // The loader may try a module that broke more than once.
+    const broke = held(at).filter((said) => "broke" in said);
+    assert.ok(broke.length > 0, "it broke while pi was held");
+    assert.deepEqual(
+      held(at).filter((said) => !("broke" in said)),
+      [ahead(at), { made, gate: null, pwd: made }, { mended: made }],
+      `broken only while held, and loaded again by the start:\n${ran.err}`,
+    );
   }
 
   // A go that says the start may begin only in its folder is held as the
@@ -225,6 +163,23 @@ try {
     );
     assert.deepEqual(probed(at), [], "before it loads an extension of that folder");
     forkedNothing(at, "a go to another folder than its session's");
+
+    // A go that says it may begin elsewhere holds it to none, and the
+    // launcher's own word for the one folder stands over a go's: each
+    // start goes on where its session was made. Neither word is in the
+    // environment of a module loaded ahead, and both still hold after.
+    await every([
+      goesOnWhereMade(laidHeld("only-not", made), "a go that holds it to no folder", made, {
+        env: { [WORD]: "1" },
+        cwd: other,
+        only: false,
+      }),
+      goesOnWhereMade(laidHeld("only-said", made), "a go beside the launcher's word", made, {
+        env: { [WORD]: "1", [ONLY]: made },
+        cwd: other,
+        only: true,
+      }),
+    ]);
   }
 
   // The gate closes with no line, as it does where its launcher died or
@@ -243,71 +198,159 @@ try {
     const ran = await heldStart(atOnce, async () => "");
     assert.equal(ran.code, 70, `closed at once, ends 70:\n${ran.out}\n${ran.err}`);
     assert.equal(own(ran.err).length, 1, `closed at once, one line:\n${ran.err}`);
+    assert.ok(!held(atOnce).some((said) => "made" in said), "closed at once: no factory called");
     assert.deepEqual(probed(atOnce), [], "closed at once: nothing of a folder loaded");
     assert.deepEqual(holds(atOnce), before, "closed at once: nothing written");
   }
 
   // The launcher refused the start and said why itself: the go says how
-  // pi ends, and pi ends so with no word of its own.
+  // pi ends, and pi ends so with no word of its own, with the code that
+  // reads as well among them.
   {
     const made = join(top, "made-refused");
     mkdirSync(made);
-    await endsHavingBegunNothing(laidHeld("refused", made), "a go that says how to end", {
-      says: saying({ ends: 64 }),
-      code: 64,
-      expected: /^$/u,
-    });
+    await every(
+      [64, 0].map((code) =>
+        endsHavingBegunNothing(laidHeld(`refused-${code}`, made), `a go that says to end ${code}`, {
+          says: saying({ ends: code }),
+          code,
+          expected: SILENT,
+        }),
+      ),
+    );
+  }
+
+  // A gate that says no is heard as it closes, whatever pi is still
+  // loading: a launcher that refused gets its own code back without
+  // waiting out a module slow to load.
+  {
+    const made = join(top, "made-slow");
+    mkdirSync(made);
+    const at = laidHeld("slow", made);
+    const ran = await heldStart(
+      at,
+      async () => {
+        await loadedAhead(at, 2);
+        return saying({ ends: 64 });
+      },
+      {},
+      [slow],
+    );
+    assert.equal(ran.code, 64, `told to end while it loads, ends 64:\n${ran.out}\n${ran.err}`);
+    assert.deepEqual(
+      held(at),
+      [ahead(at), { slow: "begun" }],
+      "it ends before the module has loaded",
+    );
   }
 
   // A go pi can't begin by: a folder that doesn't stand ends the start
   // with 65, the code a room's launcher ends the same case with, its name
-  // said on one line; a line that is no go, or names no absolute folder,
-  // ends it with 70.
+  // said on one line. Anything else the gate says that is no go ends it
+  // with 70: a line that is none, a folder that isn't absolute, a key
+  // left out, mistyped or unknown, words that aren't words, a refusal pi
+  // can't end with or one said beside a folder, a second line, and more
+  // than a line could hold.
   {
     const made = join(top, "made-unread");
     mkdirSync(made);
     const gone = laidHeld("gone", made);
     await endsHavingBegunNothing(gone, "a go to a folder that doesn't stand", {
-      says: saying({ cwd: join(top, "no\nwhere"), args: goesOn(gone) }),
+      says: saying({ cwd: join(top, "no\nwhere"), args: goesOn(gone), only: true }),
       code: 65,
       expected: new RegExp(
         `^pi: can't enter \\S+no\\?where \\(ENOENT\\), where its go begins it: ${NOTHING}$`,
         "u",
       ),
     });
-    const unread = new RegExp(
-      `^pi: its gate \\(PI_GO_FD\\) said no go pi can read: ${NOTHING}$`,
-      "u",
-    );
-    await endsHavingBegunNothing(laidHeld("no-go", made), "a line that is no go", {
-      says: "go on\n",
-      code: 70,
-      expected: unread,
-    });
-    const relative = laidHeld("relative", made);
-    await endsHavingBegunNothing(relative, "a go that names no absolute folder", {
-      says: saying({ cwd: "made-unread", args: goesOn(relative) }),
-      code: 70,
-      expected: unread,
-    });
+    const whole = (at) => ({ cwd: made, args: goesOn(at), only: true });
+    const unread = (name, why, saysOf) => {
+      const at = laidHeld(name, made);
+      return endsHavingBegunNothing(at, why, { says: saysOf(at), code: 70, expected: UNREAD });
+    };
+    const without = (at, key) => {
+      const { [key]: _left, ...rest } = whole(at);
+      return rest;
+    };
+    await every([
+      unread("no-go", "a line that is no go", () => "go on\n"),
+      unread("relative", "a go that names no absolute folder", (at) =>
+        saying({ ...whole(at), cwd: "made-unread" }),
+      ),
+      unread("only-unsaid", "a go that doesn't say whether it is held to its folder", (at) =>
+        saying(without(at, "only")),
+      ),
+      unread("only-mistyped", "a go that says so in other than true or false", (at) =>
+        saying({ ...whole(at), only: "true" }),
+      ),
+      unread("unknown", "a go with a key pi doesn't know", (at) =>
+        saying({ ...whole(at), fence: "strict" }),
+      ),
+      unread("wordless", "a go with no words", (at) => saying(without(at, "args"))),
+      unread("unlisted", "a go whose words are no list", (at) =>
+        saying({ ...whole(at), args: "--session" }),
+      ),
+      unread("unworded", "a go with a word that is none", (at) =>
+        saying({ ...whole(at), args: [...goesOn(at), 1] }),
+      ),
+    ]);
+    await every([
+      ...[256, -1, 1.5, "65"].map((ends, row) =>
+        unread(
+          `ends-${row}`,
+          `a refusal with ${JSON.stringify(ends)}, which pi can't end with`,
+          () => saying({ ends }),
+        ),
+      ),
+      unread("ends-beside", "a refusal said beside a folder", (at) =>
+        saying({ ...whole(at), ends: 65 }),
+      ),
+      unread("two-lines", "a go and a second line", (at) => saying(whole(at)).repeat(2)),
+      unread(
+        "too-much",
+        "more than a line could hold",
+        (at) => `${" ".repeat(70_000)}${saying(whole(at))}`,
+      ),
+    ]);
   }
 
-  // A gate named that pi doesn't hold, or by no number: it ends with 70
-  // and one line, having begun nothing, rather than start ungated.
+  // A gate named that is no pipe pi could be held at: no number, the
+  // terminal's own descriptor, one pi doesn't hold, a socket and a file.
+  // Each ends it with 70 and one line before it loads a module, rather
+  // than start ungated or read a go from what a session could write.
   {
     const made = join(top, "made-unheld");
     mkdirSync(made);
-    for (const [name, named] of [
-      ["unheld", "200"],
-      ["unnamed", "the gate"],
-    ]) {
-      const at = laidHeld(name, made);
-      const before = holds(at);
-      const ran = await heldStart(at, async () => "", { [GATE]: named });
-      assert.equal(ran.code, 70, `${name}, ends 70:\n${ran.out}\n${ran.err}`);
-      assert.equal(own(ran.err).length, 1, `${name}, one line:\n${ran.err}`);
-      assert.deepEqual(probed(at), [], `${name}: nothing of a folder loaded`);
-      assert.deepEqual(holds(at), before, `${name}: nothing written`);
+    const unnamed =
+      /^pi: PI_GO_FD names no descriptor a launcher could hold a gate on: nothing begun\.$/u;
+    const noPipe = /^pi: PI_GO_FD names descriptor 3, which is no pipe: nothing begun\.$/u;
+    const file = laidHeld("file", made);
+    const record = openSync(file.record, "r");
+    try {
+      await every([
+        endsBeforeItLoads(laidHeld("unnamed", made), "a gate named by no number", {
+          env: { [GATE]: "the gate" },
+          expected: unnamed,
+        }),
+        endsBeforeItLoads(laidHeld("terminal", made), "a gate named as its terminal", {
+          env: { [GATE]: "0" },
+          expected: unnamed,
+        }),
+        endsBeforeItLoads(laidHeld("unheld", made), "a gate pi doesn't hold", {
+          env: { [GATE]: "200" },
+          expected: new RegExp(
+            `^pi: its gate \\(PI_GO_FD\\) can't be read \\(EBADF\\): ${NOTHING}$`,
+            "u",
+          ),
+        }),
+        endsBeforeItLoads(laidHeld("socket", made), "a gate that is a socket", {
+          gate: "pipe",
+          expected: noPipe,
+        }),
+        endsBeforeItLoads(file, "a gate that is a file", { gate: record, expected: noPipe }),
+      ]);
+    } finally {
+      closeSync(record);
     }
   }
 } finally {
