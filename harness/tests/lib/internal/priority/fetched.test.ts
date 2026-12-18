@@ -54,7 +54,7 @@ function outcome(id: string, over: Partial<Outcome> = {}): Outcome {
 	};
 }
 
-describe("a fetch of World's main answered by one just made", () => {
+describe("a fetch of Wharf's main answered by one just made", () => {
 	it("is answered by the last fetch of main to move origin/main, for a minute after it ends", () => {
 		expect(answeringFetch([outcome("made")], NOW)?.id).toBe("made");
 		const late = NOW + ANSWERED_FOR_MS;
@@ -110,7 +110,7 @@ describe("a fetch of World's main answered by one just made", () => {
 		).toBe(false);
 	});
 
-	it("reads origin/main from World's repository, quietly", () => {
+	it("reads origin/main from Wharf's repository, quietly", () => {
 		const root = mkdtempSync(join(tmpdir(), "reads-main-"));
 		try {
 			// git as it answers the read, saying what it was asked.
@@ -142,7 +142,7 @@ describe("a fetch of World's main answered by one just made", () => {
 		}
 	});
 
-	it("runs fetched-git.mjs as git with this node, told its folder and World's repository", () => {
+	it("runs fetched-git.mjs as git with this node, told its folder and Wharf's repository", () => {
 		expect(
 			fetchedGit("/home/j/world/git", "/bin/node", "/p/fetched-git.mjs"),
 		).toBe(
