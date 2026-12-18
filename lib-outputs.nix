@@ -187,6 +187,16 @@
   # leaves out).
   aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
 
+  # How a repository built on core gives its own dev shell core's cargo
+  # for agents, put ahead of cargo itself in the shell's packages:
+  # `core.lib.cargoForAgents pkgs`, built with the pkgs the shell is. An
+  # agent's cargo there then goes through `nix-offload cargo` as it does
+  # in core's shell (modules/nix-offload/cargo.sh says what it does, and
+  # a person's cargo is as it was). With pkgs' cargo alone, an agent's
+  # build in that repository compiled where it was asked, whatever the
+  # machine said of sending its builds away.
+  cargoForAgents = pkgs: pkgs.callPackage ./modules/nix-offload/cargo.nix { };
+
   # How a repository built on core runs git's own clean-up from a unit
   # of its own, on a machine the night's job doesn't fit
   # (homeModules.git-upkeep), as one a provider made:
