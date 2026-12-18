@@ -334,6 +334,7 @@ async fn serve_session<S: Store>(
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
+        Ok(Asked::Senseable(asked)) => sensed::senseable(&asked, &shared, client, writing).await,
         Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
         Ok(Asked::StartsOf(asked)) => starts_of::answer(&shared, client, asked, writing).await,
         Ok(
@@ -459,7 +460,8 @@ impl<S: Store> Present<'_, S> {
                         | Asked::ReceptorSays(_)
                         | Asked::Sensed(_)
                         | Asked::SensedWithin(_)
-                        | Asked::Sense { .. },
+                        | Asked::Sense { .. }
+                        | Asked::Senseable(_),
                     ) => Err("what cells sense is asked on a connection of its own".to_owned()),
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
@@ -611,6 +613,7 @@ impl<S: Store> Present<'_, S> {
         // here, so its naming itself again before a look marks none.
         if let Some(wake) = wake.as_deref().filter(|_| self.shared.starts_apart) {
             self.shared.in_holds.said(wake, &session, &body);
+            own::first::presented(self.shared, wake, (self.pid, self.started), &session);
         }
         if let Some(was) = was.filter(|was| was.session != session) {
             self.lets_go_of(&was.session);
@@ -716,6 +719,7 @@ mod went;
 use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
+pub(super) use own::first::laid_before;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::{end_asked, end_with_its_sprouts};

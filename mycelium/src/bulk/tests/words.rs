@@ -34,6 +34,7 @@ fn every_refusal_stays_under_its_bound_with_the_longest_names_and_figures() {
     let said = [
         refusals::no_line(&here),
         refusals::no_done_file(&here, &from, &file),
+        refusals::no_ahead_file(&here, &from, &file),
         refusals::disk_first(&here, (all - 1, all), (all, all)),
         refusals::disk_each(&here, &file, (all - 1, all), all),
         refusals::a_link(&here, &quest),
@@ -85,6 +86,7 @@ fn every_word_a_part_is_unsent_in_stays_under_the_bound_with_the_longest_names()
         unsent::no_parts_held(&here, &to, &session),
         unsent::no_way(&to),
         unsent::no_parts_said(&here, &session),
+        unsent::not_bound(&here, &session, &to),
         unsent::another_length(&here, &file, all, all),
         unsent::unread(&here, &file, &why),
         unsent::ended_often(&to, &file),

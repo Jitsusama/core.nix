@@ -61,6 +61,7 @@ mod moved;
 pub(crate) mod plain;
 pub(crate) mod rows;
 pub(crate) mod together;
+mod vouched;
 
 use moved::{hears, moves};
 use plain::{plain_at, read_plain};
@@ -132,7 +133,7 @@ const KEPT: &str = ".asking";
 
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
-const TOLD: &str = ".carries";
+pub const TOLD: &str = ".carries";
 
 /// The field naming the machine a session runs on, written only on the
 /// presence of a session elsewhere.
@@ -1768,9 +1769,9 @@ fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
     let boot = boot_id();
     let owners = names
         .iter()
-        .filter_map(|name| read_in::<Facts>(&presence, name))
+        .filter_map(|name| store.facts_of(&presence, name))
         .filter(|facts| facts.machine.is_none())
-        .filter_map(|facts| facts.owner);
+        .filter_map(|facts| facts.owner.clone());
     for owner in owners {
         if owner.lives(boot.as_deref()) {
             ends.watch(owner.pid, || owner.lives(boot.as_deref()));
@@ -2394,7 +2395,7 @@ impl Store for Folders {
         let saying = self.saying(&file, said.flatten());
         // Ahead of the write, so whoever its watch wakes reads both.
         self.stuck.say_far(session, machine, stuck);
-        if lacks.is_some() && presence.touch(&file, SystemTime::now()).is_ok() {
+        if lacks.is_some() && self.retimes(&presence, &file, SystemTime::now()).is_ok() {
             self.says(&file, saying, true);
             self.wrote(&file);
             // No write follows for the watch to tell of.
@@ -2473,17 +2474,7 @@ impl Store for Folders {
     }
 
     fn keep_presence(&self, session: &str, machine: &str) -> io::Result<()> {
-        let Some((presence, file)) = self.carried(session, machine)? else {
-            return Ok(());
-        };
-        // A file that has lacked its machine's last word for as long
-        // as one may is written with it, which vouches for it as well.
-        let kept = match self.owed(&presence, &file) {
-            Some(owed) => write_presence(&presence, &file, &owed).inspect(|()| self.written(&file)),
-            None => presence.touch(&file, SystemTime::now()),
-        };
-        self.wrote(&file);
-        kept
+        self.keeps(session, machine)
     }
 
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {

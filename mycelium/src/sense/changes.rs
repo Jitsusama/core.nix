@@ -71,7 +71,7 @@ pub struct Said {
 }
 
 /// The words a field may hold, for each field that holds one of a few.
-const WORDS: [(&str, &[&str]); 7] = [
+pub(super) const WORDS: [(&str, &[&str]); 7] = [
     ("state", &["open", "merged", "closed"]),
     ("draft", &["yes", "no"]),
     ("checks", &["none", "pending", "passing", "failing"]),
@@ -82,7 +82,7 @@ const WORDS: [(&str, &[&str]); 7] = [
 ];
 
 /// The fields that hold a count.
-const COUNTS: [&str; 5] = ["passing", "failing", "pending", "threads", "comments"];
+pub(super) const COUNTS: [&str; 5] = ["passing", "failing", "pending", "threads", "comments"];
 
 /// What `line`, one a reader of [`SOURCE`] said, holds: the change and
 /// each field as it is held.

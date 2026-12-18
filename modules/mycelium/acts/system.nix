@@ -32,7 +32,11 @@
 # it begins the next. One meant for the sessions of some hyphae alone
 # names them (`hyphae`), and its node then runs it for no other
 # session: a filter by what each session's own node says of it, and
-# no proof.
+# no proof. One that does something before the person or in their
+# name, as opening a page where they sit, names how lately they must
+# have written to the session that asks (`typedWithin`): its node
+# then runs it only for a session it saw them write to itself, and
+# for none after it started again until they next write.
 #
 # An act the account does may take one word from whoever asks, an
 # https address on a host the act names (`takes.https`): the node
@@ -248,6 +252,44 @@ in
                   home is hidden from the act.
                 '';
               };
+              typedWithin = lib.mkOption {
+                type = lib.types.nullOr (lib.types.ints.between 1 4294967295);
+                default = null;
+                example = 1800;
+                description = ''
+                  How many seconds old the person's own line to the
+                  asking session may be, for an act that does something
+                  before them or in their name: the node runs it only
+                  for a session it saw them write to no longer ago, and
+                  refuses any other, and every strictly fenced asker,
+                  in words that say what the session does instead. The
+                  person asking at the machine itself is held to no
+                  line. What counts is a line this machine's own node
+                  saw: one sent from a surface it proves, or one a
+                  session's own pi said typed here where its commands
+                  are fenced from it. A key typed in a window joined
+                  to a session counts only where the program that
+                  hands it on says so to the node and the machine
+                  names that program (`provesKeys`). The
+                  node holds what it saw in memory alone, so after it
+                  starts again the act is refused until they next write
+                  to that session. The seconds end early as the person
+                  goes away: while the machine's away mark
+                  (`jitsusama.mycelium.hereMark`) says away, the node
+                  refuses a session whose line is no newer than the
+                  mark, the line that sent them away among them, and
+                  keeps nothing to run at their return; a line they
+                  write after it lets its session ask. A machine that
+                  names no mark, or whose file holds no word, holds the
+                  act by these seconds alone, so name no more than the
+                  desktop takes to call the person idle. A line lets
+                  its session ask every act held so for these seconds,
+                  so name few. Left
+                  unset, the act runs whoever they last wrote to. A
+                  node from before the word leaves the whole act out,
+                  and runs it for no one.
+                '';
+              };
               says = lib.mkOption {
                 type = lib.types.singleLineStr;
                 example = "starts the builder again";
@@ -354,7 +396,7 @@ in
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       internal = true;
       readOnly = true;
-      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and, where it names them, how far apart its runs are held and the hyphae it runs for.";
+      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and, where it names them, how far apart its runs are held, the hyphae it runs for and how lately the person wrote to its asker.";
     };
   };
 
@@ -420,7 +462,9 @@ in
     # act runs for go the same way: left out, the node runs it for any
     # session, and an empty list would run it for none. The hosts a
     # word may be on go so too: left out, the node takes no word for
-    # the act, and an empty list would run it for no ask.
+    # the act, and an empty list would run it for no ask. The seconds
+    # since the person's line go as the seconds between runs do: left
+    # out, the node holds the act to no line.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -430,6 +474,7 @@ in
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
       // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
       // lib.optionalAttrs (act.takes.https != [ ]) { inherit (act) takes; }
+      // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
     ) cfg.acts;
 
     # A system links what its node runs for each act its account does

@@ -113,7 +113,7 @@ impl<S: Store> Shared<S> {
             pid: Some(std::process::id()),
             hosted: false,
             invite: None,
-            rest: serde_json::Map::new(),
+            rest: crate::record::Rest::default(),
             ..message
         };
         let verdict = self.may_take(&taken, &from_realm);

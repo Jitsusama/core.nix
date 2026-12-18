@@ -34,7 +34,7 @@ pub const SOURCES: [&str; 2] = [CELLS, MACHINES];
 /// The words a field may hold, for each field that holds one of a few,
 /// as the records already say them: a cell's state as its presence
 /// stands, a machine's as its links reach it.
-const WORDS: [(&str, &str, &[&str]); 2] = [
+pub(super) const WORDS: [(&str, &str, &[&str]); 2] = [
     (CELLS, "state", &["busy", "idle", "ended", "unreachable"]),
     (MACHINES, "reach", &["ready", "unreachable", "stopped"]),
 ];
@@ -43,17 +43,18 @@ const WORDS: [(&str, &str, &[&str]); 2] = [
 /// a cell's machine, quest and title, held as a value is
 /// ([`named`]), so a term compares with it and no cell is handed a
 /// title as its writer wrote it.
-const NAMES: [(&str, &str); 3] = [(CELLS, "machine"), (CELLS, "quest"), (CELLS, "title")];
+pub(super) const NAMES: [(&str, &str); 3] =
+    [(CELLS, "machine"), (CELLS, "quest"), (CELLS, "title")];
 
 /// The fields of each source that hold a commit, in lowercase hex:
 /// the one a machine's system was built from, and the one the
 /// harness its sessions start under was.
-const COMMITS: [(&str, &str); 2] = [(MACHINES, "system"), (MACHINES, "harness")];
+pub(super) const COMMITS: [(&str, &str); 2] = [(MACHINES, "system"), (MACHINES, "harness")];
 
 /// The fields of each source that hold a time: when a machine's last
 /// update ended, the time of the commit its node's build was made
 /// from, and when its node started.
-const TIMES: [(&str, &str); 3] = [
+pub(super) const TIMES: [(&str, &str); 3] = [
     (MACHINES, "updated"),
     (MACHINES, "revision"),
     (MACHINES, "started"),
@@ -62,7 +63,7 @@ const TIMES: [(&str, &str); 3] = [
 /// The fields of each source that hold a count: the sessions a
 /// machine runs, and the hundredths in use of the disk its account's
 /// home is on and of the one its node's data home is on.
-const COUNTS: [(&str, &str); 3] = [
+pub(super) const COUNTS: [(&str, &str); 3] = [
     (MACHINES, "sessions"),
     (MACHINES, "disk"),
     (MACHINES, "workdisk"),

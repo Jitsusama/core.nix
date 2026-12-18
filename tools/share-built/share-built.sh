@@ -47,6 +47,23 @@
 # and one an earlier main handed on stays its hours from then, so the
 # worst is a path packed again.
 #
+#   bash tools/share-built/share-built.sh --derived DERIVATION... -- PUSH [WORD...]
+#
+# A build no main names reached no other machine: on 18 December a
+# kernel one machine built in 2 h 54 min for a head's gate lay in that
+# store alone, and each machine a run of that gate went to would have
+# built it again. With --derived it takes no record: of the outputs the
+# derivations named make and all those outputs refer to, it hands PUSH
+# what this store built itself and hasn't handed on, under the same
+# sizes, and keeps them as named now, so a run that bounds leaves them
+# for its hours. A caller that built the derivations here names them
+# (built-again.sh, beside this, does), and never a path: what is handed
+# on is what this store made of a derivation, whatever a caller says of
+# it. A download among what an output refers to goes with it, since a
+# machine that fetches the output must find all it refers to, so a
+# caller names no derivation whose output refers to one fetched with a
+# credential.
+#
 #   bash tools/share-built/share-built.sh --bound FOLDER
 #   bash tools/share-built/share-built.sh --bound FOLDER -- TAKE [WORD...]
 #
@@ -97,6 +114,7 @@ usage() {
 
 build=''
 bounds=''
+derives=''
 case ${1:-} in
 -h | --help)
   cat << 'EOF'
@@ -105,6 +123,7 @@ share-built  what this store built of a kept main, handed on to others
 EXAMPLES
   bash tools/share-built/share-built.sh MAIN -- PUSH             after a gate
   bash tools/share-built/share-built.sh --build MAIN -- PUSH     at a keeper
+  bash tools/share-built/share-built.sh --derived DRV... -- PUSH what DRV made
   bash tools/share-built/share-built.sh --bound FOLDER           what would go
   bash tools/share-built/share-built.sh --bound FOLDER -- TAKE   and it goes
 
@@ -123,10 +142,15 @@ EOF
   bounds=yes
   shift
   ;;
+--derived)
+  derives=yes
+  shift
+  ;;
 *) ;;
 esac
 main=''
 folder=''
+derived=()
 push=()
 take=()
 if [ -n "$bounds" ]; then
@@ -145,6 +169,21 @@ if [ -n "$bounds" ]; then
     take=("$@")
   fi
   nothing='took nothing'
+elif [ -n "$derives" ]; then
+  # Only what a derivation's path is spelt with is taken as one, so no
+  # word of a caller's reaches the store as a word of another kind.
+  while [ "$#" -gt 0 ] && [ "$1" != -- ]; do
+    [[ $1 =~ ^/[A-Za-z0-9+._?=/-]+\.drv$ ]] ||
+      usage "takes, after --derived, derivations by their whole paths, not $1"
+    derived+=("$1")
+    shift
+  done
+  [ "${#derived[@]}" -gt 0 ] || usage "takes a derivation after --derived"
+  [ "${1:-}" = -- ] || usage "takes -- between the derivations and the command"
+  shift
+  [ "$#" -gt 0 ] || usage "takes a command after --"
+  push=("$@")
+  nothing='handed on nothing'
 else
   main=${1:-}
   [[ $main =~ ^[0-9a-f]{40}$ ]] || usage "takes a commit's whole name, then -- and a command"
@@ -155,6 +194,10 @@ else
   nothing='handed on nothing'
 fi
 short=${main:0:12}
+# Whose outputs a run's line says they are: a main's, or those of the
+# derivations named.
+whose="$short's"
+if [ -n "$derives" ]; then whose="the named derivations'"; fi
 
 # How long the pushes of one run and a keeper's build may take, in
 # seconds, how many outputs PUSH is handed at once, and the largest
@@ -436,7 +479,7 @@ if [ -n "$bounds" ]; then
 fi
 
 record=$records/$main-$system.json
-[ -r "$record" ] ||
+[ -n "$derives" ] || [ -r "$record" ] ||
   said "handed on nothing: no record of $short's $system checks is kept here ($record)"
 
 # One run at a time reads and writes what was handed on, so two gates
@@ -451,25 +494,39 @@ flock --nonblock 9 ||
 # The record is one JSON object of check names to derivations. Only what
 # a store path is spelt with is read as one, and each is held to a file
 # the store has, so nothing the record says reaches the store as a word
-# of another kind.
-recorded=$(grep -oE '"/[A-Za-z0-9+._?=/-]+\.drv"' "$record" | tr -d '"' | sort -u || true)
+# of another kind. A caller's derivations are held to the same.
+if [ -n "$derives" ]; then
+  recorded=$(printf '%s\n' "${derived[@]}" | sort -u)
+else
+  recorded=$(grep -oE '"/[A-Za-z0-9+._?=/-]+\.drv"' "$record" | tr -d '"' | sort -u || true)
+fi
 named=$(
   while IFS= read -r derivation; do
     if [ -f "$derivation" ]; then printf '%s\n' "$derivation"; fi
   done <<< "$recorded"
 )
-[ -n "$named" ] ||
-  said "handed on nothing: this store holds none of the derivations $short's record names"
 
-# All that one of them builds on: what they refer to, and all that
-# builds on, the record's own among it or not. Three asks of the store
-# for them all, where asking each who refers to it took 90 ms apiece.
-referred=$(asked nix-store --query --references <<< "$named")
-inputs=$(grep '\.drv$' <<< "$referred" | sort -u || true)
-rested_on=$(asked nix-store --query --requisites <<< "$inputs")
-beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
-[ -n "$beneath" ] ||
-  said "handed on nothing: none of the derivations $short's record names builds on another"
+if [ -n "$derives" ]; then
+  # A caller's derivations are taken for what they make themselves, and
+  # all of them or none: one the store lacks was never built here.
+  [ "$named" = "$recorded" ] ||
+    said "handed on nothing: this store holds $(grep -c . <<< "$named" || true) of the" \
+      "$(grep -c . <<< "$recorded" || true) derivations named"
+  rested_on=$named
+  beneath=$named
+else
+  [ -n "$named" ] ||
+    said "handed on nothing: this store holds none of the derivations $short's record names"
+  # All that one of them builds on: what they refer to, and all that
+  # builds on, the record's own among it or not. Three asks of the store
+  # for them all, where asking each who refers to it took 90 ms apiece.
+  referred=$(asked nix-store --query --references <<< "$named")
+  inputs=$(grep '\.drv$' <<< "$referred" | sort -u || true)
+  rested_on=$(asked nix-store --query --requisites <<< "$inputs")
+  beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
+  [ -n "$beneath" ] ||
+    said "handed on nothing: none of the derivations $short's record names builds on another"
+fi
 
 # What this main names is kept now, whatever is handed on: all of that
 # and every output of it, a download's too, since PUSH packs whatever an
@@ -481,20 +538,27 @@ beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
 # since a run that bounds can't take by names kept for less than its
 # hours. A main is kept with the last and the first time this ran for
 # it, for thirty days past the last, so a gate's base of days ago is
-# still known as a main that isn't new.
+# still known as a main that isn't new. What a caller's derivations
+# make is kept as named too, and what that refers to once it is known,
+# but for no main and as the first of no hours: only a run for a main
+# keeps all that a main names.
 now=$(date +%s)
 day=$((now - 86400))
 month=$((now - 2592000))
 touch "$names" "$named_for"
+# Keeps the paths on its standard input as named now.
+keeps() {
+  {
+    cat "$names"
+    sed -n "s|.*/\([^/-]\{1,\}\)-.*|$now \1|p"
+  } | sort -k 2,2 -k 1,1nr | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$names.next"
+  mv "$names.next" "$names"
+}
 makes=$(asked nix-store --query --outputs <<< "$beneath")
-{
-  cat "$names"
-  printf '%s\n' "$rested_on" "$makes" | sed -n "s|.*/\([^/-]\{1,\}\)-.*|$now \1|p"
-} | sort -k 2,2 -k 1,1nr | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$names.next"
-mv "$names.next" "$names"
+printf '%s\n' "$rested_on" "$makes" | keeps
 {
   cat "$named_for"
-  printf '%s\n' "$now $main $now"
+  if [ -n "$main" ]; then printf '%s\n' "$now $main $now"; fi
 } | awk -v month="$month" '
   NF >= 2 && $1 ~ /^[0-9]+$/ {
     first = (NF > 2 ? $3 : $1) + 0
@@ -504,7 +568,7 @@ mv "$names.next" "$names"
   END { for (ran in last) if (last[ran] >= month) print last[ran], ran, began[ran] }' |
   sort -k 2,2 > "$named_for.next"
 mv "$named_for.next" "$named_for"
-[ -s "$named_since" ] || printf '%s\n' "$now" > "$named_since"
+[ -s "$named_since" ] || [ -n "$derives" ] || printf '%s\n' "$now" > "$named_since"
 
 # A keeper builds those of them the record names, as it did before
 # this took what lies beneath: their builds make what they rest on.
@@ -543,6 +607,15 @@ made=$(
 outputs=$(asked nix-store --query --outputs <<< "$made" | sort -u)
 lacked=$(asked nix-store --check-validity --print-invalid -- <<< "$outputs")
 held=$(grep -vxFf <(printf '%s\n' "$lacked") <<< "$outputs" || true)
+if [ -n "$derives" ]; then
+  # What a caller's derivations make goes with all it refers to, since
+  # no main's record brought that before it, and a machine that fetches
+  # an output must find each path it refers to.
+  [ -n "$held" ] ||
+    said "handed on nothing: this store holds no output of the derivations named"
+  held=$(asked nix path-info --recursive <<< "$held" | sort -u)
+  keeps <<< "$held"
+fi
 sized=$(asked nix path-info --size --sigs <<< "$held" |
   awk '{ for (word = 3; word <= NF; word++) if ($word == "ultimate") print $2, $1 }')
 # One past the largest size, by its own bytes, is left out and counted:
@@ -556,7 +629,7 @@ left_out=''
 if [ "$over" -gt 0 ]; then left_out=", leaving out $over past $largest MiB"; fi
 unsent=$(grep -vxFf "$handed" <<< "$built" | grep . || true)
 [ -n "$unsent" ] ||
-  said "handed on nothing: this store built nothing of $short's that it hasn't" \
+  said "handed on nothing: this store built nothing of $whose that it hasn't" \
     "handed on$left_out"
 
 # One whose closure holds an output past the largest size is left out
@@ -583,7 +656,7 @@ if [ -z "$unasked" ] && [ -n "$giants" ]; then
 fi
 count=$(wc -l <<< "$unsent")
 [ -z "$unasked" ] ||
-  said "handed on nothing: the store didn't say what the closures of $short's $count outputs" \
+  said "handed on nothing: the store didn't say what the closures of $whose $count outputs" \
     "hold, so none is handed on$left_out"
 fit=$(grep -vxFf <(printf '%s\n' "$reaching") <<< "$unsent" || true)
 held_back=$((count - $(grep -c . <<< "$fit" || true)))
@@ -593,7 +666,7 @@ if [ "$held_back" -gt 0 ]; then
 fi
 left_out+="; closures asked in $((SECONDS - asking)) s"
 [ -n "$fit" ] ||
-  said "handed on nothing: this store built nothing of $short's that it hasn't" \
+  said "handed on nothing: this store built nothing of $whose that it hasn't" \
     "handed on$left_out"
 mapfile -t shared <<< "$fit"
 count=${#shared[@]}
@@ -629,6 +702,6 @@ while [ "$offered" -lt "$count" ]; do
     why="${push[0]} didn't end within $within s"
   fi
 done
-[ -n "$why" ] || said "handed on $count of $short's outputs this store built$left_out"
-said "handed on $carried of $short's $count outputs this store built; $why, so the rest are" \
+[ -n "$why" ] || said "handed on $count of $whose outputs this store built$left_out"
+said "handed on $carried of $whose $count outputs this store built; $why, so the rest are" \
   "dropped until a later run$left_out"

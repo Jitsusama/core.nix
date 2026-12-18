@@ -54,7 +54,7 @@ nothing and clears nothing.
   `quests_unread_long`, the store's `quests_unread` and
   `trees_unread` and the `unread` of `chunks_short` are true or
   false, where the command says sentences that name a config, a
-  folder, a quest's README, a tree's record or a night's file.
+  folder, a hypha's README, a tree's record or a night's file.
   Class names, `made_by`, `for`, the store's kinds and the drives' names
   stay: they're the machine's declared words and the kernel's. A word
   that holds a `/` is told as nothing, as is text under a size's name
@@ -154,7 +154,7 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
   says the same of every disk (swap's most, the writes, what keeps the
   store, the last measure and the measure owed, and whether the
   store's owners ended, which reads the account's config and the
-  README of each quest it names a folder of) is read once a whole
+  README of each hypha it names a folder of) is read once a whole
   read, by the first disk that is a mount and reads. The classes as
   counted, the machine's config and each day's least use are read
   with each disk, being judged by the disk.
@@ -177,12 +177,12 @@ It reads as much as it's asked ([`src/serve.rs`][serve]):
 - A look reads no Btrfs chunk, so a record's chunk lines are as fresh as
   the last whole read, which health's `read_at` dates: chunks cut or
   given back while under a tenth of a GiB moved show at the next one.
-- A look reads no quest's README, a file a quest, and no record of
+- A look reads no hypha's README, a file a hypha, and no record of
   who holds a tree, a file a tree, so whether an owner of the store's
   roots has `ended`, and `quests_unread`, `quests_unread_long` and
   `trees_unread` with it,
-  is as old as the last whole read, both ways: a quest opened again, a
-  going quest that came to list a tree, or a tree a session came to
+  is as old as the last whole read, both ways: a hypha opened again, a
+  going hypha that came to list a tree, or a tree a session came to
   hold, goes on reading `yes` in a watcher's record until then, and a
   README caught between its fences by that read goes on as unread
   though it was whole a moment later.

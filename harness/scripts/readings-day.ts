@@ -14,14 +14,18 @@
  * where it was kept and, from another machine, with no hand.
  *
  * It counts as `reading_day.py` does, the measure beside the design
- * of the telling, which stays the authority; three things differ, and
+ * of the telling, which stays the authority; four things differ, and
  * each is said. It reads the day's file and the seven before it,
  * since no reader of a line looks back further. It counts only the
  * ends this machine's humus says were on this machine, their day
  * read in UTC. And it sets aside the sayings and ends of sessions
  * this realm's record of sessions doesn't name, with how many, since
  * a machine keeps every realm's lines in one file and no line says
- * its realm.
+ * its realm. And it says how many of the day's sayings say their
+ * mission's time: a fall is judged only between two that do, and a
+ * machine keeps sayings of both kinds while one session there runs a
+ * harness from before the time was kept, so without the count a day
+ * with no fall reads the same as a day where none could be seen.
  *
  * A machine that keeps no humus says so: no end read is not no end.
  *
@@ -129,6 +133,11 @@ export interface DayJudged {
 	readonly fellNotJudged: readonly Fall[];
 	readonly unstatedTold: number;
 	readonly statedWithinADay: number;
+	/**
+	 * The day's sayings that say their mission's time. A fall is judged
+	 * only between two of them, so this is how much of the day could be.
+	 */
+	readonly missionTimeSaid: number;
 	/** The ends, or undefined where no humus was read. */
 	readonly ends: EndsJudged | undefined;
 	/** Whether every bar that could be judged holds. */
@@ -359,6 +368,8 @@ export function judged(
 		fellNotJudged,
 		unstatedTold,
 		statedWithinADay,
+		missionTimeSaid: today.filter((line) => typeof line.mission_at === "string")
+			.length,
 		ends,
 		holds:
 			saidElsewhere === 0 &&
@@ -508,6 +519,7 @@ export function toldCounted(
 			"fell-not-judged": day.fellNotJudged.length,
 			"unstated-told": day.unstatedTold,
 			"stated-within-a-day": day.statedWithinADay,
+			"mission-time-said": day.missionTimeSaid,
 			...(ends === undefined
 				? { ends: "not-kept" }
 				: {
@@ -571,6 +583,7 @@ export function formatTold(day: DayJudged, aside: SetAside): string {
 		`- Sayings with fewer landings than the one before, under one mission: ${countNamed(day.fell.map(fallSaid))}`,
 		`- Falls no mission's time can judge: ${countNamed(day.fellNotJudged.map(fallSaid))}`,
 		`- Sessions told no mission is stated: ${day.unstatedTold}; told one within a day: ${day.statedWithinADay}`,
+		`- Sayings that say their mission's time, by which a fall is judged: ${day.missionTimeSaid} of ${day.readings}`,
 	];
 	if (ends === undefined) {
 		lines.push(

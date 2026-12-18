@@ -20,6 +20,10 @@ onLinux {
   # disk, searched as root.
   vm-disk-guard-counts-the-disk = import ./disk-account.nix { inherit self pkgs; };
   vm-disk-guard-keeps-the-disk = import ./disk-guard.nix { inherit self pkgs; };
+  # Whether the count's unit starts under what it is denied, and whether
+  # the kernel's own list names a lock as a count asks after one, show
+  # only with systemd starting the unit and another program holding a lock.
+  vm-a-machine-with-no-guard-counts-its-disks = import ./disk-count.nix { inherit self pkgs; };
   # Whether the kernel panics once a disk is gone, and only then, shows
   # only with a disk to take away.
   vm-disk-loss-panic-panics-once-the-disk-is-gone = import ./disk-loss-panic.nix {

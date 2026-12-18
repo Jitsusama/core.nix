@@ -64,6 +64,8 @@ class Record:
     home: list[Json] = field(default_factory=list)
     left: list[Json] = field(default_factory=list)
     settled: list[Json] = field(default_factory=list)
+    # Of those, the cells each one's seal put its lines to, in words, by its id.
+    put: dict[str, str] = field(default_factory=dict)
     quiet: list[Json] = field(default_factory=list)
     asks: list[Json] | None = None
     unread: int = 0
@@ -354,14 +356,16 @@ def settled_part(found: Record, said: dict[str, Json]) -> list[str]:
         f"ENDED WITH LINES LEFT THAT A KEPT WORD SETTLES: {tally(found.settled)}",
         wrap(
             "Each of these hyphae ended with a line still unticked, and a word kept of it says "
-            "whose that line is or that it is closed. None is counted above.",
+            "whose that line is or that it is closed, or its seal put that line to cells a "
+            "message still reaches. None is counted above.",
             "  ",
             "  ",
         ),
     ]
     for quest in found.settled:
         how = plain(said.get(quest["id"], {}).get("as"))[:MOST_OF_A_LINE]
-        lines += titled(quest, f"{open_lines(quest)} left, kept as {how}", said)
+        by = found.put.get(quest["id"]) or f"kept as {how}"
+        lines += titled(quest, f"{open_lines(quest)} left, {by}", said)
     return lines
 
 

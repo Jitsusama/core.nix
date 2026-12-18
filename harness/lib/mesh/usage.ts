@@ -31,6 +31,18 @@
  * reader on another clock asks only whether that end has passed.
  * They are this session's own calls at pi's prices: a compaction's
  * and a side call's, and the runs it started, are in none.
+ *
+ * A week and a month hold the day, so neither is counted apart from
+ * it: a span that is begun, by a call or from the log, takes the
+ * day's count for the calls made since the day's began. On 18
+ * December 2026 a session whose log rolled at 02:17 said, at its
+ * first start on a version with spans, a week and a month of $96
+ * counted from that roll under a day of $109 counted from midnight,
+ * and its page read a week below its day. A span is below a shorter
+ * one only where it says a later beginning on purpose: a day begun
+ * afresh at a carry, under an hour said before it, and a span that
+ * follows one another clock ended, under the day that clock's calls
+ * are in.
  */
 
 import { ROLLED_RECORD } from "../internal/logs/recall-lines.ts";
@@ -62,7 +74,9 @@ export interface Span {
 	 * When its count began, as an ISO time, so no call counted was made
 	 * before it: the span's start on the clock that counts it, or later
 	 * where the count can't reach back that far, as past a log's roll
-	 * or from a count a version before this one began.
+	 * on an earlier day or from a count a version before this one
+	 * began. Never later than the beginning of a day's count the span
+	 * holds, where it was begun here.
 	 */
 	readonly since: string;
 	/**
@@ -206,6 +220,31 @@ function spanAround(name: SpanName, at: Date): { began: Date; ends: Date } {
 	return { began, ends };
 }
 
+/** A day's count, for a span to take: when it began and its cost so far. */
+interface DayCount {
+	readonly since: number;
+	readonly cost: number;
+}
+
+/**
+ * The day's count a span that began at `began` takes, at `at`: one
+ * that says its beginning, inside the span and not after `at`. A day
+ * that says none, as a count a version before beginnings began, and
+ * one begun before the span, as a day is to its hour, give nothing: a
+ * span can't say when such a count's calls were made, or holds only
+ * some of them.
+ */
+function dayWithin(
+	day: DayCount | undefined,
+	began: Date,
+	at: Date,
+): DayCount | undefined {
+	if (!day || Number.isNaN(day.since)) return undefined;
+	return day.since >= began.getTime() && day.since <= at.getTime()
+		? day
+		: undefined;
+}
+
 /** A span read from outside, where it is one. */
 function spanSaid(value: unknown): Span | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
@@ -237,19 +276,30 @@ function spansSaid(cost: unknown): Spans {
  * is. The span after one that ended is whole from its start, or from
  * that end where this clock's span began before it: a session carried
  * to a clock behind made those calls in the span it left. With none
- * said the count begins with this call, since nothing says what the
- * session spent before it.
+ * said it takes the day's count as it stood before this call, where
+ * `day` began inside the span, so it is never below the day it
+ * holds; and otherwise the count begins with this call, since
+ * nothing says what the session spent before it.
  */
 function spanWith(
 	said: Span | undefined,
 	name: SpanName,
 	cost: number,
 	timing: CallTiming,
+	day: DayCount | undefined,
 ): Span {
 	if (said && timing.at.getTime() < Date.parse(said.until)) {
 		return { ...said, cost: said.cost + cost };
 	}
 	const { began, ends } = spanAround(name, timing.at);
+	const held = said ? undefined : dayWithin(day, began, timing.at);
+	if (held) {
+		return {
+			since: new Date(held.since).toISOString(),
+			until: ends.toISOString(),
+			cost: held.cost + cost,
+		};
+	}
 	const from = said ? Date.parse(said.until) : Date.parse(callBegan(timing));
 	return {
 		since: new Date(Math.max(began.getTime(), from)).toISOString(),
@@ -373,6 +423,10 @@ export function withCall(
 	const started = timing.startedAt;
 	const spans = spansSaid(usage["pi.cost.usd"]);
 	const until = dayEnds(day);
+	// The day as it stood before this call, for a span this call begins.
+	const counted = since
+		? { since: Date.parse(since), cost: base["pi.cost.usd"].today }
+		: undefined;
 	return {
 		day,
 		...(since ? { since } : {}),
@@ -402,9 +456,9 @@ export function withCall(
 		"pi.cost.usd": {
 			last: cost,
 			today: base["pi.cost.usd"].today + cost,
-			hour: spanWith(spans.hour, "hour", cost, timing),
-			week: spanWith(spans.week, "week", cost, timing),
-			month: spanWith(spans.month, "month", cost, timing),
+			hour: spanWith(spans.hour, "hour", cost, timing, counted),
+			week: spanWith(spans.week, "week", cost, timing, counted),
+			month: spanWith(spans.month, "month", cost, timing, counted),
 		},
 	};
 }
@@ -456,6 +510,14 @@ function costAlone(
  * one counted from the log alone. A log holds every call the session
  * made, so a span is whole from its start; past a roll the log holds
  * only what followed, and a span the roll falls in begins there.
+ *
+ * The day's count stands in the log's place from where it began, for
+ * a span that holds that beginning: the log gives only the calls
+ * before it. So a week and a month are never below the day they
+ * hold, and one whose log rolled after the day's count began reaches
+ * back to that beginning, not to the roll. The day's count is this
+ * usage's own: the one its presence carried, or the log's since
+ * midnight, which holds the calls a roll kept from before it.
  */
 export function withLogSpans(
 	usage: SessionUsage,
@@ -467,18 +529,22 @@ export function withLogSpans(
 	const record = entries.map(isRollRecord).lastIndexOf(true);
 	const kept = entries.slice(record + 1);
 	const rolled = record < 0 ? undefined : timeOf(entries[record], now);
+	const day = dayCounted(usage, now);
 	const counted = (name: SpanName): Span => {
 		const { began, ends } = spanAround(name, now);
-		const since = Math.max(began.getTime(), rolled ?? 0);
-		const cost = kept.reduce<number>(
-			(sum, entry) =>
-				sum + (callOf(entry, since)?.message.usage?.cost?.total ?? 0),
-			0,
-		);
+		const logged = Math.max(began.getTime(), rolled ?? 0);
+		const held = dayWithin(day, began, now);
+		const before = held?.since ?? Number.POSITIVE_INFINITY;
+		const cost = kept.reduce<number>((sum, entry) => {
+			const call = callOf(entry, logged);
+			return call && call.at.getTime() < before
+				? sum + (call.message.usage?.cost?.total ?? 0)
+				: sum;
+		}, 0);
 		return {
-			since: new Date(since).toISOString(),
+			since: new Date(Math.min(logged, before)).toISOString(),
 			until: ends.toISOString(),
-			cost,
+			cost: cost + (held?.cost ?? 0),
 		};
 	};
 	return {
@@ -489,6 +555,20 @@ export function withLogSpans(
 			week: counted("week"),
 			month: counted("month"),
 		},
+	};
+}
+
+/**
+ * The day's count as usage says it at `now`, for a span to take:
+ * nothing for a day that says no beginning, or that has ended.
+ */
+function dayCounted(usage: SessionUsage, now: Date): DayCount | undefined {
+	if (usage.since === undefined) return undefined;
+	const ends = usage.until === undefined ? undefined : Date.parse(usage.until);
+	if (ends !== undefined && now.getTime() >= ends) return undefined;
+	return {
+		since: Date.parse(usage.since),
+		cost: usage["pi.cost.usd"].today,
 	};
 }
 

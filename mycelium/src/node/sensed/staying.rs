@@ -23,6 +23,12 @@
 //! session shown to be the realm's work an hour on would be told of
 //! never.
 //!
+//! A line that is told goes with no sum of what it is of
+//! ([`unsummed`]): a worker is told that the person typed, when, to
+//! which hypha and how long the line was, and a sum of the line is
+//! a fifth thing, one a guess can be tried against by whoever
+//! carried off what it was keyed with.
+//!
 //! The judge reads the node's record and its store, so it is asked
 //! before the tray is locked and of every session at once, where an
 //! ask reaches what stays and is open ([`Tray::asks_what_stays`]), and
@@ -31,9 +37,11 @@
 
 use std::collections::BTreeMap;
 
+use serde_json::Value;
+
 use super::{Shared, Tray};
 use crate::declared::Kind;
-use crate::sense::{Open, Unit};
+use crate::sense::{Open, Unit, kept};
 use crate::store::Store;
 use crate::wire::Reply;
 
@@ -49,9 +57,13 @@ pub(super) type Judging<'a> = (&'a BTreeMap<String, Kind>, &'a dyn Fn(&Unit) -> 
 /// and where it opens it to the strictest, for a strict cell or one
 /// with no fence said. One its source says stays here is opened no
 /// otherwise: what holds it back is judged at each line ([`leaves`]).
+/// One of a source the node lists of itself is told whatever the
+/// fence: no list names it, and the strictest fence opens it, so a
+/// looser cell held to the lists alone would be told less than a
+/// strict one.
 pub(super) fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
     match fences.get(&unit.to_string()) {
-        Some(Kind::None | Kind::Fence) => open.names(unit),
+        Some(Kind::None | Kind::Fence) => kept::reads(unit.source()) || open.names(unit),
         Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
     }
 }
@@ -61,6 +73,21 @@ pub(super) fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, uni
 /// answers for it.
 pub(super) fn leaves(open: &Open, unit: &Unit, judged: &dyn Fn(&Unit) -> bool) -> bool {
     !open.sources().stays(unit) || judged(unit)
+}
+
+/// `line`, one of `unit` as a worker machine is told it, less each
+/// field its source says holds a sum where `open` says the unit
+/// stays here ([`Sources::sums`](crate::sense::Sources::sums)); a
+/// line of any other unit as it is. A cell of this machine is told
+/// the sum still, the thing it is of being here for it to read.
+pub(super) fn unsummed(open: &Open, unit: &Unit, mut line: Value) -> Value {
+    let sources = open.sources();
+    if sources.stays(unit)
+        && let Some(fields) = line.get_mut("fields").and_then(Value::as_object_mut)
+    {
+        fields.retain(|field, _| !sources.sums(unit, field));
+    }
+    line
 }
 
 impl Tray {

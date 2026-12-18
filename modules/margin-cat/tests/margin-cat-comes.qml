@@ -144,10 +144,10 @@ QtObject {
     function closes(expect) {
         const came = coming("east", 800, 1100, false);
         const poses = told(came.all.filter(stands => stands.puppy !== null));
-        expect("far behind her he gallops out of his landing to close, and trots at her "
-            + "pace from 240 pixels behind her",
+        expect("far behind her he's in over the edge in his stride and gallops to close, and "
+            + "trots at her pace from 240 pixels behind her",
             [poses.slice(0, 5), came.least >= Trots.FAR, came.showing.done.puppy.x],
-            [["Leaping", "Tucked", "Reaching", "Landing", "BoltingD"], true, Mail.OVER]);
+            [["BoltingA", "BoltingB", "BoltingC", "BoltingD", "BoltingA"], true, Mail.OVER]);
     }
 
     // Her seat on a `tile`'s top with those of `glass` in sight, the
@@ -336,10 +336,38 @@ QtObject {
             [14, 14, 8, 6, 0]);
         const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
         const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
-        // How many frames the briefest drawing of some frames is in, but their last's.
-        const briefest = all => Math.min.apply(null, all.reduce((runs, on, nth) =>
+        // How many frames each drawing of some frames is in, but their last's, and
+        // the briefest of them.
+        const shown = all => all.reduce((runs, on, nth) =>
             (on.pose === all[nth - 1]?.pose ? runs.slice(0, -1).concat(runs[runs.length - 1] + 1)
-                : runs.concat(1)), []).slice(0, -1));
+                : runs.concat(1)), []).slice(0, -1);
+        const briefest = all => Math.min.apply(null, shown(all));
+        // His gather was held eleven frames over 60 pixels of her top until 2026-12-18,
+        // a slide on one pose (E6N55C: "legs turning the whole way down to the stand").
+        const turns = ran.map(on => on.pose.replace("puppyBolting", ""))
+            .filter((pose, nth, all) => pose !== all[nth - 1]);
+        expect("landed, his legs turn as he eases: his gather for three frames, then his "
+            + "gallop's four in turn, upright short of his bolt, none shown over four frames",
+            [turns.slice(0, 6), shown(ran)[0], Math.max.apply(null, shown(ran))],
+            [["D", "A", "Upright", "C", "D", "A"], 3, 4]);
+        // Wherever in its turn his gallop is as he lands: `push` frames short of its
+        // next push, at his canter's pace, with `frames` of his run before him.
+        const lit = (push, frames) => Trots.strode(Array.from({ length: frames }, (_, nth) =>
+            ({ x: 400 - 4 * nth, pose: Mail.DRAWN.canters[Math.floor(
+                ((((nth - push) % 12) + 12) % 12) / 3)] })),
+        { gallops: Mail.DRAWN.gallops, canters: Mail.DRAWN.canters, glass: 1 });
+        const all = Array.from({ length: 12 }, (_, push) => lit(push, 60));
+        const order = [3, 0, 1, 2, 3].map(nth => Mail.DRAWN.canters[nth]);
+        expect("so it is whichever stride his gallop was in as he landed, with run enough "
+            + "before him: gather, push, upright, then on, no drawing under three frames nor "
+            + "over four; and with too little run his strides are left as they were",
+            [all.every(way => way.map(on => on.pose).filter((pose, nth, each) =>
+                pose !== each[nth - 1]).slice(0, 5).join() === order.join()),
+                Math.min.apply(null, all.map(way => briefest(way.slice(0, 36)))),
+                Math.max.apply(null, all.map(way => Math.max.apply(null, shown(way)))),
+                lit(7, 12).map(on => on.pose).join() === lit(7, 12).map((on, nth) =>
+                    Mail.DRAWN.canters[Math.floor((((nth - 7) % 12) + 12) % 12 / 3)]).join()],
+            [true, 3, 4, true]);
         const eased = [air[air.length - 1].x - ran[0].x].concat(strides);
         expect("he lands into his gallop with no drawing held, and eases along her top from "
             + "the ten pixels a frame he flew at, eight, eight again, then his bolt's six: no "
@@ -392,24 +420,24 @@ QtObject {
         const poses = came.to.map(on => on.stands.puppy.pose.replace(/^puppyPosting/, ""))
             .filter((pose, at, all) => at === 0 || pose !== all[at - 1]);
         const air = came.to.filter(on => on.stands.puppy.lifted > 0);
-        expect("new mail and her top's end out in the screen: he jumps in over the screen's "
-            + "edge and gallops to her along the tops, in sight all the way and never from "
-            + "over the screen's top",
+        expect("new mail and her top's end out in the screen: he's in over the screen's "
+            + "edge in his stride and gallops to her along the tops, in sight all the way "
+            + "and never from over the screen's top",
             [Ledge.beats(came.showing).slice(0, 4), poses.slice(0, 4), came.to[0].stands.puppy.x,
                 poses.some(pose => pose.indexOf("Bolting") >= 0), air.length,
                 Math.max.apply(null, air.map(on => on.stands.puppy.lifted)),
                 came.to.every(on => on.stands.puppy.past === 1)],
             [["follows", "hails", "unloads", "unpacks"],
-                ["Leaping", "Tucked", "Reaching", "Landing"], 921, true, 35, Follows.LEAPS.rises,
-                true]);
+                ["puppyBoltingB", "puppyBoltingC", "puppyBoltingD", "puppyBoltingA"], 915, true,
+                11, 4, true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [218, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [191, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [218, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [191, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "

@@ -207,14 +207,19 @@ fn the_calendar_counts_the_week_to_come_and_what_is_on() {
     near.start = NOON + 600_000;
     let mut nearly = meeting("nearly", 0, 1);
     nearly.start = NOON + 601_000;
+    // One he hasn't answered, and one unanswered that is already over.
+    let mut later = meeting("later", 1, 2);
+    later.answer = Some(Answer::Waiting);
+    let mut over = meeting("over", -3, -2);
+    over.answer = Some(Answer::Waiting);
     let events = [
         near,
         nearly,
         meeting("on", -1, 1),
         meeting("starting", 0, 1),
         meeting("ending", -1, 0),
-        meeting("over", -3, -2),
-        meeting("later", 1, 2),
+        over,
+        later,
         meeting("within", 7 * 24 - 1, 7 * 24),
         meeting("beyond", 7 * 24, 7 * 24 + 1),
         declined,
@@ -223,9 +228,10 @@ fn the_calendar_counts_the_week_to_come_and_what_is_on() {
     let said = fields(&read(&events, &["events"], &mut Marks::default()));
     assert_eq!(
         said,
-        json!({"events": 6, "underway": 2, "soon": 1, "moved": NOON_SAID}),
+        json!({"events": 6, "underway": 2, "soon": 1, "waiting": 1, "moved": NOON_SAID}),
         "near, nearly, on, starting, later and within are counted, on and starting \
-         under way, and near alone within ten minutes of its start"
+         under way, near alone within ten minutes of its start, and later alone \
+         still waiting on his answer"
     );
 }
 
@@ -242,10 +248,75 @@ fn a_first_round_says_the_calendar_moved_when_it_was_heard() {
     );
     assert_eq!(
         fields(&said),
-        json!({"events": 0, "underway": 0, "soon": 0, "moved": "2026-12-16T11:58:58Z"})
+        json!({
+            "events": 0, "underway": 0, "soon": 0, "waiting": 0,
+            "moved": "2026-12-16T11:58:58Z",
+        }),
+        "with no round before to tell a change against, it says no sort of one"
     );
     assert_eq!(marks.at, Some(NOON));
     assert_eq!(marks.moved, Some(NOON - 61_999));
+    assert_eq!(marks.change, None);
+}
+
+/// Which sort of change the calendar says, read an hour after noon
+/// with `now` held, the round at noon having held `before`.
+fn change_after(before: &[Event], now: &[Event]) -> Value {
+    let mut marks = Marks::default();
+    let _ = read(before, &["events"], &mut marks);
+    let later = NOON + HOUR;
+    let said = lines(now, &units(&["events"]), "work", later, later, &mut marks);
+    fields(&said)["change"].clone()
+}
+
+#[test]
+fn the_calendar_says_which_sort_of_change_it_last_moved_by() {
+    let held = [meeting("a", 2, 3), meeting("b", 30, 31)];
+    assert_eq!(change_after(&held, &held), Value::Null, "nothing moved");
+
+    let added = [held[0].clone(), held[1].clone(), meeting("c", 5, 6)];
+    assert_eq!(change_after(&held, &added), "made");
+    assert_eq!(change_after(&held, &held[..1]), "gone");
+    let mut later = held.clone();
+    later[0].start += HOUR;
+    assert_eq!(change_after(&held, &later), "changed");
+    let mut answered = held.clone();
+    answered[1].answer = Some(Answer::Maybe);
+    assert_eq!(change_after(&held, &answered), "changed", "his answer");
+
+    // A round that finds several says what was made before what is
+    // gone, and that before what only changed.
+    let mut all = vec![later[0].clone(), meeting("c", 5, 6)];
+    assert_eq!(change_after(&held, &all), "made");
+    all.pop();
+    assert_eq!(change_after(&held, &all), "gone");
+
+    // One that only came into view, or only aged out, is no change.
+    let edge = meeting("edge", 7 * 24, 7 * 24 + 1);
+    let seen = [held[0].clone(), held[1].clone(), edge];
+    assert_eq!(change_after(&held, &seen), Value::Null);
+}
+
+#[test]
+fn the_sort_of_the_last_change_stands_until_another_is_found() {
+    let mut marks = Marks::default();
+    let held = [meeting("a", 2, 3)];
+    let _ = read(&held, &["events"], &mut marks);
+    let added = [held[0].clone(), meeting("c", 5, 6)];
+    let at = |minutes: i64| NOON + minutes * 60_000;
+    let unit = units(&["events"]);
+
+    let made = fields(&lines(&added, &unit, "work", at(1), at(1), &mut marks));
+    assert_eq!(made["change"], "made");
+    let quiet = fields(&lines(&added, &unit, "work", at(2), at(2), &mut marks));
+    assert_eq!(quiet["change"], "made", "a quiet round says it still");
+    assert_eq!(quiet["moved"], made["moved"]);
+    // A second meeting made moves the time though the sort is the same,
+    // which is how a cell wanting what is made is told of each.
+    let more = [added[0].clone(), added[1].clone(), meeting("d", 8, 9)];
+    let again = fields(&lines(&more, &unit, "work", at(3), at(3), &mut marks));
+    assert_eq!(again["change"], "made");
+    assert_ne!(again["moved"], made["moved"]);
 }
 
 /// When the calendar says it moved, read an hour after noon with `now`

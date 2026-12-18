@@ -268,7 +268,7 @@ impl Places {
         let until = Instant::now() + gifts_wait();
         loop {
             match rustix::fs::flock(&lock, NonBlockingLockExclusive) {
-                Ok(()) => return Ok(Gifts(lock)),
+                Ok(()) => return Ok(Gifts::held(lock, &self.state)),
                 Err(rustix::io::Errno::WOULDBLOCK) if Instant::now() < until => {
                     std::thread::sleep(GIFTS_LOOKED_AT);
                 }
@@ -342,7 +342,7 @@ impl Places {
     pub fn given(&self, worker: &str, id: &str) -> bool {
         #[cfg(test)]
         GIVEN_ASKED.with_borrow_mut(|asked| asked.push(id.to_owned()));
-        is_quest(id) && self.given_to(worker).join(id).exists()
+        is_quest(id) && self.gift_stands(worker, id)
     }
 
     /// Whether worker `worker` holds quest `id` by a person's word:
@@ -2751,7 +2751,7 @@ fn gifts_held_still() -> String {
 /// process started while the gifts were held keeps a copy of it
 /// until it runs its own program, and under load that outlasted the
 /// hold by longer than an arrival waited.
-struct Gifts(fs::File);
+struct Gifts(fs::File, super::moved::Writing);
 
 impl Drop for Gifts {
     fn drop(&mut self) {

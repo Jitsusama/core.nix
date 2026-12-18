@@ -65,7 +65,7 @@ pub static DOCUMENT_NAME: LazyLock<Regex> = LazyLock::new(|| {
         .expect("the document pattern is valid")
 });
 pub static QUEST_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(QEST|HYPH)-\d{8}-[0-9A-Z]{6}\n?$").expect("the quest pattern is valid")
+    Regex::new(r"^(QEST|HYPH)-\d{8}-[0-9A-Z]{6}\n?$").expect("the hypha pattern is valid")
 });
 /// One machine's Journey entries of one day, by its name in the Journey's
 /// folder: 2026-12-04-from-laptop.md. It's the harness's own pattern, its
@@ -171,17 +171,20 @@ pub enum Problem {
     TooLarge,
     Binary,
     Secret,
+    /// The secret scan isn't proven to have read it (secrets.rs).
+    Unscanned,
 }
 
 impl Problem {
     /// Every problem, so one can be read back from its words.
-    const ALL: [Problem; 6] = [
+    const ALL: [Problem; 7] = [
         Problem::InACheckout,
         Problem::RawData,
         Problem::NotAFile,
         Problem::TooLarge,
         Problem::Binary,
         Problem::Secret,
+        Problem::Unscanned,
     ];
 
     /// The problem in a run's own words.
@@ -193,6 +196,7 @@ impl Problem {
             Problem::TooLarge => "too large",
             Problem::Binary => "binary",
             Problem::Secret => "secret",
+            Problem::Unscanned => "unscanned",
         }
     }
 
@@ -214,7 +218,8 @@ impl fmt::Display for Problem {
 ///
 /// Documents are committed whatever the secret scan says, since losing a
 /// plan costs more than a leak the scan may have misread; the audited
-/// records, attachments and the lessons, are held back if it flags them.
+/// records, attachments and the lessons, are held back if it flags them
+/// or isn't proven to have read them.
 /// Held records already break the limits. A document whose frontmatter
 /// names paths is taken as bytes, its paths written against the
 /// placeholders.

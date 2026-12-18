@@ -23,6 +23,11 @@
 //! answered, so a file copied back under its name is vouched no
 //! second time, and a start's as it is answered, so a second pi
 //! handed the same first words is vouched by no mark of the first.
+//!
+//! Beside the marks it keeps which sessions it saw the person write
+//! to and when, a time for each address (`marks/written.rs`), one
+//! of them laid on the portal's word that their keys went to a
+//! cell (`marks/keyed.rs`).
 
 use std::collections::VecDeque;
 use std::io;
@@ -34,9 +39,11 @@ use crate::steer::Steer;
 use crate::wire::Request;
 use crate::wire::marked::{SteerMark, TypedMark};
 
+mod keyed;
 mod own;
 mod passed;
 pub(super) mod started;
+mod written;
 pub(super) use own::{named, within_the_clock};
 
 /// The most marks a node keeps, of every kind together.
@@ -61,6 +68,7 @@ pub(super) const fn is_one(asked: &Request) -> bool {
             | Request::WasStarted(_)
             | Request::SteerCrossed(_)
             | Request::SteerPassed(_)
+            | Request::Keyed(_)
     )
 }
 
@@ -119,9 +127,10 @@ struct Mark {
     says: Says,
 }
 
-/// The marks a node keeps, oldest first.
+/// The marks a node keeps, oldest first, and the sessions it saw
+/// the person write to.
 #[derive(Debug, Default)]
-pub(super) struct Marks(Mutex<VecDeque<Mark>>);
+pub(super) struct Marks(Mutex<VecDeque<Mark>>, written::Written);
 
 impl Marks {
     fn kept(&self) -> MutexGuard<'_, VecDeque<Mark>> {

@@ -234,7 +234,7 @@ const ELSEWHERE: &str = "; a sprout asked again naming another machine begins it
 /// words, so it stands in quotes after a lead of the node's own, each
 /// quote and each letter that would turn or end a line escaped, and a
 /// reader cut short loses only the end of it.
-fn told(unproved: Unproved, named: bool) -> String {
+pub(super) fn told(unproved: Unproved, named: bool) -> String {
     let can = match (named, unproved.early) {
         (true, _) => NAME_STAYS,
         (false, true) => ELSEWHERE,

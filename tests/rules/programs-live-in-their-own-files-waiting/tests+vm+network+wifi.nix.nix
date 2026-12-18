@@ -1,1 +1,1 @@
-{ "tests/vm/network/wifi.nix" = 2; }
+{ "tests/vm/network/wifi.nix" = 1; }

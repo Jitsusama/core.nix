@@ -197,6 +197,28 @@ in
         + "left-to-the-net.txt, or move those programs to a check no list leaves."
     ) (read.running != [ ] && wrong == [ ]);
 
+  # Each line of tools-built-from.txt names a path the tree holds, a
+  # folder with its slash and a file without. `ready` matches a head's
+  # paths against the lines as they are written
+  # (tools/merge-net/src/ready/pull/tools.rs): a line that names
+  # nothing, as one for a file since moved would, or a folder written as
+  # a file, sends no head that moves the merge tools to the keeper of
+  # main, with no word.
+  every-path-the-merge-tools-are-built-from-exists =
+    let
+      path = line: ../.. + "/${lib.removeSuffix "/" line}";
+      folder = line: builtins.readFileType (path line) == "directory";
+      wrong = line: !(builtins.pathExists (path line)) || lib.hasSuffix "/" line != folder line;
+      gone = lib.filter wrong (named ./tools-built-from.txt);
+    in
+    holds "every-path-the-merge-tools-are-built-from-exists" (
+      "tools/merge-net/tools-built-from.txt names ${lib.concatStringsSep ", " gone}, and the "
+      + "tree holds no such path, or holds a folder where the line names a file or a file "
+      + "where it names a folder: write each line as the path lies in the tree, a folder "
+      + "with its slash, or take the line off, since merge-net ready sends to the keeper "
+      + "of main only a head that moves a path a line names."
+    ) (gone == [ ]);
+
   # A gate's first line names `nix run .#merge-net -- needs --touched` for
   # a machine whose own merge-net is older than the tree's and refuses the
   # option (NEEDS_BESIDE in tools/changed-checks/src/command.rs). That

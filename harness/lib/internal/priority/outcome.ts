@@ -113,12 +113,12 @@ export interface Outcome extends Partial<Handed> {
 	 * slot while it only built; nothing when none was seen.
 	 */
 	readonly vmAfterS?: number;
-	/** What a walk of World's objects did, as the queue read it. */
+	/** What a walk of a heavy checkout's objects did, as the queue read it. */
 	readonly walk?: Job["walk"];
-	/** Its fetch of World's main was answered by another (fetched.ts). */
+	/** Its fetch of a heavy checkout's main was answered by another (fetched.ts). */
 	readonly answered?: true;
 	/**
-	 * A fetch of World's main that moved `origin/main` as it ran, so the
+	 * A fetch of a heavy checkout's main that moved `origin/main` as it ran, so the
 	 * commits it names are here and a fetch of main asked just after can
 	 * be answered from it (fetched.ts).
 	 */
@@ -358,7 +358,7 @@ const REDIRECTION = /\s*(?:\d|&)?>>?\s*(?:&\d|\S+)/g;
  * The filters a command's output is piped through at its end, as
  * `| tail -2` and `| grep -v '^hint'`, which trim what is shown and
  * hold nothing of the work. Kept in its key, one spelling of a fetch of
- * World's main read peaks of 16 and 17 GB from two days before and
+ * a heavy checkout's main read peaks of 16 and 17 GB from two days before and
  * waited 30 min on 6 November for 20 GiB, while the same fetch spelled
  * without it had peaked at 9 GB at most in its last three runs.
  */

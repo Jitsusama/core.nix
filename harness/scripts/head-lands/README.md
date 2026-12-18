@@ -18,7 +18,11 @@ them and what to do with each answer.
   run's name, holding the pid of a live program named for the run: a
   road that reads that file says nothing on the mesh of an end a
   writer's own program is about to read. A waiter that dies under
-  the lay is started again and said anew. Where the head moves a file
+  the lay is started again and said anew. While it waits it prints
+  each step the run says, as the road carries it into `said/` and
+  the run's name, so a refusal is read with its reason when it
+  happens and a run that is weighed again isn't read as hung.
+  Where the head moves a file
   `tools/merge-net/his-side.txt` lists, it says as it lays that a
   his-side reader must read the head, so the writer asks for that
   read while the run goes and not at its end.
@@ -30,7 +34,12 @@ them and what to do with each answer.
   move; and last asks `merge-net ready`, naming what each left. Where
   ready's one no is that no his-side reader has read the head yet, it
   asks again for fifteen minutes, for a read written meanwhile. Its
-  `out/result.txt` opens `GREEN`, `RED` or `NOT RUN`.
+  `out/result.txt` opens `GREEN`, `RED` or `NOT RUN`. Each step is a
+  line of `out/steps.txt` and, for the road to carry as the run
+  goes, of `out/said.txt`; the line of a refusal says ready's
+  reason. A refusal for a held count the head itself raises past
+  main's room ends the run at once, with the count, the rise and the
+  room in that line, and isn't weighed again as main moves.
 
 Both live in a folder of their own, and not beside the gate's scripts,
 because `../judged-by-main.txt` lists `harness/scripts/*.sh` as what a
@@ -57,5 +66,13 @@ under `~/.config`, which is read first. On a machine with neither
 road and no file yet writes the account's own. The head of each
 program says its other settings: how long to wait, how many cores to
 ask for, and the repository.
+
+A road carries what a run says as it goes by one file. The run only
+ever adds whole lines to `out/said.txt` in its own folder, each of
+printable bytes and under a thousand of them, and the road adds what
+is new there to `said/` and the run's name in its folder at the
+writer's seat, a whole line at a time. A road that carries nothing
+before a run's end costs the writer only the wait: the run's result
+holds every step.
 
 [lands]: ../../docs/before-the-gate.md#how-a-head-lands

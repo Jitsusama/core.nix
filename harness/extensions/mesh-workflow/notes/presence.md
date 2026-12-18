@@ -603,7 +603,15 @@ reader on another clock asks only whether `until` has passed:
 before it the cost is a floor, after it the session made no
 call in the span that followed. `since` is the span's start,
 or later where the count can't reach back: past a log's roll,
-or after a span another clock began. The day says its end the same
+or after a span another clock began. A week and a month are
+never counted apart from the day they hold: one begun by a
+call or from the log takes the day's count from where the
+day's began, so it reaches back to that beginning past a
+roll and is not below `today`. A span is below a shorter
+one only where it says a later `since` on purpose: a day
+begun afresh at a carry, under an hour said before it, and a
+span after one another clock ended, under that clock's day.
+The day says its end the same
 way, as `until` beside `day` and `since`. A compaction's and a
 side call's cost and the runs a session started are in none
 of them. A presence a version before them wrote says none,

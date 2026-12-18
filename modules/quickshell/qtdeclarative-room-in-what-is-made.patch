@@ -1,0 +1,207 @@
+From: Joel Gerber <Jitsusama@users.noreply.github.com>
+Subject: [PATCH] Count the collector's room in what's made, and keep slots free
+
+A miss in the free lists starts a cycle once what's held passes twice
+what the last sweep left in use, and a fragmented heap holds that much
+straight after its sweep. Joel's shell held 157 to 174 MB around 71 to
+76 live after each collection, so once any cycle ended the next miss
+started another: two in one opening, 16 s apart, each finished inside a
+key at 115 ms of its 175 and 193. Letting the chunks grow by a room
+after every sweep stopped that and tied what's held to nothing: what
+was left of each new chunk filled with small items, a few of them
+lived, and a chunk is freed only once it's empty. His shell then held
+124, 176, 211, 210, 220 and 229 MB at 0, 26, 43, 46, 66 and 71 minutes
+around 70 to 92 live, and a lab making what it hears went from 241 MB
+to 401 over thirty openings around 136 live, still climbing. A room
+left on the memory manager is instead counted in what's made since it
+was left or the last cycle ended, and left again at the end of every
+cycle, in the heap and outside it. A miss starts a cycle only once
+that much has been made and the chunks hold more than what the last
+sweep left in use, the room and the slots kept free, so a miss inside
+the room takes a chunk only when no free run fits, and what's held
+follows what's live. Slots kept free start a cycle early, in the
+allocation that leaves fewer of them, rather than at the miss that
+finds none, so what asks next for that much, as the launcher's opening
+does, finds it free rather than taking chunks. A heap too small to
+keep them free and the room besides grows by its misses first, since
+collecting early there ran a cycle for every room made while the heap
+never grew. The same lab, with 4 MB of room while shut and 32 MB kept
+free, then held 201 MB, flat from its first opening. Neither is asked
+for by default, which leaves Qt's own limit.
+
+---
+diff --git a/src/qml/memory/qv4mm.cpp b/src/qml/memory/qv4mm.cpp
+index 65b729e..a81d5b2 100644
+--- a/src/qml/memory/qv4mm.cpp
++++ b/src/qml/memory/qv4mm.cpp
+@@ -970,6 +970,10 @@ GCState doSweep(GCStateMachine *that, ExtraData &)
+     mm->engine->isGCOngoing = false;
+ 
+     mm->updateUnmanagedHeapSizeGCLimit();
++    mm->madeBeforeSweep += mm->madeSinceSweep;
++    mm->madeSinceSweep = 0;
++    mm->madeWhenRoomLeft = 0;
++    mm->keepRoom();
+ 
+     return GCState::Invalid;
+ }
+@@ -1287,10 +1291,10 @@ void MemoryManager::cleanupDeletedQObjectWrappersInSweep()
+ 
+ bool MemoryManager::shouldRunGC() const
+ {
+-    size_t total = blockAllocator.totalSlots() + icAllocator.totalSlots();
+-    if (total > MinSlotsGCLimit && usedSlotsAfterLastFullSweep * GCOverallocation < total * 100)
+-        return true;
+-    return false;
++    // A miss starts a cycle once the chunks hold more than they may, and then only once the
++    // room has been made since it was left or the last cycle ended: a heap over what it may
++    // hold straight after a sweep would otherwise start a cycle at every miss.
++    return heldSlots() > limitSlots() && madeSinceRoomLeft() >= roomAfterSweep / Chunk::SlotSize;
+ }
+ 
+ static size_t dumpBins(BlockAllocator *b, const char *title)
+@@ -1454,6 +1458,69 @@ void MemoryManager::updateUnmanagedHeapSizeGCLimit()
+     }
+ }
+ 
++void MemoryManager::leaveRoom(std::size_t bytes)
++{
++    roomAfterSweep = bytes;
++    madeWhenRoomLeft = madeSinceSweep;
++    keepRoom();
++}
++
++void MemoryManager::keepFree(std::size_t bytes)
++{
++    freeKept = bytes;
++    keepRoom();
++}
++
++void MemoryManager::keepRoom()
++{
++    if (roomAfterSweep != 0) {
++        unmanagedHeapSizeGCLimit = std::max(unmanagedHeapSizeGCLimit,
++                                            unmanagedHeapSize + roomAfterSweep);
++    }
++    // What's free is what the chunks hold beyond what the last sweep left in use, and what's
++    // been made since is taken from it, so a cycle is due early once what's made leaves less
++    // than is to be kept free, though never before the room is made. A heap too small to
++    // keep that much free and the room besides waits for a miss instead, which takes a chunk
++    // until it's large enough: collecting early there would start a cycle for every room
++    // made while the heap never grew.
++    const std::size_t held = heldSlots();
++    const std::size_t swept = sweptSlots();
++    const std::size_t free = held > swept ? held - swept : 0;
++    const std::size_t room = roomAfterSweep / Chunk::SlotSize;
++    const std::size_t kept = freeKept / Chunk::SlotSize;
++    collectsEarlyAt = kept != 0 && free >= kept + room
++            ? std::max(free - kept, madeWhenRoomLeft + room)
++            : std::numeric_limits<std::size_t>::max();
++}
++
++std::size_t MemoryManager::heldSlots() const
++{
++    return blockAllocator.totalSlots() + icAllocator.totalSlots();
++}
++
++std::size_t MemoryManager::sweptSlots() const
++{
++    return blockAllocator.usedSlotsAfterLastSweep + icAllocator.usedSlotsAfterLastSweep;
++}
++
++std::size_t MemoryManager::limitSlots() const
++{
++    // Qt's own limit is twice what the last sweep left in use, which a heap whose chunks
++    // each keep a few items holds straight after every sweep. With a room or free slots
++    // asked for, the chunks may hold both beyond what the sweep left in use and no more, so
++    // what's held follows what's live however the heap is scattered.
++    const std::size_t swept = sweptSlots();
++    const std::size_t beyond = roomAfterSweep == 0 && freeKept == 0
++            ? swept * (GCOverallocation - 100) / 100
++            : (roomAfterSweep + freeKept) / Chunk::SlotSize;
++    return std::max<std::size_t>(swept + beyond, MinSlotsGCLimit);
++}
++
++std::size_t MemoryManager::madeSinceRoomLeft() const
++{
++    return madeSinceSweep - madeWhenRoomLeft;
++}
++
+ void MemoryManager::registerWeakMap(Heap::MapObject *map)
+ {
+     map->nextWeakMap = weakMaps;
+diff --git a/src/qml/memory/qv4mm_p.h b/src/qml/memory/qv4mm_p.h
+index 8dfce5f..38770f2 100644
+--- a/src/qml/memory/qv4mm_p.h
++++ b/src/qml/memory/qv4mm_p.h
+@@ -22,6 +22,7 @@
+ #include <private/qv4object_p.h>
+ #include <private/qv4mmdefs_p.h>
+ #include <QList>
++#include <limits>
+ 
+ #define MM_DEBUG 0
+ 
+@@ -433,6 +434,27 @@ public:
+ 
+     // called at the end of a gc cycle
+     void updateUnmanagedHeapSizeGCLimit();
++    // Lets this many bytes be made in the heap's chunks, and its unmanaged part grow by as
++    // much, before a miss or a string starts a cycle, counted from now and again from the end
++    // of each gc cycle. The room is in what's made, not in new chunks: a miss before it's made
++    // takes a chunk only when no free run fits. None for 0, which leaves Qt's own limit unless
++    // free slots are kept.
++    void leaveRoom(std::size_t bytes);
++    // Keeps this many bytes of the chunks free: once the room is made, a cycle starts as soon
++    // as what's been made since the last sweep leaves less than this free, without waiting for
++    // a miss. None for 0.
++    void keepFree(std::size_t bytes);
++    // Leaves the room again and reckons when a cycle is due early: at the end of each gc
++    // cycle, after the limits are set, and whenever either is asked for.
++    void keepRoom();
++    // The slots the chunks hold, those the last sweep left in use, and how many the chunks
++    // may hold before a miss starts a cycle: twice what the sweep left as Qt has it, or with
++    // a room or free slots asked for, those beyond what the sweep left.
++    std::size_t heldSlots() const;
++    std::size_t sweptSlots() const;
++    std::size_t limitSlots() const;
++    // The slots made since the room was last left or the last cycle ended, whichever is later.
++    std::size_t madeSinceRoomLeft() const;
+ 
+     template<typename ManagedType>
+     typename ManagedType::Data *allocIC()
+@@ -498,6 +520,15 @@ private:
+         if (size > Chunk::DataSize)
+             return hugeItemAllocator.allocate(size);
+ 
++        // With free slots kept, a cycle starts here once what's been made leaves fewer, rather
++        // than at the miss that finds none: by then whatever asks next, as the launcher's
++        // opening does, takes new chunks, and each keeps a few of what it made for good.
++        madeSinceSweep += size >> Chunk::SlotSizeShift;
++        if (madeSinceSweep >= collectsEarlyAt && !didGCRun && !incrementalGCIsAlreadyRunning) {
++            runGC();
++            didGCRun = true;
++        }
++
+         if (HeapItem *m = allocator->allocate(size))
+             return m;
+ 
+@@ -536,6 +567,18 @@ public:
+     std::size_t unmanagedHeapSize = 0; // the amount of bytes of heap that is not managed by the memory manager, but which is held onto by managed items.
+     std::size_t unmanagedHeapSizeGCLimit;
+     std::size_t usedSlotsAfterLastFullSweep = 0;
++    // Bytes that may be made after each gc cycle, or since they were asked for, before a miss
++    // starts another, and bytes of the chunks kept free by starting one early. None of either
++    // by default, which is Qt's own limit.
++    std::size_t roomAfterSweep = 0;
++    std::size_t freeKept = 0;
++    // The slots made in the chunks since the last sweep, how many of them were made when the
++    // room was last left, how many were made before that sweep, and how many made since it
++    // start a cycle early, which none does by default.
++    std::size_t madeSinceSweep = 0;
++    std::size_t madeWhenRoomLeft = 0;
++    std::size_t madeBeforeSweep = 0;
++    std::size_t collectsEarlyAt = std::numeric_limits<std::size_t>::max();
+ 
+     enum Blockness : quint8 {Unblocked, NormalBlocked, InCriticalSection };
+     Blockness gcBlocked = Unblocked;

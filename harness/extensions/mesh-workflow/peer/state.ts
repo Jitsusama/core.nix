@@ -54,6 +54,7 @@ import { meshTransport } from "../../../lib/mesh/node-transport.ts";
 import { nodeWordOf, vouchingNode } from "../../../lib/mesh/node-word.ts";
 import { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
+import { quietInboxes } from "../../../lib/mesh/quiet-inboxes.ts";
 import { createReadFront } from "../../../lib/mesh/reading.ts";
 import { heedingNoReceptor } from "../../../lib/mesh/receptor.ts";
 import {
@@ -90,7 +91,6 @@ import { createGlances } from "../glances.ts";
 import { handOverOf } from "../in-place.ts";
 import { createLeasing, queueKept, type TakenCall } from "../leases.ts";
 import { createMoving, holdsOf, moveNoteOf } from "../moving.ts";
-import { refuseInHandover } from "../ordered-carry.ts";
 import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
@@ -102,6 +102,7 @@ import { createOrderStanding } from "./order-stands.ts";
 import { orderedHolds } from "./ordered-holds.ts";
 import { hearsHere } from "./own-signals.ts";
 import { REFUSAL_ENTRY } from "./refusal-kept.ts";
+import { refuseInHandover } from "./refusal-written.ts";
 import { createStuckSaying } from "./stuck.ts";
 import { createWaits } from "./waits.ts";
 import { workerLinkFor } from "./worker-linked.ts";
@@ -719,6 +720,9 @@ export function createState(
 		looksClock: undefined,
 		steering: undefined,
 		steerRoot: undefined,
+		...(paths.steer === undefined
+			? {}
+			: { inboxes: quietInboxes(paths.steer) }),
 		restartAsked: undefined,
 		prompts: 0,
 		atRunEnd: [],

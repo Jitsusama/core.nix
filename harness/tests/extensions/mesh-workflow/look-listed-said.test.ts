@@ -177,7 +177,12 @@ describe("the looks clock of a session whose launcher reads the list", () => {
 		const pi = { events: createEventBus(), on: () => 0, sendMessage: () => 0 };
 		const peer = { session: S1, setLooks: () => undefined } as unknown as Peer;
 		const paths = { looks: dir, sessions: `${dir}/s`, quests: `${dir}/q` };
-		const held = { pi, paths, peer, presences: { listed: () => [] } };
+		const held = {
+			pi,
+			paths,
+			peer,
+			presences: { listed: () => [], all: () => [] },
+		};
 		const m = held as unknown as MeshState;
 		const left: (string | undefined)[] = [];
 		withSession(S1, () => {

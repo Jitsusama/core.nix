@@ -18,125 +18,90 @@ shopt -s inherit_errexit
 # session has standing to the person, as `unfit` last read it.
 : "${to_wants?}"
 
-# Whose word the sessions of the machine left are judged by, as
-# `asked_there` sets it: `there`, that machine's own node's, asked
-# anew at each read, or `here`, the list of the node asked alone.
-whole=""
-
 # A list of the node's, or, where it can't be read, nothing, and a
 # line saying so. One the node answers well with no list in it is not
 # read either: every reader here would take it as a list of none.
 #
 # The list of sessions is that of the node asked with the sessions
 # of the machine left said as that machine's own node says them
-# (`mycelium sessions --on`), where it is the one judged by: a node
+# (`mycelium sessions --on`), the word they are judged by: a node
 # is told another machine's sessions cut to what routing reads, and
 # only its own node says each whole. That machine is asked first,
 # and each of its records is laid in place of what the node asked
 # says of that machine, keeping beside it (`told`) what the node
 # asked says of that session's carry, which alone says why one was
 # refused. Where that machine no longer answers, nothing is read.
+# With a session id after `sessions`, only its hypha is wanted.
 listed() {
-	local list key=Sessions there=""
+	local list there
 	if [[ "$1" == machines ]]; then
-		key=Machines
-	elif [[ "$whole" == there ]]; then
+		if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
+			! jq -e '.Ok.Machines | type == "array"' >/dev/null 2>&1 <<<"$list"; then
+			say "the node's list of $1 can't be read, so nothing more is asked" >&2
+			return
+		fi
+	else
 		if ! there=$("${asks[@]}" sessions --on "$from" -o json </dev/null) ||
 			! jq -e '.Ok.SessionsOn | type == "array"' >/dev/null 2>&1 <<<"$there"; then
 			say "$from's own node no longer answers of its sessions," \
 				"so nothing more is asked" >&2
 			return
 		fi
-	fi
-	if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
-		! jq -e --arg key "$key" '.Ok[$key] | type == "array"' \
-			>/dev/null 2>&1 <<<"$list"; then
-		say "the node's list of $1 can't be read, so nothing more is asked" >&2
-		return
-	fi
-	if [[ -n "$there" ]]; then
-		list=$(jq -cn --arg from "$from" '
-			input as $told | input.Ok.SessionsOn as $there
-			| ($told.Ok.Sessions | map(select(.machine? == $from))) as $cut
-			| $told | .Ok.Sessions = (.Ok.Sessions - $cut) + [$there[] | objects | . as $one
-				| .told = {carry: ([$cut[] | select(.id == $one.id)
-					| (try .presence.carry catch null)][0] // null)}]' \
-			<<<"$list"$'\n'"$there")
+		# Read both answers together to parse the realm's list once. Keep
+		# the session's current hypha on every machine and the id itself:
+		# a carry may have been heard of before its hypha was.
+		if ! list=$(
+			{
+				printf '%s\n' "$there"
+				"${asks[@]}" "$1" -o json </dev/null
+			} | jq -ces --arg from "$from" --arg id "${2-}" '
+				select(length == 2 and (.[1].Ok.Sessions | type == "array"))
+				| .[0].Ok.SessionsOn as $there | .[1]
+				| (.Ok.Sessions | map(select(.machine? == $from))) as $cut
+				| .Ok.Sessions = ((.Ok.Sessions - $cut) + [$there[] | objects | . as $one
+					| .told = {carry: ([$cut[] | select(.id == $one.id)
+						| (try .presence.carry catch null)][0] // null)}])
+				| if $id == "" then .
+					else [$there[] | objects | select(.id == $id) | .quest] as $kin
+						| .Ok.Sessions |= map(select(.id == $id or
+							(.quest as $quest | any($kin[]; . == $quest))))
+					end'
+		); then
+			say "the node's list of $1 can't be read, so nothing more is asked" >&2
+			return
+		fi
 	fi
 	printf '%s\n' "$list"
 }
 
-# Reads whose word the sessions of the machine left are judged by
-# (`whole`), asking that machine's own node of them once through the
-# node asked, whose list of machines is handed in, and ends the run
-# 78 where they can be judged by nobody's. The ask's end says which
-# (`mycelium sessions --on`), and none of its words is read for it.
-# Answered, that machine's own word is the one judged by, on any
-# node. Ended 69, a build on the way to that machine is from before
-# the ask and it was asked nothing: a node that is no worker's is
-# told each session whole and judges by its own list, saying that
-# it does, and a worker's, which is told some cut short, judges
-# nothing (`judged_elsewhere`). Ended 64, this machine's mycelium is
-# itself from before the ask and takes no such word: a 64 of this
-# one ask alone, whose words are set here, is read as that, and the
-# run goes as for 69, saying which build is from before the ask.
-# Ended otherwise, that machine refused or is out of reach, and its
-# sessions stay where they are: the run says the last line the ask
-# said (`last_of`).
+# Asks the machine left of its own sessions once through the node
+# asked (`mycelium sessions --on`), and ends the run 78 where it
+# doesn't answer, since its sessions can then be judged by nobody's
+# word: a node is told another machine's sessions cut short, so none
+# judges them by its own list. The ask's end says which, and none of
+# its words is read for it. Answered, that machine's own word is the
+# one judged by, asked anew at each read (`listed`). Ended 64, the
+# `mycelium` on the run's path is itself from before the ask and
+# takes no such word: a 64 of this one ask alone, whose words are
+# set here, is read so, and the run says that in the place of the
+# usage the ask ended on. Ended otherwise, that machine refused, is out of
+# reach or runs a node from before the ask, and the run says the
+# last line the ask said (`last_of`). Either way its sessions stay
+# where they are.
 asked_there() {
-	local why taken ended=0 before="$from's node is from before it answers of its own sessions"
-	local here="this machine's mycelium is from before it asks a machine of its own sessions"
+	local why ended=0
 	why=$("${asks[@]}" sessions --on "$from" -o json 2>&1 >/dev/null </dev/null) || ended=$?
 	case "$ended" in
-	0) whole=there ;;
-	64 | 69)
-		((ended == 69)) || before=$here
-		taken=$(judged_elsewhere "$before" <<<"$1")
-		if [[ -n "$taken" ]]; then
-			say "$taken"
-			exit 78
-		fi
-		whole=here
-		say "judges $from's sessions by the list of this node, which is told each whole:" \
-			"$before"
+	0) return ;;
+	64)
+		why="the \`mycelium\` on this run's path is from before it asks a machine of its"
+		why+=" own sessions, so run this with one that does"
 		;;
-	*)
-		why=$(last_of "$why")
-		say "nothing is judged, and $from is left as it is:" \
-			"${why:-its own node said nothing of why it answers none of its sessions}"
-		exit 78
-		;;
+	*) why=$(last_of "$why") ;;
 	esac
-}
-
-# Why nothing is judged by the node asked, where the machine left was
-# asked nothing of its own sessions, or nothing, read from the node's
-# list of machines, which is handed in: the line the run says and
-# ends on, which opens on the words handed it ($1), of the build
-# that is from before the ask. The node's own machine is the first
-# that list names, and its line says which machine made it
-# (`made_by`) where its node reads one for itself, so one that says a
-# maker is a worker's. A
-# worker's node is told some sessions of other machines cut short:
-# without `wanting` or when the person spoke, and one on a quest kept
-# from it without `wants` too. A session judged from that would read
-# as holding nothing for the person and be carried onto a machine
-# that lays none of it again. The machines named are no part of it:
-# the one left may be the node's own, and a machine's line may say no
-# maker for a while after its link came back. A maker said in a word
-# that is no machine's name is a maker all the same, and is not said
-# on. A worker whose node reads no maker for itself says none, and is
-# judged.
-judged_elsewhere() {
-	jq -r --arg before "$1" '
-		(.Ok.Machines[0] | if type == "object" then . else {} end) as $own
-		| if $own.made_by == null then empty else
-			($own.made_by | if type == "string" and test("^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$")
-				then . else null end) as $maker
-			| "\($before) and \($own.name), a worker, is told them cut short, "
-				+ "so nothing is judged here; "
-				+ "run this on \($maker // "the machine that made it")"
-			end'
+	say "nothing is judged, and $from is left as it is:" \
+		"${why:-its own node said nothing of why it answers none of its sessions}"
+	exit 78
 }
 
 # Why the machine left is one whose sessions this program can't carry
@@ -316,10 +281,10 @@ judged() {
 		# those still there to carry being `$kin`; nothing where nothing
 		# of its own does.
 		def alone($kin):
-			if .quest == null then "it has no quest, and a carry names a quest"
+			if .quest == null then "it has no hypha, and a carry names a hypha"
 			elif (there | not) then "it ended and waits for no start, so a carry would find none of it"
 			elif any($kin[]; apart)
-			then "its quest has a session on a second machine"
+			then "its hypha has a session on a second machine"
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
 			elif .window != null then "a terminal is joined to it"
@@ -343,10 +308,10 @@ judged() {
 		| (if (named | not) then ["pass", "not named"]
 			elif $own != "" then ["pass", $own]
 			elif $unnamed != null
-			then ["pass", "its quest goes whole, and \($unnamed.address) of it on this "
+			then ["pass", "its hypha goes whole, and \($unnamed.address) of it on this "
 				+ "machine isn'"'"'t named: name it too"]
 			elif $barred != null
-			then ["pass", "its quest goes whole, and \($barred.address) of it is passed "
+			then ["pass", "its hypha goes whole, and \($barred.address) of it is passed "
 				+ "over: \($barred.why)"]
 			else ["ask", ""] end) as $judged
 		| [$judged[0], .id, .address, (.quest // "-"),
@@ -388,7 +353,7 @@ asked_lately() {
 # own what the session says of its carry in that same list.
 judged_now() {
 	local anew again
-	anew=$(listed sessions 2>/dev/null)
+	anew=$(listed sessions "$1" 2>/dev/null)
 	if [[ -z "$anew" ]]; then
 		return
 	fi

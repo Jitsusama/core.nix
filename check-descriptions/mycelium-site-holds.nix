@@ -72,7 +72,7 @@
   and a husk's too, as markup with every word made safe: its name, what it asks under it or that it
   is stuck, with since when said once, no such line where it asks nothing, then its ways out, what
   it is for and a row for each document it keeps, six and a count past seven, its steps a strip of
-  at most twenty bars and its count saying steps, never that it is done, both marked as its quest's
+  at most twenty bars and its count saying steps, never that it is done, both marked as its hypha's
   own words, and last, said aside, a line each for who made it, the two it talks with most and how
   many more, its maker named once, counted among those more or said as its maker where it is the
   one left, what its talk came to this hour, else today, else when it last heard, and its

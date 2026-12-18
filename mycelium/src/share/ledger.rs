@@ -39,6 +39,7 @@ mod bound;
 mod heard;
 mod held_back;
 mod lies;
+mod looked;
 pub mod part;
 mod read;
 pub(super) mod since;
@@ -1245,8 +1246,7 @@ impl Ledgers {
                 format!("{quest:?} is not a hypha's id"),
             ));
         }
-        let path = self.folder.join(format!("{quest}.json"));
-        Ok(read_ledger(&path)?.unwrap_or_default())
+        Ok(self.looked(quest)?.unwrap_or_default())
     }
 
     /// Lets go of `machines`, which the realm has let go of for good, in
@@ -1291,7 +1291,7 @@ impl Ledgers {
     /// Whether this machine shares `quest`.
     #[must_use]
     pub fn shares(&self, quest: &str) -> bool {
-        self.folder.join(format!("{quest}.json")).exists()
+        self.there(quest)
     }
 
     /// Whether this machine shares `quest`, as [`Self::shares`] says,
@@ -1352,7 +1352,7 @@ impl Ledgers {
         // can't be told keeps a quest from being taken up, never has a
         // ledger taken away on a guess.
         let marked = || matches!(self.unshared_mark(quest).try_exists(), Ok(true));
-        if !is_quest(quest) || !marked() {
+        if !is_quest(quest) || !self.stop_recalled(quest) {
             return Ok(false);
         }
         let held = self.hold(quest)?;

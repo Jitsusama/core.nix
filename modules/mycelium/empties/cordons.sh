@@ -181,7 +181,7 @@ calls_back() {
 	quests=$(jq -r --arg from "$from" '[.Ok.Sessions[]? | select(.machine == $from) | .quest
 		| strings | select(test("^[A-Za-z0-9-]{1,80}$"))] | unique | .[]' <<<"$list") || quests=""
 	if [[ -z "$quests" ]]; then
-		say "takes back no order: no session of a quest is on $from by the node's list"
+		say "takes back no order: no session of a hypha is on $from by the node's list"
 		return 0
 	fi
 	while IFS= read -r machine; do

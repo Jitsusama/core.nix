@@ -29,6 +29,11 @@ pub const PARTS_MOST: u64 = 9999;
 /// `<session>.scratch.<n>.tar`.
 pub const HANDED: &str = ".handed";
 
+/// What stands between its session's id and its pass in the file of
+/// a part sent ahead of any carry ([`Part::ahead`]):
+/// `<session>.ahead.<pass>.<n>.tar`.
+pub const AHEAD: &str = ".ahead.";
+
 /// One part of a session's scratch, as its sender names it: the first
 /// line of a stream, and the first of each part after. It names no
 /// path: where the part lies is the landing end's to choose.
@@ -40,14 +45,16 @@ pub struct Part {
     /// The session, by its id; for a file an act handed its asker,
     /// which is no session's, the name it was handed by.
     pub session: String,
-    /// The part's file, a bare name: `<session>.scratch.<n>.tar`, or
-    /// a handed file's `<name>.handed`.
+    /// The part's file, a bare name: `<session>.scratch.<n>.tar`, a
+    /// pass ahead's `<session>.ahead.<pass>.<n>.tar`, or a handed
+    /// file's `<name>.handed`.
     pub file: String,
     /// How many bytes the part holds.
     pub bytes: u64,
     /// The SHA-256 of those bytes, in lower-case hex.
     pub sha256: String,
-    /// How many bytes all the session's parts hold together.
+    /// How many bytes all the session's parts hold together; of a
+    /// pass ahead, all that pass's parts.
     pub sum: u64,
 }
 
@@ -257,28 +264,43 @@ fn numbers_a_part(n: &str) -> bool {
             .is_ok_and(|n| (1..=PARTS_MOST).contains(&n))
 }
 
+/// The pass `numbers` says, where it is what follows [`AHEAD`] in
+/// the file of a pass's part less its `.tar`: `<pass>.<n>`, each a
+/// number as a part's is ([`numbers_a_part`]).
+fn pass_of(numbers: &str) -> Option<u64> {
+    let (pass, n) = numbers.split_once('.')?;
+    (numbers_a_part(pass) && numbers_a_part(n))
+        .then(|| pass.parse().ok())
+        .flatten()
+}
+
 /// Whether `name` is a part's own, laid or staged: some session's
-/// `<session>.scratch.<n>.tar` or a handed file's `<name>.handed`,
-/// or either with `.partial` after it. A folder of parts lies in a
-/// scratch its sessions write, so what the landing end takes away
-/// there is a file so named and nothing else.
+/// `<session>.scratch.<n>.tar`, a pass ahead's
+/// `<session>.ahead.<pass>.<n>.tar` or a handed file's
+/// `<name>.handed`, or any of them with `.partial` after it. A
+/// folder of parts lies in a scratch its sessions write, so what the
+/// landing end takes away there is a file so named and nothing else.
 #[must_use]
 pub fn names_a_part(name: &str) -> bool {
     let laid = name.strip_suffix(".partial").unwrap_or(name);
-    let numbered = laid
-        .strip_suffix(".tar")
+    let tar = laid.strip_suffix(".tar");
+    let numbered = tar
         .and_then(|rest| rest.rsplit_once(".scratch."))
         .is_some_and(|(session, n)| is_name(session) && numbers_a_part(n));
-    numbered || laid.strip_suffix(HANDED).is_some_and(is_name)
+    let ahead = tar
+        .and_then(|rest| rest.rsplit_once(AHEAD))
+        .is_some_and(|(session, numbers)| is_name(session) && pass_of(numbers).is_some());
+    numbered || ahead || laid.strip_suffix(HANDED).is_some_and(is_name)
 }
 
 impl Part {
     /// Whether each word of the part is shaped as what it names: the
     /// quest and the session plain names, the file the session's
     /// `<session>.scratch.<n>.tar` with `n` from 1 to [`PARTS_MOST`]
-    /// written with no leading zero, the sum a SHA-256, and no more
-    /// bytes in the part than in all the parts; or the one file an
-    /// act handed ([`Self::handed`]), which is all its parts.
+    /// written with no leading zero, or a pass ahead's
+    /// ([`Self::ahead`]), the sum a SHA-256, and no more bytes in
+    /// the part than in all the parts; or the one file an act handed
+    /// ([`Self::handed`]), which is all its parts.
     #[must_use]
     pub fn shaped(&self) -> bool {
         let numbered = self
@@ -287,10 +309,24 @@ impl Part {
             .and_then(|rest| rest.strip_prefix(".scratch."))
             .and_then(|rest| rest.strip_suffix(".tar"))
             .is_some_and(numbers_a_part);
+        let counted = numbered || self.ahead().is_some();
         is_name(&self.quest)
             && is_name(&self.session)
             && is_sum(&self.sha256)
-            && ((numbered && self.bytes <= self.sum) || (self.handed() && self.bytes == self.sum))
+            && ((counted && self.bytes <= self.sum) || (self.handed() && self.bytes == self.sum))
+    }
+
+    /// The pass the part is of, where it is one sent ahead of any
+    /// carry of its session: its file is the session's
+    /// `<session>.ahead.<pass>.<n>.tar`, the pass and `n` each from
+    /// 1 to [`PARTS_MOST`] written with no leading zero.
+    #[must_use]
+    pub fn ahead(&self) -> Option<u64> {
+        self.file
+            .strip_prefix(self.session.as_str())
+            .and_then(|rest| rest.strip_prefix(AHEAD))
+            .and_then(|rest| rest.strip_suffix(".tar"))
+            .and_then(pass_of)
     }
 
     /// Whether the part is a file an act handed its asker and no
