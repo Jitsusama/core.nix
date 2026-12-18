@@ -91,6 +91,7 @@ modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingOnYou.qml
 modules/quickshell/WaitingRises.js
 modules/quickshell/WaitingTurned.js
+modules/quickshell/WaitingAsked.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?

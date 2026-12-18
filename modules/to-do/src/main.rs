@@ -834,7 +834,11 @@ impl Daemon {
     /// journal what there is to tell of it, and says whether the to-dos
     /// read otherwise by it.
     fn heard_afar(&mut self, heard: &far::Heard) -> bool {
+        let held = self.far.holds().clone();
         let moved = self.far.took(heard);
+        // His done on the folder's is owed the session that has its
+        // to-do's hypha loaded, so one loading or leaving it is told.
+        let moved = moved | acts::reheld(&held, self.far.holds(), &self.todos);
         self.tell_afar();
         // A session elsewhere said again is reached: a done owed it is
         // sent sooner.
@@ -898,9 +902,13 @@ impl Daemon {
         // and each done that stands is kept beside its to-do.
         // One that still rests is owed the session that has its
         // to-do's hypha loaded and says no such to-do (acts/passed.rs).
-        acts.inherit(&afar);
-        acts.bear(&afar);
-        acts.pass_on(&afar, self.far.holds());
+        // His done on the folder's is owed its session too, so each
+        // is weighed among the to-dos of both (acts/home.rs); one
+        // borne on is moved in the file, which is then read again.
+        let (all, filed) = acts.carry(&afar, &self.todos, self.far.holds());
+        if filed {
+            self.beside.read(None, self.paths.settled.as_deref());
+        }
         self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
@@ -941,7 +949,7 @@ impl Daemon {
         {
             self.counted = Some(at);
             let now = u64::try_from(now_ms()).unwrap_or_default();
-            for line in (acts.resting(&afar, now).into_iter()).chain(acts.awaiting(now)) {
+            for line in (acts.resting(&all, now).into_iter()).chain(acts.awaiting(now)) {
                 eprintln!("{line}");
             }
         }
