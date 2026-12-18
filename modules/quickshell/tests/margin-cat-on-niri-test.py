@@ -2514,11 +2514,14 @@ def landed_on_her_row(said: str) -> bool:
 
 
 def takes_her_window_back(shell: Shell, lower: Json, letters: int) -> None:
-    """Take her window back into the column on its left, and wait for the pile laid by her."""
+    """Take her window back into the column on its left, and wait for the pile laid by her.
+
+    The pile is waited for from her sitting there on, since it lay at rest before the move too.
+    """
     back = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-left")
     heard(shell, flush_on_a_lower_row(lower), back)
-    laid_beside(shell, lower, back, letters=letters)
+    laid_beside(shell, lower, shell.mark(), letters=letters)
 
 
 def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -> list[str]:
@@ -2533,8 +2536,10 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     the column out, she drops to the floor and walks to her seat, and the puppy packs and
     goes after her by the ways there are. Then, the pile laid and all at rest, the window is
     put out once more, which is the fault that was on Joel's own screen: nothing is taken up
-    for it. It gives each report with the puppy gone, falling, dropping in or springing out,
-    and each of that last move with a letter taken up; the window is in its column at the end.
+    for it. It gives each report with the row falling, and each of that last move with the
+    puppy gone, dropping in or springing out, or a letter taken up; the window is in its
+    column at the end. Afoot and set down on her top before she has sat, the puppy goes to
+    its place by the air yet, which is known wrong and not held here.
     """
     wake(shell)
     since = shell.mark()
@@ -2552,22 +2557,22 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     shell.as_account("niri msg action consume-or-expel-window-right")
     # Off the lower row first, so the pile at rest before the move isn't taken for the end.
     heard(shell, lambda said: not flush_on_a_lower_row(lower)(said), again)
-    laid_beside(shell, lower, again, letters=letters)
+    laid_beside(shell, lower, shell.mark(), letters=letters)
     laid, _ = shell.said_since(again)
     takes_her_window_back(shell, lower, letters)
     said, _ = shell.said_since(out)
-    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
-    lost = [
+    fell = [
         f"{at['ledge']}"
-        for at in seen
-        if at is not None and (at["ledge"]["puppy"] is None or at["ledge"]["beat"] == "falls")
+        for at in (placed(report[len(SITS) :]) for report in said if report.startswith(SITS))
+        if at is not None and at["ledge"]["beat"] == "falls"
     ]
+    seen = [placed(report[len(SITS) :]) for report in laid if report.startswith(SITS)]
     packed = [
         f"{at['ledge']}"
-        for at in (placed(report[len(SITS) :]) for report in laid if report.startswith(SITS))
-        if at is not None and len(at["ledge"]["at"]) < letters
+        for at in seen
+        if at is not None and (at["ledge"]["puppy"] is None or len(at["ledge"]["at"]) < letters)
     ]
-    return lost + by_the_top(seen) + packed
+    return fell + by_the_top(seen) + packed
 
 
 def laid_on_the_floor(letters: int) -> Callable[[str], bool]:

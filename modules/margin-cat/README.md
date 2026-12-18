@@ -571,8 +571,10 @@ taken into a column she isn't borne, niri parking her tile as it lays
 the column out, so she drops to the floor and walks to her seat, and
 the puppy packs and goes after her as before; so wherever else she
 can't be borne (her window's new place inside another or off the
-screen, or she'd set off already); and a puppy waiting apart on a top
-of its own doesn't ride hers.
+screen, or she'd set off already); a puppy afoot that rode with her
+and is set down on her top before she has sat finds no way along it,
+and springs off by the screen's top and drops in by her; and a puppy
+waiting apart on a top of its own doesn't ride hers.
 
 Her window made narrower than the row is no ground gone: her seat is
 level with it yet, and it goes to her along her top. Known wrong: a
