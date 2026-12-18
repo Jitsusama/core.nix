@@ -413,9 +413,8 @@ impl Tray {
                     });
                     *seq += 1;
                     let newly = || {
-                        let kept = (&*units, fence);
-                        let record = Record::taken(cell, sense, kept, *seq, &at, &named);
-                        let since = record.marked_since(before.as_ref());
+                        let new = Record::taken(cell, sense, (&*units, fence), *seq, &at, &named);
+                        let since = new.marked_since(before.as_ref());
                         since.marked_past(units, reached)
                     };
                     let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
