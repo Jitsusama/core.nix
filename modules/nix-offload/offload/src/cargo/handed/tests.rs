@@ -1,4 +1,5 @@
 use super::*;
+use std::process::ExitStatus;
 
 fn words(line: &str) -> Vec<String> {
     line.split(' ').map(str::to_owned).collect()
@@ -134,7 +135,7 @@ fn a_tree_with_changes_goes_nowhere() {
         commit: None,
         ..pushed()
     };
-    for (lent, through) in [(true, true), (true, false), (false, true), (false, false)] {
+    for (lent, through) in [(true, true), (true, false), (false, true)] {
         assert_eq!(
             road(lent, true, through, &changed),
             Road::Refused(
@@ -144,6 +145,92 @@ fn a_tree_with_changes_goes_nowhere() {
             "a tree with changes went somewhere, lent {lent}, through {through}"
         );
     }
+}
+
+#[test]
+fn with_nowhere_to_go_nothing_is_told_to_commit_or_push_first() {
+    // Told to commit, then to push, a run on a machine with neither a
+    // lent builder nor a program did both and was refused all the same.
+    let unpushed = Tree {
+        pushed: false,
+        ..pushed()
+    };
+    for tree in [
+        Tree {
+            commit: None,
+            ..pushed()
+        },
+        unpushed,
+    ] {
+        assert_eq!(
+            road(false, true, false, &tree),
+            Road::Refused(
+                "no lent builder stands, and this machine names no program to hand it to",
+                None,
+            ),
+            "a run with nowhere to go was told what to put right first: {tree:?}"
+        );
+        assert_eq!(
+            road(true, false, false, &tree),
+            Road::Refused(
+                "its words would read differently in a lent builder's shell, and this machine \
+                 names no program to hand it to",
+                None,
+            ),
+            "a run no road takes was told what to put right first: {tree:?}"
+        );
+    }
+}
+
+#[test]
+fn an_origin_is_handed_over_without_what_signs_in() {
+    for (origin, handed) in [
+        ("https://github.com/o/r", "https://github.com/o/r"),
+        (
+            "https://token@github.com/o/r.git",
+            "https://github.com/o/r.git",
+        ),
+        (
+            "https://one:secret@github.com/o/r",
+            "https://github.com/o/r",
+        ),
+        ("http://one:se@cret@host:8080/o/r", "http://host:8080/o/r"),
+        // A scheme reads the same in any case, and so does its token.
+        ("HTTPS://token@github.com/o/r", "HTTPS://github.com/o/r"),
+        // Without its user nothing answers an ssh URL, so it stays.
+        ("ssh://git@github.com/o/r", "ssh://git@github.com/o/r"),
+        (
+            "ssh://git:secret@github.com/o/r",
+            "ssh://git@github.com/o/r",
+        ),
+        ("ssh://:secret@github.com/o/r", "ssh://github.com/o/r"),
+        // An at in the path is the path's own.
+        ("https://github.com/o/r@v1", "https://github.com/o/r@v1"),
+        ("git@github.com:o/r", "git@github.com:o/r"),
+        ("/srv/git/r.git", "/srv/git/r.git"),
+    ] {
+        assert_eq!(
+            named(origin).as_deref(),
+            Some(handed),
+            "{origin} wasn't handed over as {handed}"
+        );
+    }
+}
+
+#[test]
+fn an_origin_a_program_would_read_as_an_option_is_refused() {
+    assert_eq!(named("--upload-pack=touch /tmp/owned"), None);
+    let dashed = Tree {
+        origin: Some("-oProxyCommand=x".to_owned()),
+        ..pushed()
+    };
+    assert_eq!(
+        road(false, true, true, &dashed),
+        Road::Refused(
+            "the tree's origin opens with a dash, which a program would read as an option",
+            None,
+        )
+    );
 }
 
 #[test]
@@ -263,6 +350,11 @@ fn the_program_is_given_the_origin_the_commit_the_folder_and_the_dev_shells_carg
         words("run git@host:o/r 0123 . nix develop -c cargo build"),
         "a run at the tree's top named no folder"
     );
+    assert_eq!(
+        handed("git@host:o/r", "0123", "-e/a", &words("build")),
+        words("run git@host:o/r 0123 ./-e/a nix develop -c cargo build"),
+        "a folder that opens with a dash was handed over as an option reads"
+    );
 }
 
 #[test]
@@ -329,4 +421,136 @@ fn a_tree_says_its_commit_its_origin_and_whether_its_remote_holds_it() {
         (None, Lacks::Tree),
         "a folder in no git tree was read as a tree with changes"
     );
+}
+
+/// How a run handed to `hand-over` is said to have ended, waited for a
+/// minute at the most: the failure's code, what failed and why.
+fn said_of(ended: Ended) -> (u8, String, String) {
+    let away = Away {
+        through: None,
+        says: None,
+    };
+    let failed = through(
+        Ok(ended),
+        "cargo test",
+        "hand-over",
+        Duration::from_mins(1),
+        &away,
+    )
+    .expect_err("a run that never came home is a failure");
+    (
+        failed.code(),
+        failed.what.clone(),
+        failed.why.unwrap_or_default(),
+    )
+}
+
+// A program ended here for not heeding its stop was said as one that
+// had stopped its run, the one end where the run surely goes on.
+#[test]
+fn a_program_ended_for_not_heeding_its_stop_is_said_as_a_run_still_going() {
+    let (code, what, why) = said_of(Ended::Outlasted { heeded: false });
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was handed to hand-over, which hadn't ended after 1 minute",
+            "hand-over didn't heed the stop and was ended, so the run it started may still be \
+             going where it went"
+        )
+    );
+    let (code, what, why) = said_of(Ended::Deaf);
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was stopped here, and hand-over hadn't ended 10 s after it was told",
+            "hand-over was ended, so the run it started may still be going where it went"
+        )
+    );
+    let (code, _, why) = said_of(Ended::Outlasted { heeded: true });
+    assert_eq!(code, 69);
+    assert_eq!(
+        why, "hand-over was told to stop, and the run it started is its to stop too",
+        "a program that heeded its stop was said as one that hadn't"
+    );
+    let (code, what, why) = said_of(Ended::Held);
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was handed to hand-over, which hadn't ended 10 s after it was told to \
+             stop",
+            "hand-over couldn't be ended from here and goes on, so the run it started may \
+             still be going where it went"
+        )
+    );
+}
+
+// Read as cargo's own, the code a program ends with once it has put its
+// run down was said as a test that failed where it was handed.
+#[test]
+fn what_a_stopped_program_ends_with_is_said_as_its_word_on_the_stop() {
+    let (code, what, _) = said_of(Ended::Stopped(ExitStatus::from_raw(143 << 8)));
+    assert_eq!(
+        (code, what.as_str()),
+        (
+            143,
+            "cargo test was stopped here, and hand-over, told so, ended 143"
+        )
+    );
+    // The low bits of a raw status are the signal that ended it.
+    let (code, what, why) = said_of(Ended::Stopped(ExitStatus::from_raw(15)));
+    assert_eq!(
+        (code, what.as_str(), why.as_str()),
+        (
+            69,
+            "cargo test was handed over by hand-over, which signal 15 ended before the run's \
+             end came home",
+            "the run it started may still be going where it went"
+        )
+    );
+    let (code, what, _) = said_of(Ended::As(ExitStatus::from_raw(9)));
+    assert_eq!(code, 69, "{what}");
+    assert!(
+        what.contains("which signal 9 ended"),
+        "a program a kill ended wasn't said by its signal: {what}"
+    );
+    let away = Away {
+        through: None,
+        says: None,
+    };
+    let stopped = Ok(Ended::Stopped(ExitStatus::from_raw(0)));
+    assert!(
+        through(
+            stopped,
+            "cargo test",
+            "hand-over",
+            Duration::from_mins(1),
+            &away
+        )
+        .is_ok(),
+        "a run that ended done as the stop came was said as failed"
+    );
+}
+
+// Every run waited for the default is told this, should it outlast it.
+#[test]
+fn the_longest_a_program_is_waited_for_is_said_in_minutes() {
+    assert_eq!(spell(HANDED_LONGEST), "90 minutes");
+    assert_eq!(spell(Duration::from_secs(45)), "45 s");
+    assert_eq!(spell(Duration::from_secs(90)), "90 s");
+}
+
+#[test]
+fn only_whole_seconds_of_one_or_more_change_how_long_the_program_is_waited_for() {
+    assert_eq!(longest_of(None), (HANDED_LONGEST, true));
+    assert_eq!(longest_of(Some("45")), (Duration::from_secs(45), true));
+    for unread in ["", "0", "-1", "1.5", "ninety", "90m"] {
+        assert_eq!(
+            longest_of(Some(unread)),
+            (HANDED_LONGEST, false),
+            "{unread:?} was read as a count of seconds"
+        );
+    }
 }

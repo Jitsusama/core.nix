@@ -22,6 +22,10 @@
  * which only a host reading the disk can say.
  */
 
+import { tokenize } from "../../../command/tokenize.ts";
+import { unquote } from "../../../shell/index.ts";
+import { gitSubcommandWord } from "./commit-shell.ts";
+
 /** How dangerous a destructive git operation is. */
 export type Severity = "irrecoverable" | "risky";
 
@@ -165,6 +169,42 @@ export function detectStoreUpkeep(command: string): string | null {
 	const words = STORE_UPKEEP.exec(command)?.[1];
 	if (words === undefined) return null;
 	return `git ${words.replace(/\s+-\S+/g, "").replace(/\s+/g, " ")}`;
+}
+
+/** Git verbs that can fetch a history with a boundary. */
+const FETCHES = new Set(["fetch", "fetch-pack", "pull", "clone", "submodule"]);
+
+/** Options that request a boundary, not --unshallow or --reject-shallow. */
+const SHALLOW =
+	/^--(?:depth|deepen|shallow-since|shallow-exclude|shallow-submodules|update-shallow)(?:=|$)/;
+
+/**
+ * Whether a command asks git for shallow history. Look past a wrapper
+ * such as timeout and git's own global options. Read each argument
+ * on its own so a quoted flag still counts but a quoted example
+ * doesn't, and stop at the end of options.
+ */
+export function asksShallow(command: string): boolean {
+	for (const step of tokenize(command).commands) {
+		const start = step.argv.findIndex((word) =>
+			/(?:^|[(/])git$/.test(word.text),
+		);
+		if (start < 0) continue;
+		const argv = step.argv.slice(start).map((word, index) => ({
+			...word,
+			text: index === 0 ? "git" : unquote(word.text),
+		}));
+		const verb = gitSubcommandWord({ ...step, argv });
+		if (!verb || !FETCHES.has(verb.text)) continue;
+		const args = argv.slice(argv.indexOf(verb) + 1);
+		if (verb.text === "submodule" && !args.some((arg) => arg.text === "update"))
+			continue;
+		for (const word of args) {
+			if (word.text === "--" || word.text.startsWith("#")) break;
+			if (SHALLOW.test(word.text)) return true;
+		}
+	}
+	return false;
 }
 
 /** A command matched against the destructive patterns. */

@@ -48,7 +48,7 @@ pub struct Presses {
     /// Whether a connection is the sites' server's: asker.rs's
     /// `the_sites`, and a stand-in's word in a case.
     pub sites: Proof,
-    /// Whether a connection is a portal's: asker.rs's `a_portal`.
+    /// Whether a connection is a portal's: asker/keyed.rs's `a_portal`.
     pub portal: Proof,
 }
 
@@ -61,7 +61,7 @@ impl Presses {
             answers,
             shell: asker::the_shell,
             sites: asker::the_sites,
-            portal: asker::a_portal,
+            portal: asker::keyed::a_portal,
         }
     }
 }
@@ -358,7 +358,8 @@ pub fn sprouts_for_the_shell(
                 let paged = by_page::on(said, || (presses.sites)(stream), journal);
                 // Then an answer a portal's key gave, the one press of
                 // a portal's that names its surface (asker/keyed.rs).
-                let ported = || asker::keyed::by_a_portal(said, || (presses.portal)(stream));
+                let ported =
+                    || asker::keyed::by_a_portal(said, || (presses.portal)(stream), journal);
                 let surface = paged.or_else(ported).or_else(|| {
                     pressed_on(
                         said,

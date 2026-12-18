@@ -37,6 +37,9 @@ mod hands_a_file;
 pub mod hyphae;
 #[cfg(test)]
 mod left_out;
+pub mod most_a_line;
+#[cfg(test)]
+mod most_a_line_row;
 #[cfg(test)]
 mod names_hyphae;
 mod refused;
@@ -144,20 +147,23 @@ pub struct Act {
     /// any other shape is no act ([`declared`]).
     #[serde(default, deserialize_with = "typed_within::declared")]
     pub typed_within_s: Option<NonZeroU32>,
+    /// The most runs it begins for one such line to whoever asks it,
+    /// where it names any ([`most_a_line`]): in any other shape, or
+    /// with no `typed_within_s`, the row is no act ([`declared`]).
+    #[serde(default, deserialize_with = "most_a_line::declared")]
+    pub most_a_line: Option<NonZeroU32>,
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
 /// "hyphae": [ids], "takes": {"https": [hosts]}, "hands": true,
-/// "typed_within_s": seconds}`, the
-/// last six left out where it names none. They are taken only
-/// from a file no account but `declarers` can change, as a fence's
-/// launcher is ([`crate::declared::launcher`]), and no program they
-/// name is looked at. A row whose name is
-/// none ([`named`]), that isn't in this shape, as one whose `apart_s`
-/// is no whole number above none or that holds any other key, or
-/// that runs no words is
-/// left out, never the others; a file that says no `acts`, or isn't
+/// "typed_within_s": seconds, "most_a_line": runs}`, the last seven
+/// left out where it names none. They are taken only from a file no
+/// account but `declarers` can change, as a fence's launcher is
+/// ([`crate::declared::launcher`]), and no program they name is looked
+/// at. A row whose name is none ([`named`]), that isn't in this shape,
+/// as one whose `apart_s` is no whole number above none or that holds
+/// any other key, or that runs no words is left out, never the others; a file that says no `acts`, or isn't
 /// JSON, declares none. A row left out for its `apart_s` or for a
 /// key no row holds is said on the node's log with what it held,
 /// once for what it holds and not at each read, so whoever declared

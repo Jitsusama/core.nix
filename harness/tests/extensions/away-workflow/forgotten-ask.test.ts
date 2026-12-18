@@ -321,11 +321,12 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 		const sent: unknown[] = [];
 		const unbind = onWants(bus, (want) => said.push([want.kind, want.said]));
 		type Handler = (event: unknown, ctx: unknown) => unknown;
-		const handlers = new Map<string, Handler>();
+		// Every one registered, in order, as pi tells them.
+		const handlers = new Map<string, Handler[]>();
 		const pi = {
 			events: bus,
 			on: (name: string, handler: Handler) => {
-				handlers.set(name, handler);
+				handlers.set(name, [...(handlers.get(name) ?? []), handler]);
 			},
 			registerCommand: () => {},
 			registerTool: () => {},
@@ -350,7 +351,7 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 
 		const ends = ["session_shutdown", { reason: "quit" }] as const;
 		for (const [name, event] of [...events, ends])
-			await handlers.get(name)?.(event, ctx);
+			for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
 		unbind();
 		return { said, sent, entries };
 	};

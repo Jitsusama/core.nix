@@ -6,8 +6,8 @@
 //! An act that opens a page before the person, or posts in their
 //! name, runs for any session its node answers. What holds it to the
 //! session they are speaking with is the node's own memory of their
-//! line: one its own socket took from a surface it proved, as their
-//! login typed it, or one a session's own pi said typed where the
+//! line: one its own socket took from the launcher, as it proved,
+//! and as their login typed it, or one a session's own pi said typed where the
 //! node read that session's commands as fenced from its pi. Nothing
 //! another machine's node says of a line counts, and a node that
 //! started again holds none.
@@ -34,8 +34,8 @@ const STRICT: By = By::Agent(crate::declared::Kind::Strict);
 
 /// How a refusal for no line of the person's ends: what its asker
 /// does now first, and the person last.
-const ENDS: &str = "Tell the person's steward what it would do, or ask again once the person \
-                    writes to 4UHC5Q from there";
+const ENDS: &str =
+    "Tell their steward what it would do, or ask once they write to 4UHC5Q from there";
 
 /// Skiff under `dir`, a machine a person works on that proves its
 /// surfaces and dialled [`WORKER`], where the session at [`ASKER`]
@@ -131,12 +131,12 @@ pub(super) async fn runs_for(link: &Shared<Memory>, asked: Run, of: &str) {
 /// started at, which it says as a time of day.
 pub(super) fn saw_none(why: &str, seconds: u32) {
     let opens = format!(
-        "skiff runs {ACT} only within {seconds} s of the person's line to {ASKER} from \
-         there, and its node saw none since it started at "
+        "skiff runs {ACT} only within {seconds} s of the person's line to {ASKER}; its node, \
+         started "
     );
     let rest = why.strip_prefix(opens.as_str());
     let rest = rest.unwrap_or_else(|| panic!("wanted it to open «{opens}»: {why}"));
-    let (at, ends) = rest.split_once(". ").unwrap_or((rest, ""));
+    let (at, ends) = rest.split_once(", saw none. ").unwrap_or((rest, ""));
     let digits = at.bytes().filter(u8::is_ascii_digit).count();
     assert!(
         at.len() == 9 && at.ends_with('Z') && digits == 6,
@@ -294,45 +294,53 @@ async fn the_persons_line_to_one_session_lets_no_other_session_ask_an_act_held_t
     saw_none(&elsewhere, 1800);
 }
 
-// The seconds are counted on this node's clock from the line it
+// A page writes words in the person's name and proves no key they
+// pressed. A line it says typed is told as any other, their login
+// seen and the page proved to ask it, and is no line they typed:
+// the act is refused as for a session they never wrote to.
+#[tokio::test]
+async fn a_typed_line_a_page_sends_lets_no_act_held_to_the_persons_line_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_that_dialled(&dir);
+    declares_within(&skiff, 1800);
+    assert_eq!(
+        answered_telling(&skiff, ASKER, Some("page"), typed_line()).await,
+        json!({"Ok": {"Steered": {"machine": WORKER}}}),
+        "wanted a page's typed line told to {ASKER} on {WORKER}"
+    );
+    let why = refused(&skiff, act_from(WORKER, "skiff")).await;
+    saw_none(&why, 1800);
+}
+
+// The seconds are counted on this node's clocks from the line it
 // saw: inside them the act runs, and once they have passed it is
-// refused, saying how long ago the newest line was.
+// refused, saying how long ago the newest line was. The line is
+// aged as a sleep of the machine's ages it, so no step here waits
+// on a real second and none must happen inside one.
 #[tokio::test]
 async fn an_act_held_to_the_persons_line_is_refused_once_its_seconds_have_passed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
     let skiff = skiff_that_dialled(&dir);
-    declares_within(&skiff, 1);
+    declares_within(&skiff, 1800);
     person_writes_to(&skiff, ASKER).await;
-    let mut ran = 0;
-    let refusal = async {
-        loop {
-            match skiff.run(act_from(WORKER, "skiff")).await {
-                Ok((_, said)) => {
-                    heard(said).await;
-                    ran += 1;
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                }
-                Err(why) => break why,
-            }
-        }
-    };
-    let why = tokio::time::timeout(PATIENCE, refusal)
-        .await
-        .expect("wanted the act refused once a second had passed since the line");
-    assert!(ran > 0, "wanted the act run inside its second: {why}");
+    let inside = "the act run inside its seconds";
+    runs_for(&skiff, act_from(WORKER, "skiff"), inside).await;
+    skiff.marks.slept(Duration::from_secs(1801));
+    let why = refused(&skiff, act_from(WORKER, "skiff")).await;
     let ago = why
         .strip_prefix(
             format!(
-                "skiff runs {ACT} only within 1 s of the person's line to {ASKER} from \
-                 there, and the newest its node saw was "
+                "skiff runs {ACT} only within 1800 s of the person's line to {ASKER}; the \
+                 newest its node saw was "
             )
             .as_str(),
         )
         .and_then(|rest| rest.strip_suffix(format!(" s ago. {ENDS}").as_str()))
         .and_then(|ago| ago.parse::<u64>().ok());
     assert!(
-        ago.is_some_and(|ago| (1..30).contains(&ago)),
+        ago.is_some_and(|ago| ago >= 1801),
         "wanted it to say how many seconds ago the newest line was, and end on what its \
          asker does: {why}"
     );
@@ -484,8 +492,8 @@ async fn a_line_a_sessions_own_pi_says_typed_lets_the_act_run_only_where_its_com
     let why = refused(&command, act_as_a_run("says-so", "skiff")).await;
     assert!(
         why.starts_with(
-            "skiff runs says-so only within 1800 s of the person's line to harbor from \
-             there, and its node saw none since it started at "
+            "skiff runs says-so only within 1800 s of the person's line to harbor; its node, \
+             started "
         ),
         "a line typed where a command could have been the pi vouches for nothing: {why}"
     );

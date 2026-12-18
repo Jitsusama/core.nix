@@ -595,12 +595,14 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
         "each said where its ask failed: {first} {second}"
     );
     // Pinned by hand, not red before the name: a refusal printed as
-    // JSON says the name beside it all the same.
+    // JSON fails as it does in words, the name said where it fails.
     let as_json = [&mine[..], &["-o", "json"]].concat();
-    let (_, said) = worker_sprouts(home.path(), &rows, worker, &as_json);
+    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &as_json);
     assert!(
-        said.contains("asked under the name 01J-mine"),
-        "the name beside a refusal printed as JSON: {said}"
+        !ran && said
+            .trim_end()
+            .ends_with("asking again with --once 01J-mine joins it"),
+        "a refusal printed as JSON fails, the name to ask again under said last: {said}"
     );
 }
 
@@ -635,11 +637,16 @@ fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_ask
     );
     // Printed as the node answers a refusal, where that is asked for.
     let as_json = [&named[..], &["-o", "json"]].concat();
-    let printed = sprout_ran(home.path(), &socket, &zone, &as_json);
-    let printed = String::from_utf8_lossy(&printed.stdout).into_owned();
+    let ran = sprout_ran(home.path(), &socket, &zone, &as_json);
+    let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     assert!(
         printed.contains("\"Refused\"") && printed.contains("\"not_here\""),
         "as JSON it is the refusal of a folder that isn't here: {printed}"
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains(twice),
+        "and it fails as it does in words, saying the folder it made of it: {said}"
     );
     assert_eq!(
         asked.lock().expect("the asks kept").len(),

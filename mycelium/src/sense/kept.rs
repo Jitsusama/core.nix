@@ -163,6 +163,30 @@ pub fn holds(source: &str, field: &str, value: &Value) -> bool {
     held(source, field, value).is_some()
 }
 
+/// Whether `fields`, held of `unit`, are what a line the node said
+/// of itself could have left: the unit a cell or a machine whole,
+/// each field one of its source's, holding one value as that field
+/// holds it. So what rested of a cell or a machine is taken up as a
+/// node starts again, whatever table it reads, and its start says
+/// no line of them anew.
+#[must_use]
+pub fn keeps(unit: &Unit, fields: &Fields) -> bool {
+    let source = unit.source();
+    let again = |field: &str, rested: &str| {
+        let count = rested.parse::<u64>().ok();
+        let count = count.filter(|_| COUNTS.contains(&(source, field)));
+        let value = count.map_or_else(|| Value::from(rested), Value::from);
+        held(source, field, &value)
+    };
+    one(unit)
+        && fields.iter().all(|(field, rested)| {
+            let [value] = rested.as_slice() else {
+                return false;
+            };
+            again(field, value).is_some_and(|again| again == *rested)
+        })
+}
+
 /// Each field of `source`, in the order its words, names, commits,
 /// times and counts are listed.
 fn fields(source: &str) -> Vec<&'static str> {

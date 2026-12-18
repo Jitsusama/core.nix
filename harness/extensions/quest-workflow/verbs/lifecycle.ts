@@ -36,6 +36,7 @@ import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/fro
 import { sweepJourney } from "../../../lib/internal/quest/documents/journey-sweep.ts";
 import { nextRank } from "../../../lib/internal/quest/fields/ranking.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
+import { GERMINATED } from "../../../lib/internal/quest/sessions/made-aside.ts";
 import { formatRelativeAge } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
@@ -76,12 +77,12 @@ import {
 } from "../lookup.ts";
 import { countSecondLive, livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
+import { askerAtBirth } from "../sessions/asker-at-birth.ts";
 import { realmMadeIn } from "../sessions/realm-at-birth.ts";
 import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { DOCUMENTS_LISTED } from "./document.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
-import { askerAtBirth } from "./seal-asked.ts";
 
 /**
  * Priority ladder for sorting list output. Lower numbers
@@ -338,7 +339,7 @@ export async function create(
 	}
 	for (const line of born.journey) appendJourneyByPath(dir, line);
 	const tag = saidId(id);
-	const made = `Germinated ${saidKind(kind)} ${tag} (${id}) at ${displayPath(path)}${born.clause}`;
+	const made = `${GERMINATED} ${saidKind(kind)} ${tag} (${id}) at ${displayPath(path)}${born.clause}`;
 	const details = { id, path, kind, ...born.details };
 	// A session already on a quest is usually filing a follow-up or a
 	// subquest for later, or for another session, so it stays on its

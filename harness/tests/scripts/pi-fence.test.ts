@@ -25,7 +25,6 @@ import {
 	readFileSync,
 	rmSync,
 	symlinkSync,
-	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -251,8 +250,23 @@ describe("pi-fence census", () => {
 		/** pi's state folder in the test's home, once it is made. */
 		const pi = (): string => join(root, "state/pi/agentic-harness.pi");
 
-		/** A conversation hosted by pid 100, as its host's presence says it. */
-		function hosted(session: string, host: string, fence: string): void {
+		/**
+		 * A conversation the host at `pid` holds, as its presence says it and
+		 * as its host's record names the fence its tools told.
+		 */
+		function hosted(
+			session: string,
+			host: string,
+			fence: string,
+			pid = 100,
+		): void {
+			const owner = { pid, startedAt: 0, bootId: BOOT, startTicks: 1000 };
+			const held = { id: session, state: "idle", since: "2026-11-16", fence };
+			mkdirSync(join(pi(), "hosts"), { recursive: true });
+			writeFileSync(
+				join(pi(), `hosts/${pid}-1000.json`),
+				JSON.stringify({ key: host, owner, sessions: [held] }),
+			);
 			writeFileSync(
 				join(presences, `${session}.json`),
 				JSON.stringify({
@@ -264,14 +278,7 @@ describe("pi-fence census", () => {
 					busy: false,
 					at: "2026-11-16T09:00:00Z",
 					fence,
-					owner: {
-						pid: 100,
-						startedAt: 0,
-						bootId: BOOT,
-						startTicks: 1000,
-						session,
-						host,
-					},
+					owner: { ...owner, session, host },
 				}),
 			);
 		}
@@ -301,19 +308,15 @@ describe("pi-fence census", () => {
 		 */
 		function everyoneStage(): void {
 			hosted(SESSION, "work-background", "fence");
-			hosted(ATTENDED, "work-attended", "none");
+			hosted(ATTENDED, "work-attended", "none", 110);
 			// pts/0, as Linux numbers its device.
 			alone(TERMINAL, 300, "TERM=xterm-kitty\0", 34_816);
-			// The host carries TERM with no terminal, as the desktop's user manager
+			// Each host carries TERM with no terminal, as the desktop's user manager
 			// hands it every service, so TERM alone can't make it a terminal's.
 			lay(100, 1, "node", { env: "TERM=linux\0" });
+			lay(110, 1, "node", { env: "TERM=linux\0" });
 			mkdirSync(join(pi(), "fence-stage"), { recursive: true });
-			const joins = join(pi(), "fence-stage/everyone-joins");
-			writeFileSync(joins, "{}\n");
-			// Everyone joined 600 s ago, before the host began 490 s ago, so its
-			// conversations read the stage as they started.
-			const joined = new Date(Date.now() - 600_000);
-			utimesSync(joins, joined, joined);
+			writeFileSync(join(pi(), "fence-stage/everyone-joins"), "{}\n");
 			mkdirSync(join(pi(), "fence-census"), { recursive: true });
 			writeFileSync(
 				join(pi(), "fence-census/proven.json"),
@@ -330,7 +333,7 @@ describe("pi-fence census", () => {
 			expect(staged.out).toBe(
 				"1 live session in the stage: 0 proven fenced, 1 claimed, 0 unfenced\n" +
 					"2 outside the stage, left unjudged: 1 a terminal's, 1 the attended host's\n" +
-					"claimed  111111: no command running; its host's environment asks fence; " +
+					"claimed  111111: no command running; its host's record says fence; " +
 					"seen fenced within the hour\n",
 			);
 			expect(staged.code, "the stage").toBe(0);
@@ -348,7 +351,7 @@ describe("pi-fence census", () => {
 					"3 outside the stage, left unjudged: 1 a terminal's, 1 the attended host's, 1 neither\n" +
 					"neither  444444: outside the stage, though neither a terminal's nor the " +
 					"attended host's, so the stage should have taken it: node, pid 400\n" +
-					"claimed  111111: no command running; its host's environment asks fence; " +
+					"claimed  111111: no command running; its host's record says fence; " +
 					"seen fenced within the hour\n",
 			);
 			expect(ran.code).toBe(1);

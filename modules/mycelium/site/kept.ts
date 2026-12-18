@@ -90,9 +90,7 @@ function settle(
  * The places of `bodies` given the `places` kept so far, settled a comer
  * at a step: each mark placed keeps its place, one that has gone frees its
  * own, and each that has come is settled alone among the rest, in the
- * order of their ids. Several hundred that come at once, as the cells
- * ended over a day do, cost about a second between them, so whoever
- * settles them steps between frames.
+ * order of their ids.
  */
 class Comers {
   readonly places = new Map<string, Place>();
@@ -183,4 +181,4 @@ function refitted(
   return next;
 }
 
-export { Comers, refitted, withComers };
+export { refitted, withComers };

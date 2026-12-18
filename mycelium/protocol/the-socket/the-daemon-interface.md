@@ -1428,6 +1428,65 @@ crate keeps them in `src/wire/uses.rs` alone, and a reader that
 matches them keeps a check that holds its copy to that file. A
 worker socket takes no such line, and no command asks it.
 
+A window is joined back by `{"JoinBack": {"machine", "held",
+"token"}}`, asked of a node at its own socket by a window on its
+machine that waits by `token` (`<token>.back`, A Held Session), for the
+session held as `held` on `machine`. A machine whose link another
+machine dialled dials nothing itself, so its node asks `machine`
+once over the link that reaches it (`JoinBack`, A Link), waiting
+thirty seconds, and answers `{"JoiningBack": {"from"}}`, `from` the
+machine it asked and never a word that machine said: the window
+takes the stream of that machine alone. The stream types into a
+session on another machine, so the node asks only for the person or
+an agent shown unfenced. It refuses, each in words that end on a way
+that works: words shaped as none of a machine's name, a hold's id
+and a token; its own machine, `<machine> is this machine, which joins
+what it holds itself`; a machine this node dials itself, `<machine>
+is dialled by this machine's own node`, which the window joins by the
+words `mycelium sessions` gives and is told nothing of; and one no
+link reaches. What the machine asked refuses is passed on as it
+said it, and `<machine>'s link here is too old to carry an ask to
+join a window back` and `<machine>'s mycelium is too old to join a
+window back` are this node's own word of a build from before this.
+A window joined so asks again when its stream ends, waiting between
+two asks as a join does between two tries: a second, twice as long
+after that each time up to thirty, each wait drawn from its half up,
+and a second again after a stream that held. It closes once the answer
+says
+`reads no session held as`, straight after the answering machine's
+name, after five streams in a row that ended as they began, or after
+ten minutes with nothing joined. The crate keeps these words in
+`src/wire/join_back.rs` alone. `mycelium attach --on MACHINE ID
+--joined-back` asks it first and joins as it does without that
+word where the node has it joined back by none; no other join
+asks it. The word is a row's, for a session on a machine that
+dialled this one's link: a node says it in the `attach` of a
+session held on a machine it keeps no link to in its own process
+(`attach`, The Socket).
+
+The same line with `from` said, the name of the machine the window
+waits on, is what the end of a link this node dialled hands it for a
+window at the link's far end (`JoinBack`, A Link). That end runs in
+the node's own process, so the node takes `from` of no other
+process: `<here> joins a window back only at the ask of a link it
+dialled, and a process at its socket asked`. It
+starts a stream only of a session it reads as held as `held` on
+`machine`, else `<here> reads no session held as <held> on <machine>
+now`, and only over a way it keeps whose far end a key proved under
+the window's machine's name, over SSH: a provider's program
+proves no name, so it carries no window's end. The stream is two
+commands the node starts with the output of each the other's input,
+through pipes it reads nothing of: on the window's machine, by this
+machine's link key, `mycelium attach --back <token>`; and beside the
+holder `mycelium attach --piped <held>`, here or on a machine this
+node dials. Its dial of the window's machine waits its turn among
+the node's dials, as a link's does (Retries). It answers
+`{"JoiningBack": {"from"}}` with its own name
+once both have started, carries thirty-two such streams at once and
+refuses one more, waits a minute for one command to go after the
+other has and stops it, and says in its log how long each
+lasted and what the window's way said as it ended.
+
 A machine's own sessions are asked of a node at its own socket by
 `{"SessionsOn": {"machine"}}` and answered `{"SessionsOn":
 [session]}`, 512 at most, or `{"SessionsOn": "older"}` where a

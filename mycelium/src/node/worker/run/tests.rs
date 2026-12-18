@@ -650,9 +650,10 @@ async fn the_worker_socket_takes_a_run_as_a_connections_first_ask_with_nothing_a
             why.starts_with("not an ask of the worker socket") && why.contains("quest"),
             "a run that names a quest is no ask at all: {said}"
         );
+        let own = "a sprout, its end or carry, a lend, a run or naming opens a connection";
         assert_eq!(
             present.ask(&json!({"Run": on("skiff")})),
-            json!({"Err": "a sprout, its end, a lend, a run or naming opens a connection"}),
+            json!({"Err": own}),
             "and on a connection holding a presence it is refused"
         );
     })

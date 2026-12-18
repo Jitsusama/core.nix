@@ -211,6 +211,20 @@ fn counted(held: &mut Held, counts: Option<&Map<String, Value>>) {
 /// then moved over it. The day's feedings are kept by it too
 /// ([`super::tied`]), in a folder of their own.
 pub(super) fn written(file: &Path, resting: &[u8]) -> io::Result<()> {
+    written_as(file, resting, true)
+}
+
+/// Writes `resting` to `file` as [`written`] does, but handed to the
+/// machine's own time to reach its disk: for a file whose loss, as a
+/// machine falls over, costs less than waiting on the disk at each
+/// writing does ([`super::shut`]).
+pub(super) fn written_unsynced(file: &Path, resting: &[u8]) -> io::Result<()> {
+    written_as(file, resting, false)
+}
+
+/// Writes `resting` whole to `file` beside it and moves it over, waited
+/// on to its disk first where `synced` ([`written`]).
+fn written_as(file: &Path, resting: &[u8], synced: bool) -> io::Result<()> {
     let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
         return Err(io::Error::other("a tray rests in a folder"));
     };
@@ -229,7 +243,9 @@ pub(super) fn written(file: &Path, resting: &[u8]) -> io::Result<()> {
         Mode::from_raw_mode(0o600),
     )?);
     writing.write_all(resting)?;
-    writing.sync_all()?;
+    if synced {
+        writing.sync_all()?;
+    }
     drop(writing);
     rustix::fs::renameat(&opened, staged, &opened, name)?;
     Ok(())
@@ -351,7 +367,10 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             moved: 0,
             lanes_alone: false,
             here: None,
-            // Nothing read it while no node ran ([`super::unsensed`]).
+            // Nothing read it while no node ran ([`super::unsensed`]),
+            // so it is told to no sense until a line says it again,
+            // and bears what that line gives it ([`super::fenced`]).
+            told_to: None,
             unsensed: true,
             said_anew: 0,
         };

@@ -2,6 +2,10 @@
 
 What `../session_made.rs` keeps apart from itself, each a module of it:
 
+- `joined.rs`: the words that join a listed session from a terminal
+  here, as the link that reaches its machine says them, with the
+  word that asks its window joined back where it is held on a
+  machine that dialled that link.
 - `opened.rs`: the hold a stub says joins its session, and the words
   that open that session from a terminal here through the node that
   told the stub.

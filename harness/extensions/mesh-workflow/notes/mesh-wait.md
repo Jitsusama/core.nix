@@ -69,6 +69,13 @@ is said again as it now reads. One that can't be written down
 is told the same way, as still waiting. A machine's finding is
 taken only for what the item says a machine can know (a check
 or a signal); what waits on the person's word is his to settle.
+The person's answer may also be `cleared`: they took the item
+off their list without doing it (`peer/to-do-cleared.ts`). It settles
+nothing and grants nothing, at whichever saying, and the
+session is told so in words, and that the item returns to
+their list only if it asks something new; `uncleared` tells it
+that the clear stands no longer. Both are told for an item
+nothing here holds too, and neither is taken from a machine.
 On a worker machine a signal no machine would hear for the item
 keeps nothing: a file, a device or a sign-in, which only a
 daemon there could hear, and a boot or switch that names no

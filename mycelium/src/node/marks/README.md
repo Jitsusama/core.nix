@@ -30,14 +30,19 @@ apart from itself:
 - `written.rs`: when the node last saw the person write to a
   session, by its address and its machine, for an act held to their
   line (`typed_within_s`). It is laid for a typed steer the node
-  checked at its own socket from a surface it proved, once that
-  steer was delivered here or told by its link; for a line a
-  session's own pi said typed where its commands are fenced from
-  it; and for the portal's word that their keys went to a cell
-  (`keyed.rs`). It is kept in memory alone, one time an address, on
-  the clock that never runs back and the time of day, the longer
-  age the line's, and bounded as the marks are. Its cases are in
-  `../tests/acted/typed_within.rs`.
+  checked at its own socket and proved the launcher asked, and for
+  no other surface's, once that steer was delivered here or told
+  by its link; for a line a session's own pi said typed where its
+  commands are fenced from it; and for the portal's word that their
+  keys went to a cell (`keyed.rs`). It is kept in memory alone, one
+  time an address, on the clock that never runs back and the time
+  of day, the longer age the line's, and bounded as the marks are.
+  Beside each time it keeps how many runs the node began for that
+  line of each act whose row counts them (`most_a_line`), gone
+  with the line. Its cases are in `../tests/acted/typed_within.rs`
+  and `../tests/acted/most_a_line.rs`, and those of its two clocks
+  and its bound in the file itself, with what ages a node's lines
+  for a case elsewhere as a sleep would.
 - `keyed.rs`: the portal's word that the person's keys went to a
   cell, at the node's own socket. It is taken from the one program
   the machine declares as `proves_keys`, run by the person's own

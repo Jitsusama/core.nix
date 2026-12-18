@@ -21,6 +21,10 @@
 //! for the person: a session can't make them write, so it tells
 //! their steward what the act would have done, or asks again once
 //! they have written to it.
+//!
+//! A row may say the most runs one such line lets its session too
+//! (`most_a_line`, `most_a_line.rs`), and the ask past them is
+//! refused here as the others are ([`spent`]).
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -61,10 +65,7 @@ pub(super) fn unread(row: &serde_json::Value) -> Option<String> {
 /// How a refusal for no line of the person's to `address` ends:
 /// what its asker does now first, the person last.
 fn ends(address: &str) -> String {
-    format!(
-        "Tell the person's steward what it would do, or ask again once the person writes \
-         to {address} from there"
-    )
+    format!("Tell their steward what it would do, or ask once they write to {address} from there")
 }
 
 /// What refuses the act `name` on `machine` to an asker no session
@@ -142,6 +143,23 @@ pub fn while_here(
     Err(refuses_away(machine, name, address, gone))
 }
 
+/// When a node `started`, as a refusal says it at `now`: its time
+/// of day with its Z where that is the day `now` is in, and its day
+/// alone where it isn't, with its year where that is another. The
+/// day is the one the Z time is in, so the two forms never disagree
+/// at midnight. A day is said in fewer letters than a time, so a
+/// node started on another day keeps its refusal under its length
+/// at a long name.
+fn begun(started: Timestamp, now: Timestamp) -> String {
+    let same = |form: &str| started.strftime(form).to_string() == now.strftime(form).to_string();
+    let form = match (same("%Y-%m-%d"), same("%Y")) {
+        (true, _) => "%H:%M:%SZ",
+        (false, true) => "%-d %b",
+        (false, false) => "%-d %b %Y",
+    };
+    started.strftime(form).to_string()
+}
+
 /// Lets the act `name` on `machine` run for the session at
 /// `address`, where the newest line its node saw the person write to
 /// that session is at most `within` seconds old: `age` is how long
@@ -150,8 +168,8 @@ pub fn while_here(
 ///
 /// # Errors
 ///
-/// Where it holds none, saying when the node `started`, as `now`
-/// reads a time, since its memory is all it holds; and where the
+/// Where it holds none, saying when the node `started`
+/// ([`begun`]), since its memory is all it holds; and where the
 /// newest is older than the seconds, saying by how many it is. Each
 /// names the machine first and ends on what its asker does
 /// ([`ends`]).
@@ -162,21 +180,38 @@ pub fn held(
     age: Option<Duration>,
     (started, now): (Timestamp, Timestamp),
 ) -> Result<(), String> {
-    let only = format!(
-        "{machine} runs {name} only within {within} s of the person's line to {address} \
-         from there"
-    );
+    let only =
+        format!("{machine} runs {name} only within {within} s of the person's line to {address}");
     match age {
         Some(age) if age <= Duration::from_secs(u64::from(within.get())) => Ok(()),
         Some(age) => Err(format!(
-            "{only}, and the newest its node saw was {} s ago. {}",
+            "{only}; the newest its node saw was {} s ago. {}",
             age.as_secs(),
             ends(address)
         )),
         None => Err(format!(
-            "{only}, and its node saw none since it started at {}. {}",
-            apart::said(started.as_second(), now),
+            "{only}; its node, started {}, saw none. {}",
+            begun(started, now),
             ends(address)
         )),
     }
+}
+
+/// What refuses the act `name` on `machine` to the session at
+/// `address` once its node began it `most` times for the newest
+/// line it saw the person write to that session, the most its row
+/// lets a line (`most_a_line`): how often it ran for that line, and
+/// what its asker does now ([`ends`]), since only the person's next
+/// line to it begins the count again.
+#[must_use]
+pub fn spent((machine, name): (&str, &str), most: NonZeroU32, address: &str) -> String {
+    let times = match most.get() {
+        1 => "once".to_owned(),
+        most => format!("{most} times"),
+    };
+    format!(
+        "{machine} ran {name} {times} for the person's newest line to {address}, its most \
+         a line. {}",
+        ends(address)
+    )
 }

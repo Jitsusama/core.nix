@@ -4,8 +4,11 @@
  * of it, the node removes its stub presence and keeps its last body for
  * seven days in its claims folder, a file a linked machine:
  * `<machine>.gone`, one JSON object keyed by session id, each
- * `{"at": <ms>, "presence": <body>}`, rewritten whole (KP0L6A,
- * 3 December, mycelium a9df31cd, to be pinned in its PROTOCOL.md).
+ * `{"at": <ms>, "presence": <body>}` (KP0L6A, 3 December, mycelium
+ * a9df31cd, to be pinned in its PROTOCOL.md). A session let go is laid
+ * at the file's end in place, beginning a line of its own, so a write
+ * cut short leaves a torn tail until that machine next lets a session
+ * go; such a file still says each session whole before its tear.
  *
  * No ended presence is left in the mesh, so a reply to such a session
  * would be written where nothing reads it while its sender took it as
@@ -209,15 +212,16 @@ function lastSaid(
 
 /**
  * The sessions one `.gone` file holds, those it says in another shape
- * left out; none from a file being rewritten or not yet whole.
+ * left out; of a file torn at its end, those whole before the tear,
+ * and none from a file removed or torn in its first line.
  */
 function goneIn(file: string, link: string): GoneSession[] {
 	let kept: unknown;
 	try {
-		kept = JSON.parse(readFileSync(file, "utf8"));
+		kept = wholeBeforeTear(readFileSync(file, "utf8"));
 	} catch {
-		// Removed, or caught mid-write: the node rewrites it whole, so the
-		// next read finds it again.
+		// Removed, or torn before any session's line ended: it says no
+		// session whole until the node next writes it.
 		return [];
 	}
 	if (!isRecord(kept)) return [];
@@ -238,6 +242,21 @@ function goneIn(file: string, link: string): GoneSession[] {
 		const last = lastSaid(session, addresses, presence);
 		return [{ machine, at: entry.at, ...carrying, last }];
 	});
+}
+
+/**
+ * What a `.gone` file's text says: all of it, or where that doesn't
+ * parse, what stands before its last newline, closed, since a write
+ * cut short tears only the last line. Throws where neither parses.
+ */
+function wholeBeforeTear(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		// Torn: every line before the last ends a whole session.
+		const whole = text.slice(0, Math.max(text.lastIndexOf("\n"), 0));
+		return JSON.parse(`${whole.replace(/,$/, "")}}`);
+	}
 }
 
 function textOr(value: unknown): string | undefined {

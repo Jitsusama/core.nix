@@ -106,7 +106,9 @@ pub(super) mod rolled;
 mod rousing;
 mod sensed_by;
 mod shut;
+mod shut_rests;
 mod table;
+mod to_maker;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -128,6 +130,7 @@ use crate::store::{self, Store};
 use moved::{Moved, Waited, lowered_unsaid, moved};
 use rousing::Rousings;
 use shut::shut;
+pub(super) use to_maker::ToMaker;
 
 /// The kind of record that is one unit of the cover: what a receptor of
 /// this machine is to read.
@@ -574,16 +577,6 @@ pub(super) fn gathered(
     keyed(judged)
 }
 
-/// What an agents' machine asks its maker to read of one source for it
-/// ([`Sensing::asked_of_maker`]).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct ToMaker {
-    /// Each unit, lowest first.
-    pub units: Vec<String>,
-    /// The fence each is asked at.
-    pub fences: BTreeMap<String, Kind>,
-}
-
 /// What the cells of this machine are taken to sense, as last gathered.
 pub(super) struct Sensing {
     /// The file the person's table of open units is read from.
@@ -625,6 +618,12 @@ pub(super) struct Sensing {
     /// as shut is shut, or as one a cell is refused is let go, so when
     /// each is asked of again is read anew ([`Self::shut_said_again`]).
     shut_said: Notify,
+    /// Where what that machine shut rests, kept through a start, and
+    /// what last rested there.
+    shut_rests: shut_rests::Rests,
+    /// What is asked of the maker, as a gathering last told it
+    /// ([`Self::asked_moves`]).
+    asked: watch::Sender<BTreeMap<String, ToMaker>>,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
     sensed_last: Mutex<BTreeSet<(String, String)>>,
@@ -890,6 +889,8 @@ impl Sensing {
             shut_by_maker: Mutex::default(),
             refused_last: Mutex::default(),
             shut_said: Notify::new(),
+            shut_rests: shut_rests::Rests::default(),
+            asked: watch::Sender::new(BTreeMap::new()),
             sensed_last: Mutex::default(),
             rousings: Rousings::default(),
         }
@@ -920,10 +921,11 @@ impl Sensing {
         Arc::clone(&self.serves_more)
     }
 
-    /// As it is, its tray and the day's feedings taken up as they rested
-    /// in and beside `folder`, the receptors' folder, and kept there on.
+    /// As it is, its tray, the day's feedings and what its maker shut taken
+    /// up as they rested in and beside `folder`, the receptors' folder.
     pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
         ((self.tray, self.unrested), self.tied) = (Tray::at(folder), Tied::beside(folder));
+        self.shut_taken_up(folder);
         self
     }
 
@@ -954,41 +956,6 @@ impl Sensing {
         let units = self.tray.asked_by_machines();
         let moved = self.lock().machines_ask(units, now);
         self.tell(moved, moved);
-    }
-
-    /// What an agents' machine asks the machine that made it to read for
-    /// it, by source: each unit its cells sense, lowest first, with the
-    /// strictest fence of the cells that sense it, which is the
-    /// node's own judgement and never a cell's word. At most
-    /// [`SENSES_MOST`](crate::link::SENSES_MOST) units a source, the
-    /// lowest, since that end takes no more in one ask. Beside them,
-    /// each unit asked of again ([`Self::asked_again`]), at the
-    /// strictest fence of the cells refused it.
-    pub(super) fn asked_of_maker(&self) -> BTreeMap<String, ToMaker> {
-        let mut fences: BTreeMap<Unit, Kind> = BTreeMap::new();
-        let mut ask = |unit: &Unit, at: Kind| {
-            let fence = fences.entry(unit.clone()).or_insert(at);
-            *fence = (*fence).max(at);
-        };
-        let held = self.lock();
-        for cell in held.cells.values() {
-            for wanted in &cell.taken {
-                ask(wanted.sense.unit(), cell.fence);
-            }
-        }
-        drop(held);
-        for (unit, fence) in self.asked_again() {
-            ask(&unit, fence);
-        }
-        let mut asked: BTreeMap<String, ToMaker> = BTreeMap::new();
-        for (unit, fence) in fences {
-            let to = asked.entry(unit.source().to_owned()).or_default();
-            if to.units.len() < crate::link::SENSES_MOST {
-                to.units.push(unit.to_string());
-                to.fences.insert(unit.to_string(), fence);
-            }
-        }
-        asked
     }
 
     /// Keeps that `maker`, the machine that made this one, says each of
@@ -1118,14 +1085,6 @@ impl Sensing {
         if stayed {
             self.shut_said.notify_one();
         }
-    }
-
-    /// Keeps `refused` as what cells were refused at the last
-    /// gathering as the machine that made this one shut it.
-    fn refused_last_are(&self, refused: BTreeMap<String, Kind>) {
-        *(self.refused_last)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = refused;
     }
 
     /// Each unit a cell here was refused at the last gathering as the
@@ -1304,6 +1263,7 @@ impl Sensing {
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
         self.tell(changed || machines_moved, counted || machines_moved);
+        self.tell_asked();
         lines
     }
 
@@ -1774,6 +1734,7 @@ mod tests {
     mod sensed_by;
     mod sensing_node;
     mod shut_said;
+    mod started_again;
     mod table_again;
     mod waited;
     mod waits;

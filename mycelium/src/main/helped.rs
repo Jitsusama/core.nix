@@ -66,7 +66,9 @@ const HEADINGS: &[(&str, &[&str])] = &[
     ),
     (
         "Hyphae",
-        &["hyphae", "share", "unshare", "carry", "claims", "taken-up"],
+        &[
+            "hyphae", "share", "unshare", "rename", "carry", "claims", "taken-up",
+        ],
     ),
     (
         "Work",

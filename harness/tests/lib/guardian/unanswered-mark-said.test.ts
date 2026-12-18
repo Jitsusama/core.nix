@@ -18,24 +18,11 @@
  * mend that for it.
  */
 
-import {
-	createEventBus,
-	type ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
-import { setGuardReportSink } from "../../../lib/guardian/report.ts";
-import {
-	resetUnanswered,
-	settleUnanswered,
-	TAKEN_BACK_AFTER_MS,
-} from "../../../lib/guardian/unanswered.ts";
-import {
-	hearLines,
-	resetAway,
-	sawTyping,
-} from "../../../lib/internal/away/state.ts";
+import { TAKEN_BACK_AFTER_MS } from "../../../lib/guardian/unanswered.ts";
+import { sawTyping } from "../../../lib/internal/away/state.ts";
 import {
 	forgetWants,
 	onWants,
@@ -44,37 +31,18 @@ import {
 	waitedOn,
 } from "../../../lib/internal/session/wants.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
-import { watchKeys } from "../../../lib/ui/dock.ts";
+import { watchedSession } from "./watched-session.ts";
 
 const GUARD = "t-mark-said";
 const MINUTE = 60_000;
 
-/** Stops the window's watch. */
-let unwatch: () => void;
+/** Ends the session a case started. */
+let leave: () => void;
 /** Every want the session said on its bus, in order. */
 let heard: WantEvent[];
 
 beforeEach(() => {
-	vi.useFakeTimers();
-	vi.setSystemTime(Date.UTC(2031, 6, 1));
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	resetAway();
-	setGuardReportSink(() => {});
-	declareGuard({
-		name: GUARD,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
-	});
-	// As away mode and the panel lifecycle do at a session's start.
-	hearLines();
-	unwatch = watchKeys(
-		{
-			hasUI: true,
-			ui: { onTerminalInput: () => () => {} },
-		} as unknown as ExtensionContext,
-		settleUnanswered,
-	);
+	leave = watchedSession(GUARD, Date.UTC(2031, 6, 1));
 	const bus = createEventBus();
 	heard = [];
 	onWants(bus, (want) => heard.push(want));
@@ -82,12 +50,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	unwatch();
-	vi.useRealTimers();
-	vi.unstubAllEnvs();
-	setGuardReportSink(undefined);
-	resetUnanswered();
-	resetAway();
+	leave();
 	forgetWants();
 });
 

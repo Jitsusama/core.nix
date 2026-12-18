@@ -17,7 +17,10 @@
  * the arrival itself judges by ([`stands-there.ts`](stands-there.ts),
  * [`settle-tree.ts`](settle-tree.ts), [`room-tree.ts`](room-tree.ts),
  * [`earlier-tree.ts`](earlier-tree.ts)), so the two can't come to
- * differ by a rule written twice. It reads git and the work tool's
+ * differ by a rule written twice. A branch here that holds commits
+ * the one to carry lacks is asked whether it would give way, as the
+ * arrival asks it ([`left-here.ts`](left-here.ts)), short of keeping
+ * its commit under a ref. It reads git and the work tool's
  * records, writes nothing, git's own index included, and asks no
  * origin anything.
  *
@@ -49,8 +52,11 @@
  * hold, what its origin gives, a tree whose changes can only be told
  * from the carried ones with the carried ones in hand, a tree a
  * strict fence runs no git in, a submodule whose own folder holds
- * changes, a branch that moves between the ask and the arrival, and
- * time or disk that runs out. Where it can't tell, it says nothing
+ * changes, a branch that moves between the ask and the arrival, a
+ * branch that gives way by this machine's clock where the carry's
+ * own time, which the machine left writes by its clock, isn't after
+ * the session's last leaving of this one, and time or disk that
+ * runs out. Where it can't tell, it says nothing
  * of the tree and counts it ({@link Lands}): a git the guard
  * refused or that was stopped, a tree past the ask's time, and one
  * no record names the session on where another realm is kept. So a
@@ -86,6 +92,7 @@ import {
 	isHandedTree,
 	underHome,
 } from "./handover.ts";
+import { branchStays } from "./left-here.ts";
 import { gitIn, type ViewGit } from "./origin-view.ts";
 import { type Room, standingAt } from "./room-tree.ts";
 import { aheadHere, stoodAgainst } from "./settle-tree.ts";
@@ -198,6 +205,12 @@ export interface Landing extends Pick<TreesArriving, "session" | "fenceFor"> {
 	 * marked for.
 	 */
 	readonly handover: string;
+	/**
+	 * The folder this machine writes its own carries of that hypha in,
+	 * whose done file of the session's leaving says a branch here is
+	 * the session's own to give way (left-here.ts). Left out, none is.
+	 */
+	readonly leftFrom?: string;
 	/** On a room, the trees its sessions share and what an arrival makes them with. */
 	readonly room?: Room;
 	/** Whether a pi here runs the session by now. */
@@ -466,10 +479,10 @@ async function causeOf(
 		return uncommitted === true ? stood === "changed" : stood === "clean";
 	};
 	// The carried head is here only where this machine holds it already.
-	const ahead = async (git: ViewGit): Promise<Cause | undefined> =>
-		(await git.ok("cat-file", "-e", `${tree.head}^{commit}`)) &&
-		(await aheadHere(git, tree)) !== undefined
-			? "ahead"
+	// Answers the commit a branch here stands at that the carried one lacks.
+	const ahead = async (git: ViewGit): Promise<string | undefined> =>
+		(await git.ok("cat-file", "-e", `${tree.head}^{commit}`))
+			? aheadHere(git, tree)
 			: undefined;
 	const stands = existsSync(
 		room !== undefined && placed.lies === "room" ? placed.at : path,
@@ -515,7 +528,9 @@ async function causeOf(
 					: await holderOf(guarded, checkout, branch);
 			if (holder !== undefined && tree.own !== true) return "held";
 			if (checkout !== undefined && holder === undefined) {
-				return ahead(gitIn(guarded, checkout));
+				// No tree stands there, so no branch is one its session left in it.
+				const local = await ahead(gitIn(guarded, checkout));
+				return local === undefined ? undefined : "ahead";
 			}
 		}
 		return noCloneFor(
@@ -533,5 +548,22 @@ async function causeOf(
 	if (another !== undefined) return another.is;
 	if (await asCarried(git)) return undefined;
 	if (await changedThere(git)) return "changes";
-	return ahead(git);
+	const local = await ahead(git);
+	if (local === undefined) return undefined;
+	// As the arrival asks before it refuses (settle-tree.ts), short of
+	// keeping the commit. No carry is made yet, so this machine's clock
+	// stands in for the time the machine left will write on one.
+	const { records, session, leftFrom, runsHere, working } = landing;
+	const carry = landing.now().toISOString();
+	const stays = branchStays(
+		{
+			trees,
+			runsHere,
+			...(leftFrom && { leftFrom }),
+			...(working && { working }),
+		},
+		{ records, home, session, carry, memory },
+	);
+	const gives = (await stays?.(git, tree, path, local)) === undefined;
+	return stays !== undefined && gives ? undefined : "ahead";
 }

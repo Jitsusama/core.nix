@@ -1421,16 +1421,22 @@ Provider {
             Sessions.wordsShown));
         return HeardOf.STAYS;
     }
-    // Says `said` of words kept from going to such a session where he reads it as his
+    // Says `said` of words given for the session at `address` where he reads it as his
     // Return lands: on the foot, in the keys' place until his next key, since a field that
     // asks draws no row to say it on, and only while the launcher is up, where he typed
-    // them (a line elsewhere says it itself). A walk from a terminal is told so, as
-    // nothing went. Gives `said`. keptOnFoot says so of words typed on a line that is no
-    // row of the session's own, as Disk's talk row is (Machine.qml).
-    function footKept(address, said) {
+    // them (a line elsewhere says it itself). Gives `said`. So are said what a Talk takes
+    // only, where his words named none of it, and what became of an answer that didn't go
+    // as sent (answerIn).
+    function footSays(address, said) {
         if (launcher?.open === true)
             launcher.tellOnOpen([[said, ""]], true, String(address));
-        launcher?.walkRefused?.(said);
+        return said;
+    }
+    // Says so of words kept from going to such a session. A walk from a terminal is told
+    // so, as nothing went. Gives `said`. keptOnFoot says so of words typed on a line that
+    // is no row of the session's own, as Disk's talk row is (Machine.qml).
+    function footKept(address, said) {
+        launcher?.walkRefused?.(footSays(address, said));
         return said;
     }
     function keptOnFoot(address) {
@@ -1714,9 +1720,9 @@ Provider {
         const said = Words.of("verb:agent:talk").said ?? {};
         const answer = TalkAnswers.answerOf(text, answers);
         if (answer === null) {
-            told = TalkAnswers.filled(said.takesOnly ?? "", {
+            told = footSays(session.address, TalkAnswers.filled(said.takesOnly ?? "", {
                 choices: answers.choices.map(one => String(one.label ?? one.value))
-                    .join(" \u00b7 ") });
+                    .join(" \u00b7 ") }));
             launcher?.drafts?.settle({ [to]: [{ words: text.trim(), stage: "answered" }] });
             // A walk from a terminal is told so, as nothing went (Launcher.qml's walkedRun).
             launcher?.walkRefused?.(told);
@@ -1752,7 +1758,7 @@ Provider {
                 answerKept: (Words.of("on:waiting").said ?? {}).answerKept },
             { name: session.title, label: answer.label });
             if (foot !== null)
-                told = foot;
+                told = footSays(session.address, foot);
         }, his);
         return undefined;
     }

@@ -22,6 +22,7 @@ pub(in crate::node) mod faults;
 mod headings;
 mod looks;
 mod quiet;
+mod renamed;
 mod store;
 mod turns;
 

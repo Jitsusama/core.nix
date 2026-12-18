@@ -35,6 +35,7 @@ let
           part = "runs";
         };
         rests_while_locked = [ "/work of ours/runs in hand" ];
+        rests_while_stalled = 5;
       };
     }
   ];
@@ -50,7 +51,7 @@ onLinux {
   # night, of each disk the machine names in its order, behind everything
   # else the machine runs and for no longer than the machine says; a
   # switch neither starts one nor ends one under way. The guard is given
-  # the files a count rests for and no source to clear, in a config its
+  # what a count rests for and no source to clear, in a config its
   # own check-config takes at build, which builds the guard on the way.
   # One that takes the guard's own module beside it is refused by name.
   a-machine-that-runs-no-guard-counts-its-disks =
@@ -85,6 +86,7 @@ onLinux {
         && given.scope == "system"
         && given.sources == { }
         && given.account.rests_while_locked == [ "/work of ours/runs in hand" ]
+        && given.account.rests_while_stalled == 5
         && given.account.classes.runs.part == "runs"
         && refused
         && unrefused;

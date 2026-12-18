@@ -42,10 +42,13 @@ laptop's own meeting gate counts a calendar that doesn't answer as a
 meeting near. They name the mail, as core's reader says it (its
 `modules/google/senses-mail.json`): the mail that wants the person
 (`mail/WORD/inbox`, with `waiting`, `latest` and `thread`), one sort
-of it alone (`mail/WORD/inbox/SORT`, the same fields over what a
+of it alone (`mail/WORD/sorted/SORT`, the same fields over what a
 writer sent, a list's, a program's or a meeting's notes, reaching
 the unread mail Gmail didn't mark important, so a cell that works
-on one sort is woken by no other) and one
+on one sort is woken by no other; it is named beside the inbox and
+not beneath it because the node tells a sense every unit beneath
+its own, which would tell each sort to a cell that keeps the whole
+inbox) and one
 conversation (`mail/WORD/threads/ID`, with `messages`, `latest`,
 `from` and `state`), never who wrote, a subject or a word of one.
 Joel asked for his mail to be sensed on 16 December, and anyone at

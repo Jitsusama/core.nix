@@ -21,7 +21,7 @@
 //!
 //! A person taking the quest back from that machine here takes the
 //! mark away ([`Places::take_back`]), and a quest once taken back so
-//! is held on that machine's word no more. Two things take it away
+//! is held on that machine's word no more. Three things take it away
 //! with no person's word, so the counts never wait on a command. The
 //! machine that made this one saying that machine was given the
 //! quest takes it ([`lifted_as_given`]): the quest goes by that word
@@ -29,7 +29,12 @@
 //! held here any more is a word left behind
 //! ([`WORD_STANDS_UNHELD`]): it counts no more, holds the quest to
 //! no machine's word, and goes with the handover's mark as the next
-//! mark is made, so the quest may come again as any other.
+//! mark is made, so the quest may come again as any other. And a
+//! quest held so for a pass ahead that no carry followed is let go
+//! by this machine's node once it has dropped the pass's parts
+//! ([`Places::let_go_of_a_pass`]): the mark, the ledger and the
+//! ahead file go together, and only where nothing else of the quest
+//! stands here.
 //!
 //! While the mark stands, of a quest that hasn't ended here, this
 //! machine's share of the quest stands too, through the word of the
@@ -43,8 +48,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{CARRY, Places, TAKEN_HOME_FOR, gifts_held_still, is_quest, sibling_name};
-use crate::share::ledger::clock;
+use super::{
+    AHEAD, BOUND, CARRY, HANDOVER, Places, TAKEN_HOME_FOR, gifts_held_still, handover_of, is_quest,
+    sibling_name,
+};
+use crate::carry::through::short_host;
+use crate::declared::quoted;
+use crate::share::ledger::{Ledger, clock};
 
 /// The mark, among what stands between this machine and a worker
 /// machine beside it of one quest, that this machine holds the quest
@@ -336,6 +346,207 @@ impl Places {
         }
         Ok((one, all))
     }
+
+    /// Lets go of quest `id` where this machine holds it on the own
+    /// word of `from` for a pass ahead and nothing more
+    /// ([`Self::hold_for_a_pass`]), answering whether it did: not
+    /// where it keeps no mark of that word. This machine's node asks
+    /// it once it has dropped the parts of a pass no session
+    /// followed, and keeps a pass laid and a pass dropped of one
+    /// quest and machine apart. The quest's ledger is ended first
+    /// and held on to the last, so no file's going is said to any
+    /// machine and nothing takes the quest up meanwhile. Then each
+    /// ahead file and bound mark in `from`'s own folder of the
+    /// handover goes with the folders left empty, and the mark
+    /// last: one cut short is asked again and carries on. No taking
+    /// back is written, so the quest comes on `from`'s word again as
+    /// any other. It holds the quest's ledger and this machine's
+    /// gifts, so it is for a thread that may block.
+    ///
+    /// # Errors
+    ///
+    /// Why not, for this machine's log alone: what else this machine
+    /// holds of the quest ([`Self::more_than_a_pass`]), which leaves
+    /// all of it as it was, or what couldn't be read or taken away.
+    pub fn let_go_of_a_pass(&self, from: &str, id: &str) -> Result<bool, String> {
+        if !is_quest(id) || !sibling_name(from) {
+            return Err(format!(
+                "\"{}\" and \"{}\" name no hypha and machine beside this one",
+                quoted(&id),
+                quoted(&from)
+            ));
+        }
+        let unread = |error: io::Error| {
+            format!("what this machine keeps of {id} for {from} couldn't be read: {error}")
+        };
+        let untaken = |error: io::Error| {
+            format!(
+                "what this machine keeps of {id} for a pass of {from}'s couldn't all be taken \
+                 away, so it is asked again: {error}"
+            )
+        };
+        let ledgers = self.ledgers();
+        // The ledger before the gifts, as a link holds the two.
+        let held = ledgers.hold(id).map_err(unread)?;
+        let _gifts = self.holds_gifts().map_err(|error| error.to_string())?;
+        let pair = self.carry_from(from, id);
+        let mark = pair.join(ON_ITS_WORD);
+        if !is_folder(&pair).map_err(unread)? || !is_file(&mark).map_err(unread)? {
+            return Ok(false);
+        }
+        let shared = ledgers.shares_surely(id).map_err(unread)?;
+        let ledger = shared.then_some(&held.ledger);
+        if let Some(what) = self.more_than_a_pass(from, id, ledger).map_err(unread)? {
+            return Err(format!(
+                "{id} is held on {from}'s own word still: this machine holds {what}"
+            ));
+        }
+        ledgers.end_held_still(id, &held).map_err(untaken)?;
+        self.take_ahead_away(from, id).map_err(untaken)?;
+        fs::remove_file(&mark).map_err(untaken)?;
+        let _ = fs::remove_dir(&pair);
+        if let Some(beside) = pair.parent() {
+            let _ = fs::remove_dir(beside);
+        }
+        said!(
+            "carry: {id} is held on {from}'s own word no more: the pass ahead it was held \
+             for was dropped, and nothing else of the hypha is held here"
+        );
+        Ok(true)
+    }
+
+    /// What this machine holds of quest `id` past what a pass ahead
+    /// from `from` laid, where it holds any, `ledger` being the
+    /// quest's where it is shared here: another word between the two
+    /// machines of it, as a carry's mark, a word of the machine that
+    /// made this one or a taking back; a word of it and another
+    /// machine beside; a gift of it this machine made; its record; a
+    /// ledger of more than `from`'s own folder of the handover
+    /// ([`pass_alone`]); or a scratch of more than the ahead files
+    /// and bound marks in that folder ([`Self::scratch_of_a_pass`]).
+    fn more_than_a_pass(
+        &self,
+        from: &str,
+        id: &str,
+        ledger: Option<&Ledger>,
+    ) -> io::Result<Option<&'static str>> {
+        let pair = self.carry_from(from, id);
+        if !holds_only(&pair, |name, _| name == ON_ITS_WORD)? {
+            return Ok(Some("another word of that hypha and machine"));
+        }
+        for (machine, folder) in folders_in(&self.state.join("siblings"))? {
+            if machine != from && stands(&folder.join(id))? {
+                return Ok(Some("a word of that hypha and another machine beside it"));
+            }
+        }
+        for (_, worker) in folders_in(&self.state.join("given"))? {
+            if stands(&worker.join(id))? {
+                return Ok(Some("a gift of that hypha to a machine it made"));
+            }
+        }
+        if stands(&self.record(id))? {
+            return Ok(Some("that hypha's record"));
+        }
+        if ledger.is_some_and(|ledger| !pass_alone(ledger, from)) {
+            return Ok(Some(
+                "more of that hypha in its ledger than a pass's ahead files",
+            ));
+        }
+        if !self.scratch_of_a_pass(from, id)? {
+            return Ok(Some(
+                "more in that hypha's scratch than a pass's ahead files",
+            ));
+        }
+        Ok(None)
+    }
+
+    /// Whether quest `id`'s scratch on this machine holds nothing
+    /// but what a pass ahead from `from` leaves once its parts are
+    /// dropped: the handover alone, `from`'s own folder alone in it,
+    /// and in that only plain files that are a session's ahead file
+    /// or a bound mark. So where there is no scratch.
+    fn scratch_of_a_pass(&self, from: &str, id: &str) -> io::Result<bool> {
+        let scratch = self.scratch.join(id);
+        let handover = scratch.join(HANDOVER);
+        let theirs = short_host(from);
+        let ahead = |name: &str| name.ends_with(AHEAD) || name.ends_with(BOUND);
+        Ok(
+            holds_only(&scratch, |name, folder| folder && name == HANDOVER)?
+                && holds_only(&handover, |name, folder| folder && name == theirs)?
+                && holds_only(&handover.join(theirs), |name, folder| {
+                    !folder && ahead(name)
+                })?,
+        )
+    }
+
+    /// Takes away each ahead file and bound mark in `from`'s own
+    /// folder of quest `id`'s handover on this machine, then that
+    /// folder, the handover and the quest's scratch, each only where
+    /// it holds nothing: a file laid there since it was judged
+    /// ([`Self::scratch_of_a_pass`]) stays, and its folder with it.
+    fn take_ahead_away(&self, from: &str, id: &str) -> io::Result<()> {
+        let scratch = self.scratch.join(id);
+        let handover = scratch.join(HANDOVER);
+        let theirs = handover.join(short_host(from));
+        let names = match fs::read_dir(&theirs) {
+            Ok(names) => names.collect::<Result<Vec<_>, _>>(),
+            Err(error) if gone(&error) => Ok(Vec::new()),
+            Err(error) => Err(error),
+        };
+        for entry in names.map_err(|error| named(&theirs, &error))? {
+            let name = entry.file_name();
+            let ahead = |name: &str| name.ends_with(AHEAD) || name.ends_with(BOUND);
+            if !name.to_str().is_some_and(ahead) {
+                continue;
+            }
+            match fs::remove_file(entry.path()) {
+                Err(error) if !gone(&error) => return Err(named(&theirs, &error)),
+                _ => {}
+            }
+        }
+        for folder in [&theirs, &handover, &scratch] {
+            match fs::remove_dir(folder) {
+                Err(error) if !gone(&error) => return Err(named(folder, &error)),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether `ledger`, a quest's on this machine, holds nothing but
+/// what a pass ahead from `from` laid: no file outside `from`'s own
+/// folder of the handover, no scratch folder shared but the
+/// handover, no clone, and no share as a quest above others.
+fn pass_alone(ledger: &Ledger, from: &str) -> bool {
+    let theirs = handover_of(from);
+    !ledger.above
+        && ledger.clones.is_empty()
+        && ledger.scratch.iter().all(|folder| folder == HANDOVER)
+        && ledger.states().keys().all(|key| key.starts_with(&theirs))
+}
+
+/// Whether the folder `path` holds nothing but what `lets` lets,
+/// told each name and whether it is a folder, a link being neither a
+/// folder nor let: so where nothing stands at `path`, and never
+/// where what stands there is no folder.
+fn holds_only(path: &Path, lets: impl Fn(&str, bool) -> bool) -> io::Result<bool> {
+    if !stands(path)? {
+        return Ok(true);
+    }
+    if !is_folder(path)? {
+        return Ok(false);
+    }
+    for entry in fs::read_dir(path).map_err(|error| named(path, &error))? {
+        let entry = entry.map_err(|error| named(path, &error))?;
+        let kind = entry.file_type().map_err(|error| named(path, &error))?;
+        let plain = kind.is_dir() || kind.is_file();
+        let name = entry.file_name();
+        if !plain || !name.to_str().is_some_and(|name| lets(name, kind.is_dir())) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Takes the mark of a machine's own word away from `pair`, what

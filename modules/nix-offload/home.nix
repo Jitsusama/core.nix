@@ -601,11 +601,33 @@ in
                 takes it (`run ORIGIN COMMIT FOLDER WORD...`): it runs the words,
                 the dev shell's cargo and what it was asked, in FOLDER of a
                 checkout of COMMIT fetched from ORIGIN on a machine elsewhere,
-                with `WORK_RUNS_ELSEWHERE=1` set, what they print coming back as
-                they print it, says where the run went, and ends as they did, or
-                75 where no machine took them. It's handed only a commit a branch
-                of the tree's remote holds. Without one, what no lent builder
-                takes is refused.
+                with `WORK_RUNS_ELSEWHERE=1` set, what they print coming back on
+                the stream they printed it to, says where the run went, and ends
+                as they did. Where they never ran it ends 75 if nothing took the
+                run and asking again may, 77 if it won't take the run as asked,
+                having said why, and 69 if it handed the run over and its end
+                never came home, each said apart to whoever asked. Those three
+                are its own to say, so for words that themselves ended 69, 75 or
+                77 it ends 1, saying the code they ended with. It's waited for 90
+                minutes at most, or the whole seconds `NIX_OFFLOAD_HANDED_LONGEST`
+                names, and then sent a termination; a hangup, an interrupt or a
+                termination sent to `nix-offload` is passed on to it as the signal
+                it was, since the run it started is its to stop. Told to stop
+                either way it has ten seconds to end and is then ended, the run
+                said as one that may still be going, as it is where the stop
+                itself ends the program. What it ends with once a stop was
+                passed on is said as its word on the stop, not the words' own
+                end. A caller that stops the whole group, as a terminal's
+                interrupt and pi's fence do, tells the program itself too: it
+                may hear one stop twice and must read the repeat as the same
+                stop, and such a caller may end both before the ten seconds
+                pass, with nothing said. A kill of `nix-offload` is never heard,
+                and leaves the program as it was. It's
+                handed only a commit a branch of the tree's origin holds, and
+                both are the tree's own word, read from its git folder: the
+                program holds the origin to a list of its own, and is handed it
+                with no password. Without one, what no lent builder takes is
+                refused.
               '';
             };
             says = lib.mkOption {
@@ -664,10 +686,11 @@ in
               default = "";
               example = "push its commit and ask the machines kept for runs";
               description = ''
-                What a run turned away is told to do instead, which the machine
-                names since no code knows where else its runs go: a clause that
-                stands alone, said last. Empty tells it to push its commit and run
-                it on a machine that holds none.
+                What a run turned away is told to do instead, and a build not
+                made for the machine's load, which the machine names since no
+                code knows where else its runs go: a clause that stands alone,
+                said last. Empty tells it to push its commit and run it on a
+                machine that holds none.
               '';
             };
           };
@@ -685,7 +708,11 @@ in
         `changed-checks --here` evaluates nothing there either. A pass kept
         for the commit is still said again. A machine that sends its runs
         away sends them as ever: there `--here` is refused all the same, and
-        a run no builder took is told what `says`. Null leaves the machine
+        a run no builder took is told what `says`. A build that would run
+        on the machine, asked `--here` or given it by `buildsItself`, runs
+        only while the load over the last minute is under half the
+        processors online, and otherwise builds nothing, ends 75 and is
+        told the load and what `says`. Null leaves the machine
         one whose changed-checks runs evaluate beside whatever it holds, four
         at once: on 18 December 2026 two of them took a machine holding 74
         sessions to a load of 99.5, at 15.8 and 19.9 processors.

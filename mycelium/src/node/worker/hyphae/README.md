@@ -36,4 +36,6 @@ What `../hyphae.rs` keeps apart from itself:
   node hangs from gives it no answer and no link says its machine
   keeps copies: read of this machine's own copy where its index
   holds the quest, else of the machines beside as a record is, and
-  how long that machine, asked and silent, is waited on first.
+  how long that machine, asked and silent, is waited on first. Each
+  view read so, and each refused for want of a copy, is counted for
+  the node's list.

@@ -53,6 +53,7 @@ async function askedOf(count: number) {
 	const ask = async (
 		values: Record<string, string | undefined> = {},
 		positionals: readonly string[] = ["trees-ahead", QUEST],
+		marks: { readonly whole?: boolean; readonly dropped?: boolean } = {},
 	) => {
 		const said: object[] = [];
 		const code = await treesAheadAnswered(
@@ -60,6 +61,7 @@ async function askedOf(count: number) {
 			{ session: SESSION, from: "kestrel", ...values },
 			at,
 			(line) => said.push(line),
+			marks,
 		);
 		return { code, said };
 	};
@@ -237,13 +239,43 @@ describe("pi-carry trees-ahead", () => {
 		expect(said[0]).not.toHaveProperty("why");
 	}, 60_000);
 
+	it("takes away every tree it cut where the landing is dropped, though the file still names them", async () => {
+		const { home, names, ask, named } = await askedOf(2);
+		names(named);
+		await ask();
+
+		const { code, said } = await ask({}, undefined, { dropped: true });
+
+		expect(code).toBe(0);
+		expect(said).toEqual([
+			{
+				kind: "trees-ahead",
+				session: SESSION,
+				from: "kestrel",
+				dropped: true,
+				cut: 0,
+				stands: 0,
+				left: 0,
+				taken: 2,
+				kept: 0,
+				bytes: 0,
+			},
+		]);
+		expect(existsSync(join(home, TREES, "app-0")), "a tree left").toBe(false);
+		expect(existsSync(join(home, TREES, "app-1")), "a tree left").toBe(false);
+	}, 60_000);
+
 	it("is asked wrongly with no session, another word, a machine that is no name, or this machine", async () => {
 		const { ask } = await askedOf(1);
 		const how = {
 			kind: "failed",
-			why: "Say whose trees are cut ahead: pi-carry trees-ahead <hypha> --session <id> --from <machine>.",
+			why: "Say whose trees are cut ahead: pi-carry trees-ahead <hypha> --session <id> --from <machine> [--dropped].",
 		};
 
+		expect(await ask({}, undefined, { whole: true })).toEqual({
+			code: 64,
+			said: [how],
+		});
 		expect(await ask({ session: undefined })).toEqual({
 			code: 64,
 			said: [how],

@@ -59,6 +59,24 @@ describe("the conversation summariser", () => {
 		expect(completeSimple).not.toHaveBeenCalled();
 	});
 
+	// A summary pi writes names no kind of work, so a session on such a
+	// model is never moved up: why the roles table starts finding on a
+	// model of this API.
+	it("hands back to pi, saying why, when the session's model is on another API", async () => {
+		const { fire, entries } = activate();
+		const ctx = {
+			...context([userEntry, replyEntry]),
+			model: { ...model, api: "openai-responses" },
+		};
+		await fire("before_provider_request", { payload: sentPayload }, ctx);
+		const result = await fire("session_before_compact", compactEvent(), ctx);
+		expect(result).toBeUndefined();
+		expect(entries).toEqual([
+			fellBack("declined", "the openai-responses API is not supported"),
+		]);
+		expect(completeSimple).not.toHaveBeenCalled();
+	});
+
 	it("hands back to pi when the session has moved past the sent request", async () => {
 		const { fire, entries } = activate();
 		const ctx = context([userEntry, replyEntry, userEntry], "a1");
