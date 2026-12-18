@@ -31,6 +31,7 @@ use crate::link::messages::sent::theirs::{Holder, holder};
 use crate::made::Standing;
 use crate::mesh;
 use crate::node::{Shared, runs_in};
+use crate::store::leaves::FROM_PROVED;
 use crate::store::{Presence, Store};
 use crate::wire::{Draft, Reply, Response, Saying};
 
@@ -100,6 +101,15 @@ impl<S: Store> Shared<S> {
     /// to say ([`Self::said_by_a_program`]), and what the node says
     /// of itself goes by [`Self::say`] instead.
     pub(in crate::node) fn sent(&self, said: &Saying) -> Reply {
+        self.sent_as(said, false)
+    }
+
+    /// [`Self::sent`], the line kept saying that its sender was
+    /// proved ([`FROM_PROVED`]) where the process that asks was
+    /// `proved` to be the session it names ([`Self::asks_as`]):
+    /// this node keeps that it marked the line, in its memory
+    /// alone, before the line is kept.
+    pub(super) fn sent_as(&self, said: &Saying, proved: bool) -> Reply {
         if let Some(label) = &said.program {
             return self.said_by_a_program(&said.draft, label);
         }
@@ -110,6 +120,10 @@ impl<S: Store> Shared<S> {
                 return Err(why.refusal(&self.machine, &draft.from));
             }
             body[mesh::NO_FURTHER] = json!(why.word());
+        }
+        if proved {
+            body[FROM_PROVED] = json!(true);
+            self.store.marks().prove(&id);
         }
         let sent = self.put(&id, &body)?;
         Ok(Response::Sent(Box::new(sent)))

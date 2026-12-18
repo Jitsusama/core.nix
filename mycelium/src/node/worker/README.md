@@ -26,10 +26,13 @@ The socket and who speaks on it:
   difference from a machine made for the person, which the socket
   counts as it refuses. A line a process in a hold says is kept by
   it as the session present in that hold, judged as that session's
-  own message is.
+  own message is. Each is kept saying its sender was proved where
+  its connection holds the session's presence, or its hold holds
+  that one session and no other.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach, and the watch a declared account's program keeps of what
-  answers the lines said under its label.
+  answers the lines said under its label. Each hands on that a
+  line's sender was proved only where the node keeps that it was.
 - `leases.rs`: the leases a session holds, written by the node as
   this machine's own.
 

@@ -311,8 +311,10 @@ impl<S: Store> End<S> {
             if own {
                 self.went_ahead(&id, &body, &mut untold_alone);
             }
-            // Where this machine heard it is its own to know.
-            let body = unmarked(body);
+            // Where this machine heard it is its own to know, and
+            // that its sender was proved is said on only where this
+            // machine's node keeps that it was.
+            let body = self.store.marks().as_proved(&id, unmarked(body));
             // Noted as sent before it is written, since a far end slow
             // to read it is no reason to tell its sender it went
             // nowhere; a write that fails ends the link, and the next

@@ -9849,7 +9849,9 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
+        let marks = self.store.marks();
         let read = abreast::made(&self.store, &unread, |said| {
+            let said = marks.handed(said);
             mesh::message(&said).map(|line| (link::is_filed(&said), line))
         });
         let (filed, read): (Vec<_>, Vec<_>) = read.into_iter().partition(|(filed, _)| *filed);
@@ -12366,7 +12368,8 @@ impl<S: Store> Shared<S> {
 
     /// Reads a message that landed and sends it to those who hear it.
     fn read_message(&self, id: &str) {
-        let Some(body) = self.store.message(id) else {
+        let marks = self.store.marks();
+        let Some(body) = self.store.message(id).map(|said| marks.handed(said)) else {
             return;
         };
         // One a link here filed is told to nobody
@@ -22779,14 +22782,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         Ok(of) if sensed::senseable::is_one(&of) => shared.of_a_sense(of).await.into(),
-        // A receptor's cell is named `<source>@<machine>`, and only the
-        // node holding it speaks as it, so no client is a name with @.
-        Ok(Request::Send(said)) if said.draft.from.contains('@') => Answer::Err(
-            "only the node speaks as a name with @ in it, such as a receptor's".to_owned(),
-        ),
-        Ok(Request::Send(said)) if said.crosses(&shared.realm) => {
-            shared.send_across(said.draft).await
-        }
+        Ok(Request::Send(said)) => shared.send_asked(said).await,
         // A crossing is another realm's node handing on what it took,
         // and its receptors' signals stay with it.
         Ok(Request::Cross(crossing))
