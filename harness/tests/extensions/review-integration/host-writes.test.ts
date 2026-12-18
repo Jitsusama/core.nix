@@ -144,7 +144,10 @@ describe("where the review tools' writes to a host run", () => {
 describe("whether the machine's host program refuses mutations", () => {
 	it("is what the package config's review section says, read at each ask", async () => {
 		const asked = writes();
-		expect(await asked.refusesMutations()).toBe(false);
+		expect(
+			await asked.refusesMutations(),
+			"a config that names no hostMutations takes mutations",
+		).toBe(false);
 
 		mkdirSync(join(packageConfigPath(), ".."), { recursive: true });
 		writeFileSync(
@@ -155,6 +158,9 @@ describe("whether the machine's host program refuses mutations", () => {
 			}),
 		);
 
-		expect(await asked.refusesMutations()).toBe(true);
+		expect(
+			await asked.refusesMutations(),
+			'hostMutations "refused", written since the first ask, is read',
+		).toBe(true);
 	});
 });

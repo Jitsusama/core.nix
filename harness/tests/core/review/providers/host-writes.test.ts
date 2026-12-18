@@ -202,6 +202,9 @@ describe("a caller that names no machine's way", () => {
 		await (await writes.execFor(repo))("gh", WRITE);
 
 		expect(seen).toEqual([`gh ${WRITE.join(" ")}`]);
-		expect(await writes.refusesMutations()).toBe(false);
+		expect(
+			await writes.refusesMutations(),
+			"a caller that names no machine's way takes mutations",
+		).toBe(false);
 	});
 });
