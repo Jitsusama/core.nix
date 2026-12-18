@@ -10,8 +10,10 @@
   once a saying, those standing at the first hearing too and again once it is heard anew,
   an end hold whose session asks him itself is neither drawn, rung nor said as drawn while
   the agents daemon serves that session's want and stands as any other after, a notice is
-  given as a row rises on his list and at no other time, so one that left and rises again
-  in a later telling rings, one said again while its row stands doesn't, a far one raised
-  since its notice too, and one its session took back and said under another key in the
-  same telling, asking the same, doesn't, and the journal says each in its words
+  given as a row rises on his list and at no other time, so one told gone and back at once
+  rings nothing, one that left, was forgotten as its notice was withdrawn and rises again
+  rings, one said again while its row stands doesn't, a far one raised since its notice
+  too, one its session took back and said under another key, asking the same, doesn't,
+  a far one that stood unanswered rings nothing as the shell and the daemon start again,
+  and the journal says each in its words
 ''

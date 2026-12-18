@@ -556,11 +556,14 @@ in
   # answered as it leaves, and the folder's, on which the stand-in daemon
   # keeps no word of his, is told in the second run as waiting on and
   # back no longer. Three runs more, each over a state folder of its
-  # own, hold when a notice is given: one that left his list and rises
-  # again rings, one said again while its row stands doesn't, and one
-  # its session renamed doesn't. Every run is made before any is
-  # judged, so each case that fails is read on its own. The journal's
-  # lines are held to their words after each.
+  # own, hold when a notice is given: one told gone and back at once
+  # doesn't ring, one that left his list, was forgotten and rises again
+  # does, one said again while its row stands doesn't, and one its
+  # session renamed doesn't. Every run is made before any is judged, so
+  # each case that fails is read on its own, but the second over the
+  # one state folder, which is not made where the first failed: it
+  # would be read over half a state. The journal's lines are held to
+  # their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -569,6 +572,14 @@ in
       said = run: wanted: ''
         if ! grep -F -- ${lib.escapeShellArg wanted} ${run}.log; then
           echo "the journal of the ${run} run didn't say: "${lib.escapeShellArg wanted}
+          exit 1
+        fi
+      '';
+      saidTimes = run: times: wanted: ''
+        count=$(grep -cF -- ${lib.escapeShellArg wanted} ${run}.log || true)
+        if [ "$count" != ${toString times} ]; then
+          echo "the journal of the ${run} run said this $count times, not ${toString times}:"
+          echo ${lib.escapeShellArg wanted}
           exit 1
         fi
       '';
@@ -596,12 +607,18 @@ in
       ${ran "resaid" "resaid"}
       ${ran "renamed" "renamed"}
       ${ran "state" "first"}
-      ${ran "state" "again"}
+      case "$failed" in
+      *first*) echo "the again run wasn't made: the first, whose state it starts over, failed" ;;
+      *)
+        ${ran "state" "again"}
+        ;;
+      esac
       if [ -n "$failed" ]; then
         echo "these runs' cases didn't hold:$failed"
         exit 1
       fi
-      ${said "left" "a notice was given for a to-do slack:home of this machine's folder, new on the"}
+      ${saidTimes "left" 2 "slack:home of this machine's folder, new on the person's list"}
+      ${saidTimes "left" 1 "slack:home of this machine's folder, its row had its notice"}
       ${said "resaid" ":sign of the session KTT752, new on the person's list"}
       ${said "resaid" "no notice was given for a to-do QEST-20261215-KTT752:sign of the session KTT752"}
       ${said "resaid" "KTT752, said again while its row stands, its notice given"}

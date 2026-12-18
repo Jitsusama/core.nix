@@ -23,7 +23,8 @@ pragma ComponentBehavior: Bound
 // is said once as a notice, as its row rises on his list
 // (WaitingRises.js), and remembered as said across restarts for as long
 // as it is told, so the agents never have to wait on a turn to tell him;
-// its notice goes, read, once it can't be done now any more.
+// its notice goes, read, once it can't be done now any more, and one
+// told no longer is forgotten then.
 // All of it is heard rather than read on a clock, and nothing goes by its
 // age. Nothing is said, or withdrawn, until the node has answered for
 // every kind, so nothing is said of an ended quest, or of one the to do
@@ -543,10 +544,15 @@ Singleton {
     }
     onItemsChanged: Qt.callLater(backTend)
     // Weighed again as what is told moves or is heard whole, whether or
-    // not what he can do now moved: one told no longer is forgotten
-    // then, so it is new should it rise again (WaitingRises.js).
-    onAskedChanged: Qt.callLater(notice)
-    onHeardNowChanged: Qt.callLater(notice)
+    // not what he can do now moved, and the moment after which what is
+    // told no longer is forgotten begins again (`withdrawing`), so it is
+    // new should it rise after that (WaitingRises.js).
+    function stirred() {
+        Qt.callLater(notice);
+        withdrawing.restart();
+    }
+    onAskedChanged: stirred()
+    onHeardNowChanged: stirred()
     onSettledReadChanged: Qt.callLater(notice)
     onBackRememberedChanged: Qt.callLater(notice)
 
@@ -654,8 +660,8 @@ Singleton {
     }
 
     // When each to-do told was said as a notice, by identity, kept so a
-    // restart says none twice, and forgotten as its to-do is told no
-    // longer (WaitingRises.js).
+    // restart says none twice, and forgotten once its to-do is told no
+    // longer, at the moment its notice is withdrawn (WaitingRises.js).
     property var noticed: ({})
     property bool remembered: false
     // What the weighing before left of each row drawn, in memory alone
@@ -666,7 +672,9 @@ Singleton {
     // for the folder's own and one said on another machine, which
     // WaitingRises.js weighs and says in the journal: none for one said
     // again while its row stands, for one renamed, or for one that
-    // stood before this shell began.
+    // stood before this shell began. `forget` is true as it is weighed
+    // at the moment a notice is withdrawn (`withdrawing`), when what is
+    // told no longer is forgotten.
     // Nothing is said until the node has answered for every kind, so an
     // ended quest's item is never said in the moment before the index is.
     // Of those said on another machine, none rings that stood the first
@@ -684,7 +692,7 @@ Singleton {
     // whether the ask rang, it rings.
     // One back under his word was said once already, so it rings only
     // where a bell is owed that return (backTend, weighed first).
-    function notice() {
+    function notice(forget) {
         backTend();
         if (!remembered || !heardAll)
             return;
@@ -701,12 +709,13 @@ Singleton {
         for (const item of asked)
             told.home[identity(item)] = true;
         for (const item of afar)
-            told.afar[item.far.key] = true;
+            told.afar[identity(item)] = true;
         const said = Rises.weighed(rises.stood, {
             lists: weighed,
             noticed: noticed,
             told: told,
             whole: { home: heardNow, afar: afarNow },
+            forget: forget === true,
             owed: owed,
             first: first,
             farRead: afarRemembered,
@@ -733,8 +742,8 @@ Singleton {
         afarMemory.setText(JSON.stringify({ heard: afarHeard, words: afarWords }));
         console.info(`waiting: ${Afar.firstSaid(said.hushedFirst)}`);
     }
-    onAfarNowChanged: Qt.callLater(notice)
-    onAfarPartedChanged: Qt.callLater(notice)
+    onAfarNowChanged: stirred()
+    onAfarPartedChanged: stirred()
 
     // The sessions an ask of whose he has had, by address in capitals.
     readonly property string wantsNoticed: Sessions.wantsNoticed ?? ""
@@ -788,23 +797,19 @@ Singleton {
         if (kept !== backKept)
             backKeep(kept);
     }
-    onNowChanged: {
-        Qt.callLater(notice);
-        withdrawing.restart();
-    }
-    onHeardAllChanged: {
-        Qt.callLater(notice);
-        withdrawing.restart();
-    }
+    onNowChanged: stirred()
+    onHeardAllChanged: stirred()
     onRememberedChanged: Qt.callLater(notice)
 
     // A notice goes, marked read, a moment after its item stops being one
     // Joel can do now: done, put off, gone or of an ended quest. The
-    // moment lets a file replaced by rename, which takes its items away
-    // for an instant, pass. Nothing is withdrawn before the node has
+    // moment lets a to-do told gone and back at once pass, as where the
+    // node serves its folder short for one read: its notice stands and
+    // it rings no second. Nothing is withdrawn before the node has
     // answered, while every item looks gone. What's remembered as said
-    // is forgotten as its to-do is told no longer, as it is weighed
-    // (notice), so the memory never grows.
+    // of a to-do told no longer is forgotten at that same moment, as it
+    // is weighed then (notice), so the memory holds only what is told,
+    // and what waits on a source not heard whole yet.
     Timer {
         id: withdrawing
         interval: 1000
@@ -825,6 +830,7 @@ Singleton {
             // And one already gone from the screen unseen, so it isn't
             // counted missed once its item is done.
             Notices.settleWaiting(standing);
+            root.notice(true);
         }
     }
 

@@ -130,7 +130,7 @@ ShellRoot {
     // record among them, which For You never reads from it.
     readonly property var toDoRecords: [{ key: "to-do:slack:home", kind: "to-do", state: "now",
         order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
-        .concat(again ? [sign, review, fresh, anewRaised]
+        .concat(again ? [sign, review, fresh, anewRaised, last]
             : run === "first" ? [sign, wait, third, ends, unrung] : [])
 
     property var nodeWatches: ({})
@@ -531,21 +531,38 @@ ShellRoot {
     })
 
     // A shell and a daemon started again: the daemon has forgotten his
-    // words and tells both to-dos as waiting, beside one new and the one
-    // raised anew after his done, which rang in the run before.
+    // words and tells both to-dos as waiting, beside one new, the one
+    // raised anew after his done, which rang in the run before, and the
+    // last to ring in it, which stood unanswered as it ended.
     readonly property var againStages: ({
         "the node and the daemon to be heard": () => {
-            if (acts.length < 2 || notices.length < 1 || drawn.length < 3)
+            if (acts.length < 2 || notices.length < 1 || drawn.length < 4)
                 return false;
             Expect.same("a daemon heard anew is told each one that stands drawn, and not the one"
-                + " his done hides", drawn, [drawnOf(fresh), drawnOf(anewRaised), drawnOf(review)]);
+                + " his done hides", drawn,
+                [drawnOf(fresh), drawnOf(anewRaised), drawnOf(last), drawnOf(review)]);
             Expect.same("each word of his is asked of the daemon again, by the record's own ask",
                 acts, [askOf(review, "notNow"), askOf(sign, "done")]);
             Expect.same("neither row came back", [ids(WaitingOnYou.now), ids(WaitingOnYou.later)],
-                [["home", "fresh", "anew"], ["review"]]);
+                [["home", "fresh", "anew", "last"], ["review"]]);
             Expect.same("and only the new one rang: a start of the shell and of the daemon is"
-                + " no rising, and the one raised anew after his done rang in the run before",
+                + " no rising, for the folder's own or the far one that stood unanswered, and"
+                + " the one raised anew after his done rang in the run before",
                 notices, ["Do fresh"]);
+            root.waiting = "the new one to leave and be forgotten";
+            tell(toDoWatch, [], [fresh.key]);
+            return true;
+        },
+        // What is told no longer is forgotten as its notice is withdrawn,
+        // and at that weighing what is told still is remembered: the far
+        // one from the run before stays so, and rings nothing.
+        "the new one to leave and be forgotten": () => {
+            if (WaitingOnYou.noticed[`${quest}:fresh`] !== undefined)
+                return false;
+            Expect.same("what the daemon tells still is remembered as the one it tells no"
+                + " longer is forgotten, so nothing more rang",
+                [WaitingOnYou.noticed[`${quest}:last`] !== undefined, ids(WaitingOnYou.now),
+                    notices], [true, ["home", "anew", "last"], ["Do fresh"]]);
             return held();
         }
     })
@@ -554,19 +571,37 @@ ShellRoot {
     // no other time (DM2UB0, 2026-12-18). Each run begins with the
     // folder's own alone, which rings as it rises.
     readonly property var risesStages: ({
-        // One that leaves his list and rises again in a later telling
-        // is a new row, whatever is remembered of its key.
+        // One told gone and back at once, as where the node serves its
+        // folder short for one read, is the row it was. One that leaves
+        // his list until it is forgotten, as its notice is withdrawn,
+        // and rises again is a new row.
         left: {
             "the node and the daemon to be heard": () => {
                 if (WaitingOnYou.afarHeard === null || notices.length < 1)
                     return false;
-                root.waiting = "the folder's own to leave";
+                root.waiting = "the folder's own to go for an instant";
                 tell(nodeWatches.waiting, [], ["waiting:slack:home"]);
                 return true;
             },
-            "the folder's own to leave": () => {
+            "the folder's own to go for an instant": () => {
                 if (ids(WaitingOnYou.items).includes("home"))
                     return false;
+                root.waiting = "the folder's own to be back";
+                tell(nodeWatches.waiting, waitingRecords);
+                return true;
+            },
+            "the folder's own to be back": () => {
+                if (!ids(WaitingOnYou.now).includes("home"))
+                    return false;
+                root.waiting = "the folder's own to leave and be forgotten";
+                tell(nodeWatches.waiting, [], ["waiting:slack:home"]);
+                return true;
+            },
+            "the folder's own to leave and be forgotten": () => {
+                if (ids(WaitingOnYou.items).includes("home")
+                    || WaitingOnYou.noticed["slack:home"] !== undefined)
+                    return false;
+                Expect.same("one told gone and back at once rang nothing", notices, ["Home"]);
                 root.waiting = "the one that left to rise again and ring";
                 tell(nodeWatches.waiting, waitingRecords);
                 return true;
@@ -574,8 +609,9 @@ ShellRoot {
             "the one that left to rise again and ring": () => {
                 if (notices.length < 2)
                     return false;
-                Expect.same("one that left his list and rises again in a later telling is a new"
-                    + " row, and rings once more", notices, ["Home", "Home"]);
+                Expect.same("one told gone and back at once rang nothing, and one that left"
+                    + " his list, was forgotten and rises again is a new row, and rings once"
+                    + " more", notices, ["Home", "Home"]);
                 return held();
             }
         },
