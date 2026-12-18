@@ -2,19 +2,19 @@
 //! home, as a link asks of each session it tells an agents' machine of:
 //! read from the quest's README as every answer reads the mark, and no more
 //! than once in a while a quest, since a link asks it of every
-//! session each time it tells of them.
+//! session each time it tells of them. A README that stands as it
+//! stood when it was last read is looked at and not read
+//! ([`super::stood`]).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rustix::io::Errno;
 use tokio::time::Instant;
 
-use super::{file_in, folder_in, marked_home, root_at};
+use super::stood;
 use crate::share::ledger::is_quest;
 
 /// How long one reading of a quest's mark stands: half a link's
@@ -68,7 +68,7 @@ thread_local! {
 
 /// What `store`'s copy of the quest `quest` says of keeping its
 /// documents home, as its README read within [`STANDS`] says
-/// ([`marked_home`]).
+/// ([`super::marked_home`]).
 pub(crate) fn mark_here(store: &Path, quest: &str) -> Mark {
     if !is_quest(quest) {
         return Mark::Home;
@@ -96,20 +96,8 @@ pub(crate) fn mark_here(store: &Path, quest: &str) -> Mark {
 
 /// What `store`'s copy of `quest` says, read now ([`mark_here`]).
 fn mark_now(store: &Path, quest: &str) -> Mark {
-    let readme = || -> Result<Option<fs::File>, Errno> {
-        let Some(root) = root_at(store)? else {
-            return Ok(None);
-        };
-        let Some(folder) = folder_in(&root, quest)? else {
-            return Ok(None);
-        };
-        file_in(&folder, "README.md")
-    };
-    match readme() {
-        Ok(Some(readme)) => match marked_home(store, readme) {
-            Ok(false) => Mark::Open,
-            _ => Mark::Home,
-        },
+    match stood::asked(store, quest) {
+        Ok(Some(asked)) if !asked.home() => Mark::Open,
         // No quest read: nothing is there by that id, or what is
         // there is no quest that can be read.
         Ok(None)

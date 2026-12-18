@@ -77,6 +77,7 @@ mod open;
 mod paced;
 mod pieces;
 mod shapes;
+mod stood;
 mod words;
 
 pub(crate) use super::hyphae::kept::stores_keeping;
@@ -85,7 +86,7 @@ use folders::{file_in, folder_below, folder_in, root_at};
 #[cfg(test)]
 use front::lines_taken;
 use front::marked_home;
-pub(crate) use front::{OnDisk, kept_home, readme_says_home, text_says_home};
+pub(crate) use front::{OnDisk, home_asked, kept_home, readme_says_home, text_says_home};
 pub(in crate::node) use leaves::Road;
 pub(crate) use leaves::says_it_is_of;
 pub(crate) use marked::{Mark, mark_here};
