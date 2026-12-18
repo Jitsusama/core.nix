@@ -18,9 +18,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   answered the address its session is present as once one is, no
   later than a hundred seconds after its ask, and as it began where
   none is by then; refused where its hold ended first and how reads.
-- `beside.rs`: where a sprout begins, here in a folder of its asker's
-  tree or with no repository, or on a machine beside this one, and
-  the fence it declares there.
+- `beside.rs`, `beside/`: where a sprout begins, here in a folder of
+  its asker's tree or with no repository, or on a machine beside
+  this one, and the fence it declares there.
 - `cut_here.rs`: a lane sprouted in a tree its asker's own machine
   cuts for a zone, which it names with that machine or with none:
   begun as one in a tree a machine beside cuts is, by the start's
@@ -58,10 +58,6 @@ What `../sprout.rs` keeps apart from itself for its length:
   which is no worker beside it: asked of that machine with no
   repository and strict, whatever fence its asker's hold runs in,
   and refused a folder, a zone or a machine no link reaches.
-- `moved_on.rs`: where a lane a cell sprouted stands once a carry
-  moved its session, as this node hears the sessions its book keeps
-  of the lane's start, so the end its starter asks goes to the
-  machine and the hold the lane runs in now.
 - `placed.rs`: where a sprout that names no machine, no folder and
   no zone begins, from a hold that stands in its sessions' home
   on a cloud machine: where the node places it among this machine

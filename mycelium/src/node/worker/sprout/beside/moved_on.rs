@@ -26,8 +26,8 @@
 //! to ask of: the end goes where the book says the lane began, as
 //! it did before.
 
-use super::super::super::Shared;
 use crate::hold::is_an_id;
+use crate::node::Shared;
 use crate::record::{Session, State};
 use crate::store::Store;
 

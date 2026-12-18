@@ -7,6 +7,7 @@
 //! answered once a session of it is present there ([`present`]), and
 //! ended there for its cell ([`ended`]). The wait ends nothing.
 
+mod moved_on;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -606,12 +607,11 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// the old hold say its session came back, and a lane this node
 /// began again here as it did the cell is held to the hold the cell
 /// sprouted the same way ([`Shared::sprouted_whence`]). A lane held
-/// here ends as
-/// the node's own socket ends one for its starter, that lane and none
-/// with it ([`super::ends_with::for_its_starter`]): until 11 December
-/// 2026 it was refused, and ended only once its asker's hold had
-/// gone. One beside ends through the
-/// link reaching that room for the cell as the start's starter
+/// here ends as the node's own socket ends one for its starter, that
+/// lane and none with it ([`super::ends_with::for_its_starter`]): until
+/// 11 December 2026 it was refused, and ended only once its asker's
+/// hold had gone. One beside ends through the link reaching that room
+/// for the cell as the start's starter
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
 /// refusal answers every hold that is no such start, so an asker
@@ -629,10 +629,9 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// asked, plain and bounded as a refusal passed on is, and what the
 /// link to that room says where no answer came is said as this
 /// node's ([`crate::node::ended::Unended::to_a_session`]), the
-/// words the node's own socket answers a session in. A lane whose
-/// session a carry moved is asked to end where this node hears it
-/// stand now ([`super::moved_on::stands_now`]), and answered of the
-/// id asked and the machine it ended on.
+/// words the node's own socket answers a session in. A lane a carry
+/// moved is asked to end where this node hears it stand now
+/// ([`moved_on::stands_now`]), and answered of the id asked.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -694,7 +693,7 @@ async fn end_started<S: Store>(
              only the person ends it, from a machine they work on"
         ));
     }
-    let moved = super::moved_on::stands_now(shared, &sessions, (&on, held));
+    let moved = moved_on::stands_now(shared, &sessions, (&on, held));
     if on == shared.machine && moved.is_none() {
         let ending = super::ends_with::for_its_starter(shared, (&address, &below), held).await?;
         let held = held.to_owned();
