@@ -9,6 +9,10 @@
 //! again. It is a plain view, each field a record or a figure as its
 //! source says it, so a place is a pure function of it and its cases run
 //! from the contract's realm with no daemon behind them.
+//!
+//! Long because it is that one reading: a count read here in two files
+//! could come to be read two ways, and its cases stand beside the
+//! fields they hold.
 
 use std::cell::OnceCell;
 use std::collections::{HashMap, HashSet};

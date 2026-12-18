@@ -41,6 +41,10 @@
 //! stays short of the cell, and the sum's drawer says how many such
 //! there are. So a page of cells the watch reads none of says what
 //! they are known to have spent, and never that as the whole.
+//!
+//! Long because three fifths of it is its cases, which hold the one
+//! rule of a sum against each way a book falls short of a cell, and
+//! read the sum's own parts to do it.
 
 use std::collections::HashSet;
 
