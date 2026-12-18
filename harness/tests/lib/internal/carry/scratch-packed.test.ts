@@ -134,27 +134,36 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		// machine a session lands on lets its copy go once it is laid.
 		expect(sumOf(again.into)).not.toBe(sumOf(at.into));
 		expect(heldIn(join(again.into, NAME))).toEqual(heldIn(join(at.into, NAME)));
-		expect(statSync(join(again.into, NAME)).size).toBe(
-			statSync(join(at.into, NAME)).size,
-		);
 	});
 
-	it("holds other bytes than the carry before it packed where nothing of the scratch goes", async () => {
+	it("differs from the carry before it only in the header of its first entry, where its stamp lies", async () => {
 		const at = places();
 		wrote(at.scratch, "target/debug/big.o");
+		writtenAt(wrote(at.scratch, "notes.md", "what was read\n"), 1_797_600_000);
+		writtenAt(wrote(at.scratch, "runs/last.log", "ended\n"), 1_797_600_000);
 		const again = { ...at, into: join(at.into, "again") };
 		mkdirSync(again.into);
 
-		expect(await packed(at)).toMatchObject({ file: NAME, files: 0 });
+		await packed(at);
 		await packed(again);
 
-		expect(heldIn(join(again.into, NAME))).toEqual({});
+		const one = readFileSync(join(at.into, NAME));
+		const other = readFileSync(join(again.into, NAME));
+		// The field of a header that names its file's owner, to the byte
+		// of nothing that closes it.
+		const stampOf = (held: Buffer) =>
+			held.toString("latin1", 265, held.indexOf(0, 265));
+		expect(stampOf(one)).toMatch(/^[0-9a-z]+-[0-9a-f]{16}$/);
+		expect(one.indexOf(0, 265), "where its stamp ends").toBeLessThan(297);
+		expect(stampOf(other)).not.toBe(stampOf(one));
+		// The header's own sum follows its stamp; all past the block is one.
+		expect(other.subarray(512).equals(one.subarray(512)), "the rest").toBe(
+			true,
+		);
 		expect(
-			readFileSync(join(again.into, NAME)).equals(
-				readFileSync(join(at.into, NAME)),
-			),
-			"the two archives hold the same bytes",
-		).toBe(false);
+			other.subarray(0, 148).equals(one.subarray(0, 148)),
+			"its name",
+		).toBe(true);
 	});
 
 	it("names once, at its top, what stays by its name", async () => {
@@ -380,8 +389,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		wrote(at.scratch, "mid.bin", "m".repeat(2000));
 		wrote(at.scratch, "small.txt", "s".repeat(10));
 		// Each file takes a header's block and its own, filled to a block:
-		// mid and small take 2560 and 1024, and the end three blocks more,
-		// which is the bound to the byte.
+		// mid and small take 2560 and 1024, and the end two blocks more.
 		const bounds = { archiveBytes: 5120, fileBytes: 4096, entries: 64 };
 
 		expect(await packed(at, { bounds })).toEqual({

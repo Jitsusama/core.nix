@@ -49,12 +49,6 @@ export function saidAt(one: Going): string {
 	return one.apart ? `${one.apart.named}/${one.path}` : one.path;
 }
 
-/**
- * The bytes the one archive of a scratch ends with: tar's two blocks
- * of nothing, and the block that holds the stamp of its packing.
- */
-export const ONE_ENDS = 3 * BLOCK;
-
 /** The bytes `going` takes of an archive: its header, and a file's blocks. */
 export function blocksOf(going: Going): number {
 	return BLOCK + going.size + paddingAfter(going.size);
@@ -74,7 +68,7 @@ export function withinBytes(
 	stayed: Stayed[],
 	bounds: Bounds,
 ): Going[] {
-	let total = going.reduce((sum, one) => sum + blocksOf(one), ONE_ENDS);
+	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
 	const first = (one: Going) =>
 		Number(one.kept !== true && HIDDEN.test(one.path));
 	const largest = going

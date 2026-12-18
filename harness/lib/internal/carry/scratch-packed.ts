@@ -30,12 +30,14 @@
  * archive where it lands. The archive is written off the caller's
  * thread, which a host shares between its conversations.
  *
- * Each archive ends on a stamp of its own packing. The machine a
- * session lands on lays the archive and lets its copy go, and a share
- * sends a file of one name again only where its bytes changed, so a
- * scratch that didn't change before its session next left that
- * machine for the same one would pack to the bytes the share already
- * sent, and its archive would never cross.
+ * The first header an archive holds carries a stamp of its own
+ * packing (scratch-tar.ts). The machine a session lands on lays the
+ * archive and lets its copy go, and a share sends a file of one name
+ * again only where its bytes changed, so a scratch that didn't
+ * change before its session next left that machine for the same one
+ * would pack to the bytes the share already sent, and its archive
+ * would never cross. An archive that holds no entry has none, and is
+ * the same two blocks of nothing each time.
  *
  * A session is told its scratch is under the cache, and on a machine
  * whose scratches lie under another root what it wrote under the
@@ -88,7 +90,6 @@ import {
 	type Apart,
 	type Going,
 	inOrder,
-	ONE_ENDS,
 	saidAt,
 	sizeOf,
 	withinBytes,
@@ -115,7 +116,6 @@ import {
 	fitsHeader,
 	headerOf,
 	paddingAfter,
-	stampAfterEnd,
 } from "./scratch-tar.ts";
 import { weighStayed } from "./scratch-weighed.ts";
 
@@ -650,7 +650,8 @@ async function written(
 	const archive = await open(file, "wx", AS_A_DONE_FILE);
 	let files = 0;
 	let bytes = 0;
-	let size = ONE_ENDS;
+	let size = 2 * BLOCK;
+	let stamp = stampOfPacking();
 	try {
 		for (const one of going) {
 			const read = one.folder
@@ -661,13 +662,14 @@ async function written(
 				continue;
 			}
 			const takes = BLOCK + read.length + paddingAfter(read.length);
-			const header = headerOf({ ...one, size: read.length });
+			const header = headerOf({ ...one, size: read.length }, stamp);
 			if (header === undefined || size + takes > bounds.archiveBytes) {
 				const why = WHY.pastBytes(bounds);
 				stayed.push({ path: saidAt(one), why, ...sizeOf(one) });
 				continue;
 			}
 			await archive.write(header);
+			stamp = "";
 			if (one.folder) {
 				size += takes;
 				continue;
@@ -679,7 +681,6 @@ async function written(
 			bytes += read.length;
 		}
 		await archive.write(endOfArchive());
-		await archive.write(stampAfterEnd(stampOfPacking()));
 	} finally {
 		await archive.close();
 	}
@@ -687,12 +688,12 @@ async function written(
 }
 
 /**
- * What one packing writes that no other does: when it packed, for a
- * person who lists the archive, and bytes of chance, since two
- * machines' clocks may read the same.
+ * What one packing writes that no other does, within the thirty-one
+ * bytes a header holds of it: when it packed, and bytes of chance,
+ * since two packings may read one clock the same.
  */
 function stampOfPacking(): string {
-	return `packed ${new Date().toISOString()} ${randomBytes(8).toString("hex")}\n`;
+	return `${Date.now().toString(36)}-${randomBytes(8).toString("hex")}`;
 }
 
 /** What a file is held to as it is read: the bounds, and where it lies. */

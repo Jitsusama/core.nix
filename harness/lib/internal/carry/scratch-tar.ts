@@ -14,12 +14,13 @@
  * between that and its prefix field; one that fits neither way isn't
  * written, and its file stays (scratch-packed.ts).
  *
- * After the two blocks of nothing an archive ends with, one more may
- * follow that holds a stamp of the carry that packed it. Nothing
- * reads it, here or in `tar`, which both stop at the end: the files
- * of a scratch that didn't change pack to the same blocks, and the
- * stamp is all that makes one carry's archive other bytes than the
- * last one's.
+ * A header may carry a stamp of the packing that wrote it, in the
+ * field tar keeps for the name of a file's owner. Nothing here reads
+ * that field, so an archive with a stamp is laid, and held against
+ * its scratch, as one without: the files of a scratch that didn't
+ * change pack to the same blocks, and the stamp is all that makes
+ * one carry's archive other bytes than the last one's. A person who
+ * lists the archive reads it as the owner of its first entry.
  */
 
 /** The bytes of one block: a header is one, and a file is padded to them. */
@@ -51,6 +52,7 @@ const MODIFIED = { at: 136, bytes: 12 } as const;
 const SUM = { at: 148, bytes: 8 } as const;
 const TYPE = 156;
 const MAGIC = { at: 257, text: "ustar\u000000" } as const;
+const OWNER_NAME = { at: 265, bytes: 32 } as const;
 const PREFIX = { at: 345, bytes: 155 } as const;
 
 const FILE = "0";
@@ -70,20 +72,12 @@ export function endOfArchive(): Buffer {
 }
 
 /**
- * The block after an archive's end that holds `stamp`, cut to the
- * block: what one packing writes there and the next doesn't.
- */
-export function stampAfterEnd(stamp: string): Buffer {
-	const block = Buffer.alloc(BLOCK);
-	block.write(stamp, 0, BLOCK, "latin1");
-	return block;
-}
-
-/**
  * The header block of `entry`, or nothing where its path fits neither
  * the name field nor a split at a slash between it and the prefix.
+ * A `stamp` is written as its owner's name, cut to what that field
+ * holds before the byte of nothing that closes it.
  */
-export function headerOf(entry: TarEntry): Buffer | undefined {
+export function headerOf(entry: TarEntry, stamp = ""): Buffer | undefined {
 	const fields = fieldsOf(entry.folder ? `${entry.path}/` : entry.path);
 	if (fields === undefined) return undefined;
 	const block = Buffer.alloc(BLOCK);
@@ -97,6 +91,7 @@ export function headerOf(entry: TarEntry): Buffer | undefined {
 	writeOctal(block, MODIFIED, Math.max(0, Math.floor(entry.modified)));
 	block.write(entry.folder ? FOLDER : FILE, TYPE, "latin1");
 	block.write(MAGIC.text, MAGIC.at, "latin1");
+	block.write(stamp, OWNER_NAME.at, OWNER_NAME.bytes - 1, "latin1");
 	block.write(sumText(sumOf(block)), SUM.at, "latin1");
 	return block;
 }

@@ -44,7 +44,7 @@ const NEVER_CAME = {
 	stayed: [
 		{
 			path: ARCHIVE,
-			why: "the archive isn't here, 3072 bytes by its done file, and where it lands later `pi-carry lays` lays it",
+			why: "the archive isn't here, 2560 bytes by its done file, and where it lands later `pi-carry lays` lays it",
 			needed: true,
 		},
 	],
@@ -70,7 +70,7 @@ describe("a quest's scratch, going with a carried session", () => {
 			labs: "/",
 			"labs/out.txt": "ran\n",
 		});
-		expect(doneIn(from).sizes[ARCHIVE], "its own bytes are said").toBe(3072);
+		expect(doneIn(from).sizes[ARCHIVE], "its own bytes are said").toBe(2560);
 	});
 
 	// A carry that may pack parts (scratch-parts-packed.ts) packs the
@@ -200,7 +200,7 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(said[0]).toMatchObject({
 			kind: "waiting",
 			lacking: [join(from, ARCHIVE)],
-			owed: 3072,
+			owed: 2560,
 		});
 		expect(
 			said.filter((line) => line.kind === "failed"),
