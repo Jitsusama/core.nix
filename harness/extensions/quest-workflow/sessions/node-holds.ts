@@ -8,7 +8,10 @@
  * starts, and one carried to another machine, where it runs. Reopening
  * any of those in a terminal puts a second writer on one log. So the
  * node is asked how each stands (`lanes-node.ts`), and one it says
- * runs, is parked or was carried is left alone and named.
+ * runs, is parked or was carried is left alone and named, in the
+ * listing as in the act. The act settles each window besides
+ * (`lib/internal/quest/reopening/reopen-in-place.ts`), by what the
+ * node holds on this machine.
  *
  * The word here only ever holds a session back, so it is taken however
  * it was asked: nothing is let go or removed by it. Where no node
@@ -21,7 +24,7 @@ import type { SessionRecord } from "../../../lib/internal/quest/sessions/session
 import { isSessionId, nodeSays } from "./lanes-node.ts";
 
 /** How a node says each session asked of stands, or why it didn't say. */
-export type NodeAsked = (
+export type AskedNode = (
 	ids: readonly string[],
 ) => Promise<Map<string, Standing> | string>;
 
@@ -38,7 +41,7 @@ const SAID: Readonly<Record<Standing, string>> = {
 };
 
 /** This machine's nodes, asked with a check that withholds nothing. */
-const nodesHere: NodeAsked = (ids) =>
+const nodesHere: AskedNode = (ids) =>
 	nodeSays({ env: process.env, frees: () => undefined }, ids);
 
 /**
@@ -46,9 +49,9 @@ const nodesHere: NodeAsked = (ids) =>
  * session whose id is no session's id is asked of nobody, and is not
  * held.
  */
-export async function heldByNode(
+export async function nodeHolds(
 	records: readonly SessionRecord[],
-	asked: NodeAsked = nodesHere,
+	asked: AskedNode = nodesHere,
 ): Promise<Map<string, Standing>> {
 	const held = new Map<string, Standing>();
 	const ids = records
@@ -70,7 +73,7 @@ export async function heldByNode(
 }
 
 /** The lines saying which sessions a node holds, so they were left alone. */
-export function heldSection(held: ReadonlyMap<string, Standing>): string[] {
+export function heldSaid(held: ReadonlyMap<string, Standing>): string[] {
 	if (held.size === 0) return [];
 	return [
 		"",

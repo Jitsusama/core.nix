@@ -27,6 +27,16 @@
  * something else woke it. A seat in a room names no file to be woken
  * by, since its node wakes its hold itself: its will is kept all the
  * same, as `wakes_at`, for that node to read.
+ *
+ * A boot ends every park: the holder that would wake the session is
+ * gone with the machine, so no look can carry its will out, and the
+ * session comes back only as restore or its host starts it. Until 18
+ * December 2026 the will was dropped a day past its time, since its
+ * session read as not parked, and the wake it named never came. So a
+ * will names the boot it was kept in; it is kept while restore still
+ * offers its session back; and the session's first start in a later
+ * boot, once its time has come, is read as that wake, late, and says
+ * by how much ({@link takeWoken}, {@link lateSaid}).
  */
 
 import {
@@ -37,8 +47,11 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { machineBooted } from "../internal/machine/booted.ts";
 import { isRecord } from "../internal/record.ts";
+import { type JudgedBy, madeIn } from "../internal/session/park-marker.ts";
 import { writeWhole } from "../internal/write-whole.ts";
+import { count } from "../ui/count.ts";
 import { broughtWork, flowFile, keepFlow, takeTurn } from "./own-flow.ts";
 
 /** Why a session woken at the time it named was woken. */
@@ -51,9 +64,9 @@ export const ITS_TIME = "its-time";
 export const NO_SOONER_MS = 60 * 60_000;
 
 /**
- * How long past its time a will is kept whose session is not parked:
- * a session awake drops its own, so one still there a day on is of a
- * session that is gone.
+ * How long past its time a will is kept whose session is not parked
+ * and that restore offers back no more: a session awake drops its
+ * own, so one still there a day on is of a session that is gone.
  */
 export const WILL_KEPT_MS = 24 * 60 * 60_000;
 
@@ -79,6 +92,26 @@ export interface Will {
 	readonly since: number;
 	/** When its quiet will have run its stretch, as an ISO time. */
 	readonly wakes_at: string;
+	/**
+	 * The boot it was kept in, by the machine's token for it. None in a
+	 * will kept before wills named one, or while the token couldn't be
+	 * read: its file's time says then which boot it was.
+	 */
+	readonly boot?: string;
+}
+
+/** A wake at its time that came late, a boot having passed over it. */
+export interface LateWake {
+	/** The time the session named, as an ISO time. */
+	readonly wakesAt: string;
+	/** How long after that time it started, in milliseconds. */
+	readonly byMs: number;
+}
+
+/** A start that is a wake at the time the session named. */
+export interface Woken {
+	/** Set where a boot passed over the time, and the start came after. */
+	readonly late?: LateWake;
 }
 
 /** The line of the fallow record a wake at its time is kept as. */
@@ -100,6 +133,11 @@ export interface ParkDoor {
 	): { readonly parkedAt: string; readonly wake: string } | undefined;
 	/** Ask its holder to wake it, saying why; whether it was asked. */
 	wake(session: string, why: string): boolean;
+	/**
+	 * Whether restore still offers `session` back: a boot ended its
+	 * park, and it has not started since. Left out, none is.
+	 */
+	offered?(session: string): boolean;
 }
 
 /** A name a session's files may be kept under. */
@@ -148,12 +186,18 @@ export function willOf(dir: string, session: string): Will | undefined {
 		return undefined;
 	}
 	if (!isRecord(kept) || kept.session !== session) return undefined;
-	const { cell, since, wakes_at } = kept;
+	const { cell, since, wakes_at, boot } = kept;
 	if (typeof cell !== "string" || typeof since !== "number") return undefined;
 	if (typeof wakes_at !== "string" || Number.isNaN(Date.parse(wakes_at))) {
 		return undefined;
 	}
-	return { session, cell, since, wakes_at };
+	return {
+		session,
+		cell,
+		since,
+		wakes_at,
+		...(typeof boot === "string" && boot !== "" ? { boot } : {}),
+	};
 }
 
 /** Let go the will `session` kept in `dir`, as it does once it starts. */
@@ -163,27 +207,77 @@ export function dropWill(dir: string, session: string): void {
 }
 
 /**
- * Whether `session` starts, at `now`, on a wake at its time, asked
- * once: the note of that wake is taken as it is read, so no start
- * after it reads as one. Where its node wakes it (`byNode`, on a
- * worker machine) no note is written here, and the holder says
- * nothing of why it starts a program: there a start at or after the
- * time its own will names is read as that wake, and the will is
- * spent. A start something else made after that time reads so too,
- * and what it brought is read as flow since the wake.
+ * The wake at its time that `session` starts on at `now`, or nothing
+ * where its start is no such wake; asked once: the note of that wake
+ * is taken as it is read, so no start after it reads as one. Where
+ * its node wakes it (`byNode`, on a worker machine) no note is
+ * written here, and the holder says nothing of why it starts a
+ * program: there a start at or after the time its own will names is
+ * read as that wake, and the will is spent. A start something else
+ * made after that time reads so too, and what it brought is read as
+ * flow since the wake.
+ *
+ * A start in a later boot than its will was kept in, at or after the
+ * time the will names, is that wake too, on any machine, and `late`:
+ * the boot ended its park and no look could wake it, so whatever
+ * starts it first, as restore does, carries the will out. The will is
+ * spent by it, so it is made once. Which boot the will was kept in is
+ * judged `by` this boot as a park's marker is: by the token it names,
+ * or, naming none, by its file's time against the boot's.
  */
 export function takeWoken(
 	dir: string,
 	session: string,
 	now: number,
 	byNode = false,
-): boolean {
-	if (noted(dir, session, now)) return true;
-	if (!byNode) return false;
+	by: JudgedBy = machineBooted,
+): Woken | undefined {
+	if (noted(dir, session, now)) return {};
 	const will = willOf(dir, session);
-	if (will === undefined || Date.parse(will.wakes_at) > now) return false;
+	if (will === undefined) return undefined;
+	const time = Date.parse(will.wakes_at);
+	if (time > now) return undefined;
+	const passed = passedOver(dir, session, by);
+	if (!passed && !byNode) return undefined;
 	dropWill(dir, session);
-	return true;
+	return passed ? { late: { wakesAt: will.wakes_at, byMs: now - time } } : {};
+}
+
+/** Whether the will `session` kept in `dir` was kept in a boot before this one. */
+function passedOver(dir: string, session: string, by: JudgedBy): boolean {
+	const file = fileOf(dir, session, WILL);
+	if (file === undefined) return false;
+	try {
+		return madeIn(file, by) === "another";
+	} catch {
+		// A will that can't be looked at is judged by no boot.
+		return false;
+	}
+}
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/** A stretch of time in its two largest whole parts, as a person says it. */
+function stretchSaid(ms: number): string {
+	if (ms < MINUTE_MS) return "under a minute";
+	if (ms < HOUR_MS) return count(Math.floor(ms / MINUTE_MS), "minute");
+	const days = Math.floor(ms / DAY_MS);
+	const hours = Math.floor((ms % DAY_MS) / HOUR_MS);
+	return [
+		...(days > 0 ? [count(days, "day")] : []),
+		...(hours > 0 ? [count(hours, "hour")] : []),
+	].join(" ");
+}
+
+/**
+ * What a session is told, beside its flow reading, of a wake that
+ * came `late`: when it was due, by how much it is late and why, so it
+ * doesn't take the machine's stop for a quiet of its own.
+ */
+export function lateSaid(late: LateWake): string {
+	return `This reading was due at ${late.wakesAt}, the time this session named as it parked, and comes ${stretchSaid(late.byMs)} late: the machine stopped before then, and this is the session's first start since. The quiet counted above holds that stop.`;
 }
 
 /** Whether a note of a wake at its time stood for `session`; taken. */
@@ -275,7 +369,9 @@ function willed(dir: string): string[] {
  * parked, that parked within {@link NO_SOONER_MS}, or whose seat
  * names no file to wake it by; and none where the pace's turn is
  * taken or the day has had its most. A will a day past its time whose
- * session is not parked is let go.
+ * session is not parked is let go, unless restore still offers the
+ * session back: a boot ended its park, and its first start after is
+ * the wake ({@link takeWoken}).
  */
 export function wakeDue(
 	dir: string,
@@ -290,7 +386,9 @@ export function wakeDue(
 		if (time > now) continue;
 		const parked = door.parked(session);
 		if (parked === undefined) {
-			if (now - time > WILL_KEPT_MS) dropWill(dir, session);
+			if (now - time > WILL_KEPT_MS && !door.offered?.(session)) {
+				dropWill(dir, session);
+			}
 			continue;
 		}
 		const rested = now - Date.parse(parked.parkedAt);

@@ -683,7 +683,6 @@ lib/internal/quest/sessions/necromass.ts OWN_WORDS_WAIT_MS
 lib/internal/quest/sessions/process-liveness.ts PROBE_TIMEOUT_MS
 lib/internal/quest/sessions/process-liveness.ts START_TOLERANCE_MS
 lib/internal/quest/sessions/session-liveness.ts LIVE_WINDOW_MS
-lib/internal/quest/sessions/session-registry.ts SHUTDOWN_SPREAD_MS
 lib/internal/quest/share-asked.ts SHARE_ASK_MS
 lib/internal/quest/workspace/footprint.ts MEASURE_DEADLINE_MS
 lib/internal/quest/workspace/git-signals.ts GIT_TIMEOUT_MS

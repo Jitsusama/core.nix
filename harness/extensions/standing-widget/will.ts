@@ -33,7 +33,10 @@
  *
  * The same watch has every session awake carry out the wills beside
  * it: each look wakes at most the one parked session whose time came
- * first, under the machine's pace and its day's most.
+ * first, under the machine's pace and its day's most. A will names
+ * the boot it is kept in, and one whose park a boot ended is kept
+ * while restore still offers its session back, for that session's
+ * first start after to be its wake, late (lib/mesh/own-wake.ts).
  */
 
 import type {
@@ -41,6 +44,9 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
+import { currentBootToken } from "../../lib/internal/boot-token.ts";
+import { restoreStillOffers } from "../../lib/internal/quest/sessions/boots-kept.ts";
+import { sessionRegistryDir } from "../../lib/internal/quest/sessions/loaded.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import {
 	askWake,
@@ -148,6 +154,8 @@ function parkDoor(): ParkDoor {
 	return {
 		parked: (session) => readParked(session),
 		wake: (session, why) => askWake(session, why),
+		offered: (session) =>
+			restoreStillOffers(session, { registry: sessionRegistryDir() }),
 	};
 }
 
@@ -224,8 +232,9 @@ export function willWatch(
 				now: Date.now(),
 				mission: on.mission,
 			});
+			const boot = currentBootToken();
 			if (will === undefined) dropWill(flow, session);
-			else keepWill(flow, will);
+			else keepWill(flow, boot === undefined ? will : { ...will, boot });
 		} catch {
 			// A record that can't be read names no time, and the park
 			// goes ahead as it did before a will was kept.

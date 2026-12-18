@@ -296,6 +296,16 @@ left Landed naming the change before.
     says nothing of why it starts a program, so a start there at or
     after the will's time is read as that wake; one something else
     made by then reads so too, and what it brought is flow.
+    A boot ends every park, and with it the holder a look would
+    ask, so a will names the boot it was kept in and is kept, past
+    the day a will of a session gone is let go at, for as long as
+    restore still offers its session back. That session's first
+    start in a later boot, once its time has come, is the wake, on
+    any machine: it looks at once, is not parked before it has, and
+    what it is told ends by saying when the reading was due and by
+    how much it is late, so it takes no stop of the machine for a
+    quiet of its own. The will is spent by that start, so the wake
+    is made once.
   - The stretch is a day, or the whole hours its hypha's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a hypha that can't be read, or for a

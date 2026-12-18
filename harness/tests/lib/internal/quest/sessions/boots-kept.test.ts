@@ -106,10 +106,14 @@ describe("the boots kept on disk", () => {
 		keepBootsEnded(path, SECOND, "third");
 		const at = { registry, boots: path, thisBoot: "third" };
 
-		expect(restoreStillOffers("asleep", at)).toBe(true);
-		expect(restoreStillOffers("cut-off", at)).toBe(true);
-		expect(restoreStillOffers("never-heard-of", at)).toBe(false);
-		expect(restoreStillOffers("../escape", at)).toBe(false);
+		expect(restoreStillOffers("asleep", at), "parked through a boot").toBe(
+			true,
+		);
+		expect(restoreStillOffers("cut-off", at), "lost at a boot's end").toBe(
+			true,
+		);
+		expect(restoreStillOffers("never-heard-of", at), "no record").toBe(false);
+		expect(restoreStillOffers("../escape", at), "no session's id").toBe(false);
 		expect(
 			restoreStillOffers("asleep", { ...at, thisBoot: undefined }),
 			"with no token nothing is told apart",

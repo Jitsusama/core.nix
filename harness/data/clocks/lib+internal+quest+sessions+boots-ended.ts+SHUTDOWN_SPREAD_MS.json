@@ -1,0 +1,7 @@
+{
+	"name": "SHUTDOWN_SPREAD_MS",
+	"where": "lib/internal/quest/sessions/boots-ended.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long before the last sighting of a boot a session may have been seen last and still count as running when that boot ended, so restore offers it back: a signal stamps the moment shutdown reached it, a power-off leaves only its last heartbeat, up to a minute earlier, and a shutdown that stops its services one by one takes a few minutes more. It bounds only which sessions a boot's end took; how long one stays offered has no clock."
+}

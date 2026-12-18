@@ -124,13 +124,15 @@ function launcher(): { opened: string[]; call: LauncherCall } {
 
 const state = () => createQuestState({ questsRoot: join(tmpRoot, "quests") });
 
-/** The ids the restore file lists. */
-function listed(): string[] {
-	const file = JSON.parse(
+/** The restore file as it stands. */
+function restoreFile(): { boot?: string; sessions: { id: string }[] } {
+	return JSON.parse(
 		readFileSync(restoreFilePath(join(tmpRoot, "state")), "utf8"),
-	) as { sessions: { id: string }[] };
-	return file.sessions.map((entry) => entry.id);
+	);
 }
+
+/** The ids the restore file lists. */
+const listed = (): string[] => restoreFile().sessions.map((entry) => entry.id);
 
 describe("reopen-sessions after a second boot", () => {
 	it("reopens what the first boot's end took beside the second's, each once", async () => {
@@ -146,6 +148,9 @@ describe("reopen-sessions after a second boot", () => {
 			"first-lost",
 			"second-lost",
 		]);
+		expect(restoreFile().boot, "named for the boot that ended last").toBe(
+			"boot-two",
+		);
 
 		const result = succeeded(
 			await restore(state(), { act: true, launcher: shell.call }),

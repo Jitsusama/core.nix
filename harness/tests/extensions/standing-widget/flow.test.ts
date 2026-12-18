@@ -30,7 +30,7 @@ import {
 	PACE_MS,
 	STRETCH_FIELD,
 } from "../../../lib/mesh/own-flow.ts";
-import { keepWill, wakeDue } from "../../../lib/mesh/own-wake.ts";
+import { keepWill, wakeDue, willOf } from "../../../lib/mesh/own-wake.ts";
 import {
 	keepRemains,
 	UNANSWERED_REASON,
@@ -614,6 +614,30 @@ describe("a session's look at its flow", () => {
 			"wake",
 			"fallow",
 		]);
+	});
+
+	it("says at its first look how late its wake comes where a boot passed over its time", async () => {
+		// The boot ended its park, so no look woke it at its time: its
+		// first start after, as restore's, is that wake.
+		const due = new Date(NOON - HOUR).toISOString();
+		keepWill(places.flow, {
+			session: SESSION,
+			cell: "SKIFF1",
+			since: NOON - 26 * HOUR,
+			wakes_at: due,
+			boot: "a-boot-before-this-one",
+		});
+		const session = watched(26);
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toHaveLength(1);
+		expect(session.said[0]).toContain(FLOW_REASON);
+		expect(session.said[0]).toContain(
+			`This reading was due at ${due}, the time this session named as it parked, and comes 1 hour late: the machine stopped before then`,
+		);
+		expect(willOf(places.flow, SESSION), "made once").toBeUndefined();
 	});
 
 	/** What a woken session's log gains as the mesh has it read the news that waited. */

@@ -72,7 +72,12 @@ import {
 	ownRecordCounted,
 	type ReachKept,
 } from "../../lib/mesh/own-record.ts";
-import { readAtWake, takeWoken } from "../../lib/mesh/own-wake.ts";
+import {
+	type LateWake,
+	lateSaid,
+	readAtWake,
+	takeWoken,
+} from "../../lib/mesh/own-wake.ts";
 import {
 	isUnansweredSaid,
 	type RemainsKept,
@@ -204,8 +209,14 @@ export async function flowAtRest(
 		readonly now: number;
 		/** When a wake at the time it named started it, where one did. */
 		readonly wokenAt?: number;
+		/** How late that wake came, where a boot passed over its time. */
+		readonly late?: LateWake;
 	},
 ): Promise<FlowTold | undefined> {
+	// A wake a boot made late says so under whatever is told, so the
+	// session doesn't take the machine's stop for a quiet of its own.
+	const told = (said: string) =>
+		at.late === undefined ? said : `${said}\n${lateSaid(at.late)}`;
 	const quest = await places.questOf(at.session);
 	// Only a word put to an address of its own is flow (own-flow.ts).
 	const own = [
@@ -236,7 +247,7 @@ export async function flowAtRest(
 				remains: left.id,
 			};
 			return takeTurn(places.flow, at.now) && keepFlow(places.flow, line)
-				? { line, said: unansweredSaid(left) }
+				? { line, said: told(unansweredSaid(left)) }
 				: undefined;
 		}
 	}
@@ -299,7 +310,7 @@ export async function flowAtRest(
 	if (!takeTurn(places.flow, at.now) || !keepFlow(places.flow, line)) {
 		return undefined;
 	}
-	return { line, said: ownFlowSaid(flow) };
+	return { line, said: told(ownFlowSaid(flow)) };
 }
 
 /** Whether nothing runs, waits or is typed in the session `ctx` is. */
@@ -328,8 +339,10 @@ export function flowWatch(
 	let session: string | undefined;
 	let looking = false;
 	let began = 0;
-	// When a wake at the time it named started it, until it has looked.
+	// When a wake at the time it named started it, until it has looked,
+	// and how late it came where a boot passed over that time.
 	let wokenAt: number | undefined;
+	let late: LateWake | undefined;
 	const stop = () => {
 		clearInterval(timer);
 		timer = undefined;
@@ -347,6 +360,7 @@ export function flowWatch(
 				waitingOn: waitingOn(),
 				now: Date.now(),
 				...(wokenAt === undefined ? {} : { wokenAt }),
+				...(late === undefined ? {} : { late }),
 			});
 			// Looked at again, since the reading took a while to count.
 			if (told !== undefined && atRest(ctx)) pi.sendUserMessage(told.said);
@@ -354,6 +368,7 @@ export function flowWatch(
 		} finally {
 			looking = false;
 			wokenAt = undefined;
+			late = undefined;
 		}
 	};
 	// A session woken to read its flow parks in five minutes where no
@@ -372,12 +387,14 @@ export function flowWatch(
 		if (!ctx.hasUI && !hosted()) return;
 		// A start the session made itself, to take a harness laid for it,
 		// and one at the time it named as it parked, reopened nothing, so
-		// neither waits out the half hour.
+		// neither waits out the half hour. Nor does the first start after
+		// a boot passed over that time: it is that wake, come late.
 		const branch = ctx.sessionManager.getBranch();
 		session = ctx.sessionManager.getSessionId();
 		const byNode = workerSocket() !== undefined;
 		const woken = takeWoken(flow, session, Date.now(), byNode);
 		wokenAt = woken ? Date.now() : undefined;
+		late = woken?.late;
 		const unopened = wokenAt !== undefined || startedItself(branch, Date.now());
 		began = unopened ? 0 : Date.now();
 		timer = setInterval(() => {

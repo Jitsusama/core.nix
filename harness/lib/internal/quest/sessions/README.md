@@ -1,7 +1,10 @@
 # Sessions
 
 Which pi sessions are open and which hypha each is on: the durable
-registry, liveness from the session store and from the process itself,
+registry, which sessions the ends of boots took and restore still
+offers back (`boots-ended.ts`) with what is kept of those boots on
+disk (`boots-kept.ts`), liveness from the session store and from the
+process itself,
 ownership read from a session's own log, the hypha a session has loaded,
 what its presence says it is doing, when a hypha last had a living
 session as this machine reads it, which hyphae stand open with nobody

@@ -240,6 +240,34 @@ describe("the trees of a quest that go with a session's own carry", () => {
 		});
 	});
 
+	it("are all left where a session lost over a day ago is one restore still offers back", async () => {
+		// After a stop of sixteen days every session it took was lost over
+		// a day ago: the first of a hypha's carried elsewhere read as its
+		// last, and took the trees its siblings were to come back to.
+		const at = machine();
+		const listed = cutByOneThatQuit(at, "listed");
+		lists(at, QUEST, [listed]);
+		recorded(at, "s-first-carried", QUEST);
+		recorded(at, "s-still-offered", QUEST, {
+			closedAt: "2026-11-24T11:00:00.000Z",
+			endReason: "signalled",
+		});
+		const offered = (record: SessionRecord) =>
+			record.sessionId === "s-still-offered";
+
+		expect(
+			await questTreesAlong(QUEST, "s-first-carried", [], { ...at, offered }),
+		).toEqual({
+			go: [],
+			left: [
+				{
+					path: listed,
+					why: "session s-still-offered of its hypha isn't known to have left this machine",
+				},
+			],
+		});
+	});
+
 	it("are all left where a session record can't be read, since it may be one of the quest's", async () => {
 		const at = machine();
 		const listed = cutByOneThatQuit(at, "listed");

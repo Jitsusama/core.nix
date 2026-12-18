@@ -39,7 +39,12 @@ const SAFE_SESSION_ID = /^[A-Za-z0-9._-]+$/;
  * Given `lostSince`, a session lost before it no longer counts: one
  * nobody brought back in that long is one nobody is waiting on, and
  * on 11 November 197 such sessions, lost over eight days, held 405
- * trees between them.
+ * trees between them. It is counted from the later of its end and the
+ * machine's boot, as a park is: nobody could bring it back while the
+ * machine was off, so a session a stop of sixteen days took read as
+ * lost sixteen days, and the first sweep after the boot would have
+ * taken its trees before restore had offered it once. Its end alone
+ * counts where the machine won't say when it booted.
  *
  * Given it, a parked session counts too, from the later of its park
  * and the machine's boot. While its marker stands a parked session is
@@ -47,11 +52,11 @@ const SAFE_SESSION_ID = /^[A-Za-z0-9._-]+$/;
  * so until it is woken its record is the one sign of it left. On 10
  * December a boot turned 55 parked sessions' trees from held to ended
  * in the first sweep after it. Its park alone counts where the
- * machine won't say when it booted. Nothing says which boot a park
- * was in, so every later boot counts it again for as long, and a
- * record closed for good while parked still reads parked: both keep
- * a tree longer than they need, never shorter. With no `lostSince`
- * a parked session isn't counted at all.
+ * machine won't say when it booted. Nothing here says which boot a
+ * park or a loss was in, so every later boot counts it again for as
+ * long, and a record closed for good while parked still reads parked:
+ * both keep a tree longer than they need, never shorter. With no
+ * `lostSince` a parked session isn't counted at all.
  *
  * Given `ended`, a session its word names is left out
  * ({@link passedOver}).
@@ -213,10 +218,13 @@ function nobodyClosed(
 ): boolean {
 	if (!record.closedAt) return true;
 	const closed = Date.parse(record.closedAt);
-	if (wasLost(record)) return lostSince === undefined || closed >= lostSince;
-	if (record.endReason !== "parked" || lostSince === undefined) return false;
-	// A park is held from the boot where that came later: the boot ended
-	// its marker, and with it the one sign the mesh had of the session.
+	const lost = wasLost(record);
+	if (lostSince === undefined) return lost;
+	if (!lost && record.endReason !== "parked") return false;
+	// Both are held from the boot where that came later: the boot ended
+	// a park's marker, and with it the one sign the mesh had of the
+	// session, and nobody could restore a lost one while the machine
+	// was off.
 	return Math.max(closed, booted?.() ?? Number.NEGATIVE_INFINITY) >= lostSince;
 }
 

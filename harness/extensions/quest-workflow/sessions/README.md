@@ -13,6 +13,16 @@ of every session is here.
   or a host took its session away rather than a quit.
 - `restore.ts`: the sessions lost and worth offering back, and the
   launcher's restore file, carried and released sessions included.
+  A session a boot's end took is offered until it runs again, the
+  person lets it go or its hypha is sealed, whatever boots come
+  between: what is read of each boot's end is kept beside the
+  records (`lib/internal/quest/sessions/boots-kept.ts`), with the
+  boot the person put off and the sessions they forgot where the
+  desktop shows the offer, read from that daemon's own file.
+- `node-holds.ts`: which of the sessions `reopen-sessions` is about
+  to open this machine's node already holds (it runs, is parked in a
+  hold or was carried away), so none is started beside one that
+  runs; where no node answers the records decide.
 - `reopen.ts`: reopening lost sessions and waiting for each to check
   in.
 - `views.ts`: the sessions the hypha tool lists: at work, recent, the

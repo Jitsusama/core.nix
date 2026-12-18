@@ -407,8 +407,13 @@ changes anything:
   away. A session records itself when it extends a hypha,
   and a crash, a closed tab, the terminal dying or
   quitting, or a shutdown all leave that record marked
-  lost; a deliberate `/quit` does not. It lists the lost
-  sessions with a `pi --session` recipe each (a fresh pi
+  lost; a deliberate `/quit` does not. One a boot's end
+  took stays offered until it runs again, the person lets
+  it go or its hypha is sealed, whatever boots come
+  between, and one this machine's node says runs, is
+  parked or was carried away is left alone and named. It
+  lists the lost sessions with a `pi --session` recipe
+  each (a fresh pi
   on its hypha for one lost before pi saved it), then the
   sessions closed on purpose in the last day as a
   backstop. It lists only; `force` reopens the lost ones,

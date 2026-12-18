@@ -103,10 +103,36 @@ describe("the sessions nobody closed", () => {
 		});
 
 		const since = Date.parse("2026-10-28T00:00:00.000Z");
-		expect([...(await sessionsNobodyClosed(dir, since))].sort()).toEqual([
-			"justLost",
-			"open",
-		]);
+		const bootedLongAgo = () => Date.parse("2026-10-20T00:00:00.000Z");
+		expect(
+			[...(await sessionsNobodyClosed(dir, since, bootedLongAgo))].sort(),
+		).toEqual(["justLost", "open"]);
+	});
+
+	it("count one lost for as long past the later of its end and the machine's boot", async () => {
+		// A stop of sixteen days took every session; none could be brought
+		// back while the machine was off, so the boot starts their day.
+		const dir = await registry({
+			signalled: closed("signalled", "signalled"),
+			died: closed("died", "died"),
+			quit: closed("quit", "quit"),
+		});
+		const since = Date.parse("2026-11-12T00:00:00.000Z");
+		const bootedAfter = () => Date.parse("2026-11-12T06:00:00.000Z");
+		const bootedBefore = () => Date.parse("2026-11-11T06:00:00.000Z");
+
+		expect(
+			[...(await sessionsNobodyClosed(dir, since, bootedAfter))].sort(),
+			"lost before a boot inside the time given",
+		).toEqual(["died", "signalled"]);
+		expect(
+			[...(await sessionsNobodyClosed(dir, since, bootedBefore))],
+			"lost and booted before the time given",
+		).toEqual([]);
+		expect(
+			[...(await sessionsNobodyClosed(dir, since, () => undefined))],
+			"lost before the time given, on a machine that says no boot",
+		).toEqual([]);
 	});
 
 	it("count one parked for as long past the later of its park and the machine's boot", async () => {

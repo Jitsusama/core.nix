@@ -92,6 +92,7 @@ import { type RecordsRead, recordsOff } from "../../core/work/memory.ts";
 import { codesShown, oneLine } from "../../mesh/one-line.ts";
 import { automatedText } from "../automated.ts";
 import { questsDir } from "../paths.ts";
+import { recordStillOffered } from "../quest/sessions/boots-kept.ts";
 import { sessionRegistryDir } from "../quest/sessions/loaded.ts";
 import {
 	parseSessionRecord,
@@ -125,8 +126,9 @@ const READ_WITHIN_MS = 60_000;
 
 /**
  * How long a session that was lost, not closed on purpose, counts as
- * still here: a day, as long as the sweep keeps such a session's trees
- * for Restore to offer back.
+ * still here whatever restore says of it: a day, as long as the sweep
+ * keeps such a session's trees for Restore to offer back. Past it, one
+ * restore still offers counts as here all the same (`goneBy`).
  */
 const LOST_HERE_FOR_MS = 24 * 60 * 60_000;
 
@@ -198,6 +200,11 @@ export interface AlongPlaces {
 	readonly rosters?: typeof rostersRead;
 	/** Reads the tree records; off the thread by default (`recordsOff`). */
 	readonly read?: (dir: string) => Promise<RecordsRead>;
+	/**
+	 * Whether restore still offers a record's session back; by the boots
+	 * kept beside `registry` by default (`recordStillOffered`).
+	 */
+	readonly offered?: (record: SessionRecord) => boolean;
 }
 
 /** No tree of the quest's to go or to say. */
@@ -412,7 +419,16 @@ export async function questTreesAlong(
 		);
 	}
 	const kept = keptByHosts(places);
-	const gone = goneBy(sessions, kept.holds, (places.now ?? Date.now)());
+	const offered =
+		places.offered ??
+		((record: SessionRecord) =>
+			recordStillOffered(record, { registry: places.registry }));
+	const gone = goneBy(
+		sessions,
+		kept.holds,
+		(places.now ?? Date.now)(),
+		offered,
+	);
 	for (const record of sessions.values()) {
 		if (record.quest !== quest || record.sessionId === session) continue;
 		if (gone(record.sessionId)) continue;
@@ -700,14 +716,19 @@ function noSuch(error: unknown): boolean {
 /**
  * Whether a session has left this machine for good, by `records`
  * and the rosters' `kept`: it closed on purpose, or was lost over a
- * day before `now`. One a roster keeps, one parked, one whose record
- * is open, and one with no record here haven't, as far as anything
- * says.
+ * day before `now` and restore offers it back no more, as `offered`
+ * says. One a roster keeps, one parked, one whose record is open, and
+ * one with no record here haven't, as far as anything says. Until 18
+ * December 2026 a day alone decided: after a stop of sixteen days
+ * every session it took read as gone for good, so the first of a
+ * hypha's sessions carried elsewhere was taken for its last and took
+ * with it the trees its siblings, still to be restored, held.
  */
 function goneBy(
 	records: ReadonlyMap<string, SessionRecord>,
 	kept: ReadonlyMap<string, string>,
 	now: number,
+	offered: (record: SessionRecord) => boolean,
 ): (session: string) => boolean {
 	return (session) => {
 		if (kept.has(session)) return false;
@@ -716,7 +737,8 @@ function goneBy(
 		const { endReason } = record;
 		if (endReason === "quit" || endReason === "swapped") return true;
 		if (endReason === undefined || endReason === "parked") return false;
-		return now - Date.parse(record.closedAt) > LOST_HERE_FOR_MS;
+		if (now - Date.parse(record.closedAt) <= LOST_HERE_FOR_MS) return false;
+		return !offered(record);
 	};
 }
 

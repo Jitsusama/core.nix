@@ -242,9 +242,9 @@ describe("the sessions boots' ends took", () => {
 				boots,
 			);
 
-		expect(offered("cut-off")).toBe(true);
-		expect(offered("asleep")).toBe(true);
-		expect(offered("lost-again")).toBe(true);
+		expect(offered("cut-off"), "lost at the first boot's end").toBe(true);
+		expect(offered("asleep"), "parked through a boot's end").toBe(true);
+		expect(offered("lost-again"), "lost at the second's end").toBe(true);
 		expect(offered("crashed-midway"), "lost before its boot ended").toBe(false);
 		expect(offered("quit"), "closed on purpose").toBe(false);
 		expect(offered("cut-off", NO_BOOTS), "of a boot nobody read").toBe(false);

@@ -179,10 +179,11 @@ describe("the wake a parked session is given at its time", () => {
 		expect(
 			takeWoken(flow, TERN, NOON + 60_000),
 			"its start is its time's",
-		).toBe(true);
-		expect(takeWoken(flow, TERN, NOON + 60_000), "and no start after").toBe(
-			false,
-		);
+		).toEqual({});
+		expect(
+			takeWoken(flow, TERN, NOON + 60_000),
+			"and no start after",
+		).toBeUndefined();
 		expect(willOf(flow, OSPREY), "the other waits its pace").toEqual(
 			will(OSPREY, 1),
 		);
@@ -208,7 +209,10 @@ describe("the wake a parked session is given at its time", () => {
 
 		expect(wakeDue(flow, NOON, door)).toBeUndefined();
 		expect(woken).toEqual([]);
-		expect(takeWoken(flow, OSPREY, NOON), "no start is its time's").toBe(false);
+		expect(
+			takeWoken(flow, OSPREY, NOON),
+			"no start is its time's",
+		).toBeUndefined();
 	});
 
 	// On a worker machine its node wakes it and writes no note here, so
@@ -216,18 +220,25 @@ describe("the wake a parked session is given at its time", () => {
 	it("reads a start on a worker machine after its will's time as its time's, once", () => {
 		keepWill(flow, will(OSPREY, 1));
 
-		expect(takeWoken(flow, OSPREY, NOON), "no note, and no node's").toBe(false);
-		expect(takeWoken(flow, OSPREY, NOON, true), "its node woke it").toBe(true);
+		expect(
+			takeWoken(flow, OSPREY, NOON),
+			"no note, and no node's",
+		).toBeUndefined();
+		expect(takeWoken(flow, OSPREY, NOON, true), "its node woke it").toEqual({});
 		expect(willOf(flow, OSPREY), "the will is spent").toBeUndefined();
-		expect(takeWoken(flow, OSPREY, NOON, true), "no start after").toBe(false);
+		expect(
+			takeWoken(flow, OSPREY, NOON, true),
+			"no start after",
+		).toBeUndefined();
 	});
 
 	it("reads a start on a worker machine before its will's time as no wake at its time", () => {
 		keepWill(flow, will(OSPREY, -1));
 
-		expect(takeWoken(flow, OSPREY, NOON, true), "something else woke it").toBe(
-			false,
-		);
+		expect(
+			takeWoken(flow, OSPREY, NOON, true),
+			"something else woke it",
+		).toBeUndefined();
 	});
 
 	it("takes no turn for a seat it can't wake, so a telling still has the pace", () => {
@@ -254,10 +265,11 @@ describe("the wake a parked session is given at its time", () => {
 		parked.set(OSPREY, parkedFor(2));
 		wakeDue(flow, NOON, door);
 
-		expect(takeWoken(flow, OSPREY, NOON + WOKEN_WITHIN_MS), "too late").toBe(
-			false,
-		);
-		expect(takeWoken(flow, OSPREY, NOON + 1000), "and taken").toBe(false);
+		expect(
+			takeWoken(flow, OSPREY, NOON + WOKEN_WITHIN_MS),
+			"too late",
+		).toBeUndefined();
+		expect(takeWoken(flow, OSPREY, NOON + 1000), "and taken").toBeUndefined();
 	});
 
 	it("goes to no more sessions in a UTC day than the machine's most", () => {
@@ -281,7 +293,10 @@ describe("the wake a parked session is given at its time", () => {
 
 		expect(line).toBeUndefined();
 		expect(willOf(flow, OSPREY)).toEqual(will(OSPREY, 1));
-		expect(takeWoken(flow, OSPREY, NOON), "no start is its time's").toBe(false);
+		expect(
+			takeWoken(flow, OSPREY, NOON),
+			"no start is its time's",
+		).toBeUndefined();
 		expect(recorded()).toEqual([]);
 	});
 
