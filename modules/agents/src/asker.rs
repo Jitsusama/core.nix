@@ -77,6 +77,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
+pub mod keyed;
+
 /// The names quickshell's program goes by: Nix's wrapper runs the real
 /// one under this name, and an unwrapped build runs as itself.
 const SHELL_PROGRAMS: [&str; 2] = [".quickshell-wrapped", "quickshell"];

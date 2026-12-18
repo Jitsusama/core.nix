@@ -115,8 +115,8 @@ import { CLONE_PLACES, homeClones } from "./fence-home-clones.ts";
 import { heldByEachName, spellings } from "./fence-home-names.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
 import {
-	keptPathsFor,
-	keptThereFor,
+	keptArgsFor,
+	keptRefusesWrite,
 	type MachineKeeps,
 } from "./fence-machine-keeps.ts";
 import { NPMRC } from "./fence-npmrc.ts";
@@ -668,16 +668,13 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...devArgs(place, disk),
 	];
 	const configKept = configHomeKept(place, disk, laidFirst);
-	const machineKept = keptThereFor(place, disk);
+	const machineKept = keptArgsFor(place, disk, laidFirst);
 	const beforeHidden = [
 		...laidFirst,
 		// Last of what is bound, so no writable bind that holds it, as the
 		// session's own scratch or a tree it holds may, opens it again.
-		...[...configKept, ...machineKept].flatMap((kept) => [
-			"--ro-bind",
-			kept,
-			kept,
-		]),
+		...configKept.flatMap((kept) => ["--ro-bind", kept, kept]),
+		...machineKept,
 	];
 	const afterHidden = [
 		...npmrcArgs(place, disk),
@@ -703,7 +700,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 	const pinned = pinnedAbove(laid, place.home, disk, [
 		...named,
 		...configKept.filter((kept) => !within(kept, homeLed)),
-		...machineKept,
+		...mountsOf(machineKept).flatMap((mount) => mount.to ?? []),
 	]);
 	// The home's mounts again by each other name the mount table gives
 	// it, after all of them, so the whole disk's bind opens none by it.
@@ -1631,7 +1628,7 @@ export function fenceRefusesWrite(
 	// Before the trees are asked: one of these in a tree the session may
 	// write is still not its to write.
 	if ((place.configHome ?? []).some(inside)) return true;
-	if (keptPathsFor(place).some(inside)) return true;
+	if (keptRefusesWrite(path, place)) return true;
 	const caches = cachesWithin(place.home);
 	// A tree the broker lets this session write, though pi's state holds it.
 	const inTrees = brokerTreesRefuseWrite(path, place.trees, place.cwd, disk);

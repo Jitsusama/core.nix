@@ -6,7 +6,10 @@
 //! time, its memory now and at its most, the bytes it read and wrote
 //! and its processes. A list of the sessions says those counts of
 //! each session of this machine a hold of its own keeps, so whatever
-//! weighs one session against another has a figure to weigh by.
+//! weighs one session against another has a figure to weigh by. The
+//! kernel counts nothing of a scope's network: what a list says of
+//! that is what the machine's firewall counted of the scope, where
+//! it counts ([`traffic`]).
 //!
 //! The scope is read from the holder's own control group, as the
 //! kernel says it in the holder's `cgroup` file, and taken only where
@@ -39,6 +42,7 @@
 //! and kept by a clock of its own.
 
 mod log;
+pub mod traffic;
 pub mod trees;
 
 use std::collections::HashMap;
@@ -51,6 +55,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Held;
 use crate::record::Session;
+use traffic::{Tally, Traffic};
 
 /// How long a reading of a hold's scope is kept: a list asked inside
 /// it says that reading again, so a hold's files are read at most
@@ -103,6 +108,15 @@ pub struct Uses {
     /// none where its disk guard keeps no count of trees.
     #[serde(default)]
     pub trees: Option<trees::Trees>,
+    /// What the machine's firewall counted of the scope's traffic,
+    /// which runs from a `since` of its own; none where
+    /// `traffic_unsaid` says why.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traffic: Option<Traffic>,
+    /// Why no `traffic` is said, in one of [`traffic`]'s four words;
+    /// none beside a `traffic`, and from a node from before the key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traffic_unsaid: Option<String>,
 }
 
 /// Where a laying looks for a session's log.
@@ -172,9 +186,10 @@ pub fn lay(
     let kept = folders.entry(dir.to_owned()).or_default();
     kept.retain(|id, _| held.iter().any(|one| one.id == *id));
     let now = Instant::now();
-    // Read once a laying, and only where a hold is read.
+    // Each read once a laying, and only where a hold is read.
     let mut mounted_at = None;
     let mut logs = log::Logs::of(logged);
+    let mut tally = None;
     for session in sessions {
         if session.machine != machine || session.host.is_some() {
             continue;
@@ -191,8 +206,9 @@ pub fn lay(
             continue;
         }
         let root = mounted_at.get_or_insert_with(|| mounted(procs));
+        let tally = tally.get_or_insert_with(|| Tally::read(procs, jiff::Timestamp::now()));
         let mut uses = (root.as_deref())
-            .and_then(|root| read(root, procs, holding))
+            .and_then(|root| read(root, procs, holding, tally))
             .map(Box::new);
         // The log found for this hold before is its session's still
         // while it is a file; only a hold in a scope is looked for.
@@ -216,10 +232,16 @@ pub fn lay(
 }
 
 /// What the scope of `held` uses now, counted under `root`, where
-/// control groups are mounted; none where `held` runs in no scope of
-/// its own ([`scope_of`]).
-fn read(root: &Path, procs: &Path, held: &Held) -> Option<Uses> {
-    let scope = root.join(scope_of(procs, held)?);
+/// control groups are mounted, and what `tally` holds of its
+/// traffic; none where `held` runs in no scope of its own
+/// ([`scope_of`]).
+fn read(root: &Path, procs: &Path, held: &Held, tally: &Tally) -> Option<Uses> {
+    let group = scope_of(procs, held)?;
+    let (traffic, traffic_unsaid) = match tally.of(&group) {
+        Ok(counted) => (Some(counted), None),
+        Err(why) => (None, Some(why.to_owned())),
+    };
+    let scope = root.join(group);
     let counted = |name: &str| said(&scope.join(name), COUNT_MOST);
     let whole = |name: &str| -> Option<u64> { counted(name)?.trim().parse().ok() };
     let used = counted("cpu.stat").and_then(|stat| {
@@ -242,6 +264,8 @@ fn read(root: &Path, procs: &Path, held: &Held) -> Option<Uses> {
         processes,
         log_bytes: None,
         trees: None,
+        traffic,
+        traffic_unsaid,
     })
 }
 

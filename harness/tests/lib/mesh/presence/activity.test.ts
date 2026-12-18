@@ -17,6 +17,7 @@ import {
 } from "../../../../lib/mesh/presence.ts";
 import { localDay, noUsage } from "../../../../lib/mesh/usage.ts";
 import { wantId } from "../../../../lib/mesh/want.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
 let root: string;
@@ -229,7 +230,7 @@ describe("this session's peer", () => {
 		const dir = join(root, "presence");
 		mkdirSync(dir, { recursive: true });
 		const said = (changed: unknown) =>
-			writeFileSync(
+			lay(
 				join(dir, presenceFileName("s-2")),
 				JSON.stringify({ ...presence({ session: "s-2" }), changed }),
 			);
@@ -481,7 +482,7 @@ describe("this session's peer", () => {
 		const dir = join(root, "presence");
 		mkdirSync(dir, { recursive: true });
 		const said = (waits: unknown) =>
-			writeFileSync(
+			lay(
 				join(dir, presenceFileName("s-2")),
 				JSON.stringify({ ...presence({ session: "s-2" }), waits }),
 			);

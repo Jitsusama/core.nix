@@ -20,11 +20,16 @@ use crate::store::memory::Memory;
 /// What the node of `shared` told of sessions not said again: the group
 /// each finding went to, and its words.
 pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
+    told_saying(shared, &["hung up at", "is not presenting"])
+}
+
+/// Each finding the node of `shared` told that says one of `words`.
+pub(super) fn told_saying(shared: &Shared<Memory>, words: &[&str]) -> Vec<(String, String)> {
     let store = &shared.store;
     let mut told: Vec<(String, String)> = (store.message_ids(0).iter())
         .filter_map(|id| store.message(id))
         .filter_map(|body| crate::mesh::message(&body))
-        .filter(|told| told.text.contains("hung up at") || told.text.contains("is not presenting"))
+        .filter(|told| words.iter().any(|word| told.text.contains(word)))
         .map(|told| {
             let to: Vec<&str> = told
                 .groups

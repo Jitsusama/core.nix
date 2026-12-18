@@ -81,7 +81,7 @@ import {
 	isRefusedRun,
 } from "../../lib/internal/session/cut-off-record.ts";
 import { standBefore } from "../../lib/internal/session/stood-before.ts";
-import { waitedIn, waitedSaid } from "./waited.ts";
+import { waitedIn, waitedLaid, waitedSaid } from "./waited.ts";
 
 // The record's shape is shared with a move that ends a run, which reads
 // no sibling extension (lib/internal/session/cut-off-record.ts).
@@ -376,15 +376,29 @@ function ownResumeText(
 	time: (at: number) => string,
 	away?: boolean,
 ): string {
+	// Said last: «rerunning what still matters» is read before the
+	// one call that is not to be taken for a failure.
+	return `${stoppedAs(cut, time)}${diedWith(cut)}${CARRY_ON}${waitedSaid(cut, time, away)}`;
+}
+
+/** How a session's end found it, its time said by `time`. */
+function stoppedAs(cut: CutOff, time: (at: number) => string): string {
 	const when = endedWhen(cut, time);
-	const what = cut.runCarried
+	return cut.runCarried
 		? `${when}. Its host carried on the run it had under way, but nothing has taken up its background work.`
 		: cut.running
 			? `${when}, mid-run, and nothing has resumed it since.`
 			: `${when}, while it waited on background work, and nothing has resumed it since.`;
-	// Said last: «rerunning what still matters» is read before the
-	// one call that is not to be taken for a failure.
-	return `${what}${diedWith(cut)}${CARRY_ON}${waitedSaid(cut, time, away)}`;
+}
+
+/**
+ * What a session that rests on an ask to its person is laid of the
+ * cut-off, to read with its next turn in place of a run begun now
+ * (laid-at-landing.ts): what ended with it, and what a later run
+ * does about each.
+ */
+export function restingText(cut: CutOff, time: (at: number) => string): string {
+	return `${stoppedAs(cut, time)}${diedWith(cut)}${CARRY_ON_LATER}${waitedLaid(cut, time)}`;
 }
 
 /**
@@ -408,6 +422,10 @@ function endedWhen(cut: CutOff, time: (at: number) => string): string {
 /** What a session is told to do on its return. */
 const CARRY_ON =
 	" Read where your log stops and carry on from there, rerunning what still matters; a mesh hold still standing comes first. If another cell asked for this work, tell it once, by mesh, that you came back and what you carry on with.";
+
+/** What a session laid its cut-off is told to do once a run begins. */
+const CARRY_ON_LATER =
+	" With your next turn, read where your log stops and carry on from there, rerunning what still matters; a mesh hold still standing comes first. If another cell asked for this work, tell it then, once, by mesh, that you came back and what you carry on with.";
 
 /** The jobs that died with a session, said for its return, or nothing. */
 function diedWith(cut: CutOff): string {

@@ -26,10 +26,11 @@
 # twice. So a second tracer (index.bt) counts for the
 # same three minutes who made each block be copied: by tree, and by the
 # cgroup and command whose work it was, with the syncs and landed data that
-# cause it. It reads numbers the kernel keeps and no more of a file than the
-# first does. A kernel that lacks one of its probes costs the file only
-# that probe's counts, one it can't trace at all only the index's, and the
-# journal says which.
+# cause it. It reads numbers the kernel keeps and, of a file synced, the
+# number of the folder it is in, which says whose writing asked for the
+# sync; no name, argument or content, as the first reads none. A kernel
+# that lacks one of its probes costs the file only that probe's counts, one
+# it can't trace at all only the index's, and the journal says which.
 { lib, pkgs, ... }:
 let
   # What the unit runs, as root (dirtiers-as-root.sh).

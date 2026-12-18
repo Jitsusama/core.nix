@@ -4,6 +4,10 @@
  * comes back from that wait must follow nothing: entering the follower
  * then would stop the live runtime's follower and take its place, and
  * keep the replaced runtime's code answering for the session.
+ *
+ * What reached a session while it was down is handed to it during
+ * that wait, so a session long down is told so before the wait: a
+ * telling laid after it would follow the words it is there to explain.
  */
 
 import {
@@ -12,6 +16,9 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import reloadWorkflow from "../../../extensions/reload-workflow/index.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
+import { CAME_UP } from "../../../lib/internal/reload/came-up.ts";
+import { LONG_DOWN } from "../../../lib/internal/reload/long-down.ts";
 import { until } from "../../support/until.ts";
 
 const seen = vi.hoisted(() => ({
@@ -69,14 +76,26 @@ vi.mock(
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-/** One runtime of the extension, as pi would load it. */
-function runtime() {
+/**
+ * One runtime of the extension, as pi would load it, on a session
+ * whose log holds `branch`; `written` is what that log gains, each
+ * entry and message by its kind.
+ */
+function runtime(branch: unknown[] = []) {
 	const handlers = new Map<string, Handler[]>();
+	const written: string[] = [];
 	const pi = new Proxy(
 		{
 			events: createEventBus(),
 			on: (name: string, handler: Handler) => {
 				handlers.set(name, [...(handlers.get(name) ?? []), handler]);
+			},
+			appendEntry: (customType: string, data: unknown) => {
+				branch.push({ type: "custom", customType, data });
+				written.push(customType);
+			},
+			sendMessage: (message: { customType: string }) => {
+				written.push(message.customType);
 			},
 		} as Record<string, unknown>,
 		{ get: (held, name: string) => held[name] ?? (() => {}) },
@@ -86,7 +105,10 @@ function runtime() {
 		hasUI: true,
 		cwd: "/",
 		ui: { setStatus: () => {}, notify: () => {} },
-		sessionManager: { getSessionId: () => "the-session" },
+		sessionManager: {
+			getSessionId: () => "the-session",
+			getBranch: () => branch,
+		},
 	};
 	const fire = async (name: string) => {
 		for (const handler of handlers.get(name) ?? []) {
@@ -95,6 +117,7 @@ function runtime() {
 	};
 	return {
 		pi,
+		written,
 		start: () => fire("session_start"),
 		end: () => fire("session_shutdown"),
 	};
@@ -105,6 +128,31 @@ beforeEach(() => {
 	seen.followed.length = 0;
 	seen.laid.length = 0;
 	seen.following = Promise.resolve();
+});
+
+describe("a start on a log whose session went hours ago", () => {
+	it("tells the session it was long down while it still waits on git", async () => {
+		const one = runtime([
+			{
+				type: "custom",
+				customType: RESTARTING_ENTRY,
+				data: {
+					laid: "/store/abc-harness-0.1.0-57b8dfe4",
+					at: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+				},
+			},
+		]);
+		const started = one.start();
+		await until("the start waits on git", () => seen.waits.length === 1);
+
+		expect(one.written).toEqual([CAME_UP, LONG_DOWN]);
+		seen.waits[0]?.();
+		await started;
+		expect(
+			one.written.filter((kind) => kind === LONG_DOWN),
+			"and once only",
+		).toHaveLength(1);
+	});
 });
 
 describe("a start that waited on git while its runtime was replaced", () => {

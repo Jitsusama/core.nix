@@ -20,6 +20,10 @@ import {
 } from "../../../../extensions/quest-workflow/sessions/records.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import {
+	begunAs,
+	sayBegun,
+} from "../../../../lib/internal/fence/fence-begun.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import {
 	parseQuestFrontMatter,
@@ -248,6 +252,42 @@ describe("resolveStartup precedence", () => {
 		expect(resolution.source).toBe("explicit");
 		expect(resolution.questId).toBe(requested);
 		expect(process.env.QUEST_WORKFLOW_AUTOLOAD_ID).toBe(other);
+	});
+
+	// Red for a host: on 18 December two starts the background host held
+	// on the desktop stayed listed under their hyphae, so the census named
+	// no none with its why. The listing was moved by a hypha read from the
+	// process's environment, and a host's conversation is handed its hypha
+	// as a hint alone.
+	it("lists how a hosted start was begun under its session's id, by the hypha it was handed", async () => {
+		const hypha = await createQuest("Hosted");
+		const session = "019a0000-0000-7000-8000-000000000001";
+		const savedState = process.env.XDG_STATE_HOME;
+		process.env.XDG_STATE_HOME = join(tmpRoot, "state");
+		try {
+			const none = { fence: "none", why: "needs the desktop", by: "TERN01" };
+			sayBegun(hypha, { fence: "none", why: none.why, by: none.by });
+			expect(
+				process.env.QUEST_WORKFLOW_AUTOLOAD_ID,
+				"its environment names no hypha",
+			).toBeUndefined();
+
+			resolveStartup(
+				buildState(),
+				fakePi(),
+				ctxWith({ cwd: tmpRoot, sessionId: session }),
+				{ questId: hypha },
+			);
+
+			expect(begunAs(session), "where the census reads it").toEqual(none);
+			expect(
+				begunAs(hypha),
+				"its hypha's listing is taken off",
+			).toBeUndefined();
+		} finally {
+			if (savedState === undefined) delete process.env.XDG_STATE_HOME;
+			else process.env.XDG_STATE_HOME = savedState;
+		}
 	});
 
 	it("falls back to persisted history when there is no explicit request", async () => {

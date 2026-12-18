@@ -36,6 +36,7 @@ import Quickshell
 import QtQuick
 import "Hearing.js" as Hearing
 import "launcher" as Launcher
+import "launcher/ForYouClears.js" as Clears
 import "launcher/Reached.js" as Reached
 import "pieces" as Pieces
 
@@ -52,6 +53,13 @@ ShellRoot {
     function same(what, said, meant) {
         const was = JSON.stringify(said);
         expect(what, was === JSON.stringify(meant), `said ${was}, meant ${JSON.stringify(meant)}`);
+    }
+
+    // Whether d ends a row, as the launcher reads it (Operators.js's
+    // endingOf): the row itself or one of its acts is an ending.
+    function rowEnds(row) {
+        return (typeof row.operands === "function" ? row.operands() : row.verbs?.() ?? [])
+            .concat([row]).some(one => one.act === "ending");
     }
 
     // For You's rows as one run: what each of its menus holds, in the
@@ -6943,6 +6951,13 @@ ShellRoot {
             .filter(one => one.want?.address === "WANTB").map(one => [one.id, one.besides]);
         const drawsLook = [besideKeys(), pageLooks(),
             forYou().some(row => row.key === "on:waiting:want:WANTB")];
+        // It ends as he opens it and by nothing else, so dd on it says that, where it
+        // said "nothing to end" (O3RDTN's design, 2026-12-18).
+        const pageShown = now.looks.reading.concat(now.looks.waiting)
+            .find(one => one.want?.address === "WANTB") ?? null;
+        const pageClears = pageShown === null ? "" : Clears.said(
+            [now.waiting, now.waitingRows()[0]], [now.lookRow(pageShown, Date.now())],
+            row => rowEnds(row), Words.field.operators ?? {});
         // Its machine out of reach and no word of its session moved, it is heard out of
         // reach all the same: read then, that he saw it is kept and nothing is sent, where
         // heard as it stood in reach its "seen" went out to a machine no link reached.
@@ -7114,6 +7129,9 @@ ShellRoot {
             + "of its session moved, says so, riding nothing, and is kept as seen when read, "
             + "with nothing sent", pageRead,
             ["out of reach", true, 0, [`want:WANTB:approval@${besideAt}`]]);
+        root.same("dd on a look its session raised only to show him something says that "
+            + "opening it is what ends it", pageClears,
+            "only opening it ends this one \u00b7 \u21b5 open, and it's seen");
         root.same("and its machine back, its session is told it was seen, once, by the look's "
             + "own ask", pageBack, [["WANTB", `approval@${besideAt}`, "seen", "A Page"]]);
         Sessions.running = [];
@@ -7167,6 +7185,7 @@ ShellRoot {
         forYouIsFourMenus(toDo, lookAt);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
+        clearSaysWhyNot(toDo);
         doneKept(toDo);
         historyAddsUp(toDo);
         shut(piece, toDo);
@@ -9986,6 +10005,10 @@ ShellRoot {
                 && row.glyph !== Words.glyph("for-you:menu:needs"),
             JSON.stringify([row?.name, row?.note, row?.side, row?.forYou, toRead().length,
                 row?.glyph, Words.glyph("for-you:kind:read")]));
+        // Its own Return clears it and it has no ending, so dd says which key does.
+        same("dd on an answer that reached nobody says that only Return clears it",
+            Clears.said([], [row], one => rowEnds(one), Words.field.operators ?? {}),
+            "only Return clears this one \u00b7 \u21b5 clear");
         expect("it rings nothing and counts nowhere: the tray, the counts, home's row, what"
             + " needs him and the letters stand as they did, his to-do leading still",
             JSON.stringify(stands()) === JSON.stringify(before) && before[8].length === 1,
@@ -10212,6 +10235,45 @@ ShellRoot {
         // none once the last is back though that row still stands.
         root.same("somebody waits on him for sessions to reopen, never for a to-do alone",
             askedOf, [0, 1, 1, 0]);
+    }
+
+    // dd on a row of For You that it ends nothing on says why in that row's
+    // own words, where it said "nothing to end" on every one (O3RDTN's
+    // design, 2026-12-18: "dd is never met with silence"): one of each as
+    // Now draws it, and the foot's line for each word for word. Several
+    // rows taken at once say only that nothing ended, as does a row met
+    // with no step into For You.
+    function clearSaysWhyNot(toDo) {
+        const words = Words.field.operators ?? {};
+        WaitingOnYou.now = [toDo("Sign Off")];
+        WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: null }];
+        WaitingOnYou.asked = [toDo("Signed Off")];
+        WaitingOnYou.settled = { done: { "Signed Off": Date.now() - 3600000 } };
+        const forYou = now.waiting;
+        const menus = now.waitingRows();
+        const needs = menus[0];
+        const history = menus[3];
+        const entry = needs.verbs().find(row => row.name === "Sign Off");
+        const act = entry.verbs().find(row => row.act !== "ending");
+        const done = now.historyRows().find(row => row.key === "on:waiting:done:Signed Off");
+        const says = (trail, rows) => Clears.said(trail, rows, row => rowEnds(row), words);
+        const menu = "dd clears an entry, not a menu \u00b7 \u21b5 in";
+        same("dd on a menu, on History, on Later, on a History entry and on an act inside "
+            + "an entry each says why it ends nothing there",
+            [says([forYou], [needs]), says([forYou], [history]),
+                says([forYou, needs], [now.laterRow]), says([forYou, history], [done]),
+                says([forYou, needs, entry], [act])],
+            [menu, menu, menu, "History keeps this \u00b7 \u21b5 open",
+                "dd clears the entry, from its own line \u00b7 - up"]);
+        same("For You's own row is a menu too, and several rows taken or a row met with no "
+            + "step into For You say only that nothing ended",
+            [says([], [forYou]), says([forYou], [needs, history]), says([], [needs])],
+            [menu, "nothing to end", "nothing to end"]);
+        WaitingOnYou.now = [];
+        WaitingOnYou.later = [];
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        laid();
     }
 
     // For You's own rows are its four menus, always the four and in one

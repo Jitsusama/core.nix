@@ -604,8 +604,9 @@ a no that learnt nothing of it, to ask again. The script fetches main itself,
 so where main moved since `ready` read it and no yes was said of the head,
 what was said is of a main that is gone: it is told as that, never as main's
 own red, and the weighing `ready` makes again over a main that moved asks the
-counts over the newer. A yes of a head that moves `nix/counts.sh` or the
-script reads nothing of that move, and says so. Where a head brings its own
+counts over the newer. A yes of a head that moves `nix/counts.sh`, the
+reader of pages that rule runs from main's tree (`nix/pages.sh`) or
+the script reads nothing of that move, and says so. Where a head brings its own
 `nix/counts.sh` the script may build the head's reader, for ten minutes unless
 `MERGE_GATE_BUILD_SECONDS` says otherwise
 (`tools/merge-net/src/ready/lists.rs`).
@@ -1169,7 +1170,19 @@ on that list that main itself moved since the head parted from it, which
 nothing has run with both changes. A lock main moved by inputs
 `lock-after.txt` lets through counts as those inputs' areas and not the
 lock's, and an area sent through one test end to end holds none, nor
-does one whose tests are owed by their subtests. The pace
+does one whose tests are owed by their subtests. Nor does mycelium's
+own area, whose one test, `vm-desktop-moves-keep-their-window`, the
+list says a revert mends and guards no boot, unlock or sign-in: a
+head of `mycelium/` names it whole and is held to main by that, and
+any other head that has it named by its subtests keeps its pass,
+though main moves that folder every few minutes, 320 of a day's 1095
+merges, and on 18 December 2026 #14822 waited three hours on it. A
+move of main's there that breaks a window's keeping under such a head
+is met by the net after the merge. An area that names every test, the
+lock moved whole among them, holds that test as any other. A head
+held by an area is told the first of main's files there and how many
+more main moved, so one file among hundreds isn't read as the cause.
+The pace
 test's pass at the head, and the pass of any other test that needn't run
 again, stands while the
 head is no more than ninety minutes behind main, counted from the first

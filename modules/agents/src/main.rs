@@ -53,7 +53,6 @@ use terminal_kit::{Exit, Failure, Help};
 use agents::acts;
 use agents::arrangement::{Arrangement, Still};
 use agents::asks;
-use agents::cells;
 use agents::clock;
 use agents::feedback::{self, Landings};
 use agents::floor::Floor;
@@ -67,7 +66,7 @@ use agents::row::Words;
 use agents::seen::Seen;
 use agents::served::{Served, Tier};
 use agents::sources::{self, Heard, Paths};
-use agents::starts::{self, Keeping};
+use agents::starts::Keeping;
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
 use agents::turns::{Part, Turns};
@@ -88,35 +87,7 @@ use serde_json::{Value, json};
 /// with its headline, only while a watch names it (ready.rs).
 const DOMAIN: Domain = Domain {
     name: "agents",
-    kinds: &[
-        "row",
-        "head",
-        "summary",
-        "drawer",
-        "reopen",
-        "restoring",
-        "to-reopen",
-        "recent",
-        "landed",
-        "landed-drawer",
-        "landed-days",
-        "try",
-        // Served by no record now: the shell stopped reading the closed
-        // orchestrators' own records on 14 December 2026. It stays
-        // listed while a shell from before that may still be up, which
-        // names it among the kinds of its one watch and would have that
-        // watch refused whole, its rows with it, were the kind unknown.
-        "closed",
-        "agent-window",
-        "arrangement",
-        "kept-places",
-        "want",
-        wants::kept::ungiven::KIND,
-        wants::kept::answer_held::KIND,
-        "talks",
-        cells::KIND,
-        starts::KIND,
-    ],
+    kinds: agents::kinds::KNOWN,
     sole: &[],
     named_only: &["landed-drawer"],
 };
@@ -365,7 +336,8 @@ fn own(
             let on = (now, pressed);
             return Some(unreached::kept(&wants, said, answered, on, &told));
         }
-        acts::steer_for(said, (&landings, &routes), now).map(|steer| {
+        wants::relayed::talk_refused(said, &routes).or_else(|| {
+            let steer = acts::steer_for(said, (&landings, &routes), now)?;
             let _ = told.send(Heard::Asked);
             let answer = match &node {
                 Some(node) => acts::done_by(steer, node, pressed),
@@ -374,7 +346,7 @@ fn own(
             if node_took(&answer) {
                 let _ = told.send(Heard::Asked);
             }
-            answer
+            Some(answer)
         })
     })
 }

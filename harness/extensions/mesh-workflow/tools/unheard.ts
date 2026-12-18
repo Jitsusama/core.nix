@@ -1,25 +1,29 @@
 /**
- * Why a send leaves out the addresses no presence holds: what stands
- * of each the records know as a cell's (lib/mesh/known-cell.ts), and
- * for one no record knows, that nobody in this realm goes by it.
+ * What a send does with the addresses no presence holds: one the
+ * records know as a cell's (lib/mesh/known-cell.ts) is written to and
+ * said as kept unless a record says the cell ended, and then it is
+ * left out with what stands of it; one no record knows is left out as
+ * an address nobody in this realm goes by.
  *
- * Such a send is refused and not written to be held: a cell whose
- * machine is only out of reach is written to as any peer is for as
- * long as its presence is kept here (lib/mesh/liveness.ts), and one
- * that spoke within
- * the hour is written to and read when it is back (send.ts,
- * knownLately). An address reaches this refusal once neither holds,
- * so nothing says a session will ever read what is written to it, and
- * a sender that took such a line as sent waited on its answer
- * (2026-11-01). Refused, it is the tool's error, and its words name
- * the live cell to send to in its place.
+ * A machine's not telling of an address is not its cell's end. Until
+ * 18 December 2026 every such send was refused, since nothing then
+ * showed that a line written to an address no machine tells of is
+ * read where its session lands; a node now holds such a line an hour
+ * and sends it on where a session comes to answer to the address. On
+ * that day five sends from one session were refused to five live
+ * cells, whose presences its machine's node had let go as its link
+ * changed hands. So only an end a session said, or a sealed hypha,
+ * leaves a known cell out. What is kept is said as kept and unread,
+ * since a sender that took an unread line as heard waited on its
+ * answer (2026-11-01). A refusal is the tool's error, and its words
+ * name the live cell to send to in its place.
  *
  * A record is looked for where a recall looks: the hyphae's folder on
  * this machine, and this machine's node, asked the tag as a recall
  * asks a need's words and for no longer than a lost need's refusal
  * waits on the records.
  *
- * A finding refused for one such cell alone is not left there: it
+ * A finding refused for one ended cell alone is not left there: it
  * goes on by itself the way the refusal names
  * (lib/mesh/finding-goes-on.ts), to the other cells showing a presence
  * on that cell's hypha, or with none, to a need about the hypha. What
@@ -41,8 +45,11 @@ import {
 } from "../../../lib/mesh/finding-goes-on.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import {
+	becameOf,
+	type CellAsker,
 	hyphaOfTag,
 	type KnownCell,
+	keptSaid,
 	knownCellSaid,
 } from "../../../lib/mesh/known-cell.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
@@ -86,14 +93,16 @@ function within<T>(
  * and the machine its session was last on: the node's word of where
  * it went, or the record's newest session's where that started since
  * or no node says; and with the node's word, the carry it says the
- * session was let go in, where that names a machine. Nothing where no
- * record knows it. The node is asked
+ * session was let go in, where that names a machine; and what that
+ * session's last presence said, an end or a link that dropped, and
+ * the cell a record names as asking for it, the sender apart. Nothing
+ * where no record knows it. The node is asked
  * the tag itself and for every row it gives, since a hypha that only
  * says the tag may be named before the one that goes by it. The
  * node is waited on for what is left of {@link NEED_WAIT_MS} once the
  * folder is read, however many things it is asked.
  */
-async function knownCell(
+export async function knownCell(
 	at: Looking,
 	address: string,
 	present: readonly Presence[],
@@ -128,6 +137,13 @@ async function knownCell(
 				});
 	if (hypha === undefined && gone === undefined) return undefined;
 	const mine = new Set(at.peer.addresses);
+	const last = went ? gone?.last : undefined;
+	const asker: CellAsker | undefined =
+		hypha !== undefined && "asker" in hypha && hypha.asker !== undefined
+			? { address: hypha.asker, by: "record" }
+			: last?.startedBy === undefined
+				? undefined
+				: { address: last.startedBy, by: "node" };
 	const on =
 		hypha === undefined
 			? []
@@ -144,6 +160,15 @@ async function knownCell(
 		...(machine === undefined ? {} : { machine, went }),
 		...(stands === undefined ? {} : { stands }),
 		...(carried === undefined ? {} : { carried }),
+		...(last?.ended === undefined ? {} : { endedAt: last.ended }),
+		...(last?.unreachableSince === undefined || last.ended !== undefined
+			? {}
+			: { quietSince: last.unreachableSince }),
+		...(asker === undefined ||
+		asker.address === address ||
+		mine.has(asker.address)
+			? {}
+			: { asker }),
 		on,
 	};
 }
@@ -158,32 +183,59 @@ function nobodyText(unheard: readonly string[], flows: readonly string[]) {
 	return `no session in this realm goes by ${names}, there or ended. Realms are kept apart, so a session in another realm can't be reached from here, and a mistyped address reaches nobody. mesh_groups lists who is here${elsewhere}`;
 }
 
+/** What a send does with the homes no presence holds. */
+export interface Unheard {
+	/** The homes left out: a cell a record says ended, or nobody's. */
+	readonly unheard: readonly string[];
+	/** Why they are left out, where any is. */
+	readonly unheardSaid?: string;
+	/** The homes written to with no presence, as cells no record says ended. */
+	readonly unended: readonly string[];
+	/** What the sender is told of each so written to. */
+	readonly unendedNotes: readonly string[];
+}
+
 /**
- * Why a send leaves out `unheard`, the homes no presence holds: each
- * the records know as a cell's said as it stands, and the rest as
- * addresses nobody in this realm goes by. The cells known are told to
- * the session's `leftOut`, where it has one.
+ * What a send does with `silent`, the homes no presence holds: each
+ * the records know as a cell's is kept where no record says it ended,
+ * and left out and said as it stands where one does; the rest are
+ * left out as addresses nobody in this realm goes by. The cells left
+ * out are told to the session's `leftOut`, where it has one.
  */
-export async function unheardText(
+export async function unheardRead(
 	at: Looking,
-	unheard: readonly string[],
+	silent: readonly string[],
 	present: readonly Presence[],
-): Promise<string> {
+): Promise<Unheard> {
+	if (silent.length === 0)
+		return { unheard: [], unended: [], unendedNotes: [] };
+	const now = new Date();
 	const looked = await Promise.all(
-		unheard.map(async (home) => ({
-			home,
-			known: await knownCell(at, home.slice(1), present),
-		})),
+		silent.map(async (home) => {
+			const known = await knownCell(at, home.slice(1), present);
+			const ended = known !== undefined && becameOf(known, now) === "ended";
+			return { home, known, ended };
+		}),
 	);
+	const kept = looked.filter(({ known, ended }) => known && !ended);
+	const left = looked.filter(({ ended }) => ended);
 	const nobody = looked
 		.filter(({ known }) => known === undefined)
 		.map(({ home }) => home);
-	at.leftOut?.(looked.flatMap(({ known }) => (known ? [known] : [])));
+	at.leftOut?.(left.flatMap(({ known }) => (known ? [known] : [])));
 	const flows = nobody.length > 0 ? ((await at.flows?.()) ?? []) : [];
-	return [
-		...looked.flatMap(({ known }) => (known ? [knownCellSaid(known)] : [])),
+	const said = [
+		...left.flatMap(({ known }) => (known ? [knownCellSaid(known, now)] : [])),
 		...(nobody.length > 0 ? [nobodyText(nobody, flows)] : []),
-	].join(" And ");
+	];
+	return {
+		unheard: [...left.map(({ home }) => home), ...nobody],
+		...(said.length > 0 ? { unheardSaid: said.join(" And ") } : {}),
+		unended: kept.map(({ home }) => home),
+		unendedNotes: kept.flatMap(({ known }) =>
+			known ? [keptSaid(known, now)] : [],
+		),
+	};
 }
 
 /** mesh_send as a session's tool calls it. */

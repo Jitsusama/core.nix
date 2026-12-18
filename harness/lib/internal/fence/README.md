@@ -56,10 +56,30 @@ would miss what another binds over it.
   runtime folder that the fence's root empties, or else a folder of
   pi's state the fence holds read-only, so no fenced command can plant
   code that node runs outside the fence.
-- **`compile-cache-sweep.ts`**: removes what node's cache in the
-  runtime folder holds that nothing read or wrote for a day, at most
-  once an hour, since each install adds a set of entries and that
-  folder is memory.
+- **`compile-cache-sweep.ts`**: keeps node's cache in the login's
+  runtime folder bounded, since that folder is memory every session
+  shares and nothing can write there once it is full: each install
+  adds a set of entries, and on a machine that is itself the fence so
+  does every node a session's command runs, for each file of each
+  tree. The rule: an entry neither read nor written for a day goes;
+  while the entries hold more than an eighth of that memory, or more
+  than 2 GiB, the least lately read or written go first until they
+  hold no more, but never one read or written within the hour; and a
+  version's folder whose every entry went as unused, or that stood
+  empty and unchanged for a day, goes whole. Only a plain file in the
+  cache's folder or a version's is taken: no link is followed or
+  removed, no folder below a version's entered, and a cache that is
+  a link or another account's is left whole. A miss costs a compile,
+  never a start. One pass runs on a machine at a time, by a hold in
+  the folder (which a folder with no room for it is walked without),
+  an hour after the last began, 500,000 entries or 4 GiB
+  at the most, in a process of its own that a session starts as a
+  run of its ends (`scripts/age-compiled-code.ts`), on a machine
+  with a pi host or without: no start walks the cache.
+- **`compiled-code.ts`**: the caches of compiled code this machine's
+  pis share, the temporary folder's and the runtime folder's, each
+  with its pass, so the session that starts the passes and the
+  program that runs them look at the same folders.
 - **`compile-cache-aging.ts`**: removes what node's cache in pi's
   state holds that nothing read or wrote for a week, and a version's
   folder left empty and unchanged that long, at most once a day, or
@@ -81,7 +101,8 @@ would miss what another binds over it.
   whole. One pass runs on a machine at a time, by a hold in the
   folder, an hour after the last began, 20,000 files or 256 MiB at
   the most, in a process of its own that a session starts as a run
-  of its ends (`scripts/age-temp-code.ts`). node's folder there is
+  of its ends (`scripts/age-compiled-code.ts`), by the pass both
+  caches share (`files/least-used.ts`). node's folder there is
   left: it held 8.6 MB where jiti's held gigabytes.
 - **`fence-dev.ts`**: the session's own writable copies of dev's
   settings and git's global settings, one set for each pi process,
@@ -216,7 +237,11 @@ would miss what another binds over it.
   by `lib/mesh/fence-lowering.ts`). A hypha's listing speaks only for the start it
   was written for, within minutes of it, and the next start there
   that says no none takes it off, so a none said once lifts no fence
-  declared later.
+  declared later. The session's own start moves its listing under
+  its id, by the hypha it was handed to load
+  (`extensions/quest-workflow/lifecycle.ts`), which a host's
+  conversation has as a hint and never in its environment; a refusal
+  reads its way back by the session's id as it is said.
 - **`fence-begun-again.ts`**: what a start that begins an ended
   session again with none does about the fence its node kept for it:
   the listings read first and put back where the node refuses to
@@ -413,9 +438,30 @@ would miss what another binds over it.
   can't keep is left out and said while the rest stand, a store's
   missing code is made empty before a command could make it, and a
   place that hands no keeps is read the machine's.
+- **`fence-kept-git.ts`**: what the agent fence lays in each of those
+  git folders besides, so no command makes a `commondir` there that
+  sends git outside to settings of its own: the top bound read-only,
+  what a commit and a fetch write and its `worktrees` bound back, and
+  each worktree's `commondir`, `gitdir` and `config.worktree`
+  read-only with its folder pinned. A writer of a session on such a
+  machine reads there what that costs a fenced git: in a kept store's
+  own top `HEAD`, `index`, `packed-refs`, `FETCH_HEAD` and `shallow`
+  are refused, so a commit in its main checkout and a fetch run in the
+  store itself fail (run them from a worktree); deleting any branch
+  or tag, packed or not, and packing refs fail (the work tool does
+  them); no fenced git tidies such a store, `git gc` dying on
+  `gc.pid.lock` while the fetch that set it off still ends 0;
+  removing a worktree that was already there takes its files and
+  fails on its git folder, and moving one moves the tree and fails to
+  write where it went, until a `git worktree repair` outside (give a
+  tree back through the work tool). Where a node starts a whole pi
+  inside one fence, the work tool's git is inside it and refused the
+  same. A store with more than 500 worktrees has `worktrees`
+  read-only whole.
 - **`fence-git-code.ts`**: a git folder's entries by what they are to
-  the fence: those that make git run code, kept read-only, and those a
-  commit writes, bound back writable in a repository kept whole.
+  the fence: those that make git run code, kept read-only, those a
+  commit writes, bound back writable in a repository kept whole, and
+  those of a worktree's own git folder that send git elsewhere.
 - **`fence-gcloud-ssh.ts`**: the session's copies of what gcloud's ssh
   writes in `~/.ssh`: its known hosts, bound writable and brought up to
   date before each command, and a stand-in for its private key, so

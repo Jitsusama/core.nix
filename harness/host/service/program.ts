@@ -16,7 +16,7 @@ import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { RolledCode } from "../../lib/core/session/host.ts";
-import { stateDir } from "../../lib/internal/paths.ts";
+import { runtimeDir, stateDir } from "../../lib/internal/paths.ts";
 import { keepViewerClosed } from "../../lib/internal/quest/reopening/closed-viewers.ts";
 import { sayLoaded } from "../../lib/internal/reload/said.ts";
 import {
@@ -30,7 +30,8 @@ import {
 	warmSessions,
 } from "../engine/index.ts";
 import { startProfiler } from "../screen/start-profile.ts";
-import { CHILD_FLAG, hostKey, hostRealm } from "./address.ts";
+import { CHILD_FLAG, type HostKind, hostKey, hostRealm } from "./address.ts";
+import { cameBackPath, sayCameBack, waitsOnBackground } from "./came-back.ts";
 import {
 	type ChildHost,
 	childHost,
@@ -40,6 +41,7 @@ import {
 } from "./child.ts";
 import { childPolicyFile, watchedChildPolicy } from "./child-policy.ts";
 import { systemdUnits } from "./child-units.ts";
+import type { HostIdentity } from "./dispatch.ts";
 import { hostProof } from "./proof.ts";
 import { followWhatStarts } from "./restart.ts";
 import { hostRoot } from "./rollout.ts";
@@ -193,6 +195,48 @@ export function sayHostRuns(
 }
 
 /**
+ * Say beside the host's socket which version it came back on, as a
+ * ready host that is no child does, so its realm's other host can go
+ * after it (came-back.ts). One that can't be written is reported: the
+ * host serves on, and the attended host waits on what was last said.
+ */
+export function sayHostCameBack(
+	host: HostIdentity,
+	env: NodeJS.ProcessEnv,
+	report: (error: unknown) => void,
+	root: string = hostRoot(),
+): void {
+	try {
+		sayCameBack(cameBackPath(host.key, runtimeDir(env)), { host, root });
+	} catch (error) {
+		report(
+			new Error("pi-host: couldn't say which version it came back on", {
+				cause: error,
+			}),
+		);
+	}
+}
+
+/**
+ * How a host of `kind` asks whether its restart onto other host code
+ * must wait for a host that goes first: the attended host waits for its
+ * realm's background host, so a swap is read on that one before the
+ * host the person watches moves, and a background host for none.
+ */
+export function goesAfter(
+	kind: HostKind,
+	env: NodeJS.ProcessEnv,
+	root: string = hostRoot(),
+): (() => Promise<string | undefined>) | undefined {
+	if (kind !== "attended") return undefined;
+	return waitsOnBackground({
+		realm: hostRealm(env),
+		root,
+		runtimeDir: runtimeDir(env),
+	});
+}
+
+/**
  * Start the host: judge its configuration, then serve until a stop
  * signal. A configuration refused rejects with HostMisconfigured before
  * anything is held, named or listening.
@@ -301,6 +345,8 @@ export async function startHostProgram(
 			units: systemdUnits,
 			policy: (key) => watchedChildPolicy(childPolicyFile(key), report),
 		},
+		// Read by the realm's other host, which goes after this one.
+		cameBack: (host) => sayHostCameBack(host, env, report),
 		// One conversation's throw ends only it, never the host's other conversations.
 		faults: process,
 		// One with no screen has none to contain it in, so it is contained as it is.
@@ -333,9 +379,11 @@ export async function startHostProgram(
 	// The host's own code and pi move only as it restarts, so it restarts
 	// itself once either would differ and nobody would notice.
 	const { exitToRestart, restarts } = restartingByExit(run, report);
+	const after = goesAfter(hostKind(argv), env);
 	const unfollow = await followWhatStarts({
 		serving: run.serving,
 		exitToRestart,
+		...(after ? { goesAfter: after } : {}),
 		// runHost answers only once its engine is made.
 		background: () => engine?.background() ?? 0,
 		holding: () => engine?.holding() ?? [],

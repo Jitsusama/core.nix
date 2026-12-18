@@ -83,6 +83,21 @@ export function droppedNames(dropped: readonly string[]): string {
 	return ` (dropped, their session files gone: ${dropped.join(", ")})`;
 }
 
+/**
+ * Say how long the loop held past a beat, of the watchdog's `timeout`,
+ * and how many of the conversations `held` were mid-turn, so a stall
+ * can be laid beside what those turns ran.
+ */
+export function heldLine(
+	late: number,
+	timeout: number,
+	held: readonly { readonly state: string }[],
+): string {
+	const seconds = (ms: number) => (ms / MS_PER_SECOND).toFixed(1);
+	const busy = held.filter(({ state }) => state === "busy").length;
+	return `the loop held ${seconds(late)} s past a watchdog beat, of the ${seconds(timeout)} s systemd waits, with ${busy} of ${held.length} conversations mid-turn`;
+}
+
 /** A stopping host's status in words, while it parks what it runs. */
 export function stoppingStatus(parking: number): string {
 	return `stopping, parking ${conversations(parking)}`;

@@ -108,11 +108,14 @@
  * for good, so work they took up after it was made would close on
  * the session's word, and the log is read as it closes, as it was
  * as the hypha was made. So are the logs of its other sessions
- * (lib/internal/quest/sessions/wrote-in-another.ts): a line of theirs in any of them
- * holds it the same way. One of them this machine can't read says
- * nothing either way, and a maybe is no reason to ask them: the hypha
+ * (lib/internal/quest/sessions/wrote-in-another.ts): the newest line
+ * they typed in one holds it where it has no finished reply. One
+ * this machine can't read says nothing either way, and a maybe is no
+ * reason to ask them: the hypha
  * stays open with no row, and its session is told to have it closed
- * where the log can be read. And one whose record names no asker, read
+ * where the log can be read, unless the machine that keeps the log says
+ * its word of that session (lib/internal/quest/sessions/lines-said.ts).
+ * And one whose record names no asker, read
  * as a cell's by the cell its work split from, is held as theirs
  * where the session's node may say they asked its start
  * ({@link startAtSeal}). One whose record names nobody at all is
@@ -182,11 +185,7 @@ import {
 	cellAskedAtBirth,
 	cellSeededAtBirth,
 } from "../sessions/cell-asked-at-birth.ts";
-import {
-	HELD_AS_THEIRS,
-	maybeTheirs,
-	namesNobody,
-} from "../sessions/held-as-theirs.ts";
+import { HELD_AS_THEIRS, namesNobody } from "../sessions/held-as-theirs.ts";
 import {
 	askedAnew,
 	backRefused,
@@ -201,6 +200,7 @@ import {
 	heldByWriting,
 	journalHeld,
 	journalLeftOut,
+	staysUnread,
 } from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
@@ -723,7 +723,9 @@ export function sealHeld(
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		return refuse(
-			why ? maybeTheirs(named, action) : namesNobody(named, action, onIt),
+			why
+				? staysUnread(quest, named, action)
+				: namesNobody(named, action, onIt),
 		);
 	}
 	const theirs = why.opens(named);

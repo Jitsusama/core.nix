@@ -46,7 +46,10 @@ import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
-/** The cell a need about a carry is found at first, and the next. */
+/**
+ * The cell a need about a carry is found at first, and the next: each
+ * works on two words of a need about a carry, a session and a watch.
+ */
 const FIRST = { key: "cell:5HJZ8Z", title: "Carry a Session" };
 const NEXT = { key: "cell:K205V7", title: "Watch a Carry" };
 
@@ -228,7 +231,11 @@ describe("a need its taker says is not its work", () => {
 		peer("session-k", ["K205V7"], []);
 		const env = await node([asker, ...cells], ties);
 		const started = await startSession(env);
-		await askingNeed(started.tools, "Does a carry keep its tree?", "carry");
+		await askingNeed(
+			started.tools,
+			"Does a carry keep its tree?",
+			"carry session watch",
+		);
 		const need = needSent();
 		const took = need.to[0]?.slice(1) ?? "";
 		return { ...started, need, took };
@@ -255,7 +262,7 @@ describe("a need its taker says is not its work", () => {
 			omni: { need: { id: idOf(need), passed: [took] } },
 		});
 		expect(handed(sent, word)[0]?.message.content).toContain(
-			`(The mesh, not its sender: ${took} said need ${idOf(need)} is no work of its own. So it was sent on as [${onward ? shortId(onward) : ""}]. The need, about carry, went to ${next}`,
+			`(The mesh, not its sender: ${took} said need ${idOf(need)} is no work of its own. So it was sent on as [${onward ? shortId(onward) : ""}]. The need, about carry watch, went to ${next}`,
 		);
 		expect(keptNeeds().at(-1)).toMatchObject({
 			need: idOf(need),
@@ -273,7 +280,7 @@ describe("a need its taker says is not its work", () => {
 		);
 		const { emit, sent } = await startSession(env);
 		await findNeedRoad({ emit })?.({
-			about: "carry",
+			about: "carry session watch",
 			text: "Does a carry keep its tree?",
 		});
 		const need = needSent();
@@ -358,6 +365,113 @@ describe("a need its taker says is not its work", () => {
 	});
 });
 
+describe("a need turned away by the cell it reached by one word alone", () => {
+	/**
+	 * The need counted on 18 December 2026 and the cells its asker's
+	 * node listed that worked on a word of it: one on mesh, tied to the
+	 * asker, two on live and five on session, two of those ended. It
+	 * woke the three live ones in turn, each by one word, and each said
+	 * it was no work of its own.
+	 */
+	const ABOUT =
+		"mesh send refused, no session by that address, hypha growing with no live cell";
+	const CHECKS = { key: "cell:5HJZ8Z", title: "Checks for the Mesh" };
+	const ON_LIVE = [
+		{ key: "cell:K205V7", title: "Every Merge Live Within the Hour" },
+		{ key: "cell:J7XHQN", title: "A Live Map of the Network" },
+	];
+	const ON_SESSION = [
+		{ key: "cell:W4S0N3", title: "Carry a Session" },
+		{ key: "cell:K3M9PD", title: "Key a Session by Its Talk" },
+		{ key: "cell:Q2R8TV", title: "A Session Off One Thread" },
+		{ key: "cell:D6F1ZC", title: "Weigh an Agent Session" },
+		{ key: "cell:H9B4YN", title: "A Session Signs as Its Writer" },
+	];
+
+	/** The asker's session with the need sent, to the cell on the mesh. */
+	async function counted(others: object[] = []) {
+		peer("session-c", ["5HJZ8Z"], []);
+		peer("session-k", ["K205V7"], []);
+		peer("session-j", ["J7XHQN"], []);
+		for (const address of ["W4S0N3", "K3M9PD", "Q2R8TV", "B8NT92"]) {
+			peer(`session-${address}`, [address], []);
+		}
+		const env = await node(
+			[asker, CHECKS, ...ON_LIVE, ...ON_SESSION, ...others],
+			[tiedTo("5HJZ8Z")],
+		);
+		const started = await startSession(env);
+		await askingNeed(started.tools, "Why was my send refused?", ABOUT);
+		return { ...started, need: needSent() };
+	}
+
+	it("wakes one cell, not three: it goes on to no cell that works on one word of it", async () => {
+		const { sent, need } = await counted();
+		expect(need).toMatchObject({
+			to: ["@5HJZ8Z"],
+			omni: { need: { by: ["mesh"] } },
+		});
+
+		const word = turnedAway(need, "5HJZ8Z");
+
+		await until(
+			"the word is handed over",
+			() => handed(sent, word).length === 1,
+		);
+		expect(handed(sent, word)[0]?.message.content).toContain(
+			"It was sent on to no cell. Not sent: turned away by 5HJZ8Z, which it reached by mesh alone; no other cell shares two words of it. It is counted as lost and passed to nobody in its place.",
+		);
+		expect(handed(sent, word)[0]?.message.content).not.toMatch(
+			/No cell works on [^.]*(session|live)/,
+		);
+		expect(ownSent(), "no second cell is written to").toHaveLength(1);
+		expect(keptNeeds().at(-1), "the measure counts it lost").toMatchObject({
+			need: idOf(need),
+			fit: null,
+			notMine: ["5HJZ8Z"],
+		});
+	});
+
+	it("goes on to a cell that shares two words of it, and past that one to no cell by one word", async () => {
+		const { sent, need } = await counted([
+			{ key: "cell:B8NT92", title: "A Session Stays Live Through a Switch" },
+		]);
+
+		const first = turnedAway(need, "5HJZ8Z");
+
+		await until(
+			"the first word is handed over",
+			() => handed(sent, first).length === 1,
+		);
+		const [, onward] = ownSent();
+		if (onward === undefined) throw new Error("the need went on to no cell");
+		expect(onward).toMatchObject({
+			to: ["@B8NT92"],
+			omni: {
+				need: {
+					by: ["session", "live"],
+					passed: ["5HJZ8Z"],
+					alone: { cell: "5HJZ8Z", word: "mesh" },
+				},
+			},
+		});
+		expect(handed(sent, first)[0]?.message.content).not.toMatch(
+			/No cell works on [^.]*mesh/,
+		);
+
+		const second = turnedAway(onward, "B8NT92");
+
+		await until(
+			"the second word is handed over",
+			() => handed(sent, second).length === 1,
+		);
+		expect(handed(sent, second)[0]?.message.content).toContain(
+			"It was sent on to no cell. Not sent: 5HJZ8Z, B8NT92 said it is no work of theirs; it reached 5HJZ8Z by mesh alone, and no other cell shares two words of it.",
+		);
+		expect(ownSent()).toHaveLength(2);
+	});
+});
+
 describe("a need every cell that works on it turned away, on a worker machine", () => {
 	it("starts a cell of its own through the session's node", async () => {
 		peer("session-c", ["5HJZ8Z"], []);
@@ -385,7 +499,7 @@ describe("a need every cell that works on it turned away, on a worker machine", 
 			() => handed(sent, word).length === 1,
 		);
 		expect(handed(sent, word)[0]?.message.content).toContain(
-			"5HJZ8Z said it is no work of its own, and no other cell works on a word of it. So a cell was started for it, with nobody's word: a lane of its own on skiff, held there as 221afaaf.",
+			"turned away by 5HJZ8Z, which it reached by carry alone; no other cell shares two words of it. So a cell was started for it, with nobody's word: a lane of its own on skiff, held there as 221afaaf.",
 		);
 		expect(readFileSync(standIn.asked, "utf8")).toContain(
 			`A need no live cell holds started this session (need ${id}`,
