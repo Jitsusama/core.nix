@@ -14,6 +14,8 @@ use crate::stand_in::Process;
 
 // The same, asked by the machine's name of the sessions named.
 mod by_name;
+// A list asked over and over, which copies and writes anew what moved.
+mod lines_kept;
 // The bytes the session's own log holds, said beside it.
 mod log_said;
 // What the machine's firewall counted of the scope's traffic.
