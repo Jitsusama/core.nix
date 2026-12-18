@@ -191,6 +191,16 @@ QtObject {
                 at: "1970-01-01T00:00:01.000Z" } })] }, say).map(one => [one.how, one.at]),
             [["gone", 1000]]);
 
+        // Show Them, the margin's act and its chord, ends what waits and reads none
+        // of it, which the journal says once a press by how many waited, so it reads
+        // beside the markings no key of his made, of which there are to be none. A
+        // press with none waiting ended nothing and says nothing.
+        check(failures, "Show Them says how many it ended and that it read none, and nothing "
+            + "where none waited",
+            [Lately.shownSaid(2), Lately.shownSaid(1), Lately.shownSaid(0)],
+            ["Now: waiting notices ended by Show Them, none read: 2",
+                "Now: waiting notices ended by Show Them, none read: 1", ""]);
+
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

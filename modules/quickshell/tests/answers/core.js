@@ -234,66 +234,8 @@ function run(failures) {
     machine("two tells said together are no hold taken back", Standing.toldCut(
         [["refused words here now", ""], ["Name Of It", "said long words here", "alert"]],
         keysWide, 20), [["refused\u2026", ""], ["Name Of It", "said long words here", "alert"]]);
-    // On the find they give way by need instead, the words named first
-    // going first, in their order, wherever they're drawn: the
-    // completion, whose ghost the line shows, then next time, and
-    // Tab in never, though it's drawn furthest from Return so nothing
-    // slides as it comes and goes (VKCF3Z, 2026-11-06).
-    const findKeys = [["\u21b5", "start"], ["Ctrl+]", "in"], ["Ctrl+Y", "complete"],
-        ["Super+\u21b5", "next time"]];
-    for (const [room, kept] of [
-        [54, "\u21b5 Ctrl+] Ctrl+Y Super+\u21b5"],
-        [40, "\u21b5 Ctrl+] Super+\u21b5"],
-        [30, "\u21b5 Ctrl+]"],
-        [5, "\u21b5 Ctrl+]"]
-    ]) {
-        machine(`the find's keys in ${room}`, Standing.keysFitted(findKeys, keysWide, room,
-            ["complete", "next time"]).map(key => key[0]).join(" "), kept);
-    }
-    // At rest Tab in gives way first, then d and y, so - up and the colon
-    // outlast them; a d that lasts, as For You's Clear It does, gives way
-    // after the colon instead, and still before - up.
-    const restKeys = verb => [["\u21b5", "open"], ["Tab", "in"], ["-", "up"], ["d", verb],
-        ["y", "copy"], [":", "commands"], ["Space ?", "keys"]];
-    const dAndY = (verb, ending) => [Standing.endingKey("d", verb, ending), ["y", "copy"]];
-    const resting = (verb, ending, room) => Standing.keysFitted(restKeys(verb), keysWide, room,
-        Standing.restYielding("in", dAndY(verb, ending), "commands"))
-        .map(key => key[0]).join(" ");
-    for (const [room, closing, clearing] of [
-        [63, "\u21b5 Tab - d y : Space ?", "\u21b5 Tab - d y : Space ?"],
-        [55, "\u21b5 - d y : Space ?", "\u21b5 - d y : Space ?"],
-        [47, "\u21b5 - y : Space ?", "\u21b5 - d : Space ?"],
-        [38, "\u21b5 - : Space ?", "\u21b5 - d Space ?"],
-        [32, "\u21b5 : Space ?", "\u21b5 - Space ?"],
-        [20, "\u21b5 Space ?", "\u21b5 Space ?"]
-    ]) {
-        machine(`a row's keys at rest in ${room}`, resting("close", { ends: "close" }, room),
-            closing);
-        machine(`and with a d that lasts in ${room}`,
-            resting("clear", { ends: "clear", lasts: true }, room), clearing);
-    }
-    // The mark rides on d's own key, so nothing matches an ending to its
-    // key by its word: two rows whose d says the same word differ by it.
-    machine("d's key is marked only where its ending says it lasts",
-        [Standing.endingKey("d", "clear", { lasts: true }),
-            Standing.endingKey("d", "clear", { ends: "clear" }),
-            Standing.endingKey("d", "clear", { lasts: "yes" })],
-        [["d", "clear", undefined, undefined, true], ["d", "clear"], ["d", "clear"]]);
-    // The mark stands past a key's colours, which KeyHints.qml reads third
-    // and fourth: stood third, it was taken for the key's colour and the d
-    // drawn in none (2026-12-07).
-    machine("and a d that lasts names no colour for its key or its word",
-        Standing.endingKey("d", "clear", { lasts: true }).slice(2, 4)
-            .map(hue => hue === undefined), [true, true]);
-    machine("a d that lasts gives way after y and the colon",
-        Standing.restYielding("in", dAndY("clear", { lasts: true }), "commands"),
-        ["in", "copy", "commands", "clear"]);
-    machine("one that doesn't leaves the colon out of what gives way",
-        Standing.restYielding("in", dAndY("clear", {}), "commands"), ["in", "clear", "copy"]);
-    machine("and so does a row with no d at all",
-        Standing.restYielding("in", [["y", "copy"]], "commands"), ["in", "copy"]);
-    machine("and words a place leaves unsaid are left out",
-        Standing.restYielding(undefined, [["d", "close"]], undefined), ["close"]);
+    // Which keys give way by need, on the find and on a row at rest, and
+    // how an operator's key is written and marked, are foot.js's.
     // The foot is told the selected row's d and y again only where
     // they'd say something new.
     const notes = { name: "Notes" };

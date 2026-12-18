@@ -9,8 +9,9 @@
   count is a line, and nothing is said while the counted rows are the same ones in any
   order; a row is named by what it is and where it came from, a session's ask by its
   address, its kind and which feed gave it and never since when, a to-do by its hypha and
-  id, a look and a notice by its id, a landing by its key, a session standing by its
-  address and another source's row by the launcher's key, the second of one name numbered;
+  id, a look and a notice by its id, a landing by its key, an answer that reached nobody
+  by the agents daemon's key for it, a session standing by its address and another
+  source's row by the launcher's key, the second of one name numbered;
   no name holds a word of its row, a to-do with no id and an id or a key holding anything
   but an id's letters saying none of it; a line names sixty-four rows at most and a name
   ninety-six letters, each figure cut saying how many more; and a figure whose count is

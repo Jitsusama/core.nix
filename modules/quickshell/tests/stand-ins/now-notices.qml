@@ -25,8 +25,18 @@ Singleton {
     function seen() {
         marked += 1;
     }
-    function mark(id, read) {
+    // How many times Show Them asked for those waiting to be counted as
+    // shown (Notices.qml's shown), which reads none and so marks none.
+    property int shows: 0
+    function shown() {
+        shows += 1;
+    }
+    // Each mark asked, [id, read, how], for a case that reads how one
+    // was read.
+    property var marks: []
+    function mark(id, read, how) {
         marked += 1;
+        marks = marks.concat([[id, read, how ?? null]]);
     }
 
     function senderWindow(app) {

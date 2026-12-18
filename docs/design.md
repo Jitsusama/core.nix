@@ -1539,8 +1539,18 @@ alone; then each shrinks to its mark alone by collapse rank, the
 volume first, so every fact still shows it's there, and a mark never
 gives way: the marks have first claim on the foot, and the keys make room
 for them, the arrows said by their marks alone (Joel, 2026-10-28: "i
-want icons to be able to be there as much as possible"). The date, with
-no mark, goes where it would shrink, and the time never goes. Each
+want icons to be able to be there as much as possible"). One thing
+comes before a mark: on an entry of For You, Return with its word, dd
+clear and ss later, since a foot that names no way to clear an entry or
+to save it leaves him guessing what his keys do (2026-12-18: "not all
+things react to a dd"). Every other key gives way to the marks first,
+Space ? the last of them; only where those three still lack room beside
+every mark and the time do marks go, to those three alone, the lowest
+collapse rank first and the time last, each staying gone until the
+launcher closes, and no other key ever takes a mark's room. The margin
+draws the same pieces, so what leaves the foot is still on screen. The
+date, with no mark, goes where it would shrink, and but for that the
+time never goes. Each
 keeps the room it has needed since the launcher opened, so one that
 reads shorter, the battery going from 100% to 99%, moves nothing after
 it. The volume and the date shrink first since they're not what Joel looks there for, and
@@ -1974,9 +1984,9 @@ works the same way everywhere.
   place in Machine, beside Processor, Memory and Heat, with Lag after it,
   since what slowed the desktop is one of them, and a disk filling
   fast shows in Now. Now's top never changes: For You first, always,
-  nothing after its name, as a place's row, its side what each of its
-  bands holds as a run ("1 to do · 44 to look at · 2 to try"), or
-  "nothing now";
+  nothing after its name, as a place's row, its side how many each of
+  its menus holds as a run ("3 need you · 2 important · 14 of
+  interest"), or "nothing now";
   then its own
   rows, always there in this order: the time, the date, the location,
   the weather and the next meeting, with no Today to step into, each the
@@ -1991,11 +2001,13 @@ works the same way everywhere.
   left on). For You is a place, so Return steps into it whatever it
   holds, and Return on what's first goes where it's done; Super+O,
   Return, Return reaches the pressing thing, each press foreseen, and
-  what sessions ask is one Return deeper, inside Agents, never at
-  For You's top (Joel, 2026-11-25 21:52: "it also makes no sense for
-  the agents to be top level"). A look a session left is not its ask:
-  it stands by its own title, loose among his own while it needs him
-  now and else in To Look At, never under its session's heading, where
+  what sessions ask stands in Needs You among his own, each an entry
+  named for what it asks with its session in its note, never a row of
+  the agents' at For You's top (Joel, 2026-11-25 21:52: "it also makes
+  no sense for the agents to be top level"). A look a session left is
+  not its ask: it stands by its own title, among his own while it
+  needs him now and else in Might Interest You, never among its
+  session's entries, where
   one with his choices stood unfound for half an hour (Joel, 2026-12-12
   01:55Z: "what is causing extreme lag or failures with sessions
   putting things on my look list?"). Every place
@@ -2032,10 +2044,12 @@ works the same way everywhere.
   first thing waiting on Joel, its minutes and how many more he can do
   now ("Answer the ask · 2 min · 2 more"); short of room its title gives
   way by whole words behind an ellipsis, its minutes and counts never
-  (VKCF3Z, bd5cb965). Calm, it says what waits by its band ("44 to look
-  at · 2 to try"), and nothing only when all are empty; For You's own
-  row inside Now counts every band, needed most first ("1 to do · 44 to
-  look at · 2 to try"), To Try giving way first, and as a place's row
+  (VKCF3Z, bd5cb965). Calm, it says how many the menus after Needs You
+  hold ("2 important · 14 of interest"), and nothing only when both are
+  empty; For You's own row inside Now counts by menu, needed most first
+  ("3 need you · 2 important · 14 of interest"), its first figure the
+  one the bar, the tray and the portal say, of interest giving way
+  first and then important, and as a place's row
   says nothing after its name, its drawer naming the heaviest it holds
   in a fact, Heaviest ("Answer the ask · 2 min"; VKCF3Z, a31a0e1b,
   3a92c450, 16efb1dc). Now's drawer is its moment plate, holding only
@@ -2069,21 +2083,20 @@ works the same way everywhere.
   so nothing floods it: a password check finding fifteen logins is one
   to-do, "Change the Passwords the Check Found", its side "3 breached ·
   12 reused", Return opening Passwords' list of them. What needs him now
-  leads, one by one, by weight, heaviest first, so "the most critical
-  stuff bubbles up": to-dos, what only he can do, each raised by the
-  session that needs him through the one tool every session uses, and
-  any look or landing that blocks a session or is due within the day.
-  Then each other kind is one row holding the rest, shown only while it
-  holds something, a place's row: nothing beside its name, its side a
-  bare count, its drawer naming the heaviest (VKCF3Z, 2026-11-09; Joel:
-  "there is no to look at section"). To Look At holds what a session
-  points him at, never opened for him; To Try, landings whose line asks
-  him to try something, each a day from when it landed, then put in
-  History as not tried, though Agents › Landed still lists it; and
-  last, To Read, a look that asks nothing of him, only to be seen,
-  never lifted, nor counted in For You's run or its tray, and put in
-  History as expired 24 hours after it came
-  (VKCF3Z, 2026-11-12). Inside each, by weight, ties oldest first.
+  stands in Needs You, one by one, by weight, heaviest first, so "the
+  most critical stuff bubbles up": what sessions ask him, to-dos, what
+  only he can do, each raised by the session that needs him through the
+  one tool every session uses, and any look or landing that blocks a
+  session. A menu is the only row in For You that holds rows, so each
+  thing is one entry one step into its menu, under no row of its kind
+  and no heading (Joel, 2026-12-18: "the sub-resource types were not
+  thought through"). Might Interest You holds the rest as one run: what
+  a session points him at, never opened for him; landings whose line
+  asks him to try something, each a day from when it landed, then put
+  in History as not tried, though Agents › Landed still lists it; and a
+  look that asks nothing of him, only to be seen, never lifted, and put
+  in History as expired 24 hours after it came (VKCF3Z, 2026-11-12).
+  Inside each menu, by weight, ties oldest first.
   Weight comes from what it holds up (a session parked on him counts
   most), a deadline near, its source's urgency and, slowly, how long
   it's waited; the order is
@@ -2093,22 +2106,14 @@ works the same way everywhere.
   ago", "blocks 2 sessions", "due 15:00", else "12 min ago", and before
   today its day, "yesterday"). For You
   wears an in-tray, full while it holds something and empty when it
-  doesn't; a look wears an eye, a landing to try a flask, a to-do and
-  History the person and clock, and a source with no mark of its own
-  the tray (VKCF3Z, 2026-11-08). A row of Lately's, what came, stands
-  in For You only while one of its own
-  notices is critical, unread and off the screen, so Mail's, which holds
-  no notices, never does; while Slack's daemon answers, a critical
-  notice of Slack's lifts Slack's row only if it lists one of the
-  daemon's messages, and then not that notice, and with none no row
-  lifts, though the tray counts it. Once
-  there it stays until the launcher next opens, unless it comes to hold
-  nothing, and one that turns critical while Joel is under Now's own
-  rows waits until he steps into For You or out of Now. There it leads
-  For You, ahead of everything else in it, and home's row names its
-  critical notice, or the row once that's read, so Super+O, Return,
-  Return reaches a low battery (42P0R4 and Y2YBTS, 2026-11-20).
-  Otherwise it's
+  doesn't; an entry wears its kind's mark, an ask a reply, a to-do and
+  History the person and clock, a look an eye and a notice the bell,
+  and a source with no mark of its own
+  the tray (VKCF3Z, 2026-11-08). A row of Lately's, what came, never
+  stands in For You: a notice that is critical, unread and off the
+  screen is an entry of its own in Needs You, ahead of everything else
+  in it, the newest first, and home's row names it, so a low battery
+  leads (42P0R4 and Y2YBTS, 2026-11-20). Lately's rows are
   among Now's own rows (Joel, 2026-11-19: "I almost never know what I
   am supposed to do with it"). Each is a place per source, reading
   "Mail", "Slack" and "Desktop" (Now's Desktop), nothing after its
@@ -2138,8 +2143,8 @@ works the same way everywhere.
   and `/` finds any. A kind or a source is a step-in, never a mode:
   `:filter look` or `:filter slack` goes in, Tab completing the kinds and
   sources present, each with its mark, its name and its count, the head
-  names the kind by its name ("For You › To Look At", "› To-Dos", "› To
-  Try"), and - comes back out. Every row has a drawer, "nerdy and
+  names the kind by its name ("For You › Looks", "› To-Dos", "›
+  Asks"), and - comes back out. Every row has a drawer, "nerdy and
   useful" (Joel, 2026-11-08): its why whole in the serif; Weight, as a
   figure and its parts ("82 · blocks 2 sessions · waiting 2 h · due
   15:00"), so he sees why it's where it is; Takes, Waiting Since, Last
@@ -3050,7 +3055,7 @@ launcher's own.
   lets a card be, before anything is cut; it's the one place whose card
   isn't home's height, and it's laid once as the letter opens and never
   moves while he's on that letter. Where the screen's room ends first,
-  an ask's rows after its answers, Deal With It and Put It Off, go
+  an ask's rows after its answers, Deal With It and Save It for Later, go
   below the fold, the last first, the card standing at whole rows. Only
   then are its words cut, to the lines its question and answers leave
   them and never under three, at a whole word with an ellipsis after
@@ -3065,7 +3070,7 @@ launcher's own.
   1, 2, 3 and a count reaches the row drawn with it. Under it stand what
   ends it, the rows the thing has in For You or in Now: the answers, the
   recommended one first and said so in words, then Deal With It, then
-  Put It Off. An answer says what follows it after its name, muted, on
+  Save It for Later. An answer says what follows it after its name, muted, on
   every row at once and not only under the cursor, so he compares where
   each leads from the question (Joel, 2026-12-14: "the context needed to
   handle it in that dialog"). It's the one note in the launcher that
@@ -3583,12 +3588,14 @@ the same width, so nothing beside it moves. Pending, a prompt's normal and
 the key list are NOR. It then gives its surface's own facts, the glance
 where the launcher has it, the mode word's room, then the cursor row's keys
 in this mode by letter and lowercase verb, each key in text and its word
-muted, joined by a muted dot a mark each side, "d disconnect · Space ?
-keys · ↵ go to": Return
+muted, joined by a muted dot a mark each side, "dd disconnect · Space ?
+keys · ↵ go to", an operator's key written as it is pressed on one row,
+doubled, and once in visual, which takes its rows on one press: Return
 at the right end, as Joel chose, and Space ? just before it, so the way to
 the keys is always on screen. Short of room, once the facts read their
 least, the keys drawn furthest from Return give way first, never Return
-nor Space ?: in visual the command line, then d, then y. A key that comes
+nor Space ?, but on an entry of For You, where Space ? goes before its
+dd and ss do: in visual the command line, then d, then y. A key that comes
 and goes with the row is drawn furthest from Return, so nothing else moves
 when it does, and which gives way follows need rather than place: on the
 find the completion first, then next time, and never Tab in, which is
@@ -3596,12 +3603,24 @@ named wherever Tab goes in and nowhere it doesn't, Ctrl+] never; in
 normal Tab in first, then d and y, which Space ? lists, so - up and :
 outlast them, - being the one way back out of a step such as a filter
 (VKCF3Z, 2026-11-08). The d by which a row leaves For You outlasts the
-colon, giving way after it and still before - up: Clear It, Put It Off,
-Not Now and the safe word's Resume and Leave It, each marked `lasts` in
-its words, since taking a row out is what its rows stand there for
-beside opening them. At 1440 by 900 its foot read "- up · : commands ·
+colon, giving way after it and still before - up: Clear It and an ask's
+Save It for Later, each marked `lasts` in its words, since taking a row
+out is what its rows stand there for beside opening them. At 1440 by
+900 its foot read "- up · : commands ·
 Space ? keys · ↵ open" and never named the d (2026-12-07), a day after
-Joel called its rows "not removable". On held
+Joel called its rows "not removable". The ss that saves a row for later
+outlasts the colon as well and gives way just before that d
+(2026-12-18). On an entry of For You need sets the whole order, since
+a thing is read only by a key whose foot said it would be: Tab in and
+yy copy go first, then the colon, then - up, then Space ?, then ss, then
+dd, and Return never, and where Return, dd and ss still lack room the
+marks give way to them, as the glance says above. At 1.5 a look's foot
+read "open · - up · dd clear · Space ? keys" and named no way to save
+it, and at 2 it named neither dd nor ss; now it reads "open, seen · dd
+clear · ss later" at both, Space ? beside them at 1.5. Return's word on
+an entry is its verb and one word of what comes of it, "open, seen",
+"open, read", "go to it, read", no more, each letter there being room
+a mark would have had; the whole sentence is Space ?'s. On held
 notices d stays too, and the position gives way whole before any of them.
 Return's place holds the widest verb among the rows it may name: on the
 find those the text typed now lists, measured again at each letter or
@@ -4002,6 +4021,209 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **For You holds four kinds, and no row there holds rows but a
+  menu** (2026-12-18, Joel: "the sub-resource types were not
+  thought through and are often confusing to me"; O3RDTN's design,
+  ruled by VV0WMB). Every entry in For You is one of four kinds and
+  wears its kind's mark in place of its source's: an ask, a to-do,
+  a look or a notice. It leads with what it asks and names whose it
+  is in its note. An ask is named by what is asked, as the agents
+  daemon words it, and its note is its session's title; where the
+  daemon serves nothing of it, it is named by its session's title
+  and the note doesn't say the title again. A to-do keeps its note's
+  words and order, its session's title after its leading phrase. A
+  look's note is its session's title and what it points at,
+  "Session's Title · pull request". A notice's note is the session
+  that raised it, and else its program. A look with choices is an
+  ask, Sound's offer to choose by ear a to-do, and an answer that
+  reached nobody a notice. Agents, To Look At, To Try, To Read,
+  Desktop and Slack inside For You, and the cells' heading lines,
+  are gone. Needs You is one run: each critical notice unread
+  first, the newest first, each an entry of its own; then his own
+  by their weight and each session's entries as one block, which
+  stands before the first of his own that weighs less than its
+  heaviest, what the session asks leading it, and two blocks never
+  interleave. Might Interest You is one run, the heaviest first and
+  those alike the oldest first, its kinds mixed. No entry changed
+  menu. For You's row on Now counts by menu, "3 need you · 2
+  important · 14 of interest", a menu holding none left out and
+  Later and History never counted; its first figure is Needs You's
+  entries and nothing else, the one number the bar, the tray and
+  the portal say. With nothing needing him home's Now row says the
+  same run less that figure, and short of room of interest gives
+  way first, then important. Each figure is its menu's entries, so
+  an answer that reached nobody counts among those of interest, a
+  figure that differed from the menu he steps into being the
+  confusion his line names; the word of 17 December that it counts
+  nowhere is narrowed to what needs him: it lifts nothing, rings
+  nothing and is none of the first figure, the tray, the bar, the
+  portal or the letters. `:filter` offers the four kinds and no
+  other, "Asks", "To-Dos", "Looks" and "Notices". A critical
+  notice read anywhere leaves Needs You at once, the launcher open
+  or not, since it needs him no more; dd clears one, read as
+  cleared by him, and ss saves it for later; Now's own Desktop and
+  Slack rows stay where they are whatever they hold, and Super+N
+  leads to Desktop there. What he took out before crosses the
+  change with him: what an older dd on Agents, To Look At, To Try
+  or To Read took out is in Later as saved, where he sees each and
+  can bring it back, a look he had read staying off his list; and
+  each critical notice an older dd on Desktop's or Slack's row hid
+  is cleared from For You, none marked read. Known, and wrong: the
+  source word `needs-you` names where to-dos come from and not the
+  menu Needs You; History's entries wear no kind's mark; a notice's
+  note names its program and no channel within it; a critical
+  notice stands as a plain row until the notices daemon serves its
+  row; a name an older record kept before names said what their
+  things say is carried as it is and matches nothing in Later; a
+  session's changed title is not read again while For You is held
+  open; and past two hundred looks read and still served, the
+  oldest is back on his list.
+- **dd clears a session's ask, and its session is told**
+  (2026-12-18, Joel: "some just hovering over them marks them as
+  read"). dd on what a session ends a reply asking him, a question
+  or a run stopped for him that offers no answers, and on a look a
+  session raised only to show him something, clears it as it clears
+  any entry: out of Needs You and every count at once, in History
+  with "cleared by you" and when, and back where it stood on u. A
+  clear grants nothing and declines nothing, and its session is told
+  so by the machine, never as a line he typed: "The person cleared
+  this without answering: it is no yes and no no. Go on by a road
+  that does not need it. The same thing asked again in other words
+  is not new: ask anew only if what you ask changes." It is told
+  only as the launcher closes, so u before then tells nothing, and
+  the foot says which: "cleared · its session is told as this
+  closes · u brings it back" where its session is awake and in
+  reach at the press, and "cleared · its session is told once it's
+  back · u brings it back" where it isn't. A parked session is not
+  woken to be told, and one gone or out of reach is owed the
+  telling until it is back. The clear is kept at his side, where
+  his saves are, and never let go for room while its ask is served;
+  the agents daemon is asked to hold the ask by its hour, again
+  while the clear stands, and never to save it. So a cleared ask
+  rings for nothing, counts in nothing and is not in Later. It
+  comes back by itself only once what it asks is new, by the
+  daemon's sum of it, and says "changed since you cleared it" with
+  its title at its side. A clear outlasts its session asking other
+  things, so the same asked again after stays out. dd on an ask in
+  Later clears it from
+  there. Three asks are not cleared from here yet, and each says so
+  on the foot with the keys that do act, the entry standing: one a
+  panel in its session's window holds, a call or a secret asked
+  for, or a question asked in the run its session is still on,
+  which its ask tool holds there, "only its window answers this";
+  one that offers answers, "a
+  clear can't close its question from here yet"; and one whose
+  session this machine only hears of, "a clear can't reach its
+  machine from here yet", each ending on ↵ with the word the
+  entry's own Return goes by, or on no ↵ where the entry has none,
+  and "ss saves it for later". In Later each says instead "it's
+  already kept for later · ss brings it back". In History a cleared
+  ask is kept as every entry there is: dd and ss take nothing of
+  it. Being at
+  a session reads nothing: an ask he saved was back in Needs You
+  once his keys had stayed in its session's window, or twelve hours
+  on, neither a thing he did to it, and it now stays in Later until
+  its session asks something new or he brings it back. One kept
+  with nothing it was weighed by, neither a mark nor a sum, is held
+  to its name alone until that name is served with the daemon's sum,
+  which it takes, so what it asks changing brings it back. dd on
+  Agents' own row is refused as on any menu, "dd clears an entry,
+  not a menu · ↵ in", and the asks that row held as taken out by dd
+  are carried into Later as saved as the shell starts, no session
+  told: that press meant out for now, and in Later he sees each and
+  can bring it back. Known, and wrong: a session is told by its
+  address, so one that takes up its hypha under another address is
+  told nothing, and the same thing it asks there is held to be no
+  ask he cleared and stands in Needs You as new. The cure is the
+  clear and its telling owed to the ask's hypha where its record
+  names one, as a kept answer is. Known, and left: the telling
+  gives its session a turn, and one that ends that turn asking the
+  same in other words is summed as new by the daemon and is back,
+  ringing. Known, and left: an ask the agents daemon has not named
+  yet gives dd nothing to end, and one cleared is in History only
+  once the shell has heard its record.
+
+- **dd clears every entry of For You that is no session's ask**
+  (2026-12-18, Joel: "not all things react to a dd"). A to-do, a look,
+  a landing to try, a session's notice under its cell, an answer that
+  reached nobody, Find Out Why It Isn't Answering, what another source
+  gives and Sessions to Reopen each go on dd by Clear It: out of its
+  menu and every count at once, kept in History with "cleared by you"
+  and when at its side, and back where it stood on u, the foot saying
+  "cleared · u brings it back". A clear grants nothing and declines
+  nothing. An ending a row brought of its own, as the safe word's
+  Resume, Sound's No Thanks and Not Now on Sessions to Reopen, stays an
+  act inside the row, where Return still asks before it runs, and the
+  foot says what the clear didn't do where his fingers knew dd by it:
+  "cleared · nothing resumed", "cleared · not declined". A to-do's
+  clear is the to-do daemon's to keep, which tells its owner it was
+  cleared and never done; the shell shows the press at once and says
+  on the foot when the daemon didn't keep it. Everything else is
+  cleared at his side alone, by its name, the newest 500 kept: a look
+  with a file is settled as cleared only as the launcher closes, so u
+  before then writes nothing, and an answer that reached nobody is
+  never asked of the agents daemon, whose record stays. Its Return
+  goes to its session. A row whose source's own ending is a clear
+  already, as a start that failed, keeps that clear and is in History
+  no longer, its source keeping nothing of it. A session's ask is
+  cleared as the entry above says.
+
+- **What he saves for later stands in a menu of its own, Later**
+  (2026-12-18, Joel: "things like Later are grouped under with no
+  indication of something for later"). For You opens on five menus,
+  Needs You, Important, Might Interest You, Later and History, and
+  ss saves the entry under the cursor for later as dd clears it. An
+  entry in Later is muted and says "later" at its side with who
+  keeps it there: "later · by you", or what a to-do its owner keeps
+  waits for. Its Return is what it was, so an ask is still answered
+  from there. A session's ask he saves rings for nothing and counts
+  in nothing but Later; its session is told once, by the machine and
+  only as the launcher closes, so u before then tells nothing. ss
+  on it in Later brings it back to Needs You without a sound, since
+  the act was his, and it comes back by itself, sounding as an ask
+  does, once its session asks something new. The agents daemon's
+  record of what is saved is the truth through a start of the shell:
+  where the shell's and the daemon's differ, the ask shows in Later
+  and stays silent. The daemon holds 64 at most and the launcher
+  says so in its own words, nothing leaving Needs You. Save It for
+  Later is what Put It Off became. A to-do he saves is kept by
+  the to-do daemon and comes back when its owner says something new,
+  or when he brings it back, by u or by ss in Later: his put-off
+  leaves what the shell keeps at that press and the daemon is asked
+  to drop its own, so the to-do rings for nothing. An entry with
+  no record of its own is saved by its name, the newest 500 kept. A
+  menu, History's entry and an act inside an entry save nothing, and
+  each says why on the foot. The foot names the keys as his fingers
+  press them at rest, "dd clear" and "ss later", and singly while a
+  count or a selection is pending.
+
+- **A thing is read only by a key whose foot said it would be**
+  (2026-12-18, Joel: "interactions with different types are very
+  different ... some just hovering over them marks them as read. it is
+  all still quite chaotic"). On an entry of For You the foot keeps
+  Return with its verb and one word of what comes of it, then dd
+  clear, then ss later, whatever the scale: a look reads "open, seen",
+  a notice "open, read" or "go to it, read" as its Return does, a cell
+  he started and left "go to it, read", and in Later ss reads "back".
+  A notice with nothing to open or go to says "open" alone: Return
+  steps in among its acts, as on a to-do, and reads nothing.
+  Where Return only goes somewhere and ends nothing, it says only
+  where: an ask "open", an answer that reached nobody "go to it". Two
+  markings made with no key of his are gone. A step into Desktop's or
+  Slack's list marks no notice seen: one there is read by Return on
+  it, by dd on it or where it lives. The margin's Show Them, and
+  Super+N where the machine is set to the list, is a key of his named
+  for what it does, so it ends their waiting itself, "show, seen" on
+  its foot, and reads none: the margin's count falls and the list's
+  doesn't, and one that comes after waits anew. An answer shown under
+  a Talk's field is heard by Return on it, picked there, under
+  "heard"; shown and left alone, however long, it stays unheard on its
+  session's row. Known, and left: opening the Notifications place
+  still counts every waiting notice as seen, no foot saying so, since
+  with the step cut it is one of the few roads that end their
+  waiting; and an answer shown under Disk's talk can't be picked
+  there, so it is heard from its session's row.
 
 - **Two of Slack's own titles are known for what they are**
   (2026-12-18). No sound changes by it. Of 675 Slack notices kept

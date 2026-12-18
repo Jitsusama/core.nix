@@ -5,7 +5,7 @@
 # handed over again with no word of a window while the walk has it queued to open none is
 # said to open none, as the walk has it, and no other is said left by the walk, queued or
 # begun; and one handed over to open no window that's parked here is said woken as it is,
-# its window with it; and a want's bell is said held each time his desktop marks him away,
+# its window with it; and a want's bell is said held each time he has said he's away,
 # held by other words each time his keys alone have been an hour still with his mark saying
 # here, the two counted apart and in sum, and rung each time neither holds, ten still
 # minutes among them; and an answer he didn't wait for is said sounded and held by words of
@@ -91,8 +91,8 @@ heard "a hand-over's word to open none left, for the one above and no other" 1 \
 # the mark's words are the ones said. The session's presence says no want
 # through these, as one a pace behind the daemon's record does, so each
 # line's kind is the record's, a question.
-heard "the want bell held each time his desktop marks him away" 3 \
-  "sessions: held the want bell for LIVE01 (question), since his desktop marks him away"
+heard "the want bell held each time he has said he's away" 3 \
+  "sessions: held the want bell for LIVE01 (question), since he said he was away"
 # Once as it was first heard, his keys an hour still from this run's
 # start, and once with his mark saying here and his keys still again.
 heard "the want bell held each time his keys alone are an hour still" 2 \
@@ -185,16 +185,44 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # And the one, raised since the shell began, that For You is told he
 # has had. And one for a second answer of his to one ask, let go in
 # its turn. And one for a second answer of his to one ask that its
-# session turned back in its turn.
+# session turned back in its turn. And one he then saves for later and
+# brings back, which rings no second time, as one the daemon alone held
+# saved rings none when he brings it back.
 # And a panel and a bare approval a millisecond after its start.
 # And six while the launcher held his keys over its own window: a new
 # ask, one raised after it as its record is back, an answer of his its
 # session turned back, an ask that rings and once more as his answer to
 # it is let go, and one whose record then leaves and is back.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 49 more" 53 \
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 50 more" 54 \
   "sessions: rang the want bell for LIVE01 (approval)"
+# Each ask he brings back is said to leave Later by his bringing it, the
+# address and the time its session's record handed quoted whole.
+heard "an ask he brought back said to leave Later by his bringing it back" 2 \
+  "left Later, brought back by him; asks standing in Later: "
+heard "no ask said saved at a time its record never said" 0 \
+  'saved for later at "1970-'
+# Each ask he clears is said cleared by him, its session's address and
+# the time its record handed quoted: two of LIVE01's, the second undone
+# by his u, and four more of its, each taken back by its own name
+# (aClearIsTakenBackByItsName). The first's session is told, said
+# once though it was looked
+# for twice, and one of a session listed no more is said owed still,
+# once too. The first is said back as its session asks something new,
+# and the one Agents' row held is said carried into Later as saved.
+heard "an ask he cleared said cleared by him" 6 '" cleared by him'
+heard "a clear said told to its session, awake and in reach" 1 \
+  '" cleared: its session is told'
+heard "a clear of a session listed no more said owed until it is" 1 \
+  'an ask of "GONE99" raised at "" cleared: its session is listed no more, so it is told'
+heard "a clear of a session whose machine is out of reach said owed until it is back" 1 \
+  '" cleared: its machine is out of reach, so it is told once it is back'
+heard "a clear his u took back said undone" 5 '" cleared no longer, undone'
+heard "an ask he cleared said back, asking something new" 1 \
+  'launcher: an ask of "LIVE01" cleared at "'
+heard "the ask Agents' row held said carried into Later as saved" 1 \
+  "launcher: 1 ask taken out earlier by dd on Agents' row is carried into Later as saved"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
-  "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
+  "sessions: held the want bell for LIVE01 (approval), since he said he was away"
 heard "the want bell held for a call held for him, his keys an hour still" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop's keys have been still"
 # An answer he didn't wait for is said by its own words, sounded and held,
@@ -202,14 +230,14 @@ heard "the want bell held for a call held for him, his keys an hour still" 1 \
 # (counted with the question's rings above).
 heard "an answer he didn't wait for sounded in the bell's place, him marked here" 1 \
   "sessions: sounded an answer for LIVE01, in the want bell's place"
-heard "the answer's sound held while his desktop marks him away" 1 \
-  "sessions: held the answer's sound for LIVE01, since his desktop marks him away"
+heard "the answer's sound held while he has said he's away" 1 \
+  "sessions: held the answer's sound for LIVE01, since he said he was away"
 heard "the answer's sound held while his keys alone are an hour still" 1 \
   "sessions: held the answer's sound for LIVE01, since his desktop's keys have been still"
 # Every sound held, by which away, whatever it was for: the rows above
 # and no other.
 heard "a sound held by his mark, the five above and no other" 5 \
-  ", since his desktop marks him away"
+  ", since he said he was away"
 heard "a sound held by an hour of still keys, the four above and no other" 4 \
   ", since his desktop's keys have been still"
 # A want the daemon says rings that rang for nothing here says why, so a
@@ -386,17 +414,35 @@ heard "an ask shown to be one he put off raised anew, asked of the daemon by its
   "${again}an ask of OUTRCH raised anew, the same in whole as the one he put off there"
 # His own ask said again is said as his, and the two lines are all the
 # shell says of asking by itself: said alike either way, every case
-# above passed (a council, 2026-12-12).
-heard "his own ask asked of the daemon again, said as his" 3 \
+# above passed (a council, 2026-12-12). One he cleared is said cleared
+# in each, never put off: his own, asked for again once the daemon's
+# hour for it is over, and the one its session raised anew, the same by
+# the daemon's sum, after he cleared it; and one he cleared from Later,
+# its hour asked first once the daemon says it saved no more. The ask
+# Agents' row held is
+# saved, so asked for as one he put off as it is carried into Later.
+heard "his own ask asked of the daemon again, said as his" 4 \
   "${again}again the ask he put off of LIVE01"
-heard "an ask asked of the daemon by the shell itself, the twelve above and no other" 12 \
+heard "an ask he cleared asked of the daemon again, said as cleared" 2 \
+  "${again}again the ask of LIVE01 he cleared"
+heard "an ask shown to be one he cleared raised anew, asked of the daemon by itself" 1 \
+  "${again}an ask of LIVE01 raised anew, the same in whole as the one he cleared there"
+heard "an ask asked of the daemon by the shell itself, the sixteen above and no other" 16 \
   "${again}"
 heard "a not-now the daemon wouldn't do, said with its code" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (not-an-ask), so"
 heard "a not-now the daemon wouldn't do that says no code, said so" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (no code said), so"
-heard "a not-now refused, the two above and no other" 2 \
+heard "a save of an ask carried in that the daemon, full, kept none of, said with its code" 1 \
+  "sessions: the agents daemon wouldn't put off an ask of LIVE01 (later-full), so"
+heard "a not-now refused, the three above and no other" 3 \
   "sessions: the agents daemon wouldn't put off an ask of "
+# A save the daemon put off and did not keep for later, as one from before
+# it kept any answers, is said once, and one it kept says nothing.
+heard "a save the daemon put off without saving, said with what its answer lacks" 1 \
+  "sessions: the agents daemon put off an ask of LIVE01 and did not save it for later: its"
+heard "a save not kept as saved, the one above and no other" 1 \
+  "and did not save it for later: its answer names no later, so it is asked again each time"
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"
@@ -422,9 +468,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the eighty-two bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 83 "sessions: as it rang "
-heard "no window having the keys as it rang" 62 "sessions: as it rang no window had the keys"
+# Under the eighty-four bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 85 "sessions: as it rang "
+heard "no window having the keys as it rang" 64 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

@@ -1,26 +1,27 @@
 // How For You weighs what needs Joel, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
-// modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js,
-// ForYouKeys.js,
-// LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
+// modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouClears.js, ForYouDrawers.js,
+// ForYouGone.js, ForYouLater.js, LookForm.js, Looks.js, MeshAddress.js, NotPresenting.js,
+// Order.js and Raised.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
 // has waited; the heaviest leads and ties keep the order they came in; a
 // to-do, or a look or a thing to try that blocks a session, needs him now,
 // one of those only due is his to read today with nobody stuck, and the
-// rest stand in their kind's row, the oldest first among ties; a
+// rest stand as one run, the oldest first among ties; a
 // row's side says its strongest reason; the looks folder's files are read
 // into what waits and what's history, a file that can't be read left out,
 // only one that changed parsed again, and one waiting three days gone quiet;
 // what other sources give For You, as Passwords' one to-do, is gathered into
 // what waits and what's done, and weighed beside the rest; one of those he
-// took out stays out while it says what it did; and Later's
-// drawer says what each waits for and how long, and History's how many each
-// source keeps; and a session its node says stands not presenting is
+// took out stays out while it says what it did; what s saves for later
+// and what it says where it saves nothing; what d says where it clears
+// nothing and once it cleared; History's drawer says how many
+// each source keeps; and a session its node says stands not presenting is
 // listed only where its record's weight says others wait on it or its
 // quest is driven, named by since when it has stood.
-// How each stands under its cell is for-you-cells.qml's.
+// How each cell's entries stand together is for-you-cells.qml's.
 // Long because a look's cases, its
 // second form's and its answers' among them, read the same records the
 // weighing cases build, in the one run of the files its check copies;
@@ -29,9 +30,10 @@
 import QtQuick
 import "ForYou.js" as ForYou
 import "ForYouAsks.js" as Asks
+import "ForYouClears.js" as Clears
 import "ForYouDrawers.js" as Drawers
 import "ForYouGone.js" as Gone
-import "ForYouKeys.js" as Keys
+import "ForYouLater.js" as Later
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
 import "NotPresenting.js" as NotPresenting
@@ -52,17 +54,16 @@ QtObject {
     // under its id, never absent, is one that wasn't there (Joel,
     // 2026-12-06: a row he takes out stays gone until the thing itself
     // changes in a way that matters). A name kept before names were
-    // stamped stands for its thing whatever it says, until a whole read
-    // of its source gives it the stamp its thing has then.
+    // stamped stands for its thing whatever it says.
     function stampsHold(expect) {
         const look = { id: "a", kind: "page", target: "https://example.com", title: "Read A",
             why: "Because.", ask: "", state: "waiting", at: "2026-12-07T10:00:00Z" };
         const saying = more => Asks.lookNamed(Object.assign({}, look, more));
         const named = saying({});
         expect("a look is named by its id and a stamp of what it says",
-            [Asks.unstamped(named), Asks.isStamped(named), Asks.isStamped("look:a"),
-                named === saying({}), Asks.unstamped("look:a")],
-            ["look:a", true, false, true, "look:a"]);
+            [Asks.unstamped(named), named === "look:a", named === saying({}),
+                Asks.unstamped("look:a")],
+            ["look:a", false, true, "look:a"]);
         expect("a look's words, what it asks back, what follows and what it points at each "
             + "change its name; being opened, answered or pointed at again as it was "
             + "changes nothing",
@@ -112,36 +113,17 @@ QtObject {
             [there(was), there(anew), there(Asks.lookNamed({ id: "b", title: "B" })),
                 there("look:b"), there("look:c"), there("want:A:question:1")],
             [true, false, true, true, false, true]);
-        // Said anew and cleared again, a thing is kept once, by its new
-        // name; a link asks for it whatever it says.
-        const toLook = "on:waitingOnYou:kind:look";
-        const first = Gone.heldTaken({}, toLook, [was, "look:b"]);
-        const second = Gone.heldTaken(first, toLook, [anew, "look:b"]);
-        expect("a thing said anew and taken out again takes the place of what was kept "
-            + "of it, and a link puts it back whatever it says",
-            [Gone.heldThen(second, toLook), Gone.heldThen(Gone.heldBack(second, toLook,
-                "look:a"), toLook), Gone.heldOut(first, toLook, [anew, "look:b"]),
-                Gone.heldOut(second, toLook, [anew, was])],
+        // Said anew and read again, a look is kept once, by its new name;
+        // a link asks for it whatever it says.
+        const looksRead = Gone.looksReadKey();
+        const first = Gone.lookRead(Gone.lookRead({}, was), "look:b");
+        const second = Gone.lookRead(first, anew);
+        expect("a look said anew and read again takes the place of what was kept of it, "
+            + "and a link puts it back whatever it says",
+            [Gone.heldThen(second, looksRead), Gone.heldThen(Gone.heldBack(second, looksRead,
+                "look:a"), looksRead), Gone.readOut(first, [anew, "look:b"]),
+                Gone.readOut(second, [anew, was])],
             [["look:b", anew], ["look:b"], ["look:b"], [anew]]);
-        expect("and u after that d gives back what was kept before it",
-            Gone.heldUntaken(second, toLook, first[toLook], second[toLook]), first);
-        // A whole read gives each name kept unstamped the stamp its thing
-        // is listed with, ending nothing; from then a change to it is one.
-        // A name kept with another stamp than its thing has now is kept
-        // while its thing is listed, and ends as any once it isn't.
-        const old = Gone.heldTaken({}, toLook, ["look:a", "look:b", "look:want:A:approval"]);
-        const listing = { "look:": [anew, "look:want:A:approval"] };
-        const read = Gone.heldEnded(old, listing, {}, 1000);
-        const reread = Gone.heldEnded(read.gone, listing, read.absent, 2000);
-        const turned = Gone.heldEnded(first, listing, {}, 1000);
-        const ended = Gone.heldEnded(first, { "look:": [] }, { [was]: 0, "look:b": 0 }, 30_000);
-        expect("a whole read stamps the names kept unstamped as their things are listed, "
-            + "once; a name of another stamp stands while its thing is listed",
-            [Gone.heldThen(read.gone, toLook), read.absent, reread.gone === read.gone,
-                Gone.heldOut(read.gone, toLook, [was]), turned.gone === first, turned.absent,
-                toLook in ended.gone],
-            [[anew, "look:b", "look:want:A:approval"], { "look:b": 1000 }, true, [], true,
-                { "look:b": 1000 }, false]);
     }
 
     // A session its node says stands not presenting is listed where its
@@ -229,6 +211,206 @@ QtObject {
             [undefined, "1 session"]);
     }
 
+    // What s does on a row of For You (ForYouLater.js): which act saves
+    // it, what the foot says where it saves nothing, in that row's own
+    // words, what it says once some were saved or brought back, and how
+    // an entry kept for later says so at its side (O3RDTN's design,
+    // 2026-12-18).
+    function laterHolds(expect) {
+        const ran = [];
+        const run = name => () => ran.push(name);
+        const save = { name: "Save It for Later", command: "snooze", run: run("save") };
+        const back = { name: "Bring It Back", command: "snooze", saves: "back",
+            back: true, tells: "back in Needs You", run: run("back") };
+        const go = { name: "Go To", command: "buffer", run: run("go") };
+        const named = { saves: () => ({ name: "By Name", run: run("named") }) };
+        expect("s does the row's snooze, the row itself where it is one, or what it says saves "
+            + "it, and nothing where it has none or one with nothing to run",
+            [Later.saveOf({}, [go, save]), Later.saveOf(save, []), Later.saveOf(named, [save]).name,
+                Later.saveOf({}, [go]), Later.saveOf({}, [{ command: "snooze" }])],
+            [save, save, "By Name", null, null]);
+        expect("the foot says a save's own word for s, else its verb",
+            [Later.savesSaid(save, "later"), Later.savesSaid(back, "bring")],
+            ["later", "back"]);
+        const rows = [{ at: 0, row: {} }, { at: 1, row: save }, { at: 2, row: named }];
+        expect("over rows taken, each one's save with its place, rows with none left out",
+            Later.savesIn(rows, () => [go]).map(one => [one.at, one.action.name]),
+            [[1, "Save It for Later"], [2, "By Name"]]);
+        const forYou = { key: "on:waitingOnYou", verb: "more" };
+        const menu = { key: "on:waitingOnYou:menu:later", verb: "more" };
+        const history = { key: "on:waiting:history", verb: "more" };
+        const holder = { key: "on:waitingOnYou:kind:look", verb: "more", nested: true,
+            forYou: { kind: "look" } };
+        const entry = { key: "on:waiting:item:Sign In", verb: "more", forYou: { kind: "todo" } };
+        const words = { noSave: "nothing to save for later", unsaved: {
+            menu: "not a menu", kept: "done with", act: "from its own line",
+            owner: "waits for {waits}", when: "not ready: {waits}",
+            unready: "not ready yet" } };
+        const saves = row => row === entry;
+        const says = (trail, taken) => Later.said(trail, taken, saves, words);
+        expect("s on a menu, a row holding entries, a History entry and an act's row each says "
+            + "why it saves nothing there, and For You's own row is a menu too",
+            [says([forYou], [menu]), says([forYou, menu], [holder]),
+                says([forYou, history], [{ key: "on:waiting:done:x" }]),
+                says([forYou, menu, entry], [go]), says([], [forYou])],
+            ["not a menu", "not a menu", "done with", "from its own line", "not a menu"]);
+        expect("an entry its owner keeps says what it waits for, in its owner's words, by a "
+            + "sign, or neither",
+            [says([forYou, menu], [{ unsaved: "owner", waits: "the dock" }]),
+                says([forYou, menu], [{ unsaved: "when", waits: "once the dock is seen" }]),
+                says([forYou, menu], [{ unsaved: "unready" }])],
+            ["waits for the dock", "not ready: once the dock is seen", "not ready yet"]);
+        expect("several rows taken, a row met with no step into For You and an act of an "
+            + "entry that saves nothing say only that nothing was saved",
+            [says([forYou], [menu, history]), says([], [menu]),
+                says([forYou, menu, holder], [go])],
+            ["nothing to save for later", "nothing to save for later",
+                "nothing to save for later"]);
+        expect("what an owner's words for a wait hold is said as they are",
+            says([forYou, menu], [{ unsaved: "owner", waits: "$& and {waits}" }]),
+            "waits for $& and {waits}");
+        const done = { saved: "{count} saved", savedOne: "saved", backMany: "{count} back",
+            savedSome: "{count} saved, {passed} not" };
+        expect("once saved the foot says one act's own line, else how many, how many were "
+            + "passed over where any was, and brought back where every one was",
+            [Later.doneSaid([save], 0, done), Later.doneSaid([back], 0, done),
+                Later.doneSaid([save, save, save], 0, done), Later.doneSaid([save, back], 1, done),
+                Later.doneSaid([back, back], 0, done), Later.doneSaid([back], 2, done)],
+            ["saved", "back in Needs You", "3 saved", "2 saved, 1 not", "2 back",
+                "1 saved, 2 not"]);
+        expect("u says a bring-back's own word for being taken back, alone",
+            [Later.undoneSaid([{ undone: "back in Later" }]), Later.undoneSaid([{}]),
+                Later.undoneSaid([{ undone: "back in Later" }, { undone: "back in Later" }])],
+            ["back in Later", "", ""]);
+        const sides = { laterYours: "later \u00b7 by you",
+            laterYoursAt: "later \u00b7 by you {when}",
+            laterWaits: "later \u00b7 waits for {waits}", laterWhen: "later \u00b7 {when}",
+            laterUnready: "later \u00b7 not ready yet" };
+        const say = { day: at => at < 1000 ? "Tuesday" : "", time: () => "14:02" };
+        const side = kept => Later.side(kept, 5000, say, sides);
+        expect("one kept for later says by whom at its side: by him with its time today, its "
+            + "day before, or neither; by its owner what it waits for, a sign, or neither",
+            [side({ by: "you", at: 2000 }), side({ by: "you", at: 500 }),
+                side({ by: "you", at: 0 }),
+                side({ by: "owner", waits: "the dock", when: "" }),
+                side({ by: "owner", waits: "", when: "once it is seen" }),
+                side({ by: "owner", waits: "", when: "" })],
+            ["later \u00b7 by you 14:02", "later \u00b7 by you Tuesday", "later \u00b7 by you",
+                "later \u00b7 waits for the dock", "later \u00b7 once it is seen",
+                "later \u00b7 not ready yet"]);
+        expect("and which refusal its owner's keeping gives",
+            [Later.ownersRefusal({ waits: "the dock" }), Later.ownersRefusal({ when: "seen" }),
+                Later.ownersRefusal({})], ["owner", "when", "unready"]);
+        // What he saved by its name is kept by name and when, the last
+        // saved last, and read back from its file, anything else none.
+        const two = Later.kept(Later.kept({}, "look:a", 1), "look:b", 2);
+        expect("saved by name with when, one saved again moved last, and one taken back gone",
+            [two, Object.keys(Later.kept(two, "look:a", 3)), Later.without(two, "look:a"),
+                Later.without(two, "look:c") === two],
+            [{ "look:a": 1, "look:b": 2 }, ["look:b", "look:a"], { "look:b": 2 }, false]);
+        expect("its file is read back as kept, and one that is no such record as none",
+            [Later.read(JSON.stringify(two)), Later.read("[1]"), Later.read("no"),
+                Later.read('{"look:a":"soon","look:b":2}')],
+            [two, {}, {}, { "look:b": 2 }]);
+        let many = {};
+        for (let at = 0; at < 501; at += 1)
+            many = Later.kept(many, `look:${at}`, at);
+        expect("at most five hundred are remembered, the newest",
+            [Object.keys(many).length, many["look:0"], many["look:500"]], [500, undefined, 500]);
+    }
+
+    // What d says on a row of For You (ForYouClears.js): where it clears
+    // nothing, why, in that row's own words, and once it cleared, that it
+    // did and how u brings it back (O3RDTN's design, 2026-12-18).
+    function clearsHold(expect) {
+        const forYou = { key: "on:waitingOnYou", verb: "more" };
+        const menu = { key: "on:waitingOnYou:menu:needs", verb: "more" };
+        const history = { key: "on:waiting:history", verb: "more" };
+        const entry = { key: "on:waiting:item:Sign In", verb: "more", forYou: { kind: "todo" } };
+        const words = { nothing: "nothing to end", unended: { menu: "not a menu",
+            kept: "History keeps this", act: "from its own line", saved: "kept for later",
+            unclearedSave: "no way to clear this \u00b7 ss saves it",
+            unclearedOpen: "no way to clear this \u00b7 open",
+            question: "a clear can't close it \u00b7 \u21b5 {verb} \u00b7 ss saves it" } };
+        const says = (trail, taken) => Clears.said(trail, taken, row => row === entry, words);
+        expect("d on a menu, a History entry and an act's row each says why it clears nothing",
+            [says([forYou], [menu]), says([forYou, history], [{ key: "on:waiting:done:x" }]),
+                says([forYou, menu, entry], [{ key: "verb:go" }])],
+            ["not a menu", "History keeps this", "from its own line"]);
+        // The foot at rest tells a menu from an entry as these refusals do, by Return's
+        // word: "in" on a menu of For You's, its own row or one inside it, where an
+        // entry's Return opens it. A holder met outside For You is none of its menus.
+        expect("a menu of For You's is its own row or a holder inside it, never an entry "
+            + "there nor a holder met outside it",
+            [Clears.menuWithin([], forYou), Clears.menuWithin([forYou], menu),
+                Clears.menuWithin([forYou], history), Clears.menuWithin([forYou, menu], entry),
+                Clears.menuWithin([], menu),
+                Clears.menuWithin([{ key: "now" }], { key: "on:desktop", verb: "more" })],
+            [true, true, true, false, false, false]);
+        expect("a to-do the to-do daemon gives no way to clear says so, ending on what he can "
+            + "press, and an ask he saved that it is kept",
+            [says([forYou, menu], [{ unended: "unclearedSave" }]),
+                says([forYou, menu], [{ unended: "unclearedOpen" }]),
+                says([forYou, menu], [{ unended: "saved" }])],
+            ["no way to clear this \u00b7 ss saves it", "no way to clear this \u00b7 open",
+                "kept for later"]);
+        expect("no row says it waits on its owner or that only Return clears it",
+            [says([forYou, menu], [{ unended: "owner", waits: "the dock" }]),
+                says([forYou, menu], [{ unended: "returned" }])],
+            ["nothing to end", "nothing to end"]);
+        // What dd clears of what a session asks him, and which refusal it
+        // gives where it clears none (DM2UB0's terms, 2026-12-18).
+        expect("dd clears a session's question or blocked run served with no answers and a "
+            + "look that only shows; one served with answers, one a panel in its window "
+            + "holds and one this machine only hears of each give their own refusal",
+            [{ kind: "question" }, { kind: "blocked" }, { kind: "approval", shows: true },
+                { kind: "question", answers: true }, { kind: "approval" }, { kind: "secret" },
+                { kind: "question", far: true },
+                { kind: "approval", far: true, answers: true },
+                { kind: "question", panel: true }].map(Clears.askRefusal),
+            ["", "", "", "question", "guard", "guard", "stub", "stub", "guard"]);
+        // A question is a panel's while its session is mid-run and it
+        // began in that run, or the run says no beginning; one that
+        // stood before the run is a reply's, and so is any once the
+        // run is over. No other kind is weighed so.
+        const ran = { busy: true, since: "2026-12-18T10:00:00Z" };
+        expect("a question asked in the run its session is on is held by a panel; one that "
+            + "stood before that run, or whose session runs nothing, is not, nor a block",
+            [Clears.heldByPanel(ran, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "question", "2026-12-18T10:00:00Z"),
+                Clears.heldByPanel({ busy: true }, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "question", undefined),
+                Clears.heldByPanel(ran, "question", "2026-12-18T09:59:59Z"),
+                Clears.heldByPanel({ busy: false, since: ran.since }, "question",
+                    "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(undefined, "question", "2026-12-18T10:00:05Z"),
+                Clears.heldByPanel(ran, "blocked", "2026-12-18T10:00:05Z")],
+            [true, true, true, true, false, false, false, false]);
+        expect("a refusal that names the way on says the word its row's Return goes by, and "
+            + "names no Return where its row has none",
+            [says([forYou, menu], [{ unended: "question", unendedVerb: "go to" }]),
+                says([forYou, menu], [{ unended: "question", unendedVerb: "in" }]),
+                says([forYou, menu], [{ unended: "question", unendedVerb: "" }]),
+                says([forYou, menu], [{ unended: "question" }])],
+            ["a clear can't close it \u00b7 \u21b5 go to \u00b7 ss saves it",
+                "a clear can't close it \u00b7 \u21b5 in \u00b7 ss saves it",
+                "a clear can't close it \u00b7 ss saves it",
+                "a clear can't close it \u00b7 ss saves it"]);
+        const done = { cleared: "{count} cleared", clearedOne: "cleared",
+            clearedSome: "{count} cleared, {passed} not" };
+        const clear = { cleared: true };
+        const told = { cleared: true, tells: "cleared, its session told" };
+        expect("once cleared the foot says one clear's own line, else that it cleared, how "
+            + "many, and how many rows were passed over where any was",
+            [Clears.doneSaid([clear], 0, done), Clears.doneSaid([told], 0, done),
+                Clears.doneSaid([clear, told, clear], 0, done),
+                Clears.doneSaid([clear, told], 1, done)],
+            ["cleared", "cleared, its session told", "3 cleared", "2 cleared, 1 not"]);
+        expect("an ending that is no clear is the launcher's to say",
+            [Clears.doneSaid([clear, { tells: "saved" }], 0, done), Clears.doneSaid([{}], 0, done)],
+            [null, null]);
+    }
+
     function run() {
         const failures = [];
         const expect = (what, got, wanted) => {
@@ -296,17 +478,17 @@ QtObject {
         // only while it blocks a session; one of those only due within the
         // day, or overdue, is his to read today with nobody stuck, so it
         // stands apart and what needs him means one thing (VV0WMB,
-        // 2026-12-15); the rest stand in their kind's own row (VKCF3Z,
-        // 2026-11-09).
-        // The bands an item stands in, `all` aside, which holds what two of
-        // them do.
+        // 2026-12-15); the rest are of interest, one run whichever kind
+        // each is, since no row holds a kind's any more (O3RDTN's design,
+        // ruled by VV0WMB, 2026-12-18). A band is a menu's: `all` Needs
+        // You's, `due` Important's and `interest` Might Interest You's.
         const band = (kind, thing) => {
             const bands = ForYou.banded([{ kind, thing, name: "it" }], now);
-            return Object.keys(bands).filter(key => key !== "all" && bands[key].length > 0);
+            return Object.keys(bands).filter(key => bands[key].length > 0);
         };
-        expect("a to-do needs him now", band("do", { kind: "todo" }), ["now"]);
+        expect("a to-do needs him now", band("do", { kind: "todo" }), ["all"]);
         expect("a look that blocks a session is lifted", band("look",
-            { kind: "look", blocks: 1 }), ["now"]);
+            { kind: "look", blocks: 1 }), ["all"]);
         expect("a look due within the day is his to read today, and needs him no more for it",
             band("look", { kind: "look", due: now + 5 * hour }), ["due"]);
         expect("a look overdue is too", band("look", { kind: "look", due: now - hour }),
@@ -314,47 +496,44 @@ QtObject {
         expect("a thing to try due within the day is too", band("try",
             { kind: "look", due: now + 5 * hour }), ["due"]);
         expect("one that blocks a session needs him now, due or not", band("look",
-            { kind: "look", blocks: 1, due: now - hour }), ["now"]);
+            { kind: "look", blocks: 1, due: now - hour }), ["all"]);
         expect("a to-do due within the day needs him now, as any to-do", band("do",
-            { kind: "todo", due: now + 5 * hour }), ["now"]);
-        expect("a look that doesn't goes in To Look At", band("look",
-            { kind: "look", since: now - 7 * hour }), ["look"]);
-        expect("a look due in three days goes in To Look At", band("look",
-            { kind: "look", due: now + 72 * hour }), ["look"]);
+            { kind: "todo", due: now + 5 * hour }), ["all"]);
+        expect("a look that doesn't is of interest", band("look",
+            { kind: "look", since: now - 7 * hour }), ["interest"]);
+        expect("a look due in three days is of interest", band("look",
+            { kind: "look", due: now + 72 * hour }), ["interest"]);
         expect("a thing to try that blocks is lifted", band("try",
-            { kind: "look", blocks: 2 }), ["now"]);
-        expect("a thing to try that doesn't goes in To Try", band("try",
-            { kind: "look", since: now - hour }), ["try"]);
-        expect("a kind with no row of its own needs him now", band("notice",
-            { kind: "look" }), ["now"]);
-        // What agents ask stands together in :filter's flat order, never
-        // loose among the to-dos, however it presses, once two ask (Joel,
-        // 2026-11-18 10:18); For You's own rows gather even one into Agents
-        // (ForYouCells.js, Joel 2026-11-25 21:52), as for-you-cells.qml holds.
+            { kind: "look", blocks: 2 }), ["all"]);
+        expect("a thing to try that doesn't is of interest", band("try",
+            { kind: "look", since: now - hour }), ["interest"]);
+        expect("a kind that is none of interest needs him now", band("notice",
+            { kind: "look" }), ["all"]);
+        // What agents ask stands among what needs him now by its weight,
+        // however few ask: no row gathers it (O3RDTN's design, 2026-12-18),
+        // and whose each is, is ForYouCells.js's flat to lay out.
         const asks = (...others) => ForYou.banded([
             { kind: "agent", thing: { kind: "todo", blocks: 1, since: now - hour }, name: "a" },
             { kind: "agent", thing: { kind: "todo", blocks: 1, since: now - 9 * hour,
                 due: now - hour }, name: "c" }
         ].concat(others), now);
-        const placed = bands => [bands.now.map(one => one.name), bands.agent.map(one =>
-            one.name), bands.agentAt];
-        expect("two asks go in Agents, even overdue, heaviest first",
-            placed(asks()), [[], ["c", "a"], 0]);
-        expect("one alone stands as itself", placed(ForYou.banded([{ kind: "agent",
-            thing: { kind: "todo", blocks: 1 }, name: "a" }], now)), [["a"], [], 1]);
-        // It stands where its heaviest weighs among what needs him now, so a
-        // to-do blocking more still leads, as Reopen Them All does after a
-        // boot, and a lighter one follows.
-        expect("where its heaviest weighs", placed(asks(
+        expect("two asks need him now, even overdue, heaviest first, and nothing else holds them",
+            [band("agent", { kind: "todo", blocks: 1 }), asks().all.map(one => one.name),
+                Object.keys(asks()).sort()],
+            [["all"], ["c", "a"], ["all", "due", "interest"]]);
+        // Each stands where it weighs among what needs him now, so a to-do
+        // blocking more still leads, as Reopen Them All does after a boot,
+        // and a lighter one follows.
+        expect("each where it weighs", asks(
             { kind: "do", thing: { kind: "todo", blocks: 9 }, name: "reopen" },
-            { kind: "do", thing: { kind: "todo" }, name: "b" })),
-            [["reopen", "b"], ["c", "a"], 1]);
-        // A look that asks nothing stands To Read, never lifted, since it
-        // asks nothing of him however long it's been (VKCF3Z, 2026-11-12).
-        expect("a look that asks nothing goes in To Read", band("read",
-            { kind: "look", since: now - hour }), ["read"]);
+            { kind: "do", thing: { kind: "todo" }, name: "b" }).all.map(one => one.name),
+            ["reopen", "c", "a", "b"]);
+        // A look that asks nothing is never lifted, since it asks nothing
+        // of him however long it's been (VKCF3Z, 2026-11-12).
+        expect("a look that asks nothing is of interest", band("read",
+            { kind: "look", since: now - hour }), ["interest"]);
         expect("and is never lifted", band("read", { kind: "look", blocks: 1,
-            due: now - hour }), ["read"]);
+            due: now - hour }), ["interest"]);
         // Inside each, the heaviest first, those alike the oldest first,
         // then as they came, and each item keeps what its caller gave it.
         const looked = ForYou.banded([
@@ -365,14 +544,36 @@ QtObject {
             { kind: "look", thing: { kind: "look", since: now - hour }, name: "e" },
             { kind: "do", thing: { kind: "todo" }, name: "f" }
         ], now);
-        expect("a band heaviest first, ties the oldest first", looked.look.map(one =>
+        expect("a band heaviest first, ties the oldest first", looked.interest.map(one =>
             one.name), ["c", "b", "a", "e", "d"]);
-        expect("each given its weight", looked.look.map(one => one.weight),
+        expect("each given its weight", looked.interest.map(one => one.weight),
             [25, 25, 10, 10, 5]);
-        expect("the rest in their own band", [looked.now.map(one => one.name),
-            looked.try.length], [["f"], 0]);
-        expect("no items, six empty bands", ForYou.banded(undefined, now),
-            { now: [], agent: [], agentAt: 0, all: [], due: [], look: [], try: [], read: [] });
+        expect("the rest in their own band", [looked.all.map(one => one.name),
+            looked.due.length], [["f"], 0]);
+        expect("no items, every band empty", ForYou.banded(undefined, now),
+            { all: [], due: [], interest: [] });
+        // What Might Interest You holds, one run (O3RDTN's design, ruled by
+        // VV0WMB, 2026-12-18): what was left to look at, to try and to read
+        // together, the heaviest first and those alike the oldest first,
+        // whichever of the three each is, and nothing lifted among them.
+        const mixed = ForYou.banded([
+            { kind: "try", thing: { kind: "look", since: now - hour }, name: "tried" },
+            { kind: "look", thing: { kind: "look", since: now - 1000 * hour }, name: "old" },
+            { kind: "read", thing: { kind: "look", since: now - 1001 * hour }, name: "oldest" },
+            { kind: "look", thing: { kind: "look" }, name: "undated" },
+            { kind: "read", thing: { kind: "look", since: now - hour }, name: "read" },
+            { kind: "look", thing: { kind: "look", blocks: 1 }, name: "lifted" },
+            { kind: "try", thing: { kind: "look", due: now + hour }, name: "due" },
+            { kind: "do", thing: { kind: "todo" }, name: "to do" }
+        ], now);
+        expect("what was left to look at, to try and to read, one run, heaviest first",
+            mixed.interest.map(one => one.name),
+            ["oldest", "old", "tried", "read", "undated"]);
+        expect("each with its weight, as its kind gives it",
+            mixed.interest.map(one => one.weight), [25, 25, 10, 10, 5]);
+        expect("none of it in two menus", [mixed.all.map(one => one.name),
+            mixed.due.map(one => one.name)], [["lifted", "to do"], ["due"]]);
+        expect("nothing left to see, nothing of interest", ForYou.banded([], now).interest, []);
         // What needs him now and what agents ask, whoever is behind each, in
         // one order for For You to lay out by whose it is (ForYouCells.js).
         expect("what needs him now and what agents ask, together, heaviest first",
@@ -380,18 +581,19 @@ QtObject {
             ["c", "a", "b"]);
         // The next moment time alone lifts a row into what needs him now, as
         // its due comes within the day, so For You bands again then: banded
-        // only as its items changed, a look due tomorrow stayed in To Look
-        // At past the hour it was due within the day (2026-11-14).
+        // only as its items changed, a look due tomorrow stayed among what
+        // might interest him past the hour it was due within the day
+        // (2026-11-14).
         const lifting = (kind, thing) => ({ kind, thing, name: "it" });
         const dueIn = hours => lifting("look", { kind: "look", due: now + hours * hour });
         expect("a look due in three days lifts a day before", ForYou.liftsAt([dueIn(72)], now),
             now + 48 * hour);
         const bandAt = (item, at) => {
             const bands = ForYou.banded([item], at);
-            return Object.keys(bands).filter(key => key !== "all" && bands[key].length > 0);
+            return Object.keys(bands).filter(key => bands[key].length > 0);
         };
         expect("banded a moment before, it still waits", bandAt(dueIn(72), now + 48 * hour - 1),
-            ["look"]);
+            ["interest"]);
         expect("banded then, it is his to read today", bandAt(dueIn(72), now + 48 * hour),
             ["due"]);
         expect("the soonest of several", ForYou.liftsAt([dueIn(72), lifting("try",
@@ -427,7 +629,7 @@ QtObject {
         };
         const many = ForYou.banded(Array.from({ length: 50 }, (_, at) => counted(at)), now);
         expect("fifty things' times read once each", [reads.since, reads.due], [50, 50]);
-        expect("read once, still the oldest first", many.look.slice(0, 3).map(one =>
+        expect("read once, still the oldest first", many.interest.slice(0, 3).map(one =>
             one.name), ["6", "13", "20"]);
 
         // A look blocks the session that left it while that session wants
@@ -437,15 +639,15 @@ QtObject {
         const wanting = presence => [{ address: "A9", presence: presence }];
         const lookBand = (one, sessions) => band("look", ForYou.lookThing(one, sessions));
         expect("a look whose session wants Joel is lifted",
-            lookBand(left, wanting({ session: "S1" })), ["now"]);
+            lookBand(left, wanting({ session: "S1" })), ["all"]);
         expect("as is one naming its session by an address it answers to",
-            lookBand({ session: "", address: "A2" }, wanting({ addresses: ["A2"] })), ["now"]);
+            lookBand({ session: "", address: "A2" }, wanting({ addresses: ["A2"] })), ["all"]);
         expect("or by the session's own address",
-            lookBand({ address: "A9" }, wanting({})), ["now"]);
-        expect("a look whose session doesn't want Joel goes in To Look At",
-            lookBand(left, wanting({ session: "S2", addresses: ["A2"] })), ["look"]);
-        expect("as does one with no session named", lookBand({ session: "" },
-            wanting({ session: "" })), ["look"]);
+            lookBand({ address: "A9" }, wanting({})), ["all"]);
+        expect("a look whose session doesn't want Joel is of interest",
+            lookBand(left, wanting({ session: "S2", addresses: ["A2"] })), ["interest"]);
+        expect("as is one with no session named", lookBand({ session: "" },
+            wanting({ session: "" })), ["interest"]);
         expect("its thing counts each session it blocks, and keeps its times",
             ForYou.lookThing({ session: "S1", due: now + hour, since: now - hour },
                 wanting({ session: "S1" }).concat(wanting({ session: "S1" }))),
@@ -1395,7 +1597,7 @@ QtObject {
             row: {}, done: { how: "", at: "2026-11-08T13:00:00Z" } }] }]).done[0].done.at,
         now - hour);
         expect("no sources give nothing", ForYou.given(undefined), { waiting: [], done: [] });
-        // A thing to try waits in To Try a day from when it landed, then
+        // A thing to try waits a day from when it landed, then
         // goes to History as not tried (VKCF3Z, 2026-11-12: 265 waited,
         // every one a day or older, stepped into 3 times in a week).
         const tries = [{ forYou: [
@@ -1404,7 +1606,7 @@ QtObject {
             { row: { name: "to do" }, thing: { kind: "todo", since: now - 25 * hour } }
         ] }];
         const tried = ForYou.given(tries, now, "not tried");
-        expect("a try past a day leaves To Try, a to-do stays", tried.waiting.map(one =>
+        expect("a try past a day waits no more, a to-do stays", tried.waiting.map(one =>
             one.row.name), ["fresh", "to do"]);
         expect("and is in History as not tried, a day after it landed", tried.done.map(one =>
             [one.row.name, one.done.how, one.done.at]), [["stale", "not tried", now - hour]]);
@@ -1421,18 +1623,33 @@ QtObject {
                 now).weight }
         ]).map(one => one.name), ["session", "passwords", "look"]);
 
-        // How many each band holds, as a row's side says it.
-        const bandWords = { toDo: "{count} to do", toLookAt: "{count} to look at",
-            toTry: "{count} to try" };
-        expect("every band, needed most first", ForYou.bandsRun({ now: 1, look: 44, try: 2 },
-            bandWords).map(item => [item.said, item.keep]),
-            [["1 to do", 3], ["44 to look at", 2], ["2 to try", 1]]);
-        expect("a band holding none left out", ForYou.bandsRun({ now: 0, look: 44, try: 2 },
-            bandWords).map(item => item.said), ["44 to look at", "2 to try"]);
-        expect("a band not given counts none", ForYou.bandsRun({ try: 2 }, bandWords)
-            .map(item => item.said), ["2 to try"]);
-        expect("all empty, nothing", ForYou.bandsRun({ now: 0, look: 0, try: 0 }, bandWords),
-            []);
+        // How many each menu holds, as For You's own row on Now says it, in
+        // the menus' order, Later and History never (O3RDTN's design, ruled
+        // by VV0WMB, 2026-12-18): its first figure is the one number the
+        // bar, the tray and the portal say, so it never gives way; short of
+        // room of interest goes first, then important.
+        const menuWords = { needYou: "{count} need you", needsYou: "{count} needs you",
+            important: "{count} important", ofInterest: "{count} of interest" };
+        const menus = counts => ForYou.menusRun(counts, menuWords);
+        expect("every menu that holds something, the first never giving way",
+            menus({ needs: 3, important: 2, interest: 14 })
+                .map(item => [item.said, item.keep, item.stays === true]),
+            [["3 need you", 3, true], ["2 important", 2, false], ["14 of interest", 1, false]]);
+        expect("one alone needs him",
+            menus({ needs: 1, important: 1, interest: 1 }).map(item => item.said),
+            ["1 needs you", "1 important", "1 of interest"]);
+        expect("a menu holding none is left out with its break, never said as 0",
+            menus({ needs: 3, important: 0, interest: 14 }).map(item => item.said),
+            ["3 need you", "14 of interest"]);
+        expect("nothing needing him, the same run less its first figure",
+            menus({ needs: 0, important: 2, interest: 14 }).map(item => [item.said, item.keep]),
+            [["2 important", 2], ["14 of interest", 1]]);
+        expect("a menu not given counts none", menus({ interest: 2 }).map(item => item.said),
+            ["2 of interest"]);
+        expect("Later and History are never said",
+            menus({ needs: 2, later: 4, history: 9 }).map(item => item.said), ["2 need you"]);
+        expect("nothing in the three, nothing said",
+            menus({ needs: 0, important: 0, interest: 0, later: 2 }), []);
 
         // What For You's drawer names as its heaviest.
         const lead = [{ said: "Answer the ask", keep: 1 }, { said: "2 min", keep: 2 },
@@ -1441,35 +1658,14 @@ QtObject {
             ForYou.heaviest(lead, "Read the plan"), "Answer the ask \u00b7 2 min");
         expect("one with no minutes by its title", ForYou.heaviest(lead.slice(0, 1), ""),
             "Answer the ask");
-        expect("nothing to do, the heaviest look", ForYou.heaviest([], "Read the plan"),
-            "Read the plan");
-        expect("only things to try, none", ForYou.heaviest([], undefined), "");
+        expect("nothing to do, the heaviest of what might interest him",
+            ForYou.heaviest([], "Read the plan"), "Read the plan");
+        expect("nothing of either, none", ForYou.heaviest([], undefined), "");
 
-        // Later's and History's drawers, each a place's, saying what their
-        // row can't: Later's what each item waits for by its whole name,
-        // since its note names them and says no more, and History's how
-        // many it keeps of each source, since its side counts them all
+        // History's drawer, a place's, saying what its row can't: how many
+        // it keeps of each source, since its side counts them all
         // (docs/design.md, Every Row Says a Little More; seen with none on
         // 27 Nov).
-        const waitingLater = [
-            { name: "End or restart session QTL7G8", waits: "session ended",
-                waited: "waiting 5 h" },
-            { name: "Plug in the dock", waits: "once the dock is seen", waited: "" },
-            { name: "Read the plan", waits: "", waited: "waiting 2 d" },
-            { name: "Says nothing", waits: "", waited: "" }
-        ];
-        expect("Later's drawer: what each waits for and how long, by its whole name",
-            Drawers.laterDrawer("Later", waitingLater, "place"), { eyebrow: "place", title: "Later",
-                facts: [
-                    { label: "End or restart session QTL7G8",
-                        value: "session ended \u00b7 waiting 5 h" },
-                    { label: "Plug in the dock", value: "once the dock is seen" },
-                    { label: "Read the plan", value: "waiting 2 d" }
-                ] });
-        expect("none saying what it waits for or how long, none of Later's own",
-            Drawers.laterDrawer("Later", waitingLater.slice(3), "place"), null);
-        expect("Later holding none, none", Drawers.laterDrawer("Later", undefined, "place"),
-            null);
         const keptOf = [{ name: "To-Dos", count: 3 }, { name: "Looks", count: 0 },
             { name: "Mail", count: 12 }, { name: "Desktop", count: 862 }];
         expect("History's drawer: how many of each source, one keeping none left out",
@@ -1515,55 +1711,18 @@ QtObject {
         expect("and a file that isn't one, or holds other than words, gives none",
             [Gone.read("{"), Gone.read("[1]"), Gone.read("null"), Gone.read("{\"a\":7}")],
             [{}, {}, {}, {}]);
-        expect("a row with an ending of its own is told from one with none",
-            [Gone.endsItself({ act: "ending" }, []), Gone.endsItself({}, [{ act: "ending" }]),
-                Gone.endsItself({}, [{ act: "copy" }]), Gone.endsItself({}, undefined)],
-            [true, true, false, false]);
-        // A row that holds rows is taken out by the names of what it held:
-        // out while it holds nothing that wasn't there. A kind's is back
-        // holding only what arrives that wasn't, what he took out staying
-        // out; one that is a single thing is back whole and let go then,
-        // so it can't go out again as that one leaves.
+        // A record kept by names is out while it holds nothing that wasn't
+        // there as he took it out, as Sessions to Reopen is and as each
+        // row that held rows in For You was while it had such rows.
         const agents = "on:waitingOnYou:kind:agent";
         const toRead = "on:waitingOnYou:kind:read";
-        const folded = Gone.heldTaken(out, agents, ["want:A:question:1", "item:Sign In"]);
+        const folded = Gone.heldKept(out, agents, ["want:A:question:1", "item:Sign In"]);
         expect("a row holding rows is out while it holds what it did, or less of it",
             [Gone.holdsOnly(folded, agents, ["item:Sign In", "want:A:question:1"]),
                 Gone.holdsOnly(folded, agents, ["item:Sign In"])], [true, true]);
         expect("not once it holds one that wasn't there",
             Gone.holdsOnly(folded, agents, ["item:Sign In", "look:x"]), false);
-        // A session's ask is the same ask whenever it was raised: pi's
-        // harness stamps a new since each time a session takes a turn and
-        // ends wanting him again, and held to it the row was back at each.
-        // Judged by what For You leaves out of what the row holds.
-        const stays = (gone, names) => names.map(name =>
-            Gone.hiddenBy(gone, { [agents]: [name] })[name] === true);
-        expect("a session he cleared stays out however often it asks again",
-            stays(folded, ["want:A:question:2", "want:A:question:3", "want:A:question:4"]),
-            [true, true, true]);
-        expect("another kind of ask of its, or another session's, is one that wasn't there",
-            stays(folded, ["want:A:approval:1", "want:B:question:1"]), [false, false]);
-        // He goes to it as its second ask stands: that one he has seen,
-        // and what it asks after he was there is new.
-        const been = Gone.visited(folded, agents, "a", ["want:A:question:2", "item:Sign In"]);
-        expect("been to, the ask standing as he went stays out, and the next is back",
-            stays(been, ["want:A:question:2", "want:A:question:3", "want:A:question:1",
-                "item:Sign In"]), [true, false, false, true]);
-        const beenIdle = Gone.visited(folded, agents, "A", ["item:Sign In"]);
-        expect("been to while it asks nothing, the ask he cleared is the one that stays out",
-            stays(beenIdle, ["want:A:question:1", "want:A:question:2"]), [true, false]);
-        expect("going to one the row never held, to one been to, or with no row out is nothing",
-            [Gone.visited(folded, agents, "B", ["want:B:question:1"]) === folded,
-                Gone.visited(been, agents, "A", ["want:A:question:3"]) === been,
-                Gone.visited(out, agents, "A", []) === out], [true, true, true]);
-        expect("only those not been to are watched for",
-            [Gone.unvisited(folded, agents), Gone.unvisited(been, agents),
-                Gone.unvisited(out, agents)], [["A"], [], []]);
         // A since is a time, with colons of its own.
-        const stamped = Gone.heldTaken(out, agents,
-            [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z")]);
-        const spells = ["2026-12-07T15:21:00.000Z", "2026-12-07T15:52:00.000Z"]
-            .map(since => Asks.wantNamed("A", "blocked", since));
         expect("a name says its session in capitals, the kind and since when",
             [Asks.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Asks.wantNamed("a")],
             ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
@@ -1683,205 +1842,26 @@ QtObject {
                 Asks.beside(servedYet, asksTwo.presence).length,
                 Asks.beside(servedYet, { wants: asksTwo.presence.wants }).length],
             [0, 1, 1]);
-        expect("a since read whole: each later spell stays out, and been to at one, only it",
-            [stays(stamped, spells),
-                stays(Gone.visited(stamped, agents, "A", [spells[0]]), spells)],
-            [[true, true], [true, false]]);
-        // A fail-safe for a session he answered by a way nothing here
-        // sees: never been to, it stays out twelve hours from his d,
-        // whenever its ask was first raised, and its next raising is new.
-        // A name kept before a d's moment was is held to its own since.
-        const dAt = Date.parse("2026-12-07T19:00:00.000Z");
-        const raised = when => Asks.wantNamed("A", "blocked", `2026-12-${when}:00.000Z`);
-        const timed = Gone.heldTaken(out, agents, [raised("07T08:00")], dAt);
-        expect("a cleared ask he was never seen at stays out twelve hours from his d",
-            [Gone.heldThen(timed, agents),
-                stays(timed, [raised("07T20:00"), raised("08T07:00"), raised("08T07:01")]),
-                stays(stamped, [raised("08T02:34"), raised("08T02:35")])],
-            [[`cleared ${dAt} ${raised("07T08:00")}`], [true, true, false], [true, false]]);
-        expect("taken out again while it's out, it keeps the moment of his first d; been "
-            + "to, it's marked as any is",
-            [Gone.heldTaken(timed, agents, [raised("07T20:00")], dAt + 1),
-                Gone.heldThen(Gone.visited(timed, agents, "A", [raised("07T20:00")]), agents),
-                Gone.unvisited(timed, agents)],
-            [timed, [`visited ${raised("07T20:00")}`], ["A"]]);
-        // Back after its twelve hours, an ask is one he never cleared:
-        // being at its session leaves it in. And the very ask he cleared
-        // is out whatever time it says, a since being a session's to write.
-        const lapsed = Gone.visited(timed, agents, "A", [raised("08T07:01")]);
-        expect("being at a session whose ask came back after the twelve hours leaves it "
-            + "in; the ask he cleared is out though it says a time far ahead",
-            [Gone.heldThen(lapsed, agents), stays(lapsed, [raised("08T07:01")]),
-                stays(Gone.heldTaken(out, agents, [raised("09T08:00")], dAt),
-                    [raised("09T08:00")])],
-            [[`visited ${raised("07T08:00")}`], [false], [true]]);
-        // The twelve hours a visit judges by run from his d too, and a
-        // moment that reads as no number is none.
-        const misread = ["cleared x ", "cleared  ", "cleared "].map(mark => Gone.heldKept(out,
-            agents, [`${mark}${Asks.wantNamed("A", "blocked", "2026-12-07T14:34:00.000Z")}`]));
-        expect("been to within twelve hours of his d, the ask standing is the one marked; "
-            + "a name whose moment is no number is held to its own since",
-            [Gone.heldThen(Gone.visited(timed, agents, "A", [raised("08T06:00")]), agents),
-                misread.map(kept => stays(kept, [raised("08T02:34"), raised("08T02:35")]))],
-            [[`visited ${raised("08T06:00")}`], [[true, false], [true, false], [true, false]]]);
-        // Agents' d begins the keys' stay again only where it cleared an
-        // ask of the window's own session: another kind of ask of its, or
-        // one raised after the twelve hours, is one that d cleared too.
-        const dCleared = (was, name, address) => Gone.clearedAnew(agents, was[agents],
-            Gone.heldTaken(was, agents, [name], dAt + 1)[agents], address);
-        expect("a d cleared a session's ask where it kept one of its it didn't keep before",
-            [dCleared(out, raised("07T08:00"), "a"),
-                dCleared(timed, Asks.wantNamed("A", "approval", "1"), "A"),
-                dCleared(timed, raised("08T07:01"), "A"),
-                dCleared(timed, Asks.wantNamed("B", "blocked", "1"), "A"),
-                dCleared(timed, raised("07T20:00"), "A")],
-            [true, true, true, false, false]);
-        // The keys in a window say he's at a session only where the
-        // window is that session's alone.
-        const windowed = [{ address: "a", window: { id: 7 } }, { address: "b", window: null },
-            { address: "c", window: { id: 9 } }, { address: "d", window: { id: 9 } }];
-        expect("a window is one session's where no other is placed in it",
-            [Keys.windowsOwner(windowed, 7), Keys.windowsOwner(windowed, 9),
-                Keys.windowsOwner(windowed, 8), Keys.windowsOwner([], 7)], ["A", "", "", ""]);
-        // He was at a window once the keys leave it for another having
-        // stayed. A layer taking them is no leaving and its time is none
-        // in the window: the stay goes on as they come back, and ended
-        // as the layer took them where they go on to another window.
-        const keysIn = Keys.keysMoved(Keys.keysNowhere(), 7, 1000);
-        const leaving = (keys, at) => Keys.keysMoved(keys, 5, at).left;
-        expect("the first window seen is left by none, and one stayed in is the one left",
-            [keysIn.left, keysIn.keys.window, leaving(keysIn.keys, 4000)], [null, 7, 7]);
-        expect("a window the keys only crossed is none he was at",
-            leaving(keysIn.keys, 3999), null);
-        const layered = Keys.keysMoved(keysIn.keys, null, 2000);
-        const onward = Keys.keysMoved(layered.keys, 5, 9000);
-        expect("gone on from a layer, the stay ended as the layer took the keys",
-            [layered.left, onward.left, onward.at], [null, null, 2000]);
-        const longer = Keys.keysMoved(Keys.keysMoved(keysIn.keys, null, 5000).keys, 5, 60000);
-        expect("and one stayed in till then is left as of then", [longer.left, longer.at],
-            [7, 5000]);
-        const returned = Keys.keysMoved(layered.keys, 7, 8000);
-        expect("come back from a layer, the stay goes on from where it stood",
-            [returned.left, leaving(returned.keys, 9999), leaving(returned.keys, 10000)],
-            [null, null, 7]);
-        // He took a row out: the stay in the window he pressed d from
-        // begins again, whether the launcher takes him on or shuts.
-        const cleared = Keys.keysCleared(Keys.keysMoved(keysIn.keys, null, 50000).keys, 51000);
-        const shutOver = Keys.keysMoved(cleared, 7, 52000).keys;
-        expect("a row taken out, the window he pressed d from counts only if he stays on",
-            [leaving(cleared, 90000), leaving(shutOver, 54999), leaving(shutOver, 55000),
-                leaving(Keys.keysCleared(keysIn.keys, 50000), 52999),
-                leaving(Keys.keysCleared(keysIn.keys, 50000), 53000)], [null, null, 7, null, 7]);
-        expect("an ask raised after the keys left its window is none he saw there",
-            Asks.stoodBy(["item:Sign In", "want:A:question:1", spells[0], spells[1]],
-                Date.parse("2026-12-07T15:30:00.000Z")),
-            ["item:Sign In", "want:A:question:1", spells[0]]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
                 Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],
             [false, false, false]);
-        expect("he took one out only once he has", [Gone.anyHeld(out), Gone.anyHeld(folded)],
-            [false, true]);
-        expect("what it holds is left out, and what another row holds is not",
-            Gone.hiddenBy(folded, { [agents]: ["item:Sign In"], [toRead]: ["look:x"] }),
-            { "item:Sign In": true });
-        expect("holding one that wasn't there, what he took out is left out still",
-            Gone.hiddenBy(folded, { [agents]: ["item:Sign In", "look:x", "want:A:question:9"] }),
-            { "item:Sign In": true, "want:A:question:9": true });
-        expect("and a kind's row is never let go by what arrives in it",
+        expect("a record that isn't Sessions to Reopen's is never let go by what is held",
             Gone.heldStanding(folded, { [agents]: ["item:Sign In", "look:x"] }), folded);
-        // Taken out again holding what arrived, it keeps both: only what
-        // wasn't there is new to it, and a session's ask he has been to
-        // gives its place to the one he clears now.
-        const widened = Gone.heldTaken(folded, agents,
-            ["item:Sign In", "want:A:question:2", "look:x"]);
-        expect("taken out again, the row keeps what it held beside what arrived",
-            Gone.heldThen(widened, agents), ["want:A:question:1", "item:Sign In", "look:x"]);
-        const recleared = Gone.heldTaken(Gone.visited(folded, agents, "a", ["want:A:question:2"]),
-            agents, ["want:A:question:3", "item:Sign In"]);
-        expect("an ask raised since he was at its session takes that session's place",
-            Gone.heldThen(recleared, agents), ["item:Sign In", "want:A:question:3"]);
-        const lookNames = Array.from({ length: 250 }, (_one, at) => `look:n${at}`);
-        const keptRead = Gone.heldTaken({}, toRead, lookNames);
-        const fewer = Gone.heldThen(Gone.heldTaken(keptRead, toRead, ["look:z"]), toRead);
-        expect("a kind's row keeps all it holds, and of what it holds no more the newest "
-            + "two hundred, however much it holds",
-            [Gone.heldThen(Gone.heldTaken(keptRead, toRead, lookNames.concat(["look:z"])),
-                toRead).length, fewer.length, fewer[0], fewer.pop(),
-                Gone.heldThen(Gone.heldTaken(keptRead, toRead, ["look:n0", "look:z"]),
-                    toRead)[200]],
-            [251, 201, "look:n50", "look:z", "look:n0"]);
+        const widened = Gone.heldKept(folded, agents,
+            ["want:A:question:1", "item:Sign In", "look:x"]);
         expect("u puts back what that d took: the row as it was kept, or not at all",
-            [Gone.heldUntaken(widened, agents, folded[agents], widened[agents]),
-                Gone.anyHeld(Gone.heldUntaken(folded, agents, undefined, folded[agents]))],
+            [Gone.heldUntaken(widened, agents, folded[agents]),
+                agents in Gone.heldUntaken(folded, agents, undefined)],
             [folded, false]);
-        // What changed since that d stays: a session he has been to, and
-        // the ask an earlier d kept, which that d's took the place of.
-        const wasBeen = Gone.visited(folded, agents, "a", ["want:A:question:2"]);
-        expect("u leaves a session been to since been to, and gives back the ask its d replaced",
-            [Gone.heldThen(Gone.heldUntaken(Gone.visited(widened, agents, "A", []), agents,
-                folded[agents], widened[agents]), agents),
-                Gone.heldThen(Gone.heldUntaken(recleared, agents, wasBeen[agents],
-                    recleared[agents]), agents)],
-            [["visited want:A:question:1", "item:Sign In"],
-                ["visited want:A:question:2", "item:Sign In"]]);
-        // Links put back what a d kept or what it kept before: u gives
-        // back nothing he asked for by its link, and leaves no record
-        // that keeps nothing.
-        const linked = Gone.heldTaken(out, toRead, ["look:a"]);
-        const relinked = Gone.heldTaken(linked, toRead, ["look:a", "look:b"]);
-        const unlinked = Gone.heldBack(relinked, toRead, "look:a");
-        expect("u after links put back what the row kept leaves it kept no more",
-            [Gone.heldUntaken(Gone.heldBack(unlinked, toRead, "look:b"), toRead,
-                linked[toRead], relinked[toRead]),
-                Gone.heldUntaken(unlinked, toRead, linked[toRead], relinked[toRead])],
-            [out, out]);
-        // A thing that ended is kept no more, so the same id listed again
-        // is one that wasn't there: a to-do or a look its source lists no
-        // more, whole read after whole read for half a minute. A session's
-        // ask, one shown as a look too, a look its presence says stands
-        // (LookStands.js) and the names of a source that says nothing of
-        // its read are never let go so.
-        const endedOut = Gone.heldTaken(Gone.heldTaken(out, toRead,
-            ["look:a", "look:b", "look:want:A:question", "look:stood:A:x"]),
-            agents, ["item:Sign In", "want:A:question:1", "given:try:7", "notice:4"]);
-        const sourceLists = { "look:": ["look:b"], "item:": ["item:Other"] };
-        const unlistedAt = Gone.heldEnded(endedOut, sourceLists, {}, 1000);
-        const notYet = Gone.heldEnded(endedOut, sourceLists, unlistedAt.absent, 30999);
-        const endedBy = Gone.heldEnded(endedOut, sourceLists, notYet.absent, 31000);
-        expect("a name its source lists no more for half a minute of whole reads is kept no "
-            + "more, the rest kept",
-            [unlistedAt.gone === endedOut, unlistedAt.absent, notYet.gone === endedOut,
-                Gone.heldThen(endedBy.gone, toRead), Gone.heldThen(endedBy.gone, agents),
-                endedBy.absent],
-            [true, { "look:a": 1000, "item:Sign In": 1000 }, true,
-                ["look:b", "look:want:A:question", "look:stood:A:x"],
-                ["want:A:question:1", "given:try:7", "notice:4"], {}]);
-        // Listed again meanwhile, the wait begins anew; a source not
-        // listed, its read not whole, ends nothing; one listed as holding
-        // nothing ends each name of its, the rest of the record kept.
-        const relisted = Gone.heldEnded(endedOut, { "look:": ["look:a", "look:b"],
-            "item:": ["item:Sign In"] }, unlistedAt.absent, 31000);
-        const nothingListed = Gone.heldEnded(endedOut, { "look:": [] },
-            unlistedAt.absent, 99000);
-        expect("listed again, or its source not listed, a name is kept; a source listed as "
-            + "holding nothing ends its names alone; a row left keeping nothing is kept no "
-            + "more",
-            [relisted.gone === endedOut, relisted.absent,
-                Gone.heldEnded(endedOut, {}, unlistedAt.absent, 99000).gone === endedOut,
-                Gone.heldThen(nothingListed.gone, toRead),
-                Gone.heldThen(nothingListed.gone, agents).length, nothingListed.absent,
-                toRead in Gone.heldEnded(Gone.heldTaken(out, toRead, ["look:a"]),
-                    { "look:": [] }, { "look:a": 0 }, 30000).gone],
-            [true, {}, true, ["look:b", "look:want:A:question", "look:stood:A:x"], 4,
-                { "look:b": 99000 }, false]);
-        // What u gives back goes ahead of what stands, the older as it is.
-        const dropped = Gone.heldTaken(keptRead, toRead, ["look:z"]);
-        expect("u gives back what its d dropped past two hundred where it was, the oldest",
-            Gone.heldUntaken(dropped, toRead, keptRead[toRead], dropped[toRead]), keptRead);
+        const lookNames = Array.from({ length: 250 }, (_one, at) => `look:n${at}`);
+        const manyRead = Gone.heldThen(lookNames.reduce(
+            (gone, name) => Gone.lookRead(gone, name), {}), Gone.looksReadKey());
+        expect("of the looks he read the newest two hundred are kept, the oldest dropped",
+            [manyRead.length, manyRead[0], manyRead[199]], [200, "look:n50", "look:n249"]);
         expect("one thing asked for by its link is put back, the rest staying out",
             [Gone.heldThen(Gone.heldBack(widened, agents, "look:x"), agents),
-                Gone.heldBack(Gone.heldTaken(out, toRead, ["look:x"]), toRead, "look:x"),
+                Gone.heldBack(Gone.heldKept(out, toRead, ["look:x"]), toRead, "look:x"),
                 Gone.heldBack(folded, agents, "look:zz"), Gone.heldBack(folded, toRead, "look:x")],
             [["want:A:question:1", "item:Sign In"], out, folded, folded]);
         expect("and stands while it holds what it did, or nothing now",
@@ -1890,35 +1870,22 @@ QtObject {
             [folded, folded, folded]);
         expect("the rows given, taken out, are never let go by what a row holds",
             Gone.heldStanding(out, { [agents]: ["look:x"] }), out);
-        expect("u puts the row back", Gone.anyHeld(Gone.putBack(folded, { key: agents })), false);
+        expect("u puts the row back", agents in Gone.putBack(folded, { key: agents }), false);
         expect("it's read back from its file as it was written, so it's out after a restart",
             Gone.holdsOnly(Gone.read(JSON.stringify(folded)), agents, ["item:Sign In"]), true);
-        // One of Lately's rows is out of For You by its source's critical
-        // notices the same way: while none is there that wasn't, and let go
-        // once one is.
-        const desk = Gone.latelyKey("desktop");
-        const latelyOut = Gone.heldTaken({}, desk, ["1"]);
-        expect("one of Lately's rows is out while it holds no critical notice that wasn't there",
-            [Gone.anyLately(latelyOut), Gone.anyLately(folded), Gone.anyHeld(latelyOut),
-                Gone.holdsOnly(latelyOut, desk, ["1"]), Gone.holdsOnly(latelyOut, desk, ["1", "2"]),
-                Gone.holdsOnly(latelyOut, Gone.latelyKey("mail"), ["1"])],
-            [true, false, false, true, false, false]);
-        expect("and is let go once it holds one that wasn't, kept while it holds none",
-            [Gone.heldStanding(latelyOut, { [desk]: ["1", "2"] }),
-                Gone.heldStanding(latelyOut, { [desk]: [] })], [{}, latelyOut]);
-        // Sessions to Reopen is out by the sessions it held, as the one
-        // item it is, and let go the same way.
+        // Sessions to Reopen is out by the sessions it held, let go once
+        // it holds one that wasn't there and kept while it holds none;
+        // taken out again it keeps what it holds then.
         const reopening = Gone.reopenKey();
-        const reopenOut = Gone.heldTaken({}, reopening, ["s-boot", "s-carried"]);
-        expect("Sessions to Reopen is out while it holds no session that wasn't there, as one item",
-            [Gone.anyHeld(reopenOut), Gone.holdsOnly(reopenOut, reopening, ["s-carried"]),
+        const reopenOut = Gone.heldKept({}, reopening, ["s-boot", "s-carried"]);
+        expect("Sessions to Reopen is out while it holds no session that wasn't there, and "
+            + "let go once it holds one that wasn't",
+            [Gone.holdsOnly(reopenOut, reopening, ["s-carried"]),
                 Gone.holdsOnly(reopenOut, reopening, ["s-carried", "s-new"]),
-                Gone.hiddenBy(reopenOut, { [reopening]: ["s-carried"] }),
-                Gone.hiddenBy(reopenOut, { [reopening]: ["s-new"] }),
-                Gone.hiddenBy(reopenOut, { [reopening]: ["s-carried", "s-new"] }),
                 Gone.heldStanding(reopenOut, { [reopening]: ["s-carried", "s-new"] }),
-                Gone.heldThen(Gone.heldTaken(reopenOut, reopening, ["s-new"]), reopening)],
-            [true, true, false, { [Gone.reopenItem()]: true }, {}, {}, {}, ["s-new"]]);
+                Gone.heldStanding(reopenOut, { [reopening]: [] }),
+                Gone.heldThen(Gone.heldKept(reopenOut, reopening, ["s-new"]), reopening)],
+            [true, false, {}, reopenOut, ["s-new"]]);
         const ferry = at => ({ id: "s-a", carried: { from: "far", at: at } });
         expect("a session to reopen is named by its id and the offer it came in: the boot "
             + "that left it, or when it was carried here, given back, or cut from its window",
@@ -1929,41 +1896,89 @@ QtObject {
                 Gone.reopenNamed({ id: "s-a", shut: { from: "room", at: "5" } }, "b1")],
             ["s-a boot b1", "s-a boot b2", "s-a apart 1", "s-a apart 2", "s-a apart 3",
                 "s-a apart 4", "s-a apart 5"]);
-        // A critical notice is kept by its id, when it came and when it was
-        // last raised, so one said again in place is itself, and one raised
-        // again, another id, or one a store begun afresh gives its id again,
-        // is one that wasn't there. Its words are never kept.
+        // One of Lately's rows, while For You had such rows, kept each
+        // critical notice it held by its id, when it came and when it was
+        // last raised, a space between each.
         const battery = { id: 7, at: "2026-12-07T10:00:00Z", summary: "Battery at 10%", body: "" };
-        const batteryOut = Gone.heldTaken({}, desk, [Gone.noticeNamed(battery)]);
-        const stillOut = said => Gone.holdsOnly(batteryOut, desk,
-            [Gone.noticeNamed(Object.assign({}, battery, said))]);
-        expect("a critical notice is itself read or said again in place, and one that wasn't "
-            + "there raised again, under another id or come at another time; its name holds "
-            + "none of its words",
-            [stillOut({ read: false }), stillOut({ summary: "Battery at 2%", body: "Plug in." }),
-                stillOut({ raisedAt: "2026-12-07T10:05:00Z" }), stillOut({ id: 8 }),
-                stillOut({ at: "2026-12-09T08:00:00Z" }),
-                /Battery|Plug/.test(Gone.noticeNamed(Object.assign({}, battery,
-                    { body: "Plug in." })))],
-            [true, true, false, false, false, false]);
+        const batteryOut = Gone.heldKept({}, "on:waitingOnYou:lately:desktop",
+            [`${battery.id} ${battery.at} `]);
         const heldItem = (is, weight) => ({ is: is, weight: weight });
-        const heldBands = { now: [heldItem("item:Sign In", 5), heldItem("item:Say Yes", 1)],
-            agent: [heldItem("want:A:question:1", 3)], agentAt: 1,
-            all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
+        const heldBands = { all: [heldItem("item:Sign In", 5), heldItem("want:A:question:1", 3),
                 heldItem("item:Say Yes", 1)],
             due: [heldItem("look:d", 2), heldItem("look:e", 2)],
-            look: [heldItem("look:x", 0)], try: [], read: [heldItem("look:y", 0)] };
-        const bandsNamed = shown => ["now", "agent", "all", "due", "look", "try", "read"].map(band =>
-            shown[band].map(one => one.is).join(" ")).concat([shown.agentAt]);
+            interest: [heldItem("look:x", 0), heldItem("look:y", 0)] };
+        const bandsNamed = shown => [Object.keys(shown).sort().join(" ")].concat(
+            ["all", "due", "interest"].map(band =>
+                `${band}: ${(shown[band] ?? []).map(one => one.is).join(" ")}`));
         expect("the bands are the same ones while nothing is left out",
             Gone.shown(heldBands, {}) === heldBands, true);
-        expect("and without what is, each in its order, Agents standing where it weighs",
+        expect("and without what is, each menu's in its order, and no band but the menus'",
             bandsNamed(Gone.shown(heldBands,
                 { "item:Sign In": true, "look:y": true, "look:e": true })),
-            ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:d",
-                "look:x", "", "", 0]);
+            ["all due interest", "all: want:A:question:1 item:Say Yes", "due: look:d",
+                "interest: look:x"]);
+        // What an older record keeps of rows For You holds no more crosses
+        // the change with him (Y2YBTS, 2026-12-18: nothing he took out
+        // comes back to him by an update). What a dd on Agents, To Look At,
+        // To Try or To Read took out is his to find in Later, saved, and
+        // each critical notice a dd on Desktop's or Slack's row hid stands
+        // cleared from For You by the name its own entry is cleared by,
+        // nothing read. Sessions to Reopen and the rows other sources give
+        // are kept as they were.
+        const raised = { id: 9, at: 1765101600000, raisedAt: 1765101900000 };
+        const older = Object.assign({}, batteryOut, {
+            [Gone.agentsKey()]: JSON.stringify(["item:Left"]),
+            "on:waitingOnYou:kind:look": JSON.stringify(["look:x", "look:y"]),
+            "on:waitingOnYou:kind:try": JSON.stringify(["given:agent:try:Portal"]),
+            "on:waitingOnYou:kind:read": JSON.stringify(["look:z"]),
+            "on:waitingOnYou:lately:slack": JSON.stringify(
+                [`${raised.id} ${raised.at} ${raised.raisedAt}`]),
+            [Gone.reopenKey()]: JSON.stringify(["s-1 boot 4"]),
+            "passwords:todo": "[\"Change Passwords\",\"3 breached\"]" });
+        const crossed = Gone.carried(older);
+        expect("an older record's rows that hold rows no more are carried: what a kind's row "
+            + "held into Later, each critical notice as cleared, the rest kept as it was",
+            [crossed?.later, crossed?.cleared, Object.keys(crossed?.gone ?? {})],
+            [["item:Left", "look:x", "look:y", "given:agent:try:Portal", "look:z"],
+                [Asks.noticeNamed(battery), Asks.noticeNamed(raised)],
+                [Gone.reopenKey(), "passwords:todo"]]);
+        const justReopen = { [Gone.reopenKey()]: JSON.stringify(["s-1 boot 4"]) };
+        expect("a record holding none of those is the same record, nothing carried",
+            [Gone.carried(justReopen)?.gone === justReopen, Gone.carried(justReopen)?.later,
+                Gone.carried(justReopen)?.cleared, Gone.carried(undefined)?.later],
+            [true, [], [], []]);
+        expect("a record out of shape under one of those keys carries nothing and is let go",
+            [Gone.carried({ "on:waitingOnYou:kind:look": "not names" })?.later,
+                Object.keys(Gone.carried({ "on:waitingOnYou:kind:look": "not names" })?.gone
+                    ?? { kept: true })],
+            [[], []]);
+        // A look he read that waits only on its session left his list at
+        // that press, kept under the row that held it: it stays out under
+        // the looks' own key and is never Later's, since he read it and
+        // saved nothing. A record keeping those alone is left as it is.
+        const readLooks = ["look:want:AAAAAA:question:1", "look:stood:s-1:9 ~0123456789ab"];
+        const withRead = Gone.carried({
+            "on:waitingOnYou:kind:read": JSON.stringify([readLooks[1], "look:z"]),
+            "on:waitingOnYou:kind:look": JSON.stringify(["look:x", readLooks[0]]) });
+        expect("the looks he read stay out under their own key, and the rest is Later's",
+            [withRead.later, Object.keys(withRead.gone),
+                Gone.heldThen(withRead.gone, Gone.looksReadKey()),
+                Gone.readOut(withRead.gone,
+                    ["look:x", readLooks[0], "look:stood:s-1:9 ~ffffffffffff"])],
+            [["look:z", "look:x"], [Gone.looksReadKey()], [readLooks[1], readLooks[0]],
+                [readLooks[0]]]);
+        const onlyRead = { [Gone.looksReadKey()]: JSON.stringify(readLooks) };
+        expect("a record keeping only looks he read is the same record",
+            Gone.carried(onlyRead).gone === onlyRead, true);
+        expect("a look read is kept last and once, whichever stamp it was kept with",
+            Gone.heldThen(Gone.lookRead(onlyRead, "look:stood:s-1:9 ~ffffffffffff"),
+                Gone.looksReadKey()),
+            [readLooks[0], "look:stood:s-1:9 ~ffffffffffff"]);
+        expect("none read, none is out", Gone.readOut({}, ["look:x"]), []);
         stampsHold(expect);
         standsHold(expect);
+        laterHolds(expect);
+        clearsHold(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)

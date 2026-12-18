@@ -291,6 +291,21 @@ in
     ];
   };
 
+  # On a For You entry the foot names Return with what comes of it, dd and ss
+  # as niri shows the launcher at 1.5 and 2, where a look's foot named no way
+  # to save it and then none to clear it, and at 2.25, where the three have no
+  # room beside the marks and the marks give way to them
+  # (modules/quickshell/tests/for-you-foot-on-niri-test.py). It reads the real
+  # foot, in the theme's own face on a screen 1280 across, since which keys
+  # give way in what order is held in Qt's own engine
+  # (modules/quickshell/tests/answers/foot.js) and only the drawn foot says
+  # how wide its words are.
+  for-yous-foot-names-return-clear-and-later-on-niri = launcherOnNiri {
+    name = "for-yous-foot-names-return-clear-and-later-on-niri";
+    tests = ../tests/for-you-foot-on-niri-test.py;
+    given = clipboard;
+  };
+
   # The launcher and a window share the keys by one rule: the newest Joel
   # opened takes them, a notice arriving never does, and a click on a
   # window gives it them (modules/quickshell/tests/focus-on-niri-test.py).

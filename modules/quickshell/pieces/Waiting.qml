@@ -52,10 +52,19 @@ Piece {
     actions: [{
         glyph: Words.glyph("verb:notices:show"),
         name: Words.name("verb:notices:show"),
+        verb: Words.verb("verb:notices:show"),
+        // What the foot says its Return ends, since it ends their waiting
+        // itself and the step into the list ends nothing (Notices.qml's shown).
+        verbSaid: (Words.of("verb:notices:show").said ?? {}).seen ?? "",
         chord: opening.chord,
         // The launcher's place it goes into (Piece.qml's actions).
         into: "notices",
-        run: shell => shell.launcher.into("notices")
+        // Ended once the list stands, so its rows aren't made again under
+        // the step that lists them.
+        run: shell => {
+            shell.launcher.into("notices");
+            Notices.shown();
+        }
     }, {
         glyph: Words.glyph("verb:notices:seen"),
         name: Words.name("verb:notices:seen"),

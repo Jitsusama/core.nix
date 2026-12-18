@@ -52,13 +52,13 @@ $address
 $unseen $night 7 bytes $went
 $showed $night 12 bytes
 $locked
-$dropped his desktop marks him away
+$dropped he said he was away
 $dropped his screen is locked
 $dropped a call is on
 $dropped 1 cast sees the screen (PipeWire)
 $dropped niri hasn't said its casts yet
 $showed $night 12 bytes
-$dropped his desktop marks him away
+$dropped he said he was away
 $dropped his screen is locked
 $dropped a call is on
 $address

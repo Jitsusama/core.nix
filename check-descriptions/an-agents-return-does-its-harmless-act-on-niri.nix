@@ -15,7 +15,8 @@
   - on a page found by typing goes back to what was typed, at home and in Agents, and Go To
   on a page made before its session was heard goes to it; what he says in a Talk stands
   under the field sent, then waiting, then answered, read whole in a drawer under the
-  cell's name, counted at home until he reads it, his words back in the field after the
+  cell's name, unheard however long it's shown and heard by his Return on it under a foot
+  saying «heard», counted at home until then, his words back in the field after the
   shell restarts and the caret where he left it, and words given for a cell come to live
   on another machine sent nowhere and left whole in their field, the foot saying they're
   kept and where it lives, its page holding no Talk after, and words the node refuses for

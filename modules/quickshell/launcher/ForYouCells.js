@@ -2,7 +2,10 @@
 // 2026-11-16: "one 'what needs me' view grouped by cell"; shape agreed by
 // Y2YBTS, 2026-11-18). Apart from the launcher, so tests/for-you-cells.qml
 // holds it in Qt's own engine, and Now.qml only lays out what it gives; the
-// agents daemon takes it over once it serves For You's rows (Y2YBTS).
+// agents daemon takes it over once it serves For You's rows (Y2YBTS). No
+// heading says a cell and no row gathers the cells': a cell's rows stand
+// as one block in the menu, each saying whose it is in its note (O3RDTN's
+// design, ruled by VV0WMB, 2026-12-18).
 .pragma library
 
 // [{ cell, items }], `cellOf(item)` giving the session behind an item, or
@@ -32,69 +35,67 @@ function byCell(items, cellOf, leads) {
         .concat(group.items.filter(item => !first(item))) }));
 }
 
-// For You's rows of what needs Joel now: his own, `rowsOf([item])` each,
-// loose and heaviest first, and what the sessions raised gathered into one
-// row, `gather(inside, weight)`, standing among his own before the first
-// that weighs less than its heaviest. Inside it each cell's heading,
-// `headingOf(cell)`, then its rows, so no session's heading or ask stands
-// at For You's top, where they read as his own work and crowded it (Joel,
-// 2026-11-25 21:52: "it also makes no sense for the agents to be top
-// level"). A group whose rows all went as they were made is left out, and
-// with no cell's rows left nothing is gathered, decided once the rows are
-// made, so a heading never stands alone.
-function laidOut(groups, rowsOf, headingOf, gather) {
-    const made = groups.map(group => ({ cell: group.cell,
-        items: group.items.map(item => ({ item, rows: rowsOf([item]) })) }))
-        .map(group => Object.assign(group, { items: group.items.filter(one =>
-            one.rows.length > 0) }))
+// A menu's rows laid flat, since nothing in For You holds rows but its
+// menus (O3RDTN's design, ruled by VV0WMB, 2026-12-18; the person the same
+// day: "the sub-resource types were not thought through"): no heading and
+// no row gathering the cells'. His own, `rowsOf([item])` each, stand by
+// their weight, and each cell's rows stand together as one block, before
+// the first of his own that weighs less than the heaviest the block
+// holds; one of his own weighing the same stands before it. What a cell
+// asks leads its block whatever it weighs (byCell), so the heaviest is
+// read from them all, and whose a row is, is its note's to say. `groups` come as
+// byCell gives them, the cells by their heaviest, so a block follows the
+// one before it and two never interleave. A group whose rows all went as
+// they were made is left out.
+function flat(groups, rowsOf) {
+    const made = (groups ?? []).map(group => ({ cell: group.cell,
+        items: group.items.map(item => ({ item, rows: rowsOf([item]) }))
+            .filter(one => one.rows.length > 0) }))
         .filter(group => group.items.length > 0);
-    const rowsIn = items => items.reduce((rows, one) => rows.concat(one.rows), []);
-    const cells = made.filter(group => group.cell !== null);
+    const rowsIn = items => items.reduce((all, one) => all.concat(one.rows), []);
+    const heaviest = items => items.reduce((most, one) =>
+        Math.max(most, one.item.weight ?? 0), 0);
     const loose = made.filter(group => group.cell === null)
         .reduce((items, group) => items.concat(group.items), []);
-    if (cells.length === 0) {
-        return rowsIn(loose);
-    }
-    // A cell's ask leads its rows whatever it weighs (byCell), so the
-    // heaviest is read from them all.
-    const weight = cells.reduce((most, group) => group.items.reduce((also, one) =>
-        Math.max(also, one.item.weight ?? 0), most), 0);
-    const inside = cells.reduce((rows, group) =>
-        rows.concat([headingOf(group.cell)], rowsIn(group.items)), []);
-    const lighter = loose.findIndex(one => (one.item.weight ?? 0) < weight);
-    const at = lighter < 0 ? loose.length : lighter;
-    return rowsIn(loose.slice(0, at)).concat([gather(inside, weight)], rowsIn(loose.slice(at)));
+    // Each block in turn, after those of his own not yet laid that weigh no less.
+    const laid = made.filter(group => group.cell !== null).reduce((so, block) => {
+        const weight = heaviest(block.items);
+        const lighter = loose.slice(so.at).findIndex(one => (one.item.weight ?? 0) < weight);
+        const until = lighter < 0 ? loose.length : so.at + lighter;
+        return { at: until,
+            rows: so.rows.concat(rowsIn(loose.slice(so.at, until)), rowsIn(block.items)) };
+    }, { at: 0, rows: [] });
+    return laid.rows.concat(rowsIn(loose.slice(laid.at)));
 }
 
-// What leads For You's rows of what needs Joel now as laidOut lays out
-// `groups` (byCell's), read without making a row, so home's Now row can
-// name what Return, Return reaches: `{ item, gathered }`, his own heaviest
-// where it weighs no less than any cell's, else the first cell's first, the
-// heaviest Agents holds, `gathered` true; null with nothing. An item whose
-// row goes as it's made is counted here, as one seldom does.
+// The item that leads Needs You's rows as flat lays out `groups`
+// (byCell's), read without making a row, so home's Now row can name what
+// Return, Return reaches: his own heaviest where it weighs no less than
+// the first cell's heaviest, else that cell's first, which its ask is
+// where it asks; null with nothing. The cells come by their heaviest, so
+// the first is the one flat lays first. An item whose row goes as it's
+// made is counted here, as one seldom does.
 function leading(groups) {
     const cells = (groups ?? []).filter(group => group.cell !== null && group.items.length > 0);
     const own = (groups ?? []).find(group => group.cell === null)?.items[0] ?? null;
-    const weight = cells.reduce((most, group) => group.items.reduce((also, item) =>
-        Math.max(also, item.weight ?? 0), most), 0);
+    const weight = (cells[0]?.items ?? []).reduce((most, item) =>
+        Math.max(most, item.weight ?? 0), 0);
     if (cells.length === 0 || own !== null && (own.weight ?? 0) >= weight) {
-        return own === null ? null : { item: own, gathered: false };
+        return own;
     }
-    return { item: cells[0].items[0], gathered: true };
+    return cells[0].items[0];
 }
 
-// A cell's heading as Agents' own row says the cell: its name and how it
-// stands as the agents daemon words them (`served`, Agents' row for it, or
-// null), never words made here (Y2YBTS, 2026-11-18); its title alone, or
-// its address, while the daemon says neither; and Joel's own heading where
-// no cell is, each from on:waiting's words (`said`).
-function headingName(cell, served, said) {
-    if (cell === null) {
-        return String(said.yours ?? "");
+// Whose an entry is, for its note: its cell's name as the agents daemon
+// words it (`served`, Agents' row for it, or null), never words made here
+// (Y2YBTS, 2026-11-18); its title, or its address, while the daemon names
+// none; and nothing where no cell is behind it, his own saying no owner.
+// How the cell stands is its own row's to say in Agents, not a note's.
+function titleOf(cell, served) {
+    if (cell === null || cell === undefined) {
+        return "";
     }
-    const title = String(served?.name || cell.title || String(cell.address ?? "").toUpperCase());
-    const doing = String(served?.doing ?? "");
-    return doing === "" ? title : filledOnce(said.cell, { title, doing });
+    return String(served?.name || cell.title || String(cell.address ?? "").toUpperCase());
 }
 
 // How a notice names the session that raised it, as the notices daemon
@@ -253,16 +254,9 @@ function alike(kept, joined) {
 }
 
 // A session's notice as For You weighs it: a thing of no kind it counts,
-// waiting since it came, so it stands among what needs Joel now, under its
-// session's heading, by how long it's waited.
+// waiting since it came, so it stands among what needs Joel now, in its
+// session's block, by how long it's waited.
 function noticeThing(notice) {
     return { kind: "notice", since: notice.at ?? null };
 }
 
-// A template with each {key} filled in one pass, so what a value says is
-// never read again: filled key by key, a title holding "{doing}" was
-// filled a second time, and String.replace read "$&" in one as a pattern.
-function filledOnce(template, fill) {
-    return String(template ?? "").replace(/\{(?<key>\w+)\}/gu, (whole, key) =>
-        Object.keys(fill).includes(key) ? String(fill[key]) : whole);
-}

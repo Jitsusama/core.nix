@@ -6,7 +6,10 @@
       "in": "notices",
       "name": "Open",
       "verb": "open",
-      "glyph": "offer"
+      "glyph": "offer",
+      "said": {
+        "reads": "open, read"
+      }
     },
     {
       "id": "verb:notice:goTo",
@@ -16,6 +19,7 @@
       "verb": "go to",
       "glyph": "windows",
       "said": {
+        "reads": "go to it, read",
         "gone": "its session isn't here",
         "why": "it has ended, or runs where this launcher can't see it",
         "moved": {
@@ -124,7 +128,10 @@
       "in": "notices",
       "name": "Show Them",
       "verb": "show",
-      "glyph": "notifications"
+      "glyph": "notifications",
+      "said": {
+        "seen": "show, seen"
+      }
     },
     {
       "id": "verb:notices:seen",

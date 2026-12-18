@@ -31,7 +31,7 @@ Piece {
     // and not lit, or lit and not wanting: two bindings would come true
     // in whichever order Qt notifies them. It waits for no card: a
     // session's want posts none (Sessions.qml), and a session's own
-    // notice counts while its card is up, its row standing under its cell
+    // notice counts while its card is up, its row standing with its cell's
     // all the while (Holding.js's joined).
     function hold() {
         const any = needs > 0;

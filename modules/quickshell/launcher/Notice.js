@@ -143,6 +143,22 @@ const MOST_SHAPES = 256;
 const LONGEST_SHAPE = 2048;
 let shapes = 0;
 
+// What the foot at rest says Return on a notice does and ends, beside its
+// verb alone, or "" where the verb says enough: `act` is the first the
+// daemon served it, which Return does, and `said` that act's words
+// (words/notices.json's `said`). Unread, the act reads it as it's done,
+// every act on a notice marking it read (the daemon's row.rs), so the
+// foot says so with the act's word, "open, read" or "go to it, read": a
+// notice is read only by a key whose foot said it would be. One whose
+// first act is its details has nothing to open or go to, and Return
+// steps in among its acts, which reads nothing and says nothing more.
+function returnSaid(read, act, said) {
+    if (read || act === undefined || act.step === "drawer") {
+        return "";
+    }
+    return String(said.reads ?? "");
+}
+
 // What of an act the foot's keys can turn on: its key, the name its
 // sender gave it, how it's done, whether it closes the launcher, the
 // program it opens in, whether what it opens, goes to or copies is

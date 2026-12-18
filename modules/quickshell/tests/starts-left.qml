@@ -123,7 +123,7 @@ QtObject {
         Expect.same("one he hasn't been at says none",
             StartsLeft.thereSaid(leftBar, starts, "13:10"), "");
         Expect.same("and its Return says what going there ends",
-            starts.leftGoes, "go to it, and it's read");
+            starts.leftGoes, "go to it, read");
 
         // A row that goes with no key of his on it says why in the journal, by its
         // feed and address, as the lines that count For You's rows name it.

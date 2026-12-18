@@ -1,10 +1,11 @@
-// The journal's lines naming the rows For You's head counts. Its head says figures, "14 to
-// do \u00b7 1 to look at \u00b7 7 to try", and until this nothing the shell wrote said which
-// rows made them: when the figures rose by seven at one update while the to-do daemon's
-// counts stood still (2026-12-18), nobody reading the journal could name the rows, or tell
-// a thing hidden before from one counted twice. So the shell says them: once as it starts,
-// every figure with each row it counts, and after that one line at each change of the
-// counted rows, with what each figure gained and let go.
+// The journal's lines naming the rows For You's head counts. Its head says figures, "3
+// need you \u00b7 2 important \u00b7 14 of interest", one for each menu that holds something
+// (once "14 to do \u00b7 1 to look at \u00b7 7 to try"), and until this nothing the shell
+// wrote said which rows made them: when the figures rose by seven at one update while the
+// to-do daemon's counts stood still (2026-12-18), nobody reading the journal could name the
+// rows, or tell a thing hidden before from one counted twice. So the shell says them: once
+// as it starts, every figure with each row it counts, and after that one line at each
+// change of the counted rows, with what each figure gained and let go.
 //
 // The names are the rows a figure counts and nothing else: a row the bands hold that no
 // figure counts, as an ask he has answered, is handed here in none (Now.qml's headRows).
@@ -55,8 +56,8 @@ const LANDING_PARTS = 3;
 
 // What each name For You's items go by opens with (Now.qml's forYouItems), a session's
 // ask by ForYouAsks.js's wantNamed, one standing by NotPresenting.js's named, the
-// sessions to reopen by ForYouGone.js's reopenItem, and a landing by the key Agents.qml
-// gives its row.
+// sessions to reopen by ForYouGone.js's reopenItem, a landing by the key Agents.qml
+// gives its row, and an answer that reached nobody by the agents daemon's key for it.
 const WANT = "want:";
 const TO_DO = "item:";
 const LOOK = "look:";
@@ -66,6 +67,7 @@ const STANDS = "stands:";
 const GIVEN = "given:";
 const LANDING = "given:on:waiting:try:";
 const REOPEN = "agents:to-reopen";
+const UNGIVEN = "answer-ungiven:";
 
 // A part of a name: itself where it is written in an id's letters, and `unnamed` where
 // it holds anything else or nothing.
@@ -113,7 +115,8 @@ const SAID_AS = [
     [NOTICE, rest => `notice:${part(rest)}`],
     [STANDS, rest => `stands:${part(rest.split(":")[0])}`],
     [LANDING, landingNamed],
-    [GIVEN, rest => `given:${part(rest)}`]
+    [GIVEN, rest => `given:${part(rest)}`],
+    [UNGIVEN, rest => `answer-ungiven:${part(rest)}`]
 ];
 
 // An item of a shape none of those is: its kind alone, where that is a word of the

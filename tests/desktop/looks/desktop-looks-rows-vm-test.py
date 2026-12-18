@@ -236,7 +236,7 @@ def test_the_empty_places_cat_stands_in_whole_pixels(
 ) -> None:
     """Where a list is empty the cat stands in its mark column, in the pose its nothing means.
 
-    It reads by a find that found nothing, sleeps in For You's empty Desktop, and sits by an
+    It reads by a find that found nothing, sleeps in Now's empty Desktop, and sits by an
     empty Recent; each cell is whole pixels of the screen, starting on one, at 1.5 as at 2,
     and its foot stands on the sentence's baseline.
     """

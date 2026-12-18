@@ -397,19 +397,25 @@
       "tells": {
         "known": "Known done {how}.",
         "person": "Only you can say it's done.",
-        "ready-to-deal": "I'm ready to deal with \"{title}\" now, if it's still valid. Check it's still true before you ask me anything."
+        "ready-to-deal": "I'm ready to deal with \"{title}\" now, if it's still valid. Check it's still true before you ask me anything.",
+        "saved-for-later": "The person saved this for later without answering: it is no yes and no no, and it stands in the person's Later. Go on by a road that does not need it, or ask anew only if what you ask changes.",
+        "cleared": "The person cleared this without answering: it is no yes and no no. Go on by a road that does not need it. The same thing asked again in other words is not new: ask anew only if what you ask changes."
       },
       "said": {
         "first": "{title} \u00b7 {minutes} min",
         "minutes": "{minutes} min",
         "later": "nothing now, {count} later",
         "more": "{count} more",
-        "cell": "{title} \u00b7 {doing}",
-        "yours": "yours alone",
         "none": "nothing now",
-        "toDo": "{count} to do",
-        "toLookAt": "{count} to look at",
-        "toTry": "{count} to try",
+        "needYou": "{count} need you",
+        "needsYou": "{count} needs you",
+        "important": "{count} important",
+        "ofInterest": "{count} of interest",
+        "lookPr": "pull request",
+        "lookPage": "page",
+        "lookFile": "file",
+        "lookDiff": "diff",
+        "lookTerminal": "terminal",
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "answerOwn": "needs your answer \u00b7 in your own words",
@@ -417,6 +423,26 @@
         "answeredWaiting": "answered \u00b7 waiting for its session",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
+        "laterYours": "later \u00b7 by you",
+        "laterYoursAt": "later \u00b7 by you {when}",
+        "laterWaits": "later \u00b7 waits for {waits}",
+        "laterWhen": "later \u00b7 {when}",
+        "laterUnready": "later \u00b7 not ready yet",
+        "laterFactYours": "by you \u00b7 back when what it asks changes, or with ss",
+        "laterFactYoursAt": "by you, {when} \u00b7 back when what it asks changes, or with ss",
+        "laterFactWaits": "waits for {waits} \u00b7 back when its owner says it is ready",
+        "laterFactWhen": "{when} \u00b7 back when its owner says it is ready",
+        "laterFactUnready": "back when its owner says it is ready",
+        "laterFactToDo": "by you \u00b7 back when its owner says something new, or with ss",
+        "laterFactToDoAt": "by you, {when} \u00b7 back when its owner says something new, or with ss",
+        "laterChanged": "changed since you saved it: {title}",
+        "clearedChanged": "changed since you cleared it: {title}",
+        "savedTold": "saved for later \u00b7 its session is told as this closes \u00b7 u brings it back",
+        "clearedTold": "cleared \u00b7 its session is told as this closes \u00b7 u brings it back",
+        "clearedToldBack": "cleared \u00b7 its session is told once it's back \u00b7 u brings it back",
+        "broughtBack": "back in {menu} \u00b7 u undoes it",
+        "backInLater": "back in Later",
+        "bringsBack": "back",
         "recommended": "recommended",
         "answered": "answered {label}",
         "bidPosts": "posts in your name on {change}",
@@ -448,6 +474,13 @@
         "backChangedPutOff": "{changed} changed since you put it off",
         "backUnreadDone": "what it asked when you said done can't be read",
         "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "backChangedCleared": "{changed} changed since you cleared it",
+        "backUnreadCleared": "what it asked when you cleared it can't be read",
+        "clearedNot:resume": "cleared \u00b7 nothing resumed \u00b7 u brings it back",
+        "clearedNot:decline": "cleared \u00b7 not declined \u00b7 u brings it back",
+        "clearChanged": "not cleared: it changed as you pressed \u00b7 dd clears it as it reads now",
+        "clearUnkept": "not cleared: the to-do daemon didn't keep the clear \u00b7 ss saves it for later",
+        "clearKeptOn": "still cleared: the to-do daemon didn't take the clear back \u00b7 History keeps it",
         "backTurned": "its session turned your done back",
         "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
         "changedUnanswered": "{changed} changed since it first asked",
@@ -496,6 +529,7 @@
         "outOfReach": "out of reach",
         "notReached": "not reached {seconds} s",
         "notReachedYet": "{name} isn't reached just now \u00b7 try again in a moment",
+        "notReachedClears": "its machine is out of reach \u00b7 dd clears it \u00b7 ss saves it for later",
         "sessionUnheard": "its session isn't heard just now",
         "sessionParked": "parked \u00b7 your answer wakes it",
         "sessionWaking": "its session is waking \u00b7 an answer now reaches it as it wakes",
@@ -708,6 +742,11 @@
       "name": "Recommended"
     },
     {
+      "id": "on:waiting:later",
+      "in": "on:waiting",
+      "name": "Later"
+    },
+    {
       "id": "on:waiting:bidPost",
       "in": "on:waiting",
       "name": "Post It in Your Name"
@@ -783,10 +822,9 @@
         "sideWhen": "you answered {clock} \u00b7 it reached nobody",
         "sideWhenMay": "you answered {clock} \u00b7 it may not have arrived",
         "wordsGone": "given {clock} \u00b7 its words are held no more",
-        "notCleared": "the agents daemon didn't clear it, so its row stays \u00b7 press Return to try again",
-        "refused": "the agents daemon refused to clear it: {why} \u00b7 its row stays",
-        "unasked": "the agents daemon isn't answering, so it wasn't cleared \u00b7 press Return once it is",
-        "outside": "the launcher clears an answer that reached nobody only at the person's own Return on its row, so nothing was cleared \u00b7 nothing asked from outside clears one: ask again what you asked, if it is still wanted"
+        "goes": "go to it",
+        "ended": "its session has ended \u00b7 dd clears this",
+        "outside": "the launcher cleared nothing: an answer that reached nobody is the person's to clear, by dd on its row \u00b7 nothing asked from outside clears one: ask again what you asked, if it is still wanted"
       }
     },
     {
@@ -810,46 +848,62 @@
       "name": "Let Go"
     },
     {
-      "id": "verb:on:waiting:ungiven:clear",
-      "act": "do",
-      "in": "on",
-      "name": "Clear It",
-      "verb": "clear",
-      "glyph": "dismiss"
+      "id": "for-you:kind:ask",
+      "in": "on:waiting",
+      "name": "Asks",
+      "term": "Desktop/ask",
+      "glyph": "reply"
     },
     {
-      "id": "for-you:kind:do",
+      "id": "on:waiting:passed",
+      "in": "on:waiting",
+      "name": "An Answer Kept and Used",
+      "glyph": "look",
+      "said": {
+        "kind": "an answer kept and used",
+        "side": "used {used} \u00b7 you answered {answer} {answered}",
+        "sideWhen": "used {used} \u00b7 you answered {answered}",
+        "sideTwice": "may have run twice \u00b7 used again {used} \u00b7 you answered {answer} {answered}",
+        "sideTwiceWhen": "may have run twice \u00b7 used again {used} \u00b7 you answered {answered}",
+        "why": "the agents daemon kept your answer and gave it to the same ask once its session raised it again",
+        "twice": "the agents daemon gave this answer once before, and no word of its session says it read it"
+      }
+    },
+    {
+      "id": "on:waiting:passed:used",
+      "in": "on:waiting",
+      "name": "Used"
+    },
+    {
+      "id": "on:waiting:passed:why",
+      "in": "on:waiting",
+      "name": "Why It Was Used"
+    },
+    {
+      "id": "on:waiting:passed:twice",
+      "in": "on:waiting",
+      "name": "May Have Run Twice"
+    },
+    {
+      "id": "for-you:kind:to-do",
       "in": "on:waiting",
       "name": "To-Dos",
-      "term": "Desktop/to-do"
-    },
-    {
-      "id": "for-you:kind:agent",
-      "in": "on:waiting",
-      "name": "Agents",
-      "term": "Agents/agent",
-      "glyph": "agent"
+      "term": "Desktop/to-do",
+      "glyph": "waitsOnJoel"
     },
     {
       "id": "for-you:kind:look",
       "in": "on:waiting",
-      "name": "To Look At",
-      "term": "Desktop/to look at",
+      "name": "Looks",
+      "term": "Desktop/look",
       "glyph": "look"
     },
     {
-      "id": "for-you:kind:try",
+      "id": "for-you:kind:notice",
       "in": "on:waiting",
-      "name": "To Try",
-      "term": "Desktop/to try",
-      "glyph": "toTry"
-    },
-    {
-      "id": "for-you:kind:read",
-      "in": "on:waiting",
-      "name": "To Read",
-      "term": "Desktop/to read",
-      "glyph": "look"
+      "name": "Notices",
+      "term": "Desktop/notice",
+      "glyph": "notifications"
     },
     {
       "id": "for-you:menu:needs",
@@ -875,10 +929,20 @@
       "id": "for-you:menu:interest",
       "in": "on:waiting",
       "name": "Might Interest You",
-      "glyph": "look",
+      "glyph": "toTry",
       "empty": "Nothing new.",
       "said": {
         "none": "nothing new"
+      }
+    },
+    {
+      "id": "for-you:menu:later",
+      "in": "on:waiting",
+      "name": "Later",
+      "glyph": "queued",
+      "empty": "Nothing kept for later.",
+      "said": {
+        "none": "nothing kept for later"
       }
     },
     {
@@ -917,6 +981,7 @@
         "count": "{count} to read",
         "read": "read here",
         "readInSlack": "read in Slack",
+        "cleared": "cleared by you",
         "withdrawn": "withdrawn",
         "folded": "into a newer one",
         "earlier": "read"
@@ -1070,6 +1135,11 @@
       "name": "Looks"
     },
     {
+      "id": "on:waiting:history:passed",
+      "in": "on:waiting:history",
+      "name": "Answers Kept and Used"
+    },
+    {
       "id": "on:waiting:history:elsewhere",
       "in": "on:waiting:history",
       "name": "Elsewhere"
@@ -1103,7 +1173,10 @@
       "in": "on",
       "name": "Open",
       "verb": "open",
-      "glyph": "link"
+      "glyph": "link",
+      "said": {
+        "seen": "open, seen"
+      }
     },
     {
       "id": "verb:on:look:place",
@@ -1114,6 +1187,7 @@
       "verb": "show",
       "glyph": "agent",
       "said": {
+        "seen": "show, seen",
         "outside": "a look's place is shown only by Return on its row in the launcher \u00b7 nothing asked from outside shows one"
       }
     },
@@ -1151,11 +1225,16 @@
       "lasts": true
     },
     {
-      "id": "on:waiting:later",
+      "id": "verb:on:waiting:back",
+      "command": "snooze",
+      "bang": true,
       "in": "on",
-      "name": "Later",
-      "verb": "more",
-      "glyph": "queued"
+      "name": "Bring It Back",
+      "verb": "back",
+      "glyph": "queued",
+      "said": {
+        "otherWay": "it's already kept for later \u00b7 :snooze! brings it back"
+      }
     },
     {
       "id": "verb:on:waiting:go",
@@ -1163,7 +1242,11 @@
       "in": "on",
       "name": "Go To",
       "verb": "go to",
-      "glyph": "windows"
+      "glyph": "windows",
+      "said": {
+        "there": "go to it",
+        "seen": "go to it, seen"
+      }
     },
     {
       "id": "verb:on:waiting:explain",
@@ -1228,12 +1311,15 @@
       "id": "verb:on:waiting:notNow",
       "command": "snooze",
       "in": "on",
-      "name": "Put It Off",
+      "name": "Save It for Later",
       "verb": "later",
       "glyph": "queued",
       "act": "ending",
-      "ends": "put off",
-      "lasts": true
+      "ends": "later",
+      "lasts": true,
+      "said": {
+        "otherWay": "it isn't kept for later \u00b7 :snooze saves it"
+      }
     },
     {
       "id": "verb:on:layer:release",

@@ -171,6 +171,13 @@ Provider {
                 targets: one.verbs, wordsId: undefined,
                 run: () => provider.launcher?.enter(one) });
         }
+        // What the foot at rest says its Return ends, where the act Return
+        // does reads it (Notice.js's returnSaid; Launcher.qml's returnSaid).
+        const first = (row.acts ?? [])[0];
+        const reads = Notice.returnSaid(held.read === true, first,
+            Words.of(first?.key ?? "").said ?? {});
+        if (reads !== "")
+            one.verbSaid = reads;
         // Where Ctrl+] goes from it, as Vim follows a tag: its sender's own
         // row, among Programs (Applications.qml), or nowhere for a sender
         // no program is, as the daemon found its entry.

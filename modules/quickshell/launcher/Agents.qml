@@ -49,6 +49,7 @@ import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "AnswerIds.js" as AnswerIds
+import "AnswersPassed.js" as AnswersPassed
 import "AnswersUngiven.js" as AnswersUngiven
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
@@ -534,7 +535,6 @@ Provider {
             state: () => provider.told,
             talks: talk.talks,
             talkRead: talk.read,
-            heard: talk.heard,
             given: words => {
                 const text = words.trim();
                 if (text === "")
@@ -893,6 +893,50 @@ Provider {
                 + " nobody, so none is shown until a daemon that serves them starts: "
                 + Presented.quoted(refused.why));
     }
+    // His answers the daemon kept and gave to the same ask raised anew, watched
+    // alone for the reason the unreached answers are: a daemon from before the
+    // record, or after a revert of its half, refuses whole a watch naming a kind
+    // it doesn't know, so apart it refuses this watch and nothing else. Paced as
+    // that watch is while the launcher is shut, since only History shows one.
+    readonly property var passedKind: passedLink.item
+    LazyLoader {
+        id: passedLink
+        active: !!Quickshell.env("XDG_RUNTIME_DIR")
+
+        Daemon {
+            socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+            kind: [AnswersPassed.KIND]
+            watching: provider.launcherOpen ? ({ place: "agents" })
+                : ({ place: "agents", every: provider.shutPace })
+            paced: provider.launcher
+            answersWhole: true
+            onHeard: () => provider.passedMoves += 1
+            onTold: answer => provider.passedTold(answer)
+        }
+    }
+    // That watch refused is said once a hello of its connection, as the unreached
+    // answers' is (AnswersUngiven.js's refusedOnce).
+    property bool passedRefusalSaid: false
+    function passedTold(answer) {
+        const refused = AnswersUngiven.refusedOnce(answer, passedRefusalSaid);
+        passedRefusalSaid = refused.said;
+        if (refused.why !== null)
+            console.info("launcher: the agents daemon refused the watch of answers it kept and"
+                + " used, so History shows none until a daemon that serves them starts: "
+                + Presented.quoted(refused.why));
+    }
+    // Each as the daemon serves it beside the wants (kind `answer-passed`, a
+    // record with no `row`, so no row of Agents is made of one): whose ask, what
+    // he answered, when, when it was used and whether an earlier giving was taken
+    // unread, the latest used first (AnswersPassed.js). History lists each
+    // (Now.qml's passedRow); it asks nothing of him, so the watch that holds it
+    // is its own, and never the bell's (Sessions.qml). Nothing here clears one:
+    // the daemon keeps its newest and lets the rest go.
+    property int passedMoves: 0
+    readonly property var answersPassed: {
+        void passedMoves;
+        return AnswersPassed.listed(passedKind?.held ?? {});
+    }
 
     function tellSharing() {
         if (rowsKind?.state === "answering")
@@ -976,18 +1020,6 @@ Provider {
         void ungivenMoves;
         return AnswersUngiven.listed(ungivenKind?.held ?? {});
     }
-    // Asks the daemon to clear those of `keys`, each a record's key whole, as he has
-    // read them: `then` hears its answer, how many it read or why not, or null where
-    // no daemon was there to ask. A key it cleared is served no more, so its row
-    // goes as the watch tells it.
-    function clearUngiven(keys, then) {
-        if (!ungivenKind) {
-            then(null);
-            return;
-        }
-        ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
-    }
-
     // The session a row is of, by its address, running or parked.
     function sessionAt(address) {
         return Sessions.running.find(one => one.address === address)
@@ -1586,9 +1618,10 @@ Provider {
     }
 
     // Joel has read what a session answered him: by a key of his alone, his
-    // Go To the session or his Talk showing the answer under the field. A
-    // drawer kept on its row reads nothing, however long: it follows the
-    // selection unasked, and where that rests is no act of his (Joel,
+    // Go To the session or his Return on the answer picked under its Talk's
+    // field (talking). A drawer kept on its row reads nothing, however long,
+    // and nor does an answer shown under the field: each follows what he
+    // rests on unasked, and where that rests is no act of his (Joel,
     // 2026-12-18: "some just hovering over them marks them as read").
     function heard(address) {
         rowsKind?.ask({ ask: "heard", address });
@@ -1676,14 +1709,13 @@ Provider {
     // the words sent at once.
     property var saidTo: ({})
 
-    // The answer last said in the journal as heard for having been shown, by its session's
-    // address and its own id (talking's heard).
-    property string heardUnpressed: ""
-
     // What a talk to the session at `address` asks with its words, for the launcher to show
     // the talk under the field as Super+S's line does: the talks shown, newest first
-    // (SessionTalks.js's spoken), named by `name`; the words sent once he's said them; and, once
-    // it shows an answer he hasn't heard, that he has, so the daemon keeps it no longer open.
+    // (SessionTalks.js's spoken), named by `name`, and the words sent once he's said them.
+    // An answer he hasn't heard is heard by his Return on it, picked under the field, whose
+    // foot says so, "\u21b5 heard"; shown there and left alone it stays unheard on its
+    // session's row, however long it's shown (O3RDTN's design, 2026-12-18: a thing is read
+    // only by a key of his whose foot said it would be).
     function talking(address, name) {
         const to = String(address).toUpperCase();
         const served = () => Said.sessionTalks(saidTo[to] ?? [], servedTalks(to));
@@ -1702,7 +1734,17 @@ Provider {
         // row and the one drawer wherever a talk is read, under Talk's field and inside a
         // closed orchestrator alike.
         const marks = source("orchestrators")?.stageMarks ?? {};
-        const row = one => thing({
+        // His own Return alone hears one: a walk from outside, which any program of his
+        // may ask, would tell its session he read an answer nobody saw (Pressed.his).
+        const hears = {
+            verb: Words.verb("verb:agent:talk:heard"),
+            stays: true,
+            run: () => {
+                if (Pressed.his(provider.launcher))
+                    provider.heard(to);
+            }
+        };
+        const row = one => thing(Object.assign({
             thing: true,
             key: `talk:${to}:${one.id || one.at}`,
             name: one.words,
@@ -1710,7 +1752,7 @@ Provider {
             hue: "voice",
             side: spoken(one).side,
             drawer: () => Said.read(spoken(one), name, parts)
-        });
+        }, Said.unheard(one) ? hears : {}));
         const said = (text, at) => {
             saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, at ?? Date.now())]
                 .concat((saidTo[to] ?? []).slice(0, 2)) });
@@ -1736,21 +1778,6 @@ Provider {
             sent: text => {
                 provider.launcher?.drafts?.saidBeside(to, text);
                 said(text);
-            },
-            heard: () => {
-                const unheard = served().find(Said.unheard) ?? null;
-                if (unheard === null)
-                    return;
-                provider.heard(to);
-                // It's read with no key or click of his on it, which the journal says once
-                // for each answer, however often it's told again (Now.qml's
-                // noticesSteppedInto).
-                const which = `${to} ${unheard.id || unheard.at}`;
-                if (which === heardUnpressed)
-                    return;
-                heardUnpressed = which;
-                console.info("Now: marked heard with no key or click of his: "
-                    + `${Presented.quoted(to)} by its answer shown under the field`);
             }
         };
     }
@@ -2561,7 +2588,6 @@ Provider {
                 // those first that selects a row (answerRead).
                 talkRead: at => provider.answerRead(current(), at)
                     ?? talk.read(at - provider.answerTalks(current()).length),
-                heard: talk.heard,
                 given: words => {
                     const text = words.trim();
                     if (text === "")
@@ -4085,7 +4111,7 @@ Provider {
         return at;
     }
     // What For You holds of them, as the daemon serves it (landed.rs's
-    // `try`): each waiting in To Try, `read` null, and each read since,
+    // `try`): each waiting as a thing to try, `read` null, and each read since,
     // for its History, with when, its landing beside it (Landed.tries, held
     // by tests/landed.qml). For You had sifted all two thousand for the few
     // at each change.
@@ -4488,7 +4514,7 @@ Provider {
     // Where a landing lives, Agents \u203a Landed \u203a it, or through its day
     // where the daemon keeps it in its date's place, which For You's rows
     // step into rather than show a copy of (VKCF3Z, 2026-11-10). What
-    // waits in To Try is of the last day, Landed's own.
+    // waits as a thing to try is of the last day, Landed's own.
     function landingTrail(one) {
         const record = String(landingRecord(one.key)?.key ?? "");
         const place = record.split(":")[1] ?? "agents";
@@ -4757,13 +4783,13 @@ Provider {
     // condition). A refused or stuck one says so there in alert, and rings
     // nowhere else yet.
     // What Landed gives For You (ForYou.js's given): each landing that says
-    // what to try and Joel hasn't read, waiting in To Try with its mark,
+    // what to try and Joel hasn't read, waiting as a thing to try,
     // weighed as the rest are, and each read since, in its History with
     // when he read it. Return on either, as its drawer shown, steps into the
     // landing in Agents \u203a Landed, never a copy, and reads it, so one
     // landing is counted once, in For You, and goes from it once read
     // (VKCF3Z and Y2YBTS, 2026-11-10). After them, each cell he started and
-    // left before it stood, To Look At until he's been to it (leftRow).
+    // left before it stood, a look until he's been to it (leftRow).
     // Each row kept while its landing, how it's read and the day read the
     // same, so a landing coming makes its own row alone (Provider.qml's
     // keptOr). The day is Calendars' hourly clock's, which turns at
@@ -4819,6 +4845,9 @@ Provider {
         const given = sifted.waiting.map(one => ({
             row: kept(one, {
                 key: `on:waiting:try:${one.key}`,
+                // Return reads it as it opens it (opens), which the foot at rest
+                // says as a look's does, "open, seen" (Launcher.qml's returnSaid).
+                verbSaid: String((Words.of("verb:on:look:open").said ?? {}).seen ?? ""),
                 hue: "action",
                 forYou: { kind: "try", source: "sessions" }
             }),

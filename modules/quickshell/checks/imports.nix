@@ -142,7 +142,9 @@
     "WantMoves.js"
     "WantRaisings.js"
     "WantTurns.js"
+    "WantsCleared.js"
     "WantsLeft.js"
+    "WantsSaved.js"
     "launcher/Order.js"
     "launcher/Shows.js"
   ];
@@ -192,13 +194,17 @@
   "Waiting.js" = [
     "PiSource.js"
     "QuestId.js"
+    "WaitingCleared.js"
     "WaitingWord.js"
   ];
   "WaitingAfar.js" = [
     "Waiting.js"
+    "WaitingCleared.js"
     "WaitingWord.js"
   ];
+  "WaitingAfarBack.js" = [ "WaitingAfar.js" ];
   "WaitingAsked.js" = [ "WaitingWord.js" ];
+  "WaitingCleared.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
@@ -216,7 +222,12 @@
     "Viewers.js"
     "WantRaisings.js"
   ];
-  "WantsLeft.js" = [ "WantSums.js" ];
+  "WantsCleared.js" = [ "WantsSaved.js" ];
+  "WantsLeft.js" = [
+    "WantSums.js"
+    "WantsCleared.js"
+    "WantsSaved.js"
+  ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"
@@ -237,6 +248,7 @@
     "launcher/Program.js"
     "launcher/Recent.js"
   ];
+  "launcher/AnswersPassed.js" = [ "launcher/AnswersUngiven.js" ];
   "launcher/ApplicationsPlaying.qml" = [ "launcher/Media.js" ];
   "launcher/ApplicationsRecents.qml" = [
     "launcher/Program.js"
@@ -318,7 +330,10 @@
   "launcher/Felt.js" = [ "launcher/Pacing.js" ];
   "launcher/Firmware.qml" = [ "launcher/Seen.js" ];
   "launcher/ForYou.js" = [ "launcher/Order.js" ];
-  "launcher/ForYouFilter.js" = [ "launcher/Order.js" ];
+  "launcher/ForYouFilter.js" = [
+    "launcher/ForYouKinds.js"
+    "launcher/Order.js"
+  ];
   "launcher/ForYouGone.js" = [ "launcher/ForYouAsks.js" ];
   "launcher/Headings.js" = [ "Operators.js" ];
   "launcher/Heat.qml" = [ "launcher/Seen.js" ];
@@ -428,19 +443,23 @@
     "Hearing.js"
     "Kept.js"
     "Marks.js"
+    "WaitingCleared.js"
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
+    "launcher/AnswersPassed.js"
     "launcher/AnswersUngiven.js"
     "launcher/AskChanged.js"
     "launcher/AskLife.js"
     "launcher/ForYou.js"
     "launcher/ForYouAsks.js"
     "launcher/ForYouCells.js"
+    "launcher/ForYouClears.js"
     "launcher/ForYouDrawers.js"
     "launcher/ForYouFilter.js"
     "launcher/ForYouGone.js"
-    "launcher/ForYouKeys.js"
+    "launcher/ForYouKinds.js"
+    "launcher/ForYouLater.js"
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"

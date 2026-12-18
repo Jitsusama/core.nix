@@ -91,23 +91,23 @@ const table = [
     { act: "tagBack", mode: "normal", keys: ["Ctrl+t"] },
     // Every key here, as Space ? lists them, and F1; Space alone waits, as gg's g does.
     { act: "keys", mode: "normal", keys: [["Space", "?"], "F1"] },
-    // Vim's operators on the rows as lines: d does each row's ending
-    // action (Forget It, Close It) and y its copy, over the row again as
-    // dd and yy, or as far as a motion goes (operated, below), so these
-    // rows name only the doubled keys, for saying them. u takes back what
-    // d did, Ctrl+R does it again, and . does the last d again.
+    // Vim's operators on the rows as lines (operated, below): d does each
+    // row's ending act, y its copy and s its save for later, over the row
+    // again as dd, yy and ss or as far as a motion goes, so these name only
+    // the doubled keys. u takes back a d or an s, Ctrl+R redoes, . repeats.
     { act: "ending", mode: "normal", keys: [["d", "d"]] },
     { act: "copy", mode: "normal", keys: [["y", "y"]] },
+    { act: "snooze", mode: "normal", keys: [["s", "s"]] },
     { act: "undoChange", mode: "normal", keys: ["u"] },
     { act: "redoChange", mode: "normal", keys: ["Ctrl+r"] },
     { act: "again", mode: "normal", keys: ["."] },
-    // Visual line, Vim's V: the rows from where it began to the cursor,
-    // extended by normal's moves (inMode) and taken at once by d, y and
-    // Return; a colon hands them to the command line. On rows v is V, a row
-    // having no letters, and x is d, o the other end and gv the last, as Vim's.
+    // Visual line, Vim's V: the rows from it to the cursor, extended by
+    // normal's moves (inMode) and taken at once by d, y, s and Return; a colon
+    // hands them to the command line. v is V, x d, o the other end, gv the last.
     { act: "selectLines", mode: "normal", keys: ["V", "v"] },
     { act: "selectLines", mode: "visual", keys: ["V", "v"] },
     { act: "ending", mode: "visual", keys: ["d", "x"] },
+    { act: "snooze", mode: "visual", keys: ["s"] },
     { act: "copy", mode: "visual", keys: ["y"] },
     { act: "normal", mode: "visual", keys: ["Escape", "Ctrl+c"] },
     { act: "otherEnd", mode: "visual", keys: ["o"] },
@@ -455,9 +455,9 @@ function keyOf(act, mode) {
     return Array.isArray(keys) ? keys.join("") : keys;
 }
 
-// Whether an act in visual takes its selection: d, y and Return.
+// Whether an act in visual takes its selection: d, y, s and Return.
 function takesSelection(act) {
-    return act === "ending" || act === "copy" || act === "run";
+    return act === "ending" || act === "copy" || act === "snooze" || act === "run";
 }
 
 // The mode an act leaves the line in, typing going back to `typing`'s.

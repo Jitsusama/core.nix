@@ -471,7 +471,7 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
         desktop.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
     desktop.reported("sits cat ", ledge_holds(1, offers=False), since)
     reads_them_all(desktop)
-    # A critical notice put away unread waits in For You's Desktop, which then lies as a
+    # A critical notice put away unread waits in For You's Needs You, which then lies as a
     # letter, strong, since it wants Joel; read, it goes.
     since = desktop.mark()
     for_you_lit(desktop, "Paula")
@@ -541,23 +541,24 @@ def reads_them_all(desktop: Desktop) -> None:
 def forgets_then_brings_back(desktop: Desktop) -> None:
     """Dd forgets Peter's notice, which offers no Read, and u brings it back.
 
-    The foot names d by what it does, forget, since notify-send's notice has no Read to mark;
+    The foot names dd by what it does, forget, since notify-send's notice has no Read to mark;
     once it's done the foot says how to take it back, and u does, until the launcher closes.
     """
     desktop.normal()
-    assert "d forget" in desktop.showing()["selected"]["told"], desktop.showing()["selected"]
+    assert "dd forget" in desktop.showing()["selected"]["told"], desktop.showing()["selected"]
     with desktop.told("ended 1"):
         desktop.machine.send_chars("dd")
     desktop.launcher_until(
         lambda shown: shown["operated"].endswith("1 done \u00b7 u brings it back")
     )
     desktop.shoot("launcher-notice-done")
-    assert "d forget" not in desktop.showing()["selected"]["told"], desktop.showing()
+    assert "dd forget" not in desktop.showing()["selected"]["told"], desktop.showing()
     with desktop.told("undid 1"):
         desktop.machine.send_chars("u")
     desktop.launcher_until(
         lambda shown: (
-            shown["operated"].endswith("1 brought back") and "d forget" in shown["selected"]["told"]
+            shown["operated"].endswith("1 brought back")
+            and "dd forget" in shown["selected"]["told"]
         )
     )
 

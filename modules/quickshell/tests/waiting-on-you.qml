@@ -684,6 +684,16 @@ QtObject {
             now: raised + 15 * 3600 * 1000 + 5000 };
         expect("a note leads with when and ends with how long it's waited",
             NeedsYou.note(cable, said, told), "any time, outside a call \u00b7 waiting 15 h");
+        // Whose it is stands in its note, since no heading says so
+        // (O3RDTN, 2026-12-18): after what brought it back or what it
+        // asks otherwise, which is the last to give way, and before the
+        // rest. One of his own names no owner.
+        expect("a to-do with a session behind it names it first where nothing leads",
+            NeedsYou.note(cable, said, with_(told, { whose: "Session K" })),
+            "Session K \u00b7 any time, outside a call \u00b7 waiting 15 h");
+        expect("and one of his own names nobody",
+            NeedsYou.note(cable, said, with_(told, { whose: "" })),
+            "any time, outside a call \u00b7 waiting 15 h");
         expect("when the side says when, the note doesn't",
             NeedsYou.note(cable, said, with_(told, { side: "any time, outside a call",
                 watched: false })),

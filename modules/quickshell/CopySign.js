@@ -40,8 +40,8 @@ function asked(address, bytes) {
     return { address: String(address), bytes: Number(bytes) };
 }
 
-// Why a sign is dropped, or "" where it shows: `away` while his desktop
-// marks him away and `locked` while his screen is, as the want bell reads
+// Why a sign is dropped, or "" where it shows: `away` while he has said
+// he's away, the desktop's mark standing, and `locked` while his screen is, as the want bell reads
 // each (SessionLines.wantBell), `call` while one is heard on this machine
 // (CallHeard.qml), and `shared` while another program may see the screen
 // (launcher/Shared.js), the first of them that holds. None of them would

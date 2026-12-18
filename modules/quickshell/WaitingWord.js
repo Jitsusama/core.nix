@@ -188,7 +188,7 @@ function named(key, who) {
 
 // His word in the journal's words.
 function wordSaid(how) {
-    return how === "done" ? "done" : "put-off";
+    return how === "done" ? "done" : how === "clear" ? "clear" : "put-off";
 }
 
 // Each thing a to-do asks, in the journal's words.

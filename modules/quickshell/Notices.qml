@@ -38,6 +38,7 @@ import QtQuick
 import "Forward.js" as Forward
 import "Knock.js" as Knock
 import "LiveNotice.js" as LiveNotice
+import "launcher/Lately.js" as Lately
 import "launcher/ReadyRows.js" as Ready
 
 Singleton {
@@ -432,5 +433,22 @@ Singleton {
     function seen() {
         if (missed > 0)
             daemon.ask({ ask: "seen" });
+    }
+
+    // Show Them, the margin's act (pieces/Waiting.qml) and Super+N where the
+    // machine is set to the list (Notifications.qml): a key of his named for
+    // what it does, whose foot says "show, seen" before he presses. It ends
+    // the waiting of those that wait at that press, so the margin's count
+    // falls, and reads none: each stays unread in the list until he reads or
+    // clears it, and one that comes after waits anew. The step into Desktop's
+    // list it leads to ends nothing by itself, from here or anywhere, since
+    // nothing is marked by where he rests (VV0WMB's ruling of 2026-12-18).
+    // The journal says it once a press, by how many it ended.
+    function shown() {
+        const said = Lately.shownSaid(waiting.length);
+        if (said === "")
+            return;
+        console.info(said);
+        seen();
     }
 }

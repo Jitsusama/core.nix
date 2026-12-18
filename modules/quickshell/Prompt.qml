@@ -1012,6 +1012,7 @@ Item {
             break;
         case "ending":
         case "copy":
+        case "snooze":
             prompt.operated(read.act, read.count, read.motion);
             break;
         case "command":

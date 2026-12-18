@@ -681,7 +681,7 @@ TRYING = (
     " and its branch should stay."
 )
 TRYING_REST = "It asks first, so a slip of the keys loses nothing."
-# The one of For You's four menus that holds To Try, by the name its row says.
+# The one of For You's five menus that holds a landing to try, by the name its row says.
 INTEREST = "Might Interest You"
 LANDINGS = [
     {"at": "2026-11-07T11:31:00Z", "ref": "core.nix#2140", "what": STOPPED,
@@ -1088,7 +1088,7 @@ def a_landing_opens(desktop: Desktop, from_its_step: bool) -> None:
             )
         )
         # The drawer follows into the step, which must not read the landing: a read one leaves
-        # To Try, taking the step Joel stands in with it. A read is a round trip, so it's waited.
+        # For You, taking the step Joel stands in with it. A read is a round trip, so it's waited.
         stepped = desktop.showing()["held"]
         time.sleep(PAST_THE_CLOSING)
         held = desktop.showing()
@@ -1123,12 +1123,8 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
     desktop.machine.send_key("meta_l-o")
     desktop.in_now("For You")
     desktop.step_in()
-    # To Try stands in Might Interest You, the third of For You's menus.
+    # A thing to try is an entry of Might Interest You, the third of For You's menus.
     desktop.step_into(INTEREST)
-    desktop.launcher_until(lambda shown: "To Try" in shown["rows"])
-    desktop.down_to("To Try")
-    desktop.shoot(f"launcher-for-you-to-try-at-{shot}")
-    desktop.step_in()
     desktop.launcher_until(lambda shown: shown["rows"] == [TRYING])
     desktop.launcher_until(
         lambda shown: (
@@ -1169,7 +1165,7 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
     desktop.in_now("For You")
     desktop.step_in()
     desktop.step_into(INTEREST)
-    desktop.launcher_until(lambda shown: "To Try" not in shown["rows"])
+    desktop.launcher_until(lambda shown: TRYING not in shown["rows"])
     desktop.step_out()
     desktop.down_to("History")
     desktop.step_in()

@@ -53,7 +53,10 @@ function kept(shown, now, id) {
     }
     now.forEach((row, at) => {
         if (!taken[at]) {
-            out.push(shown.length > 0 && typeof row.ranked === "function" ? row.ranked() : row);
+            // Ranked only where that gives the same row: a copy under a key of its own,
+            // as For You's row of an ask copies its session's, ranks to the one copied.
+            const flat = shown.length > 0 && typeof row.ranked === "function" ? row.ranked() : row;
+            out.push(flat?.key === row.key ? flat : row);
         }
     });
     return out;

@@ -3,12 +3,17 @@
 // day's AI spend, the agents) reads first as it glances, then as the least
 // that tells Joel something; short of room still, the facts shrink to
 // their glyph alone by collapse rank, lowest first, so each still shows
-// it's there. A glyph never gives way: the marks have first claim on the
-// foot, and what else is there makes room for them (Joel, 2026-10-28: "i
-// want icons to be able to be there as much as possible"). A fact with
-// no glyph, the date, gives way where it would have shrunk, and one with
-// no rank, the time, never does. Apart from the
-// launcher, so tests/answers.qml can hold it in Qt's own engine.
+// it's there. A glyph gives way to nothing but an entry's three keys:
+// the marks have first claim on the foot, and what else is there makes
+// room for them (Joel, 2026-10-28: "i want icons to be able to be there
+// as much as possible"). A fact with no glyph, the date, gives way where
+// it would have shrunk, and one with no rank, the time, stays as the
+// marks do. The one exception is an entry of For You, whose Return, dd
+// and ss say what becomes of it: where those three still lack room
+// beside every mark, the marks give way to them, lowest rank first and
+// the time last (yielded, entryFitted; O3RDTN's ruling of 2026-12-18).
+// Apart from the launcher, so tests/answers.qml can hold it in Qt's own
+// engine.
 .pragma library
 
 // The ways a fact reads, longest first.
@@ -57,6 +62,14 @@ function ranks(facts) {
         .sort((a, b) => a - b);
 }
 
+// The facts `left` with those of `rank` shrunk to their glyph, one with
+// none gone.
+function shrunk(left, rank) {
+    return left
+        .filter((fact) => rankOf(fact) !== rank || fact.sign !== "")
+        .map((fact) => (rankOf(fact) === rank ? Object.assign({}, fact, { way: GLYPH }) : fact));
+}
+
 // Each way the facts can read, longest first: at a glance, then the
 // least, then with each rank shrunk to its glyph, the last of which is
 // the floor.
@@ -66,12 +79,33 @@ function stages(facts) {
     let left = reading(facts, LEAST);
     for (const rank of order) {
         out.push(told(left));
-        left = left
-            .filter((fact) => rankOf(fact) !== rank || fact.sign !== "")
-            .map((fact) => (rankOf(fact) === rank ? Object.assign({}, fact, { way: GLYPH }) : fact));
+        left = shrunk(left, rank);
     }
     out.push(told(left));
     return out;
+}
+
+// What the facts read as past their floor, where marks give way to an
+// entry's three keys: each rank's mark gone in turn, lowest first, then
+// the time and whatever else has no rank, so the last is nothing at
+// all. A rank whose going changes nothing drawn, as the date's, gone
+// already, or the spend's while the agents wear its robot, is no way of
+// its own.
+function yielded(facts) {
+    const order = ranks(facts);
+    const said = drawn => drawn.map(fact => fact.said).join("\u241f");
+    let left = order.reduce((shorter, rank) => shrunk(shorter, rank), reading(facts, LEAST));
+    let last = told(left);
+    const out = [];
+    for (const rank of order) {
+        left = left.filter(fact => rankOf(fact) !== rank);
+        const next = told(left);
+        if (said(next) !== said(last)) {
+            out.push(next);
+            last = next;
+        }
+    }
+    return last.length === 0 ? out : out.concat([[]]);
 }
 
 // The facts as the foot draws them, and which way they read, from the
@@ -80,36 +114,93 @@ function stages(facts) {
 // opened, so a fact growing by a digit flips every fact to its shortest
 // once, and back never while it's open: "3 working" becoming "12
 // working" and back moved the whole foot twice.
-function fittedFrom(facts, fits, from) {
+//
+// `yields` says the marks' giving way (yielded): how many of those ways
+// have `gone` since the launcher opened, which stay gone as a shorter
+// reading does, and whether more `may` now, as on an entry of For You
+// alone. The answer's `gone` is how many have. Counted apart from the
+// way read, since the facts' ranks come and go while it's open, and a
+// way kept as one number would then name a mark gone that never went.
+function fittedFrom(facts, fits, from, yields = { gone: 0, may: false }) {
     const all = stages(facts);
-    const start = Math.min(Math.max(0, from), all.length - 1);
-    for (let stage = start; stage < all.length; stage += 1) {
+    const floor = all.length - 1;
+    const start = Math.min(Math.max(0, from), floor);
+    const past = yielded(facts);
+    const gone = Math.min(Math.max(0, yields.gone), past.length);
+    for (let stage = start; gone === 0 && stage <= floor; stage += 1) {
         if (fits(all[stage])) {
-            return { told: all[stage], stage };
+            return { told: all[stage], stage, gone };
         }
     }
-    return { told: all[all.length - 1], stage: all.length - 1 };
+    if (!yields.may || past.length === 0) {
+        return { told: gone === 0 ? all[floor] : past[gone - 1], stage: floor, gone };
+    }
+    for (let went = Math.max(gone, 1); went < past.length; went += 1) {
+        if (fits(past[went - 1])) {
+            return { told: past[went - 1], stage: floor, gone: went };
+        }
+    }
+    return { told: past[past.length - 1], stage: floor, gone: past.length };
 }
 
 // The keys the foot draws in the room the facts leave them, as `wide`
 // measures them, Return first and drawn last: short of room, the
 // key drawn furthest from Return gives way first, as Ctrl+] in does
 // (VKCF3Z, 2026-11-05), and never Return nor the key just before it,
-// Space ?, the way to every key. Drawn whatever their room, visual's keys
+// Space ?, the way to every key, but on an entry of For You, where
+// Space ? goes before its d and s do (entryFitted). Drawn whatever their room, visual's keys
 // ran over "1 new" and "2 chosen" on a full list at 2. Where keys are
 // drawn so nothing slides and give way by need, as on the find, the words
 // `yielding` names go first, in its order, wherever they're drawn, and
 // the rest as above (VKCF3Z, 2026-11-06: the completion, then next time,
-// and Ctrl+] in never).
+// and Ctrl+] in never). It names a key by its word, or by the key
+// itself (drawnAt), as a row's own keys are.
 function keysFitted(keys, wide, room, yielding = []) {
-    let kept = keys;
-    while (kept.length > 2 && wide(kept) > room) {
-        const after = kept.slice(1);
-        const word = yielding.find(one => after.some(key => key[1] === one));
-        const going = word === undefined ? 1 : kept.findIndex((key, at) => at > 0 && key[1] === word);
-        kept = kept.filter((_, at) => at !== going);
+    if (keys.length <= 2 || wide(keys) <= room) {
+        return keys;
     }
-    return kept;
+    const going = yielding.map(one => drawnAt(keys, one)).find(place => place > 0) ?? 1;
+    return keysFitted(keys.filter((_, at) => at !== going), wide, room, yielding);
+}
+
+// An entry of For You's keys in the foot: as keysFitted fits them in
+// `rooms.room`, the room every mark and the time leave, while that keeps
+// Return, its d that lasts and its save. Where it would drop one of the
+// three, they alone are fitted in `rooms.most`, the room with no fact
+// drawn, the save going before the d where even that lacks: the marks
+// give way to the three keys that say what becomes of the entry, and
+// to no other, so no key beside them is drawn in the room a mark gave.
+function entryFitted(keys, wide, rooms, yielding) {
+    const beside = keysFitted(keys, wide, rooms.room, yielding);
+    const three = keys.filter((key, at) => at === 0 || key[LASTS] === true
+        || key[SAVES] === true);
+    return three.every(key => beside.includes(key)) ? beside
+        : keysFitted(three, wide, rooms.most, yielding);
+}
+
+// Where among `keys`, past the first, the one that `one` of what gives
+// way names is drawn, or -1: a word names the first key saying it, and
+// a key the one with its letters and its word, since two keys of one
+// row may say one word, as an ask's "dd later" and "ss later" do, and
+// the word alone took whichever was drawn first.
+function drawnAt(keys, one) {
+    const names = Array.isArray(one)
+        ? key => key[0] === one[0] && key[1] === one[1] : key => key[1] === one;
+    return keys.findIndex((key, at) => at > 0 && names(key));
+}
+
+// An operator's key as it is pressed on one row, doubled, as the foot
+// says it at rest ("dd close", "yy copy"): the key named is the key that
+// does it, where the letter alone only begins it. And `pairs`, a foot's
+// keys with what each does, with every operator of `operators` so
+// doubled said once, as visual takes its rows on one press.
+function pressed(key) {
+    return key + key;
+}
+
+function pressedOnce(pairs, operators) {
+    const doubled = Object.keys(operators).map(pressed);
+    return pairs.map(pair => doubled.includes(pair[0]) ? [pair[0][0]].concat(pair.slice(1)) : pair);
 }
 
 // Where a key says its ending lasts: fifth, past the key, its word and
@@ -128,25 +219,51 @@ function endingKey(key, word, ending) {
     return ending?.lasts === true ? [key, word, undefined, undefined, true] : [key, word];
 }
 
-// Normal's words that give way first on a row at rest, short of room, in
-// order of need rather than as drawn: Tab's `into`, then the words of
-// d's and y's `keys`, which Space ? lists, so - up and the colon outlast
-// them (VKCF3Z, 2026-11-08). A d marked as lasting (endingKey) gives way
-// after the colon's, `commands`, and still before - up, the one way back
-// out of a step: the ending a row stands in For You to be given, the one
-// act beside Return it is there for. In a look taken at 1440 by 900 For
+// Where a key says it saves its row for later: sixth, past the mark of
+// an ending that lasts, and as clear of the key's colours.
+const SAVES = 5;
+
+// s's key for a row's save as the foot holds it, a key and its word,
+// marked (SAVES) so what gives way (restYielding) reads from the key
+// itself that it is the save. Its colours are left unsaid, as d's are.
+function savingKey(key, word) {
+    return [key, word, undefined, undefined, undefined, true];
+}
+
+// What gives way first on a row at rest in normal, short of room, in
+// order of need rather than as drawn: Tab's word, `into`, then the row's
+// own `keys`, d's and y's, each named by the key itself, which Space ?
+// lists, so - up and the colon outlast them (VKCF3Z, 2026-11-08). A d
+// marked as lasting (endingKey) gives way after the colon's word,
+// `commands`, and still before - up, the one way back out of a step:
+// the ending a row stands in For You to be given, the one act beside
+// Return it is there for. In a look taken at 1440 by 900 For
 // You's foot read "- up \u00b7 : commands \u00b7 Space ? keys \u00b7
 // \u21b5 open" and never named the d that takes a row out (2026-12-07),
 // a day after Joel called its rows "not removable". So at one narrow
 // room such a row keeps - up where another keeps the colon, which is
-// meant: the colon is typed from anywhere and Space ? lists it.
-function restYielding(into, keys, commands) {
-    const lasts = key => key[LASTS] === true;
-    const words = held => held.map(key => key[1]);
-    const first = [into].concat(words(keys.filter(key => !lasts(key))));
-    const lasting = words(keys.filter(lasts));
-    const order = lasting.length === 0 ? first : first.concat([commands], lasting);
-    return order.filter(word => !!word);
+// meant: the colon is typed from anywhere and Space ? lists it. A save
+// (savingKey) outlasts the colon as well and gives way just before
+// such a d, ss being the one way to save an entry for later
+// (2026-12-18, Joel: "no indication of something for later"). Off an
+// entry of For You, where a foot has no room for it beside - up and
+// that d, Space ? names it.
+//
+// On an entry of For You, `entry` naming the words of - up and Space ?
+// (`up`, `keys`), those two give way as well, after the colon and
+// before the save and the d: a thing is read only by a key whose foot
+// said it would be, so what stays as room runs out is Return, then dd,
+// then ss, then Space ?, and every other key goes before any of them
+// (O3RDTN's ruling of 2026-12-18, on a look's foot that named no ss at
+// 1.5 and no dd at 2). - up is still the last of the others to go.
+function restYielding(into, keys, commands, entry = null) {
+    const saves = keys.filter(key => key[SAVES] === true);
+    const outlasting = saves.concat(keys.filter(key => key[LASTS] === true));
+    const first = [into].concat(keys.filter(key => !outlasting.includes(key)));
+    const others = entry === null ? [commands] : [commands, entry.up, entry.keys];
+    const order = outlasting.length === 0 && entry === null ? first
+        : first.concat(others, outlasting);
+    return order.filter(one => !!one);
 }
 
 // A tell still wider than `room` once what it can drop has given way

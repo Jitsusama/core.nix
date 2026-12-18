@@ -156,6 +156,24 @@ QtObject {
             ? Object.assign({}, act, more) : act) });
         const noticed = more => Object.assign({ id: 1, read: false, entry: "", said: "one" }, more);
         const inHistory = source => served(1, { forYou: { kind: "notice", source } });
+        // The foot at rest says what Return on a notice does and what comes of it, so
+        // none is read by a key whose foot didn't say so: unread, the act Return does
+        // reads it, said with the act's word; read, the act's own verb says enough.
+        // With nothing to open or go to its first act is its details, and Return steps
+        // in among its acts, which reads nothing: it says nothing more than the one
+        // word stepping in has, whatever words its act may carry, as the real foot
+        // was read to say (O3RDTN's ruling of 2026-12-18).
+        const opens = { key: "verb:notice:open" };
+        const details = { key: "verb:details", step: "drawer" };
+        expect("the foot says what a notice's Return ends: read by its act where unread, "
+            + "and nothing where Return only steps in among its acts",
+            [Notice.returnSaid(false, opens, { reads: "open, read" }),
+                Notice.returnSaid(true, opens, { reads: "open, read" }),
+                Notice.returnSaid(false, details, { reads: "read, read" }),
+                Notice.returnSaid(true, details, {}),
+                Notice.returnSaid(false, { key: "verb:notice:copy" }, {}),
+                Notice.returnSaid(false, undefined, {})],
+            ["open, read", "", "", "", "", ""]);
         const word = Notice.alike(served(1), noticed(), false);
         expect("alike but for what they said, and For You's outside History, they share a word",
             [Notice.alike(served(2), noticed({ id: 2, said: "two" }), false),

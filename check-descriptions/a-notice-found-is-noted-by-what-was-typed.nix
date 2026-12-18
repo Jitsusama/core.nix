@@ -5,5 +5,7 @@
   kept by a listing made while the launcher is shut; and two notices alike in their acts and
   in what their rows say share the word the
   foot weighs one by, one whose acts run too long, or met past as many shapes as are kept,
-  saying none
+  saying none; and the foot's word for a notice's Return says what it ends, read by the act
+  Return does where it's unread, and nothing more than its verb where it's read or Return
+  only steps in among its acts
 ''

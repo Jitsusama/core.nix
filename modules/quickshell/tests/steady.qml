@@ -218,13 +218,20 @@ QtObject {
         // flat, as a session a step in under its orchestrator does once
         // typed: at no depth, saying whom it's under (Agents.qml). One kept
         // in place, and every row of a list shown afresh, keep their own.
+        // A copy of such a row under a key of its own, as For You's row of
+        // what a session asks copies that session's, ranks to the row it
+        // was copied from, so it isn't ranked: arriving in Needs You held
+        // open, the ask stood as its session, by its name and with its acts.
         const nested = key => ({ key: key, side: "", depth: 1,
             ranked: () => ({ key: key, side: "under", depth: 0 }) });
+        const copied = Object.assign(nested("b"), { key: "w" });
         const depths = list => list.map(row => `${row.key}${row.depth ?? 0}:${row.side}`)
             .join(" ");
         const flats = [
             ["a row arriving late reads flat", [{ key: "a", side: "" }],
                 [{ key: "a", side: "" }, nested("b")], "a0: b0:under"],
+            ["a copy arriving late under its own key stays the copy", [{ key: "a", side: "" }],
+                [{ key: "a", side: "" }, copied], "a0: w1:"],
             ["a row kept in place keeps its depth", [nested("b")], [nested("b")], "b1:"],
             ["a list shown afresh keeps every row's depth", [], [nested("b")], "b1:"]
         ];

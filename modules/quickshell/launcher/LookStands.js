@@ -1,5 +1,5 @@
 // The looks a session's presence says it has standing (`presence.looks`, the harness's
-// presence-looks.ts), read as the looks folder's files are, so To Look At lists what any
+// presence-looks.ts), read as the looks folder's files are, so For You lists what any
 // session on any machine points him at (Joel, 2026-12-11: "we really need to make the look
 // list work cleanly across any node that triggers them"). Until this, a room's look reached
 // his list only as its session's want (LookWants.js), which lives in the session's process

@@ -28,7 +28,7 @@ Singleton {
     property var given: []
     // The ids of the want-looks Joel answered and the node took, as Now last took them.
     property var wantsTaken: []
-    // A session's own notices Now lists under its cell (Holding.js's joined).
+    // A session's own notices Now lists with its cell's (Holding.js's joined).
     property var joined: []
     // How many sessions stand not presenting with others waiting on them, each a
     // thing to do of its own in For You (launcher/Now.qml's standing), as Now last
@@ -109,7 +109,7 @@ Singleton {
         return asked === undefined ? 0 : Sessions.besideNotReached(led, asked);
     }
     // The daemon's name for the ask the look `one` raised beside a first came in, which its
-    // Put It Off names: put off by its session's own name, the first went in its place.
+    // Save It for Later names: put off by its session's own name, the first went in its place.
     function knownBeside(one) {
         const led = ledBeside.find(each => each.address === one.want.address);
         return String((led ? askedBeside(led, one.shows) : undefined)?.known ?? "");

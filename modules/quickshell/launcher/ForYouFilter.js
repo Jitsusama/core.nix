@@ -1,21 +1,21 @@
 // What For You narrows to when Joel types :filter, as VKCF3Z ruled for it
 // (2026-11-08): a filter is a step in, never a state, so `-` comes back
 // out to everything and nothing carries across launches. Its words are a
-// kind (do, look or try) and a source, by its id in lowercase; two words
-// narrow to both, and the head joins their names, "Mail · To Look At". A
-// row says both under its `forYou` (Now.qml), and the sources are read
-// from the rows, never a fixed table, since more come. Later's members and
-// History say neither, so any filter leaves them out: `:filter do` shows
-// only what can be done now, and `-` brings the rest back. Apart from the
-// launcher, so tests/for-you-filter.qml can hold it in Qt's own engine.
+// kind, one of the four an entry is (ask, to-do, look or notice:
+// ForYouKinds.js), and a source, by its id in lowercase; two words narrow
+// to both, and the head joins their names, "Mail · Looks". A row says
+// both under its `forYou` (Now.qml), one kind a row, and the sources are
+// read from the rows, never a fixed table, since more come. A row that is
+// no entry of For You's says neither, so any filter leaves it out, and
+// `-` brings the rest back.
+// Apart from the launcher, so tests/for-you-filter.qml can hold it in
+// Qt's own engine.
 .pragma library
+.import "ForYouKinds.js" as Kinds
 .import "Order.js" as Order
 
-// The kinds a filter names, in the order For You's bands are designed in:
-// `agent` is what For You's Agents holds, every row a session raised
-// whatever its own kind (Now.qml's filterable), so :filter agent holds
-// what Agents does, and :filter do none of it.
-const KINDS = ["do", "agent", "look", "try"];
+// The kinds a filter names, the four an entry is and in their order.
+const KINDS = Kinds.KINDS;
 // A table read by a word Joel typed or a row's source said has no
 // prototype, so a name every object inherits, as constructor, is no word
 // of it (Y2YBTS, 2026-12-09); Qt's engine has no Object.hasOwn to ask with.
@@ -25,7 +25,7 @@ function table(of) {
 // For You's own sources that give it one kind alone, so they're no source
 // to filter by: their kind already reaches them, and typed, each answers as
 // it (VKCF3Z, 2026-11-08). Every other source is the world's.
-const AS_KIND = table({ "needs-you": "do", looks: "look" });
+const AS_KIND = table({ "needs-you": "to-do", looks: "look" });
 const FIELDS = ["kind", "source"];
 
 const SPACES = /\s+/;
@@ -40,15 +40,13 @@ const KIND_ID = "for-you:kind:";
 const SOURCE_ID = "for-you:source:";
 
 // The mark each word wears in Tab's menu, by the theme's name for it, so
-// the menu teaches what each word means (VKCF3Z, 2026-11-08). A source
-// that's a program, as Slack is, wears its program's own mark. One the
-// table doesn't know wears For You's own tray, never the to-do's, which
-// would read as a to-do (VKCF3Z, 2026-11-08).
-const MARKS = {
-    kind: table({ do: "waitsOnJoel", agent: "agent", look: "look", try: "toTry" }),
-    source: table({ mail: "mail", calendar: "calendar", desktop: "desktop", sessions: "agent",
-        pineapple: "stopped", caught: "branch" })
-};
+// the menu teaches what each word means (VKCF3Z, 2026-11-08): a kind the
+// mark its entries wear (ForYouKinds.js's markOf). A source that's a
+// program, as Slack is, wears its program's own mark. One the table
+// doesn't know wears For You's own tray, never the to-do's, which would
+// read as a to-do (VKCF3Z, 2026-11-08).
+const SOURCE_MARKS = table({ mail: "mail", calendar: "calendar", desktop: "desktop",
+    sessions: "agent", pineapple: "stopped", caught: "branch" });
 const PROGRAMS = table({ slack: "slack" });
 const OWN_MARK = "forYou";
 
@@ -67,18 +65,15 @@ function saidFrom(ids, nameOf) {
 }
 
 // What a row says of a field for For You, or "" for a row that isn't one
-// of its items, as Later and History aren't.
+// of its entries.
 function fieldOf(row, field) {
     return String(row?.forYou?.[field] ?? "");
 }
 
-// Whether a row says `word` of a field: a row Agents holds stands under
-// an agent's kind as well as its own (Now's agentsOwn), so :filter agent
-// holds what Agents does and :filter do still holds a session's to-do
-// (#6777's sixth round).
+// Whether a row says `word` of a field. A row is of one kind alone: no
+// row holds a session's rows any more, so none stands under a second.
 function says(row, field, word) {
-    return fieldOf(row, field) === word
-        || field === "kind" && String(row?.forYou?.also ?? "") === word;
+    return fieldOf(row, field) === word;
 }
 
 function wordsOf(arg) {
@@ -171,7 +166,8 @@ function markOf(one) {
     if (one.field === "source" && one.value in PROGRAMS) {
         return { program: PROGRAMS[one.value] };
     }
-    return { glyph: MARKS[one.field]?.[one.value] ?? OWN_MARK };
+    const mark = one.field === "kind" ? Kinds.markOf(one.value) : SOURCE_MARKS[one.value];
+    return { glyph: mark || OWN_MARK };
 }
 
 // A filter's own key, so two steps into one filter are one place.
@@ -181,7 +177,7 @@ function keyOf(filter) {
 
 // What Tab offers after `:filter `: each kind and source not yet named,
 // in `from` or the words already typed, that would keep something, with
-// how many it would keep. Kinds come in their bands' order, then sources
+// how many it would keep. Kinds come in the design's order, then sources
 // A to Z by the name the head would give them. Each reads as a row:
 // the word, its name as the head would say it, how many it keeps at the
 // side, and which field it fills, so the menu can give it that field's
