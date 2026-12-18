@@ -2207,12 +2207,21 @@ The lines are:
     where it lives as `relayedFrom`. The sending end's node lays it
     from that stub and never from an asker's word, and the steer's
     own words don't bear it. Only a pick goes so, an answer that
-    gives a `value` and no `other`, no `text` and no `typed`: what
+    gives a `value` and no `other`, no `text` and no `typed`, or a
+    clearing, an answer that says `"cleared": true` and none of
+    those four: what
     the person types stays on the machine they typed it on, and any
     other steer its node laid a machine on is answered `HERE passes
-    on only a pick, a choice an ask or a look shows, and this steer
-    for A on M is none: say it on that machine`, HERE the sending
-    machine, A the address and M the machine, and crosses no link.
+    on only a pick of a shown choice or a clearing of an ask, and
+    this steer for A on M is neither: say it on that machine`, HERE
+    the sending machine, A the address and M the machine, and
+    crosses no link. A clearing goes wherever a pick is said to go
+    here, and each line below that says a pick says `clearing` of
+    one, and `clearing again` where it says `picking again`. An end
+    from before this keeps a clearing on its machine, or refuses
+    one it hears, as no pick, in the words it had: `HERE passes on
+    only a pick, a choice an ask or a look shows, and this steer
+    for A on M is none: say it on that machine`.
     A pick goes only to an end whose hello says `steers_on`; of any
     other its asker is answered `T's mycelium is too old to pass a
     steer on`, T the other machine. The end that hears a steer

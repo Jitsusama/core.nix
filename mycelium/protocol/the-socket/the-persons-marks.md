@@ -240,6 +240,49 @@ the person made the pick is proved by the node of `from`, as a
 surface is: this node proves which machine and which link said so,
 and that the pick gives only what its session offered.
 
+A clearing is passed on as a pick is, and no wider. It is an answer
+that says `"cleared": true` in place of a choice (The Socket,
+`Steer`), which ends its ask with no yes and no no and grants
+nothing, and it is handed to this node in the same `SteerPassed`,
+`steer` the clearing as it was said. The node holds it to each term
+above of who asks, `dialled`, `checked` and `surface`, and in place
+of the rest to these:
+
+- the clearing says an `act` of `answer`, a `want`, `cleared` as
+  `true`, and beside them only `raised`, `from`, `at` and `id`.
+  One that names a `look`, or gives a `value` or words, is none;
+- a session going by `address` is held here as living on `on`;
+- that session's presence shows the want the clearing names,
+  with an ask whose `raised` is the clearing's and which says
+  `"clears": true`: its open panel takes a clearing. An ask that
+  says none takes none from another machine, as a gate kept to
+  its session's window, a row held for the person's word, and
+  every ask of a harness from before the word;
+- the want may be an `approval`. A clearing refuses the call a
+  guard stopped and grants nothing, so it is the one answer to an
+  approval that another machine's word passes on; a pick of the
+  same ask is refused as above.
+
+The steer sent on bears a surface, where a pick's bears none: the
+`surface` the node of `from` proved made the clearing, unchanged,
+so the mark its session's node lays of it (`SteerCrossed`) says
+that word. A session takes a clearing only on a mark that bears a
+surface, and this one is another node's proof, carried by the link
+this node dialled by a line that names `from`: this node makes
+none and mends none, and a clearing handed to it with no `surface`
+is turned back, as a pick is. The answer is a pick's, and names
+that `surface` beside the `machine` once the session's machine
+laid its mark. A clearing refused is refused in a clearing's own
+words, below; one for a machine out of reach opens `passed
+nowhere:` as a pick's does. The log says one line of each, never
+with what was cleared, opening `relayed clearing vouched:`,
+`relayed clearing turned back:` or `relayed clearing passed
+nowhere:`, so what was passed and what was refused are counted
+apart from picks. The raising alone tells the showing the person
+cleared: an ask said again in the same words under a new raising
+is refused as changed, and clearing the raising that stands is
+left to the machine the clearing was made on.
+
 The node keeps 4096 marks at most, of every kind together, and 256
 at most of one share: the typed lines of one session at its own
 socket, those of one hold at a worker socket, the steers of one
@@ -320,7 +363,9 @@ never in a parser's, and a word one byte past its bound is refused
 whole. A session or an address is said back cut at 64 characters,
 its control characters escaped. In the rows of `SteerPassed`, HERE
 is this node's machine, MACHINE the one the pick was made on and
-THERE the one its session lives on, each cut the same way. In the
+THERE the one its session lives on, each cut the same way. A row
+that says a clearing is said of a clearing alone; every other row
+of `SteerPassed` is said of a pick, and of what is neither. In the
 rows of `Keyed`, HERE is this node's machine, cut the same way,
 and the cell the word names is said back cut at 32 characters of
 its ADDRESS and 40 of its MACHINE.
@@ -358,13 +403,18 @@ its ADDRESS and 40 of its MACHINE.
 | `SteerPassed` | own | `` `on` is the machine a passed pick is for, by its name, and this is no machine's name: say the machine the session's stub names `` |
 | `SteerPassed` | own | `HERE passes a pick on only for the end of its own link with the machine it was made on, and this asker isn't proved that end: answer on THERE` |
 | `SteerPassed` | own | `HERE takes no pick from MACHINE, which it didn't dial itself by a line of its SSH file: answer on THERE` |
+| `SteerPassed` | own | `HERE takes no clearing from MACHINE, which it didn't dial itself by a line of its SSH file: answer on THERE` |
 | `SteerPassed` | own | `MACHINE's node didn't say it saw the person's own login make this pick, so HERE passes it on to nobody: answer on THERE` |
+| `SteerPassed` | own | `MACHINE's node didn't say it saw the person's own login make this clearing, so HERE passes it on to nobody: answer on THERE` |
 | `SteerPassed` | own | `MACHINE's node didn't say which surface of the person's made this pick, so HERE passes it on to nobody: pick it on the desk's row, or answer on THERE` |
+| `SteerPassed` | own | `MACHINE's node didn't say which surface of the person's made this clearing, so HERE passes it on to nobody: clear it on the desk's row or answer on THERE` |
 | `SteerPassed` | own | `only the shown choices can be picked from here, and this is no pick of one: say it on THERE` |
 | `SteerPassed` | own | `this changed since you saw it, and HERE holds no session going by ADDRESS on THERE: look at what your desk shows now` |
 | `SteerPassed` | own | `this changed since you saw it, and ADDRESS no longer asks what this pick answers: pick again from what it shows now` |
+| `SteerPassed` | own | `this changed since you saw it, and ADDRESS no longer asks what this clearing clears: look at what it shows now` |
 | `SteerPassed` | own | `only the shown choices can be picked from here, and ADDRESS shows no such choice: pick one it shows, or answer on THERE` |
 | `SteerPassed` | own | `ADDRESS asks an approval, and HERE passes a yes on from no other machine: approve on THERE` |
+| `SteerPassed` | own | `ADDRESS's ask takes no clearing from another machine, so HERE passes none on: answer it on its row, or on THERE` |
 | `Keyed` | own | `` `Keyed` names a cell's address and the machine it stands on, as {"address", "machine"}, and this doesn't: say both `` |
 | `Keyed` | own | `` `machine` is the machine a cell stands on, by its name, and this is no machine's name: say the machine the node's record of the cell names `` |
 | `Keyed` | own | `` HERE is a machine no person works on, so no key of the person's is handed on here and it takes no `Keyed`: say it to the node of the machine the person sits at `` |
