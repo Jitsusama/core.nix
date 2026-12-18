@@ -6,6 +6,7 @@
 //! sends no make to be dialled; where no kept way reaches the
 //! machine it is refused as it was.
 
+use super::released::no_make_at;
 use super::*;
 
 /// How long a case waits for what the word must bring about.
@@ -117,5 +118,60 @@ async fn a_start_said_of_a_machine_beside_the_book_that_a_link_holds_dials_nothi
         shared.bringing.budget().watched("osprey"),
         None,
         "and no way to osprey is dialled early"
+    );
+}
+
+// A start said can't make a node dial what it doesn't keep a way
+// to: a place no machine is known at, a machine no way kept now
+// reaches and the name of the machine that keeps copies are each
+// refused in the words a place the book never held is, and nothing
+// is dialled for any of them.
+#[tokio::test(start_paused = true)]
+async fn a_start_said_of_a_place_no_kept_way_reaches_is_refused_and_dials_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, mut dialled) = made_and_heard(dir.path(), &[]);
+    let osprey_place = ("osprey-place", "started", BY);
+    assert_eq!(
+        maker_says(&shared, osprey_place, made::PERSON).await,
+        no_make_at("osprey-place"),
+        "no machine is known at the place"
+    );
+    shared
+        .store
+        .keep_named_over("lend osprey-place", "osprey")
+        .expect("the name its way reached is kept");
+    assert_eq!(
+        maker_says(&shared, osprey_place, made::PERSON).await,
+        no_make_at("osprey-place"),
+        "a way reached osprey there once, and none is kept now"
+    );
+    let _other = shared.at_rest.kept(|| Some("heron".to_owned()));
+    assert_eq!(
+        maker_says(&shared, osprey_place, made::PERSON).await,
+        no_make_at("osprey-place"),
+        "the one way kept reaches another machine"
+    );
+    let _way = shared.at_rest.kept(|| Some("osprey".to_owned()));
+    let _aside = shared.at_rest.aside().stands("osprey");
+    shared.store.tell_copies(Some("osprey"));
+    assert_eq!(
+        maker_says(&shared, osprey_place, made::PERSON).await,
+        no_make_at("osprey-place"),
+        "osprey is the name of the machine that keeps copies"
+    );
+    assert_eq!(
+        shared.at_rest.aside().standing("osprey"),
+        1,
+        "the way aside stands still, dialled once more by none of these"
+    );
+    assert_eq!(
+        shared.bringing.budget().watched("osprey"),
+        None,
+        "no way to osprey is dialled early"
+    );
+    assert_eq!(
+        sent_to_dial(&mut dialled),
+        Vec::<String>::new(),
+        "and nothing is sent to be dialled"
     );
 }
