@@ -320,13 +320,17 @@ function way(to, along, inward, bears) {
 
 // The drawings it goes in with its bag on, as Trots.way takes them: its
 // trot, and its gallop far off, or those drawn with a letter in its jaws
-// too as it `bears` one; the glass the script `to` plays on; and the
-// crouch it sets off in from a stand (Trots.way).
+// too as it `bears` one; and the glass the script `to` plays on.
 function gaited(bears, to) {
     const glass = to?.glass ?? 1;
-    return bears
-        ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes, glass, sets: ALOFT.both.gathers }
-        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, glass, sets: ALOFT.bag.gathers };
+    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes, glass }
+        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, glass };
+}
+
+// What a way from a stand to a stand is told beside its gait (Trots.way):
+// the crouch it sets off in, and that it settles where it stops.
+function stands(bears) {
+    return { sets: (bears ? ALOFT.both : ALOFT.bag).gathers, settles: true };
 }
 
 // It stands with its bag on at `x`, facing as said, the letter it bears

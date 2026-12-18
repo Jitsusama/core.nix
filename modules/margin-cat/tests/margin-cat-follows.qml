@@ -174,7 +174,7 @@ QtObject {
         expect("he's never within 62 pixels of her as she walks, and halts after she sits",
             [way.every(on => on.ends >= sits || on.x - her(on.ends) >= Mail.OVER + 16),
                 way[way.length - 1].ends >= sits + 15, way[way.length - 1].ends - sits],
-            [true, true, 87]);
+            [true, true, 102]);
         // She's 400 pixels out as he's packed, 361 ahead of him, and sits in 3.3 s.
         const far = ran(packed(1, false), 400, 3333);
         const gone = went(far);
@@ -189,7 +189,7 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 109]);
+            [true, true, true, true, true, 120]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
@@ -212,7 +212,7 @@ QtObject {
         expect("she's close ahead as he's packed: he watches her go from where he stands",
             [waits.map(frames), waits.map(shape),
                 waits.every(step => step.stands.puppy.past === 1 && step.stands.puppy.x === 762)],
-            [[12], ["B"], true]);
+            [[4], ["B"], true]);
         const long = Mail.script(close.steps[0].stands, Ledge.pace);
         Follows.watches(long, 76);
         expect("a long wait has a wag of his tail in it, and no hold of over 0.6 s",

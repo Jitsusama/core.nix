@@ -427,7 +427,7 @@ function arrives(to, way, waited) {
 function follows(to) {
     const before = to.steps.length;
     const bears = to.now.held !== null;
-    const paced = Object.assign(Rounds.gaited(bears, to),
+    const paced = Object.assign(Rounds.gaited(bears, to), Rounds.stands(bears),
         { starts: true, stops: true, slowdown: to.slow });
     const trots = (out, how) => {
         const steps = Trots.way(to.now.puppy.x, out, Object.assign({}, paced, how));

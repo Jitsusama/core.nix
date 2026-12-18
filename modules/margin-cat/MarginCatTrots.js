@@ -333,8 +333,8 @@ const SETS = { crouches: 7, back: 1, settles: 11 };
 // part of a longer one (`over`, far()), how it hurries after her with a stand at one
 // end only (`trails`, as far() takes it), the `glass` it runs on and whether it has just
 // `turned` into this way or `rounds` out of it (far()), and the theme's `slowdown`. Told the
-// crouch it `sets` off in, it's in that before its first stride from a stand, a turn
-// being its own way in, and stood after its last. A way that
+// crouch it `sets` off in, it's in that before its first stride, a turn being its own
+// way in; and where it `settles`, stood after its last, but into a turn. A way that
 // follows her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
@@ -346,9 +346,9 @@ function way(from, to, at) {
     const strides = steps.map(step => held(step.frames,
         at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
             : at.gait[step.stride], step.x));
-    const long = Boolean(at.sets) && Math.abs(to - from) > 2 * NEAR;
-    const sets = long && (at.starts || !at.stops) && !at.turned && !at.trails;
-    const halts = long && Boolean(at.stops) && !at.rounds;
+    const long = Math.abs(to - from) > 2 * NEAR;
+    const sets = long && Boolean(at.sets) && !at.turned;
+    const halts = long && Boolean(at.settles) && !at.rounds;
     return (sets ? [held(SETS.crouches, at.sets, from - facing * SETS.back)] : []).concat(
         strides, halts ? [held(SETS.settles, at.gait[STOOD], to)] : []);
 }

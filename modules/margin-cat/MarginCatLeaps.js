@@ -286,6 +286,7 @@ function plays(to, chase, wait) {
             flush();
             const left = Math.max(0, chase.her.sits - spent());
             Follows.runs(to, { gaps: leg.gaps, pace: chase.her.pace, left: left * chase.tick,
+                landed: chase.legs.length > 1,
                 her: chase.her.sits > 0 ? (chase.her.out * left) / chase.her.sits : 0 });
             mark = to.steps.length;
             return;
