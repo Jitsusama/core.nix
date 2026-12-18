@@ -19,6 +19,9 @@ use super::super::begins_again::{asked, begun, booted, judged, left_by_a_boot, l
 use super::super::*;
 use super::{back, ended_here, kept_back, stands_in};
 
+// And one asked of a lane a carry brought here.
+mod arrived;
+
 /// The lane's session and the address it goes by.
 const LANE: (&str, &str) = ("s-lane", "LANE01");
 
@@ -164,7 +167,8 @@ async fn a_lane_regrown_twice_is_ended_by_its_first_hold_for_the_machine_that_re
         ospreys["Err"],
         json!(
             "skiff ends a1 for its starter only where it took it as a start relayed from \
-             osprey, and its book says no such start landed as it"
+             osprey or as an arrival that starter began, and its book says neither landed \
+             as it"
         ),
         "tern relayed the lane's first start, not osprey"
     );
