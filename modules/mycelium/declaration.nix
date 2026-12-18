@@ -134,6 +134,11 @@ builtins.toJSON (
   // lib.optionalAttrs (cfg.provesSurfaces != null) {
     proves_surfaces = { inherit (cfg.provesSurfaces) unit program; };
   }
+  # The program whose word of where the person's keys go its node takes,
+  # as given, for the same reason; left out where the machine names none.
+  // lib.optionalAttrs (cfg.provesKeys != null) {
+    proves_keys = { inherit (cfg.provesKeys) program; };
+  }
   // lib.optionalAttrs (lively != null) {
     kept_lively = {
       inherit (lively) cpu;
