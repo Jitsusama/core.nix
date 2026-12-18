@@ -3,15 +3,17 @@
  * (lib/internal/carry/trees-packed.ts): which go together, the order
  * their answers keep, and where a carry asked to stop at a refusal
  * stops. Then through real git: two trees of a room's shared trees
- * are packed while each other is, and the same two off a room one
- * after the other.
+ * are packed while each other is, and read so for what a session is
+ * told stays (lib/internal/carry/stays-unsaid.ts), and the same two
+ * off a room one after the other.
  */
 
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
+import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts";
 import {
 	PACKED_AT_ONCE,
 	packedInOrder,
@@ -187,17 +189,21 @@ function treeOf(args: readonly string[]): string | undefined {
 }
 
 /**
- * Two trees of one origin in a room's shared trees, each ahead of it,
- * carried away from the room or from a machine that is none, through
- * an exec that notes which tree each git names and holds the first
- * tree's first git until one naming the second is asked, or until
- * `patience` milliseconds pass; with none it holds nothing.
+ * Two trees of one origin in a room's shared trees, each ahead of it
+ * and holding a file git ignores, and an exec that notes which tree
+ * each git names and holds the first tree's first git until one
+ * naming the second is asked, or until `patience` milliseconds pass;
+ * with none it holds nothing.
  */
-async function twoTrees(onRoom: boolean, patience: number) {
+async function twoTrees(patience: number) {
 	const origin = await bareOrigin(made);
 	const room = await roomOf(made, origin);
 	const first = await cloneAhead(origin, join(room.trees, "a", "src"), "a");
 	const second = await cloneAhead(origin, join(room.trees, "b", "src"), "b");
+	for (const tree of [first, second]) {
+		writeFileSync(join(tree, ".git", "info", "exclude"), "*.log\n");
+		writeFileSync(join(tree, "kept.log"), "a build's output\n");
+	}
 	const named: string[] = [];
 	let secondAsked: () => void = () => {};
 	const asked = new Promise<void>((resolve) => {
@@ -217,7 +223,16 @@ async function twoTrees(onRoom: boolean, patience: number) {
 		}
 		return exec(command, args);
 	};
-	const away = await carryAway({
+	return { through, named, first, second, room };
+}
+
+/** The two trees carried away through `two`'s exec, from its room or from none. */
+async function carried(
+	two: Awaited<ReturnType<typeof twoTrees>>,
+	onRoom: boolean,
+) {
+	const { through, first, second, room } = two;
+	return carryAway({
 		exec: through,
 		into: join(folder(made, "scratch"), QUEST, "handover", "room"),
 		home: room.home,
@@ -226,23 +241,57 @@ async function twoTrees(onRoom: boolean, patience: number) {
 		trees: [first, second],
 		...(onRoom ? { room } : {}),
 	});
-	return { away, named, first, second, room };
+}
+
+/** What a session is told the two trees leave, read through `two`'s exec. */
+async function stays(
+	two: Awaited<ReturnType<typeof twoTrees>>,
+	onRoom: boolean,
+) {
+	const { through, first, second, room } = two;
+	const said = await whatStaysUnsaid({
+		exec: through,
+		trees: [first, second],
+		...(onRoom ? { room } : {}),
+		to: "skiff",
+		here: "a-room",
+		folder: first,
+		loose: async () => 0,
+	});
+	return (said ?? "").split("\n").filter((line) => line.includes("kept.log"));
 }
 
 describe("two trees carried away through real git", () => {
 	it("are packed while each other is, from a room's shared trees", async () => {
-		const { away, named, first, second, room } = await twoTrees(true, 2_000);
+		const two = await twoTrees(2_000);
+		const away = await carried(two, true);
 		expect(away.trees.map((one) => [one.kind, one.path])).toEqual([
-			["carried", fromHome(room, first)],
-			["carried", fromHome(room, second)],
+			["carried", fromHome(two.room, two.first)],
+			["carried", fromHome(two.room, two.second)],
 		]);
 		// The second's git was asked while the first's first was held.
-		expect(named.slice(0, 2)).toEqual(["a", "b"]);
+		expect(two.named.slice(0, 2)).toEqual(["a", "b"]);
 	});
 
 	it("are packed one after the other off a room", async () => {
-		const { away, named } = await twoTrees(false, 0);
+		const two = await twoTrees(0);
+		const away = await carried(two, false);
 		expect(away.trees.map((one) => one.kind)).toEqual(["carried", "carried"]);
-		expect(named.indexOf("b")).toBeGreaterThan(named.lastIndexOf("a"));
+		expect(two.named.indexOf("b")).toBeGreaterThan(two.named.lastIndexOf("a"));
+	});
+
+	it("are read for what stays while each other is, from a room's shared trees", async () => {
+		const two = await twoTrees(2_000);
+		expect(await stays(two, true)).toEqual([
+			`- ${two.first}: 1 path git ignores: "kept.log"`,
+			`- ${two.second}: 1 path git ignores: "kept.log"`,
+		]);
+		expect(two.named.slice(0, 2)).toEqual(["a", "b"]);
+	});
+
+	it("are read for what stays one after the other off a room", async () => {
+		const two = await twoTrees(0);
+		expect(await stays(two, false)).toHaveLength(2);
+		expect(two.named.indexOf("b")).toBeGreaterThan(two.named.lastIndexOf("a"));
 	});
 });

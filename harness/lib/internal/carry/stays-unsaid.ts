@@ -62,6 +62,7 @@ import {
 	type ScratchUnlisted,
 	scratchIn,
 } from "./stays-scratch.ts";
+import { packedInOrder, packsTogether } from "./trees-packed.ts";
 
 /**
  * How many trees on no branch are named; the rest are counted. On 23
@@ -283,6 +284,12 @@ async function looseHere(folder: string): Promise<number> {
 	}
 }
 
+/** What one tree leaves here unsaid: itself, on no branch, or what git ignores in it. */
+interface StaysOf {
+	readonly offBranch?: OffBranch;
+	readonly ignored?: IgnoredThere | Unlisted | undefined;
+}
+
 /**
  * What the session of the carry `leaving` is told it leaves here
  * unsaid, or nothing where it leaves none. A tree on no branch stays
@@ -294,26 +301,30 @@ export async function whatStaysUnsaid(
 ): Promise<string | undefined> {
 	// As the carry's own git runs: on a room, a tree's settings put aside.
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
-	const ignored: (IgnoredThere | Unlisted)[] = [];
-	const offBranch: OffBranch[] = [];
 	const fenced =
 		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
-	for (const tree of leaving.trees) {
-		if (tree === fenced) {
-			ignored.push({ tree, unread: FENCED_UNLISTED });
-			continue;
-		}
+	const read = async (tree: string): Promise<StaysOf> => {
+		if (tree === fenced) return { ignored: { tree, unread: FENCED_UNLISTED } };
 		const head = await headOf(exec, tree);
-		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
-		if (head.kind !== "branch") continue;
-		const there = await ignoredIn(exec, tree);
-		if (there !== undefined) ignored.push(there);
-	}
+		if (head.kind === "none")
+			return { offBranch: { tree, commit: head.commit } };
+		if (head.kind !== "branch") return {};
+		return { ignored: await ignoredIn(exec, tree) };
+	};
+	// Read as the carry then packs them: a room's shared trees several
+	// at a time, where 27 read one after another took 103 seconds
+	// (18 December), and said in the order they were given.
+	const stays = await packedInOrder(
+		leaving.trees,
+		(tree) => tree !== fenced && packsTogether(tree, leaving.room),
+		read,
+		() => false,
+	);
 	return saidOfWhatStays({
 		to: leaving.to,
 		here: leaving.here,
-		offBranch,
-		ignored,
+		offBranch: stays.flatMap((one) => one.offBranch ?? []),
+		ignored: stays.flatMap((one) => one.ignored ?? []),
 		loose: await looseOf(leaving),
 		scratch:
 			leaving.scratch === undefined
