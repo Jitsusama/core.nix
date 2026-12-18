@@ -220,7 +220,7 @@ session's `seat`: prose and what is shown say machine and session.
 | waiting mark | the person with a clock, in the alert's hue, that a session's row wears in place of its own mark while it waits on Joel, so a row cut narrow still says so | | `standing.rs`'s `glyph` and `hue`, `waitsOnJoel` |
 | put off | a want Joel set aside for an hour with Put It Off: it rings for nothing and leaves For You, and its session keeps the waiting mark in its own hue, lighting nothing above it, until the hour is up | | `putOff`, wants.rs's `PutOff` |
 | saved for later | a want Joel set aside with no hour: put off until he brings it back or it asks something new, whatever the clock says and however long its session is unheard; at most 64 at once, another being refused | | `later`, wants.rs's `NotNow` |
-| raising | one time a session asks Joel a thing: its harness counts each on, so an ask raised again is told from the one before it, from one raised over it and from one come up from beneath it, whatever the daemon names it | | `raised`, WantRaisings.js's `wantTold` |
+| raising | one time a session asks Joel a thing: its harness counts each on, so an ask raised again is told from the one before it, from one raised over it and from one come up from beneath it, whatever the daemon names it | | `raised`, `bareRaised`, WantRaisings.js's `wantTold` |
 | turn | one round of a session's work, from the message or key that starts it to the answer it ends on | | `attention: "turn"`, for a mesh message that starts one at once |
 | peer | another session on the same machine, reached over the mesh | instance, swarm | |
 | mesh | how sessions on one machine message each other | | `mesh_send` |
