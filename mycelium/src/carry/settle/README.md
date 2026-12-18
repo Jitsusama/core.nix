@@ -8,6 +8,9 @@ and takes no line more:
   the carry is kept for good or a settling of it is under way, with
   what `pi-carry` said of each tree and scratch folder answered and
   the line the day's settling would keep kept for a whole carry.
+- `asked/`: what `asked.rs` keeps apart from itself: the scratch a
+  carry left taken, as the node of the machine its session landed
+  on asks.
 - `asks.rs`: `pi-carry` asked to settle a carry, run to its end
   with what it says beside sent to the node's log, and how it ended;
   what the day's settling makes of each way it can end; and the

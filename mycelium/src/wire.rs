@@ -37,8 +37,8 @@ mod business;
 pub use business::{Business, Linked};
 mod carried;
 pub use carried::{
-    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, Settled, SettledScratch,
-    SettledTree, Taking, TreeDid, Unbegun,
+    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, SettleLanded, Settled,
+    SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
 };
 mod carry;
 pub use carry::{Carry, Newer};
@@ -439,6 +439,12 @@ pub enum Request {
     /// machine that asks, which says that machine as `from`, and
     /// only where it sees the session run on that machine itself.
     SettleAsked(SettleAsked),
+    /// That this node take the scratch a carried session's carry
+    /// left here, on the arrival file the machine it landed on
+    /// hands ([`SettleLanded`]), answered [`Response::Settled`]. A
+    /// node answers it as it answers [`Request::SettleAsked`]. A
+    /// variant of its own: a node from before it refuses it whole.
+    SettleLanded(SettleLanded),
     /// That the machine the session asking was carried from let go
     /// the trees its carry left there ([`Settle`]): this node asks
     /// that machine's over its link, for the session it reads

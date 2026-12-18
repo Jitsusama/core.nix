@@ -344,6 +344,7 @@ impl<S: Store> End<S> {
             Asked::Sessions => sessions_here::asks(id),
             Asked::Settle(of) => settle::asks(id, of),
             Asked::LayAhead(asked) => crate::link::asks::lay_ahead::asks(id, asked),
+            Asked::SettleLanded(of) => settle::landed::asks(id, of),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

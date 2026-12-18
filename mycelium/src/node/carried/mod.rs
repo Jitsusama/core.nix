@@ -65,6 +65,14 @@
 //! - `asks_left.rs`: a session that runs here asks the machine it
 //!   was carried from, through this node, to let go the trees its
 //!   carry left there.
+//! - `asks_landed.rs`: the scratch a carry left on another machine,
+//!   asked taken by this node at the minute's look once the
+//!   session it brought here says its arrival was laid whole, with
+//!   what the node keeps in memory of having asked.
+//! - `settle_landed.rs`: that ask answered on the machine left: the
+//!   scratch taken by `pi-carry`, run as a session's account runs,
+//!   only for the machine this node's own record says the session
+//!   left for.
 //! - `lays_ahead.rs`: a pass ahead of a session that runs here,
 //!   asked laid on the machine it will land on through this node,
 //!   or its landing there dropped.
@@ -89,6 +97,7 @@ mod ahead_kept;
 mod ahead_unfollowed;
 mod ahead_weighed;
 mod arrival_said;
+pub(super) mod asks_landed;
 mod asks_left;
 mod back;
 pub(super) mod counted;
@@ -109,6 +118,7 @@ mod owed_home;
 mod own_failed;
 pub(super) mod paced;
 mod settle_asked;
+mod settle_landed;
 mod shared_from;
 mod stopped;
 mod sworn_beside;

@@ -436,6 +436,12 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub lays_ahead: bool,
+    /// Whether it hands its node an ask to take the scratch a carry
+    /// left here ([`Frame::SettleLanded`](super::Frame::SettleLanded));
+    /// an end from before the ask skips the frame, so none is asked
+    /// of it.
+    #[serde(default)]
+    pub settles_landed: bool,
 }
 
 /// Which machines a node links with.
@@ -574,6 +580,7 @@ impl Membership for Realm {
             settles: true,
             joins_back: true,
             lays_ahead: true,
+            settles_landed: true,
         }
     }
 
