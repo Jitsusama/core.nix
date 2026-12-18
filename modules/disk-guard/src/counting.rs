@@ -745,7 +745,7 @@ pub fn disk(
     let Marked {
         marks,
         swaps,
-        notes,
+        mut notes,
         linked,
     } = marked(disk, declared, swaps, &number)?;
     // The roots as the disk names them, so one moved or made anew has
@@ -775,7 +775,6 @@ pub fn disk(
     };
     let_go(&account, &ours.folder, std::time::SystemTime::now());
     let classes = by_class(&names, declared, &swaps, &count);
-    let mut notes = notes;
     notes.extend(said::cut_short(&names, &count.unnamed));
     notes.extend(read_only.then(|| said::READ_ONLY.to_owned()));
     let walked = walk.end();
@@ -796,5 +795,6 @@ pub fn disk(
         notes,
         walked_of: None,
         whole: !(linked || read_only),
+        ended: false,
     }))
 }

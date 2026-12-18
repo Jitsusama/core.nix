@@ -336,10 +336,25 @@ fn this_machine_s_walk_told_to_end_keeps_what_it_read_and_says_why_it_isnt_whole
         .map(|class| (class.name.as_str(), class.own))
         .collect();
     assert_eq!(
-        (held, counted.subvolumes, counted.read, counted.whole),
-        (vec![("a", top)], 2, 1, false),
+        (
+            held,
+            counted.subvolumes,
+            counted.read,
+            counted.whole,
+            counted.ended
+        ),
+        (vec![("a", top)], 2, 1, false, true),
         "a walk told to end as it began on its first root didn't keep that root's own \
-         file alone, or read a folder after, or is said whole: {:?}",
+         file alone, or read a folder after, or is said whole, or isn't said ended: {:?}",
+        counted.notes
+    );
+    let inner = first.join("inner");
+    assert!(
+        !counted
+            .notes
+            .iter()
+            .any(|note| note.contains(inner.to_str().unwrap())),
+        "a count told to end names a folder it stood at, which any account then reads: {:?}",
         counted.notes
     );
     assert_eq!(
@@ -355,15 +370,30 @@ fn this_machine_s_walk_told_to_end_keeps_what_it_read_and_says_why_it_isnt_whole
     let whole =
         disk_guard::walked::disk(&asked, &dir, &classes, &[], state.path(), "this case", asks);
     let whole = whole.unwrap().unwrap();
+    let says_ended = |notes: &[String]| notes.iter().any(|note| note == disk_guard::walked::ENDED);
     assert!(
-        whole.whole
-            && !whole
-                .notes
-                .iter()
-                .any(|note| note == disk_guard::walked::ENDED),
+        whole.whole && !whole.ended && !says_ended(&whole.notes),
         "a count that had read everything before it was told to end says it was \
          told to: {:?}",
         whole.notes
+    );
+    // Not whole for a reason of its own, a root that is a link, and
+    // told to end with nothing left to read: no folder was refused.
+    let link = dir.join("link");
+    std::os::unix::fs::symlink(&second, &link).unwrap();
+    let classes = BTreeMap::from([
+        ("b".to_owned(), class(&second)),
+        ("l".to_owned(), class(&link)),
+    ]);
+    told.set(false);
+    let short =
+        disk_guard::walked::disk(&asked, &dir, &classes, &[], state.path(), "this case", asks);
+    let short = short.unwrap().unwrap();
+    assert!(
+        !short.whole && !short.ended && !says_ended(&short.notes),
+        "a count short of a root that is a link, which had read the rest before it \
+         was told to end, is said whole or says its end is why it isn't: {:?}",
+        short.notes
     );
 }
 

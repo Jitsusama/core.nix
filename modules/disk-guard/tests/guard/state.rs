@@ -173,7 +173,7 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         "journal.jsonl",
         "journal.jsonl.1",
         "account.json",
-        "account-whole.json",
+        "account-ended.json",
         "least.json",
         "written.json",
     ] {
@@ -211,9 +211,9 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         "the disks' count, which every account reads, should too"
     );
     assert_eq!(
-        mode("account-whole.json"),
+        mode("account-ended.json"),
         0o644,
-        "and a disk's last whole count, which is read beside it"
+        "and what a count told to end read of a disk, which is read beside it"
     );
     assert_eq!(
         mode("least.json"),
@@ -241,7 +241,7 @@ fn what_every_account_reads_is_made_readable_again_where_an_earlier_guard_closed
     let dir = tempfile::tempdir().unwrap();
     for name in [
         "account.json",
-        "account-whole.json",
+        "account-ended.json",
         "least.json",
         "written.json",
     ] {
@@ -252,7 +252,7 @@ fn what_every_account_reads_is_made_readable_again_where_an_earlier_guard_closed
     private(dir.path()).unwrap();
     for name in [
         "account.json",
-        "account-whole.json",
+        "account-ended.json",
         "least.json",
         "written.json",
     ] {

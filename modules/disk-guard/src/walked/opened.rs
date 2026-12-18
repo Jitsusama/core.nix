@@ -151,7 +151,8 @@ pub fn disk(
         return Ok(None);
     };
     // Said before what went unread, which it is the reason of.
-    if !whole && ended() {
+    let ended = folders.ended();
+    if ended {
         notes.insert(notes.len().min(1), super::ENDED.to_owned());
     }
     if roots == 0 {
@@ -178,6 +179,7 @@ pub fn disk(
         notes,
         walked_of: Some(topmost(path, disk)),
         whole,
+        ended,
     }))
 }
 

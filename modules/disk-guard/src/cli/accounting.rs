@@ -58,7 +58,8 @@ pub(super) fn help() -> Help {
         )
         .exit(
             Exit::TryAgain,
-            "a count of the disk is under way, or a balance is moving it",
+            "a count of the disk is under way, a balance is moving it, or the count \
+             was told to end before it had read the disk",
         )
 }
 
@@ -180,17 +181,25 @@ const ROOTS: &str = "only root can read a disk's trees to count them";
 #[cfg(target_os = "macos")]
 const ROOTS: &str = "only root keeps a count where the machine's guard keeps its own";
 
-/// What a count told to end says as it ends, having kept what it had
-/// read where it walked, and nothing where it read a disk's trees.
-const TOLD_TO_END: &str = "the count was told to end before it had read all of the disk";
+/// What a count told to end says as it ends: a walk that kept what
+/// it had read, and a count of a disk's trees, which keeps nothing.
+const KEPT_A_PART: &str = "the count was told to end before it had read all of the disk: \
+                           what it had read is kept as a part, beside the count kept before";
+const KEPT_NOTHING: &str = "the count was told to end before it had read all of the disk: \
+                            nothing of it is kept, and the count kept before stands";
+
+/// How often at most a count asks whether it was told to end: it is
+/// asked at every item a count of a disk's trees reads, and the
+/// answer costs a call into the kernel.
+const ASKS_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// Counts the classes of the disk `path` is on, as the machine's guard
 /// does by night, and keeps what it found where that guard does. Told
 /// to end meanwhile (SIGTERM, as a unit's manager sends one at the end
-/// of the time the unit is given), a walk keeps what it had read, said
-/// as not whole with what went unread, and the command fails saying
-/// so; the signal is held from here on, so nothing ends the command
-/// before it has kept that.
+/// of the time the unit is given), a walk keeps what it had read as a
+/// part, beside the count kept before, and the command fails saying
+/// so, as one to ask again; the signal is held from here on, so
+/// nothing ends the command before it has kept that.
 pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     // SAFETY: geteuid only reads the process's own credentials.
     if unsafe { libc::geteuid() } != 0 {
@@ -200,16 +209,14 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     crate::commands::hold_end().map_err(failed)?;
     let counted = counted(env, &config.account, path);
     let counted = counted.map_err(|error| uncounted(&error, path))?;
-    let ended = crate::commands::end_waiting();
-    if let Some(counted) = counted {
-        let whole = counted.whole;
-        crate::accounting::keep(&env.system_state, counted).map_err(failed)?;
-        if whole {
-            return Ok(());
-        }
-    }
-    if ended {
-        return Err(Failure::new(Exit::Interrupted, TOLD_TO_END));
+    let Some(counted) = counted else {
+        // Only its end stops a count by hand.
+        return Err(Failure::new(Exit::TryAgain, KEPT_NOTHING));
+    };
+    let part = counted.ended;
+    crate::accounting::keep(&env.system_state, counted).map_err(failed)?;
+    if part {
+        return Err(Failure::new(Exit::TryAgain, KEPT_A_PART));
     }
     Ok(())
 }
@@ -238,7 +245,15 @@ fn counted(
     let rests = BothRests::through(&named, &listing, &says);
     // A count told to end rests no longer and is not stopped, which
     // would keep nothing: its walk is refused what it has yet to read.
-    let ended = crate::commands::end_waiting;
+    let told = std::cell::Cell::new(false);
+    let asked = std::cell::Cell::new(std::time::Instant::now());
+    let ended = || {
+        if !told.get() && asked.get().elapsed() >= ASKS_EVERY {
+            asked.set(std::time::Instant::now());
+            told.set(crate::commands::end_waiting());
+        }
+        told.get()
+    };
     let stop = || {
         let _ = rests.stops(&ended);
         false

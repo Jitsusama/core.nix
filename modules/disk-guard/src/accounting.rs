@@ -294,6 +294,13 @@ pub struct Counted {
     /// a `bool` clones to itself, which leaves a true one out.
     #[serde(default = "whole", skip_serializing_if = "Clone::clone")]
     pub whole: bool,
+    /// Whether the count was told to end before it had read all it
+    /// was asked of, as at the end of the time its machine gives a
+    /// count: it is then no whole count, holds what was read until
+    /// then, and is kept apart from the counts that ran to their end
+    /// (`KEPT_ENDED`). Written only where it was.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ended: bool,
 }
 
 /// What a count kept before it said whether it was whole reads as.
@@ -319,18 +326,19 @@ pub fn kept(state: &Path) -> Vec<Counted> {
 /// written again, so two disks counted at once each keep theirs.
 const KEEPING: &str = "account.lock";
 
-/// The file the machine's guard keeps the last whole count of a disk
-/// in, in its state folder, while the count kept of that disk isn't
-/// whole: a count that came to its limit or went unread in part says
-/// what it read, and the figures of the whole disk stay beside it with
-/// their time.
-pub const KEPT_WHOLE: &str = "account-whole.json";
+/// The file the machine's guard keeps a count told to end in, in its
+/// state folder, for any account to read: what was read of a disk by
+/// then, beside the count kept of that disk, whose place it never
+/// takes. A part holds the classes a walk came to first and little of
+/// the rest, so read where a count is it would say a disk nearly
+/// empty, to a budget as to a person.
+pub const KEPT_ENDED: &str = "account-ended.json";
 
-/// The last whole count of each disk whose kept count isn't whole:
-/// none where there's no file or one that won't read.
+/// The counts told to end that are kept in the state folder `state`,
+/// one a disk: none where there's no file or one that won't read.
 #[must_use]
-pub fn kept_whole(state: &Path) -> Vec<Counted> {
-    crate::state::load(&state.join(KEPT_WHOLE))
+pub fn kept_ended(state: &Path) -> Vec<Counted> {
+    crate::state::load(&state.join(KEPT_ENDED))
         .ok()
         .flatten()
         .unwrap_or_default()
@@ -338,9 +346,10 @@ pub fn kept_whole(state: &Path) -> Vec<Counted> {
 
 /// Keeps `counted` in the state folder `state`, in place of the count
 /// kept of the same disk, and lets go of each count made thirty days or
-/// more before it: of a disk gone since. A whole count a count that
-/// isn't whole takes the place of is kept as the disk's last whole
-/// one, until a whole count of the disk is kept again.
+/// more before it: of a disk gone since. A count told to end is kept
+/// among the parts instead, in place of the part kept of the same
+/// disk, and the count kept of that disk stays as it is; a count that
+/// ran to its end lets the disk's part go, which is older than it.
 pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
     let mut keeping = fs::OpenOptions::new();
@@ -349,35 +358,35 @@ pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
     // Held until this returns; the kernel lets it go however that is.
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
     let kept_for = crate::counting::KEPT_FOR.as_secs_f64();
-    let mut all = kept(state);
-    let before = kept_whole(state);
-    let last = all.iter().find(|other| other.disk == counted.disk);
-    // A count that isn't whole leaves the disk's last whole one as it
-    // is, or makes it of the whole count it takes the place of.
-    let last = last.filter(|last| last.whole && !counted.whole).cloned();
-    let stays = !counted.whole && last.is_none();
-    let mut wholes = before.clone();
-    wholes
-        .retain(|other| (stays || other.disk != counted.disk) && counted.at - other.at < kept_for);
-    wholes.extend(last);
-    let whole = counted.whole;
-    all.retain(|other| other.disk != counted.disk && counted.at - other.at < kept_for);
-    all.push(counted);
-    // A whole count is kept before the one aside goes, and a part
-    // after the whole count it takes the place of is aside, so a
-    // machine that ends between the two has a whole count in one.
-    if whole {
+    let (disk, at) = (counted.disk, counted.at);
+    let stays = |other: &Counted| other.disk != disk && at - other.at < kept_for;
+    let parts = kept_ended(state);
+    let mut left: Vec<Counted> = parts.iter().filter(|part| stays(part)).cloned().collect();
+    if counted.ended {
+        left.push(counted);
+    } else {
+        let mut all = kept(state);
+        all.retain(stays);
+        all.push(counted);
         crate::state::share(&state.join(KEPT), &all)?;
     }
-    if wholes.is_empty() && !before.is_empty() {
-        fs::remove_file(state.join(KEPT_WHOLE))?;
-    } else if wholes != before {
-        crate::state::share(&state.join(KEPT_WHOLE), &wholes)?;
-    }
-    if !whole {
-        crate::state::share(&state.join(KEPT), &all)?;
+    if left.is_empty() && !parts.is_empty() {
+        fs::remove_file(state.join(KEPT_ENDED))?;
+    } else if left != parts {
+        crate::state::share(&state.join(KEPT_ENDED), &left)?;
     }
     Ok(())
+}
+
+/// What an account says of a disk a count of which was told to end
+/// since the count it says, or with none kept: where what that one
+/// read is.
+#[must_use]
+pub fn apart() -> String {
+    format!(
+        "What a count of this disk had read when it was told to end, since any count said \
+         here, is kept apart in {KEPT_ENDED} beside the counts, and isn't said here"
+    )
 }
 
 /// What an account says in place of a walked count kept under its
@@ -470,6 +479,15 @@ impl Account {
         let (mut classes, mut notes) =
             counted.map_or_else(Default::default, |count| (count.classes, count.notes));
         notes.extend(aside.map(|of| set_aside(&of)));
+        // A part is this disk's as a count is, and said only where it
+        // is the newer.
+        let since = |part: &Counted| counted_at.is_none_or(|at| part.at > at);
+        let parted = |part: &Counted| {
+            part.disk == here && part.walked_of.as_ref().is_none_or(here_still) && since(part)
+        };
+        if kept_ended(counts).iter().any(parted) {
+            notes.push(apart());
+        }
         // A count places swap files itself; with none, the kernel's list
         // says what they hold.
         if !swap.is_empty() && !classes.iter().any(|class| class.name == SWAP) {

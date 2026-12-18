@@ -375,7 +375,7 @@ pub fn private(state: &Path) -> io::Result<()> {
         let name = name.to_string_lossy();
         let shared = [
             crate::accounting::KEPT,
-            crate::accounting::KEPT_WHOLE,
+            crate::accounting::KEPT_ENDED,
             crate::least::FILE,
             crate::written::FILE,
             crate::store_kept::FILE,

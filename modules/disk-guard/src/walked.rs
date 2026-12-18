@@ -141,6 +141,12 @@ pub trait Folders {
     fn says(&self) -> &'static str {
         ONCE
     }
+    /// Whether a folder was refused the walk because its count was
+    /// told to end (`until`): what a walk misses from then on it
+    /// says by how many, and never by name.
+    fn ended(&self) -> bool {
+        false
+    }
 }
 
 /// What a walk found.
@@ -259,10 +265,22 @@ struct Place {
 struct Unread {
     folders: u64,
     first: Option<(PathBuf, String)>,
+    /// How many its count's end left unread, which have no first: a
+    /// walk stands wherever its end finds it, so naming where would
+    /// tell every reader of the count a folder's name from deep in a
+    /// tree they may not list, for a reason no machine can mend.
+    late: u64,
     /// The bytes its files share with files that are no copies of
     /// their clone, each file's counted: at most this much lies in no
     /// class.
     shared: u64,
+}
+
+impl Unread {
+    /// Whether nothing beneath the class's roots went unread.
+    fn none(&self) -> bool {
+        self.first.is_none() && self.late == 0
+    }
 }
 
 struct Walk<'a, F: Folders> {
@@ -380,6 +398,10 @@ impl<F: Folders> Walk<'_, F> {
 
     fn missed(&mut self, class: usize, path: PathBuf, why: String) {
         let unread = &mut self.unread[class];
+        if self.folders.ended() {
+            unread.late += 1;
+            return;
+        }
         unread.folders += 1;
         unread.first.get_or_insert((path, why));
     }
@@ -684,7 +706,7 @@ pub fn count<F: Folders>(
     notes.extend(passed_by(&walk));
     let files = walk.files;
     let short = walk.forgot.0 + walk.unwalked.0 + walk.unlisted.0;
-    let whole = read == given && short == 0 && walk.unread.iter().all(|of| of.first.is_none());
+    let whole = read == given && short == 0 && walk.unread.iter().all(Unread::none);
     Some(Walked {
         whole,
         classes: said(classes, walk, &counted, who, &mut notes),
@@ -741,6 +763,13 @@ fn said<F: Folders>(
                 unread.folders,
                 class.name,
                 crate::said(path)
+            ));
+        }
+        if unread.late > 0 {
+            notes.push(format!(
+                "{} of what lies beneath {}'s roots weren't come to by {who} before its \
+                 count was told to end: it holds more than is said",
+                unread.late, class.name
             ));
         }
         if unread.shared > 0 && *counted == Fate::Counted {

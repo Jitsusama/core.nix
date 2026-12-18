@@ -3,9 +3,10 @@
 # keep, so nothing on it may be cleared, collected or linked. A timer
 # asks the guard's own command for a count of each disk named, `disk-guard
 # account --count`, which keeps what it found where the machine's guard
-# would (`/var/lib/disk-guard/account.json`, and a disk's last whole
-# count in `account-whole.json` beside it while the one kept isn't
-# whole), for whatever reads a machine's account. README.md beside this says how a count is made.
+# would (`/var/lib/disk-guard/account.json`, and what a count told to
+# end had read of a disk in `account-ended.json` beside it), for
+# whatever reads a machine's account. README.md beside this says how a
+# count is made.
 #
 # The classes are the machine's to say, in jitsusama.disk-guard.settings
 # as a machine that runs the guard says them (system.nix), with the files
@@ -32,13 +33,8 @@ let
     failed=0
     # Told to end, the count under way keeps what it read and ends by
     # itself: the shell waits for it, then begins no disk after it.
-    ended=
-    trap 'ended=1' TERM
+    trap 'exit 1' TERM
     for disk in "$@"; do
-      if [ -n "$ended" ]; then
-        failed=1
-        break
-      fi
       ${lib.getExe package} account --count "$disk" || failed=1
     done
     exit "$failed"
@@ -76,9 +72,9 @@ in
         How long the night's count may take, its rests included, as systemd
         writes a span of time. One still going then is told to end, which
         the journal says: a disk counted by walking keeps what was read of
-        it by then, said as not whole with what went unread, in the place
-        of the count before, and a disk counted by its trees keeps what a
-        stop keeps. No disk after it is begun.
+        it by then as a part, beside the count kept before and never in
+        its place, and a disk counted by its trees keeps what a stop
+        keeps. No disk after it is begun.
       '';
     };
   };
@@ -116,6 +112,9 @@ in
         Type = "oneshot";
         ExecStart = utils.escapeSystemdExecArgs ([ counted ] ++ count.disks);
         TimeoutStartSec = count.within;
+        # What a count told to end has to run out and keep its part in,
+        # whatever the machine gives its other units to stop in.
+        TimeoutStopSec = "5min";
         # Behind everything else the machine runs: the processor only
         # when nothing else wants it, and the disk likewise where its
         # scheduler knows the idle class.

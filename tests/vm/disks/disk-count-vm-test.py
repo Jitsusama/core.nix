@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 # The unit the machine's timer starts, and where a count keeps what it found.
 UNIT = "disk-guard-count.service"
 KEPT = "/var/lib/disk-guard/account.json"
+# Where it keeps what a count told to end had read, and how the command ends then.
+ENDED = "/var/lib/disk-guard/account-ended.json"
+TRY_AGAIN = 75
 # A file in the folder the machine rests for, as a run in hand keeps one locked.
 HELD = "/run/in-hand/1797500000.4242.7.run"
 # The machine's own programs, by a path a unit made by hand finds them at.
@@ -198,16 +201,24 @@ def test_a_count_rests_while_all_work_waits_on_a_disk_and_goes_on_once_less_does
 
 @pytest.mark.usefixtures("rested")
 def test_a_count_told_to_end_keeps_what_it_read_of_the_disk_it_walks(laid_out: BaseMachine) -> None:
-    """Stopped while it rests under a lock, the walk's count is kept, not whole, saying why."""
+    """Stopped while it rests under a lock, the walk's count is kept apart as a part, saying why."""
     last = cursor(laid_out.succeed(f"journalctl -u {UNIT} -n 1 --show-cursor"))
     laid_out.succeed(f"systemd-run --unit=in-hand-still {BIN}/flock {HELD} {BIN}/sleep infinity")
     laid_out.wait_until_succeeds(f"! flock --nonblock {HELD} true", timeout=SOON)
     laid_out.succeed(f"systemctl start --no-block {UNIT}")
     said_since(laid_out, f"a count rests where it is while {HELD} is held locked", last)
-    trees_at = by_kind(laid_out)[1]["at"]
+    before = [count["at"] for count in by_kind(laid_out)]
+    # A count of the disk's trees by hand, told to end as it rests, keeps nothing and says so.
+    by_hand = "timeout --preserve-status --kill-after=20 3 disk-guard account --count /data"
+    assert laid_out.execute(by_hand)[0] == TRY_AGAIN, "a count of trees told to end went on"
     # As the unit's manager tells it at the end of its span: the count under way, and its shell.
     laid_out.succeed(f"systemctl stop {UNIT}", "systemctl stop in-hand-still")
-    walked, by_trees = by_kind(laid_out)
-    why = walked["notes"][1]
-    assert walked.get("whole") is False and why.startswith("this count was told to end"), walked
-    assert by_trees["at"] == trees_at, f"a disk was begun after the count was told to end: {walked}"
+    said = laid_out.succeed(f"journalctl -u {UNIT} --after-cursor='{last}'")
+    part = json.loads(laid_out.succeed(f"test $(stat -c %a {ENDED}) = 644 && cat {ENDED}"))[0]
+    told = (part.get("whole"), part.get("ended"))
+    assert told == (False, True), f"what was kept isn't said as a part told to end: {part}"
+    assert any(note.startswith("this count was told to end") for note in part["notes"]), part
+    assert "kept as a part" in said, f"the count didn't say what it kept: {said}"
+    assert said.count("a count rests where it is") == 1, f"a disk was begun after its end: {said}"
+    after = [count["at"] for count in by_kind(laid_out)]
+    assert after == before, f"a part took a count's place: {said}"

@@ -7,17 +7,21 @@
 //! account. So a count told to end is not stopped: every folder it
 //! has yet to open or list is refused it instead, with why, and the
 //! walk runs out over what it already holds listed, which costs no
-//! read. What it was refused it says as it says any folder it
-//! couldn't read, by class with the first, and a root not come to by
-//! name; its count isn't whole, and is kept as what it is.
+//! read; a folder being listed as the word comes is listed to its
+//! end first. What it was refused it says by class as how many, and a
+//! root not come to by the name its machine declared: never by where
+//! the walk stood, which would tell whoever reads the count the name
+//! of a folder deep in a tree they may not list. Its count isn't
+//! whole, says it was ended, and is kept as what it is.
 
 use super::{Entry, Folders, Most};
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
 
-/// What a count says, beside what it couldn't read, where it was told
-/// to end before it had read all it was asked of.
+/// What a count says, beside what it couldn't read, where it was
+/// refused a folder because it was told to end.
 pub const ENDED: &str = "this count was told to end before it had read all it was asked of, \
                          as at the end of the time its machine gives a count: it holds what \
                          was read until then, and each class holds more than is said";
@@ -39,6 +43,8 @@ impl std::error::Error for Ended {}
 pub struct Until<'a, F> {
     folders: &'a F,
     ended: &'a dyn Fn() -> bool,
+    /// Whether a folder was refused yet: asked no more once one was.
+    late: Cell<bool>,
 }
 
 impl<'a, F: Folders> Until<'a, F> {
@@ -46,13 +52,18 @@ impl<'a, F: Folders> Until<'a, F> {
     /// is opened or listed, and taken to say so ever after once it has.
     #[must_use]
     pub fn told(folders: &'a F, ended: &'a dyn Fn() -> bool) -> Self {
-        Until { folders, ended }
+        Until {
+            folders,
+            ended,
+            late: Cell::new(false),
+        }
     }
 
     /// Nothing while the count goes on, and why a folder is refused
     /// once it was told to end.
     fn going(&self) -> io::Result<()> {
-        if (self.ended)() {
+        if self.late.get() || (self.ended)() {
+            self.late.set(true);
             return Err(io::Error::other(Ended));
         }
         Ok(())
@@ -100,5 +111,9 @@ impl<F: Folders> Folders for Until<'_, F> {
 
     fn says(&self) -> &'static str {
         self.folders.says()
+    }
+
+    fn ended(&self) -> bool {
+        self.late.get()
     }
 }

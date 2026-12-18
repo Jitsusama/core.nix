@@ -116,8 +116,8 @@ fn a_walk_told_to_end_keeps_what_it_had_listed_and_says_what_it_was_refused() {
                 vec![
                     format!("z's root /z wasn't read by {WHO}: {WHY}"),
                     format!(
-                        "2 of what lies beneath a's roots weren't read by {WHO}, the \
-                         first /a/b/c: {WHY}: it holds more than is said"
+                        "2 of what lies beneath a's roots weren't come to by {WHO} \
+                         before its count was told to end: it holds more than is said"
                     ),
                     left_out("z"),
                 ]
@@ -128,8 +128,8 @@ fn a_walk_told_to_end_keeps_what_it_had_listed_and_says_what_it_was_refused() {
         ),
         "a walk told to end once it had listed a folder didn't keep the files of the \
          folders it had listed by then; or it opened or listed a folder after; or what \
-         it was refused isn't said, by class with the first and a root by name; or its \
-         count is said whole"
+         it was refused isn't said, by class as how many with no folder named and a \
+         root by the name declared; or its count is said whole"
     );
     assert!(
         !told.late.get(),
