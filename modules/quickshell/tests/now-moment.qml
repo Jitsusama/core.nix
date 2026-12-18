@@ -3243,7 +3243,7 @@ ShellRoot {
         const [shownBefore, markedBefore] = [Notices.shows, Notices.marked];
         theLauncher.intoAsked = "";
         showThem?.run();
-        same("Show Them says on the foot that it ends what waits, shows the list and ends "
+        root.same("Show Them says on the foot that it ends what waits, shows the list and ends "
             + "them once, reading none",
             [showThem?.verbSaid, theLauncher.intoAsked, Notices.shows - shownBefore,
                 Notices.marked - markedBefore], ["show, seen", "notices", 1, 0]);
