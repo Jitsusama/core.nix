@@ -605,7 +605,13 @@ Programs run beside the repository rather than built into the command:
   at the step's end, so a case that awaits a temporary folder's
   path as it is named, where the code says it as it leads, is red
   here and not first on a machine that hands its sessions a linked
-  one. The log says each step's link and where it leads, or that
+  one. A folder handed that leads further than 43 bytes, as a link
+  a session is handed does to a folder deep in its account's,
+  leaves a socket under it nowhere to bind, and cases no head
+  moved red for the machine alone: the step's folder and link are
+  then made under `/tmp`, and under the one handed only where
+  `/tmp` takes none. The log says each step's link and where it
+  leads, why it lies under `/tmp` where it does, or that
   none could be made, so a step that ran under none is seen. A
   build, red-first and the format check keep the folder handed.
   Each test program of a step of tests stands as a build of the
@@ -827,7 +833,8 @@ Programs run beside the repository rather than built into the command:
   origin's main, each refusal read whole, in repositories and with
   a stand-in git of their own, run beside them
 - `writers-gate-silent-test.sh`: its cases of a step of tests that
-  says nothing and of a watch on main that runs no step, with a
+  says nothing, of the folder for temporary files a step runs
+  under and of a watch on main that runs no step, with a
   stand-in cargo that stays, or says a line a second and then nothing
   for less than the bound, run beside them
 - `writers-gate-stands-test.sh`: its cases of how a step's test
