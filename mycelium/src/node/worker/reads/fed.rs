@@ -21,7 +21,7 @@ use crate::daemon;
 use crate::feed::Desked;
 use crate::group::Pattern;
 use crate::networks::woven;
-use crate::record::Message;
+use crate::state::Wordless;
 use crate::stimuli;
 use crate::store::Store;
 use crate::unanswered;
@@ -81,7 +81,11 @@ pub(super) fn handed(
 /// ([`Shared::line_apart`]) but for a feeding's ([`fed`]), which are
 /// passed over before any is counted: a hold reads the latest it
 /// asked for of the rest, and of what a cell was fed, nothing, its
-/// own cell's included, which its watch sends it.
+/// own cell's included, which its watch sends it. Only a node's own
+/// line is judged by its words, so each of those is found beside
+/// the ones counted and judged once it is whole
+/// ([`Shared::whole`]), and the latest asked for are taken of what
+/// is left.
 ///
 /// # Errors
 ///
@@ -94,8 +98,15 @@ pub(super) async fn latest<S: Store>(
 ) -> io::Result<Vec<u8>> {
     let shared = node.clone();
     let made = tokio::task::spawn_blocking(move || {
-        let no_feeding = |message: &Message| !fed(&message.from, &message.text);
-        let latest = (shared.lock().state).recent_where(&groups, limit, no_feeding);
+        let no_feeding = |sent: &Wordless| match sent.from.as_str() {
+            from if stimuli::speaks_as_receptor(from) => Some(false),
+            from if from.contains('@') => None,
+            _ => Some(true),
+        };
+        let found = (shared.lock().state).recent_where(&groups, limit, no_feeding);
+        let mut latest = shared.whole(found);
+        latest.retain(|message| !fed(&message.from, &message.text));
+        latest.drain(..latest.len().saturating_sub(limit));
         as_line(&Answer::from(Ok(Response::Messages(latest))))
     });
     made.await.map_err(io::Error::other)?

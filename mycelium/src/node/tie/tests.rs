@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::record::Message;
 
 /// When the tests stand: 23 November 2026, 12:00 UTC.
 const NOW: i64 = 1_795_435_200_000;

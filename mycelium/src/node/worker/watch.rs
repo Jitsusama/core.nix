@@ -19,6 +19,7 @@ use super::{Heard, Holding, Holdings, Reply, SINCE_AT_MOST, Said};
 use crate::group::{Group, Pattern};
 use crate::mesh;
 use crate::record::Message;
+use crate::state::{Sent, Wordless};
 use crate::stimuli::speaks_as_node;
 use crate::store::Store;
 use crate::wire::Event;
@@ -154,7 +155,8 @@ impl Watch {
         // node holds for anyone: cut the other way round, a word sent
         // the session while no watch stood was lost once more than
         // `recent` had since gone to others. Every message is taken
-        // shared while the node is locked, none where none are asked
+        // shared while the node is locked, as the node holds it,
+        // without its words, none where none are asked
         // for, and walked once it is let go, where an end of a hold
         // can be judged by the message it answers. The walk reads a
         // file for each message it sends, a thousand for a watch
@@ -239,7 +241,7 @@ impl Watch {
 
     /// The messages its first state is made of, each as `file` reads
     /// it, among `held`, every message the node holds in the order
-    /// they were sent: the latest `recent` after its marker that
+    /// they were sent, each without its words: the latest `recent` after its marker that
     /// reach it, oldest first, and among them each end of a hold it
     /// hears only by the hold it ends ([`Self::answers`]), as `file`
     /// reads the message that answers: uncounted, so it takes the
@@ -250,13 +252,14 @@ impl Watch {
     /// the newest and stops once it has enough.
     fn first(
         &self,
-        held: &[Arc<Message>],
+        held: &[Arc<Wordless>],
         recent: usize,
         file: impl Fn(&str) -> Option<Value>,
     ) -> Vec<Value> {
         let mut reached = 0;
         let mut first = Vec::new();
         for message in held.iter().rev() {
+            let message: &Wordless = message;
             if reached == recent {
                 break;
             }
@@ -282,7 +285,7 @@ impl Watch {
             Event::MessagesChanged { messages } => Some(Heard::MessagesChanged {
                 messages: messages
                     .iter()
-                    .filter(|message| self.after(message) && hears(message))
+                    .filter(|message| self.after(*message) && hears(message))
                     .filter_map(|message| file(&message.id))
                     .collect(),
             }),
@@ -295,8 +298,8 @@ impl Watch {
 
     /// Whether `message` goes to a group the session hears
     /// ([`Holding::hears`]), and that the watch asked for, if it asked.
-    pub(super) fn reaches(&self, message: &Message) -> bool {
-        (message.groups.iter()).any(|group| self.holding.hears(group) && self.asked(group))
+    pub(super) fn reaches(&self, message: &impl Sent) -> bool {
+        (message.groups().iter()).any(|group| self.holding.hears(group) && self.asked(group))
     }
 
     /// Whether the watch asked for `group`, or for none.
@@ -311,11 +314,11 @@ impl Watch {
     /// what the machine's group said is heard only where it goes, so
     /// a reply between two other sessions stays theirs, and only the
     /// end of a hold costs a read of the message it answers.
-    fn answers(&self, message: &Message, file: impl Fn(&str) -> Option<Value>) -> bool {
-        if !message.ends_hold {
+    fn answers(&self, message: &impl Sent, file: impl Fn(&str) -> Option<Value>) -> bool {
+        if !message.ends_hold() {
             return false;
         }
-        (message.re.as_deref())
+        (message.re())
             .and_then(file)
             .and_then(|answered| mesh::message(&answered))
             .is_some_and(|answered| {
@@ -325,8 +328,8 @@ impl Watch {
     }
 
     /// Whether `message` comes after the watch's marker ([`after`]).
-    pub(super) fn after(&self, message: &Message) -> bool {
-        after(self.since.as_deref(), message)
+    pub(super) fn after(&self, message: &impl Sent) -> bool {
+        after(self.since.as_deref(), message.id())
     }
 }
 
@@ -338,10 +341,11 @@ fn handed<S: Store>(store: &S, id: &str) -> Option<Value> {
     Some(store.marks().as_proved(id, body))
 }
 
-/// Whether `message` comes after the marker `since`, where a watch
-/// names one: a later time, or the same time and a later id, so a
-/// marker the node doesn't hold starts from its time.
-fn after(since: Option<&str>, message: &Message) -> bool {
+/// Whether the message of the id `sent` comes after the marker
+/// `since`, where a watch names one: a later time, or the same time
+/// and a later id, so a marker the node doesn't hold starts from its
+/// time.
+fn after(since: Option<&str>, sent: &str) -> bool {
     let Some(since) = since else {
         return true;
     };
@@ -349,7 +353,7 @@ fn after(since: Option<&str>, message: &Message) -> bool {
         id.split_once('-')
             .and_then(|(millis, _)| millis.parse::<i64>().ok())
     };
-    (time(&message.id), message.id.as_str()) > (time(since), since)
+    (time(sent), sent) > (time(since), since)
 }
 
 /// A watch of what answers the lines this node said under a
@@ -400,7 +404,8 @@ impl Answered {
         let walked = tokio::task::spawn_blocking(move || {
             let file = |id: &str| handed(&store, id);
             let answers = held.iter().rev().filter(|message| {
-                after(walking.since.as_deref(), message) && walking.hears(message, &machine, file)
+                after(walking.since.as_deref(), &message.id)
+                    && walking.hears(message.re.as_deref(), &machine, file)
             });
             let mut first: Vec<Value> = answers
                 .take(recent)
@@ -414,7 +419,7 @@ impl Answered {
             .ok()
             .map(|messages| Heard::MessagesChanged { messages });
         let file = |id: &str| handed(&shared.store, id);
-        let answers = |message: &Message| watch.hears(message, &shared.machine, file);
+        let answers = |message: &Message| watch.hears(message.re.as_deref(), &shared.machine, file);
         loop {
             tokio::select! {
                 event = events.recv() => {
@@ -426,7 +431,7 @@ impl Answered {
                             let since = watch.since.as_deref();
                             let newer = messages
                                 .iter()
-                                .filter(|message| after(since, message) && answers(message));
+                                .filter(|message| after(since, &message.id) && answers(message));
                             let messages = newer.filter_map(|message| file(&message.id));
                             Some(Heard::MessagesChanged {
                                 messages: messages.collect(),
@@ -452,18 +457,13 @@ impl Answered {
         shared.unwatch(id);
     }
 
-    /// Whether `message` answers a line `machine`'s node said under
-    /// the label, as `file` reads that line: its id names that node
-    /// as who said it, and the line as kept is that node's, under
-    /// this label.
-    fn hears(
-        &self,
-        message: &Message,
-        machine: &str,
-        file: impl Fn(&str) -> Option<Value>,
-    ) -> bool {
+    /// Whether a message that answers `re` answers a line `machine`'s
+    /// node said under the label, as `file` reads that line: its id
+    /// names that node as who said it, and the line as kept is that
+    /// node's, under this label.
+    fn hears(&self, re: Option<&str>, machine: &str, file: impl Fn(&str) -> Option<Value>) -> bool {
         let own = |from: &str| speaks_as_node(from, machine);
-        let Some(re) = message.re.as_deref() else {
+        let Some(re) = re else {
             return false;
         };
         id_parts(re).is_some_and(|(_, from, _)| own(from))

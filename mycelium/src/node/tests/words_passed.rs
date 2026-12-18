@@ -158,7 +158,7 @@ async fn a_telling_of_words_for_a_viewer_alone_lists_nothing_held_and_passes_the
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let skiff = judged(dir.path(), &store);
-        let (_, mut watched) = skiff.watch(None, 0);
+        let (_, mut watched) = skiff.watch();
         while watched.try_recv().is_ok() {}
 
         store.start_here("s-2", second(word, &said), true);
@@ -299,7 +299,7 @@ async fn a_telling_of_a_word_no_judgement_reads_begins_none_and_passes_it_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let skiff = judged(dir.path(), &store);
-        let (_, mut watched) = skiff.watch(None, 0);
+        let (_, mut watched) = skiff.watch();
         while watched.try_recv().is_ok() {}
         let before = numbered(&skiff);
 

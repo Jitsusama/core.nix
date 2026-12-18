@@ -101,7 +101,7 @@ async fn a_session_a_boot_ended_with_no_presence_here_has_a_row_that_says_it_wai
         says["state"] == "waits" && says["was"] == "w1" && says["why"].is_string(),
         "and it waits, with the hold the boot ended and why: {made}"
     );
-    let (_watch, mut events) = skiff.watch(None, 0);
+    let (_watch, mut events) = skiff.watch();
     while events.try_recv().is_ok() {}
     skiff.read_sessions();
     assert!(

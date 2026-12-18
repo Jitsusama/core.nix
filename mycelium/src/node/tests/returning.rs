@@ -248,7 +248,7 @@ async fn a_change_of_a_return_reaches_one_that_watches_as_its_rows_change() {
     let none = json!({"ran": "none"});
     left_by_a_boot(&skiff, dir.path(), "f1", ("s.no.id", "LANE01"), &none);
     ended_here(&skiff, "s.no.id", "LANE01");
-    let (_watch, mut events) = skiff.watch(None, 0);
+    let (_watch, mut events) = skiff.watch();
     skiff.settle_carries();
     let failed = |session: &Session| {
         let row = serde_json::to_value(session).expect("a row in JSON");

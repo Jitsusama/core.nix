@@ -635,7 +635,7 @@ impl<S: Store> Shared<S> {
             })
         };
         let until = tokio::time::Instant::now() + LET_GO_WITHIN;
-        let (watching, mut events) = self.watch(None, 0);
+        let (watching, mut events) = self.watch();
         while stands() {
             if !matches!(
                 tokio::time::timeout_at(until, events.recv()).await,

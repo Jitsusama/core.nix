@@ -320,14 +320,19 @@ telling, which this node's own measure makes each minute where nothing
 else does sooner. What serving it costs a node is a row of RETRIES.md.
 The `message` kind holds each group's latest 100
 messages, so a quiet group's last words stay beside a busy one's, and a
-message is heard when it was sent and never changes. The node holds
+message is heard when it was sent and never changes. The record of
+one past the newest 4,096 the node holds says what the node holds of
+it and no `text`, so a list or a watch of the kind reads no file of
+the mesh's folder (The Socket). The node holds
 each message's `at` in UTC to the millisecond, as
 `2026-11-16T17:00:00.000Z`, whatever offset or precision it came with,
 so the order of the words is the order sent; an `at` that is no time
 is held as when the node heard it. A `get` of `message:<id>` keys is
-answered of the messages it names alone, each as the node holds it,
-whether or not it is among its group's latest 100: the node makes no
-record of any other message for it and keeps none once it has
+answered of the messages it names alone, each whole, whether or not
+it is among its group's latest 100: one past the newest 4,096 is read
+of its file in the mesh's folder, one file a message named, and is
+left out once that folder has let its file go. The node makes no
+record of any other message for a `get` and keeps none once it has
 answered, and a message it holds nothing of is left out. The `team` kind
 holds each orchestrator's team, keyed by its address in upper case,
 as is `within`, so a client matches a session's `orchestrated_by`

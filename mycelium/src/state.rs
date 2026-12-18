@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
-use crate::group::{Group, Pattern};
 use crate::record::{Message, Session, State as Standing};
 use crate::unanswered::{Open, Unanswered};
 use crate::wire::Event;
@@ -14,11 +13,15 @@ pub mod kept;
 mod named;
 mod sessions;
 mod taken;
+mod whole;
+mod wordless;
 pub use kept::KEPT_MESSAGES;
 #[cfg(test)]
 pub(crate) use sessions::COPIED;
 pub use sessions::{Handed, copied};
 pub use taken::Taken;
+pub use whole::{Found, WHOLE};
+pub use wordless::{Sent, Wordless};
 
 /// The sessions and messages one node holds.
 #[derive(Debug, Default)]
@@ -29,10 +32,13 @@ pub struct State {
     sessions_set: u64,
     /// How many times a name moved among them ([`Self::named`]).
     named: u64,
-    /// Each shared, so a reader takes them all while the node is locked
-    /// by counting each once more, and reads them once it is let go.
-    messages: VecDeque<Arc<Message>>,
-    message_ids: HashSet<String>,
+    /// Each without its words and shared, so a reader takes them all
+    /// while the node is locked by counting each once more, and reads
+    /// them once it is let go.
+    messages: VecDeque<Arc<Wordless>>,
+    /// The newest of them whole, in the same order ([`WHOLE`]).
+    whole: VecDeque<Arc<Message>>,
+    message_ids: HashSet<wordless::ById>,
     /// How many messages were kept in all, those let go of among them.
     came: u64,
     /// Whether it holds its most, a message of the day let go for it.
@@ -42,16 +48,17 @@ pub struct State {
 }
 
 impl State {
-    /// Every message held, in the order they were sent.
-    pub fn messages(&self) -> impl Iterator<Item = &Message> {
+    /// Every message held, in the order they were sent, each without
+    /// its words.
+    pub fn messages(&self) -> impl Iterator<Item = &Wordless> {
         self.messages.iter().map(AsRef::as_ref)
     }
 
-    /// Every message held, in the order they were sent, shared, to read
-    /// once the node is let go: 50,000 take well under a millisecond, as
-    /// `tests/ties.rs` measures.
+    /// Every message held, in the order they were sent, each without
+    /// its words, shared, to read once the node is let go: 50,000 take
+    /// well under a millisecond, as `tests/ties.rs` measures.
     #[must_use]
-    pub fn shared_messages(&self) -> Vec<Arc<Message>> {
+    pub fn shared_messages(&self) -> Vec<Arc<Wordless>> {
         self.messages.iter().cloned().collect()
     }
 
@@ -145,20 +152,14 @@ impl State {
     /// its time said in [one form](in_one_form). Messages are kept in the
     /// order they were sent, however late one arrives, as one caught up
     /// over a link does, and those the node keeps no longer are let go
-    /// ([`kept`]).
+    /// ([`kept`]). The newest are held whole and every other without
+    /// its words ([`WHOLE`]).
     pub fn add_message(&mut self, message: Message) -> Option<Message> {
-        if !self.message_ids.insert(message.id.clone()) {
+        if self.holds_message(&message.id) {
             return None;
         }
         let message = in_one_form(message, jiff::Timestamp::now());
-        let at = self
-            .messages
-            .partition_point(|held| sent_first(held, &message));
-        self.messages.insert(at, Arc::new(message.clone()));
-        self.came += 1;
-        self.unanswered
-            .add(&message, jiff::Timestamp::now().as_millisecond());
-        self.let_go(jiff::Timestamp::now());
+        self.keep(message.clone());
         Some(message)
     }
 
@@ -184,64 +185,10 @@ impl State {
             .collect();
         messages.sort_by(|a, b| a.at.cmp(&b.at).then_with(|| a.id.cmp(&b.id)));
         for message in messages {
-            self.add_message(message);
+            if !self.holds_message(&message.id) {
+                self.keep(message);
+            }
         }
-    }
-
-    /// The latest `limit` messages to the groups `groups` hears, oldest
-    /// first.
-    pub fn recent(&self, groups: &Pattern, limit: usize) -> Vec<Message> {
-        self.recent_where(groups, limit, |_| true)
-    }
-
-    /// The latest `limit` messages to the groups `groups` hears that
-    /// `keeps` keeps, oldest first: one it doesn't keep is passed over
-    /// before any is counted, so as many as were asked for are found
-    /// where the node holds them.
-    pub fn recent_where(
-        &self,
-        groups: &Pattern,
-        limit: usize,
-        keeps: impl Fn(&Message) -> bool,
-    ) -> Vec<Message> {
-        let mut found: Vec<Message> = self
-            .messages
-            .iter()
-            .rev()
-            .filter(|message| message.groups.iter().any(|group| groups.matches(group)))
-            .filter(|message| keeps(message))
-            .take(limit)
-            .map(|message| Message::clone(message))
-            .collect();
-        found.reverse();
-        found
-    }
-
-    /// The latest `each` messages of every group, oldest first: what each
-    /// conversation was saying lately, however quiet the others are. A
-    /// message to several groups is among them while it is among the
-    /// latest of any. Each is the one held, shared and not copied, so
-    /// one handed out twice is known for the same without being read.
-    #[must_use]
-    pub fn latest_by_group(&self, each: usize) -> Vec<Arc<Message>> {
-        let mut counted: HashMap<&Group, usize> = HashMap::new();
-        let mut found: Vec<Arc<Message>> = self
-            .messages
-            .iter()
-            .rev()
-            .filter(|message| {
-                let mut latest = false;
-                for group in &message.groups {
-                    let count = counted.entry(group).or_default();
-                    latest |= *count < each;
-                    *count += 1;
-                }
-                latest
-            })
-            .map(Arc::clone)
-            .collect();
-        found.reverse();
-        found
     }
 }
 
@@ -257,7 +204,7 @@ fn in_one_form(mut message: Message, heard: jiff::Timestamp) -> Message {
 }
 
 /// Whether `held` was sent before `message`, by time and then by id.
-fn sent_first(held: &Message, message: &Message) -> bool {
+fn sent_first(held: &Wordless, message: &Wordless) -> bool {
     (&held.at, &held.id) < (&message.at, &message.id)
 }
 
@@ -305,7 +252,7 @@ fn one_each(here: Option<&str>, sessions: Vec<Session>) -> Vec<Session> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::group::Group;
+    use crate::group::{Group, Pattern};
     use crate::record::State as Standing;
 
     mod kept;
@@ -425,7 +372,7 @@ mod tests {
         let ids: Vec<String> = state
             .latest_by_group(2)
             .into_iter()
-            .map(|message| message.id.clone())
+            .map(|found| found.sent.id.clone())
             .collect();
         assert_eq!(
             ids,
@@ -447,7 +394,7 @@ mod tests {
         assert!(
             once.iter()
                 .zip(&again)
-                .all(|(one, same)| Arc::ptr_eq(one, same)),
+                .all(|(one, same)| Arc::ptr_eq(&one.sent, &same.sent)),
             "asked twice, each is the very message held, which a keeper knows without reading it"
         );
     }
@@ -462,7 +409,8 @@ mod tests {
             message("d", AT[4], "quest.x"),
         ]);
         let quests = Pattern::new("quest.*").expect("the test names a valid pattern");
-        let ids: Vec<String> = state.recent(&quests, 2).into_iter().map(|m| m.id).collect();
+        let found = state.recent(&quests, 2);
+        let ids: Vec<&str> = (found.iter().map(|found| found.sent.id.as_str())).collect();
         assert_eq!(ids, ["c", "d"]);
     }
 
@@ -472,11 +420,8 @@ mod tests {
         state.add_message(message("b", "2026-10-26T20:00:02Z", "quest.x"));
         state.add_message(message("c", "2026-10-26T20:00:03Z", "quest.x"));
         state.add_message(message("a", "2026-10-26T20:00:01Z", "quest.x"));
-        let ids: Vec<String> = state
-            .recent(&Pattern::everything(), 2)
-            .into_iter()
-            .map(|m| m.id)
-            .collect();
+        let found = state.recent(&Pattern::everything(), 2);
+        let ids: Vec<&str> = (found.iter().map(|found| found.sent.id.as_str())).collect();
         assert_eq!(ids, ["b", "c"], "the latest two, not the last to arrive");
     }
 

@@ -59,7 +59,7 @@ impl State {
             }
             most |= !past;
             if let Some(gone) = self.messages.pop_front() {
-                self.message_ids.remove(&gone.id);
+                self.message_ids.remove(gone.id.as_str());
             }
         }
         if most && !self.at_most {
