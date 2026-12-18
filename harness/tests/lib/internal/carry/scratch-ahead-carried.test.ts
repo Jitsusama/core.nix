@@ -16,8 +16,6 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
-	symlinkSync,
-	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -52,6 +50,7 @@ import { recordOf } from "../../../../lib/internal/carry/scratch-parts-record.ts
 import { folder, removeAll } from "./support/machines.ts";
 import {
 	heldIn,
+	linked,
 	placesIn,
 	writtenAt,
 	wrote,
@@ -365,7 +364,7 @@ describe("taking out what a pass names gone", () => {
 		wrote(elsewhere, "kept.md", "another's\n");
 		const into = join(at.landing, "into");
 		mkdirSync(into);
-		symlinkSync(elsewhere, join(into, "labs"));
+		linked(into, "labs", elsewhere);
 
 		takenOut(into, ["labs/kept.md"]);
 
@@ -479,7 +478,7 @@ describe("a carry after the passes sent ahead", () => {
 	it("is not placed where the folder holds other than its done file counts", async () => {
 		const at = filled();
 		await passed(at);
-		writeFileSync(join(laidIn(at), "notes.md"), "tampered with\n");
+		wrote(laidIn(at), "notes.md", "tampered with\n");
 
 		const { laid } = await carried(at, 1);
 

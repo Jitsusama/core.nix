@@ -11,7 +11,6 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
-	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -309,8 +308,7 @@ describe("a pass asked laid on the machine it is sent to", () => {
 		const at = ends();
 		const none = await lays(at);
 		const handover = join(at.landing, QUEST, "handover", LEFT);
-		mkdirSync(handover, { recursive: true });
-		writeFileSync(join(handover, aheadFileOf(SESSION)), "{not json");
+		wrote(handover, aheadFileOf(SESSION), "{not json");
 
 		const torn = await lays(at);
 
@@ -443,7 +441,7 @@ describe("a landing named ahead that is dropped", () => {
 			`${SESSION}.scratch.1.tar`,
 			`${SESSION}0.ahead.1.1.tar`,
 		];
-		for (const name of others) writeFileSync(join(parts, name), "another's");
+		for (const name of others) wrote(parts, name, "another's");
 		mkdirSync(join(parts, `${SESSION}0.ahead`));
 
 		const said = await drops(at);
