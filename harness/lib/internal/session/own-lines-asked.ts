@@ -82,6 +82,12 @@ const ASKS: readonly RegExp[] = [
 		String.raw`\banything left\b${within(3)}(?:for|regarding|on|in)\W+(?:this|your)\W+${CELL}\b`,
 		"iu",
 	),
+	// «any more work … this cell's hypha»: whether it still has one,
+	// typed to a resting cell on 17 December and counted by no shape.
+	new RegExp(
+		String.raw`\b(?:any|no) more work\b${within(8)}(?:this|your)\W+${CELL}\b(?!\W+${NO_CELL}\b)`,
+		"iu",
+	),
 	// «is this the cell looking at …?», «which cell is this».
 	new RegExp(String.raw`\bis this the ${CELL}\b(?!\W+${NO_CELL}\b)`, "iu"),
 	new RegExp(
