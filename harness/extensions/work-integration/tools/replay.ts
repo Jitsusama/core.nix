@@ -18,7 +18,8 @@ import {
 	type TrunkLeft,
 } from "../../../lib/core/work/rebase.ts";
 import { createGitStacks } from "../../../lib/core/work/stacks.ts";
-import { count } from "../../../lib/ui/count.ts";
+import type { LeftAlone } from "../../../lib/core/work/untracked.ts";
+import { count, verb } from "../../../lib/ui/count.ts";
 import { fetchExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import { aheadLines } from "./ahead.ts";
@@ -137,7 +138,11 @@ export async function replay(
 					outcome.conflicted,
 					`${outcome.branch} onto ${named(outcome.onto)}${outcome.at === undefined ? "" : `, at ${outcome.at}`}`,
 					outcome,
-					[...cutLines(outcome, named(outcome.onto)), ...stale],
+					[
+						...cutLines(outcome, named(outcome.onto)),
+						...leftLines(outcome),
+						...stale,
+					],
 				),
 			].join("\n"),
 		);
@@ -152,6 +157,7 @@ export async function replay(
 		[
 			`${GLYPH.tree} ${done}`,
 			...cutLines(outcome, named(outcome.onto)),
+			...leftLines(outcome),
 			...settlingLines(outcome),
 			...stale,
 		].join("\n"),
@@ -200,6 +206,19 @@ function cutLines(
 				`   No remote trunk here to judge by, so every commit ${onto} lacks was replayed, any of trunk's among them included.`,
 			]
 		: [];
+}
+
+/**
+ * What a replay says, in one line, of the untracked paths it went ahead
+ * past: how many it left where they are. Nothing where the tree held none.
+ */
+function leftLines(replay: LeftAlone): string[] {
+	const left = replay.untracked ?? 0;
+	if (left === 0) return [];
+	const them = verb(left, "it", "them");
+	return [
+		`   ${count(left, "untracked path")} ${verb(left, "was left where it is", "were left where they are")}: the replay writes nothing at, under or over ${them}.`,
+	];
 }
 
 /**

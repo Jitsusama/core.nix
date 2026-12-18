@@ -5,7 +5,7 @@
  * knows it by, so neither moves without the other.
  */
 
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
@@ -57,6 +57,44 @@ describe("rebase", () => {
 			`${GLYPH.tree} topic moved up to main, with no commits of its own to replay.`,
 		);
 		expect(answer.details).toEqual({ ok: true, branch: "topic", replayed: 0 });
+	});
+
+	it("says in one line how many untracked paths a replay left where they are", async () => {
+		const { path } = await cut();
+		await git(path, "commit", "-q", "--allow-empty", "-m", "mine");
+		await git(path, "checkout", "-q", "main");
+		await git(path, "commit", "-q", "--allow-empty", "-m", "moved on");
+		await git(path, "checkout", "-q", "topic");
+		mkdirSync(join(path, ".tmp"));
+		writeFileSync(join(path, ".tmp", "run.log"), "a test's log\n");
+
+		const one = await work({ action: "rebase", onto: "main" });
+
+		expect(one.details, one.text).toMatchObject({ ok: true, replayed: 1 });
+		expect(one.text.split("\n")).toContain(
+			"   1 untracked path was left where it is: the replay writes nothing at, under or over it.",
+		);
+		expect(readFileSync(join(path, ".tmp", "run.log"), "utf8")).toBe(
+			"a test's log\n",
+		);
+	});
+
+	it("refuses a replay that would write an untracked path, naming it and the step", async () => {
+		const { path } = await cut();
+		await git(path, "commit", "-q", "--allow-empty", "-m", "mine");
+		await git(path, "checkout", "-q", "main");
+		writeFileSync(join(path, "notes.txt"), "main's\n");
+		await git(path, "add", "notes.txt");
+		await git(path, "commit", "-q", "-m", "notes");
+		await git(path, "checkout", "-q", "topic");
+		writeFileSync(join(path, "notes.txt"), "untracked\n");
+
+		const answer = await work({ action: "rebase", onto: "main" });
+
+		expect(answer.text).toBe(
+			`${GLYPH.refused} This tree has 1 untracked path in the way of the replay, which would write there:\n\n?? notes.txt: the base holds it\n\nRecord it, or move it out of the tree, then rebase again.`,
+		);
+		expect(readFileSync(join(path, "notes.txt"), "utf8")).toBe("untracked\n");
 	});
 
 	it("says a replay with no remote trunk to judge by took every commit", async () => {

@@ -167,13 +167,20 @@ describe("replaying a branch", () => {
 });
 
 describe("refusing to replay", () => {
+	/** On `topic`, three commits above the base, its status still to say. */
+	const onTopic: Reply[] = [
+		...settled,
+		{ when: ["rev-parse", "--abbrev-ref", "HEAD"], stdout: "topic\n" },
+		{ when: ["rev-list", "--count"], stdout: "3\n" },
+	];
+
 	it("refuses over uncommitted work, and shows it", async () => {
 		// Git's own autostash would hide this rather than state it, and moving
 		// somebody's uncommitted changes is not a decision to take quietly.
 		const { exec } = fakeExec([
 			...settled,
 			{ when: ["rev-parse", "--abbrev-ref", "HEAD"], stdout: "topic\n" },
-			{ when: ["status", "--porcelain"], stdout: " M lib/work/tree.ts\n" },
+			{ when: ["status", "--porcelain"], stdout: " M lib/work/tree.ts\0" },
 		]);
 
 		const outcome = await createGitRebaser({ exec }).rebase(TREE, "main");
@@ -181,8 +188,54 @@ describe("refusing to replay", () => {
 		expect(outcome).toMatchObject({ kind: "refused" });
 		expect(outcome).toHaveProperty(
 			"reason",
-			expect.stringContaining("lib/work/tree.ts"),
+			expect.stringContaining(" M lib/work/tree.ts"),
 		);
+	});
+
+	it("refuses past untracked paths git won't say the replay leaves alone", async () => {
+		// Unjudged is refused as every untracked path once was, and the tree
+		// is never replayed in on a guess.
+		const { exec, calls } = fakeExec([
+			...onTopic,
+			{ when: ["status", "--porcelain"], stdout: "?? .tmp/\0?? notes.txt\0" },
+			{ when: ["merge-base", "--is-ancestor"], code: 1 },
+			{ when: ["ls-tree"], code: 128, stderr: "fatal: not a tree object" },
+			{ when: ["rebase", "main"], code: 0 },
+		]);
+
+		const outcome = await createGitRebaser({ exec }).rebase(TREE, "main");
+
+		expect(outcome).toEqual({
+			kind: "refused",
+			reason:
+				"This tree has 2 untracked paths, and git didn't say whether the replay would write there (fatal: not a tree object). Record them, or move them out of the tree, then rebase again.",
+		});
+		expect(
+			calls.some((call) => call.args.includes("rebase")),
+			"git was asked to replay",
+		).toBe(false);
+	});
+
+	it("never asks git to set aside or remove what is untracked", async () => {
+		const { exec, calls } = fakeExec([
+			...onTopic,
+			{ when: ["status", "--porcelain"], stdout: "?? .tmp/\0" },
+			{ when: ["merge-base", "--is-ancestor"], code: 1 },
+			{ when: ["ls-tree"], stdout: "" },
+			{ when: ["log", "--name-only"], stdout: "" },
+			{ when: ["rebase", "main"], code: 0 },
+		]);
+
+		const outcome = await createGitRebaser({ exec }).rebase(TREE, "main");
+
+		expect(outcome).toMatchObject({ kind: "replayed", untracked: 1 });
+		const said = calls.map((call) => call.args.join(" "));
+		for (const word of ["stash", "clean", "--autostash", "reset"]) {
+			expect(
+				said.filter((one) => one.split(" ").includes(word)),
+				word,
+			).toEqual([]);
+		}
 	});
 
 	it("refuses to start a second replay over a halted one, naming both ways out", async () => {
