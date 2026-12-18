@@ -36,7 +36,7 @@ fn declares_one(skiff: &Shared<Memory>, name: &str, program: &Path) {
 
 /// Has `machine` itself declare `program` so, in the file its node
 /// reads what it declares from.
-fn declares_one_here(machine: &Shared<Memory>, program: &Path) {
+pub(super) fn declares_one_here(machine: &Shared<Memory>, program: &Path) {
     let kept = fs::read(&machine.declared).expect("what it declares");
     let mut said: Value = serde_json::from_slice(&kept).expect("JSON");
     said["trees"]["repository"] = json!(program);
@@ -52,7 +52,7 @@ struct TreeBefore {
 
 /// The words the stand-in holder was given after `program`, where it
 /// was given it: the tree's name and what it is cut of.
-fn cut_as(given: &Path, program: &Path) -> Option<(String, String)> {
+pub(super) fn cut_as(given: &Path, program: &Path) -> Option<(String, String)> {
     let kept = fs::read_to_string(given).ok()?;
     let within = kept.lines().skip_while(|word| *word != "--within").nth(1)?;
     let words: Vec<String> = serde_json::from_str(within).ok()?;

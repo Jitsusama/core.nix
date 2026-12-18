@@ -1,6 +1,8 @@
 //! The worker socket's binding: where it goes and whose sessions it
 //! answers, who may change its folder, and how its clients are taken, kept
-//! apart from what they say on it.
+//! apart from what they say on it. And the one other account it
+//! answers: one the machine's declaration names for programs, which
+//! is served its two asks here ([`Program`]).
 
 use std::fs;
 use std::io;
@@ -8,10 +10,16 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use serde::Deserialize;
+use tokio::io::{BufReader, Lines};
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{UnixListener, UnixStream};
 
-use super::super::{Socket, in_use, no_socket, staged, sweep_staged, take_over};
+use super::super::{Shared, Socket, in_use, no_socket, staged, sweep_staged, take_over, write};
+use super::watch::Answered;
 use crate::follow::asked::Follower;
+use crate::store::Store;
+use crate::wire::Saying;
 
 /// Where a node takes its worker machine's sessions, and whose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,6 +161,120 @@ pub(super) fn client(uid: u32, named: Option<(u32, Option<i32>)>) -> Result<i32,
         return Err(ITS_ACCOUNT_ALONE);
     };
     pid.filter(|pid| *pid > 0).ok_or(NO_PROCESS)
+}
+
+/// What a program of a declared account asks, a line each: a line
+/// said under one of its labels, as a client of the node's own
+/// socket asks one, or a watch of what answers the lines said under
+/// one.
+#[derive(Deserialize)]
+enum Asks {
+    /// A line the node says under its own name with the label the
+    /// line names under `program`.
+    Send(Saying),
+    /// What answers the lines said under a label, on this connection
+    /// until its client says more or hangs up.
+    Watch {
+        /// The label.
+        program: String,
+        /// The message after which the first state begins.
+        #[serde(default)]
+        since: Option<String>,
+        /// How many of the latest answers the first state holds.
+        #[serde(default)]
+        recent: Option<usize>,
+    },
+}
+
+/// What `line`, the first of a session's account, is refused with
+/// where it asks as a program does ([`Asks`]): a line that names a
+/// program, or a watch of one. A session's line is said as that
+/// session, so it never speaks, or hears, as a program.
+pub(super) fn no_session_as_a_program(line: &str, machine: &str) -> Option<String> {
+    // Few lines name the key, and only those are read twice.
+    let names = line.contains("\"program\"");
+    let asks: Option<Asks> = names.then(|| serde_json::from_str(line).ok()).flatten();
+    match asks? {
+        Asks::Send(Saying { program: None, .. }) => None,
+        Asks::Send(_) | Asks::Watch { .. } => Some(format!(
+            "{machine} says and watches nothing as a program for the account its sessions \
+             run as, so no session says as one: say it under the session's own name, with \
+             --from and that name"
+        )),
+    }
+}
+
+/// A client of an account the machine's declaration names for
+/// programs, which is neither the node's nor its sessions'.
+pub(super) struct Program {
+    /// The account, as the kernel named it.
+    account: u32,
+    /// The account whose sessions the socket answers.
+    sessions: u32,
+}
+
+impl Program {
+    /// The client the kernel `named`, by its account and its process,
+    /// where the declaration `shared` reads gives that account a
+    /// label and the socket answers the sessions of another,
+    /// `sessions`. The kernel's word of its process is not asked: a
+    /// program holds no session, so nothing is kept by it.
+    pub(super) fn of<S: Store>(
+        shared: &Shared<S>,
+        sessions: u32,
+        named: Option<(u32, Option<i32>)>,
+    ) -> Option<Self> {
+        let (account, _) = named.filter(|(account, _)| *account != sessions)?;
+        let declared = shared.programs(Some(sessions));
+        declared
+            .labels_of(account)
+            .map(|_| Self { account, sessions })
+    }
+
+    /// Answers each line it asks in turn, until it hangs up: a line
+    /// said under a label of its account, in the node's own socket's
+    /// answer to one; a watch of what answers a label of its account,
+    /// which takes the connection ([`Answered::keep`]); and anything
+    /// else by saying those are its two asks.
+    pub(super) async fn keep<S: Store>(
+        self,
+        shared: &Shared<S>,
+        mut lines: Lines<BufReader<OwnedReadHalf>>,
+        mut writing: OwnedWriteHalf,
+    ) {
+        let Self { account, sessions } = self;
+        while let Ok(Some(line)) = lines.next_line().await {
+            let answered = match serde_json::from_str(&line) {
+                Ok(Asks::Send(said)) => {
+                    let sent = shared.said_for_an_account(account, sessions, &said);
+                    write(&mut writing, &sent).await
+                }
+                Ok(Asks::Watch {
+                    program,
+                    since,
+                    recent,
+                }) => match shared.label_of(account, sessions, &program) {
+                    Ok(label) => {
+                        let watch = Answered { label, since };
+                        return watch.keep(shared, recent, lines, writing).await;
+                    }
+                    Err(why) => write(&mut writing, &super::Reply::Err(why)).await,
+                },
+                Err(_) => {
+                    let two = format!(
+                        "{}'s worker socket answers account {account} two asks alone, a line \
+                         under a label its declaration gives it and a watch of what answers \
+                         one: ask one of those",
+                        shared.machine
+                    );
+                    write(&mut writing, &super::Reply::Err(two)).await
+                }
+            };
+            if answered.is_err() {
+                return;
+            }
+        }
+    }
 }
 
 /// The next client of the worker socket, with whom it answers; never,

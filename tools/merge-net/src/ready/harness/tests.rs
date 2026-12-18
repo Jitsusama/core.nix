@@ -604,20 +604,21 @@ fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
                  couldn't be read: reading ",
             ) && why.contains("info/attributes: ")
                 && why.ends_with(
-                    "the join.txt is at no fault and stays in the folder, and what the \
-                     reason names is mended for the read to be made",
+                    "; the join.txt stays in the folder, and what the reason names is \
+                     mended for the read to be made",
                 )
                 && !why.contains("no join is made in this repository")
-                && !why.contains("nothing is taken out")
         }),
         "a head whose repository's list of attributes couldn't be read was told that \
-         no join is made there, or to change nothing, or wasn't sent to the list: \
-         {unread:?}"
+         no join is made there, or something of the word's own fault, which nothing \
+         has shown, or wasn't sent to the list: {unread:?}"
     );
     assert!(
         differs.as_ref().is_err_and(|why| {
             why.contains("is no pass of it as it stands: its join.txt names the tree ")
-                && why.contains("git config --show-scope --show-origin --get-regexp renames")
+                && why.contains(
+                    "--get-regexp '^(merge\\.(directory)?|diff\\.)rename' names each place",
+                )
                 && why.ends_with(
                     "with what is set taken out the join.txt is read as it stands, and \
                      where nothing is set the join.txt is taken out of the folder for a \
@@ -629,6 +630,29 @@ fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
          take the word out before reading what is set, or to run the gate, or wasn't \
          told where to read it: {differs:?}"
     );
+}
+
+// Council 000081, N: a join's reason holds what git said and a path
+// of the repository's, and with it said as it came every case still
+// passed. Each kind is told with a reason that holds a terminal's
+// escape, which is said as a space.
+#[test]
+fn a_refused_joins_reason_is_said_with_nothing_a_terminal_acts_on() {
+    let reason = || "a\u{1b}[2Jb".to_owned();
+    let kinds = [
+        join::Unjoined::Word(reason()),
+        join::Unjoined::Here(reason()),
+        join::Unjoined::Unread(reason()),
+        join::Unjoined::Differs(reason()),
+    ];
+    for kind in kinds {
+        let said = unjoined(HEAD, "harness/heads.ts", Path::new("/gate"), &kind);
+        assert!(
+            !said.contains('\u{1b}') && said.contains("a [2Jb"),
+            "a refused join's reason reached the terminal with a character it acts \
+             on, or wasn't said: {kind:?} was told as {said:?}"
+        );
+    }
 }
 
 #[test]

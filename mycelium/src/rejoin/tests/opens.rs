@@ -168,7 +168,7 @@ async fn a_session_unlisted_is_written_as_the_session_known_since() {
     let mut windows = over.windows.take().expect("the hold's windows");
     let (node, target) = (over.node.clone(), over.target.clone());
     let seat = hold::named::seat(dir.path(), "win1");
-    // A folder under the name a seat is written by first, so no
+    // A folder under the name a session kept is written by first, so no
     // write of it lands.
     let writing = dir.path().join(".win1.seat");
     std::fs::create_dir(&writing).expect("the seat's first name is taken");

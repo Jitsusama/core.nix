@@ -7,7 +7,10 @@
   as carrying between them while every one lives, and names each held by such a word alone;
   holds the same way a hypha whose own record seats a session that is a live cell, lists with
   the dormant one whose seated cells are all dormant, and holds nothing by a seat whose
-  session is gone or parked;
+  session is gone or parked; holds the same way one a hypha with a live cell on it keeps
+  `nourishes` to, or that keeps `draws` or `fuses` to such a hypha, naming the tie, lists with
+  the dormant one whose carrier's cell is dormant, and holds nothing by a tie to a hypha no
+  cell is on;
   holds for half an hour the quest of a cell that went out of reach, and nothing by one its
   node says parked or one out of reach since more than ten minutes ahead of the clock; lists
   apart one its owner put down, and counts by its id one whose documents stay home; lists

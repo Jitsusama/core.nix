@@ -88,7 +88,7 @@ pub enum Takes {
     AtEachTry,
     /// Only where its session moved to another machine. Every try
     /// at the machine it joins runs the words it was given, as a
-    /// join through a room does: the way to the room may stand where
+    /// join through a machine does: the way to it may stand where
     /// no link of the node's own reaches the session's machine, and
     /// the node says no words once that link goes, so a way swapped
     /// for them would leave the window on words that reach nothing.

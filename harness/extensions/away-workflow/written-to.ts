@@ -130,3 +130,61 @@ export function outcomeOf(
 		askedAs === undefined ? {} : { reworded: true as const, askedAs };
 	return { asked: said, taken, ...ended, cause, ...other };
 }
+
+/** The log entry that says an ask was taken for the one its session took back. */
+export const ASKED_AGAIN_ENTRY = "away-ask-asked-again";
+
+/**
+ * What {@link ASKED_AGAIN_ENTRY} says: the ask, and the one it was
+ * taken for, which its session took back unless its `by` says a word
+ * of its person's ended it. Where it says `kept` or `over`, it says
+ * what became of an ask a line of its person's was written to.
+ */
+export interface AskedAgain extends WrittenOutcome {
+	/** The line asked now. */
+	readonly asked: string;
+	/** The line that ended, when it began, when it ended and by whose word. */
+	readonly taken: TakenAsk;
+	/**
+	 * Set where the line that ended gave way to another question its
+	 * session asked in its place, with no line of its person's between:
+	 * the one asked now is a new asking of the same want, known by a
+	 * count of its own. It says what the session asked, not how it was
+	 * said: a session reloaded in place holds wants from before a
+	 * count could be made anew, and says it under the old one until
+	 * it starts again. Counted to learn how often a session changes
+	 * what it asks (VV0WMB, 16 December 2026).
+	 */
+	readonly changed?: true;
+	/**
+	 * With `changed`, when a line or a pick of its person's, or their
+	 * key on an approval of its session's (approval-key.ts), first came
+	 * for the ask that gave way, where one had since it rose: the one
+	 * asked now is then a new ask, begun as it changed, that rings as
+	 * one does and says this time on its row. Left out, nothing of
+	 * theirs had come: the row keeps its start and rings nothing, and
+	 * each such is an ask changed under its row, silent (VV0WMB, 17
+	 * December 2026).
+	 */
+	readonly changedAfterPersonsWord?: string;
+}
+
+/**
+ * The log's record that `stood` gave way at `now` to the line `asked`,
+ * another question its session said in its place, with when what of
+ * its person's first came for it where anything had.
+ */
+export function changedOf(
+	stood: KeptWant,
+	asked: string,
+	now: Date,
+): AskedAgain {
+	const { said, since, firstSince, heardAt } = stood;
+	const gave = { said, since, at: now.toISOString() };
+	return {
+		asked,
+		taken: firstSince ? { ...gave, firstSince } : gave,
+		changed: true,
+		...(heardAt ? { changedAfterPersonsWord: heardAt } : {}),
+	};
+}

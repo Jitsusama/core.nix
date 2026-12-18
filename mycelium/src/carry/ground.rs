@@ -83,7 +83,7 @@ pub fn firm(
 /// What a machine a carry would go to is: one of the person's own, or a
 /// worker, which its link marks it or its own word says it is, that
 /// declares it takes carries or takes none. One of the person's own in
-/// the cloud is paid for, and a room its node names for agents is lent,
+/// the cloud is paid for, and a machine its node names for agents is lent,
 /// but a carry takes either as it takes any of theirs ([`Lent::at`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lent {
@@ -123,7 +123,7 @@ impl Lent {
 pub(crate) const STAYS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(24 * 30);
 
 /// Whether `machine` is cloud ground a carry takes as one of the person's
-/// own at `now`, as the realm last knew it: a room its node names for
+/// own at `now`, as the realm last knew it: a machine its node names for
 /// agents ([`for_agents`]), or a machine a provider's link didn't lend
 /// that says it is paid for or leaves, and is one of the person's own in
 /// the cloud ([`in_the_cloud`]). Easing carries to these and to none of
@@ -172,8 +172,8 @@ fn for_agents(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
 /// Whether `machine`, as it `said` itself, reaches a network `guarded`
 /// holds, so it keeps the worker's rules: always, by a probe, or as its
 /// node last reached it. Each is the machine's own word where a
-/// provider's link lent it, so a room that hides its reach passes, which
-/// only a mark the node holds itself would close.
+/// provider's link lent it, so an agents' machine that hides its reach
+/// passes, which only a mark the node holds itself would close.
 fn reaches_guarded(machine: &Machine, said: &Declared, guarded: &Guarded) -> bool {
     said.reach.iter().any(|network| guarded.may_hold(network))
         || said.probes.keys().any(|network| guarded.may_hold(network))
@@ -181,8 +181,8 @@ fn reaches_guarded(machine: &Machine, said: &Declared, guarded: &Guarded) -> boo
 }
 
 /// Whether a carry to `machine` is kept in the log of the person's own
-/// node: one a provider's link lent, a room included, though a carry
-/// counts a room as the person's own, or one a carry counts a worker.
+/// node: one a provider's link lent, an agents' machine included, though a
+/// carry counts one as the person's own, or one a carry counts a worker.
 #[must_use]
 pub fn kept_as_lent(machine: &Machine, guarded: &Guarded) -> bool {
     machine.worker || Lent::of(machine, guarded) != Lent::Not
@@ -191,8 +191,8 @@ pub fn kept_as_lent(machine: &Machine, guarded: &Guarded) -> bool {
 /// Whether a carried session starts on `machine`, one a provider's
 /// link lent ([`kept_as_lent`]): only where it says its launcher makes
 /// a carry's arrival a session (`starts_carried`), its own word as
-/// the realm last heard it. One saying nothing, as a room of a build
-/// before the word, starts none.
+/// the realm last heard it. One saying nothing, as an agents' machine of
+/// a build before the word, starts none.
 #[must_use]
 pub fn starts_carried(machine: &Machine) -> bool {
     (machine.declared.as_ref()).is_some_and(|said| !said.starts_carried.is_none())

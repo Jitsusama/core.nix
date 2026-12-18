@@ -201,11 +201,8 @@ impl<S: Store> Shared<S> {
         node.client_started = None;
         node.vouched = Some(Arc::new(vouched));
         node.carry_starts = Some(Arc::new(CarryStarts::of_one_begun(began)));
-        let (socket, here, stopped) = (
-            self.node.clone(),
-            self.machine.clone(),
-            self.stopped.clone(),
-        );
+        let (socket, here, stopped) =
+            (self.node.clone(), self.machine.clone(), self.stopped.flag());
         let by = ordered.by.clone();
         let timings = self.timings.clone();
         let telling = self.clone();

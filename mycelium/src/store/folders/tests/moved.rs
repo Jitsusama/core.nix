@@ -24,6 +24,9 @@ use super::super::{Folders, moves};
 use super::{read_as, scanned, store, write_over};
 use crate::store::{Changes, Store};
 
+#[cfg(target_os = "linux")]
+mod closed;
+
 /// Longer than a watch takes to tell of a change on a loaded machine,
 /// so a case that would hang fails.
 const WITHIN: Duration = Duration::from_secs(30);

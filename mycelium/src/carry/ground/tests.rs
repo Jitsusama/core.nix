@@ -1,6 +1,6 @@
 //! The cases of a carry's ground ([`super`]): the fence a session is
 //! judged to run in, where one lands, and which machine is a worker,
-//! one of the person's own in the cloud, or a room its node names for
+//! one of the person's own in the cloud, or a machine its node names for
 //! agents. The cases of the doors a carry gains, of where an agent
 //! may start, of a Mac's fence, of a fence that holds no agent, of
 //! an arrival that turns strict and of how a refusal quotes a
@@ -532,8 +532,8 @@ fn a_machine_its_node_names_for_agents_takes_any_carry_on_ground_as_firm() {
     ]);
     let here = declaring(Some(fences.clone()));
     let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
-    // Lent by a provider's link, leaving within the day, and named a
-    // room by its node.
+    // Lent by a provider's link, leaving within the day, and named
+    // for agents by its node.
     let mut machine = in_the_cloud(fences);
     machine.worker = true;
     let said = machine.declared.as_mut().expect("declared");
@@ -620,7 +620,7 @@ fn a_machine_reaching_a_guarded_network_by_a_probe_or_as_last_reached_stays_a_wo
 /// reaches `network`, and nothing else of itself, is held to a
 /// worker's rules and is given a worker's standing by its own
 /// word ([`Declared::held_as_worker`],
-/// [`Declared::given_as_worker`]); and what a room its node names
+/// [`Declared::given_as_worker`]); and what a machine its node names
 /// for agents is ([`Lent::at`]) that reaches it always, by a
 /// probe, and as its node last reached it, and last what a machine
 /// no link marks a worker is that says only that it reaches it.

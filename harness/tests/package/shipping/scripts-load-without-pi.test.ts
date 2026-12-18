@@ -100,6 +100,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-page-at-home.ts": () =>
 		import("../../../scripts/pi-page-at-home.ts"),
 	"scripts/pi-recall.ts": () => import("../../../scripts/pi-recall.ts"),
+	"scripts/pi-review-at-home.ts": () =>
+		import("../../../scripts/pi-review-at-home.ts"),
 	"scripts/pi-record.ts": () => import("../../../scripts/pi-record.ts"),
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
@@ -121,6 +123,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
+	"scripts/talk-sorted.ts": () => import("../../../scripts/talk-sorted.ts"),
 	"scripts/ts-import-specifiers.ts": () =>
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),

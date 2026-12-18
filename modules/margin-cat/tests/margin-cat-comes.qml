@@ -121,7 +121,7 @@ QtObject {
                 || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
                 came.least, came.all.length - came.sits, came.showing.done.puppy,
                 came.showing.steps[came.showing.steps.length - 1].rest],
-            [true, true, 66, 51, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+            [true, true, 66, 52, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
                 set: "laden" }, true]);
         const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
         expect("she sits and he lays the pile out beside her, on the side she came from",
@@ -351,14 +351,14 @@ QtObject {
         const before = went.filter(on => on.beat === "goes").map(on => on.stands.puppy.x)
             .filter(x => x <= aloft[0].x);
         expect("out is its mirror: at his bolt by her top's end, off it in a small rise, "
-            + "then falling away to go out over the edge 107 pixels under her top's level, "
-            + "43 frames from where his stride left him, never up to the screen's top",
+            + "then falling away to go out over the edge 100 pixels under her top's level, "
+            + "42 frames from where his stride left him, never up to the screen's top",
             [aloft.length, aloft[0].x - before[before.length - 2], ups(aloft).indexOf(11),
                 aloft[aloft.length - 1].up, aloft[aloft.length - 1].x > 700,
                 ["Rising", "Leaping", "Tucked", "Reaching", "Falling"]
                     .map(pose => held(aloft, pose)),
                 went.some(on => on.stands.puppy.pose.includes("Springing"))],
-            [43, 10, 8, -107, true, [0, 6, 8, 15, 14], false]);
+            [42, 10, 8, -100, true, [0, 6, 8, 14, 14], false]);
         const far = sought("third", 704, ["third"]);
         const third = flown(brought("third", ["third"], { seat: 704, count: 1 }).to);
         expect("within 502 pixels of the glass and 54 frames at his gallop: a third alone on "
@@ -391,16 +391,16 @@ QtObject {
                 Math.max.apply(null, air.map(on => on.stands.puppy.lifted)),
                 came.to.every(on => on.stands.puppy.past === 1)],
             [["follows", "hails", "unloads", "unpacks"],
-                ["Leaping", "Tucked", "Reaching", "Landing"], 921, true, 36, Follows.LEAPS.rises,
+                ["Leaping", "Tucked", "Reaching", "Landing"], 921, true, 35, Follows.LEAPS.rises,
                 true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [199, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [198, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [199, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [198, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "

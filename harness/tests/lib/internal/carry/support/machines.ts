@@ -10,6 +10,7 @@ import {
 	mkdtempSync,
 	realpathSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,6 +44,10 @@ export function removeAll(made: string[]): void {
 	for (const dir of made.splice(0))
 		rmSync(dir, { recursive: true, force: true });
 }
+
+/** Whether anything lies at `path`, said so a failed expect names which. */
+export const lies = (path: string) =>
+	statSync(path, { throwIfNoEntry: false }) ? "there" : "gone";
 
 /** A bare origin holding `main` with one commit. */
 export async function bareOrigin(made: string[]): Promise<string> {

@@ -839,19 +839,12 @@ other drawing it's held to the top as it was, and so is a leap that begins or en
 the screen's top, which is drawn at the top throughout, so she never snaps up and back as
 its drawings change. A key that ends a play mid-leap finds her in the air over her
 window: she comes down onto it and lands, as the leap would have, and neither grabs at a
-corner nor shakes a fall off. A hop where she sits is five cells high, ten rows
-of her and all the gap's height she doesn't fill, and a hop along her window's top
-four, where they were one or two, then three while her rising and falling drawings
-stood taller. Her
-crouch is three rows down from standing, where it was five, and her gallop's drawings keep
-her whole trunk too. Through her gallop her head keeps near level, her ears' tips within
-two rows from one drawing to the next, where they fell six from her launch to her flight:
-launched she's two rows lower over her push, and in flight she holds her head up over her
-reach. Her head's edge and her tail's tip, which the side of two of its drawings cut off,
-are drawn whole.
+corner nor shakes a fall off. A hop where she sits is five cells high and a hop along her
+window's top four. Her crouch is three rows down from standing, and her gallop's drawings
+keep her whole trunk too, her ears' tips within two rows from one drawing to the next.
 
-The yarn's thread was a few pixels drawn on the ball, the same wherever it rolled. Her paw
-keeps its end now where she pinned the ball, and the shell lays it from there to the ball,
+Her paw keeps the yarn's thread's end where she pinned the ball, and the shell lays it from
+there to the ball,
 as long as the ball has rolled (`README.md`, Her Yarn). The ball turns as a wheel does, an
 eighth of a turn a drawing, and lies as it stopped, each of its four drawings plainly
 another. Since 16 Dec it drops in from above, wound, with no thread.
@@ -861,10 +854,9 @@ frame, coming in from the edge, while the lying yarn fades beside it: nothing wa
 the fade and then appears (his word of ~18:27Z, "I want to make sure that things don't ever
 just pop into view, I want them to be brought in").
 
-The snake was her string, a line lying in waves and drawn thicker that afternoon, which
-made it worse. A string couldn't be drawn to read as one at her size, so what she chases is
-a butterfly: it flies in six cells off the ground, comes down by her paws with its wings
-spread, and each time she runs after it and leaps at it, it's off again from under her
+The snake was her string. A string couldn't be drawn to read as one at her size, so what
+she chases is a butterfly: it flies in six cells off the ground, comes down by her paws with
+its wings spread, and each time she runs after it and leaps at it, it's off again from under her
 nose, then away over the screen's edge. It's up already as it comes over it and still up as
 it goes off, never along the ground there, and its wings beat about 90 ms a
 drawing however slowly it's going, so it never glides on still wings. She never pins it;
@@ -1571,8 +1563,8 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-At 19:24Z: "the bag on his back doesn't look great". It's a canvas pack now, across his
-trunk, bigger than a letter laid. At 16:33Z: "he holds a letter smaller than the ones that
+At 19:24Z: "the bag on his back doesn't look great". It's a canvas bag now, across his
+back, bigger than a letter. At 16:33Z: "he holds a letter smaller than the ones that
 are put down which looks like shit". It's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
@@ -1603,5 +1595,15 @@ are put down which looks like shit". It's drawn over him now, whole.
   feelers reach out before it"
 - Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, held under The
   Puppy Brings the Letters.
+
+### The Puppy Against the Kitty
+
+Joel, 2026-12-17 23:10Z: "the puppy currently has way less care and attention than the kitty
+in so many ways, timing, sizing, animation quality. Even his bag changes sizes when it is on
+or off him."
+
+- Held by `margin-cat-pets.qml`: "his bag is the laid bag's own pixels wherever he has it"
+- Owed since 2026-12-17: timing, his holds on her beat; sizing, one sit as big as he reads
+  stood; animation quality, his set-off, his halt, and his bag carried down in sight.
 
 [design]: ../../docs/design.md

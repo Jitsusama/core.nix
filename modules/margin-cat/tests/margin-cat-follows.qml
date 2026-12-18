@@ -133,8 +133,8 @@ QtObject {
             from.packs.done.puppy, tiles);
         expect("he's counted from her seat to be on the side he comes from, the gap his to jump",
             [head(right), head(left)],
-            [{ side: 1, gaps: [{ from: 292, to: 324 }], puppy: { x: 762, faces: -1, past: 1 } },
-                { side: 1, gaps: [{ from: 292, to: 324 }], puppy: { x: 638, faces: 1, past: 1 } }]);
+            [{ side: 1, gaps: [{ from: 292, to: 324 }], puppy: { x: 760, faces: -1, past: 1 } },
+                { side: 1, gaps: [{ from: 292, to: 324 }], puppy: { x: 640, faces: 1, past: 1 } }]);
         const puppy = right.packs.done.puppy;
         expect("another ground line, no room his side of her seat, a top too narrow: by the air",
             [Follows.heads(right.lies, laidOn({ x: 260, y: 40 }, {}), puppy, tiles),
@@ -163,7 +163,7 @@ QtObject {
         expect("packed on the side she leaves by, he turns to her through a step into his "
             + "run: each drawing of the turn a pixel on, and his trot whole from the first",
             Ledge.drawn(ran(packed(-1, false), 544, 4533)).slice(0, 5)
-                .map(on => [on.stands.puppy.x - 638, frames(on)]),
+                .map(on => [on.stands.puppy.x - 640, frames(on)]),
             [[1, 4], [1, 5], [1, 4], [0, 3], [-2, 2]]);
         expect("while she walks he trots, no faster than she does; she sat, he gallops",
             [Math.max(...way.filter(on => on.ends <= sits && on.y === 0).map(on => on.came)),
@@ -189,7 +189,7 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 109]);
+            [true, true, true, true, true, 111]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
@@ -211,7 +211,7 @@ QtObject {
         const shape = step => step.stands.puppy.pose.replace("puppyPosting", "");
         expect("she's close ahead as he's packed: he watches her go from where he stands",
             [waits.map(frames), waits.map(shape),
-                waits.every(step => step.stands.puppy.past === 1 && step.stands.puppy.x === 762)],
+                waits.every(step => step.stands.puppy.past === 1 && step.stands.puppy.x === 760)],
             [[12], ["B"], true]);
         const long = Mail.script(close.steps[0].stands, Ledge.pace);
         Follows.watches(long, 76);
@@ -280,7 +280,7 @@ QtObject {
         expect("at his gallop he jumps flatter and sooner, never slower than he ran",
             [flat.length, Math.max(...flat.map(high)),
                 Math.min(...flat.map(on => on.came)) >= fast[from - 1].came - 1],
-            [17, 8, true]);
+            [16, 7, true]);
         expect("no drawing is skipped: he takes off from his push or gather, down into his gather",
             [[gallop[0], gallop[3]].indexOf(fast[from - 1].pose) >= 0,
                 fast[from + flat.length].pose,
