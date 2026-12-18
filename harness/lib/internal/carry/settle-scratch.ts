@@ -360,8 +360,6 @@ interface Pass extends Went {
 	readonly newer: readonly string[];
 	/** The files the landing left unlaid, a newer one standing there. */
 	readonly unlaid: readonly string[];
-	/** The folders right in the scratch that the hypha's share names. */
-	readonly shared: readonly string[];
 	/** Whether an asking before this one named an entry that would go. */
 	readonly listed: boolean;
 	readonly now: () => number;
@@ -383,10 +381,34 @@ function said(
 const within = (path: string, folder: string): boolean =>
 	path === folder || path.startsWith(`${folder}/`);
 
+/** Why nothing goes where what the hypha shares can't be read. */
+const SHARE_UNREAD =
+	"This machine's record of what its hypha shares can't be read, so which folders of the scratch are named for sharing can't be told.";
+
+/** What marks a folder the share moved aside beside itself (mycelium's ended.rs). */
+const MOVED_ASIDE = ".before-share-";
+
 /**
- * Why the entry `name` stays whatever a look through it finds, by
- * what the asking read once: a file of it standing newer here, one
- * the landing left unlaid, or the hypha's share naming it.
+ * Why the hypha's share keeps the entry `name`, as its record reads
+ * now: a folder named between two reads of it is shared by then. A
+ * folder the share moved aside when another machine's took its place
+ * is the only copy of what it held, and stays too.
+ */
+function sharedNow(pass: Pass, name: string): string | undefined {
+	if (name.startsWith(".") && name.includes(MOVED_ASIDE)) {
+		return "Its hypha's share moved it aside here when another machine's copy took its place, so this machine holds the only copy of it.";
+	}
+	const shared = pass.asked.shared(pass.hypha);
+	if (shared === "unread") return SHARE_UNREAD;
+	return shared.includes(name)
+		? "Its hypha's share names it for sharing, so a file removed from it here is taken away on every machine sharing it."
+		: undefined;
+}
+
+/**
+ * Why the entry `name` stays whatever a look through it finds: a
+ * file of it standing newer here, one the landing left unlaid, or
+ * the hypha's share keeping it.
  */
 function staysUnlooked(pass: Pass, name: string): string | undefined {
 	const newer = pass.newer.find((one) => within(one, name));
@@ -397,9 +419,7 @@ function staysUnlooked(pass: Pass, name: string): string | undefined {
 	if (unlaid !== undefined) {
 		return `${pass.rests.on} left ${quoted(unlaid)} unlaid, a newer one standing there, so this machine holds the only copy of it as it went.`;
 	}
-	return pass.shared.includes(name)
-		? "Its hypha's share names it for sharing, so a file removed from it here is taken away on every machine sharing it."
-		: undefined;
+	return sharedNow(pass, name);
 }
 
 /** Why the entry at `path` stays for what a `looked` through it found, or its bytes. */
@@ -461,8 +481,10 @@ async function shedOne(pass: Pass, name: string): Promise<Became> {
 		said(asked, hypha, now, { ...line, did: "listed", ...looked, why: FIRST });
 		return "listed";
 	}
-	const seated = asked.seated(hypha, "");
-	if (seated !== undefined) return stays(seated);
+	// Each read again, nearest the removal: a session seated, or the
+	// folder named for sharing, since the asking began keeps it.
+	const kept = asked.seated(hypha, "") ?? sharedNow(pass, name);
+	if (kept !== undefined) return stays(kept);
 	const folder = heldFolder(top);
 	if (folder === undefined) return stays(`${top} ${NOT_HELD}.`);
 	try {
@@ -597,12 +619,7 @@ async function passOf(
 	// None is left out: the session carried may have come back since.
 	const seated = asked.seated(hypha, "");
 	if (seated !== undefined) return { why: seated };
-	const shared = asked.shared(hypha);
-	if (shared === "unread") {
-		return {
-			why: "This machine's record of what its hypha shares can't be read, so which folders of the scratch are named for sharing can't be told.",
-		};
-	}
+	if (asked.shared(hypha) === "unread") return { why: SHARE_UNREAD };
 	const listed = existsSync(listedMark(asked.state));
 	const copy = ownCopy(asked, done, top, rests);
 	if ("why" in copy) return copy;
@@ -616,7 +633,6 @@ async function passOf(
 		rests,
 		newer,
 		unlaid: unlaid ?? [],
-		shared,
 		listed,
 		now,
 		went: (path) => holds.has(path) || made.some((one) => within(path, one)),

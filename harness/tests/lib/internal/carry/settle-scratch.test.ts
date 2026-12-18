@@ -35,6 +35,8 @@ const ONLY =
 	"is neither in the archive that went nor made again by this machine's rules, so this machine holds the only copy of it.";
 const LINKED =
 	"A link stands on the way to the scratch or to its handover folder, so what lies there may be another's.";
+const SHARED =
+	"Its hypha's share names it for sharing, so a file removed from it here is taken away on every machine sharing it.";
 const FIRST =
 	"No settle on this machine had named an entry of a scratch that would go, so this one names it and takes none. The same asking made again takes it.";
 
@@ -252,20 +254,51 @@ describe("an entry of a scratch a session left", () => {
 	it("stays where its hypha's share names it, since a file removed from it goes on every machine sharing it", async () => {
 		const at = await machineThatListed();
 		const { scratch, from } = await left(at);
-		const asks: string[] = [];
+		const asks = new Set<string>();
 
 		const { lines } = await asked(at, from, {
 			shared: (hypha) => {
-				asks.push(hypha);
+				asks.add(hypha);
 				return ["handover", "runs"];
 			},
 		});
 
-		expect(stayed(lines, scratch)).toEqual({
-			runs: "Its hypha's share names it for sharing, so a file removed from it here is taken away on every machine sharing it.",
-		});
-		expect(asks).toEqual([A]);
+		expect(stayed(lines, scratch)).toEqual({ runs: SHARED });
+		expect([...asks]).toEqual([A]);
 		expect(standing(scratch)).toEqual(["handover", "runs", "tmp"]);
+	});
+
+	it("stays where its hypha's share came to name it after the asking began, read again as late as its removal", async () => {
+		const at = await machineThatListed();
+		const { scratch, from } = await left(at);
+		let named = false;
+
+		const { lines } = await asked(at, from, {
+			openIn: async (path) => {
+				named ||= path === join(scratch, "runs");
+				return undefined;
+			},
+			shared: () => (named ? ["runs"] : []),
+		});
+
+		expect(stayed(lines, scratch)).toEqual({ runs: SHARED });
+		expect(standing(scratch)).toEqual(["handover", "runs", "tmp"]);
+	});
+
+	it("stays where its hypha's share moved it aside for another machine's copy, named as that", async () => {
+		const at = await machineThatListed();
+		const aside = ".runs.before-share-20261218T093000Z";
+		const { scratch, from } = await left(at);
+		disk.mkdirSync(join(scratch, aside));
+		disk.writeFileSync(join(scratch, aside, "log.txt"), "ran\n");
+
+		const { lines } = await asked(at, from);
+
+		expect(stayed(lines, scratch)).toEqual({
+			[aside]:
+				"Its hypha's share moved it aside here when another machine's copy took its place, so this machine holds the only copy of it.",
+		});
+		expect(standing(scratch)).toEqual([aside, "handover", "tmp"]);
 	});
 
 	it("stays where it couldn't be read through in time", async () => {
