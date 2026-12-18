@@ -20,4 +20,5 @@ profile of theirs.
   text or bytes, written to its standard input.
 - **`page-at-home.ts`**: what the program a home machine's act runs
   (`scripts/pi-page-at-home.ts`) is asked, held to the hosts its row
-  lists, and whether the page it read ended on a sign-in.
+  lists and the addresses it names under one, and whether the page
+  it read ended on a sign-in.
