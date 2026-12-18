@@ -44,7 +44,7 @@ fn landing() -> Vec<String> {
         .command
 }
 
-// KP0L6A's ruling of 18 December 2026: a landed parked hold whose
+// A landed parked hold whose
 // `pi --session` fails as a program does not run the arrival again,
 // and says what it tried. The launcher stands for the program a
 // start runs, as on a machine whose node starts each through one, so
