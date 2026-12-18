@@ -328,7 +328,7 @@ QtObject {
     // drawing, a thing hoisted on a wire (a real niri, 2026-12-17).
     function rounds(expect) {
         const found = (from, tile, x, around) => Comes.climbs(from.lies, laidOn(tile, x, {}),
-            from.packs.done.puppy, { tiles: around, perch: from.perch });
+            from.packs.done.puppy, { tiles: around, perch: from.perch, floor: tiles.floor });
         const kinds = head => head.legs.map(leg => leg.hops
             ?? (leg.leaves ? "leaves" : leg.out ? "out" : leg.turns ? "turns" : "runs"));
         const up = found(packed("under", 300, { side: 1 }), "over", 240, glass);
@@ -343,13 +343,16 @@ QtObject {
         const thirds = [tiles.west, tiles.midOver, tiles.midUnder, tiles.east];
         const mid = found(packed("midUnder", 704, { side: 1 }), "midOver", 650, thirds);
         const come = packed("over", 300, { side: 1 });
+        const lower = found(packed("midOver", 704, { side: 1 }), "midUnder", 650, thirds);
         expect("a stack alone: out and in by a bound each; one in a middle column has no "
-            + "way to an edge from its lower row, and he hops as he did; come to her top, "
-            + "the top he left kept yet, he has no way round left",
+            + "way to an edge from its lower row: up it he drops to the floor first, down "
+            + "it he hops as he did; come to her top, the top he left kept yet, he has no "
+            + "way round left",
             [lone.side, kinds(lone), lone.legs[1].bound, lone.legs[2].bound, kinds(mid),
-                Comes.rounds(come.lies, laidOn("over", 240, {}), come.packs.done.puppy,
-                    { tiles: glass, perch: tiles.under })],
-            [1, ["leaves", "out", "runs"], true, true, ["turns", "backs", "runs"], null]);
+                kinds(lower), Comes.rounds(come.lies, laidOn("over", 240, {}),
+                    come.packs.done.puppy, { tiles: glass, perch: tiles.under })],
+            [1, ["leaves", "out", "runs"], true, true, ["runs", "drops", "leaves", "out", "runs"],
+                ["turns", "backs", "runs"], null]);
         // From a lower row to the next column's top, and from the floor,
         // where a row landed with its window closed (Grounds.falls).
         const across = found(packed("under", 300, { side: 1 }), "tall", 1040, glass);
@@ -387,6 +390,118 @@ QtObject {
             return { all, hid: hid.length, out: all[all.indexOf(hid[0]) - 1],
                 back: all[all.lastIndexOf(hid[hid.length - 1]) + 1] };
         };
+        // Up from a middle column's lower row no edge is shared, and he sprang a
+        // window's height on a wire. As she climbs he drops to the floor and gallops
+        // to his run-up short of the screen's edge, waits for her there, and goes
+        // round once she's whole on her top (E6N55C, 2026-12-18: "he never springs
+        // up a window's height; up is always by going round").
+        const chained = [["midOver", 650], ["west", 250]].map(([d, e]) => {
+                const from = packed("midUnder", 704, { side: 1 });
+                const head = found(from, d, e, thirds);
+                const lies = Letters.laid(laidOn(d, e, { side: head.side }));
+                const want = more => Object.assign({ along: more }, off, { side: head.side });
+                const told = (legs, more) => paced(lies, { chase: Object.assign({ legs,
+                    pace: 2 }, more) });
+                // Her plan a minute long, he'd be by her before she sits: he waits.
+                const waits = { her: 300, left: 60000, waits: true, faces: 1 };
+                const start = Waits.raised(Mail.relaid(from.packs.done, head.side,
+                    head.puppy), head.puppy.lifted);
+                const one = Posts.shows(start, want("there waits to drop"),
+                    told(head.legs, waits));
+                // From a third's middle she sits 5.67 s after he has packed, and sat
+                // by the corner 2.12 s (her rule, 2026-12-18): he can't beat her.
+                const runs = [5670, 2120].map(left => frames(Posts.shows(start,
+                    want("there waits to drop"), told(head.legs, Object.assign({}, waits,
+                        { left })))));
+                // She on his row yet, a hundred pixels out from him on his way to its end.
+                const barred = frames(Posts.shows(start, want("there waits to drop"),
+                    told(head.legs, Object.assign({}, waits, { her: start.puppy.x + 100,
+                        over: head.puppy.lifted }))));
+                const again = Comes.climbs(lies, laidOn(d, e, {}), one.done.puppy,
+                    { tiles: thirds, perch: from.perch, floor: tiles.floor });
+                const two = Posts.shows(one.done, want("there waits"), told(again.legs, waits));
+                const old = Hops.heads(from.lies, laidOn(d, e, {}), from.packs.done.puppy,
+                    { tiles: thirds, perch: from.perch });
+                const olds = Letters.laid(laidOn(d, e, { side: old.side }));
+                const wants = more => Object.assign({ along: more }, off, { side: old.side });
+                const waited = Posts.shows(Waits.raised(Mail.relaid(from.packs.done, old.side,
+                    old.puppy), old.puppy.lifted), wants("there waits"),
+                paced(olds, { chase: Object.assign({ legs: old.legs, pace: 2 }, waits) }));
+                const went = frames(Posts.shows(waited.done, wants("there"),
+                    paced(olds, { chase: { legs: old.legs, pace: 2, her: 0, left: 0 } })));
+                const all = frames(Posts.shows(two.done, want("there"),
+                    told(again.legs, { her: 0, left: 0 })));
+                const dropped = frames(one);
+                const low = dropped[dropped.length - 1].up;
+                const fell = dropped.filter(on => on.up < dropped[0].up - 12 && on.up > low + 12);
+                return { kinds: [kinds(head).join(), kinds(again).join()], side: head.side,
+                    took: [dropped.length, frames(two).length, all.length, went.length],
+                    squats: dropped.some(on => /Squat|Leaping|Tucked/.test(on.pose)),
+                    bars: barred.map(on => [on.x - start.puppy.x, on.up - dropped[0].up])
+                        .filter((on, nth, all) => nth === all.length - 1 || on[1] !== 0),
+                    arc: runs[0].slice(runs[0].findIndex(on => on.up > dropped[0].up) - 1),
+                    ran: runs.map(run => {
+                        const air = run.filter(on => [dropped[0].up, low, 0]
+                            .every(level => Math.abs(on.up - level) >= 12));
+                        const lit = run.findIndex(on => Math.abs(on.up - low) < 1);
+                        return [run.length, run.some(on => /Sat|Landing|Wag$/.test(on.pose)
+                            && on.up < -12), run.some(on => /Squat|Leaping|Tucked/
+                            .test(on.pose)), air.length > 0, Math.max(...air.map(on => on.x))
+                            - Math.min(...air.map(on => on.x)),
+                        run.slice(lit, lit + 4).map((on, nth, some) => (nth === 0 ? 0
+                            : Math.abs(on.x - some[nth - 1].x))).slice(1).join(),
+                        run[run.length - 1].x, run[run.length - 1].up];
+                    }),
+                    held: [Math.max(...dropped.map(on => on.up)) - dropped[0].up,
+                        Math.max(...fell.map(on => on.x)) - Math.min(...fell.map(on => on.x)),
+                        two.done.puppy.pose.replace("puppyPosting", ""),
+                        dropped.concat(all).some(on => /Springing/.test(on.pose)),
+                        all[all.length - 1].x, all[all.length - 1].up] };
+            });
+        expect("where her plan leaves him no wait, as up a stack on his laptop's thirds, "
+            + "he goes it in one run of 6.6 s: at his canter to his row's end and off it "
+            + "in one arc with no squat, then straight down, on from his drop at his race "
+            + "from the first frame, never sat, stood or hailing under her level; to the "
+            + "next top he'd be there before her from a third's middle, and waits",
+            chained.map(way => way.ran),
+            [[[395, false, false, true, 0, "8,8,8", 44, 0],
+                [395, false, false, true, 0, "8,8,8", 44, 0]],
+            [[243, false, false, true, 0, "1,8,8", 104, -868],
+                [354, false, false, true, 0, "8,8,8", 44, 0]]]);
+        // Off the end he's thrown: up his stride's four pixels and on down, never
+        // still in the air (E6N55C, 2026-12-18: "the cure is an arc").
+        const arcs = chained[0].arc;
+        expect("off his row's end he rises four pixels and passes its level twelve frames "
+            + "on, across the gap by then and no frame faster than the one before, in "
+            + "his push and his flying drawing; from there his drop's, each frame "
+            + "further down than the last and by more",
+            [Math.max(...arcs.slice(0, 14).map(on => on.up)) - arcs[0].up, arcs.slice(1, 13)
+                .every(on => on.up >= arcs[0].up), arcs[13].up < arcs[0].up,
+            arcs.slice(2, 14).every((on, nth) => Math.abs(on.x - arcs[nth + 1].x)
+                    <= Math.abs(arcs[nth + 1].x - arcs[nth].x)), arcs[12].x === arcs[40].x,
+            arcs.slice(1, 13).map(on => on.pose.replace(/^puppy/, ""))
+                .filter((pose, nth, all) => pose !== all[nth - 1]).join(),
+            arcs[13].pose, arcs.slice(14, 40).every((on, nth) => arcs[nth + 13].up - on.up
+                    >= arcs[nth + 12].up - arcs[nth + 13].up)],
+            [4, true, true, true, true, "BoltingA,BoltingB", "DroppingA", true]);
+        expect("up a middle column's stack, and from its lower row to the next column's "
+            + "top: to his row's end, a drop down the gap to the floor and along it, and "
+            + "round from there by the edge with the shorter way, found anew as he waits",
+            chained.map(way => [way.kinds, way.side]),
+            [[["runs,drops,leaves,out,runs", "leaves,out,runs"], 1],
+                [["runs,drops,leaves,out,runs", "leaves,out,runs"], -1]]);
+        expect("waiting too he's off his row's end the one way, no squat: he rises no more "
+            + "than his stride's four pixels, falls in the gap alone, never springs, "
+            + "waits sat on the floor and halts at his bag's place on her top",
+            chained.map(way => way.held.concat(way.squats)),
+            [[4, 0, "Sat", false, 44, 0, false], [4, 0, "Sat", false, 44, 0, false]]);
+        expect("never past her: she on his row yet between him and its end, he goes after "
+            + "her as far as that end and doesn't drop while she's there",
+            chained.map(way => way.bars), [[[142, 0]], [[263, 0]]]);
+        expect("where he'd be by her before she sits he waits on the floor: 3.7 s from his "
+            + "set-off to sat there up the stack, and from her whole on her top to his "
+            + "halt 5.2 s and 4.1, where his spring took 4.6 and 4.2",
+            chained.map(way => way.took), [[219, 14, 312, 278], [243, 14, 247, 252]]);
         const air = /Springing|Dropping|Squatting|Landing/;
         const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),
             gone(packed("over", 300, { side: 1 }), "under", 240, glass)];

@@ -4,6 +4,10 @@
 //! this is the entry an hour of them is counted by, one for each
 //! to-do so listed again, with the seconds since his Done. A Done
 //! that reached no session leaves no other record anywhere.
+//!
+//! And that he meets a question again after his answer, nothing
+//! become of that (window/finding/asking.rs): one entry for each
+//! answer, as its answers float for him again.
 
 use super::{Journal, Weight, kept};
 
@@ -18,6 +22,19 @@ impl Journal {
         let fields = [
             ("PORTAL_TODO_BACK", "untaken".to_owned()),
             ("PORTAL_TODO_SECONDS", seconds.to_string()),
+        ];
+        self.send(Weight::Odd, &message, &fields);
+    }
+
+    /// Says a question of the session called `by` has its answers
+    /// before him again `seconds` after he answered it, untaken.
+    pub fn answer_untaken(&self, by: &str, seconds: i64) {
+        let by = kept(by);
+        let back = "a question is back in the window after his answer, untaken";
+        let message = format!("{back}: {by}'s, {seconds} s on");
+        let fields = [
+            ("PORTAL_ANSWER_BACK", "untaken".to_owned()),
+            ("PORTAL_ANSWER_SECONDS", seconds.to_string()),
         ];
         self.send(Weight::Odd, &message, &fields);
     }
@@ -39,6 +56,22 @@ mod tests {
         let back = entry.contains("\nPORTAL_TODO_BACK=untaken\n");
         assert!(back, "what it is, as a field: {entry}");
         let seconds = entry.contains("\nPORTAL_TODO_SECONDS=61\n");
+        assert!(seconds, "the seconds, as a field: {entry}");
+        gone(&folder);
+    }
+
+    #[test]
+    fn a_question_back_after_his_answer_is_an_entry_that_says_whose_and_how_long_on() {
+        let (heard, journal, folder) = listening("answer-untaken");
+        journal.answer_untaken("The Mirror\nBuilds", 75);
+        let entry = next(&heard).expect("an entry for the question back");
+        let said = "MESSAGE=a question is back in the window after his answer, untaken: ";
+        assert!(entry.starts_with(said), "what it says: {entry}");
+        assert!(entry.contains("'s, 75 s on\n"), "whose, how long: {entry}");
+        assert!(!entry.contains("Mirror\nBuilds"), "a name on two lines");
+        let back = entry.contains("\nPORTAL_ANSWER_BACK=untaken\n");
+        assert!(back, "what it is, as a field: {entry}");
+        let seconds = entry.contains("\nPORTAL_ANSWER_SECONDS=75\n");
         assert!(seconds, "the seconds, as a field: {entry}");
         gone(&folder);
     }

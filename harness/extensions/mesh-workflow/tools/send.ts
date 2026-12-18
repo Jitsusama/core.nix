@@ -66,10 +66,10 @@ import { sayNotMine } from "./need-sent-on.ts";
 import * as noAnswer from "./no-answer.ts";
 import { peersNamed, reach, unheardOf } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
-import { askerWent } from "./send-gone-asker.ts";
+import { askerWent, writtenAs } from "./send-gone-asker.ts";
 import { knownLately } from "./send-known-lately.ts";
 import { stopsText } from "./stop.ts";
-import { unheardText } from "./unheard.ts";
+import { unheardRead } from "./unheard.ts";
 
 /** What mesh_send hands back beside its words. */
 export interface SendDetails {
@@ -745,8 +745,8 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// An asker that lived on a linked machine and has gone leaves no
 	// presence behind, so it isn't known by its asking: what is written
 	// to it is read by nobody (KP0L6A, 3 December), unless the records
-	// say its session answers elsewhere or lives on a machine gone quiet:
-	// then it is written there, or kept for it (send-gone-asker.ts).
+	// say its session answers elsewhere or say no end of its cell: then
+	// it is written there, or kept for it (send-gone-asker.ts).
 	const went = asker
 		? await askerWent(at, asker, allowed, standing)
 		: undefined;
@@ -754,13 +754,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const goneText = askerGone.map(({ refused }) => refused).join(" ");
 	const written = went !== undefined && "as" in went ? went : undefined;
 	if (written) notes.push(written.note);
-	const unbarred = written
-		? [
-				...new Set(
-					allowed.map((group) => (group === written.to ? written.as : group)),
-				),
-			]
-		: allowed;
+	const unbarred = writtenAs(allowed, written);
 	// An answer read by nobody doesn't count as the question handed, so its
 	// last asking is still to come once its asker is back (round 000002 on
 	// #2790, A).
@@ -788,7 +782,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// An address with no presence at this instant that this mesh heard
 	// from lately is written to.
 	const lately = knownLately(at, nowhere, Date.now());
-	const unheard = nowhere.filter((group) => !lately.includes(group));
+	// The rest go by what the records know: a cell no record says ended
+	// is written to and kept, and the others are left out (unheard.ts).
+	const { unheard, unheardSaid, unended, unendedNotes } = await unheardRead(
+		at,
+		nowhere.filter((group) => !lately.includes(group)),
+		everyone,
+	);
+	notes.push(...unendedNotes);
 	// No peer can join a group longer than one may run, nor any part of
 	// it, so what is written there would be read by nobody, ever.
 	const tooLong = unbarred.filter(
@@ -810,9 +811,6 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			!tooLong.includes(group) &&
 			!askerGone.some(({ to: gone }) => gone === group),
 	);
-	// Each said as it stands where the records know it as a cell's.
-	const unheardSaid =
-		unheard.length > 0 ? await unheardText(at, unheard, everyone) : undefined;
 	if (to.length === 0) {
 		const why = [
 			...(unheardSaid === undefined ? [] : [unheardSaid]),
@@ -926,6 +924,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		at.presences.refusal,
 		known,
 		lately,
+		unended,
 	);
 	notes.unshift(...reachNotes);
 	const glancing = stops.filter(({ stopper }) => reaches(message, stopper, -1));

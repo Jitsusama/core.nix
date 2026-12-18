@@ -2,7 +2,8 @@
  * The record a machine keeps of a session that left it
  * (lib/internal/carry/left-record.ts): what it says of a carry from
  * both ends' words, each thing it names as keeping the session from
- * being whole elsewhere, and what is read back of one on disk.
+ * being whole elsewhere, what its landing counted of a scratch sent
+ * ahead, and what is read back of one on disk.
  */
 
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -344,6 +345,141 @@ describe("the record a machine keeps of a session that left it", () => {
 			whole: false,
 			lacks: ["No word of its landing has reached this machine."],
 		});
+	});
+});
+
+/** The sum a carry's last walk said of its scratch in all. */
+const SUM = "c".repeat(64);
+
+/**
+ * A done file of a carry that followed its second pass ahead: three
+ * files changed since, forty in all, but for what `over` says of all.
+ */
+const followed = (over: Record<string, unknown> = {}) =>
+	done({
+		scratch: {
+			file: `${SESSION}.scratch.tar`,
+			files: 3,
+			bytes: 120,
+			stayed: [],
+			stayedNeeded: 0,
+			ahead: {
+				after: 2,
+				gone: [],
+				files: 40,
+				bytes: 9000,
+				sha256: SUM,
+				...over,
+			},
+		},
+	});
+
+/** What tern said of a scratch it placed, having counted `counted` in it. */
+const placed = (counted?: Record<string, unknown>) =>
+	landing({
+		scratch: {
+			laid: true,
+			files: 40,
+			bytes: 9000,
+			stayed: [],
+			stayedNeeded: 0,
+			...(counted === undefined ? {} : { counted }),
+		},
+	});
+
+describe("the record of a session whose scratch followed a pass sent ahead", () => {
+	it("says whole where its landing counted what its done file says left, and keeps the count", () => {
+		const counted = { files: 40, bytes: 9000, sha256: SUM };
+
+		const said = record({ done: followed(), landing: placed(counted) });
+
+		expect(said.lacks).toEqual([]);
+		expect(said.whole, "one sum holds both ends").toBe(true);
+		expect(said.counted).toEqual(counted);
+		expect(said.went, "the scratch in all, not what changed").toEqual({
+			files: 40,
+			bytes: 9000,
+		});
+	});
+
+	it.each([
+		[
+			"fewer files",
+			{ files: 39, bytes: 9000, sha256: SUM },
+			"Its landing counted 39 files, 9000 bytes of its scratch, and 40 files, 9000 bytes left here, so its scratch isn't whole there.",
+		],
+		[
+			"other bytes",
+			{ files: 40, bytes: 9001, sha256: SUM },
+			"Its landing counted 40 files, 9001 bytes of its scratch, and 40 files, 9000 bytes left here, so its scratch isn't whole there.",
+		],
+		[
+			"as many under another sum",
+			{ files: 40, bytes: 9000, sha256: "d".repeat(64) },
+			"Its landing counted the 40 files, 9000 bytes that left under another sum, so a path or a size differs there.",
+		],
+	])("is not whole where its landing counted %s", (_what, counted, lack) => {
+		const said = record({ done: followed(), landing: placed(counted) });
+
+		expect(said.whole, "the counts differ").toBe(false);
+		expect(said.lacks).toEqual([lack]);
+		expect("counted" in said, "no count is kept as holding").toBe(false);
+	});
+
+	it.each([
+		["no count", undefined],
+		["a count with no sum", { files: 40, bytes: 9000 }],
+	])("is not whole where its landing says %s", (_what, counted) => {
+		const said = record({ done: followed(), landing: placed(counted) });
+
+		expect(said.lacks).toEqual([
+			"Its landing says no count of the scratch that was sent ahead of it, so nothing holds what it placed against the 40 files, 9000 bytes that left.",
+		]);
+	});
+
+	it("is not whole where its done file gives no sum of the scratch in all", () => {
+		const said = record({
+			done: followed({ sha256: undefined }),
+			landing: placed({ files: 40, bytes: 9000, sha256: SUM }),
+		});
+
+		expect(said.lacks).toEqual([
+			"Its done file says its scratch followed a pass sent ahead and gives no sum of what it held in all, so nothing holds what landed against it.",
+		]);
+	});
+
+	it("is not whole on a carry that brought nothing new where its landing says no count", () => {
+		const said = record({
+			done: done({
+				scratch: {
+					files: 0,
+					bytes: 0,
+					stayed: [],
+					stayedNeeded: 0,
+					ahead: { after: 2, gone: [], files: 40, bytes: 9000, sha256: SUM },
+				},
+			}),
+		});
+
+		expect(said.whole, "forty files went ahead of it").toBe(false);
+		expect(said.lacks).toHaveLength(1);
+		expect(said.lacks[0]).toMatch(/^Its landing says no count of the scratch/);
+	});
+
+	it("keeps no count where the landing's word is an earlier carry's", () => {
+		const said = record({
+			done: followed(),
+			landing: landing({
+				at: new Date(LEFT - 3_600_000).toISOString(),
+				scratch: {
+					laid: true,
+					counted: { files: 40, bytes: 9000, sha256: SUM },
+				},
+			}),
+		});
+
+		expect(said.whole, "the word is of another carry").toBe(false);
+		expect("counted" in said, "no count is kept as holding").toBe(false);
 	});
 });
 

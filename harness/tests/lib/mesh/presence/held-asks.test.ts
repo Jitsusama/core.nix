@@ -10,7 +10,7 @@
  * its row there, whatever its state, and their pick wakes the
  * session.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -22,6 +22,7 @@ import {
 } from "../../../../lib/mesh/presence.ts";
 import type { Want } from "../../../../lib/mesh/want.ts";
 import { heldCloseSaid } from "../../../support/heard-wants.ts";
+import { lay } from "../../internal/files/support/laid.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
 let root: string;
@@ -183,7 +184,7 @@ describe("the asks a session holds and says no more, in its presence", () => {
 		const dir = join(root, "presence");
 		mkdirSync(dir, { recursive: true });
 		const from = (heldAsks: unknown) => {
-			writeFileSync(
+			lay(
 				join(dir, presenceFileName("s-2")),
 				JSON.stringify({ ...presence({ session: "s-2" }), heldAsks }),
 			);

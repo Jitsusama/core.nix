@@ -122,17 +122,33 @@ QtObject {
         // A real niri, 2026-12-18: her window put out of its stack, she rode it
         // and pile, bag and puppy fell to the floor.
         const rides = Object.assign({}, wanders, { borne: true, place: { x: 438, y: 236 } });
+        // The row drawn at her seat where her ride begins, and a ride begun there.
+        const seated = { x: 438, y: 236 };
+        const still = { lead: 0 };
         expect("her own window moved with her on it, she borne by it: a row that's hers is "
             + "at her place, and one that isn't, or she not borne or nowhere, is left be",
-            [Grounds.borne(rides, true, false), Grounds.borne(rides, false, true),
-                Grounds.borne(wanders, true, false),
-                Grounds.borne(Object.assign({}, rides, { place: null }), true, true)],
-            [{ x: 438, y: 236 }, null, null, null]);
+            [Grounds.borne(rides, true, null, seated), Grounds.borne(rides, false, still, seated),
+                Grounds.borne(wanders, true, null, seated),
+                Grounds.borne(Object.assign({}, rides, { place: null }), true, still, seated)],
+            [{ x: 438, y: 236, lead: 0 }, null, null, null]);
         // A real niri, 2026-12-18: the slide ended between two frames, 148 px on.
         expect("and the turn after she was last borne, set down where her window rests: "
             + "the row is set down there with her, and a row not hers is left be",
-            [Grounds.borne(wanders, true, true), Grounds.borne(wanders, false, true)],
-            [wanders.place, null]);
+            [Grounds.borne(wanders, true, still, seated),
+                Grounds.borne(wanders, false, still, seated)],
+            [{ x: 1006, y: 0, lead: 0 }, null]);
+        // A real niri, 2026-12-18: she had strolled 120 px off her seat as his width
+        // key was pressed, and the row leapt that far in the ride's first turn.
+        const strolled = { x: 937.5, y: 428 };
+        const ridden = x => Object.assign({}, rides, { place: { x, y: 428 } });
+        const first = Grounds.borne(ridden(1057.5), true, null, strolled);
+        expect("her ride begun strolled off her seat: in its first turn the row is drawn "
+            + "where it lay, to the pixel, and from there it goes as far as she goes, "
+            + "set down with her as far from her as it lay",
+            [first, Grounds.borne(ridden(957.5), true, first, strolled).x,
+                Grounds.borne(Object.assign({}, wanders, { place: { x: 761, y: 428 } }), true,
+                    first, { x: 641, y: 428 })],
+            [{ x: 937.5, y: 428, lead: -120 }, 837.5, { x: 641, y: 428, lead: -120 }]);
         expect("she's away, as in the overview, with no place: it holds to nothing",
             Grounds.reads(unsat, Object.assign({}, sat, { place: null, tiles: [west, half, lower] }),
                 lower).holds, false);

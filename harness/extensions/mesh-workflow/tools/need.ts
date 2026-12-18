@@ -38,6 +38,13 @@
  * a cell as one no cell works on does: three live cells' word that it
  * is nobody's is the network's.
  *
+ * A need walks at most one cell by one word alone, on a short list of
+ * cells as on a long one (lib/mesh/need-one-word.ts): once the cell it
+ * reached so has turned it away, it is sent on only to a cell that
+ * works on two words of it or more. Where none does it starts a cell
+ * as one no cell works on does, and its asker is told which cell
+ * turned it away, by which word, and that no other shares two.
+ *
  * Otherwise the sender is told to name the peers it is
  * for or, not knowing who, to find the owner in mesh_groups, which
  * names what each peer works on, and ask it by address. Until 16
@@ -63,7 +70,11 @@
 import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
 import type { OneWordPassed } from "../../../lib/mesh/need-one-word.ts";
-import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
+import {
+	MOST_NOT_MINE,
+	type NeedPut,
+	type ReachedAlone,
+} from "../../../lib/mesh/need-onward.ts";
 import { atRest, restedCells } from "../../../lib/mesh/need-passes-by.ts";
 import {
 	LONGEST_WORD,
@@ -159,6 +170,11 @@ export interface NeedOnward {
 	readonly need: string;
 	/** The cells that said so, first to last. */
 	readonly passed: readonly string[];
+	/**
+	 * The first of them it reached by one word alone, where one was:
+	 * past it the need goes only to a cell working on two words of it.
+	 */
+	readonly alone?: ReachedAlone;
 }
 
 /**
@@ -221,6 +237,7 @@ export async function needRead(
 	const rest = atRest(standing.present);
 	const need = onward?.need ?? needId(asker, now);
 	const turned = onward?.passed ?? [];
+	const alone = onward?.alone;
 	// A cell for it, where this peer may start one: asked only of a need
 	// said with what it is about, since a text's words may be anything,
 	// and only where no listed cell works on any word of it.
@@ -300,6 +317,7 @@ export async function needRead(
 		(address) => live.has(address),
 		(address) => stopped.has(address),
 		rest,
+		alone,
 	);
 	if (found === undefined) {
 		// On 16 December the one need of 242 lost so on a cloud machine met
@@ -317,7 +335,11 @@ export async function needRead(
 	// sent on past: the network was asked and it is nobody's, so it
 	// starts a cell where this peer may, and is sent to no cell more.
 	const spent = turned.length >= MOST_NOT_MINE;
-	if (spent || (turned.length > 0 && found.words.length === 0)) {
+	// Past a cell one word alone found, a need left with only words its
+	// asker works on is one no other cell shares two words of.
+	const noneLeft =
+		found.words.length === 0 || (alone !== undefined && found.fit === asker);
+	if (spent || (turned.length > 0 && noneLeft)) {
 		// An asker that passed itself over said no such thing of its need.
 		const away = turned.filter((one) => one !== asker);
 		const said =
@@ -328,7 +350,10 @@ export async function needRead(
 			oneWord === undefined
 				? "and no other cell works on a word of it"
 				: `and no other cell works on more of it than ${oneWord.word}, a word ${oneWord.held} cells work on`;
-		const why = `${said}, ${spent ? "as many as a need is sent on past" : noOther}.`;
+		const why =
+			spent || alone === undefined
+				? `${said}, ${spent ? "as many as a need is sent on past" : noOther}.`
+				: `${turnedAloneClause(alone, away, said)}.`;
 		const holder = await heldAlready(why);
 		if (holder !== undefined) return holder;
 		const cell = await cellFor(saidAs(words, written).join(" "), past);
@@ -386,7 +411,9 @@ export async function needRead(
 	// that none does.
 	const kept = new Set(found.words);
 	const saying = new Set(words);
-	const common = new Set(oneWord?.common ?? []);
+	// Nor a word cells work on alone of it, by which it went to none once
+	// a cell one word alone found had turned it away.
+	const common = new Set([...(oneWord?.common ?? []), ...(found.lone ?? [])]);
 	const unworked = words.filter(
 		(word) =>
 			word.length <= LONGEST_WORD &&
@@ -466,6 +493,7 @@ export async function needRead(
 				.slice(0, MOST_WORDS),
 			by: found.by ?? [],
 			passed: turned,
+			...(alone === undefined ? {} : { alone }),
 		},
 		...(past.length > 0 ? { atRest: past } : {}),
 	};
@@ -575,6 +603,23 @@ function atRestClauses(
  */
 function oneWordClause(passed: OneWordPassed): string {
 	return `${passed.cell} works on ${passed.word} alone of it, a word ${passed.held} cells work on, so it was passed by and not woken`;
+}
+
+/**
+ * Why a need goes to no cell more once `alone`, the cell it reached
+ * by one word alone, has turned it away and no other cell works on
+ * two words of it, with no full stop: `said` names every cell in
+ * `away` that turned it away, where that cell is not the only one.
+ */
+function turnedAloneClause(
+	alone: ReachedAlone,
+	away: readonly string[],
+	said: string,
+): string {
+	const [first, ...more] = away;
+	return first === alone.cell && more.length === 0
+		? `turned away by ${alone.cell}, which it reached by ${alone.word} alone; no other cell shares two words of it`
+		: `${said}; it reached ${alone.cell} by ${alone.word} alone, and no other cell shares two words of it`;
 }
 
 /** Who was passed over for having ended, as a sentence, or nothing. */

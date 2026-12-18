@@ -1,5 +1,9 @@
 {
-  "units": [[["inbox"]], [["inbox"], ["direct", "list", "notice", "summary"]], [["threads"], "id"]],
+  "units": [
+    [["inbox"]],
+    [["sorted"], ["direct", "list", "notice", "summary"]],
+    [["threads"], "id"]
+  ],
   "fields": {
     "from": ["him", "other"],
     "latest": "time",
@@ -8,7 +12,7 @@
     "thread": "id",
     "waiting": "count"
   },
-  "about": "The person's mail: mail/WORD/inbox is the unread mail Gmail marked important, which mail/WORD names too, mail/WORD/inbox/SORT the unread mail of one sort (direct from one writer, list from a mailing list, notice from a program, summary a meeting's notes), and mail/WORD/threads/ID one conversation. No sender, subject or word of a body leaves, so read the mail itself once told.",
+  "about": "The person's mail: mail/WORD/inbox is the unread mail Gmail marked important, which mail/WORD names too, mail/WORD/sorted/SORT the unread mail of one sort (direct from one writer, list from a mailing list, notice from a program, summary a meeting's notes), told to no sense of the inbox, and mail/WORD/threads/ID one conversation. No sender, subject or word of a body leaves, so read the mail itself once told.",
   "means": {
     "from": "Whether the newest piece of the conversation is from the person or from another.",
     "latest": "When the newest piece came.",

@@ -148,12 +148,12 @@ fn a_part_is_read_from_the_rest_the_daemon_is_asked_to_hold() {
     let asked = daemon(&folder.socket(), true, 3);
     let said = lines(&read_mail(
         &folder,
-        &["mail/work/inbox/summary", "mail/work/inbox"],
+        &["mail/work/sorted/summary", "mail/work/inbox"],
     ));
     assert_eq!(
         said,
         [
-            json!({"unit": "mail/work/inbox/summary", "fields": {
+            json!({"unit": "mail/work/sorted/summary", "fields": {
                 "waiting": 1, "latest": "2026-12-16T12:01:00Z", "thread": "39B2C3D4E5F60718",
             }}),
             json!({"unit": "mail/work/inbox", "fields": {
@@ -177,7 +177,7 @@ fn no_part_is_said_until_the_daemon_holds_the_rest_it_was_asked_for() {
     let asked = daemon(&folder.socket(), false, 2);
     let said = lines(&read_mail(
         &folder,
-        &["mail/work/inbox/summary", "mail/work/inbox"],
+        &["mail/work/sorted/summary", "mail/work/inbox"],
     ));
     assert_eq!(said.len(), 1, "{said:?}");
     assert_eq!(said[0]["unit"], "mail/work/inbox");

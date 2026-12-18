@@ -69,6 +69,9 @@ What `../wire.rs` keeps apart from itself for its length:
   asks for them: each with the worker that began it, when it was
   taken up, when its ledger last moved and the sessions that name
   it.
+- `join_back.rs`: a window's ask to be joined back, as a node is
+  asked it at its own socket by a window and by the end of a link
+  it dialled, with the words a window reads a refusal by.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `keeps.rs`: the folders a node was started with, as it answers
   an ask for them.
@@ -83,6 +86,8 @@ What `../wire.rs` keeps apart from itself for its length:
   line each is answered.
 - `lend_beside.rs`: what a link's end asks to lend a model call to
   the machine beside that dialled it.
+- `lower.rs`: a session's fence to lower, as a socket is asked for
+  it, with its bounds, and the lowering a node keeps and answers.
 - `machine_senses.rs`: what a machine asks to be told of what its
   cells sense: its source and units, and what tells one ask from the
   next.
@@ -186,6 +191,8 @@ What `../wire.rs` keeps apart from itself for its length:
   and a link carry it.
 - `take.rs`: a signed build a machine is asked to take, as a client
   or the end of a link asks it of a node.
+- `take_stood.rs`: the ask how the take of the build a machine
+  runs went.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.
