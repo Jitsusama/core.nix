@@ -6,7 +6,8 @@ map-reads-live-test.py reads it, on node.json's small realm.
 Held here: that none of node.json's cells, all begun long ago, wears a bud;
 that a cell the node says began a minute ago grows one, its hypha and its
 round tip, and a screen reader hears that it was just made; that the opened
-cell says how long ago; and that the bud goes once the node says the cell
+cell says how long ago; that the canvas counts the buds, as it must where a
+map past 400 marks paints them; and that the bud goes once the node says the cell
 began long ago.
 """
 
@@ -40,11 +41,14 @@ def test_a_cell_just_made_grows_one_bud_said_in_words_till_it_is_old(
     expect(on.locator(".bud"), "a cell just made isn't one bud").to_have_count(1, timeout=SOON_MS)
     expect(on.locator(".bud-tip"), "its bud has no round tip").to_have_count(1)
     expect(budded, "a bud grew on a cell not just made").to_have_count(1)
+    canvas = page.locator("canvas")
+    expect(canvas, "the canvas doesn't count the bud").to_have_attribute("data-buds", "1")
     expect(on, "a screen reader isn't told it was just made").to_have_attribute(
         "aria-label", re.compile(", just made")
     )
     begin(node, ago=2 * 3_600)
     expect(budded, "the bud stayed on a cell two hours old").to_have_count(0, timeout=SOON_MS)
+    expect(canvas, "the canvas still counts a bud gone").to_have_attribute("data-buds", "0")
 
 
 def test_an_opened_cell_says_it_was_just_made(page: Page, node: StandIn) -> None:

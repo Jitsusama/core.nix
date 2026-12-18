@@ -187,7 +187,8 @@ thing that has stopped.
   never what or where. It is drawn in the mark's own strong ink, told
   from the rings by its shape. A husk and a receptor have none. To a
   screen reader a cell says "landed 3 changes today"; opened, its facts
-  say how many and when the last landed.
+  say how many and when the last landed. The canvas says how many marks
+  wear a cap (`data-caps`), painted or not.
 - A bud, a short curved hypha out of a mark's lower right edge ending in
   a round tip past every ring it may wear, on each cell the map can see
   that began less than ten minutes before the reading (`buds.ts`), by
@@ -195,7 +196,8 @@ thing that has stopped.
   of reach. It is drawn in the mark's strong ink, told from a tie by its
   curl and its round end, and the page draws again as the first falls.
   To a screen reader a cell says "just made"; opened, where no line
-  names its maker and when, its facts say how long ago it was made.
+  names its maker and when, its facts say how long ago it was made. The
+  canvas says how many marks wear a bud (`data-buds`), painted or not.
 - Two small ember chevrons on each tie into a living cell overloaded
   (`strains.ts`), pointing at it, from each cell that sent it something
   this hour, as the ties' `hour` counts tell it: sixty or more from five
