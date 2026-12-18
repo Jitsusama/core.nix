@@ -28,6 +28,12 @@
 //! ends on a line of the record this machine keeps of the session,
 //! that is kept as a settling's is, and where it says none no line
 //! of the carry, whole or not, is written.
+//!
+//! Handed what the landing's node counted laid, `pi-carry` says a
+//! `part` line too of each part the scratch left packed here, in
+//! the words a `scratch` line is said in. Those are answered among
+//! the rows of the scratch left, after its entries, so an asking
+//! that only named a part reads as no scratch taken.
 
 use std::sync::Arc;
 

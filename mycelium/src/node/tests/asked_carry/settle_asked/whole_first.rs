@@ -127,7 +127,11 @@ async fn a_sum_takes_no_scratch_of_a_carry_that_isnt_settled() {
     );
     let [whole, _] = whole_then_landed();
     assert_eq!(given(dir.path()), [whole], "and nothing of the scratch ran");
-    assert_eq!(kept_of_settling(dir.path()), Vec::<Value>::new());
+    assert_eq!(
+        kept_of_settling(dir.path()),
+        Vec::<Value>::new(),
+        "a settling refused as put keeps no line"
+    );
 }
 
 /// Only what the day's settling would settle is settled so: the
@@ -162,7 +166,11 @@ async fn a_sum_settles_nothing_of_a_session_back_here_or_carried_on_elsewhere() 
         Vec::<String>::new(),
         "and neither refusal ran a pi-carry"
     );
-    assert_eq!(kept_of_settling(dir.path()), Vec::<Value>::new());
+    assert_eq!(
+        kept_of_settling(dir.path()),
+        Vec::<Value>::new(),
+        "so no line of a settling is kept"
+    );
 }
 
 /// A carry whose trees are kept for good is settled no more by a

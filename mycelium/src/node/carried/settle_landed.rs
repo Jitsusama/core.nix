@@ -41,7 +41,27 @@ use crate::carry::kept;
 use crate::carry::settle::Settler;
 use crate::declared::Kind;
 use crate::store::Store;
-use crate::wire::{Reply, Response, SettleLanded};
+use crate::wire::{FromCounted, Reply, Response, SettleLanded};
+
+/// What `pi-carry settle --landed` is fed: the machine that asks as
+/// `on`, the `arrival` it handed and, where its node handed a count
+/// within its bounds of what stands laid there, that count as
+/// `counted`. The count lies beside the arrival and never in it:
+/// the arrival is the session's word, and what lies beside it is
+/// a node's, which is how the program tells them apart. One past
+/// its bounds is left out, and nothing left out proves a thing
+/// laid.
+fn fed_to_settle(
+    from: &str,
+    arrival: serde_json::Map<String, serde_json::Value>,
+    counted: Option<FromCounted>,
+) -> Vec<u8> {
+    let mut fed = serde_json::json!({"on": from, "arrival": arrival});
+    if let Some(counted) = counted.filter(|counted| counted.past().is_none()) {
+        fed["counted"] = serde_json::json!(counted);
+    }
+    fed.to_string().into_bytes()
+}
 
 /// The most of what `pi-carry settle --landed` writes that is kept:
 /// a line for each entry right in a scratch, of which an answer
@@ -68,6 +88,7 @@ impl<S: Store> Shared<S> {
             session,
             arrival,
             from,
+            from_counted,
         } = asked;
         let (_, claims) = self.judged().await.map_err(|why| {
             format!("who asks couldn't be judged, so no scratch is taken as asked: {why}")
@@ -123,14 +144,13 @@ impl<S: Store> Shared<S> {
                 ));
             }
         };
-        let handed = serde_json::json!({"on": from, "arrival": arrival});
         let word = Word {
             words,
             fence: Kind::None,
             quest: carry.said("quest"),
             from: None,
             named: ("settle", &session),
-            stdin: Some(handed.to_string().into_bytes()),
+            stdin: Some(fed_to_settle(&from, arrival, from_counted)),
             keeps: SAID_MOST,
         };
         let ended = match self.runs_fixed(word).await {

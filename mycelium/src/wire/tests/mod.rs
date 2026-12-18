@@ -8,6 +8,7 @@ mod behind;
 mod bid;
 mod bulk;
 mod chemosense;
+mod counted;
 mod document;
 mod entries_as;
 mod event;

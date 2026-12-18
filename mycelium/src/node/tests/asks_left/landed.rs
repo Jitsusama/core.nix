@@ -20,19 +20,19 @@ use super::super::said_held::holds;
 use super::*;
 
 /// The hypha the sessions carried to skiff work on.
-const QUEST: &str = "QEST-20261115-HARBOR";
+pub(super) const QUEST: &str = "QEST-20261115-HARBOR";
 
 /// The session whose arrival the cases ask of.
-const HARBOUR: &str = "s-harbour";
+pub(super) const HARBOUR: &str = "s-harbour";
 
 /// A session whose arrival is asked of last, after every other a
 /// case holds: what the link hears next is its ask where no other
 /// was made.
-const LAST: &str = "s-zulu";
+pub(super) const LAST: &str = "s-zulu";
 
 /// What the end of tern's link with skiff says as it opens its
 /// `Carry` connection, of a build that carries the ask.
-fn terns_end() -> Value {
+pub(super) fn terns_end() -> Value {
     json!({"Carry": {"machine": "tern", "settles": true, "settles_landed": true}})
 }
 
@@ -104,7 +104,7 @@ fn arrived_from(dir: &Path, session: &str, from: &str) {
 
 /// Skiff's node in `dir`, holding the arrival of each of
 /// `sessions` from tern as its own book says tern relayed it.
-fn skiff_landed_on(dir: &Path, sessions: &[&str]) -> Shared<Memory> {
+pub(super) fn skiff_landed_on(dir: &Path, sessions: &[&str]) -> Shared<Memory> {
     let lines: Vec<Value> = sessions.iter().map(|session| booked(session)).collect();
     let node = skiff_booking(dir, &lines, true);
     for session in sessions {
@@ -123,14 +123,14 @@ fn arrival_file(dir: &Path, session: &str) -> PathBuf {
 }
 
 /// Writes `arrival` as the arrival file of `session` on skiff.
-fn arrival_says(dir: &Path, session: &str, arrival: &Value) {
+pub(super) fn arrival_says(dir: &Path, session: &str, arrival: &Value) {
     let file = arrival_file(dir, session);
     fs::write(file, arrival.to_string()).expect("the arrival is written");
 }
 
 /// An arrival that says it was laid whole, its `pass` telling one
 /// writing of it from another.
-fn whole(pass: u64) -> Value {
+pub(super) fn whole(pass: u64) -> Value {
     json!({"whole": true, "from": "tern", "files": 12, "pass": pass})
 }
 
@@ -145,7 +145,7 @@ fn taken() -> Value {
 
 /// The ask tern's link hears next, which must be of `session` with
 /// `arrival`: its number.
-async fn asked_of(
+pub(super) async fn asked_of(
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     session: &str,
     arrival: &Value,
@@ -160,14 +160,14 @@ async fn asked_of(
 }
 
 /// Waits until skiff's log says `line`.
-async fn logged(line: &str) {
+pub(super) async fn logged(line: &str) {
     let said = || crate::lines::said().iter().any(|one| one == line);
     eventually(&format!("the log never said: {line}"), said).await;
 }
 
 /// Moves the clock this test's node reads on by `by`, which no
 /// wait in it does.
-async fn later(by: Duration) {
+pub(super) async fn later(by: Duration) {
     tokio::time::pause();
     tokio::time::advance(by).await;
     tokio::time::resume();

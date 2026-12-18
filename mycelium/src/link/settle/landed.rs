@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use super::super::{End, Frame};
 use crate::store::Store;
-use crate::wire::{Request, SettleLanded};
+use crate::wire::{FromCounted, Request, SettleLanded};
 
 /// What marks, in [`crate::link::asks::older::cannot_carry`], an end
 /// that never said it hands the ask on: its asker is told in words
@@ -53,6 +53,10 @@ const FROM_BEFORE: &str = " from before this ask, so ";
 /// no such request.
 const UNREAD: &str = "not a request: unknown variant `SettleLanded`";
 
+/// What a node that reads the ask and not the landing node's count
+/// answers one handed it with that count: it reads no such key.
+const COUNT_UNREAD: &str = "not a request: unknown field `from_counted`";
+
 /// Whether `why`, what an ask to take a scratch was refused with,
 /// says the machine asked, its end or the link here that reaches
 /// it is from before the ask ([`from_before`], [`link_from_before`]
@@ -73,6 +77,15 @@ pub struct Arrival {
     /// Its arrival file, as that machine wrote it.
     #[serde(deserialize_with = "crate::heard::word")]
     pub arrival: Value,
+    /// What that machine's node counted of the scratch laid there
+    /// ([`FromCounted`]), where it counted any: said to an end only
+    /// where its hello says it hands one on ([`asks`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Value::is_null",
+        deserialize_with = "crate::heard::word"
+    )]
+    pub from_counted: Value,
 }
 
 /// What [`Frame::SettleLanded`] says: which ask, whose scratch, and
@@ -89,17 +102,34 @@ pub struct Landed {
     /// that hands none reads as handing what is no object.
     #[serde(default, deserialize_with = "crate::heard::word")]
     pub arrival: Value,
+    /// What the asking machine's node counted of the scratch laid
+    /// there, read whatever its shape: one that is no count within
+    /// its bounds ([`FromCounted::read`]) is handed on as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Value::is_null",
+        deserialize_with = "crate::heard::word"
+    )]
+    pub from_counted: Value,
 }
 
 /// The frame that asks the other end, as its ask numbered `ask`, to
 /// take the scratch a carry of its machine left there `of` a
-/// session, on the arrival handed.
-pub(in crate::link) fn asks(ask: u64, of: Arrival) -> Frame {
-    let Arrival { session, arrival } = of;
+/// session, on the arrival handed. What this machine's node counted
+/// goes with it only where the other end `reads` one, by its
+/// hello: to any other the frame is the one an ask with no count
+/// makes.
+pub(in crate::link) fn asks(ask: u64, of: Arrival, reads: bool) -> Frame {
+    let Arrival {
+        session,
+        arrival,
+        from_counted,
+    } = of;
     Frame::SettleLanded(Landed {
         ask,
         session,
         arrival,
+        from_counted: if reads { from_counted } else { Value::Null },
     })
 }
 
@@ -136,13 +166,21 @@ impl<S: Store> End<S> {
     /// refusal is said in this end's own words and names nothing
     /// the asker chose but its machine, and the log says each
     /// reason once while the link stands, and never the arrival.
+    ///
+    /// What the other end's node counted is handed on where it
+    /// reads as a count within its bounds, and as none where it
+    /// doesn't. A node here from before the count refuses a request
+    /// that holds one, so it is then handed the ask again without
+    /// it, and takes what it takes of an ask that never held one.
     pub(in crate::link) fn settle_landed(&mut self, landed: Landed) {
         let here = &self.here;
         let Landed {
             ask,
             session,
             arrival,
+            from_counted,
         } = landed;
+        let from_counted = FromCounted::read(from_counted);
         let arrival = match arrival {
             Value::Object(arrival) if SettleLanded::said_within(&session, &arrival) => {
                 Some(arrival)
@@ -193,14 +231,24 @@ impl<S: Store> End<S> {
             }
         };
         let answering = self.answering.clone();
-        let asked = Request::SettleLanded(SettleLanded {
+        let mut asked = SettleLanded {
             session,
             arrival,
             from: self.other.clone(),
-        });
+            from_counted,
+        };
         let here = self.here.clone();
         tokio::spawn(async move {
-            let reply = match super::handed(node, here.clone(), asked, scratch_unknown).await {
+            let hands = |asked: &SettleLanded| {
+                let asked = Request::SettleLanded(asked.clone());
+                super::handed(node.clone(), here.clone(), asked, scratch_unknown)
+            };
+            let mut reply = hands(&asked).await;
+            if matches!(&reply, Err(why) if why.starts_with(COUNT_UNREAD)) {
+                asked.from_counted = None;
+                reply = hands(&asked).await;
+            }
+            let reply = match reply {
                 // Its node reads no such ask, so it did nothing of it.
                 Err(why) if why.starts_with(UNREAD) => Err(format!(
                     "{here}'s node is{FROM_BEFORE}it took no scratch; it is asked again once \

@@ -8,7 +8,7 @@ use std::io;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::SettleAsked;
+use super::{FromCounted, SettleAsked};
 
 /// A scratch left asked taken, of the machine a session left
 /// ([`crate::wire::Request::SettleLanded`]): whose scratch, the
@@ -39,6 +39,13 @@ pub struct SettleLanded {
     /// The machine that asks, as the end of its link with this one
     /// says.
     pub from: String,
+    /// What that machine's node counted, outside every fence, of
+    /// the scratch laid there ([`FromCounted`]), or none: the node's
+    /// own word, where the arrival is the session's. An end hands
+    /// it only to a node of a build that reads it, and one left out
+    /// proves nothing laid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_counted: Option<FromCounted>,
 }
 
 impl SettleLanded {

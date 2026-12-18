@@ -69,6 +69,9 @@
 //!   asked taken by this node at the minute's look once the
 //!   session it brought here says its arrival was laid whole, with
 //!   what the node keeps in memory of having asked.
+//! - `counts_laid.rs`: what stands laid here of such a scratch,
+//!   counted by `pi-carry` in no fence and handed with that ask,
+//!   and what the node keeps in memory of having counted.
 //! - `settle_landed.rs`: that ask answered on the machine left: the
 //!   scratch taken by `pi-carry`, run as a session's account runs,
 //!   only for the machine this node's own record says the session
@@ -104,6 +107,7 @@ pub(super) mod asks_landed;
 mod asks_left;
 mod back;
 pub(super) mod counted;
+pub(in crate::node) mod counts_laid;
 mod dated_before;
 mod failed;
 mod fixed_word;

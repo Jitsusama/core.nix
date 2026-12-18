@@ -3695,6 +3695,36 @@ most, and a scratch not taken by its last ask stays until its
 hypha ends. KNOWN WRONG: a machine that is no worker writes no
 such file, so nothing is asked for a session that landed on one.
 
+With the file the node hands what it counted laid of that scratch
+itself, as `from_counted`. The file is the session's word, written
+by a fenced command of its hypha, so on it the machine left lets
+go of none of the parts a scratch that crossed in parts left packed
+there. The count is the node's. Before the first ask of a writing
+of the file it runs `pi-carry counts <quest> --session <session>
+--from <machine left>` as a session in no fence does, the hypha,
+the session and the machine those of its own hold, and waits 60
+seconds on it. It reads a line for each part, `{"kind": "counts",
+"file", "entries", "bytes", "sha256"}`, and one last line,
+`{"kind": "counted", "session", "from", "carry", "parts"}`, which
+must be of that session from that machine and of as many parts as
+were said. The node judges nothing of the sums: it holds the count
+to its shape and its bounds (A Link, frame 50), and the machine
+left holds each part's count against its own copy of that part.
+What one writing counted is kept in memory with its ask, for 32
+arrivals at the most, each count 262144 bytes at the most, and is
+counted once. A run that fails, runs past its wait or says
+anything else counts nothing and fails no ask: the ask goes with
+no count, the log says once a writing `the scratch SESSION's carry
+laid here from MACHINE isn't counted outside a fence, so it is
+asked taken with no count, which proves nothing laid; this writing
+of its arrival is counted 3 times at the most: WHY`, and that
+writing is counted three times at the most. A machine that declares
+no launcher for a run in no fence counts nothing, and its log says
+so once in a run of the node. The count goes only to an end that
+says `settles_landed_counted`. An ask with no count proves nothing
+laid: a count of more than 512 parts is handed to nobody, so a
+scratch that crossed in more stays unproved, and its parts stay.
+
 The node asked honours the ask by what it reads itself, and by no
 word of the asker's but the session. The asker is the end of its
 link with `from`, proved as an asker that relays a start is, else
@@ -3736,10 +3766,11 @@ taking, so a session carried back here while its scratch is being
 taken lands under the run.
 
 An arrival that says `scratchTaken.sha256` as 64 small
-hexadecimal characters shows by a sum, and not by its word alone,
-that it holds what left, so the day a carry's trees wait adds no
-safety: `pi-carry settle` lets go only of a tree holding nothing
-the carry didn't take. An ask the node honours on such an arrival
+hexadecimal characters names the archive it laid by a sum. The
+node reads that sum for its shape alone; what keeps a tree safe is
+the judgement `pi-carry settle` makes of each, which lets go only
+of a tree holding nothing the carry didn't take, so the day a
+carry's trees wait adds no safety. An ask the node honours on such an arrival
 has it settle the whole carry first, inside its day, where no
 answer of a settling of it is kept: it runs
 `pi-carry settle <quest> --session <session>` as the settling a
@@ -3760,7 +3791,15 @@ go there, where a carry that waits its day leaves them whole.
 An ask it honours has the node run `pi-carry settle <quest>
 --session <session> --landed`, the hypha and the session its own
 record of the carry says, with `{"on": FROM, "arrival": ARRIVAL}`
-on its input. It runs as a session in no fence does, through the
+on its input, and beside those `"counted": COUNTED` where the ask
+handed a count within its bounds. The count lies beside the arrival
+and never in it, which is how the program tells a node's word from
+the session's: what an arrival says under that key stays in the
+arrival. What the program says became of each part the scratch
+left packed, a `part` line in the words an entry's line is said
+in, is answered among `scratch_left` after the entries, so an
+asking that only named a part says no scratch taken and is made
+again. It runs as a session in no fence does, through the
 launcher the machine declares for one and never as the node's
 account: where sessions run as an account of their own the node's
 can't empty what a session made, and a fenced run sees none of the

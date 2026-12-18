@@ -12,10 +12,10 @@
 //! The node of the machine a session landed on asks this one to
 //! take the scratch the carry left, handing the session's arrival
 //! file. Where that file names the archive of the scratch it laid
-//! by its sum, the landing holds what left by more than its word,
-//! and the day adds no safety: `pi-carry settle` lets go only of a
-//! tree holding nothing the carry didn't take and keeps every
-//! other. So the carry is settled then, whole, by the run that
+//! by a sum, which this node reads for its shape alone, the day
+//! adds no safety: what keeps a tree safe is the judgement
+//! `pi-carry settle` makes of each, which lets go only of a tree
+//! holding nothing the carry didn't take and keeps every other. So the carry is settled then, whole, by the run that
 //! asks, as a settling its session asks is
 //! ([`Settler::settle_asked`]), which keeps the line the day's
 //! settling would; and the scratch is taken only once an answer of
@@ -247,15 +247,27 @@ mod tests {
         let settler = asking(dir.path(), SETTLES);
         let carry = carried(1);
         for arrival in [json!({"whole": true}), laid_by(&json!("laid"))] {
-            assert_eq!(settler.settles_first(&carry, &arrival), Ok(()));
+            assert_eq!(
+                settler.settles_first(&carry, &arrival),
+                Ok(()),
+                "{arrival} names no sum, and its scratch may be taken"
+            );
         }
         assert!(
             asked(dir.path()).is_empty(),
             "no sum, so no settling is asked"
         );
-        assert_eq!(kept(&settler, &carry), (Value::Null, Value::Null));
+        assert_eq!(
+            kept(&settler, &carry),
+            (Value::Null, Value::Null),
+            "and no line of a settling is kept"
+        );
         let arrival = laid_by(&json!(SUM));
-        assert_eq!(settler.settles_first(&carry, &arrival), Ok(()));
+        assert_eq!(
+            settler.settles_first(&carry, &arrival),
+            Ok(()),
+            "one that hands a sum is settled, and its scratch may be taken"
+        );
         assert_eq!(
             asked(dir.path()),
             ["settle QEST-20261115-HARBOR --session s-harbour"],
@@ -266,7 +278,11 @@ mod tests {
             (json!("settled"), Value::Null),
             "and its line is kept as the day's settling keeps it"
         );
-        assert_eq!(settler.settles_first(&carry, &arrival), Ok(()));
+        assert_eq!(
+            settler.settles_first(&carry, &arrival),
+            Ok(()),
+            "asked again, its scratch may be taken on the answer kept"
+        );
         assert_eq!(asked(dir.path()).len(), 1, "one settled is not asked again");
     }
 
@@ -283,13 +299,21 @@ exit 1"#;
         let settler = asking(dir.path(), keeps);
         let carry = carried(1);
         let arrival = laid_by(&json!(SUM));
-        assert_eq!(settler.settles_first(&carry, &arrival), Ok(()));
+        assert_eq!(
+            settler.settles_first(&carry, &arrival),
+            Ok(()),
+            "a settling that kept its trees answered, so the scratch may be taken"
+        );
         assert_eq!(
             kept(&settler, &carry),
             (json!("kept"), json!(true)),
             "its trees are kept, to be asked for again"
         );
-        assert_eq!(settler.settles_first(&carry, &arrival), Ok(()));
+        assert_eq!(
+            settler.settles_first(&carry, &arrival),
+            Ok(()),
+            "and asked again, the scratch may be taken on that answer"
+        );
         assert_eq!(asked(dir.path()).len(), 1, "which this asks no second time");
     }
 
@@ -310,9 +334,14 @@ exit 1"#;
         let told = || crate::lines::said_holding("by no sum this node reads");
         assert_eq!(
             settler.settles_first(&carry, &json!({"whole": true})),
-            Ok(())
+            Ok(()),
+            "an arrival that says nothing of what it laid hurries nothing"
         );
-        assert_eq!(settler.settles_first(&carry, &Value::Null), Ok(()));
+        assert_eq!(
+            settler.settles_first(&carry, &Value::Null),
+            Ok(()),
+            "nor does one that is nothing at all"
+        );
         assert!(
             told().is_empty(),
             "one that says nothing of it is not amiss"
@@ -370,7 +399,11 @@ exit 1"#;
             Err(stays.to_owned()),
             "a pi-carry that refuses the ask as put"
         );
-        assert_eq!(kept(&settler, &carry), (Value::Null, Value::Null));
+        assert_eq!(
+            kept(&settler, &carry),
+            (Value::Null, Value::Null),
+            "a refusal keeps no line of a settling"
+        );
         assert!(
             settler.settling().insert(carry.id.clone()),
             "the carry is let go as the settling ends"

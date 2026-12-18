@@ -11,7 +11,10 @@
 //! arrival it holds, and asks the node of the machine the session
 //! left, over their link, to take the scratch
 //! ([`crate::link::Asks::settle_landed`]), handing the file. It asks
-//! by itself: no session and no client asks it.
+//! by itself: no session and no client asks it. With the file it
+//! hands what it counted laid of that scratch outside every fence,
+//! where it counted any ([`super::counts_laid`]): the file is the
+//! session's word, and the count is this node's.
 //!
 //! It asks only of an arrival its own book says the machine left
 //! relayed here with the carry kept, as a carried session's regrow
@@ -74,6 +77,8 @@ pub(in crate::node) struct Landings {
     /// begins none beside it and one machine is asked one ask at a
     /// time.
     passing: Mutex<Passing>,
+    /// What it counted laid for each arrival it holds.
+    pub(super) counts: super::counts_laid::Counts,
 }
 
 /// Whether a pass over the arrivals held runs.
@@ -116,6 +121,8 @@ enum Next {
 struct Due {
     /// The session that arrived.
     session: String,
+    /// The hypha it works on.
+    quest: String,
     /// The machine it left.
     from: String,
     /// Its arrival file, read.
@@ -225,6 +232,7 @@ impl Landings {
     fn keep_only(&self, held: &[&str]) {
         let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
         asked.retain(|session, _| held.contains(&session.as_str()));
+        self.counts.keep_only(held);
     }
 }
 
@@ -360,6 +368,7 @@ impl<S: Store> Shared<S> {
             if self.landings.due(arrives.session, hash, link, now) {
                 due.push(Due {
                     session: arrives.session.to_owned(),
+                    quest: arrives.quest.to_owned(),
                     from: arrives.from.to_owned(),
                     arrival,
                     hash,
@@ -376,7 +385,9 @@ impl<S: Store> Shared<S> {
     /// session to that machine would take nothing unshown off a
     /// person's machines; where it would, nothing is asked and the
     /// log says so once a writing of the file. The log says each
-    /// ask's end, and never the file.
+    /// ask's end, and never the file. What this node counted laid
+    /// of that scratch goes with the ask, where it counted any
+    /// ([`Self::counted_laid`]).
     async fn ask_scratch_taken(&self, due: Due) {
         let (session, from) = (&due.session, &due.from);
         let named = format!(
@@ -392,7 +403,8 @@ impl<S: Store> Shared<S> {
             );
             return;
         }
-        let asked = self.asks.settle_landed(from, session, due.arrival.clone());
+        let counted = (self.counted_laid((&due.quest, session, from), due.hash)).await;
+        let asked = (self.asks).settle_landed(from, session, due.arrival.clone(), counted);
         let (taken, why) = match asked.await {
             Ok(Ok(Response::Settled(settled))) if settled.said_within() => {
                 (settled.scratch_taken(), Self::kept_of(&settled))

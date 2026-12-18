@@ -59,7 +59,10 @@ impl Asks {
     /// [`Response::Settled`](crate::wire::Response::Settled), its
     /// node's own word of what became of each entry of that
     /// scratch, or why none was taken. Asked once, as a settling is
-    /// ([`Self::settle`]).
+    /// ([`Self::settle`]). What this machine's node counted of the
+    /// scratch laid here goes with the ask as `counted`, where it
+    /// counted any, and reaches only an end whose hello says it
+    /// hands one on.
     ///
     /// # Errors
     ///
@@ -70,10 +73,13 @@ impl Asks {
         machine: &str,
         session: &str,
         arrival: serde_json::Map<String, serde_json::Value>,
+        counted: Option<crate::wire::FromCounted>,
     ) -> Result<Reply, Unsent> {
+        let counted = counted.and_then(|counted| serde_json::to_value(counted).ok());
         let asked = Asked::SettleLanded(crate::link::settle::landed::Arrival {
             session: session.to_owned(),
             arrival: serde_json::Value::Object(arrival),
+            from_counted: counted.unwrap_or_default(),
         });
         self.send(machine, asked, Some(LANDED_WITHIN)).await
     }

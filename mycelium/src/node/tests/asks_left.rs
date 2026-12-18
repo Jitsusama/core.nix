@@ -22,6 +22,7 @@ use super::*;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
+mod counted;
 mod landed;
 
 /// The session skiff's pi [`P7001`] runs, carried there from tern.

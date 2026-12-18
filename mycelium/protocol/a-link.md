@@ -50,7 +50,7 @@ The lines are:
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts", "lays_ahead",
-   "settles_landed"}}`,
+   "settles_landed", "settles_landed_counted"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -299,6 +299,10 @@ The lines are:
    (`SettleLanded`, frame 50), or refuses it saying why; an end
    from before it would skip the frame, and its asker would wait
    half an hour on an answer that never comes, so it is asked none.
+   `settles_landed_counted` says it reads in that ask what the
+   asking end's node counted laid (`from_counted`, frame 50) and
+   hands it to its node; an end from before it reads the frame and
+   passes the key by, so it is sent the frame with no such key.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -5231,7 +5235,8 @@ The lines are:
     and by its asker again as a link next takes that machine's asks,
     since asked twice it joins the run the first began and lays
     nothing twice.
-50. `{"SettleLanded": {"ask", "session", "arrival"}}`: take the
+50. `{"SettleLanded": {"ask", "session", "arrival",
+    "from_counted"?}}`: take the
     scratch a carry of the other end's machine left there of
     `session`, which landed on the sending end's machine, on
     `arrival`, that session's arrival file as the sending end's
@@ -5278,6 +5283,23 @@ The lines are:
     dropped it, since a taking begun runs to its end there whether
     or not its answer comes; the node that asked asks again by its
     own count.
+    `from_counted`, where it is said, is what the sending end's
+    node counted laid of that scratch outside every fence:
+    `{"carry", "parts": [{"file", "entries", "bytes", "sha256"}]}`,
+    the time the carry's done file says, 64 bytes at the most, and
+    of each part the scratch crossed in, 512 at the most, its file
+    name, one plain name of 255 bytes at the most, how many of its
+    entries stand laid, the bytes of the files among them and a
+    SHA-256 over them as 64 small hexadecimal characters, the whole
+    262144 bytes at the most as it is written. The arrival is the
+    session's word and the count is a node's, so the count lies
+    beside the arrival and never in it. An end sends it only to one
+    saying `settles_landed_counted`; any other is sent, byte for
+    byte, the frame an ask with no count makes. The end asked hands
+    its node a count that reads within those bounds and none where
+    it reads otherwise, and refuses no ask for it; a node that
+    answers that it reads no such key is handed the ask again
+    without one. An ask with no count proves nothing laid.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

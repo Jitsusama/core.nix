@@ -442,6 +442,14 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub settles_landed: bool,
+    /// Whether it hands its node, with such an ask, what the other
+    /// end's node counted of the scratch laid on its machine
+    /// ([`Frame::SettleLanded`](super::Frame::SettleLanded));
+    /// to an end that doesn't say it the ask goes with no count, as
+    /// one from before the count is sent it, and none is refused
+    /// for lacking the word.
+    #[serde(default)]
+    pub settles_landed_counted: bool,
 }
 
 /// Which machines a node links with.
@@ -581,6 +589,7 @@ impl Membership for Realm {
             joins_back: true,
             lays_ahead: true,
             settles_landed: true,
+            settles_landed_counted: true,
         }
     }
 

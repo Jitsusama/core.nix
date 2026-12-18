@@ -15,6 +15,7 @@
 use super::stands::stands_asked_of_skiff as settling_asked_of_skiff;
 use super::*;
 
+mod counted;
 mod landed;
 mod lay_ahead;
 

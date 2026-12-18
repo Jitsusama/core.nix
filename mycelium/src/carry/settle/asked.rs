@@ -108,16 +108,19 @@ impl Said {
                 },
                 // A hypha's temporary folder is said as `scratch` where it
                 // lies in its scratch folder and as `temp` where it lies
-                // apart; each is answered.
-                Some("scratch" | "temp") => match serde_json::from_value::<SettledScratch>(line) {
-                    Ok(scratch) if scratch.said_within() => {
-                        said.rows.scratch.push(SettledScratch {
-                            why: scratch.why.map(|why| cut(&why, MOST_ANSWERED - 1)),
-                            ..scratch
-                        });
+                // apart; each is answered, as is a `part`, one archive a
+                // scratch left packed, which a taking alone speaks of.
+                Some("scratch" | "temp" | "part") => {
+                    match serde_json::from_value::<SettledScratch>(line) {
+                        Ok(scratch) if scratch.said_within() => {
+                            said.rows.scratch.push(SettledScratch {
+                                why: scratch.why.map(|why| cut(&why, MOST_ANSWERED - 1)),
+                                ..scratch
+                            });
+                        }
+                        _ => said.unread += 1,
                     }
-                    _ => said.unread += 1,
-                },
+                }
                 Some("settled") => {
                     said.settled = true;
                     said.rows.let_go = line["let"].as_u64().unwrap_or(0);

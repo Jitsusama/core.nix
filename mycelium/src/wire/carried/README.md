@@ -3,6 +3,9 @@
 What `../../wire.rs` keeps apart from itself of a carry, in a
 folder of its own for how many files `..` holds:
 
+- `counted.rs`: what a landing's node counted laid of a scratch,
+  handed beside the arrival of the ask that the scratch left be
+  taken, and the bounds it is held to.
 - `lay_ahead.rs`: a pass ahead asked laid, as the node of the
   machine a session runs on is asked it and asks the machine that
   session will land on, what that machine says came of it, and the

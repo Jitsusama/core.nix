@@ -41,7 +41,7 @@ const WHY: &str = "tern has more room";
 const HARBOUR: &str = "QEST-20261115-HARBOR";
 
 /// Puts `script` in `dir` as the `pi-carry` a machine there runs.
-fn stands_in_as(dir: &Path, script: &str) {
+pub(super) fn stands_in_as(dir: &Path, script: &str) {
     let text = dir.join("pi-carry.sh");
     fs::write(&text, script).expect("the stand-in is written");
     // Put in place by a child process: a fork of another test's that
@@ -57,7 +57,7 @@ fn stands_in_as(dir: &Path, script: &str) {
 
 /// What the stand-in in `dir` wrote down in `dir`'s `given`, a line
 /// each time it ran.
-fn given(dir: &Path) -> Vec<String> {
+pub(super) fn given(dir: &Path) -> Vec<String> {
     // One that never ran wrote nothing, which reads as no line.
     let given = fs::read_to_string(dir.join("given")).unwrap_or_default();
     given.lines().map(str::to_owned).collect()
