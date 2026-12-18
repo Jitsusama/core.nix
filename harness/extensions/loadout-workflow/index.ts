@@ -31,7 +31,10 @@
  *
  * It also lists a skill only where the person says it applies
  * (skills.ts), so a session outside the work's large repository does
- * not read its skills on every turn.
+ * not read its skills on every turn, and names the package's own
+ * through the link a room's node lays the harness under
+ * (laid-names.ts), so a start on the next build is told none of them
+ * again.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -41,6 +44,7 @@ import {
 } from "../../lib/internal/config/loader.ts";
 import { idleTools } from "./idle.ts";
 import { serversKnownHere } from "./known.ts";
+import { type LaidNames, laidNames } from "./laid-names.ts";
 import { loadable, loadableIndex, namedIn } from "./loadable.ts";
 import { changes, narrowed, narrowedSaid } from "./narrowed.ts";
 import {
@@ -115,7 +119,16 @@ async function loadoutPlaces(): Promise<LoadoutSettings> {
 /** The package config section this extension reads. */
 const LOADOUT_SLUG = "loadout";
 
-export default function loadoutWorkflow(pi: ExtensionAPI) {
+/** What a test gives in place of the machine's own. */
+interface LoadoutOptions {
+	/** Names each skill as the prompt says it (laid-names.ts). */
+	readonly names?: LaidNames;
+}
+
+export default function loadoutWorkflow(
+	pi: ExtensionAPI,
+	{ names = laidNames() }: LoadoutOptions = {},
+) {
 	const waiting = () =>
 		loadable(pi.getAllTools(), new Set(pi.getActiveTools()));
 	// Every deferred tool, loaded or not, so the section stays the same
@@ -150,10 +163,8 @@ export default function loadoutWorkflow(pi: ExtensionAPI) {
 		if (index) event.systemPromptOptions.sections[INDEX_SECTION] = index;
 		const skills = event.systemPromptOptions.skills;
 		if (skills) {
-			event.systemPromptOptions.skills = placedHere(
-				skills,
-				places.skills,
-				event.systemPromptOptions.cwd,
+			event.systemPromptOptions.skills = names(
+				placedHere(skills, places.skills, event.systemPromptOptions.cwd),
 			);
 		}
 		return undefined;

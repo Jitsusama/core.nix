@@ -47,6 +47,7 @@ type Handler = (event: unknown, ctx: unknown) => unknown;
 
 function activate(
 	active: string[],
+	options: Parameters<typeof loadoutWorkflow>[1] = {},
 	its: { servers?: () => { name: string }[] } = {},
 ) {
 	const handlers = new Map<string, Handler>();
@@ -64,7 +65,7 @@ function activate(
 			declared = [...new Set(names)];
 		},
 	};
-	loadoutWorkflow(pi as unknown as ExtensionAPI);
+	loadoutWorkflow(pi as unknown as ExtensionAPI, options);
 	const fire = (name: string, event: unknown, ctx: unknown = {}) =>
 		handlers.get(name)?.(event, ctx);
 	// What pi's own tool_search does: declares what it found.
@@ -246,7 +247,7 @@ describe("the first run's wait for the servers a session had", () => {
 	};
 
 	it("holds no run for a server this pi knows nothing of, as a session carried from a machine that ran it has", async () => {
-		const { fire } = activate(["bash"], { servers: () => [] });
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
 		const ctx = had("mcp__tool_gateway");
 
 		const began = await begins(() => fire("before_agent_start", run, ctx));
@@ -255,9 +256,11 @@ describe("the first run's wait for the servers a session had", () => {
 	});
 
 	it("still waits for one an extension registered here", async () => {
-		const { fire } = activate(["bash"], {
-			servers: () => [{ name: "tool-gateway" }],
-		});
+		const { fire } = activate(
+			["bash"],
+			{},
+			{ servers: () => [{ name: "tool-gateway" }] },
+		);
 		const ctx = had("mcp__tool_gateway");
 
 		const began = await begins(() => fire("before_agent_start", run, ctx));
@@ -272,7 +275,7 @@ describe("the first run's wait for the servers a session had", () => {
 			join(ctx.cwd, "agent", "mcp.json"),
 			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
 		);
-		const { fire } = activate(["bash"], { servers: () => [] });
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
 
 		const began = await begins(() => fire("before_agent_start", run, ctx));
 
@@ -286,7 +289,7 @@ describe("the first run's wait for the servers a session had", () => {
 			join(ctx.cwd, ".pi", "mcp.json"),
 			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
 		);
-		const { fire } = activate(["bash"], { servers: () => [] });
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
 
 		const began = await begins(() => fire("before_agent_start", run, ctx));
 
@@ -294,11 +297,15 @@ describe("the first run's wait for the servers a session had", () => {
 	});
 
 	it("waits as it did where pi can't say what it has registered", async () => {
-		const { fire } = activate(["bash"], {
-			servers: () => {
-				throw new Error("not bound");
+		const { fire } = activate(
+			["bash"],
+			{},
+			{
+				servers: () => {
+					throw new Error("not bound");
+				},
 			},
-		});
+		);
 		const ctx = had("mcp__tool_gateway");
 
 		const began = await begins(() => fire("before_agent_start", run, ctx));
@@ -357,6 +364,37 @@ describe("the index where the person says a tool applies", () => {
 		const index = await indexIn("/work/browsing/site");
 
 		expect(index).toContain("browser_go");
+	});
+});
+
+describe("the skills a run's prompt lists", () => {
+	it("are named as the machine names its laid harness's", async () => {
+		const { fire } = activate(["bash"], {
+			names: (skills) =>
+				skills.map((skill) => ({
+					...skill,
+					filePath: skill.filePath.replace("/store/build-1", "/laid"),
+				})),
+		});
+		const systemPromptOptions = {
+			sections: {},
+			cwd: "/work",
+			skills: [
+				{
+					name: "planning-guide",
+					filePath: "/store/build-1/skills/planning-guide/SKILL.md",
+				},
+			],
+		};
+
+		await fire("before_agent_start", { systemPromptOptions });
+
+		expect(systemPromptOptions.skills).toEqual([
+			{
+				name: "planning-guide",
+				filePath: "/laid/skills/planning-guide/SKILL.md",
+			},
+		]);
 	});
 });
 
