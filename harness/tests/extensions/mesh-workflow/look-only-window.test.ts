@@ -45,11 +45,11 @@ const TERMINAL =
 
 /** What it answers a look only this machine opens, for `why`. */
 const onlyHere = (why: string) =>
-	`⊘ Nothing was added. A look that asks nothing back must open on the person's machine; this one can't: ${why}. Call show_person again with \`kind\` and \`target\` set to what opens there (an https page or change, a file whose words go with it), or say it in your reply to them and lay no look.`;
+	`⊘ Nothing was added. A look that asks nothing back must open on the person's machine; this one can't: ${why}. Call show_person again with \`kind\` and \`target\` set to what opens there (an https page or change, a place of their launcher by its mycelium: link, a file whose words go with it), or say it in your reply to them and lay no look.`;
 
 const NO_DIFF = "their launcher opens no diff";
 const NOT_WEB =
-	"their launcher opens only an https address or a page of its own sites";
+	"their launcher opens only an https address, a page of its own sites or a place of its own";
 
 /**
  * A session that keeps looks, on the fixture's quest unless told not,
@@ -228,6 +228,8 @@ describe("a look that asks nothing back, laid on a worker machine", () => {
 			"page",
 			"http://sites.localhost:8484/disk/",
 		],
+		["a place of their launcher", "page", "mycelium:footprint"],
+		["a cell's page in their launcher", "page", "mycelium:cell/TIDE01/page"],
 	])("is kept for %s", async (_what, kind, target) => {
 		const show = await showing(true);
 		try {

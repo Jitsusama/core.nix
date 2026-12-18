@@ -308,6 +308,19 @@ describe("a look that names no file of its session's machine", () => {
 		expect(said, "what crosses was said").not.toContain("launcher");
 	});
 
+	// A place of the launcher is opened by the launcher that reads the
+	// row, so its session is told no more of it than of a page by https.
+	it.each(["mycelium:footprint", "mycelium:", "mycelium:cell/TIDE01/page"])(
+		"says nothing more of a page that is the launcher's place %j",
+		(target) => {
+			const { look, said } = crossed(lookAt(target, { kind: "page" }));
+
+			expect(look).toEqual({ kind: "page", target, title: "The plan" });
+			expect(said, "what crosses was said").not.toContain("launcher");
+			expect(said, "no row that leads to a window").not.toContain("window");
+		},
+	);
+
 	it("tells its session a page not by https opens nowhere else", () => {
 		const page = lookAt("http://localhost:8080/plan", { kind: "page" });
 
@@ -394,7 +407,7 @@ describe("a look that names no file of its session's machine", () => {
 			const look = lookAt(target, { kind: kind as Look["kind"] });
 
 			expect(crossed(look).said).toContain(
-				"Its address is not https, which is all a launcher on another machine opens beside a page of its own sites: their row leads only to this session's window.",
+				"Its address is not https, which is all a launcher on another machine opens beside a page of its own sites and a place of its own: their row leads only to this session's window.",
 			);
 		},
 	);

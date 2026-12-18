@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	launcherPlace,
 	outsideTargetRefusal,
 	ownTerminal,
 	type Sayer,
@@ -108,6 +109,31 @@ describe("a page that is a place of the launcher", () => {
 		expect(outsideTargetRefusal("diff", link)).toBe(
 			"A diff opens by its URL or its absolute path.",
 		);
+	});
+});
+
+describe("a link to a place of the launcher, as a look that crossed is judged", () => {
+	it.each([
+		"mycelium:",
+		"mycelium:footprint",
+		"mycelium:footprint/node",
+		"mycelium:cell/TIDE01/page",
+		"mycelium:quest/QEST-20261203-TIDE01",
+	])("is %j, written plainly", (target) => {
+		expect(launcherPlace(target), target).toBe(true);
+	});
+
+	it.each([
+		"https://example.test/footprint",
+		"mycelium:cell/TIDE01/go",
+		"mycelium:spend",
+		"mycelium://footprint",
+		"mycelium:footprint?from=page",
+		" mycelium:footprint",
+		"MYCELIUM:footprint",
+		"",
+	])("is not %j", (target) => {
+		expect(launcherPlace(target), target).toBe(false);
 	});
 });
 
