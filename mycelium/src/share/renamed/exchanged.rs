@@ -610,10 +610,17 @@ impl Places {
     /// README names it by the id it had and only the newer has a
     /// record.
     pub(super) fn above_of(&self, readme: &str) -> Option<String> {
-        let named = parent(readme)?;
+        parent(readme).map(|named| self.named_here(named))
+    }
+
+    /// The id the record of the hypha a README names as `named` is
+    /// kept under here ([`Self::above_of`]): asked of the disk each
+    /// time, since a record comes and goes under a README that
+    /// stands as it was read.
+    pub(super) fn named_here(&self, named: String) -> String {
         let given = twin(&named)
             .filter(|given| !self.record(&named).exists() && self.record(given).exists());
-        Some(given.unwrap_or(named))
+        given.unwrap_or(named)
     }
 
     /// Gives what this machine keeps of the hypha `was` the id

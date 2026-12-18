@@ -7,6 +7,7 @@
 
 use super::*;
 
+mod named_once;
 mod read_again;
 
 /// A quest tern began.

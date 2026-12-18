@@ -2596,8 +2596,8 @@ impl Places {
     /// its front matter not whole in what was read ([`readme_at`]),
     /// can't.
     pub fn named_above(&self, id: &str) -> io::Result<Option<String>> {
-        let readme = readme_at(&self.record(id).join("README.md"))?;
-        Ok(readme.as_deref().and_then(|readme| self.above_of(readme)))
+        let word = self.parent_word(id)?.and_then(|named| named.0);
+        Ok(word.map(|named| self.named_here(named)))
     }
 
     /// Whether `id` may be above `quest`, as their READMEs' `parent`s say:
@@ -2611,14 +2611,14 @@ impl Places {
             // shared quest's, so it counts as not arrived, as does one
             // whose ledger can't be read ([`Self::waits_aside`]).
             let waiting = self.waits_aside(&at);
-            let readme = self.record(&at).join("README.md");
             let read = (!waiting)
-                .then(|| readme_at(&readme).ok().flatten())
+                .then(|| self.parent_word(&at).ok().flatten())
                 .flatten();
-            let Some(readme) = read else {
+            let Some(word) = read else {
                 return shared.contains(&at);
             };
-            let Some(parent) = self.above_of(&readme).filter(|parent| is_quest(parent)) else {
+            let named = word.0.map(|named| self.named_here(named));
+            let Some(parent) = named.filter(|parent| is_quest(parent)) else {
                 return false;
             };
             if parent == id {

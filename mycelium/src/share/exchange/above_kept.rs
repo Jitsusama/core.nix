@@ -41,6 +41,8 @@ use crate::node::document::says_it_is_of;
 use crate::place::recorded_realm;
 use crate::store::folders::rows::{Stamp, now};
 
+pub(super) mod words;
+
 /// The name, beside what else stands between this machine and a
 /// worker of a quest ([`Places::carry_from`]), of what keeps the
 /// quests above that quest as this machine's READMEs named them
