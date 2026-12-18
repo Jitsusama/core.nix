@@ -17,6 +17,7 @@ import { placedCommand } from "../../lib/internal/priority/place.ts";
 import type { Sandbox } from "../../lib/internal/sandbox/sandbox.ts";
 import { isBash, keepingStub } from "../../lib/internal/shell/kept.ts";
 import { keptApart } from "../../lib/internal/shell/kept-apart.ts";
+import { nodesFirst } from "../../lib/internal/shell/nodes-first.ts";
 import { shellPathHere } from "../../lib/internal/shell/shell-here.ts";
 import {
 	type SpawnerOptions,
@@ -55,7 +56,9 @@ export type AgentBash = ReturnType<typeof createBashToolDefinition> & {
  * pi's bash for the conversation `session`, built with its settings;
  * `spawner` stands in for parts of pi-spawner, for tests; `sshGuard` says
  * whether ssh to the person's own machines is refused, as each command
- * starts (lib/internal/shell/ssh-guard.ts).
+ * starts (lib/internal/shell/ssh-guard.ts); `nodes` reads the folder of
+ * the `mycelium` the machine's node runs, which a command finds first
+ * (lib/internal/shell/nodes-first.ts).
  */
 export function agentBash(
 	cwd: string,
@@ -64,6 +67,7 @@ export function agentBash(
 	session?: SessionRef,
 	spawner: SpawnerOptions = {},
 	sshGuard: () => SshGuard = () => SSH_GUARD_OFF,
+	nodes?: (env: NodeJS.ProcessEnv) => string | undefined,
 ): AgentBash {
 	// In a host running pi-spawner, the ones its pid started are other
 	// conversations', so none is taken for one an earlier load left. A host
@@ -136,7 +140,7 @@ export function agentBash(
 				// A Mac's strict, laid per command, reads no stand-in in the
 				// home either, so it goes without them as strict does.
 				env: guardedEnvironment(
-					plain.env,
+					nodesFirst(plain.env, nodes),
 					sshGuard(),
 					sandbox.kind === "seatbelt" ? sandbox.asked : sandbox.kind,
 				),

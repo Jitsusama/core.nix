@@ -27,6 +27,7 @@ import {
 	windowsNotePath,
 	writeWindowsNote,
 } from "../lib/internal/quest/reopening/windows-elsewhere.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 
 /**
  * Each kitty's remote-control socket here: `@kitty-<pid>` in the abstract
@@ -46,7 +47,7 @@ function kittySockets(): string[] {
 }
 
 const boot = currentBootToken();
-const sessions = askJson("mycelium", ["sessions"]);
+const sessions = askJson(nodesMycelium(), ["sessions"]);
 const kitties = kittySockets().map((socket) =>
 	askJson("kitty", ["@", "--to", `unix:${socket}`, "ls"]),
 );
