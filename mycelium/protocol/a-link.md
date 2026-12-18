@@ -7474,15 +7474,45 @@ Three seams shape a link:
   though through a home linked to both it still crosses. A session a
   link ends, a stub
   or not, has its presence file removed and is kept for a week in the
-  node's claims folder as `<machine>.gone`, one JSON object written
-  whole, keyed by session id: `{"<session>": {"at": MILLIS, "presence":
-  BODY}}`, its presence as its machine last wrote it. A harness reads it
+  node's claims folder as `<machine>.gone`, one JSON object
+  keyed by session id: `{"<session>": {"at": MILLIS, "presence":
+  BODY}}`, its presence as its machine last wrote it. A session let
+  go is laid at the file's end in one write, over the closing
+  brace: a comma, a line's end, the session under its id and the
+  brace again. So what a let-go writes is that session's own words,
+  however many the file keeps. Nothing is taken out of the file in
+  place: a session let go twice stands twice, and a reader takes
+  the later, as a reader of a JSON object does; one past its week
+  stands until the file is written whole, and a reader passes it
+  over by its `at`; and one whose presence stands again is kept its
+  week all the same. The file is written whole, staged and renamed
+  into place, with each session once and none past its week, while
+  it is under 4096 bytes, where over half of it would be of
+  sessions past their week or said again later, and where it
+  doesn't end as it was written. A write at the file's end is no
+  rename, so a reader may find the file torn: cut short, in the
+  instant of a write and after a writer that died in one, or as
+  long as it was to be and ending in bytes that are no words,
+  after a machine that reset in one. It stays so until that
+  machine's next session is let go, which writes the file whole.
+  Each session laid in place begins a line of its own, so the
+  tear is in the last line. The node's own readers take each
+  session whole before the first fault in the object's words,
+  whatever the fault, and none of a file that opens no object; a
+  harness takes a file that doesn't parse as saying none. The
+  writers of one file, the node and a
+  link that runs apart from it, take turns by a lock on the file
+  (`flock`), and one that waited opens the file again where a whole
+  write took its name. A harness reads it
   to tell a session gone from one never told, and its shape changes
   only as this protocol does. Where the claims folder holds
   `.gone-told`, a link to a folder, each such file is written
-  there too as a session of that machine is let go, whole and for
+  there too as a session of that machine is let go, for
   its group to read (mode 0640), by the node and by a link that
-  runs apart from it alike: where the claims are the node's
+  runs apart from it alike: the same words at the copy's end where
+  the copy is as long as the claims' file was, and the file whole
+  where it isn't, so a copy ends torn only where the claims'
+  file does. Where the claims are the node's
   account's alone, as on a worker machine, a session reads them from
   that folder. Whoever makes the machine makes the folder and the
   link, since who may read there is theirs to say: on Linux a
