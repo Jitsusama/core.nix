@@ -70,6 +70,31 @@ fn one_its_session_took_after_its_ask_left_is_said_by_nothing() {
     assert_eq!(lines, Vec::<String>::new(), "a taking read was waited on");
 }
 
+/// One its session took while its ask stood has been read, and the
+/// ask may stand on until that session ends, its receipts going
+/// with it: the ask leaves with nothing to wait for, and an hour on
+/// nothing says its session said nothing.
+#[test]
+fn one_its_session_took_while_its_ask_stood_is_waited_on_by_nothing() {
+    let (mut kept, made) = steered(FIRST);
+    let talks = [went(FIRST, "delivered", "")];
+    let _ = making(&mut kept, &made, &talks, NOON + 3);
+    let (_, lines) = making(&mut kept, &[], &[], NOON + 5);
+    assert_eq!(
+        lines,
+        [format!(
+            "agents: SKIFF's question at {AT} left: answered by the person and taken"
+        )],
+        "an ask he answered didn't leave as answered"
+    );
+    let (_, lines) = making(&mut kept, &[], &[], NOON + 5 + HOUR);
+    assert_eq!(
+        lines,
+        Vec::<String>::new(),
+        "a taking read while its ask stood was waited on"
+    );
+}
+
 /// A word that never comes is waited for an hour, a receipt
 /// following its steer in seconds, and the journal says once that
 /// it is read no more, so the hour counts it; what comes later is
