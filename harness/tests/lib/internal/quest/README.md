@@ -17,7 +17,8 @@ tests, as the library groups them:
   restart, a boot's end or another machine's.
 - `re-id/`: an ended hypha given its new long id: which records a
   pass moves, which it leaves and why, and one record's move on disk.
-- `support/`: helpers the discovery tests share.
+- `support/`: helpers the discovery tests share, and those of the
+  sweep's pass over temporary folders.
 
 `discovery-seed.test.ts`, `group-read.test.ts` and `share-asked.test.ts`
 stay at the top, as

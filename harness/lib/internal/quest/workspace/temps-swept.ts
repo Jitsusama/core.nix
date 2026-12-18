@@ -23,7 +23,9 @@
  * - no session of the hypha runs on this machine, may run or is
  *   parked, by the session records of every realm here and by a
  *   park's marker of any boot, and its node says of none of them
- *   that it runs or is parked;
+ *   that it runs or is parked, asked of every sealed hypha's as the
+ *   pass begins and again of this hypha's alone, as its records
+ *   name them then, once its folder is looked through to go;
  * - nothing stands in a tree its record names whose folder is on
  *   this machine, whichever machine the record says, by the
  *   machine's records, hosts and processes, as a tree's release asks
@@ -34,8 +36,9 @@
  * - nothing in it, the folder itself among it, was written within a
  *   day ({@link TEMP_QUIET_MS});
  * - and what an ask's taking of it keeps to (`shed-ended.ts`), which
- *   does the taking: no process works in it or in its scratch or has
- *   a file open there, and its going is written in the machine's
+ *   does the taking: no process works in it, or in its scratch
+ *   under any root this machine keeps scratches under, or has a
+ *   file open there, and its going is written in the machine's
  *   record first.
  *
  * Each folder is judged just before it goes, never all before any,
@@ -50,9 +53,20 @@
  * hyphae can't all be read, a realm may go unnamed, the run is told
  * no store the scratches lie in, where a carry's record is read, or
  * the node gives no word of how sessions stand, the pass takes
- * nothing and says so.
- * The node is asked of one id no session bears beside the rest, so a
- * node that says nothing is told from one with nothing to say.
+ * nothing and says so; a folder whose node gives no word as it is
+ * to go stays, said with why, and the pass goes on to the next.
+ * The node is asked of one id no session bears beside the rest, each
+ * time, so a node that says nothing is told from one with nothing
+ * to say.
+ *
+ * The node is asked again since a pass may run long, five minutes a
+ * folder twice over: as the pass first landed, on 18 December 2026,
+ * it asked once as it began, so the node's word of a session that
+ * started or was parked after that kept no folder. A word that is
+ * waited on can't be asked at each look as a park's marker is, so
+ * it is asked once the taking has looked the folder through, before
+ * the record, the markers and who works there are read for the last
+ * time.
  *
  * No link is followed. The folder of them is read only where it is a
  * folder itself, a hypha's only where it is a folder itself and named
@@ -70,7 +84,8 @@
  * folder goes a day or more after the hypha is sealed, a repository
  * among it, as it goes at a seal on the hypha's own machine; the
  * first a machine lists stays until the pass after; and a folder is
- * read through at each pass until it goes. Known wrong: a session
+ * read through at each pass until it goes; and the node's reader is
+ * run once more for each folder that would go. Known wrong: a session
  * that takes a sealed hypha up here between the last look and the
  * removal finds its temporary folder gone, and has it made again at
  * its next command; a process of another account is not seen working
@@ -357,23 +372,57 @@ interface Read extends ReturnType<typeof readings> {
 	readonly stands: ReadonlyMap<string, Standing>;
 }
 
-/** Why a session of `hypha` keeps its folder, by the records here and the node's word. */
+/**
+ * Why the node's word keeps the folder of the hypha whose sessions
+ * are `ids`, where `stands` is how it said each stands, or nothing.
+ */
+function nodeSeated(
+	ids: readonly string[],
+	stands: ReadonlyMap<string, Standing>,
+): string | undefined {
+	if (ids.some((id) => !SESSION_ID.test(id))) {
+		return "A record on this machine names a session of its hypha by what is no session's id, so its node can't be asked how that session stands.";
+	}
+	for (const id of ids) {
+		const said = stands.get(id);
+		if (said === "runs" || said === "parked") {
+			return `This machine's node says session ${id} of its hypha ${said === "runs" ? "runs" : "is parked"}.`;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * Why a session of `hypha` keeps its folder, by the records here as
+ * they read now and the node's word as the pass began.
+ */
 function seated(read: Read, hypha: string): string | undefined {
 	for (const dir of read.registries) {
 		const why = seatedIn(dir, hypha, "", read.seats);
 		if (why !== undefined) return why;
 	}
-	const odd = read.sessions.get(hypha)?.find((id) => !SESSION_ID.test(id));
-	if (odd !== undefined) {
-		return "A record on this machine names a session of its hypha by what is no session's id, so its node can't be asked how that session stands.";
+	return nodeSeated(read.sessions.get(hypha) ?? [], read.stands);
+}
+
+/**
+ * Why a session of `hypha` keeps its folder by its node's word asked
+ * now, of the sessions whose records name the hypha now, or nothing.
+ * A node that gives no word now keeps it.
+ */
+async function seatedNow(
+	read: Read,
+	hypha: string,
+): Promise<string | undefined> {
+	const ids =
+		sessionsNaming(read.registries, new Set([hypha])).get(hypha) ?? [];
+	const stands = await read.asking.nodeSays([
+		NO_SESSION,
+		...ids.filter((id) => SESSION_ID.test(id)),
+	]);
+	if (typeof stands === "string") {
+		return `Its node gave no word of how its hypha's sessions stand as it was to go: ${stands.replace(/\.+$/, "")}. A pass at which its node gives that word judges it afresh.`;
 	}
-	for (const id of read.sessions.get(hypha) ?? []) {
-		const stands = read.stands.get(id);
-		if (stands === "runs" || stands === "parked") {
-			return `This machine's node says session ${id} of its hypha ${stands === "runs" ? "runs" : "is parked"}.`;
-		}
-	}
-	return undefined;
+	return nodeSeated(ids, stands);
 }
 
 /** Why a carry from this machine keeps `hypha`'s folder, or nothing. */
@@ -641,17 +690,19 @@ async function taken(
 	const { asking } = read;
 	const { sight = {} } = asking;
 	const said: EndedLine[] = [];
-	const [root = questWorkspacesRoot()] = read.roots;
 	let why: string | undefined;
 	try {
 		why = await shedEndedTemp(
 			{
 				hypha: row.hypha,
-				root,
+				// Every one, since a session is told its scratch lies under
+				// the cache's own where its node writes another.
+				roots: read.roots,
 				temps: asking.temps,
 				records: row.of.records,
 				state: read.state,
 				seated: (hypha) => seated(read, hypha),
+				seatedLast: (hypha) => seatedNow(read, hypha),
 				working: sight.working ?? workingIn,
 				say: (line) => said.push(line),
 				now: read.now,

@@ -11,6 +11,7 @@ import {
 	type EndedLine,
 	type EndedShed,
 	shedEnded,
+	shedEndedTemp,
 } from "../../../../../lib/internal/carry/shed-ended.ts";
 import { folder, removeAll } from "./machines.ts";
 
@@ -92,6 +93,36 @@ export async function shed(
 		say: (line) => lines.push(line),
 		...over,
 	});
+	return { lines, why };
+}
+
+/**
+ * Takes the hypha's temporary folder under `temps` as the machine's
+ * own sweep of such folders does, its scratch left alone; answers
+ * what was said and why it stays, if it does. `before` is whether a
+ * pass of that sweep had listed one on the machine.
+ */
+export async function sweptTemp(
+	at: { root: string; records: string; state: string },
+	temps: string,
+	before: boolean,
+	over: Partial<Parameters<typeof shedEndedTemp>[0]> = {},
+): Promise<{ lines: EndedLine[]; why: string | undefined }> {
+	const lines: EndedLine[] = [];
+	const why = await shedEndedTemp(
+		{
+			hypha: HYPHA,
+			roots: [at.root],
+			temps,
+			records: at.records,
+			state: at.state,
+			seated: () => undefined,
+			working: () => [],
+			say: (line) => lines.push(line),
+			...over,
+		},
+		before,
+	);
 	return { lines, why };
 }
 
