@@ -186,7 +186,49 @@ only for what it wrote itself. `invite` is the mesh target as written
 file says, as a hold's `starts` and `ends`, a watch says as the file
 does, beside these, so a field a sender adds reaches those reading
 through a node built before it. None of them crosses into another
-realm, and a link carries a message's file whole, as it always has.
+realm, and a link carries a message's file whole, as it always has,
+but for the keys only a node writes.
+
+A message that carries `from_proved`, which is `true` or left out,
+is one whose node proved the asking process to be the session `from`
+names. The node writes the key as the line is sent and at no other
+time. At this socket it proves who asks a `Send` as it proves the
+asker of an act: the one session whose own process the asker is or
+runs below, or whose pi host said the spawner it runs below, which
+must stand on this machine and answer to the line's `from`. Where
+several sessions share one pi host, the session is the one that
+host names for the asker's forebear, which holds against habit and
+mistake and not against a session set on naming another of its
+host. At a worker socket the line is its session's by the
+connection that holds the session's presence, or by the hold the
+kernel puts the asker in where one session alone presents there
+(The Worker Socket). A `Send`
+nobody is proved to ask goes as any `Send` does and only lacks the
+key: a program saying a line under a session's name, a line said
+from a process several sessions share, and every `Send` at this
+socket where sessions run as an account of their own, since none of
+them reaches it. A node from before the key leaves it out, so its
+lines read as lines nobody proved.
+
+The key is a node's word and never a file's. A session's harness may
+write a message into the mesh's folder itself, key and all. So a
+node keeps in its memory alone, for the newest 4,096 lines, which
+it marked at a send and which a link of its own took marked from
+the node at its other end, where this machine held no line of that
+id. Each is kept by the id its file is read by, whatever id the
+file says, and in the words the node kept it in: every key of
+it but those a machine writes on its way, which are this key,
+where a link heard the line and that one filed it. The
+node says the key in an answer, on a watch and over a link only
+for those, in those words. Any other line that carries the key is
+handed on without it, and so is every line marked before the node
+last started. A link takes the key only from an end that says
+`proves_from` as it connects (A Link) and strikes it from every
+other end's lines, since a node from before the key sends a file
+whole. So a key read through a node, here or on any machine a
+link reaches, was written by the node of the machine the line was
+sent on. A reader of the folder's own files reads what the file
+says, which proves nothing where sessions write that folder.
 
 A `Send` on a machine that declares itself a worker is judged by the
 name it is said under, since another machine takes a worker's line

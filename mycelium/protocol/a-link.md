@@ -46,6 +46,7 @@ The lines are:
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
    "unattended", "renames",
+   "proves_from",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts"}}`,
@@ -268,6 +269,11 @@ The lines are:
    an end older than it skips both frames, as ones it can't read,
    so neither is sent to an end that doesn't say it. Each end says
    `"swears": true`.
+   `proves_from` says its node writes `from_proved` only into a
+   line whose sender it proved, and strikes the key from every
+   other line it hands on; from an end that doesn't say it the key
+   is struck, since an end from before it sends a file whole. Each
+   end says `"proves_from": true`.
    `settles` says it hands its node an ask to let go the trees a
    carry left on its machine (`Settle`, frame 47), or refuses it
    saying why; an end from before it would skip the frame, and its
@@ -506,7 +512,12 @@ The lines are:
    say it through its node, whose worker socket and `send` write a
    message again with only the fields the mesh reads. A file
    written straight into the messages folder is read as written,
-   so one saying it keeps only its own word from crossing. An end
+   so one saying it keeps only its own word from crossing. That a
+   message's sender was proved (`from_proved`) is its node's word
+   too: an end sends the key only on a line its node keeps as
+   proved, in the words it was proved in, and takes it, of a line
+   its machine holds no copy of, as the word of the node at the
+   other end where that end said `proves_from` (The Socket). An end
    of a worker passes no message so marked, nor one kept as a
    worker's word, to the end that made its machine or to one that
    declares itself a worker too: each is its own machine's to send,
