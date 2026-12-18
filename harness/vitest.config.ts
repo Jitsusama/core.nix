@@ -21,6 +21,20 @@ export const RERUN_EVERYTHING = [
 	"vitest.config.ts",
 	"vitest.browser.config.ts",
 	"tests/setup/**",
+	"biome.jsonc",
+	"tsconfig.json",
+	"data/*.json",
+	"extensions/**/*.sql",
+	"lib/**/*.sql",
+	"scripts/**/*.sql",
+	"lib/**/*.graphql",
+	"lib/**/*.grit",
+	"lib/**/*.page.js",
+	"lib/**/*.sh",
+	"lib/**/*.html",
+	"lib/**/*.css",
+	"extensions/review-integration/personas/*.md",
+	"verbs/*.md",
 ].map((file) => join(import.meta.dirname, file));
 
 /**

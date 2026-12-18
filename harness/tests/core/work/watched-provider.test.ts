@@ -47,4 +47,75 @@ describe("a watched provider", () => {
 	it("says nothing of a keep's kind for a provider that doesn't", () => {
 		expect(watched(provider, calls(), 1000).waitsItsTurn).toBeUndefined();
 	});
+
+	it("counts a release that says it refused its tree as an answer, and throws it on", async () => {
+		// A refusal is the provider's word on the tree, as a keep is: on
+		// 18 December one cloud machine's unit stood failed for hours over
+		// three trees whose release said why each stays.
+		const seen = calls();
+		const refusing = watched(
+			{
+				...provider,
+				release: async () => {
+					throw Object.assign(new Error("it holds commits no remote has"), {
+						treeRefused: true,
+					});
+				},
+			},
+			seen,
+			1000,
+		);
+
+		await expect(refusing.release({} as never)).rejects.toThrow(
+			"it holds commits no remote has",
+		);
+
+		expect([...seen.threw], "the calls it threw for").toEqual([]);
+		expect(seen.answered.get("elsewhere"), "the calls it answered").toEqual(
+			new Set(["take"]),
+		);
+	});
+
+	it("counts a release that throws with no such word as one it couldn't make", async () => {
+		const seen = calls();
+		const failing = watched(
+			{
+				...provider,
+				release: async () => {
+					throw new Error("its tool is gone");
+				},
+			},
+			seen,
+			1000,
+		);
+
+		await expect(failing.release({} as never)).rejects.toThrow(
+			"its tool is gone",
+		);
+
+		expect(seen.threw.get("elsewhere"), "the calls it threw for").toEqual(
+			new Set(["take"]),
+		);
+		expect([...seen.answered], "the calls it answered").toEqual([]);
+	});
+
+	it("counts a judging that throws a refusal as one it couldn't make, since a judging refuses by its answer", async () => {
+		const seen = calls();
+		const judging = watched(
+			{
+				...provider,
+				whyKept: async () => {
+					throw Object.assign(new Error("it stays"), { treeRefused: true });
+				},
+			},
+			seen,
+			1000,
+		);
+
+		await expect(judging.whyKept?.({} as never)).rejects.toThrow("it stays");
+
+		expect(seen.threw.get("elsewhere"), "the calls it threw for").toEqual(
+			new Set(["judge"]),
+		);
+	});
 });

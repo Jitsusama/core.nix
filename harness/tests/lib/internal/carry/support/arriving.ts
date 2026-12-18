@@ -212,8 +212,8 @@ export function arrivals(made: string[]) {
 	/**
 	 * Arrives on a machine whose home is `home`, keeping every line said
 	 * and how long each step took, running its commands through `through`,
-	 * with the unzip limit, stop signal, session store or asking after
-	 * its pi that `given` names.
+	 * with the unzip limit, stop signal, session store, asking after
+	 * its pi or place its trees are made in that `given` names.
 	 */
 	async function arriveAt(
 		home: string,
@@ -238,6 +238,8 @@ export function arrivals(made: string[]) {
 				| "parentCame"
 				| "treesLeft"
 				| "fenceFor"
+				| "trees"
+				| "records"
 			>
 		> = {},
 		through: Exec = exec,

@@ -11,9 +11,13 @@
  * the same 27 in 7 seconds, eight together. Nearly all of a tree's
  * time there is git reading that tree's own index, which no other
  * tree's packing waits on.
+ *
+ * That day only a tree lying in the room's shared trees went so, and
+ * a session that left a room with four trees the work tool cut from
+ * one checkout still packed them in line: 0.4 to 0.7 seconds each,
+ * 1.6 to 2.7 in all, where the four together take about 1.
  */
 
-import { within } from "../sandbox/tree-git.ts";
 import type { TreeCarried } from "./carry-away.ts";
 import type { RoomTrees } from "./room-git.ts";
 import { severalAtOnce } from "./several-at-once.ts";
@@ -30,19 +34,22 @@ import { severalAtOnce } from "./several-at-once.ts";
 export const PACKED_AT_ONCE = 8;
 
 /**
- * Whether the tree at `path` is packed while others are: only one
- * lying in the shared trees of `room`, judged by where it lies and
- * nothing else. Packing a tree only reads its repository, and writes
- * its files under the tree's own name, so two that shared a repository
- * would still pack together unharmed. Off a room each goes alone, as
- * it always did: a person's machine is not given several gits at once
- * for a carry.
+ * Whether a carry's trees are packed while one another are: each one
+ * a carry leaving `room` takes, wherever it lies, in the room's shared
+ * trees or where the work tool cuts them. Packing a tree reads its
+ * repository and writes two things where another tree's packing
+ * could meet them: its files, under the tree's own name, and, into
+ * the repository's objects, the files its changes hold, each under
+ * the name of what it holds, which git writes whole or not at all.
+ * The copy of its index it works on lies in a temporary folder of
+ * its own. So trees that are worktrees of one checkout pack
+ * together unharmed, as
+ * tests/lib/internal/carry/trees-packed-one-checkout.test.ts runs it.
+ * Off a room each goes alone, as it always did: a person's machine is
+ * not given several gits at once for a carry.
  */
-export function packsTogether(
-	path: string,
-	room: RoomTrees | undefined,
-): boolean {
-	return room !== undefined && within(path, room.trees);
+export function packsTogether(room: RoomTrees | undefined): boolean {
+	return room !== undefined;
 }
 
 /**

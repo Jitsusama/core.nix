@@ -132,7 +132,7 @@ use crate::mesh;
 use crate::networks::kept::{self, Kept};
 use crate::record::Returning;
 use crate::store::Store;
-use crate::wire::Returned;
+use crate::wire::{Returned, StartedOn, StartedOnSaid};
 
 /// The least time between two sends of one session's presence over a
 /// link, when what a far end reads of it has moved.
@@ -265,6 +265,10 @@ pub struct Said {
     /// What its machine's node says of its return after a boot and of
     /// the holds it stood in before, where it says either.
     pub returned: Option<Returned>,
+    /// The holds on other machines its node's book names its cell as
+    /// starting, newest first, and whether they differ from what this
+    /// link last said of it, so the frame that says it bears them.
+    pub started_on: (Vec<StartedOn>, bool),
     /// What the node that says it says it is stuck on, where it says
     /// so: this machine's of its own session, and of a stub the
     /// machine its session lives on. It is compared whole with the
@@ -301,6 +305,7 @@ impl Said {
             started_by,
             joined: None,
             returned: None,
+            started_on: (Vec::new(), false),
             stuck: None,
             leases_moved: false,
             judged: None,
@@ -320,6 +325,25 @@ impl Said {
     pub fn returned(mut self, returned: Option<Returned>) -> Self {
         self.returned = returned;
         self
+    }
+
+    /// This, its machine's node's book naming its cell as starting
+    /// the holds `started_on` on other machines, where `before` is
+    /// what the link last said of it: marked as moved where they
+    /// differ from those, or where it is the first to go and names
+    /// any.
+    #[must_use]
+    pub fn started_on(mut self, started_on: Vec<StartedOn>, before: Option<&Self>) -> Self {
+        let said = before.map_or(&[][..], |before| &before.started_on.0);
+        self.started_on = (started_on, false);
+        self.started_on.1 = said != self.started_on.0;
+        self
+    }
+
+    /// What a frame says of the holds its cell started elsewhere:
+    /// the list where it moved, and none otherwise.
+    fn started_on_as_framed(&self) -> StartedOnSaid {
+        StartedOnSaid(self.started_on.1.then(|| self.started_on.0.clone()))
     }
 
     /// This, the node that says it saying it is `stuck`, or saying
@@ -367,6 +391,7 @@ impl Said {
             started_by: self.started_by.clone(),
             held_before,
             returning,
+            started_on: self.started_on_as_framed(),
         }
     }
 
@@ -387,6 +412,7 @@ impl Said {
             started_by: self.started_by.clone(),
             held_before,
             returning,
+            started_on: self.started_on_as_framed(),
         }
     }
 
@@ -412,6 +438,8 @@ impl Said {
     /// the word that goes with the leases is still to come.
     #[must_use]
     pub fn going_after(mut self, before: Option<&Self>) -> Self {
+        // Gone with this, so a frame made of it again says none.
+        self.started_on.1 = false;
         self.leases_moved = before.map_or(!self.leases.is_empty(), |before| {
             before.leases != self.leases
                 || (before.leases_moved
@@ -435,6 +463,7 @@ impl Said {
                     || before.held != self.held
                     || before.started_by != self.started_by
                     || before.returned != self.returned
+                    || before.started_on.0 != self.started_on.0
                     || before.joined != self.joined
                     || (!Arc::ptr_eq(&before.body, &self.body)
                         && ROUTED

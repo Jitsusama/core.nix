@@ -29,7 +29,9 @@ use crate::text;
 pub struct Tools {
     /// Variables set, or with None removed, for every tool.
     environment: Vec<(OsString, Option<OsString>)>,
-    /// Every command run, by its arguments, so a test can count them.
+    /// Every command run, by its arguments and after them what it was
+    /// given to read, if anything, so a test can count them and see what
+    /// each was handed.
     #[cfg(test)]
     pub(crate) runs: Option<std::sync::Arc<std::sync::Mutex<Vec<Vec<OsString>>>>>,
 }
@@ -234,6 +236,10 @@ impl Tool {
         if let Some(runs) = &self.runs {
             let mut arguments = vec![self.command.get_program().to_owned()];
             arguments.extend(self.command.get_args().map(OsStr::to_owned));
+            if let Some(input) = &self.input {
+                use std::os::unix::ffi::OsStringExt;
+                arguments.push(OsString::from_vec(input.clone()));
+            }
             runs.lock()
                 .expect("no test panics holding the log")
                 .push(arguments);

@@ -17,7 +17,9 @@
 //! held is said too (`whole`), since a history Slack didn't give, or one
 //! longer than is read, leaves some out. A mention in a thread isn't held,
 //! nor a reply sent to its channel too: a thread's replies have no read
-//! mark in `client.counts` to hold them against, so Threads stays a count.
+//! mark in `client.counts` to hold them against, so Threads stays a count;
+//! a cell sensing what waits is told of one all the same, found by a
+//! search (`sense/mentioned.rs`).
 //! Slack's read mark for each conversation holding one is held too, as
 //! when it was seen to move. It only ever reads.
 

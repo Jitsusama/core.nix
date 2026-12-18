@@ -38,6 +38,9 @@ pub enum Response {
     /// id, as [`super::Request::StartedBy`] tells; one it says none of is
     /// left out.
     StartedBy(BTreeMap<String, String>),
+    /// What [`super::Request::StartedOn`] is answered, as
+    /// [`super::StartedOn`]'s note says.
+    StartedOn(BTreeMap<String, Vec<super::StartedOn>>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row
     /// of on its machine, is left out ([`super::Request::Returns`]).

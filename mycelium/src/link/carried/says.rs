@@ -7,7 +7,7 @@ use std::io;
 use serde::Serialize;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-use crate::wire::Request;
+use crate::wire::{Carry, Newer, Request};
 
 /// Writes `said` as one JSON line, in a single write so no reader sees part
 /// of it.
@@ -26,33 +26,8 @@ pub(super) async fn write(
 /// moved, and whether its end was started with the word that
 /// `machine` keeps `copies` of the quests shared with it.
 pub(super) fn carries(machine: &str, copies: bool) -> Request {
-    Request::Carry {
-        machine: machine.to_owned(),
-        reopens: true,
-        hyphae: true,
-        senses: true,
-        runs: true,
-        takes: true,
-        stood: true,
-        stays: true,
-        held: true,
-        beside: true,
-        braked: true,
-        copies,
-        unbegun: true,
-        weighs: true,
-        stands: true,
-        uses: true,
-        stops: true,
-        starts_of: true,
-        starts_named: true,
-        entries: true,
-        feeds: true,
-        entries_as: true,
-        chemosense: true,
-        regrows: true,
-        machine_moved: true,
-        sessions: true,
-        settles: true,
-    }
+    let kinds: Vec<_> = Carry::kinds()
+        .filter(|kind| copies || *kind != Newer::Copies)
+        .collect();
+    Request::Carry(Carry::of(machine.to_owned(), &kinds))
 }

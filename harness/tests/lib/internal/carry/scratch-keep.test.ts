@@ -252,12 +252,13 @@ describe("a session's list of what it keeps, right in its hypha's scratch", () =
 		expect(await packed(at)).toMatchObject({
 			files: 1,
 			stayed: [
-				{ path: ".hidden", why: "a hidden name", needed: true },
-				{ path: "target/.cargo/config", why: "a hidden name", needed: true },
-				{ path: "target/clone/", why: "a git checkout", needed: true },
-				{ path: "target/id_rsa", why: "named for a secret", needed: true },
+				// The needed by their weight, then by path.
+				{ path: "target/clone/", why: "a git checkout", bytes: 34 },
+				{ path: "tmp/", why: "a git checkout", needed: true, bytes: 34 },
+				{ path: ".hidden", why: "a hidden name", needed: true, bytes: 7 },
+				{ path: "target/.cargo/config", why: "a hidden name", bytes: 7 },
+				{ path: "target/id_rsa", why: "named for a secret", bytes: 6 },
 				{ path: "target/linked", why: "a link", needed: true },
-				{ path: "tmp/", why: "a git checkout", needed: true },
 				{ path: "target/", ...BUILT },
 				{ path: "target/.gone", why: NOT_THERE, needed: false },
 				{ path: "target/gone/app", why: NOT_THERE, needed: false },

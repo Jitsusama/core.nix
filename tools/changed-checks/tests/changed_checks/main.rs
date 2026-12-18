@@ -467,19 +467,18 @@ esac
 /// it was given, and journals the build as sent from the lent builder, as
 /// `nix-offload there` does. Once a test writes `takes-changed`, it says
 /// it takes `--changed`, `takes-never-ask` adds `--never-ask`,
-/// `takes-first` adds `--first`, `takes-builds-itself` adds that
-/// this machine builds for itself, and `takes-waits-behind` that it has
-/// a run told to wait behind do so. A run
-/// sent so is recorded with the folder it started in, and whether it
-/// asked to wait for its turn in `changed-waits`, which reads `unset`
-/// where the variable wasn't handed to it at all, and exits with
-/// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
+/// `takes-first` adds `--first`, `takes-builds-itself` adds that this
+/// machine builds for itself, `takes-holds-sessions` that it holds
+/// sessions, and `takes-waits-behind` that it has a run told to wait
+/// behind do so. A run sent so is recorded with the folder it started in,
+/// and whether it asked to wait for its turn in `changed-waits`, which
+/// reads `unset` where the variable wasn't handed to it at all, and exits
+/// with `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
 /// builder takes a build after the first it was sent. The flake of each
 /// build sent is kept in `sent-each`, and once one is sent the tree's
-/// commit becomes what `head-once-sent` holds, where a test wrote it,
-/// as a checkout that moves under a run does, and the tree has a
-/// change in it again where a test wrote `dirty-once-sent`, as one
-/// worked in under a run does.
+/// commit becomes what `head-once-sent` holds, where a test wrote it, as
+/// a checkout that moves under a run does, and the tree has a change in
+/// it again where a test wrote `dirty-once-sent`, as one worked in does.
 const NIX_OFFLOAD: &str = r#"#!/bin/sh
 [ -f "$STAND_IN/refuses" ] && exit 64
 [ -f "$STAND_IN/unsent" ] && exit 75
@@ -489,6 +488,7 @@ if [ "$2" = --takes ]; then
   [ -f "$STAND_IN/takes-first" ] && printf 'first\n'
   [ -f "$STAND_IN/takes-waits-behind" ] && printf 'waits-behind\n'
   [ -f "$STAND_IN/takes-builds-itself" ] && printf 'builds-itself\n'
+  [ -f "$STAND_IN/takes-holds-sessions" ] && printf 'holds-sessions\n'
   exit 0
 fi
 if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then

@@ -6,9 +6,9 @@
 import { hostname } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachCurrentSession } from "../../../../extensions/quest-workflow/lifecycle.ts";
+import { presentCells } from "../../../../extensions/quest-workflow/sessions/at-the-tip.ts";
 import {
 	extend,
-	presentCells,
 	secondAtTip,
 	secondStarted,
 } from "../../../../extensions/quest-workflow/sessions/one-at-the-tip.ts";
@@ -16,9 +16,13 @@ import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { saidId } from "../../../../lib/core/quest/said.ts";
 import { localProcessDeps } from "../../../../lib/internal/quest/sessions/process-liveness.ts";
 import type { LivenessAsked } from "../../../../lib/mesh/on-quest.ts";
-import type { Presence } from "../../../../lib/mesh/presence.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { fakeCtx, refused, succeeded } from "../_helpers.ts";
+import {
+	tipMachine as machine,
+	tipPresence as presence,
+	TIP_HYPHA,
+} from "../support/tip-stand-ins.ts";
 import { buildState, createQuest, fixture } from "../support/verbs.ts";
 
 /** This machine as a refusal names it. */
@@ -221,31 +225,7 @@ describe("inoculating a hypha a live session extends", () => {
 });
 
 describe("the cells a tip is read from", () => {
-	const HYPHA = "QEST-20261218-AAA111";
-
-	function presence(session: string, over: Partial<Presence> = {}): Presence {
-		return {
-			session,
-			addresses: [session.toUpperCase()],
-			groups: [],
-			worksOn: "",
-			owns: [],
-			busy: false,
-			at: "2026-12-18T05:00:00.000Z",
-			quest: HYPHA,
-			...over,
-		};
-	}
-
-	/** A machine that says each session stands as `standing` names it. */
-	function machine(standing: Record<string, string> = {}): LivenessAsked {
-		return {
-			census: async (everyone) => ({
-				present: everyone.filter((one) => standing[one.session] !== "gone"),
-			}),
-			liveness: async (one) => standing[one.session] ?? "present",
-		};
-	}
+	const HYPHA = TIP_HYPHA;
 
 	// A presence outlives its session: one that ended, or whose process
 	// died, still says its hypha, and would lock it against the handover.
