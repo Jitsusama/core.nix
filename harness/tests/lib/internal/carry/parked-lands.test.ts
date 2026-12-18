@@ -88,7 +88,7 @@ function landing(goes: Goes = {}) {
 	const named: (readonly string[])[] = [];
 	const parkedUntil: (string | undefined)[] = [];
 	const said: unknown[] = [];
-	const besides: boolean[] = [];
+	const alikes: boolean[] = [];
 	let at = NOW;
 	const warms = [...(goes.warm ?? [])];
 	const given: ParkedLanding = {
@@ -103,9 +103,9 @@ function landing(goes: Goes = {}) {
 		copyHere: goes.copyHere ?? false,
 		cwd: "/home/tern/work",
 		log: "log" in goes ? goes.log : LOG,
-		warm: (_parked, leftBeside) => {
+		warm: (_parked, madeAlike) => {
 			did.push("warm");
-			besides.push(leftBeside);
+			alikes.push(madeAlike);
 			return warms.shift() ?? { kind: "laid", carry: true, warms: 2 };
 		},
 		wakeStrays: (log) =>
@@ -167,7 +167,7 @@ function landing(goes: Goes = {}) {
 			},
 		},
 	};
-	return { given, did, markers, named, parkedUntil, said, besides };
+	return { given, did, markers, named, parkedUntil, said, alikes };
 }
 
 /** The step a landing was refused at and why, or that it parked. */
@@ -371,8 +371,8 @@ describe("a parked landing refused before anything is asked of its node", () => 
 	// of the hold, read once and ahead of the carry that needs it.
 	it.each<[string, Goes, boolean]>([
 		[
-			"says the machine it left is a worker beside this one",
-			{ held: { ok: true, command: ARRIVAL, leftBeside: true } },
+			"says the machine it left was made by the one that made this",
+			{ held: { ok: true, command: ARRIVAL, madeAlike: true } },
 			true,
 		],
 		["says nothing of the machine it left", {}, false],
@@ -382,12 +382,12 @@ describe("a parked landing refused before anything is asked of its node", () => 
 			false,
 		],
 		["isn't there to ask", { noNode: true }, false],
-	])("lays its carry knowing its node %s", async (_what, goes, beside) => {
+	])("lays its carry knowing its node %s", async (_what, goes, alike) => {
 		const one = landing(goes);
 
 		await landParked(one.given);
 
-		expect(one.besides).toEqual([beside]);
+		expect(one.alikes).toEqual([alike]);
 		expect(
 			one.did.filter((did) => did === "held").length,
 			"its node is asked of its hold once at most",

@@ -39,16 +39,17 @@ describe("what a parked landing asks of its node", () => {
 
 	// Its node alone knows which machine a hold's arrival left and who
 	// made the two: it says so by one key, only where it is so.
-	it("reads that the machine its hold left is a worker beside this one only where its node says true", async () => {
+	it("reads that the machine its hold's session left was made by the one that made this, only where its node says true", async () => {
 		const held = (more: Record<string, unknown>) =>
 			JSON.stringify({
 				Ok: { HeldOwn: { id: "hold-7", command: ["pi-carry"], ...more } },
 			});
 		const answers = [
-			held({ left_beside: true }),
+			held({ from_made_alike: true }),
 			held({}),
-			held({ left_beside: false }),
-			held({ left_beside: "true" }),
+			held({ from_made_alike: false }),
+			held({ from_made_alike: "true" }),
+			held({ left_beside: true }),
 		];
 		await node(() => [answers.shift() ?? '{"Err":"asked too often"}']);
 		const asks = nodeAsksAt(socket());
@@ -56,9 +57,9 @@ describe("what a parked landing asks of its node", () => {
 		expect(await asks.held()).toEqual({
 			ok: true,
 			command: ["pi-carry"],
-			leftBeside: true,
+			madeAlike: true,
 		});
-		for (const what of ["left out", "false", "a word"]) {
+		for (const what of ["left out", "false", "a word", "another key"]) {
 			expect(await asks.held(), what).toEqual({
 				ok: true,
 				command: ["pi-carry"],

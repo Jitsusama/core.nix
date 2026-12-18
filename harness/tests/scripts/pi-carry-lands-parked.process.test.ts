@@ -411,11 +411,11 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 
 	// Two machines' defaults are one budget only between two worker
 	// machines of one maker, which the landing takes from its node alone.
-	it("lays a carry drawn on its machine's default where its node says the machine it left is a worker beside this one", {
+	it("lays a carry drawn on its machine's default where its node says the machine it left was made by the one that made this", {
 		timeout: 60_000,
 	}, async () => {
 		const one = await packedParked(null);
-		await node(nodeTaking({}, { left_beside: true }));
+		await node(nodeTaking({}, { from_made_alike: true }));
 
 		const ran = await arrivesParked(onWorker(one.env), ...LAUNCHER_ASKS);
 

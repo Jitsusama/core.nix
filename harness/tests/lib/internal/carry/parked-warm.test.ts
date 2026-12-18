@@ -181,7 +181,7 @@ describe("a parked session's cache carry, laid where it lands", () => {
 		const laid = layWarm({
 			...at,
 			looks: (drawsOn) => drawsOn === null,
-			leftBeside: true,
+			madeAlike: true,
 			session: SESSION,
 			parked: { warm },
 		});
@@ -196,7 +196,7 @@ describe("a parked session's cache carry, laid where it lands", () => {
 
 		const laid = layWarm({
 			...at,
-			leftBeside: true,
+			madeAlike: true,
 			session: SESSION,
 			parked: { warm },
 		});
