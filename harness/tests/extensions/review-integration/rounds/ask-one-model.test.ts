@@ -55,6 +55,22 @@ describe("a round's who naming a model", () => {
 		expect(refused).toContain(OPUS);
 	});
 
+	it("holds a kind of work to its whole word, not its everyday id", async () => {
+		const { loaded, path } = await roster();
+		const asked = (typed: string) =>
+			refusedWhoModel(
+				{ hawk: { model: "role/find" } },
+				loaded,
+				path,
+				"reviewers",
+				seat([typed]),
+			);
+		expect(await asked("find what is wrong with it")).toContain(
+			"hawk: role/find is refused",
+		);
+		expect(await asked("have role/find read it")).toBeUndefined();
+	});
+
 	it("runs when the person asked for that model by name", async () => {
 		const { loaded, path } = await roster();
 		expect(

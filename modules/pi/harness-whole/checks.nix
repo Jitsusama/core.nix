@@ -2,7 +2,9 @@
 # ../checks.nix.
 {
   holds,
+  lib,
   onLinux,
+  pkgs,
   self,
   ...
 }:
@@ -38,6 +40,22 @@ onLinux {
   # machine that builds the harness for the others, after which none of
   # them takes a newer one.
   the-harness-builds-whole = unnamed;
+
+  # A session's carry reads each file never added for a credential with
+  # gitleaks before the file goes, and believes its report only as
+  # harness/lib/internal/carry/credential-files.ts tells. The harness's
+  # own cases run a stand-in, so a gitleaks whose flags, rules or report
+  # moved with nixpkgs would pass them all, and every carry from a
+  # person's machine would then leave every such file behind. This runs
+  # that read, from the harness built whole and on the node pi-carry
+  # runs on, against the gitleaks an account with pi is given.
+  a-carry-reads-with-the-gitleaks-it-is-given =
+    pkgs.runCommandLocal "a-carry-reads-with-the-gitleaks-it-is-given" { }
+      ''
+        ${lib.getExe pkgs.nodejs} --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+          ${./carry-reads-with-gitleaks.mjs} ${unnamed} ${lib.getExe pkgs.gitleaks}
+        touch $out
+      '';
 
   # The build above is the function's, and machines and their builder
   # ask the output: one of them rewired alone would pass every build

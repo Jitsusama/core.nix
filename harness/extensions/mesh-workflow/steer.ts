@@ -67,11 +67,11 @@ import {
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
 import {
+	type AskingsRead,
 	earlierFrame,
-	TO_APPROVAL,
-	TO_APPROVAL_OVER,
 	type ToApproval,
 	unshownFrame,
+	writtenToApproval,
 } from "./peer/steer-unshown.ts";
 
 /** What steering needs from the session it delivers to. */
@@ -440,10 +440,11 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * own words to an approval that took none, a gate's or a row held for
  * their word, answer none and run no call, so they go to `line` said
  * written to an approval (`peer/steer-unshown.ts`): one that still
- * waits where the session asks one, and one that was over where it
- * asks none, as a session opened anew from its log does of all it
- * asked before. A pick nothing took, while the session asks an
- * approval, says that one still waits.
+ * waits where the session asks one, one that was over where it asks
+ * none, as a session opened anew from its log does of all it asked
+ * before, and one that was over while another waits where `askings`
+ * heard the one it asks go by another id. A pick nothing took, while
+ * the session asks an approval, says that one still waits.
  *
  * An answer that names no asking, for a want that has said more than
  * one ask, is taken by none of them (wants.ts): their own words are
@@ -457,7 +458,7 @@ export function answerSteered(
 	session: string | undefined,
 	tell: (text: string, onTheirList?: string) => void,
 	line?: (words: string, to?: WroteEarlier["to"]) => void,
-	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
+	askings?: AskingsRead,
 ): boolean {
 	const { want, given, raised } = steer;
 	const took =
@@ -474,9 +475,10 @@ export function answerSteered(
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
 	const over = took === GONE && own !== undefined ? OVER : undefined;
-	const wrote = asks ? TO_APPROVAL : TO_APPROVAL_OVER;
-	const asked = gaveWay && !approval ? earlier?.(want, raised) : over;
-	const named = gaveWay && approval ? wrote : asked;
+	const stands = askings?.standing("approval");
+	const asked = gaveWay && !approval ? askings?.of(want, raised) : over;
+	const named =
+		gaveWay && approval ? writtenToApproval(want, asks, stands) : asked;
 	const to = took === UNNAMED && want !== undefined ? unshown(want) : named;
 	const handed = took === LINE || to !== undefined;
 	const words = handed ? own : undefined;

@@ -284,8 +284,93 @@ QtObject {
         const resaid = with_(files, { [wjatin]: with_(files[wjatin], { items: [
             with_(files[wjatin].items[0], { steps: ["Read it", "Fix it", "Send it"] })
         ] }) });
-        expect("and comes back when its owner says something new of it",
+        expect("and comes back when its owner asks something else of him",
             ids(Waiting.sorted(served(resaid), active, putOff, unfound).now), ["dispatch"]);
+
+        // His word holds to what an item asks of him and to nothing else
+        // it says: its title, its steps, the time it is for, its deadline
+        // and how it is known done. The rest reworded brings nothing back.
+        const dispatch = files[wjatin].items[0];
+        const saying = more => served(with_(files, { [wjatin]: with_(files[wjatin],
+            { items: [with_(dispatch, more)] }) }));
+        const resaid_ = more => Waiting.sorted(saying(more), active, putOff, unfound);
+        expect("his put-off keeps what the item said, whole, and how it was known done",
+            putOff.notNow[Waiting.identity(deploy)],
+            { said: Waiting.said(deploy), done: "person", at: at });
+        for (const [what, more] of [["why", { why: "Nobody else may send it." }],
+            ["detail", { detail: "The second draft." }], ["when", { when: "tonight" }],
+            ["minutes", { minutes: 9 }], ["window", { window: "π - Deploys - quay" }],
+            ["whether he can do it now", { ready: false }],
+            ["what it waits for", { readyWhen: { signal: "boot" } }]]) {
+            const stood = resaid_(more);
+            expect(`its ${what} said otherwise leaves his put-off standing, the row away`,
+                [ids(stood.now), stood.later[0].id, stood.later[0].putOff, stood.later[0].back],
+                [[], "dispatch", true, null]);
+        }
+        const backOf = more => resaid_(more).now.find(one => one.id === "dispatch")?.back;
+        expect("one whose steps changed is back, saying whose word it is back under and what"
+            + " changed", backOf({ steps: ["Read it", "Fix it", "Send it"] }),
+            { how: "notNow", at: at, anew: false, changed: ["steps"] });
+        expect("each thing it asks brings it back by name, and all that changed are named",
+            [backOf({ title: "Send the Other Update" })?.changed,
+                backOf({ at: "2026-10-30T21:00:00Z" })?.changed,
+                backOf({ deadline: "2026-10-31T09:00:00Z" })?.changed,
+                backOf({ doneWhen: { check: "sent" } })?.changed,
+                backOf({ doneWhen: { signal: "device:dock" } })?.changed,
+                backOf({ title: "Send It", steps: ["Send it"], why: "Other." })?.changed],
+            [["title"], ["at"], ["deadline"], ["done"], ["done"], ["title", "steps"]]);
+        // How it is known done is held as the one word a presence says it
+        // by, never a check's command: a check its session runs and one
+        // the daemon runs are one word, and a command mended is no news.
+        const checked = Waiting.settle(unsaid, with_(deploy, { doneWhen: { check: "sent" } }),
+            "notNow", at);
+        expect("a check's command is never kept, only that it is a check",
+            checked.notNow[Waiting.identity(deploy)].done, "check");
+        expect("so a check said otherwise, or run by its session, leaves his put-off standing",
+            [{ check: "sent --all" }, { by: "session" }].map(done => Waiting.sorted(
+                saying({ doneWhen: done }), active, checked, unfound).later[0].putOff),
+            [true, true]);
+
+        // A put-off kept before his word held to the ask alone says
+        // nothing of how the item was known done: it holds as before, by
+        // what it asks, and how it is known done counts as unchanged.
+        const older = with_(putOff, { notNow: {
+            [Waiting.identity(deploy)]: { said: Waiting.said(deploy), at: at } } });
+        const under = more => Waiting.sorted(saying(more), active, older, unfound);
+        expect("a put-off kept before stands as it stood, and through a why reworded",
+            [under({}).later[0].putOff, under({ why: "Other." }).later[0].putOff,
+                ids(under({ why: "Other." }).now)], [true, true, []]);
+        expect("it says nothing of how the item was known done, so that counts as unchanged",
+            under({ doneWhen: { check: "sent" } }).later[0].putOff, true);
+        expect("and it comes back for what it asks, saying what changed",
+            under({ steps: ["Send it"] }).now.find(one => one.id === "dispatch")?.back?.changed,
+            ["steps"]);
+        expect("a put-off that can't be read holds nothing, its row back saying no more",
+            Waiting.sorted(saying({}), active, with_(putOff, { notNow: {
+                [Waiting.identity(deploy)]: { said: "{", at: at } } }), unfound)
+                .now.find(one => one.id === "dispatch")?.back,
+            { how: "notNow", at: at, anew: false, changed: [] });
+
+        // One he said done stays gone whatever it says after, until its
+        // owner settles it and raises it anew: an ask he has never seen.
+        const sent = Waiting.settle(unsaid, deploy, "done", at);
+        const anew = when => Waiting.sorted(saying({ raisedAt: when, why: "Again.",
+            steps: ["Send it"] }), active, sent, unfound).now.find(one => one.id === "dispatch");
+        expect("one said done stays gone though all it asks changed",
+            anew("2026-10-26T20:00:00Z"), undefined);
+        expect("one raised anew after his done is back, saying so",
+            anew("2026-10-26T21:00:00Z")?.back,
+            { how: "done", at: at, anew: true, changed: [] });
+        const offAgain = Waiting.settle(sent, with_(deploy, { raisedAt: "2026-10-26T21:00:00Z" }),
+            "notNow", at + 7200000);
+        expect("put off once it is back, it waits under Later, put off",
+            Waiting.sorted(saying({ raisedAt: "2026-10-26T21:00:00Z" }), active, offAgain,
+                unfound).later.filter(one => one.id === "dispatch")
+                .map(one => [one.putOff, one.back]), [[true, null]]);
+        expect("a put-off from before his done is his word no longer once it is raised anew",
+            Waiting.sorted(saying({ raisedAt: "2026-10-26T21:00:00Z" }), active,
+                Waiting.settle(putOff, deploy, "done", at + 1000), unfound).now
+                .find(one => one.id === "dispatch")?.back?.how, "done");
         expect("nothing served is nothing waiting",
             Waiting.sorted(Waiting.served(null), active, null, null).now.length, 0);
 

@@ -23,6 +23,14 @@
  * that read a file on its own machine each minute, and fetched only
  * where the file named a commit its checkout lacked, was refused.
  *
+ * Nor is a read whose own loop waits on a sense, with `mycelium sensed
+ * --wait`: that loop took the road the refusal names, and its sleep is
+ * the pause it takes where the wait itself failed. Three times that
+ * same day one cell's watch of main was refused for such a pause,
+ * though each round waited on a sense and fetched only once it moved.
+ * Whether the loop reads what the sense printed before it fetches is
+ * not judged, so one that fetches when the time passes too goes ahead.
+ *
  * The command is read with its heredocs and quoted data taken out, as
  * the other shell habits read it, with two things kept that they drop:
  * a command substitution inside double quotes, where a loop's test
@@ -174,6 +182,32 @@ function loops(text: string): string[] {
 	return found;
 }
 
+/**
+ * The loop of `loop` that `at` stands in: the innermost that opens
+ * before it and has not closed by it, or `loop` whole.
+ */
+function loopAround(loop: string, at: number): string {
+	const open: number[] = [];
+	for (const mark of loop.matchAll(LOOP_WORD)) {
+		const word = mark[1] ?? "";
+		const from = mark.index + mark[0].length - word.length;
+		if (word !== "done") {
+			open.push(from);
+			continue;
+		}
+		const start = open.pop();
+		// Loops close innermost first, so the first to span it is its own.
+		if (start !== undefined && start <= at && at < from) {
+			return loop.slice(start, from + word.length);
+		}
+	}
+	const unclosed = open.filter((start) => start <= at).pop();
+	return unclosed === undefined ? loop : loop.slice(unclosed);
+}
+
+/** A wait on a sense: `mycelium sensed` given a time to wait. */
+const SENSE_WAIT = /(?<![\w.-])mycelium\s+sensed\b[^;&|\n`]*\s--wait(?=[\s=])/;
+
 /** A wait a loop rests in: a sleep, or a read that gives up after a time. */
 const WAIT =
 	/(?<![\w./-])(?:sleep\s+\S|read\b[^;&|\n]*\s-[A-Za-z]*t(?=[\s\d]))/;
@@ -246,8 +280,8 @@ function inAnIfsBody(before: string): boolean {
  * Whether one read of a remote, found in `loop`, is the loop's poll:
  * not when it reads a folder on disk, something the loop's list names
  * anew each round, nothing but refs no sense watches, is reached only
- * past a test of the loop's own, or is retried until it works and
- * nothing more.
+ * past a test of the loop's own, stands in a loop that waits on a
+ * sense, or is retried until it works and nothing more.
  */
 function polls(
 	loop: string,
@@ -267,6 +301,7 @@ function polls(
 	const at = read.index ?? 0;
 	const led = loop.slice(0, at);
 	if (PAST_A_TEST.test(led) || inAnIfsBody(led)) return false;
+	if (SENSE_WAIT.test(loopAround(loop, at))) return false;
 	const rest = loop.slice(at + whole.length);
 	// A listing asked for its exit code waits for a branch to be there.
 	const waitsOnIt = verb === "ls-remote" && /\s--exit-code\b/.test(given);

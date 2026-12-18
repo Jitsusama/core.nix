@@ -13,8 +13,6 @@ set -euo pipefail
 
 usage="writers-gate-held-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
-# Nothing a shell names to red-first or to the gate reaches a case.
-unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # shellcheck source=scripts/writers-gate-stand-ins.sh

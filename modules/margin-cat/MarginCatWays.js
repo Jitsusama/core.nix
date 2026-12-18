@@ -131,14 +131,17 @@ function across(way, to, name, ceiling) {
 }
 
 // Straight down to `to`, gathering speed as a thing dropped does, up to
-// the fastest it falls; a beat named `name`, or falls.
+// the fastest it falls; a beat named `name`, or falls. Set off again
+// partway down a fall (`at.drawnFell`, the seconds it had fallen), it
+// falls on at the speed it had, where it hung in the air and began anew.
 function falls(way, to, name) {
     const speed = falling(way.at);
-    const ground = Math.abs(to.y - way.y);
-    const seconds = ground <= speed.reaches ? Math.sqrt((2 * ground) / speed.gravity)
-        : speed.until + (ground - speed.reaches) / speed.most;
-    const ms = Math.max(LEAPS_AT_LEAST, seconds * MarginCat.MS);
-    leg(way, "falls", to, { name: name ?? "falls", pose: "falling", speed, ms });
+    const fell = way.legs.length === 0 ? way.at.drawnFell ?? 0 : 0;
+    const ground = Math.abs(to.y - way.y) + fallen(speed, fell);
+    const seconds = (ground <= speed.reaches ? Math.sqrt((2 * ground) / speed.gravity)
+        : speed.until + (ground - speed.reaches) / speed.most) - fell;
+    const ms = Math.max(fell > 0 ? SHOWN : LEAPS_AT_LEAST, seconds * MarginCat.MS);
+    leg(way, "falls", to, { name: name ?? "falls", pose: "falling", speed, ms, fell });
 }
 
 // A fall's speed: its gravity and the fastest it falls, in pixels a second,
@@ -162,8 +165,7 @@ function fallen(speed, s) {
 // opened before it heard, at gravity's pace or faster where it must sit flush by the time the edge
 // stops, and never more than `ride.room` behind, before what follows would pass through it; past
 // two cells in the falling drawing, landing crouched, and no pose for less than two frames at
-// 60 Hz. Fallen from a row gone under it (`ride.falls`), it's in the falling drawing the whole
-// way, and lands after.
+// 60 Hz.
 function rides(way, to, ride) {
     const at = way.at;
     const edge = ride.edge;
@@ -174,15 +176,7 @@ function rides(way, to, ride) {
     const closes = 2 * Math.max(ride.frame, MarginCat.MS / 60);
     let slide = t => edge(t) * (ride.frame > 0 ? Math.min(1, t / closes) : 1);
     let posed = () => null;
-    // Pushed down by a window's edge growing over it, it goes exactly as
-    // that edge from its first frame: any catching up, by weight or over
-    // two frames, is spent in that window's face (VKCF3Z, 3bc784ec).
-    // Where it starts under that edge and lands under where it stops, so
-    // is every frame between, since both go on the one spring.
-    if (ride.leads && ground > 0) {
-        slide = edge;
-        posed = () => "falling";
-    } else if (ride.away && ground > 0) {
+    if (ride.away && ground > 0) {
         let stops = ms;
         while (stops > 1 && ground * (1 - edge(stops - 1)) < 1) {
             stops -= 1;
@@ -203,9 +197,7 @@ function rides(way, to, ride) {
             }
         }
         slide = t => (ground * edge(t) - behind(t)) / ground;
-        if (ride.falls) {
-            posed = () => "falling";
-        } else if (lifts !== null && lands - lifts >= SHOWN) {
+        if (lifts !== null && lands - lifts >= SHOWN) {
             const crouches = ms - lands >= SHOWN ? lands + MarginCat.LANDS : lands;
             posed = t => t >= lifts && t < lands ? "falling"
                 : t >= lands && t < crouches ? "pouncing" : null;
@@ -424,6 +416,7 @@ function frame(route, t) {
     return { x: stage?.x ?? spot.x, y: stage?.y ?? spot.y, planted: stage?.x !== undefined,
         turn: stage?.turn ?? beat.turn, facing: stage?.facing ?? beat.facing, beat: beat.name,
         aboard: beat.aboard === true, done: false, into: drawn ?? kept, pose, drawing,
+        fell: spot.fell,
         clears: beat.clears === true, past: strides ? spot.past : 0, rest: Posed.remains(route, t),
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }
@@ -459,7 +452,7 @@ function placed(route, beat, t) {
     const whole = beat.lasts ?? beat.ends - beat.begins;
     const p = (t - beat.begins) / whole;
     const { from, to } = beat;
-    let s = p;
+    let [s, fell] = [p, 0];
     if (beat.kind === "rides") {
         s = beat.slide(t - beat.begins);
     } else if (beat.kind === "holds") {
@@ -469,10 +462,12 @@ function placed(route, beat, t) {
         const turns = 2 * Math.PI * beat.bounds;
         s = MarginCat.paced(p - (SURGES * Math.sin(turns * p)) / turns, beat.ramps);
     } else if (beat.kind === "falls") {
-        // As far as it falls by now, of all it falls, its slowdown aside.
+        // As far as it falls by now, of all it falls, its slowdown aside,
+        // and how long it has `fell`, with what it had fallen as it set off.
         const drop = Math.abs(to.y - from.y);
-        const seconds = (p * beat.ms) / MarginCat.MS;
-        s = drop === 0 ? 1 : Math.min(fallen(beat.speed, seconds) / drop, 1);
+        fell = (p * beat.ms) / MarginCat.MS + beat.fell;
+        const down = fallen(beat.speed, fell) - fallen(beat.speed, beat.fell);
+        s = drop === 0 ? 1 : Math.min(down / drop, 1);
     } else if (beat.kind === "goes") {
         s = MarginCat.paced(p, beat.ramps);
     } else if (beat.kind !== "leaps") {
@@ -491,10 +486,10 @@ function placed(route, beat, t) {
     }
     // A window carrying or pushing it keeps the window's pixels.
     if (beat.kind === "rides" || beat.pushed) {
-        return { x, y, p, leaps, past: 0 };
+        return { x, y, p, leaps, past: 0, fell };
     }
     // And how far `past` where it's drawn it has gone, the part of a step its art waits on.
     const on = { x: Posed.onCells(x, from.x, to.x, route.grain ?? route.cell),
         y: Posed.onCells(y, from.y, to.y, route.grain ?? route.cell) };
-    return { x: on.x, y: on.y, p, leaps, past: Math.abs(x - on.x) + Math.abs(y - on.y) };
+    return { x: on.x, y: on.y, p, leaps, fell, past: Math.abs(x - on.x) + Math.abs(y - on.y) };
 }

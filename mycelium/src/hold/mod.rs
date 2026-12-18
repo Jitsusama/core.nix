@@ -27,8 +27,8 @@
 //!
 //! - [`holder`]: the holder, keeping the program's terminal
 //! - [`attach`]: a terminal joining a holder
-//! - [`end`]: ending a held session for good, as its orchestrator or the
-//!   person asks
+//! - [`end`]: ending a held session for good, as its own session, its
+//!   starter or the person asks
 //! - [`start`]: starting a holder in a process of its own
 //! - [`fence`]: the fence its node says it started a hold in
 //! - [`kept_path`]: which folders of a plain run's path it keeps
@@ -134,6 +134,16 @@ pub struct Held {
     /// last; each goes the moment its terminal leaves.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<Window>,
+}
+
+impl Held {
+    /// The process of the program it runs, or none while it is
+    /// parked, when it runs none.
+    #[must_use]
+    pub fn program(&self) -> Option<i32> {
+        let program = i32::try_from(self.pid).ok();
+        program.filter(|program| *program > 1 && !self.parked)
+    }
 }
 
 /// A terminal's size.

@@ -262,22 +262,22 @@ function above(seat, leaving, aboard) {
     return aboard === true || (seat?.floats === true && !leaving);
 }
 
-// How far into niri's motion of `kind` it says began `began` ms before it told of it the cat's
-// first frame shows, rather than a guess at it, and for a resize a frame further: a cat late of
-// the edge of a window growing down over it is in that window's face, and one early is in the gap
-// it leaves (VKCF3Z, 3bc784ec). As `behind` gives with no word from niri.
-function behindTold(frame, kind, began) {
+// How far into a slide niri says began `began` ms before it told of it the cat's first frame
+// shows, rather than a guess at it. As `behind` gives with no word from niri.
+function behindTold(frame, began) {
     return typeof began === "number" && began >= 0
-        ? Math.round(HEARS + (kind === "resize" ? 2 : 1) * frame + began) : behind(frame, kind);
+        ? Math.round(HEARS + frame + began) : behind(frame, "slide");
 }
 
 // Whether it's drawn over the windows, `now` as the screen has it: while Joel's hand `holds` it and
 // as it `falls` from his hand, since it's in front of whatever it was carried over, the one
-// exception to the rule above (VKCF3Z, 9ead6710); then, landed from his hand and not walked since,
+// exception to the rule above (VKCF3Z, 9ead6710), and while the row beside it falls, its ground
+// gone (`rowFalls`): the letters, bag and puppy are drawn in its surface, and a window niri grows
+// into the place would hide them as they fall. Then, landed from his hand and not walked since,
 // by the ledge it `landed` on, floating or not; else as above() says by its seat, `leaving` it, or
-// a leg `aboard` a floating window.
+// a leg `aboard`: a floating window, or its own fall from a row closed under it (Falls.drops).
 function inFront(now) {
-    if (now.holds || now.falls) {
+    if (now.holds || now.falls || now.rowFalls) {
         return true;
     }
     if (now.landed) {

@@ -149,22 +149,58 @@ pub(super) fn read(text: &str) -> Option<[&str; 3]> {
 /// by, and whether a merge makes each file anew by its filters.
 const PINNED: [&str; 4] = ["-c", "merge.default=text", "-c", "merge.renormalize=false"];
 
-/// Git as the join is made here: as the run asks it what two commits
-/// make ([`as_the_run`]), with two pins the run's words don't hold.
-/// The run leaves both keys to its repository's config, and read
-/// from this one's they would start a program of its own: a driver
-/// it names for every file, or a file's filter. With neither set
-/// the pinned merge makes the run's tree. Where the run's repository
-/// set one and so made another tree, its `join.txt` names a tree git
-/// doesn't make here, and the join is refused, never passed. Until
-/// 17 December the keys were read before the merge and a repository
-/// that set either was refused; three times a value read otherwise
-/// than git reads it let a program by (councils 000074 and 000075),
-/// and a merge that never asks the keys has no reading to get wrong.
-fn evenly(repo: &Path) -> std::process::Command {
+/// Why no join is made in the repository at `repo`, where none is:
+/// no plain merge is made there (`earlier/unpinned.rs`), or whether
+/// one is couldn't be read. Where a git asked of the join's word
+/// `failed` before this was asked, what it said follows the reason,
+/// so neither is thrown away: the repository is mended first, and
+/// the word may be at fault all the same (council 000080, H).
+fn unmerged(repo: &Path, failed: Option<&str>) -> Option<Unjoined> {
+    let with = |read: String| match failed {
+        None => read,
+        Some(git) => format!(
+            "{read}; git failed on the {FILE} as well, which is read again with this \
+             mended: {git}"
+        ),
+    };
+    match crate::earlier::unpinned::reaching(repo) {
+        Ok(None) => None,
+        Ok(Some(why)) => Some(Unjoined::Here(with(why))),
+        Err(why) => Some(Unjoined::Unread(with(why))),
+    }
+}
+
+/// Git by the words the join is merged with here: as the run asks it
+/// what two commits make ([`as_the_run`]), with two pins the run's
+/// words don't hold, handed over only where a plain merge is made in
+/// the repository at `repo` ([`unmerged`]). The run leaves both keys
+/// to its repository's config, and read from this one's they would
+/// start a program of its own: a driver it names for every file, or
+/// a file's filter. The run's clone is made anew from no template
+/// and read under no config of the account's, so it sets neither,
+/// and the pinned merge makes the run's tree. What can still make
+/// another is what neither pins: a config git reads here, as where
+/// it has git find no renamed file, or another git; the word then
+/// names a tree git doesn't make here, and the join is refused,
+/// never passed. Until 17 December the keys were read before the
+/// merge and a repository that set either was refused; three times a
+/// value read otherwise than git reads it let a program by (councils
+/// 000074 and 000075), and a merge that never asks the keys has no
+/// reading to get wrong. The pin of `text` has git look that driver
+/// up among the repository's own, and the words leave its list of
+/// attributes read, so a merge by them unasked starts a program of
+/// the repository's. The asking is here, as it is where the plain
+/// merge is built, and the pinned words are built nowhere else but
+/// in the cases, which show what the asking keeps from happening: a
+/// later merge by them finds no builder that asks nothing (councils
+/// 000078, E, and 000079, E).
+fn evenly(repo: &Path) -> Result<std::process::Command, Unjoined> {
+    if let Some(none) = unmerged(repo, None) {
+        return Err(none);
+    }
     let mut git = as_the_run(repo);
     git.args(PINNED);
-    git
+    Ok(git)
 }
 
 /// Git as the run asks it what two commits make: with no config of
@@ -192,47 +228,99 @@ pub enum Unjoined {
     /// (`earlier/unpinned.rs`): the word is at no fault, and what is
     /// taken out is what the reason names.
     Here(String),
+    /// Whether a plain merge is made in the repository couldn't be
+    /// read, and why: the word stays, and what the reason names
+    /// mostly stands until it is mended, so that is what the head is
+    /// sent to (council 000079, A). Nothing is said of the word's
+    /// own fault, which a git that failed on it may yet show
+    /// (council 000080, H).
+    Unread(String),
+    /// The word names another tree than git makes of the two here,
+    /// or one where git makes none, and what is known of how that
+    /// comes about. Which of the word and the repository is at fault
+    /// isn't known, so the head is told what to read first, and the
+    /// word is taken out only where that names nothing (council
+    /// 000079, C).
+    Differs(String),
 }
 
-/// What is said where git couldn't hold a join's word to itself, for
-/// `why`.
-fn unheld(why: &str) -> String {
-    format!("its {FILE} wasn't held to git here: {why}")
+impl Unjoined {
+    /// The reason, whatever the kind: it holds what git said and a
+    /// path of the repository's, so whoever says it to a terminal
+    /// says it through `plainly` (council 000080, M).
+    pub fn why(&self) -> &str {
+        match self {
+            Self::Word(why) | Self::Here(why) | Self::Unread(why) | Self::Differs(why) => why,
+        }
+    }
+}
+
+/// What a word that names another tree than git makes here, or one
+/// where git makes none, is told of how that comes about. The run's
+/// own clone sets no key the join pins, so the two differ by what
+/// neither pins or by the word being no run's (council 000078, C).
+/// The command named ([`READ`]) reads every config git reads, a file
+/// one includes, a linked tree's own and the asker's environment
+/// among them, which a listing of the repository's one file leaves
+/// out (council 000079, C), and names the limits of how many renamed
+/// files git looks for with the two keys that turn the looking off
+/// (council 000080, G).
+fn otherwise() -> String {
+    format!(
+        "where a run made the tree named, its git isn't this one or a config git reads \
+         here has it merge otherwise, as by finding no renamed file or fewer of them \
+         (merge.renames, diff.renames, merge.renameLimit, diff.renameLimit): {READ} \
+         names each place that sets one, and the join reads all of them but the \
+         account's and the machine's (global, system)"
+    )
+}
+
+/// The command a head whose word names what git doesn't make here is
+/// sent to, as it is said and as a case runs it.
+const READ: &str = "git config --show-scope --show-origin --get-regexp rename";
+
+/// What is said where git couldn't hold a join's word to itself in
+/// the repository at `repo`, for `why`: a fault of the word, unless
+/// no plain merge is made there or whether one is couldn't be read.
+/// That is then what the head is told, with what git said after it,
+/// as it is where the join's own merge asks, so one repository isn't
+/// told two ways by which git of an ask met it first (council
+/// 000079, A).
+fn unheld(repo: &Path, why: &str) -> Unjoined {
+    unmerged(repo, Some(why))
+        .unwrap_or_else(|| Unjoined::Word(format!("its {FILE} wasn't held to git here: {why}")))
 }
 
 /// The tree git makes of `main` and `head` as a join is made here
 /// ([`evenly`]), in the repository at `repo`: none where the two
-/// conflict, and what git said where it made none at all. Those
-/// words leave a driver's own keys and the repository's list of
-/// attributes read, and the pin of `text` has git look that driver
-/// up among the repository's own, which the run's words never did:
-/// so whether a plain merge is made here at all is asked here,
-/// beside the merge it guards, and no caller makes one without it
-/// (council 000077, A).
+/// conflict, what git said where it made none at all, and why no
+/// plain merge is made here where none is, which is asked before the
+/// merge by whoever hands the words over (council 000077, A).
 fn made_of(repo: &Path, main: &str, head: &str) -> Result<Option<String>, Unjoined> {
-    crate::earlier::unpinned::refused(repo).map_err(Unjoined::Here)?;
     let failed = |why: &str| {
         let ran = format!("git merge-tree --write-tree {main} {head} failed: {why}");
-        Unjoined::Word(unheld(&ran))
+        unheld(repo, &ran)
     };
-    let ran = evenly(repo)
+    let ran = evenly(repo)?
         .args(["merge-tree", "--write-tree", main, head])
         .output()
         .map_err(|error| failed(&error.to_string()))?;
     let said = String::from_utf8_lossy(&ran.stdout);
+    let why = String::from_utf8_lossy(&ran.stderr);
     match (ran.status.code(), said.lines().next()) {
         (Some(0), Some(tree)) if !tree.is_empty() => Ok(Some(tree.to_owned())),
         (Some(1), Some(tree)) if !tree.is_empty() => Ok(None),
-        _ => Err(failed(String::from_utf8_lossy(&ran.stderr).trim())),
+        _ => Err(failed(why.trim())),
     }
 }
 
 /// The commit of `tree` over `main` and then `head`, made in the
 /// repository at `repo` by the run's recipe, so it bears the name the
-/// run's did.
+/// run's did. It merges nothing, so it is made by the run's own words
+/// and asks nothing of the repository.
 fn commit_of(repo: &Path, tree: &str, main: &str, head: &str) -> Result<String, String> {
     let failed = |why: &str| format!("git commit-tree {tree} -p {main} -p {head} failed: {why}");
-    let ran = evenly(repo)
+    let ran = as_the_run(repo)
         .envs(BY)
         .args(["commit-tree", "--no-gpg-sign", tree])
         .args(["-p", main, "-p", head, "-m", SAID])
@@ -275,9 +363,9 @@ fn holds(repo: &Path, main: &str, head: &str) -> Result<bool, String> {
 /// The join the folder `folder` says its gate ran at, for `commit` on
 /// origin's `main` in the repository at `repo`: none where the folder
 /// holds no such file, and why the file is no join of this head's
-/// where git here doesn't make of it what it says, or why no join is
-/// made here at all, which is no fault of the file's and is said
-/// apart ([`Unjoined`]).
+/// where git here doesn't hold it to be one, why git here makes
+/// another tree than it names, or why no join is made here at all,
+/// each said apart by what its head does next ([`Unjoined`]).
 pub fn left_in(
     repo: &Path,
     folder: &Path,
@@ -302,45 +390,45 @@ pub fn left_in(
             short(head)
         )));
     }
-    let unread = |why: String| word(unheld(&why));
-    if !on_the_line(repo, joined, main).map_err(unread)? {
+    let apart = |why: String| unheld(repo, &why);
+    if !on_the_line(repo, joined, main).map_err(apart)? {
         return Err(word(format!(
             "its {FILE} names the main {}, which is none of origin's main's first parents",
             short(joined)
         )));
     }
-    if holds(repo, joined, head).map_err(unread)? {
+    if holds(repo, joined, head).map_err(apart)? {
         return Err(word(format!(
             "its {FILE} names the main {}, which holds the head already",
             short(joined)
         )));
     }
+    let how = otherwise();
     match made_of(repo, joined, head)? {
         Some(made) if made == tree => {}
-        // Council 000077, D: what could make the two differ is said,
-        // so a run laid in a repository set otherwise is laid again
-        // and not looked at for a fault of git's.
+        // Councils 000077, D, and 000078, C: what makes the two
+        // differ is said in both arms, since a repository that has
+        // git find no renamed file mostly makes no tree at all where
+        // the run made one.
         Some(made) => {
-            return Err(word(format!(
+            return Err(Unjoined::Differs(format!(
                 "its {FILE} names the tree {}, and git makes {} of main {} and the head \
-                 here, merging text by lines and no file anew by a filter; a run whose \
-                 repository is set otherwise (merge.default, merge.renormalize) names \
-                 another tree, and is laid again in one that isn't",
+                 here; {how}",
                 short(tree),
                 short(&made),
                 short(joined)
             )));
         }
         None => {
-            return Err(word(format!(
+            return Err(Unjoined::Differs(format!(
                 "its {FILE} names a tree, and git makes none of main {} and the head here: \
-                 the two conflict",
+                 the two conflict; {how}",
                 short(joined)
             )));
         }
     }
-    let commit_made = commit_of(repo, tree, joined, head).map_err(unread)?;
-    let lands = |with: &str| crate::ready::which::merge_of(repo, main, with).map_err(unread);
+    let commit_made = commit_of(repo, tree, joined, head).map_err(apart)?;
+    let lands = |with: &str| crate::ready::which::merge_of(repo, main, with).map_err(apart);
     match (lands(&commit_made)?, lands(head)?) {
         (Some(judged), Some(landing)) if judged == landing => Ok(Some(Join {
             main: joined.to_owned(),

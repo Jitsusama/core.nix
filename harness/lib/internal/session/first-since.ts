@@ -6,7 +6,34 @@
  * still be ordered and aged by how long it has waited in all
  * (`WantEvent.firstSince`, wants.ts). Whatever reads that from outside,
  * a presence or a want kept on disk, reads it here by one rule.
+ *
+ * The other times an ask says beside its start are here too, with
+ * what says them on a want as its event is made.
  */
+
+/** The times an ask says of what its person did while it stood. */
+export interface WantMarks {
+	/** When the person wrote to it, where no reply has settled it since. */
+	writtenTo?: string;
+	/**
+	 * When what of the person's reached its session came, a line or
+	 * a pick of theirs, where this ask took the place of one that
+	 * stood through it: said so whoever shows the ask can say that
+	 * it changed. Never a word of theirs. An ask that changed with
+	 * nothing of theirs come since it rose says none: it is a
+	 * rewording of an ask not yet met (VV0WMB, 17 December 2026).
+	 */
+	changedAfterPersonsWord?: string;
+}
+
+/** The marks `said` says, each only where it says one. */
+export function marksOf(said: WantMarks | undefined): WantMarks {
+	const { writtenTo, changedAfterPersonsWord: changed } = said ?? {};
+	return {
+		...(writtenTo === undefined ? {} : { writtenTo }),
+		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
+	};
+}
 
 /**
  * When an ask first stood, as a want says it: `first` as an ISO time

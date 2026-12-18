@@ -382,6 +382,36 @@ describe("removing a tree", () => {
 		}
 	});
 
+	/** A tree whose folders their owner closed to itself, as a test's fixtures are. */
+	function closedTree(): string {
+		const tree = join(folder, "fixtures");
+		filled(join(tree, "sealed", "in"), 2);
+		filled(join(tree, "listed-only"), 1);
+		chmodSync(join(tree, "listed-only", "x0"), 0o000);
+		chmodSync(join(tree, "listed-only"), 0o400);
+		chmodSync(join(tree, "sealed"), 0o000);
+		return tree;
+	}
+
+	it("removes a tree holding folders their owner closed to itself, when asked to", async () => {
+		const evenReadOnly = { evenReadOnly: true };
+		for (const remove of [
+			async (path: string) => removeTree(path, removerFolders(), evenReadOnly),
+			(path: string) => removeTreeOff(path, removerFolders(), evenReadOnly),
+			async (_path: string) =>
+				removeNamedIn(folder, "fixtures", removerFolders(), evenReadOnly),
+		]) {
+			const tree = closedTree();
+
+			await remove(tree).finally(() => {
+				// Left closed where the removal failed, no tidy could take it.
+				spawnSync("chmod", ["-R", "u+rwX", folder], { stdio: "ignore" });
+			});
+
+			expect(existsSync(tree), `${tree} is removed`).toBe(false);
+		}
+	});
+
 	it("removes a name holding read-only folders in the folder it is started in, when asked to", () => {
 		const cache = readOnlyCache();
 

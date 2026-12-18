@@ -29,7 +29,17 @@ here, and the cold read tests them (`cold-read.md`):
 - **The headings, read alone and in order, tell the whole story.** Each is a
   claim with a subject and a verb: "After an Approval, Nothing More", never
   "What It Costs", "The Design" or "Each Part, Deeper". Write them as a list
-  before any part, and read the list: is it the argument?
+  before any part, with the title, the lede, each part's first sentence
+  and each caption, and read the list: is it the argument? Before the
+  list, write the twenty words a reader gets in five seconds, the title
+  and whatever else is largest on the first screen: alone they say the
+  claim, and the ask stands under them where the kit puts it
+  (`language.md`). In one trial of six kinds of page, two pages each and
+  read by models, writers told to fix the twenty words and then the
+  list before any paragraph lifted what a reader took from the largest
+  words in five seconds from 31 to 45 in a hundred at a desk and 33 to
+  41 on a phone, and moved nothing else. Their twenty words held the
+  ask too, which the kit keeps under them.
 - **One idea a part, and its first sentence is its point.** A reader who
   reads only first sentences still follows. A part that opens on its method,
   its history or a name has opened on the wrong thing.
@@ -103,7 +113,13 @@ novel mode and lost its pithy title. this is not what i meant" (2026-11-06).
 - **One idea a sentence.** Colons, semicolons and stacked clauses that pack
   three facts into a line get split.
 - **Cut, don't add.** A rewrite longer than what it replaced is probably wrong.
-  Figures carry the explanation; words caption them.
+  Figures carry the explanation; words caption them. A cut takes a whole
+  point and never half of one: not the exception that keeps a rule true,
+  nor the cost that goes with a gain. In one trial of six kinds of page,
+  those held to 1,200 words lost them first: models asked two questions
+  set where a page is likely to say the opposite of its source got both
+  right in 28 readings of a hundred, against 90 for pages from the same
+  writer left uncut.
 - **Every term is explained in plain words where it first appears, or isn't
   used.** A domain word with character may stay when its meaning is a hover,
   focus or tap away.

@@ -533,6 +533,21 @@ loads the install and the install is `main`.
     A seat whose quit didn't hold says so in a second entry, takes
     its parked exit, its bus ask and its node's naming back, and
     follows again ten minutes later.
+  - The pi that comes up answers that entry with one of its own,
+    `reload-came-up`, naming the harness asked for and the one it
+    runs (`came-up.ts`, `lib/internal/reload/came-up.ts`): the pi
+    that went can't say whether another came. It writes none where
+    it began before the ask, as the pi that asked did, or where the
+    entry is answered or says the session stayed.
+    `scripts/restarts-came-up.ts` counts a machine's logs by the
+    two, for each harness laid: starts begun, came up, and what
+    became of the rest, with the starts asked onto a tree counted
+    apart from any harness. Known wrongs: a harness from before the
+    mark writes none, so starts onto it are said as not read; and
+    a session that asks and then takes a turn in the same pi, as
+    one did on 17 December 2026 in the instant a compaction
+    resumed it, is counted as having gone on, and nothing here
+    mends it.
   - It says the start on the bus (`session:restart-ask:v1`, already
     `restarting`) so the mesh keeps its talks for the start to carry
     on with, as for a restart in place, and says it as a park too

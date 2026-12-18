@@ -36,8 +36,8 @@ says what crosses between machines and how clients speak to a node.
   a machine can take, where it takes no plural, no article that names
   a machine, and «capacity» could stand in its place. The names that
   still hold either word only fall: `tests/sources/old.rs` counts
-  them by file against `tests/old-words.txt`, as its opening note
-  says, and refuses a file past its line and a sum that rises. A word
+  them by file against `tests/old-words.txt`, and refuses a file
+  past its line and a sum that rises. A word
   that stays is a line of `tests/old-words-kept.txt`, a file, the
   word and why. Prose is each file's owner's to mend.
 - A sentence a person or a session reads says hypha, never quest; a
@@ -51,10 +51,10 @@ says what crosses between machines and how clients speak to a node.
 - A test waits on the change it needs, never on a fixed sleep.
 - A head merges when its checks pass and is read where it landed; a
   finding is a row for its writer's next head and holds nothing.
-  Asked of the lead before a push: a new name on the wire that the
-  node reads or says, a refusal taken away and a new line of
-  `tests/old-words-kept.txt`. Asked of the words desk before a push:
-  a new sentence a model or the person reads. A line that says a
+  Asked of the lead before a push: a refusal taken away and a new
+  line of `tests/old-words-kept.txt`. Asked of the words desk before
+  a push: a new sentence a model or the person reads, and a new name
+  on the wire that the node reads or says. A line that says a
   push, a merge, a run's end or a green names the lead never, and by
   address only a cell whose work it changes.
 - No row is put off to a day the person did not pass in. A known
@@ -111,8 +111,7 @@ How this repository keeps Joel's repository standard:
 
 - **Gate:** `nix flake check`, run locally, and the Mac's build and
   tests, `checks.aarch64-darwin.mycelium`, built on a Mac through
-  core.nix's `nix-offload there`, since what compiles on Linux can fail
-  on macOS; there is no hosted CI.
+  core.nix's `nix-offload there`; there is no hosted CI.
   Where `nix-offload` can't reach a Mac, the same check is built with
   plain `nix build` on one whose Nix sets `sandbox = relaxed`, which
   lets this check alone out of the sandbox it asks to leave; a Mac with
@@ -158,9 +157,8 @@ How this repository keeps Joel's repository standard:
   runs a test. Another,
   `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
   on Linux, its tests and benches with it, linking nothing and
-  running no test, so a line only a Mac compiles is read before it
-  lands; what a Mac's linker and its tests say is still said only
-  by a Mac that builds `checks.aarch64-darwin.mycelium`.
+  running no test; what a Mac's linker and its tests say is still
+  said only by a Mac that builds `checks.aarch64-darwin.mycelium`.
   The other tests a
   change can break are its writer's to run before it merges, and its
   pull's Validation says which it ran.
@@ -169,8 +167,8 @@ How this repository keeps Joel's repository standard:
   gate reads passes only for `--after`, which is asked on the machine
   that built the checks left for main. Where `MERGE_GATE_PASSED`
   names a folder the gate reads that in place of either and says so
-  first, on a line of stderr's own, so a folder left named from an
-  earlier carry shows; unset it where no pass was carried. A keeper's
+  first, on a line of stderr's own; unset it where no pass was
+  carried. A keeper's
   file laid in such a folder is brought unchanged, its time kept
   (`cp -p`), never into a keeper's folder by hand, and whoever rests
   a yes on it says the run's name, its machine and how it ended: the
@@ -353,12 +351,12 @@ How this repository keeps Joel's repository standard:
   `README.md` under the folder's `src` or `tests` whose name no Rust
   under `mycelium/` holds beside an `include` macro, the writer runs
   nothing again but rumdl and `nix/tree.sh` on the newest merge's
-  tree: such a note moves no test's result, and `nix/counts.sh`,
-  which reads a note for its many-entries sentence, is run over that
-  merge by `merge-net ready` itself. Where main moved such a note and
-  another file of the head, the other file says the runs as above and
-  those two go with them. Where such a note's id moves, `ready` reads
-  it once more by its own lines, as below. The
+  tree: `nix/counts.sh`, which reads a note for its many-entries
+  sentence, is run over that merge by `merge-net ready` itself. Where
+  main moved such a note and another file of the head, the other
+  file says the runs as above and those two go with them. Where
+  such a note's id moves, `ready` reads it once more by its own
+  lines, as below. The
   landing line says the trees' ids, the mains and what `ready` said
   of the note.
   Where main moved `tests/old-words.txt` and the head moves it too,
@@ -422,25 +420,23 @@ How this repository keeps Joel's repository standard:
   and that holds no double quote, dollar, backtick, backslash or
   brace, each of which cuts a run as a line break does: as many runs
   as the words allow, up to three, each taking in words that
-  changed, since a test may wrap the sentence where the source does
-  not. The paths are read from the top wherever it is run. At main
+  changed. The paths are read from the top wherever it is run. At main
   the source's own line still holds the old words, so a pattern that
   finds nothing is a wrong pattern, not a pass. It mends what it
-  finds in the same pull, and says in the landing line, the note it
-  sends as it lands, each pattern it grepped, the sha of the main it
+  finds in the same pull, and says in the landing line each pattern
+  it grepped, the sha of the main it
   grepped at and "no test held the changed words", which means the
-  source's own lines alone were found, or which test it moved, so a
-  reader can run the same again. No grep is run again before the
+  source's own lines alone were found, or which test it moved. No
+  grep is run again before the
   landing; but where the main it landed on is not the main it
-  grepped at, however that came about, it greps once after, the same
+  grepped at, it greps once after, the same
   `git grep` with the sha of the main it landed as in the place of
   `"${main}"`.
   There the source holds the new words, so nothing found is the
   pass, and the landing line says that sha and what it found. A find
   there is a test that still holds the old words: it mends it
   forward at once, ahead of its next change, and names the test to
-  whoever builds the checks left for main, so a red there is known
-  when it comes.
+  whoever builds the checks left for main.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
@@ -500,7 +496,13 @@ How this repository keeps Joel's repository standard:
   the step's words. A process a test started in a group of its own
   is not ended and stays on the machine. Run a test it names alone, at
   the head and at main: one that hangs at main too is main's fault,
-  said with that file to whoever keeps main's merge rules. It runs
+  said with that file to whoever keeps main's merge rules. Each test
+  program of a step runs with the home `/homeless-shelter`, which
+  nothing can open, and on Linux barred from gaining privileges, as
+  a build of the tests under nix has one stand, so a case that reads
+  its home or starts a program that would gain some is red here and
+  not first on main: a line that opens `BUILT IS RED` says where a
+  step's programs didn't stand so. It runs
   no lint and no build in nix: those are checks of the repository's
   flake (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
   `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,

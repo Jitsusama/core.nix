@@ -9,7 +9,7 @@ use super::super::tests::{P4242, P4343, alone_with, bare};
 
 mod again;
 mod client;
-pub(in crate::node) use client::{Client, served};
+pub(in crate::node) use client::{Client, served, served_to};
 mod as_written;
 mod asker;
 mod beside;
@@ -34,6 +34,7 @@ mod said;
 mod sensed;
 mod shares_none;
 mod stands;
+mod starts_of;
 mod stood;
 mod stops;
 mod tidy;

@@ -26,6 +26,7 @@ import {
 	kindOfDecision,
 	saysNotHisToAnswer,
 	whatHeDid,
+	whyTakenBack,
 } from "./ask-words.ts";
 
 /** How an ask reached the person. */
@@ -44,6 +45,7 @@ export type Outcome =
 	| "yours-to-settle"
 	| "not-understood"
 	| "taken-back"
+	| "carried"
 	| "unanswered"
 	| "open";
 
@@ -325,7 +327,9 @@ export function sessionReader(
 			answering = undefined;
 		}
 		if (needsNothing(text)) {
-			if (closing) closing.ask.outcome = "taken-back";
+			// Its own line says why: carried and answered elsewhere are no
+			// asks the session could have settled.
+			if (closing) closing.ask.outcome = whyTakenBack(lastLine(text));
 			closing = undefined;
 			return;
 		}

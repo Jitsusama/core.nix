@@ -39,6 +39,17 @@ outside it to read from the install, so the two can't drift.
   a row only where somebody wrote one, and that row can leave with its
   number changed and nothing said. A row's `why` is prose nothing
   checks.
+- `roles.json`: the roles table the package ships, read by
+  `lib/roles/settled.ts`: for each kind of work a session is started
+  for, the models it runs on, first to last, each a provider, a model
+  id and an effort. One table serves every machine, since a machine
+  takes the first of a row that it has credentials for, and its
+  default model where it has none; a machine lays rows of its own over
+  it in the `roles` section of the package's config.
+  `tests/lib/roles/settled.test.ts` fails where the reader refuses the
+  file, where it leaves a role out or a candidate without its effort,
+  where a role's first choice changes unsaid, and where a machine
+  with Anthropic's models alone can't resolve a role.
 - `hypha-said.json`: the word the hypha tool says for each word a
   quest's record keeps, by `kind`, `priority`, `status` and a
   document's `stage`, read by `lib/core/quest/said.ts`. The record's

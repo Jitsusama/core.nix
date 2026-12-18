@@ -87,6 +87,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/missions.ts": () => import("../../../scripts/missions.ts"),
 	"scripts/number-ledger.ts": () => import("../../../scripts/number-ledger.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
+	"scripts/overlaps-day.ts": () => import("../../../scripts/overlaps-day.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-cloud-judge.ts": () =>
@@ -99,6 +100,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-page-at-home.ts": () =>
 		import("../../../scripts/pi-page-at-home.ts"),
 	"scripts/pi-recall.ts": () => import("../../../scripts/pi-recall.ts"),
+	"scripts/pi-review-at-home.ts": () =>
+		import("../../../scripts/pi-review-at-home.ts"),
 	"scripts/pi-record.ts": () => import("../../../scripts/pi-record.ts"),
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
@@ -120,11 +123,14 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
+	"scripts/talk-sorted.ts": () => import("../../../scripts/talk-sorted.ts"),
 	"scripts/ts-import-specifiers.ts": () =>
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
+	"scripts/restarts-came-up.ts": () =>
+		import("../../../scripts/restarts-came-up.ts"),
 	"scripts/waits-of-realm.ts": () =>
 		import("../../../scripts/waits-of-realm.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),

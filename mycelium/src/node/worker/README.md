@@ -6,10 +6,17 @@ session asks of its node or to what the node keeps of that session.
 the serving of one connection. A file's folder of the same name holds
 what that file keeps apart for its length, under a note of its own.
 
+Many entries because each ask of the socket has a file by the ask's
+name, so an ask is found by its name, and one that grows several
+files gets a folder, as `run`, `sprout` and `own` have.
+
 The socket and who speaks on it:
 
 - `socket.rs`: where the socket is bound, whose sessions it answers
-  and how its clients are taken.
+  and how its clients are taken. And the one other account it
+  answers, one the machine's declaration names for programs: its
+  two asks, a line under a label of its own and a watch of what
+  answers one, and what a session that asks as a program is told.
 - `asks.rs`: what a session asks, a line each, what the node answers
   each ask with, and what a watch hears.
 - `holding.rs`: the session a connection is present as: its names, its
@@ -21,7 +28,8 @@ The socket and who speaks on it:
   it as the session present in that hold, judged as that session's
   own message is.
 - `watch.rs`: the watch a session keeps of the messages within its
-  reach.
+  reach, and the watch a declared account's program keeps of what
+  answers the lines said under its label.
 - `leases.rs`: the leases a session holds, written by the node as
   this machine's own.
 
@@ -86,6 +94,8 @@ What a session asks the node to start or carry:
 - `lend.rs`: a builder borrowed of the machine that made it.
 - `share.rs`: a share of a quest made on a room.
 - `carry.rs`: a carry a room's seat asks of itself.
+- `starts_of.rs`: a machine's starts stopped, resumed or listed,
+  asked of the machine that made its own.
 
 Its tests:
 

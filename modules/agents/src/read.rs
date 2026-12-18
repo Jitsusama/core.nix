@@ -23,13 +23,18 @@
 //! flag, which checks.nix holds, and it says so as it starts.
 
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::mpsc;
 
 use serde_json::{Value, json};
 
 use crate::asker;
+use crate::clock;
 use crate::feedback::Landings;
 use crate::sources::Heard;
+use crate::starts::{self, Keeping};
+use crate::wants::kept::ungiven::{self, Ungiven};
+use crate::wants::kept::{FILE, Kept};
 
 /// The ask, as the launcher sends it: `{"ask": "read", "keys": [..]}`.
 pub const ASK: &str = "read";
@@ -38,10 +43,17 @@ pub const ASK: &str = "read";
 /// outside the unit a shell is proved by.
 pub const FROM_ANY: &str = "--reads-from-any";
 
+/// The starts kept and the asks kept, as the daemon reads them at its
+/// start.
+pub type Keeps = (Keeping, Kept);
+
 /// What a read is held to: the landings served, by key, and what says
-/// whether a connection is the launcher's.
+/// whether a connection is the launcher's. With them, his answers that
+/// reached nobody, which he clears as he reads them and which are
+/// held to the same proof (wants/kept/ungiven.rs).
 pub struct Reads {
     pub landings: Landings,
+    pub ungiven: Ungiven,
     /// asker.rs's `the_shell`; a stand-in's word in a case; and every
     /// connection's yes where the daemon was started [`FROM_ANY`].
     pub shell: fn(&UnixStream) -> Result<(), String>,
@@ -61,12 +73,55 @@ impl Reads {
         }
         Self {
             landings,
+            ungiven: Ungiven::default(),
             shell: if from_any {
                 |_| Ok(())
             } else {
                 asker::the_shell
             },
         }
+    }
+
+    /// The starts kept and the asks kept, each read from beside
+    /// `kept`, and reads as [`of`] makes them, held too to his
+    /// answers that reached nobody among those asks. All are read
+    /// before the socket listens, so a shell's first ask of which
+    /// starts are kept, and its first clearing of such an answer,
+    /// find them. What the reading of the asks left out, or why none
+    /// is, is said here.
+    ///
+    /// [`of`]: Reads::of
+    pub fn with_keeps(kept: &Path, landings: Landings, from_any: bool) -> (Keeps, Self) {
+        let keeping = Keeping::read(&kept.with_file_name(starts::FILE), clock::now_ms());
+        let (kept, unread) = Kept::read(&kept.with_file_name(FILE));
+        for line in unread {
+            eprintln!("{line}");
+        }
+        let ungiven = kept.ungiven();
+        let reads = Self::of(landings, from_any);
+        ((keeping, kept), Self { ungiven, ..reads })
+    }
+
+    /// What the shell's word of what he read is answered, on the
+    /// connection `stream` it came on: a read of landings (`answer`),
+    /// at this moment, or a clearing of answers of his that reached
+    /// nobody (ungiven.rs's `READ`), which tells the loop only that
+    /// some went. Each is held to `shell` and says to `journal` what
+    /// it refused that may be his own.
+    pub fn answer(
+        &self,
+        said: &Value,
+        stream: &UnixStream,
+        told: &mpsc::Sender<Heard>,
+        journal: impl FnOnce(String, &str),
+    ) -> Value {
+        let shell = || (self.shell)(stream);
+        if said["ask"] == ungiven::READ {
+            let moved = || drop(told.send(Heard::UngivenRead));
+            return self.ungiven.answer(said, shell, moved, journal);
+        }
+        let now = i64::try_from(clock::now_ms()).unwrap_or(0);
+        answer(said, shell, &self.landings, (told, now), journal)
     }
 }
 

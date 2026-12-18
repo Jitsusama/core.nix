@@ -172,8 +172,12 @@
   "Waiting.js" = [
     "PiSource.js"
     "QuestId.js"
+    "WaitingWord.js"
   ];
-  "WaitingAfar.js" = [ "Waiting.js" ];
+  "WaitingAfar.js" = [
+    "Waiting.js"
+    "WaitingWord.js"
+  ];
   "WantMoves.js" = [
     "SessionLines.js"
     "Viewers.js"
@@ -321,6 +325,7 @@
   ];
   "launcher/LetterPile.qml" = [
     "launcher/Ago.js"
+    "launcher/AskChanged.js"
     "launcher/ForYouAsks.js"
     "launcher/Letters.js"
     "launcher/TalkAnswers.js"
@@ -394,6 +399,7 @@
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
+    "launcher/AskChanged.js"
     "launcher/ForYou.js"
     "launcher/ForYouAsks.js"
     "launcher/ForYouCells.js"
@@ -535,6 +541,8 @@
   ];
   "launcher/StartsLeft.qml" = [
     "Kept.js"
+    "launcher/ForYouKeys.js"
+    "launcher/Openings.js"
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];

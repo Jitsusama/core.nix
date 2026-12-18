@@ -76,6 +76,16 @@ say `barred by` and after how many repositories, which is the figure to watch.
 - On a Mac `~/Library/Logs/git-upkeep.log` holds each night: the day, what barred the
   start and for how long, and the run's line, which opens with `failed run:` where it
   failed and says `barred by` where a call or a build ended it early.
+- A Mac reads that log itself each morning at 07:39. Where the last three nights the
+  job ran ended with none finished, it says `git upkeep: no finished run in the last 3
+  nights it ran` as an error in the Mac's own log, which `health` shows under
+  `git-upkeep`, and says so again each morning until a night finishes. A night a sleep
+  passed by counts for nothing, so a Mac asleep through its nights says nothing.
+  `~/Library/Logs/git-upkeep-unkept.log` holds each morning's count, a line a day,
+  and nothing trims it.
+- A known wrong: a Mac whose agent never starts at all is read by nothing, since no
+  night is logged for the reader to count. And the line speaks only for the roots
+  this job is given: a repository another job keeps is that job's to speak for.
 
 ## Files
 
@@ -84,7 +94,10 @@ say `barred by` and after how many repositories, which is the figure to watch.
   balance isn't at work.
 - `once-free.sh` starts a Mac's night once nothing bars it, and `a-build-is-on.sh`
   says whether a build is on there.
+- `unkept.sh` reads a Mac's nights for ones that went unfinished, and
+  `says-unkept.c`, built by `says-unkept.nix`, says the same line into the Mac's log.
 - `git-upkeep-keeps-every-repository.sh`,
-  `git-upkeep-waits-out-a-call-and-the-balance.sh` and
-  `git-upkeep-waits-for-a-free-machine.sh` are their tests, the first over
+  `git-upkeep-waits-out-a-call-and-the-balance.sh`,
+  `git-upkeep-waits-for-a-free-machine.sh` and `git-upkeep-says-unkept-nights.sh` are
+  their tests, the first over
   repositories git itself makes.

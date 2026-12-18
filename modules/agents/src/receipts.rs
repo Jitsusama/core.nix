@@ -23,6 +23,14 @@
 //! by a copy of that rule, which the launcher also mints them by
 //! (launcher/AnswerIds.js's `names` and `minted`), and which no check
 //! holds to this one: change the two together.
+//!
+//! The daemon mints such an id too, for an answer it kept and hands
+//! its session later (`minted`, wants/kept/turned.rs), so the rule
+//! stands in three places: `is_answers` here, the launcher's
+//! AnswerIds.js and that mint. One of the daemon's counts from
+//! `OURS_FROM`, past any count the launcher reaches, so the two never
+//! mint one id, and it is served to no shell (`by_address`), which
+//! sent none of them.
 
 use std::collections::HashMap;
 
@@ -34,6 +42,12 @@ const BEGINS: &str = "answer-";
 /// How many receipts a session is served, the newest: as many as the
 /// answers the launcher keeps of one (TalkAnswers.js's `KEPT`).
 pub const KEPT: usize = 3;
+
+/// The least second number of an id this daemon mints, two to the
+/// sixty-third: the launcher's is how many answers one shell has
+/// named, counted up from one in a QML int (Agents.qml's
+/// `answersNamed`), which ends thirty-two doublings short of this.
+const OURS_FROM: u64 = 1 << 63;
 
 /// An answer named a talk whose id isn't an answer's as the launcher
 /// mints one (`is_answers`).
@@ -74,6 +88,49 @@ pub fn is_answers(id: &str) -> bool {
         .is_some_and(|(at, nth)| whole(at) && whole(nth))
 }
 
+/// The id of the talk an answer kept names as it is handed the node at
+/// `at_ms` (wants/kept/turned.rs): an answer's, as `is_answers` knows
+/// one, by the moment of that handing, so each handing names a talk
+/// of its own, a talk being read failed for good by any line
+/// (`receipt_of`). The daemon hands one session one answer at a time,
+/// so the moment tells its handings apart, and the count is
+/// `OURS_FROM`, which the launcher never mints.
+pub fn minted(at_ms: i64) -> String {
+    format!("{BEGINS}{}-{OURS_FROM}", u64::try_from(at_ms).unwrap_or(0))
+}
+
+/// Whether `id`, an answer's, is one this daemon minted.
+fn is_ours(id: &str) -> bool {
+    sent(id).1 >= OURS_FROM
+}
+
+/// How one answer went, as its session said it on its talk's lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Went {
+    /// Its session's address, in capitals.
+    pub address: String,
+    /// The id of its talk.
+    pub id: String,
+    /// Why its session took nothing of it; none where it took it.
+    pub why: Option<String>,
+}
+
+/// How each answer among the node's talk `records` went, whole and
+/// in their order: every one its session said something of, the
+/// daemon's own too, where `by_address` gives a shell its newest.
+pub fn each<'a>(records: impl Iterator<Item = &'a Value>) -> Vec<Went> {
+    let went = |record: &Value| {
+        let receipt = receipt_of(record)?;
+        let failed = receipt["stage"] == "failed";
+        Some(Went {
+            address: record["address"].as_str()?.to_uppercase(),
+            id: receipt["id"].as_str()?.to_owned(),
+            why: failed.then(|| receipt["why"].as_str().unwrap_or("").to_owned()),
+        })
+    };
+    records.filter_map(went).collect()
+}
+
 /// When an answer was sent and which of that moment's it was, from its
 /// id, `answer-<ms>-<n>`, so the newest are known without their lines.
 fn sent(id: &str) -> (u64, u64) {
@@ -100,7 +157,9 @@ fn receipt_of(record: &Value) -> Option<Value> {
 }
 
 /// Each session's receipts among the node's talk `records`, by its
-/// address in capitals, the newest `KEPT`, newest first.
+/// address in capitals, the newest `KEPT`, newest first. One of the
+/// daemon's own minting is none of them: no shell sent it, and it
+/// would take the place of one a shell did.
 pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<String, Vec<Value>> {
     let mut by: HashMap<String, Vec<Value>> = HashMap::new();
     for record in records {
@@ -108,6 +167,9 @@ pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<Strin
         else {
             continue;
         };
+        if receipt["id"].as_str().is_some_and(is_ours) {
+            continue;
+        }
         by.entry(address.to_uppercase()).or_default().push(receipt);
     }
     for receipts in by.values_mut() {
@@ -256,6 +318,81 @@ mod tests {
             ]),
             "the newest three by when they were sent, a talk's record never one, nor one \
              with no line of how it went, nor one whose id is no answer's"
+        );
+    }
+
+    /// An answer the daemon kept and hands later names a talk of the
+    /// daemon's own minting, so its session says how it went too. The
+    /// launcher counts its ids up from one in a QML int, so one whose
+    /// count is past every such int is never the launcher's, and a
+    /// refusal of the one is never read as a refusal of the other.
+    #[test]
+    fn an_id_the_daemon_mints_is_an_answers_and_never_one_the_launcher_mints() {
+        let at = 1_797_336_000_000;
+        let id = minted(at);
+        assert!(is_answers(&id), "{id} is no answer's id");
+        assert_eq!(
+            id_of(&json!(id)),
+            Ok(Some(id.as_str())),
+            "{id} names no talk"
+        );
+        let (when, nth) = sent(&id);
+        assert_eq!(
+            when, 1_797_336_000_000,
+            "{id} says another moment than its handing"
+        );
+        assert!(
+            nth > u64::from(u32::MAX),
+            "{id} counts {nth}, which a launcher counting in a QML int may mint too"
+        );
+        assert_ne!(minted(at + 1), id, "two handings named one talk");
+    }
+
+    /// What a session is served is how the answers the launcher sent
+    /// went, the newest three: one the daemon minted is none of them,
+    /// and takes no place among them. Read whole, for the keep, every
+    /// one is there, the daemon's too.
+    #[test]
+    fn a_receipt_of_the_daemons_minting_is_read_whole_and_served_to_no_shell() {
+        let failed = json!([{"stage": "failed", "why": "raised again since"}]);
+        let taken = json!([{"stage": "delivered"}]);
+        let ours = minted(9);
+        let records = [
+            record("skiff", "answer-5-1", &taken),
+            record("SKIFF", "answer-6-1", &taken),
+            record("SKIFF", "answer-7-1", &failed),
+            record("SKIFF", &ours, &failed),
+            record("SKIFF", "answer-4-1", &taken),
+            record("SKIFF", "talk-8-1", &failed),
+        ];
+        let served: Vec<Value> = by_address(records.iter())["SKIFF"]
+            .iter()
+            .map(|one| one["id"].clone())
+            .collect();
+        assert_eq!(
+            served,
+            [
+                json!("answer-7-1"),
+                json!("answer-6-1"),
+                json!("answer-5-1")
+            ],
+            "the three a shell is served held one it never sent, or lost one it did"
+        );
+        let went = |id: &str, why: Option<&str>| Went {
+            address: "SKIFF".to_owned(),
+            id: id.to_owned(),
+            why: why.map(str::to_owned),
+        };
+        assert_eq!(
+            each(records.iter()),
+            [
+                went("answer-5-1", None),
+                went("answer-6-1", None),
+                went("answer-7-1", Some("raised again since")),
+                went(&ours, Some("raised again since")),
+                went("answer-4-1", None),
+            ],
+            "read whole, each answer's going is there, the daemon's own too, and no talk's"
         );
     }
 

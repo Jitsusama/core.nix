@@ -13,10 +13,11 @@ import {
 } from "../../../lib/core/session/index.ts";
 import { arrivedFrom } from "../../../lib/internal/carry/arrival-from.ts";
 import { CARRY_FAILED_STEPS } from "../../../lib/internal/carry/carry-failed.ts";
+import { leavesHere } from "../../../lib/internal/carry/credential-files.ts";
 import { fenceKindOf } from "../../../lib/internal/carry/fence.ts";
-import { CARRY_LEAVES } from "../../../lib/internal/carry/older-files.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
+import { saidGroups } from "../../../lib/mesh/group.ts";
 import {
 	type CarriedHeard,
 	HEARD_KEPT,
@@ -108,7 +109,7 @@ export const SET_ASIDE = "mesh-set-aside";
  * hears none of them now, and why, and that they come back by themselves.
  */
 export function setAsideSaid(groups: readonly string[]): string {
-	return `This peer set aside ${groups.join(", ")}, which it joined: its work's groups now leave no room among the ${MOST_GROUPS} a peer may be in, so it hears nothing there until there is room again, when the set-aside groups that sort first come back by themselves. mesh_groups says what it is in; mesh_leave lets go of a group it no longer works on.`;
+	return `This peer set aside ${saidGroups(groups)}, which it joined: its work's groups now leave no room among the ${MOST_GROUPS} a peer may be in, so it hears nothing there until there is room again, when the set-aside groups that sort first come back by themselves. mesh_groups says what it is in; mesh_leave lets go of a group it no longer works on.`;
 }
 
 /**
@@ -259,8 +260,9 @@ export function presenceAtStart(
 		carryFailedSteps: CARRY_FAILED_STEPS,
 		// What this harness's carry leaves where it lies, for whoever
 		// moves the session: it is carried by this harness, whichever is
-		// laid beside the mover.
-		carryLeaves: CARRY_LEAVES,
+		// laid beside the mover, and reads no file for a credential on
+		// a room.
+		carryLeaves: leavesHere(m.env),
 		// Its background commands hold heavy leases (leases/heavy-calls.ts),
 		// so a node can tell an idle session from one an older harness runs.
 		leases: { background: true },

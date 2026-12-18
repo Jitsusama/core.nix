@@ -91,7 +91,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
 /// keeps that word, since an older one starts the session as one
 /// somebody attends ([`KEEPS_NONE_UNATTENDED`]), and a run that is
 /// fed only where it says it carries a run's input, since an older
-/// one would read no piece of it and end the link at the first.
+/// one would read no piece of it and end the link at the first, and
+/// a steer for another machine only where it says it passes one on,
+/// since an older one writes it into an inbox of its own machine.
 pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
     let (carries, cannot) = match asked {
         Asked::Start(_) if !said.starts => (false, "start sessions"),
@@ -100,6 +102,9 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             start.unattended.unsaid() || said.unattended,
             KEEPS_NONE_UNATTENDED,
         ),
+        Asked::Steer(steer) if said.steers && steer.passes_to().is_some() => {
+            (said.steers_on, "pass a steer on")
+        }
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),

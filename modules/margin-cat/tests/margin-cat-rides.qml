@@ -133,9 +133,12 @@ QtObject {
     // down over where it sat, as niri lays a column out again (Joel,
     // 2026-11-14 17:24: "when a row in a column is deleted, it seems to
     // hang out in the middle then walk across, that is not believable"):
-    // at once, it falls ahead of that window's edge onto what's under
-    // where the edge stops, lands, and climbs to its seat by an edge,
-    // never shoved across a face, never gliding.
+    // at once, it falls onto what's under where that window's edge stops,
+    // lands, and climbs to its seat by an edge, never shoved across a
+    // face, never gliding. It falls by its weight from where it sat, as
+    // any fall of its does, drawn over the windows for the fall alone: it
+    // rode that window's edge down on niri's spring, told of it late, and
+    // its first frame was three quarters of the way to the floor.
     function closed(expect) {
         const { spring, ided, among, seen, smooth, posed, glides, ends } = world();
         const rowGone = ided.filter(tile => tile.id !== 3).map(tile => tile.id !== 2 ? tile
@@ -146,15 +149,19 @@ QtObject {
         const dropBeats = dropsOut.beats.map(beat => beat.name);
         expect("a row closed under it, it falls at once onto the floor, never shoved or thinking",
             [dropBeats[0], dropsOut.beats[0].to.y, dropBeats.includes("shoved"),
-                dropBeats.includes("thinks")], ["rides", 792, false, false]);
-        const dropping = seen(dropsOut).filter(at => at.beat === "rides");
-        expect("from where the edge grown over it has come to, only ever down, falling, landing",
-            [Math.round(Paths.frame(dropsOut, 0).y), dropping.every((at, i) => i === 0
-                || at.y >= dropping[i - 1].y), dropBeats.includes("rides")
-                ? posed(dropsOut, "rides").map(one => one.pose) : dropBeats,
-                dropBeats.slice(1, 3)],
-            [Math.round(307 + 485 * MarginCat.slid(72, spring)), true, ["falling"],
-                ["lands", "shakes"]]);
+                dropBeats.includes("thinks")], ["falls", 792, false, false]);
+        const dropping = seen(dropsOut).filter(at => at.beat === "falls");
+        expect("from where it sat, only ever down, falling, landing",
+            [Paths.frame(dropsOut, 0).y, Paths.frame(dropsOut, 1000 / 60).y < 308,
+                dropping.every((at, i) => i === 0 || at.y >= dropping[i - 1].y),
+                dropBeats.includes("falls") ? posed(dropsOut, "falls").map(one => one.pose)
+                    : dropBeats, dropBeats.slice(1, 3)],
+            [307, true, true, ["falling"], ["lands", "shakes"]]);
+        // Over the windows as it falls, the one grown into its place behind it, and under
+        // them again from its landing on, where it stands in no window's face.
+        expect("drawn over the windows for its fall alone",
+            [dropping.every(at => at.aboard), seen(dropsOut).filter(at => at.beat !== "falls")
+                .some(at => at.aboard)], [true, false]);
         const grownFace = at => Seated.faced(at,
             { left: 432, top: 16, width: 400, height: 768 }, 8);
         const climbedOut = seen(dropsOut).filter(at => at.t >= dropsOut.beats[0].ends);
@@ -173,34 +180,35 @@ QtObject {
         expect("its row still listed under the window grown over it, it falls at once all the same",
             [fallsFirst.beats[0].name, fallsFirst.beats[0].to.y,
                 fallsFirst.beats.some(beat => beat.name === "shoved"), ends(fallsFirst)],
-            ["rides", 792, false, [532, 7]]);
+            ["falls", 792, false, [532, 7]]);
         // Or it says its own closed first, the window over it not grown yet,
-        // so nothing is where it sat: it rides down on niri's spring all the
-        // same, ahead of the edge to come, never falling by weight under it.
+        // so nothing is where it sat: it falls over the windows all the same,
+        // in front of the edge to come.
         const closedFirst = Paths.walk({ x: 532, y: 307 }, { x: 532, y: 7 }, among({
             hurried: true, closed: true, on: 3,
             cols: Paths.columns(ided.filter(tile => tile.id !== 3), 0),
             before: Paths.columns(ided, 0), ahead: 72, frame: 1000 / 60 }));
         const firstBeats = closedFirst.beats.map(beat => beat.name);
-        expect("its row closed before the window over it grows, it rides down ahead all the same",
-            [firstBeats[0], closedFirst.beats[0].to?.y, firstBeats.includes("rides")
-                ? posed(closedFirst, "rides").map(one => one.pose) : firstBeats,
-                ends(closedFirst)], ["rides", 792, ["falling"], [532, 7]]);
+        expect("its row closed before the window over it grows, it falls in front all the same",
+            [firstBeats[0], closedFirst.beats[0].to?.y, closedFirst.beats[0].aboard,
+                firstBeats.includes("falls") ? posed(closedFirst, "falls").map(one => one.pose)
+                    : firstBeats, ends(closedFirst)],
+            ["falls", 792, true, ["falling"], [532, 7]]);
         // Sitting, it heard only its own tile, niri's second in its column,
-        // and hears nothing of the column yet: it rides down all the same.
+        // and hears nothing of the column yet: it falls all the same.
         const ownRow = [Object.assign({ row: 2 }, ided.find(tile => tile.id === 3))];
         const aloneFirst = Paths.walk({ x: 532, y: 307 }, { x: 532, y: 7 }, among({
             hurried: true, closed: true, on: 3, cols: [],
             before: Paths.columns(ownRow, 0), ahead: 72, frame: 1000 / 60 }));
         const aloneBeats = aloneFirst.beats.map(beat => beat.name);
-        expect("its row closed, heard alone, before the window over it grows, it rides down",
-            [aloneBeats[0], aloneBeats.includes("rides")
-                ? posed(aloneFirst, "rides").map(one => one.pose) : aloneBeats,
-                aloneBeats.includes("shoved")], ["rides", ["falling"], false]);
+        expect("its row closed, heard alone, before the window over it grows, it falls",
+            [aloneBeats[0], aloneBeats.includes("falls")
+                ? posed(aloneFirst, "falls").map(one => one.pose) : aloneBeats,
+                aloneBeats.includes("shoved")], ["falls", ["falling"], false]);
         // The middle of three rows closed, niri moves the row below up
         // before the one over it grows (the GPU rig, 2026-11-15: it fell
         // through the row below's face to the floor, and climbed back):
-        // it rides down onto the row below where it now stands.
+        // it falls onto the row below where it now stands.
         const rows = [
             { id: 6, left: 432, top: 16, width: 400, height: 234, column: 1 },
             { id: 7, left: 432, top: 266, width: 400, height: 234, column: 1 },
@@ -211,9 +219,9 @@ QtObject {
             hurried: true, closed: true, on: 7, cols: Paths.columns(movedUp, 0),
             before: Paths.columns(rows, 0), ahead: 72, frame: 1000 / 60 }));
         const belowBeats = ontoBelow.beats.map(beat => beat.name);
-        expect("the middle row closed, the row below moved up first, it rides down onto that row",
+        expect("the middle row closed, the row below moved up first, it falls onto that row",
             [belowBeats.slice(0, 3), ontoBelow.beats[0].to?.y, belowBeats.includes("climbs"),
-                ends(ontoBelow)], [["rides", "lands", "shakes"], 399, false, [532, 399]]);
+                ends(ontoBelow)], [["falls", "lands", "shakes"], 399, false, [532, 399]]);
         // Landed, she shakes it off on her feet, in profile as she fell: crouched, then her
         // shake's two drawings turn and turn about, each seen, and she's never frozen facing
         // Joel in the drawing she washes in (Joel, 2026-12-15: "the self cleaning looks
@@ -237,37 +245,22 @@ QtObject {
             [shaken.map(run => run[0]), shaken.every(run => run[1] >= 33)],
             [["pouncing", "shakingA", "shakingB", "shakingA", "shakingB", "shakingA",
                 "shakingB"], true]);
-        // And the window over it grown down over where it sat, told late
-        // as the shell is: it falls in the gap, never above that window's
-        // bottom edge, and never holds still falling (VKCF3Z, 3bc784ec: on
-        // the GPU rig at 120 Hz it was up to 28 px in that window's face).
+        // And the window over it grown down over where it sat, told late as
+        // the shell is: it falls from where it sat at its own weight, 142 px
+        // in 843 ms at 400 cells a second each second, however far niri's
+        // spring has that window's edge, and never holds still falling.
         const grown = [Object.assign({}, rows[0], { height: 367 }), movedUp[1]];
         const underIt = Paths.walk({ x: 532, y: 257 }, { x: 532, y: 399 }, among({
             hurried: true, closed: true, on: 7, cols: Paths.columns(grown, 0),
             before: Paths.columns(rows, 0), ahead: 63, frame: 1000 / 120 }));
-        const edgeAbove = t => 250 + 133 * MarginCat.slid(t + 63, spring);
-        const fell = seen(underIt).filter(at => at.t < MarginCat.slides(spring) - 63);
-        const falls = fell.filter(at => at.beat === "rides");
-        expect("the window over it grown down too, it falls never above that window's edge",
-            [fell.filter(at => at.y < edgeAbove(at.t) - 1e-6).map(at => Math.round(at.t)),
-                falls.length > 1, falls.every((at, i) => i === 0 || at.y > falls[i - 1].y),
-                ends(underIt)], [[], true, true, [532, 399]]);
-        // Told by niri how long ago the window began to grow, it goes that
-        // far in rather than as far as a resize is guessed to be.
-        const toldOf = Paths.walk({ x: 532, y: 257 }, { x: 532, y: 399 }, among({
-            hurried: true, closed: true, on: 7, cols: Paths.columns(grown, 0),
-            before: Paths.columns(rows, 0), ahead: 63, grows: 42, frame: 1000 / 120 }));
-        expect("told by niri when the window began to grow, it goes as far into it as niri says",
-            Paths.frame(toldOf, 0).y, 257 + 142 * MarginCat.slid(42, spring));
-        expect("how far in: niri's word, heard late and drawn a frame after, and a frame more",
-            [MarginCat.behindTold(1000 / 120, "resize", 0.1),
-                MarginCat.behindTold(1000 / 60, "resize", 10),
-                MarginCat.behindTold(1000 / 120, "resize", null),
-                MarginCat.behindTold(1000 / 60, "resize")],
-            [42, 68, 63, 72]);
+        const falls = seen(underIt).filter(at => at.beat === "falls");
+        expect("the window over it grown down too, it falls by its weight from where it sat",
+            [falls[0].y, Math.round(underIt.beats[0].ends), falls.every(at => at.aboard),
+                falls.every((at, i) => i === 0 || at.y >= falls[i - 1].y), ends(underIt)],
+            [257, 843, true, true, [532, 399]]);
         expect("how far into a scroll: niri's word, heard late and drawn a frame after",
-            [MarginCat.behindTold(1000 / 120, "slide", 10),
-                MarginCat.behindTold(1000 / 60, "slide", null)], [43, 42]);
+            [MarginCat.behindTold(1000 / 120, 10), MarginCat.behindTold(1000 / 60, null)],
+            [43, 42]);
         // Heard to close late, niri's row below already moved up into its
         // place under the cat as the shell last saw the column: it falls
         // ahead of the window over it all the same, never riding the row
@@ -279,8 +272,8 @@ QtObject {
             before: Paths.columns(belowInPlace, 0), ahead: 63, frame: 1000 / 120 }));
         expect("heard to close once the row below moved into its place, it falls all the same",
             [heardLate.beats.map(beat => beat.name).slice(0, 3),
-                posed(heardLate, "rides").every(one => one.pose === "falling"), ends(heardLate)],
-            [["rides", "lands", "shakes"], true, [532, 399]]);
+                posed(heardLate, "falls").every(one => one.pose === "falling"), ends(heardLate)],
+            [["falls", "lands", "shakes"], true, [532, 399]]);
         // Every walk the close sets going is the close's, its target moved
         // before its first step or its seat laid out again: the shell walks
         // it as closed under it, even seated on the row below once that
@@ -305,15 +298,25 @@ QtObject {
                 MarginCat.closeHeard(Object.assign({}, closeKept, { gone: true }), 2000).closed],
             [false, 8, null, true]);
         // Set again partway down its fall, as niri lays the column out: in
-        // the window over it grown down, it falls on to the row below...
-        const midFall = Paths.walk({ x: 532, y: 300 }, { x: 532, y: 399 }, among({
-            hurried: true, closed: keptHeard.closed, on: keptHeard.on,
-            cols: Paths.columns(grown, 0), before: Paths.columns(keptHeard.before, 0),
-            ahead: 63, frame: 1000 / 120 }));
+        // the window over it grown down, it falls on to the row below, over
+        // the windows still and at the speed it had, as the frame it's set
+        // off from says how long it has fallen: 43 px down is 464 ms into
+        // the 843, so it lands 379 ms on, 3 px down a frame at 60 Hz where a
+        // fall begun anew there hung in the air.
+        const partway = Paths.setOffFrom(Paths.frame(underIt, 464));
+        const midFall = Paths.walk({ x: 532, y: 300 }, { x: 532, y: 399 }, among(
+            Object.assign({ hurried: true, closed: keptHeard.closed, on: keptHeard.on,
+                cols: Paths.columns(grown, 0), before: Paths.columns(keptHeard.before, 0),
+                ahead: 63, frame: 1000 / 120 }, partway)));
         expect("set again partway down its fall, it falls on onto the row below",
             [midFall.beats.map(beat => beat.name).slice(0, 3),
-                posed(midFall, "rides").every(one => one.pose === "falling"), ends(midFall)],
-            [["rides", "lands", "shakes"], true, [532, 399]]);
+                posed(midFall, "falls").every(one => one.pose === "falling"), ends(midFall)],
+            [["falls", "lands", "shakes"], true, [532, 399]]);
+        expect("and at the speed it had, never hung in the air where it was set again",
+            [Paths.frame(underIt, 464).y, partway.drawnAboard,
+                Math.round(partway.drawnFell * 1000), Math.round(midFall.beats[0].ends),
+                Paths.frame(midFall, 1000 / 60).y, midFall.beats[0].aboard],
+            [300, true, 464, 379, 303, true]);
         // ...and in the row below, risen into the closed one's place, it
         // is set on that row's top, never through its face to the floor
         // and climbing back.

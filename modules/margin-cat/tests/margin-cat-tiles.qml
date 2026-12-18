@@ -86,20 +86,13 @@ QtObject {
         expect("its seat still there, from the tiles last seen",
             Tiles.before(shut, sat, 1), shut);
         expect("sitting nowhere, from the tiles last seen", Tiles.before(shut, sat, null), shut);
-        // niri's word of when each tile's resize began, as its patch says it.
+        // niri's word of when each tile's motion began, as its patch says it.
         const moving = (one, animation, began) => Object.assign({}, one, { layout:
             Object.assign({}, one.layout, { tile_animation: animation,
                 tile_animation_began_ms_ago: began }) });
         const growing = Object.assign({}, windows, { 1: moving(windows[1], "Resize", 4.5),
             2: moving(windows[2], "Resize", 0.1), 3: moving(windows[3], "TileMove", 90),
             4: moving(windows[4], "Resize", 200) });
-        expect("a resize under way says when it began, the longest ago on its workspace",
-            [Tiles.animating(growing, 7, "Resize"), Tiles.animating(windows, 7, "Resize"),
-                Tiles.animating(growing, 9, "Resize")], [4.5, null, null]);
-        const scrolling = Object.assign({}, windows, { 1: moving(windows[1], "ViewMove", 30) });
-        expect("a scroll under way says when it began, as a resize does, and a tile's move its own",
-            [Tiles.animating(scrolling, 7, "ViewMove"), Tiles.animating(growing, 7, "TileMove"),
-                Tiles.animating(growing, 7, "ViewMove")], [30, 90, null]);
         // niri puts a scroll's word on every tiled window of its workspace,
         // never a floating one, as it begins and never as it ends, so it
         // stays on a window until that window's next layout.

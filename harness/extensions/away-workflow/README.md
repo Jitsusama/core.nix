@@ -461,7 +461,26 @@ to a pick is not listed as answering you):
     too. Each such change is written to the session's log as an
     `away-ask-asked-again` entry that says `changed`, with the
     line that gave way, so how often a session changes what it
-    asks can be counted. A session reloaded in place onto this
+    asks can be counted. Where a line or a pick of yours came
+    for the first question since it rose, or your key answered
+    an approval of the session's while it stood, the second is
+    a new ask in full: the first ends, the second begins at the
+    second it changed, rings as a new ask does and says when
+    yours came (`changedAfterPersonsWord`, a time and never your
+    words, on the want and in that log entry), so a launcher can
+    say on its row that it changed. Where nothing of yours came since
+    it rose, it is a rewording of an ask you have not met: the
+    row keeps its start, shows the new words and says no such
+    time. Your key is read from the entry an approval's panel
+    writes as it settles (`approval-key.ts`): a key in its
+    window, a pick from your list, or a pick where pi draws no
+    panel, whichever way you answered and whatever the approval
+    was for. A panel a stop or its asker took is no key of
+    yours, nor is one that never had a screen, which its entry
+    calls rejected. Only the second your key was heard is kept,
+    in the session's file (`heardAt`): it marks nothing on the
+    row and nothing is said or logged of it until the question
+    changes. A session reloaded in place onto this
     keeps saying another question under the old count until it
     starts again, though its log says `changed`; a `Blocked:`
     line said over another keeps its count; and a question
@@ -751,6 +770,17 @@ read what it did and what undoes it; where it ends on a `Needs
 you:` line again, that line reaches you as written, one run later
 than before. Every first ask is sent back, whatever it asks for,
 since reading the line for what kind of decision it is would guess.
+
+Where an approval of the session's already stands on your list, an
+act a guard holds for your word or a panel standing in its window,
+the send-back says so first, with what it asks and since when
+(`approval-stands.ts`). A line that asks only that you let that
+call through is no second ask: the session is told to end its
+reply unmarked and say that it waits on the approval, so one act is
+one row and one bell. A line that asks something else is weighed
+as any first ask is and, said again, is listed and rings. The
+session says which it is, and is told to ask where it is unsure:
+nothing silences a second ask by rule.
 
 A reply that says again an ask already standing is left alone, in
 whatever words; one you have written to stands only on its own

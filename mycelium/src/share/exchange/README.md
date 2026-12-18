@@ -133,10 +133,15 @@ in its own `tests`, under `tests/`, and:
   its other end, the coming due of a ledger that a word it heard
   left held back, and, for one link of the node, a folder of
   ledgers or of marks made.
+- `said_over.rs`: the version this end says its copy of a file
+  over, to a worker holding a count of its own that no ledger here
+  takes: kept as the worker says it holds this end's copy, and kept
+  on as it says one this end sent it before, which is no change of
+  the worker's and is counted as none of a worker that only reads.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
-  taken away by this node's own hand and then, where the machine's
-  sessions run as another account, by that account at the node's
-  asking.
+  taken away by this node's own hand and then, where another
+  account keeps the machine's scratches, by that account, asked
+  by the process that swept.
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.

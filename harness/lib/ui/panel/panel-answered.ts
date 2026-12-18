@@ -172,6 +172,7 @@ export function answering(
 			...(inner.touched ? { touched: inner.touched } : {}),
 			...(inner.listed ? { listed: true } : {}),
 			...(inner.guard !== undefined ? { guard: inner.guard } : {}),
+			...(inner.atWindow ? { atWindow: true } : {}),
 		},
 		elsewhere: () => {
 			away = true;

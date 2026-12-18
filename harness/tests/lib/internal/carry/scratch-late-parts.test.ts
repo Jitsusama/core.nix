@@ -161,7 +161,7 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		const told = scratchLacksSaid(SESSION, one.lacking, "kestrel", "a.json");
 
 		expect(told).toContain(
-			`Once every part has landed, \`pi-carry lays --session ${SESSION}\` lays them, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names them, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
+			`Once every part has landed, \`pi-carry lays --session ${SESSION}\` lays them, which a pi of this harness asks as a turn of this session next begins on this machine, while this arrival's record still names them, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
 		);
 		expect(
 			scratchLacksSaid(SESSION, one.lacking, "kestrel"),
