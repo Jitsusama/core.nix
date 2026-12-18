@@ -6,7 +6,7 @@
  * every range it couldn't read "Push the branch, or pass repo naming a
  * checkout that has it". On one cloud machine that refused a proposal
  * five times in five sessions in a day, each with its branch pushed:
- * the tree, cut from a monorepo, held no main and no origin/main, only
+ * the tree, cut from a large repository, held no main and no origin/main, only
  * main as another remote views it, so the end it lacked was the base
  * and no push could mend it.
  *

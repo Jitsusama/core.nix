@@ -4,8 +4,8 @@
  *
  * On one cloud machine five sessions in a day were refused a proposal
  * of a pushed branch with "Push the branch": their tree, cut from a
- * monorepo, held the branch and no main or origin/main, only main as
- * another remote views it.
+ * large repository, held the branch and no main or origin/main, only
+ * main as another remote views it.
  */
 
 import { execFile } from "node:child_process";
