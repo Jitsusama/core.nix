@@ -3,10 +3,11 @@
 # compiled under the crate's folder is let off the library's tests,
 # the command's and the doc tests, which are neither built nor run,
 # and its log's line `left to the landed run` says so; the test
-# programs that read by its path a file such a head moves still run,
-# each counted; and a head that moves Rust, a file that says how the
-# crate is built, a file its Rust takes in by an include macro or one
-# the dep-info of a kept build lists, or nothing at all, runs whole.
+# programs that read by its path a file such a head moves are not
+# run either, since a check before the merge runs each; and a head
+# that moves Rust, a file that says how the crate is built or
+# judged, a file its Rust takes in by an include macro or one the
+# dep-info of a kept build lists, or nothing at all, runs whole.
 # A main that holds no such part judges nothing. The rest of the
 # gate's cases are in writers-gate-test.sh, which is long.
 #
@@ -26,7 +27,7 @@ source "${here}/writers-gate-stand-ins.sh"
 # can read and one over two lines, and says a macro's name twice in
 # strings, which take nothing in.
 seasoned_at "${work}/origin"
-mkdir -p scripts src tests/sources retries protocol nix .cargo
+mkdir -p scripts src tests/sources retries protocol nix .cargo deep
 judges='echo "0 red first, 0 pins that passed before. Named by the plain reading alone: 0."'
 echo "${judges}" > scripts/red-first.sh
 echo 'exit 0' > scripts/merge-gate.sh
@@ -61,6 +62,9 @@ echo 'a rule' > nix/counts.sh
 echo '[build]' > .cargo/config.toml
 echo '[toolchain]' > rust-toolchain.toml
 echo '{ }' > shell.nix
+for each in clippy.toml deep/.clippy.toml rustfmt.toml .rustfmt.toml; do
+  echo '# how the Rust is judged' > "${each}"
+done
 git add .
 main=$(commit "a main")
 # A head cut on that main that changes the one file named, said as
@@ -108,20 +112,22 @@ tree=$(realpath "${work}")/run${crate_under:+/${crate_under}}
 under=${work}/target/gate
 built="doc-rc=0 lib-build-rc=0 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 "
 # Whether the last run's log holds the two lines of a head let off,
-# whole: the one that says why, with the programs still run, and the
-# one a pass is read by, which is kept in `landed`.
+# whole: the one that says why, and where the programs that read a
+# file by its path run, and the one a pass is read by, which is
+# kept in `landed`.
 landed=
 let_off() {
-  local head=$1 still=$2 why=$3 off
+  local head=$1 why=$2 off
   off="left: the library's tests, the command's and the doc tests, neither built nor run"
   off+=" here: ${head:0:12} moves under the crate's folder no Rust, manifest, lock, build"
-  off+=" script, toolchain file or Nix file, nothing its Rust takes in by an include macro and"
-  off+=" nothing the dep-info of a build kept under ${under} lists. Still run here, as"
-  off+=" programs that read by its path a file the head moves: ${still:-none}"
+  off+=" script, toolchain file, lint or format setting or Nix file, nothing its Rust takes"
+  off+=" in by an include macro and nothing the dep-info of a build kept under ${under}"
+  off+=" lists. The test programs that read a file by its path run in the checks"
+  off+=" changed-checks builds before the merge, and none here"
   landed="left to the landed run: the library's tests, the command's and the doc tests,"
   landed+=" neither built nor run at ${head:0:12}: the main that holds the merge builds and"
   landed+=" runs them, and a red there is one revert by the head's writer. Run here:"
-  landed+=" red-first${still:+ and cargo test ${still}}."
+  landed+=" red-first."
   logged holds "${off}" "${why}: the log says why the head is let off"
   logged holds "${landed}" "${why}: and what was left to the landed run"
 }
@@ -135,9 +141,6 @@ whole() {
     failed=1
   fi
 }
-pages="--test written --test mission_written --test idle_written"
-three=$'test --locked --no-fail-fast '"${pages}"$'\ntest --locked --no-run '"${pages}"
-result="test result: ok. 2 passed; 0 failed; 0 ignored"
 
 # A head that moves the guide alone: nothing is built, cargo is asked
 # nothing, and the log and the run's own words say what was left.
@@ -149,7 +152,7 @@ asked "" "and cargo is asked nothing"
 leave_id=$(git hash-object "${here}/writers-gate-left.sh")
 logged holds "leave ${leave_id}" \
   "the log names the leave that was read, by the id git gives main's copy"
-let_off "${guide}" "" "a head that moves the guide alone"
+let_off "${guide}" "a head that moves the guide alone"
 [[ ${told} == *"${landed}"* ]] || {
   echo "FAIL the run says what was left where it was asked too: ${told}" >&2
   failed=1
@@ -168,62 +171,17 @@ for each in scripts/merge-gate.sh notes.txt; do
   asked "" "and cargo is asked nothing of a head that moves ${each}"
 done
 
-# A head that moves a page: the three programs that read the pages
-# are built and run over the folder the command's tests are, and
-# counted. A macro's name in a string names no page.
-for each in PROTOCOL.md retries/row.md; do
-  page=$(moves "${each}")
-  orders
-  printf '%s\n' "${result}" "${result}" "${result}" > "${STUB}/rest"
-  ran "${page}"
-  ends 0 "left-build-rc=0 left-rc=0 red-first-rc=0 " \
-    "a head that moves ${each} runs the programs that read the pages"
-  asked "${three}" "and cargo is asked for those three alone"
-  let_off "${page}" "${pages}" "a head that moves ${each}"
-  logged holds "tests: programs 3 of 3 asked, passed 6, failed 0" "and counts them"
-done
-if grep -v "^${under}/rest " "${STUB}/cargo-kept" > /dev/null; then
-  echo "FAIL the programs still run are built under ${under}/rest: $(< "${STUB}/cargo-kept")" >&2
-  failed=1
-fi
-
-# One of them that says no result is a red, as a program dropped
-# from a whole run is.
-orders
-printf '%s\n' "${result}" "${result}" > "${STUB}/rest"
-ran "${page}"
-ends 1 "left-build-rc=0 left-rc=0 red-first-rc=0 " "a program asked that said no result is red"
-logged holds "COUNT IS RED: 2 test programs said a result and the leave asks 3" \
-  "and the log says how many said one"
-
-# A build of them that fails, or that compiled nothing of this tree,
-# is red as it is in a whole run.
-orders
-printf '%s\n' "${result}" "${result}" "${result}" > "${STUB}/rest"
-echo 101 > "${STUB}/rc-rest-build"
-ran "${page}"
-ends 1 "left-build-rc=101 left-rc=0 red-first-rc=0 " "a build of the programs still run is red"
-orders
-printf '%s\n' "${result}" "${result}" "${result}" > "${STUB}/rest"
-echo '    Finished a profile' > "${STUB}/rest-build"
-ran "${page}"
-ends 1 "left-build-rc=0 left-rc=0 red-first-rc=0 " "a build that compiled nothing here is red"
-[[ ${log} == *$'\n'"STALE IS RED: the step left-build ended well"* ]] || {
-  echo "FAIL a build of the programs still run that built nothing is said so: ${log}" >&2
-  failed=1
-}
-
-# A head that moves a list or a note the source's tests read runs
-# that program, and one that moves a page as well runs all four.
-for each in tests/old-words.txt src/README.md; do
+# A head that moves a page, or a list or a note the source's tests
+# read, is the same: the programs that read such a file by its path
+# run in a check before the merge, and none is built or run here. A
+# macro's name in a string names no page.
+for each in PROTOCOL.md retries/row.md tests/old-words.txt src/README.md; do
   list=$(moves "${each}")
   orders
-  echo "${result}" > "${STUB}/rest"
   ran "${list}"
-  ends 0 "left-build-rc=0 left-rc=0 red-first-rc=0 " \
-    "a head that moves ${each} runs the program that reads the source"
-  asked $'test --locked --no-fail-fast --test sources\ntest --locked --no-run --test sources' \
-    "and cargo is asked for that one alone"
+  ends 0 "red-first-rc=0 " "a head that moves ${each} alone is let off its tests"
+  asked "" "and cargo is asked nothing of a head that moves ${each}"
+  let_off "${list}" "a head that moves ${each}"
 done
 git -C "${work}/origin" checkout -q -b both "${list}"
 into "${work}/origin"
@@ -232,15 +190,29 @@ git add PROTOCOL.md
 both=$(commit "a head that moves a note and a page")
 git checkout -q main
 orders
-printf '%s\n' "${result}" "${result}" "${result}" "${result}" > "${STUB}/rest"
 ran "${both}"
-ends 0 "left-build-rc=0 left-rc=0 red-first-rc=0 " "a head that moves a note and a page is let off"
-let_off "${both}" "--test sources ${pages}" "a head that moves a note and a page"
-logged holds "tests: programs 4 of 4 asked, passed 8, failed 0" "each counted"
+ends 0 "red-first-rc=0 " "a head that moves a note and a page is let off"
+asked "" "and cargo is asked nothing of a head that moves a note and a page"
+let_off "${both}" "a head that moves a note and a page"
+
+# A red-first that ends red is the run's red, with nothing built,
+# and the log still says what was left.
+into "${work}/origin"
+git checkout -q -b red "${main}"
+echo 'exit 3' >> scripts/red-first.sh
+git add scripts
+red=$(commit "a head whose red-first ends red")
+git checkout -q main
+orders
+ran "${red}"
+ends 1 "red-first-rc=3 " "a head let off whose red-first is red is red"
+asked "" "and cargo is asked nothing of it"
+let_off "${red}" "a head let off whose red-first is red"
 
 # A head that moves what is compiled, or what says how the crate is
-# built, runs whole, and no line says anything was left.
-for each in Cargo.toml Cargo.lock nix/counts.sh .cargo/config.toml rust-toolchain.toml shell.nix; do
+# built or judged, runs whole, and no line says anything was left.
+for each in Cargo.toml Cargo.lock nix/counts.sh .cargo/config.toml rust-toolchain.toml shell.nix \
+  clippy.toml deep/.clippy.toml rustfmt.toml .rustfmt.toml; do
   head=$(moves "${each}")
   orders
   ran "${head}"
@@ -308,7 +280,7 @@ whole "${main:0:12} moves nothing under the crate's folder" "a head that moves n
 # A head is held to main's leave and never to the one it brings.
 into "${work}/origin"
 git checkout -q -b lenient "${rusty}"
-printf '%s\n' "leaves=all" "still=()" ": > '${work}/planted-ran'" "left_judged \"\${H}\"" \
+printf '%s\n' "leaves=all" ": > '${work}/planted-ran'" "left_judged \"\${H}\"" \
   > scripts/writers-gate-left.sh
 git add scripts
 lenient=$(commit "a head that moves Rust and brings a leave of its own")

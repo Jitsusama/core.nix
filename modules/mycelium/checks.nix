@@ -457,6 +457,15 @@ let
       readers.runs.roads.hand = "/var/lib/kept-runs/ended";
     }
   );
+  # A machine whose cells, whatever their fence, may sense what the
+  # account's AI use has cost, under the word it gives its watch.
+  spendReading = linux (
+    both
+    // {
+      senses.open = [ "spend/kestrel" ];
+      readers.spend.word = "kestrel";
+    }
+  );
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -1329,6 +1338,115 @@ onLinux {
           unit = "typed/osprey/3022594A";
           fields = line "typed" "NONE";
         })
+      ];
+    };
+
+  # The account's spend is said in whole dollars from the watch's two
+  # tallies, each asked by one connection given three seconds, and a
+  # hypha's from the collection's `questsOver` by its tag, every id of
+  # that tag summed and a hypha the watch names nothing of said 0, only
+  # where today's tally, asked first, stands; a tally older than a pass
+  # stands or of other days, and a collection on hold or holding no
+  # sound number, is unsaid, and nothing of the watch's words is said
+  # on (readers/spend-counts.sh). The script is held to each case in
+  # readers/tests/spend-counts.sh with a stand-in socat. Then the
+  # program a machine's reader is told for its word is held to asking a
+  # watch that listens under the account's runtime folder with the
+  # socat the machine packages and no program of this check's
+  # (readers/tests/spend-reads-the-watch.sh). And each key, report and
+  # bound the script reads by name, and the order of a pass it leans
+  # on, is held to a line of the watch's own source, which is built
+  # apart from it (readers/tests/spend-reads-what-the-watch-writes.sh).
+  mycelium-spend-reader-hands-on-whole-dollars =
+    pkgs.runCommandLocal "mycelium-spend-reader-hands-on-whole-dollars"
+      {
+        nativeBuildInputs = [
+          pkgs.gawk
+          pkgs.jq
+          pkgs.socat
+        ];
+        reader = toString spendReading.systemd.user.services.sense-reader-spend.Service.ExecStart;
+      }
+      ''
+        bash ${./readers/tests/spend-counts.sh} ${./readers/spend-counts.sh}
+        bash ${./readers/tests/spend-reads-the-watch.sh} "$reader" kestrel
+        bash ${./readers/tests/spend-reads-what-the-watch-writes.sh} ${./readers/spend-counts.sh} \
+          ${./readers/spend.nix} ${
+            lib.fileset.toSource {
+              root = ../spend-watch;
+              fileset = lib.fileset.unions [
+                ../spend-watch/home.nix
+                ../spend-watch/src/collection.rs
+                ../spend-watch/src/config.rs
+                ../spend-watch/src/daemon.rs
+                ../spend-watch/src/interface.rs
+                ../spend-watch/src/report/cuts.rs
+                ../spend-watch/src/report/spans.rs
+                ../spend-watch/src/status.rs
+              ];
+            }
+          }
+        touch "$out"
+      '';
+
+  # The table a machine that senses its spend gives its node, handed to
+  # the node of the mycelium locked here, started on it, with a line of
+  # the account and of a hypha as spend-counts hands one, and a line of
+  # each shape with both fields, plain and at the longest tag and the
+  # largest count. A table the locked node won't start on, or a field
+  # it refuses, fails here and not on a machine, where a node refusing
+  # its table shuts every unit. Nothing but a count leaves for a cell
+  # by the node's own hand too: a line of no field the table says, of
+  # words or a sum with cents where a count belongs, of a
+  # hypha's whole id, of another machine's word or of what is above
+  # every hypha must be refused, and the node still take a sound line
+  # after (../slack/tests/locked-node-takes-senses.sh says how it is
+  # run, and what the build's sandbox must allow).
+  mycelium-says-spend-as-the-locked-node-takes-it =
+    let
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [ "spend" ];
+          grammar = { inherit (spendReading.jitsusama.mycelium.senses.sources.spend) units fields; };
+          plain = {
+            id = "HKFY60";
+            count = 412;
+          };
+          longest.id = lib.concatStrings (lib.replicate 32 "Z");
+        })
+        said
+        whole
+        ;
+      spent = {
+        today = 412;
+        month = 3051;
+      };
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-spend-as-the-locked-node-takes-it";
+      inherit (spendReading.systemd.user) services;
+      source = "spend";
+      reads = "the spend on AI use";
+      sound = [
+        (said "kestrel" spent)
+        (said "kestrel/hyphae/HKFY60" spent)
+        (said "kestrel/hyphae/ZZZZZZ" {
+          today = 0;
+          month = 0;
+        })
+      ]
+      ++ whole;
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (said "kestrel" (spent // { today = "planted words"; }))
+        (said "kestrel" (spent // { today = 412.99; }))
+        (said "kestrel" { budget = "planted-words"; })
+        (said "kestrel" { week = 900; })
+        (said "kestrel/hyphae" spent)
+        (said "kestrel/hyphae/hkfy60" spent)
+        (said "kestrel/hyphae/QEST-20261218-HKFY60" spent)
+        (said "kestrel/sessions/HKFY60" spent)
+        (said "osprey" spent)
       ];
     };
 
@@ -8194,6 +8312,128 @@ onLinux {
       }; warned: ${builtins.toJSON (warned reading)}."
       (wrong == [ ]);
 
+  # A machine giving its watch a word says the `spend` source to its
+  # node, the account as the word alone and a hypha by its tag beneath
+  # `hyphae`, each with `today` and `month` as counts and nothing that
+  # holds a word, and reads it with the changes reader's rounds while a
+  # cell may sense it: for the home realm's node alone, a round a
+  # minute after the last ended, in the zone the watch's days are local
+  # to where the machine gives the watch one. One giving no word says and reads nothing, and isn't warned of
+  # a unit of spend it opens, being a machine another made whose node
+  # asks its maker's; one giving a word is warned of a unit opened
+  # beneath another, since nothing reads it. Nothing of it stays on
+  # the machine that reads it.
+  mycelium-spend-reader-reads-where-the-machine-says =
+    let
+      named = settings: linux (both // settings);
+      worded.readers.spend.word = "kestrel";
+      strayed = named (
+        worded
+        // {
+          senses.open = [
+            "spend/kestrel/hyphae/HKFY60"
+            "spend/osprey"
+            "spend/kestrels"
+          ];
+        }
+      );
+      # A machine another made, whose table is its maker's.
+      made = named {
+        senses.open = [ "spend/kestrel" ];
+        senses.sources.spend = said;
+      };
+      realmless = linux (worded // { senses.open = [ "spend/kestrel" ]; });
+      # A machine whose watch's days are local to a zone it names.
+      zoned = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama = {
+            mycelium = both // worded // { senses.open = [ "spend/kestrel" ]; };
+            spend-watch.zone = "Pacific/Kiritimati";
+          };
+        }
+      ]);
+      onMac = mac (both // worded // { senses.open = [ "spend/kestrel" ]; });
+      warned = at: lib.filter (lib.hasInfix "spend is read for cells only") at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.spend or null;
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-spend
+        || home.systemd.user.services ? sense-reader-spend-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-spend;
+      typeRefuses =
+        word:
+        let
+          read = (named { readers.spend.word = word; }).jitsusama.mycelium.readers.spend;
+        in
+        !(builtins.tryEval (builtins.deepSeq read read)).success;
+      inherit (spendReading.systemd.user) services timers;
+      round = services.sense-reader-spend;
+      started = lib.splitString " " (toString round.Service.ExecStart);
+      after = flag: lib.elemAt started (lib.lists.findFirstIndex (word: word == flag) null started + 1);
+      said = {
+        units = [
+          [ [ "kestrel" ] ]
+          [
+            [ "kestrel" ]
+            [ "hyphae" ]
+            "id"
+          ]
+        ];
+        fields = {
+          today = "count";
+          month = "count";
+        };
+      };
+      held = {
+        "a machine that gives its watch a word doesn't say spend as the reader hands it" =
+          source spendReading == said && source (named worded) == said && source strayed == said;
+        "one that senses has no reader of spend with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader spend --hosts /nix/store/" (toString round.Service.ExecStart)
+          && lib.hasInfix "-sense-reader-spend.json --mycelium /nix/store/" (toString round.Service.ExecStart)
+          && round.Service.StateDirectory == "sense-reader/spend"
+          && round.Service.StateDirectoryMode == "0700";
+        "its reader asks another realm's node than the home realm's" =
+          lib.count (word: word == "--realm") started == 1 && after "--realm" == "home";
+        "its reader isn't said the source's receptor, or has no unit to say it off" =
+          after "--every" == "60" && services ? sense-reader-spend-stands;
+        "its rounds don't come a minute after the last ended" =
+          timers.sense-reader-spend.Timer.OnUnitInactiveSec == "60s"
+          && lib.elem "timers.target" timers.sense-reader-spend.Install.WantedBy;
+        "its reader's days aren't the zone's the watch's are" =
+          spendReading.jitsusama.spend-watch.zone == null
+          && round.Service.Environment == [ ]
+          &&
+            zoned.systemd.user.services.sense-reader-spend.Service.Environment == [
+              "TZ=Pacific/Kiritimati"
+            ];
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) spendReading.assertions && warned spendReading == [ ];
+        "one giving no word says the source or has a reader" =
+          source bothOn == null && !hasReader bothOn && !hasReader made;
+        "one another made, saying the source by its table and giving no word, is warned" =
+          source made == said && warned made == [ ];
+        "one opening no unit of its word, or with no node, or a Mac, has a reader" =
+          !hasReader (named worded) && !hasReader realmless && !(onMac.launchd.agents ? sense-reader-spend);
+        "one opening a hypha of its word alone has no reader" = hasReader strayed;
+        "one opening units of spend outside its word isn't warned of exactly those" =
+          map (lib.hasInfix "opens spend/osprey, spend/kestrels, which nothing on") (warned strayed) == [
+            true
+          ];
+        "a word of spend stays on the machine that reads it" =
+          !(spendReading.jitsusama.mycelium.stays ? spend);
+        "a word no table takes isn't refused, or one a table takes is" =
+          typeRefuses "Kestrel"
+          && typeRefuses "kes.trel"
+          && typeRefuses "v2s-machine-name-of-thirty-five-bytes"
+          && !typeRefuses "kestrel-2";
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-spend-reader-reads-where-the-machine-says"
+      "Of what a machine says of sensing its spend: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
   # The owners a machine names for it are read through gh's own sign-in,
   # by the gh its account holds, and gh is named to the reader nowhere a
   # machine names none, so it is never asked there; there both words are
@@ -14989,6 +15229,12 @@ onLinux {
   # node knows only by the table a machine says, as it does `refs`.
   mycelium-takes-the-runs-reader-s-words = readersWordsTaken "runs" (
     toString runsReading.systemd.user.services.sense-reader-runs.Service.ExecStart
+  );
+
+  # The spend reader asks in the same words of its own source, for the
+  # home realm's node alone.
+  mycelium-takes-the-spend-reader-s-words = readersWordsTaken "spend" (
+    toString spendReading.systemd.user.services.sense-reader-spend.Service.ExecStart
   );
 
   # What a link key reaches here is what core names below: each ask a

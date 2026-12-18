@@ -224,7 +224,7 @@ session's `seat`: prose and what is shown say machine and session.
 | mesh | how sessions on one machine message each other | | `mesh_send` |
 | node | mycelium's program on a machine, carrying its mesh to the machines it links with | | `mycelium node` |
 | link | two machines' nodes joined, carrying the mesh's messages and sessions between them | | `mycelium link`, `jitsusama.mycelium.links` |
-| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
+| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing but the one word an act may say it takes | root command | `jitsusama.mycelium.acts`, `mycelium act` |
 | realm | a set of machines whose nodes link, such as Joel's work or personal ones, with nothing crossing between realms | | `jitsusama.mycelium.realm` |
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
@@ -558,7 +558,7 @@ off.
 | swap | memory set aside out of the way, compressed first, then in the swap file | swapfile | zswap |
 | memory pressure | how long programs are waiting for memory | | PSI |
 | memory standstill | how much of the busy processors' time stood still because every program on them was waiting for memory | | PSI's `full` |
-| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited and the programs whose memory grew | | the collector's `memory stalls in app.slice` |
+| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited, though its run ended inside the stall, and the programs whose memory grew, the machine's told from the account's | | the collector's `memory stalls in app.slice` |
 | processor pressure | how long programs are waiting for the processor | | PSI's `cpu` |
 | disk pressure | how long programs are waiting for the disk, not how full it is | | PSI's `io` |
 | lag | how long the desktop takes to answer a key or a click, and what made it wait | slow, jank, stutter | `lag-watch` |

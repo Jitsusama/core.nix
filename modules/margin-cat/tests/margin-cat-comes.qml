@@ -418,11 +418,11 @@ QtObject {
             return showing.steps.slice(0, showing.steps.map(told).lastIndexOf(false) + 1)
                 .reduce((ms, step) => ms + step.ms, 0) - to.length * Trots.TICK;
         };
-        expect("his laying out is under 2.6 seconds however many the letters, so "
+        expect("his laying out is under 2.9 seconds however many the letters, so "
             + "after a way in of five at the most no coming's news takes over eight and a half",
             [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
                 [1, 4].map(count => Math.round(lays(count, true)))],
-            [[2533, 2567, 2200, 1817], [2150, 2450]]);
+            [[2767, 2800, 2433, 2050], [2383, 2683]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

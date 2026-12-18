@@ -750,6 +750,7 @@ pub mod mac;
 pub mod pytest;
 pub use pytest::failed_on;
 pub mod runs;
+pub mod sessions;
 pub mod turns;
 
 #[cfg(test)]

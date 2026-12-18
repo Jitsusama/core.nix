@@ -250,8 +250,9 @@ pub struct State {
     /// Every notice's texts made ready for the launcher's searches.
     searched: Searched,
     /// The paged places' rows their watches aren't served, by key, as
-    /// last made, which a search or a `rows` ask answers with.
-    unserved: BTreeMap<String, Value>,
+    /// last made, which a search or a `rows` ask answers with, and which
+    /// what serves the rows mends as they change (served.rs).
+    pub unserved: BTreeMap<String, Value>,
     /// The meeting each sender that tells of them last knocked for, by
     /// its notice's summary, and when.
     knocked: BTreeMap<String, (String, i64)>,
@@ -488,13 +489,6 @@ impl State {
         notice.chimes = self.judge.knocks(notice, quiet).unwrap_or(chimed);
         self.once(notice, now);
         self.stopping(notice, Some(chimed), now)
-    }
-
-    /// Takes the paged places' rows their watches aren't served now, each
-    /// row by its key, for the searches and `rows` asks answered from then
-    /// on.
-    pub fn unserved(&mut self, rows: BTreeMap<String, Value>) {
-        self.unserved = rows;
     }
 
     /// The keys of a paged place's rows in its order, the `notices`
@@ -2140,7 +2134,7 @@ mod tests {
         let new = state.notify(sent("New", &[]), 11);
         let (old_key, new_key) = (format!("row:notices:{old}"), format!("row:notices:{new}"));
         let row = json!({ "key": old_key, "name": "Old and read" });
-        state.unserved(BTreeMap::from([(old_key.clone(), row.clone())]));
+        state.unserved.insert(old_key.clone(), row.clone());
         let (every, moved) = state.ask(&json!({ "ask": "rows" }), 12);
         assert_eq!(
             every["keys"],
@@ -2211,7 +2205,7 @@ mod tests {
         assert!(marked, "the old one was read");
         let old_key = format!("row:notices-history:{old}");
         let row = json!({ "key": old_key, "name": "Old and read" });
-        state.unserved(BTreeMap::from([(old_key.clone(), row.clone())]));
+        state.unserved.insert(old_key.clone(), row.clone());
         let asked = json!({ "ask": "rows", "place": "notices-history" });
         let (history, _) = state.ask(&asked, 13);
         let wanted = json!({ "keys": [old_key.clone()], "rows": { old_key: row } });

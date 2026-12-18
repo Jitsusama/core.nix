@@ -422,7 +422,10 @@ impl<S: Store> End<S> {
     /// Weighs `session`, which a holder here keeps by the id `held`
     /// where one does, and says its presence `body` where that is
     /// owed, as the pass `by` makes it: one judged in this pass's
-    /// number by this very body and not due is passed over. What
+    /// number by this very body and not due is passed over, and a
+    /// whole pass leaves one never said on this link, whose node's
+    /// first answer of who started it is out, to the pass that
+    /// answer makes ([`started::Starters::awaited`]). What
     /// the session answers to is put into `come` while any line
     /// waits on its sayer.
     pub(in crate::link) async fn says(
@@ -435,6 +438,10 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         #[cfg(test)]
         super::built::one("weighed");
+        let unsaid = self.passed.is_none() && !self.sent.contains_key(&session);
+        if unsaid && (held.as_deref()).is_some_and(|held| self.starters.awaited(held)) {
+            return Ok(());
+        }
         if self.judged(&session, &body, held.as_deref(), by.pass) && !by.due.contains(&session) {
             return Ok(());
         }
