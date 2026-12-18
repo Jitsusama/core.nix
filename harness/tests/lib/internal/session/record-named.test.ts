@@ -320,11 +320,13 @@ describe("a pi on a worker machine", () => {
 	it("names nothing where its runtime ended while its node was asked what its hold starts with", async () => {
 		let answer: (command: readonly string[]) => void = () => {};
 		const named: (readonly string[])[] = [];
+		let asked = 0;
 		const namer = recordNamer({
 			say: () => {},
 			astray: () => undefined,
 			held: () =>
 				new Promise((resolve) => {
+					asked += 1;
 					answer = (command) => resolve({ ok: true, command });
 				}),
 			name: async (_socket, command) => {
@@ -334,12 +336,39 @@ describe("a pi on a worker machine", () => {
 		});
 
 		namer.runs(onWorker());
-		await quietFor(5);
+		await until("its node is asked", () => asked === 1);
 		namer.left();
 		answer(CARRIES_ON);
 		await quietFor(20);
 
 		expect(named).toEqual([]);
+	});
+
+	it("names nothing by an ask that waited behind the one its runtime's end let go", async () => {
+		let answer: (why: string | undefined) => void = () => {};
+		const { namer, heard } = namerOf(
+			CARRIES_ON,
+			undefined,
+			undefined,
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+
+		namer.runs(onWorker());
+		// A run's end while the first is still asked waits behind it.
+		namer.ended();
+		namer.left();
+		answer(undefined);
+		await quietFor(20);
+		answer(undefined);
+		await quietFor(20);
+
+		expect({ named: heard.named, held: heard.held }).toEqual({
+			named: [],
+			held: 0,
+		});
 	});
 
 	it("names nothing of an ask its runtime's end let go, and is asked again at its next run's end where it stayed", async () => {

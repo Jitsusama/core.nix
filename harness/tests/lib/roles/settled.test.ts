@@ -112,7 +112,13 @@ describe("a machine's roles table", () => {
 describe("the table the package ships", () => {
 	const table = shippedRoles();
 
-	it("names every role, each candidate with its effort", () => {
+	// Watching names one and no second: Opus 5.5 at high is the cheapest
+	// setting measured to rest without a message its watch owed no more
+	// often than its bar allowed, so nothing cheaper follows it.
+	it("names every role, each candidate with its effort, and one candidate for watching", () => {
+		expect(row(table, "watch"), "watching's row").toEqual([
+			"anthropic/claude-opus-5-5:high",
+		]);
 		for (const role of WORK_ROLE_NAMES) {
 			const candidates = table[role] ?? [];
 			expect(candidates.length, `${role} has a candidate`).toBeGreaterThan(0);
@@ -140,7 +146,7 @@ describe("the table the package ships", () => {
 			config: "anthropic/claude-opus-5-5:medium",
 			report: "anthropic/claude-opus-5-5:high",
 			list: "anthropic/claude-fable-5-2:medium",
-			watch: "anthropic/claude-sonnet-5-5:medium",
+			watch: "anthropic/claude-opus-5-5:high",
 		});
 	});
 
@@ -156,13 +162,6 @@ describe("the table the package ships", () => {
 			candidate: { id: "claude-opus-5-5", level: "high" },
 			passed: ["openai/gpt-6.3-astra:high"],
 		});
-	});
-
-	it("runs watching on the plan's Sonnet where only the plan is signed in", () => {
-		const { candidate } = resolveRole(table, "watch", only("claude-code"));
-		expect(candidate && candidateWord(candidate)).toBe(
-			"claude-code/claude-sonnet-5:medium",
-		);
 	});
 
 	it("refuses a shipped file its reader can't take, saying why", () => {

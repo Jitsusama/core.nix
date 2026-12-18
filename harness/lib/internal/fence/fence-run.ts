@@ -527,8 +527,6 @@ export function fenceRunText(
 			// the pi asks its node, a command it runs asks nothing.
 			[SANDBOX_VARIABLE]: STRICT,
 		},
-		// The root laid below is given a network of its own.
-		grants.network === false ? { by: "root" } : undefined,
 	);
 	const inner = nest ? nest.served(landlocked) : landlocked;
 	const offload = offloadHidden(home);
@@ -556,7 +554,8 @@ export function fenceRunText(
 		),
 		...(nest?.hidden ?? []),
 		// Where the machine's grants close the network, a namespace with
-		// nothing in it, since Landlock refuses TCP alone.
+		// only a loopback in it, which alone closes it: Landlock lets TCP
+		// through, so the run serves and dials itself.
 		...(grants.network === false ? ["--unshare-net"] : []),
 	];
 	const made = strictText(sandbox.bwrap, root, inner, command, {

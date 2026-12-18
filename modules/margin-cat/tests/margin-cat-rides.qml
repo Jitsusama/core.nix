@@ -142,8 +142,9 @@ QtObject {
         const hers = { id: 2, left: 432, top: 16, width: 400, height: 768, column: 1 };
         const stacked = [Object.assign({}, beside, { height: 376 }),
             Object.assign({}, hers, { left: 16, top: 408, height: 376, column: 0 })];
-        const walked = from => Paths.walk({ x: 732, y: 7 }, { x: 400, y: 399 }, among({
-            hurried: true, cols: Paths.columns(stacked, 0), before: Paths.columns(from, 0) }));
+        const walked = (from, now) => Paths.walk({ x: 732, y: 7 }, { x: 400, y: 399 }, among({
+            hurried: true, cols: Paths.columns(now ?? stacked, 0),
+            before: Paths.columns(from, 0) }));
         const rode = walked([beside, hers]);
         expect("its window taken into the column beside it, it rides with it to its new row",
             [rode.beats[0].name, rode.beats[0].to, rode.beats.some(beat => beat.name === "falls")],
@@ -151,6 +152,14 @@ QtObject {
         const fell = walked([beside, Object.assign({}, hers, { top: 800 })]);
         expect("told its window came from the screen's foot, it knows no top under it and falls",
             fell.beats[0].name, "falls");
+        // Wanting every tile, the shell hears its window's row a word before the window over
+        // it shrunk, which so lies over its place: no row of a column lies over the next,
+        // so that word is no window's face in its way (a real niri at a sixteenth,
+        // 2026-12-18: it rode nothing, stood in the air and climbed down after its window).
+        const early = walked([beside, hers], [beside, stacked[1]]);
+        const names = way => way.beats.map(beat => beat.name);
+        expect("the window over its row not told shrunk yet, it rides with its own all the same",
+            [names(early), early.beats[0].to], [names(rode), { x: 316, y: 399 }]);
     }
 
     // A row of its column closed under it, and the window over it grown

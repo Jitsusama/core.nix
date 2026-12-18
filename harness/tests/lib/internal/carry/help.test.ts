@@ -33,7 +33,7 @@ describe("pi-carry's help", () => {
 			"lays --session ID\n",
 			"ahead HYPHA --session ID --to MACHINE\n",
 			"      [--whole | --landed PASS]\n",
-			"ahead HYPHA --session ID --from MACHINE\n",
+			"ahead HYPHA --session ID --from MACHINE [--dropped]\n",
 		];
 		for (const usage of usages) {
 			const line = usage.startsWith(" ") ? usage : `  pi-carry ${usage}`;

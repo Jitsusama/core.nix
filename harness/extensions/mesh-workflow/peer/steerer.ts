@@ -81,8 +81,11 @@ import {
 	unheldText,
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
+import { fillPrompt } from "./fill-prompt.ts";
 import type { MeshState } from "./mesh.ts";
+import { createNoTurn } from "./no-turn.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
+import { keptPickTold } from "./steer-kept-told.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
@@ -102,24 +105,6 @@ export const HELD_TALK = "mesh-held-talk";
 
 /** What pi-carry's word of an arrival is handed over as, with no turn. */
 const ARRIVAL_WORD = "mesh-arrival-word";
-
-/**
- * Put the person's words in the prompt, unsent, for them to read and
- * send: what a to-do's drawer fills when it brings this session forward.
- * A prompt they were already typing in is left as it is, and the words
- * shown beside it, so nothing of theirs is lost.
- */
-function fillPrompt(ctx: ExtensionContext | undefined, text: string): void {
-	if (!ctx?.hasUI) return;
-	if (ctx.ui.getEditorText().trim() === "") {
-		ctx.ui.setEditorText(text);
-		return;
-	}
-	ctx.ui.notify(
-		`Your prompt already has words in it, so this was left out of it: ${text}`,
-		"info",
-	);
-}
 
 /**
  * How the id of an approval want opens. A look stands as one
@@ -199,6 +184,8 @@ export function createSteerer(m: MeshState) {
 	 */
 	let starting = false;
 	let answering: (() => void) | undefined;
+	/** Words that ask no turn, handed over with none (no-turn.ts). */
+	const noTurn = createNoTurn(m);
 	/** Stop answering, so a reload's next steerer answers alone. */
 	const stopAnswering = () => {
 		answering?.();
@@ -355,6 +342,7 @@ export function createSteerer(m: MeshState) {
 		});
 		// Counted where no ask took it for a why the log keeps a count of.
 		countUntaken(m.pi, one, why);
+		keptPickTold(m, one, taken && !asLine);
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
@@ -655,6 +643,12 @@ export function createSteerer(m: MeshState) {
 					takeAgain(m, one);
 					return;
 				}
+				// Words that ask no turn say nothing of the person, lift no
+				// pause and start no run: they are read with the next call.
+				if (one.noTurn) {
+					noTurn.hand(one, inbox);
+					return;
+				}
 				// A resume, a talk or typing says the person is at the desk; a
 				// cell's resume says only that a cell woke it.
 				if ((one.act === "resume" && isFromPerson(one.from)) || !one.act) {
@@ -790,7 +784,10 @@ export function createSteerer(m: MeshState) {
 	 */
 	const pauseLeft = (): Promise<void> => left;
 
-	return { steered, answerFromAway, steer, pauseLeft };
+	// Each turn's end, for the words it read that asked no turn.
+	const wordsHeard = noTurn.hear;
+
+	return { steered, answerFromAway, steer, pauseLeft, wordsHeard };
 }
 
 /** What createSteerer gives the modules after it. */

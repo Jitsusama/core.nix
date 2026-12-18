@@ -8,6 +8,15 @@
 
 import type { QuestIndex } from "../discovery/discovery.ts";
 
+/**
+ * What a plan says of `id`, a hypha this machine's files hold no
+ * record of. A close says in its place where the hypha is kept
+ * (extensions/quest-workflow/verbs/far/close.ts).
+ */
+export function noSuchHypha(id: string): string {
+	return `Hypha ${id} not found.`;
+}
+
 /** A single parent change produced by {@link planReparent}. */
 export interface ReparentChange {
 	id: string;
@@ -42,7 +51,7 @@ export function planReparent(
 	for (const id of targetIds) {
 		const entry = index.quests.get(id);
 		if (!entry) {
-			errors.push(`Hypha ${id} not found.`);
+			errors.push(noSuchHypha(id));
 			continue;
 		}
 		if (newParent === id) {
@@ -89,7 +98,7 @@ export function planStatusChange(
 	for (const id of targetIds) {
 		const entry = index.quests.get(id);
 		if (!entry) {
-			errors.push(`Hypha ${id} not found.`);
+			errors.push(noSuchHypha(id));
 			continue;
 		}
 		const oldStatus = entry.doc.frontMatter.status;

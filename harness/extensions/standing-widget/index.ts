@@ -31,6 +31,9 @@
  * itself how many of them are on trunk, of how many, and when the last
  * one landed (`count.ts`), read on a clock so the row moves in a window
  * whose session takes no turn; what the session said stays beside it.
+ * The count also says how far those came against the machines the
+ * person works at, and a last row says what the quest's record holds
+ * open (`whole.ts`): the whole, which no line of a session's says.
  *
  * The answer to a call that says a landing ends with the session's
  * own reading (`reading.ts`): a few counts of its own record, under
@@ -166,6 +169,7 @@ import {
 	waitKept,
 } from "./told.ts";
 import { STANDING_TOOL } from "./tool-words.ts";
+import { wholeWatch } from "./whole.ts";
 import { willWatch } from "./will.ts";
 
 /** The id of the entry a `branch` ends at, where it has one. */
@@ -382,7 +386,8 @@ export default function standingWidget(
 	 * to draw on never has.
 	 */
 	const show = (ctx: ExtensionContext): boolean => {
-		if (!saysAnything(standing) && count === undefined) {
+		const open = whole()?.open;
+		if (!saysAnything(standing) && count === undefined && !open) {
 			docked?.close();
 			docked = undefined;
 			return false;
@@ -404,6 +409,7 @@ export default function standingWidget(
 						behindNow(),
 						zone,
 						count,
+						whole()?.open,
 					),
 			},
 			{
@@ -442,13 +448,19 @@ export default function standingWidget(
 		// A session started again since reads its own.
 		if (start !== started) return;
 		const now = Date.now();
-		const next = tally
-			? counted(tally, now, (at) => timeOf(new Date(at), new Date(now), zone))
-			: undefined;
+		const said = (at: number) => timeOf(new Date(at), new Date(now), zone);
+		const next = tally ? counted(tally, now, said, whole()?.reach) : undefined;
 		if (next?.words === count?.words && next?.at === count?.at) return;
 		count = next;
 		show(ctx);
 	};
+
+	// What the whole says moved: the count says how far, and the strip
+	// its Open row, at once rather than at the count's next read.
+	const whole = wholeWatch(pi, reading, (ctx) => {
+		const drawn = () => show(ctx);
+		recount(ctx, started).then(drawn, drawn);
+	});
 
 	pi.on("session_start", async (_event, ctx) => {
 		docked = undefined;

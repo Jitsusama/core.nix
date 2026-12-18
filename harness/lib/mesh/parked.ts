@@ -255,8 +255,16 @@ function wakesOnceReached(
  * next start. A carry an orchestrator ordered or this machine's node
  * chose wakes it all the same, as does the machine's answer to a
  * secret ask.
+ *
+ * Words that ask no turn wake nothing, held or not: they are read
+ * with whatever the peer next does, and wait in its inbox for the
+ * start that something else brings (steer-no-turn.ts). A holder
+ * outside this package judges the raw file by {@link WAKING_STEERS},
+ * which says nothing of them, so one that knows no such words wakes
+ * its peer for them as for a talk.
  */
 export function steerWakes(steer: Steer, held = false): boolean {
+	if (steer.noTurn) return false;
 	// One turned down as it was taken wakes it too: a record read that
 	// timed out turns this machine's own node's live carry down here, and
 	// the take reads the record again; mycelium's holder, judging the raw
