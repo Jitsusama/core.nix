@@ -279,12 +279,13 @@ fn documents(folder: &impl AsFd, (most, most_walked): (usize, usize)) -> Result<
 /// so a record stands still from look to look; `now` is read after
 /// the documents were measured, so one written while the look was
 /// under way is dated no later. Where every one is dated ahead it is
-/// heard at nought.
+/// heard at nought. It says `shared` where the look could tell
+/// whether the node keeps a ledger of the quest.
 fn record(
     id: &str,
     readme: &Readme,
     (documents, more): (&BTreeMap<String, Stamp>, usize),
-    now: i64,
+    (shared, now): (Option<bool>, i64),
 ) -> Value {
     let heard = documents
         .values()
@@ -308,6 +309,11 @@ fn record(
     // Few quests hold more documents than are named, so most say none.
     if more > 0 {
         fields["more"] = json!(more);
+    }
+    // Left out where the look couldn't tell, which is no word that
+    // the node keeps none.
+    if let Some(shared) = shared {
+        fields["shared"] = json!(shared);
     }
     daemon::record(KIND, id, heard, fields)
 }
@@ -369,6 +375,9 @@ struct Look<'a> {
     disk: &'a dyn Disk,
     /// What was read of each README before this look.
     read: &'a Read,
+    /// The quests the node keeps a ledger of, in the order of their
+    /// ids, where the look could list them ([`index_sharing`]).
+    shared: Option<&'a [String]>,
     /// The documents it may yet name ([`MOST_NAMED`]).
     names_left: usize,
     /// The bytes of READMEs it may yet read ([`LOOK_READS`]).
@@ -431,7 +440,14 @@ impl Look<'_> {
         self.found.unwalked += usize::from(walked.entries > walk && walk < self.most.walked);
         self.walk_left -= walked.entries.min(walk);
         self.names_left -= walked.documents.len();
-        let made = record(id, readme, (&walked.documents, walked.more), now());
+        let among = |ledgers: &[String]| ledgers.binary_search_by(|held| held.as_str().cmp(id));
+        let shared = self.shared.map(|ledgers| among(ledgers).is_ok());
+        let made = record(
+            id,
+            readme,
+            (&walked.documents, walked.more),
+            (shared, now()),
+        );
         self.found
             .records
             .insert(daemon::key(KIND, id), made.into());
@@ -609,6 +625,24 @@ pub(super) fn index_by(
     read: &mut Read,
     most: &Most,
 ) -> io::Result<Indexed> {
+    index_sharing(disk, None, store, read, most)
+}
+
+/// As [`index_by`], each record saying whether its quest is among
+/// `shared`, the quests the node keeps a ledger of, in the order of
+/// their ids; with none, no record says either, since a look that
+/// couldn't list them can't tell.
+///
+/// # Errors
+///
+/// As [`index`]'s.
+pub(super) fn index_sharing(
+    disk: &dyn Disk,
+    shared: Option<&[String]>,
+    store: &Path,
+    read: &mut Read,
+    most: &Most,
+) -> io::Result<Indexed> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let root = match rustix::fs::open(store, flags, Mode::empty()) {
         Ok(root) => root,
@@ -624,6 +658,7 @@ pub(super) fn index_by(
         most,
         disk,
         read,
+        shared,
         names_left: most.named,
         reads_left: most.reads,
         walk_left: most.walked_in_all,

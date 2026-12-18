@@ -515,7 +515,13 @@ leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
 ends <held> for the session that runs in it or the cell that started
 it, and <address> is neither: tell that session to end its own, or
-end the hypha, whose end ends its holds; the person ends it too`. But
+end the hypha, whose end ends its holds; the person ends it too`. A
+hypha's end ends its holds by its sessions' own doing and no node's.
+A session whose hypha has ended ends itself once it is quiet, and one
+parked is woken to do the same, each ending its own hold. So a
+session that is never quiet, one that extends another hypha or none,
+and one whose harness is from before this are ended by no hypha's
+end. But
 for the starts below that
 bring a carried session in or back, or are shaped as one that
 does, the book names as the starter of an agent's start the cell
@@ -1017,7 +1023,10 @@ see The Worker Socket).
 A program a node started
 runs through the login shell at every start, not only its first, since
 its holder has only the node's environment, where a bare `pi` isn't
-found; the record says the program, not the shell. One that can't
+found; the record says the program, not the shell. Where its node
+began one within a launcher the machine declares, each start runs
+within the launcher declared by then, read as that start begins (The
+Socket). One that can't
 start again stays parked and says why on its terminal, and the next
 wake tries again, with any command named since. A parked program is no
 work: it keeps no machine awake and holds up no handover.

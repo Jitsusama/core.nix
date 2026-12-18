@@ -9,7 +9,7 @@ use super::super::tests::{P4242, P4343, alone_with, bare};
 
 mod again;
 mod client;
-pub(in crate::node) use client::{Client, served};
+pub(in crate::node) use client::{Client, served, served_to};
 mod as_written;
 mod asker;
 mod beside;
@@ -279,7 +279,8 @@ fn a_worker_invites_to_any_group_it_may_say_to_and_keeps_nothing_else_it_said() 
     }
     invite["invite"] = json!("@P9R1KI");
     let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("a peer is no group");
-    assert!(refused.contains("invites to a group"), "{refused:?}");
+    let whole = "a worker invites to a group, and @P9R1KI is a peer's address";
+    assert_eq!(refused, whole);
     invite["invite"] = json!("#quest/kp0l6a");
     invite["steer"] = json!({"act": "stop"});
     invite["hosted"] = json!(true);

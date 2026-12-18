@@ -63,7 +63,11 @@ shipped and tested.
   it is tied to, each by its cause (`fuses`, `nourishes` or
   `draws`), `untie` takes one off, and `tie` with no `ref`
   reads the web around a hypha from both ends
-  (`ties/tie.ts`).
+  (`ties/tie.ts`). A hypha this machine holds no record of
+  is tied to by its whole long id, written as given, since
+  a tie is its keeper's claim alone; a bare tag needs a
+  record here. `show` and `tie` say such a tie as kept and
+  unread here, and `untie` takes it off by the same id.
 - **The machine's queue**: `queue-first` marks the hypha `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.

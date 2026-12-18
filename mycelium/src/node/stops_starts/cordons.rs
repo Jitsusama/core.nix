@@ -63,10 +63,10 @@ use serde_json::json;
 use tokio::time::Instant;
 
 use super::super::Shared;
-use super::Line;
 use super::acts::{self, Ended, OLD};
 use super::armed::{ARMED, May, Outside};
 use super::empties::{Asked, Hands, Moved, WHY, With, kept};
+use super::{LOOKS_EVERY, Line};
 use crate::balance::Act;
 use crate::store::Store;
 
@@ -77,13 +77,22 @@ use crate::store::Store;
 /// ([`Shared::keeps_up`]).
 const MAY_RUN: [&str; 5] = ["lasting", "unheard", OLD, "runs", "untold"];
 
+/// How much under its minute a look may come and be that minute's
+/// still: a look's instant trails its tick by what the look read
+/// first, which differs look to look.
+const COMES_EARLY: Duration = Duration::from_secs(5);
+
 /// How long a cordon stands on a machine nothing is on before its
-/// stop is asked: twice what a record may be old as a stop is judged
-/// by it ([`Shared::keeps_up`]), so that record was measured half of
+/// stop is asked: until the third look on, however little under
+/// three minutes that look comes ([`COMES_EARLY`]), where one held
+/// to the three whole waited a look more. It is near twice what a
+/// record may be old as a stop is judged by it
+/// ([`Shared::keeps_up`]), so that record was measured near half of
 /// this after the cordon at the least, which is what a placer that
 /// reads the cordon takes to hear of it and a run it laid before
 /// takes to show.
-pub(super) const STANDS_FIRST: Duration = Duration::from_secs(180);
+pub(super) const STANDS_FIRST: Duration =
+    Duration::from_secs(3 * LOOKS_EVERY.as_secs() - COMES_EARLY.as_secs());
 
 impl<S: Store> Shared<S> {
     /// Whether `machine` says, in its own record said now, that it
@@ -234,7 +243,7 @@ impl<S: Store> Shared<S> {
                 self.demand.cordon(machine, WHY);
                 let then = if stops {
                     hands.aside.add(machine, now);
-                    "its stop is asked no sooner than three minutes on, at a look that would \
+                    "its stop is asked no sooner than the third look on, at a look that would \
                      stop it still"
                 } else {
                     hands.aside.forget(machine);

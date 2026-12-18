@@ -204,17 +204,24 @@ the machine's name an `_`, and keeps the label as the message's
 line by a node's name and that key together, and which program by the
 label alone. The node holds the line as its own, as it does what it
 says of itself, and it goes wherever a node's own line goes; it is
-not judged as a worker's `Send` above is. It is said only for a
-process the kernel names, of the node's own account, that runs in no
-hold kept here, since a session says under its own name. Any other
+not judged as a worker's `Send` above is. It is said at this socket
+only for a process the kernel names, of the node's own account, that
+runs in no hold kept here, since a session says under its own name,
+and under no label the machine's declaration names in a row of its
+`programs` (below), which only that row's account says under, at
+the worker socket (The Worker Socket). Any other
 asker is answered `Err` in one line that ends with what to say in its
 place, and so is a label that is none, refused whole and never cut, a
 `from` that names a sender and a `realm` other than the node's; none
 of them keeps anything. A node's name is no peer's address, so an
 answer by address to a program's line reaches nobody, and its sayer
 is told so: a line to that name names no group, and is refused as it
-is said. A `Send` with no `program` is written and read as it was
-before the key.
+is said. An answer that names the line in `re` is carried to the
+machine whose node said it (A Link), whatever peer or group it is
+sent to, and is read there by a watch of the label, which the worker
+socket keeps for the account the declaration gives that label. A
+`Send` with no `program` is written and read as it was before the
+key.
 
 A message may say what it `bears`: words that are none of its
 sender's own to send as it likes, marked by its session's harness
@@ -2968,6 +2975,33 @@ node starts from then on: a session already held keeps the words it
 was started with, a kit since refused among them, until it ends, and
 one held by an older node keeps the folder it was started with.
 
+A session the node holds within a launcher its machine declares has
+its holder told where that launcher is declared, beside the
+launcher's words (`holder --within-follows`): the file, the accounts
+that may write it, the fence it is declared for and how many of the
+words are the launcher's. The holder reads the launcher there as each
+start of its program begins, the first too, held to all the node
+holds one to, and starts the program within it in place of the words
+its hold was begun with. So a machine laid anew is one whose held
+sessions start within its launcher from their next start on, and with
+it whatever that launcher names, the pi and the tools among them,
+with no hold ended. The words after the launcher's, which cut or
+enter the session's tree, and its login shell stay as the hold was
+begun with them. The node's log says a start within another launcher
+than the last: `` hold 1a2b3c4d starts its program within the
+launcher ``, the file, `` declares now, ``, that launcher's words,
+`` , where its last start ran within `` or `` , where its node began
+it within ``, before any start, and the words before. Where the
+launcher can't be read as a start begins, that start runs within the
+one its last start ran within, or the one its node began it within
+before any, and the log says so and why, once until the launcher
+reads again; each start asks for it again, and nothing is parked or
+ended for it. A pi that fences its own commands, and a hold from a
+terminal, run within no launcher a machine declares and are told
+nothing to follow. A holder is the build that began its hold, so a
+hold that a node from before this began keeps the launcher it began
+within until that hold ends.
+
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
 `memory_available` in bytes, `pressure` (`cpu`, `memory` and `io`, the
@@ -3617,6 +3651,29 @@ other shape, as a path, empty, longer than 128 bytes, or holding a
 space or a character a log line writes as an escape, it names none
 and spoils nothing else; a build from before the word reads none and
 says none.
+Where given, `programs` names the accounts this machine's programs
+that are no session run as, and the labels each alone says under, as
+`[{"account": 1003, "labels": ["run-placer"]}]`: the account by the
+number the kernel names a connecting process by, each label 1 to 32
+of `a` to `z`, `0` to `9` and `-`, sixteen rows at most and
+sixty-four labels a row, two rows of one account giving it the
+labels of both. The worker socket answers a process of such an
+account two asks alone (The Worker Socket), and the node's own
+socket says no line under a label a row names. The node reads it
+only from a declaration sealed as for `runs`, at each such
+connection and each such line. A row is left out, and the others
+stand, where it names the node's own account, which says at the
+node's own socket, or the account the worker socket answers the
+sessions of, since no session says as a program; where it holds a
+key other than `account` and `labels`; and where its account is no
+number or its labels no list. A label that is none is left out of
+its row alone, one two accounts name is left out of both, and rows
+and labels past those bounds are left out. The node's log says each
+once for what it holds, and again when that changes, as `the
+accounts that programs run as, as this machine declares them:` and
+why.
+A node from before the word reads none and says none, and a
+machine that declares none answers as such a node does.
 Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what

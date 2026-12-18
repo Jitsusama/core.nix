@@ -64,16 +64,21 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   its file, whoever wrote it, and a look takes the names and looks at
   those files alone, with each the look before left unread; a staged
   name names nothing, and a file gone lets go what was kept of it.
+  A closed folder is read from this account's copies, so a watch
+  made where it opens closed hears their folder too, and a file is
+  told at the stamp a look reads it by, its copy's where one stands.
   The folder is listed whole only at the first look, while no watch
-  stands or the folder is closed, once a watch began, ended, failed,
-  overflowed, told of the folder itself or named nothing, beside a
-  whole listing under way, after one that failed, and a minute after
-  the last. A file that minute's listing finds moved, which no watch
+  stands or the folder is closed and no watch hears its copies, once
+  a watch began, ended, failed, overflowed, told of the folder or
+  its copies' folder itself or named nothing, once the folder turns
+  closed or open, beside a whole listing under way, after one that
+  failed, and a minute after the last. A file that minute's listing finds moved, which no watch
   names at the stamp found by the next whole listing, is counted, and
   the log says the first, the tenth and each ten times as many. Looks
   beside each other are numbered, and the later look's word of a file
   stands; a look by name looks too at the files a look under way
-  beside it took. Its cases are in `tests/moved.rs`.
+  beside it took. Its cases are in `tests/moved.rs` and the files
+  of `tests/moved/`.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its

@@ -174,8 +174,8 @@ pub struct Through {
 /// asks this machine's gifts of a carry that gave none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Gave {
-    /// Nothing: the machine is one of the person's own, or a room
-    /// the quest is only shared with.
+    /// Nothing: the machine is one of the person's own, or an agents'
+    /// machine the quest is only shared with.
     Nothing,
     /// To write, where the machine was given the quest already, by
     /// a person or by another carry: none of this carry's to take
@@ -365,16 +365,15 @@ impl Through {
 /// this machine's own record names no `far` as having made it. The
 /// link between such two says of a quest only its handover, and
 /// only of one given ([`crate::share::exchange`]), whichever way
-/// that link was made: a room reaches the room beside it by a key's
-/// link and no provider's, so it isn't marked a worker here, and
-/// one paid for that names no day it leaves reads as one of the
-/// person's own in the cloud. By reading the link, a machine's end
-/// toward the one that made it serves every quest shared, whatever
-/// both declare, and that maker's end toward it is a worker's
-/// beside it where both declare so and no provider's link reaches
-/// it: so only this machine's record of its own maker leaves the
-/// gift out, and nothing `far` says of who made it moves it. Where
-/// that record names `far` and the link in use came in by a key
+/// that link was made: an agents' machine reaches the one beside it by a
+/// key's link and no provider's, so it isn't marked a worker here, and one
+/// paid for that names no day it leaves reads as one of the person's own in
+/// the cloud. By reading the link, a machine's end toward the one that made
+/// it serves every quest shared, whatever both declare, and that maker's
+/// end toward it is a worker's beside it where both declare so and no
+/// provider's link reaches it: so only this machine's record of its own
+/// maker leaves the gift out, and nothing `far` says of who made it moves
+/// it. Where that record names `far` and the link in use came in by a key
 /// that released nothing, the link is a worker's beside it all the
 /// same, and the quest is only offered: nothing here reads how the
 /// link stands.
@@ -405,16 +404,15 @@ fn both_work(
 /// worker and no provider's link reaches `far`, whichever made the
 /// other. By reading the link, the end of such a machine that this
 /// one didn't make takes a quest's handover only once it has let an
-/// arrival of the carry, the worker that made this one as a room
-/// beside it, so waiting for it to hold a done file first would
-/// wait on what only a start brings. One this machine made by a
-/// key's link takes what it is given at once, and could be waited
-/// for; it is started first all the same, as it was before any
-/// carry waited, since nothing here has traced that this machine's
-/// end keeps what such a machine says it holds. This is no rule of
-/// who is given a quest, which [`workers_beside`] is: it leaves the
-/// worker that made this machine out of the gift, and that worker
-/// is started first here.
+/// arrival of the carry, the worker that made this one as a machine beside
+/// it, so waiting for it to hold a done file first would wait on what only
+/// a start brings. One this machine made by a key's link takes what it is
+/// given at once, and could be waited for; it is started first all the
+/// same, as it was before any carry waited, since nothing here has traced
+/// that this machine's end keeps what such a machine says it holds. This is
+/// no rule of who is given a quest, which [`workers_beside`] is: it leaves
+/// the worker that made this machine out of the gift, and that worker is
+/// started first here.
 fn started_first(
     here: Option<&crate::facts::Machine>,
     far: Option<&crate::facts::Machine>,
@@ -431,62 +429,59 @@ fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
     linked.is_some_and(|one| one.state != crate::facts::Readiness::Ready && one.heard.is_unheard())
 }
 
-/// Gives machine `to` a seat on `quest`, marked as the carry's own
-/// ([`Places::session_for_a_carry`]), for
-/// a carry of it this node is about to ask `from`'s node to make,
-/// where `to` is one this node's links serve as a worker
-/// ([`ground::kept_as_lent`]) or a room it names for agents, whose
-/// link is a worker's whenever it links and which reads as no worker
-/// from this node's start until that link is back. The session carried there
-/// writes the quest's record where it lands, and this node takes
-/// nothing a worker says of a quest it never gave it; the handover
-/// comes from `from`, so a seat is enough, and it is sent no scratch
+/// Gives machine `to` a session's place on `quest`, marked as the carry's
+/// own ([`Places::session_for_a_carry`]), for a carry of it this node is
+/// about to ask `from`'s node to make, where `to` is one this node's links
+/// serve as a worker ([`ground::kept_as_lent`]) or a machine it names for
+/// agents, whose link is a worker's whenever it links and which reads as no
+/// worker from this node's start until that link is back. The session
+/// carried there writes the quest's record where it lands, and this node
+/// takes nothing a worker says of a quest it never gave it; the handover
+/// comes from `from`, so a place is enough, and it is sent no scratch
 /// unasked. One of the person's own is served every quest and given
-/// nothing. A worker this node reads as taking no carries is seated
-/// all the same, since whether it takes one is `from`'s node's to
-/// judge, by its own word of it. A seat or a gift to write that
-/// stands is left as it is; a gift to read becomes the seat, marked
-/// as the person's own as the gift was ([`Places::give_a_session`]),
-/// which the log says with how it is taken back. Nothing here shares the quest
-/// with this machine's links again, so a sharing the person stopped
-/// stays stopped. Answers whether it gave the seat where `to` was
-/// given nothing of the quest, since only such a seat is taken back
-/// where the carry lands nowhere ([`session_after`]); any other stands
-/// whatever the carry comes to, and so does the carry's own once a
-/// person gives `to` the quest by any word, which rewrites its mark
-/// ([`Places::given_a_session_for_a_carry`]). The carry is marked as asked
-/// of `from` before its own seat is ([`Places::asking_a_carry`]),
-/// which the last ask of it answered takes away ([`settled`]), so
-/// a node stopped as it waits can say at its next start what it
-/// left ([`asked_as_stopped`]). The seat is marked holding this
-/// machine's gifts, as a person's word that gives the quest holds
-/// them.
-/// No seat is given on a quest no worker's link is served, or one
-/// whose handover here can't be told free of secrets ([`may_be_given::a_session`]):
-/// the carry is asked all the same, and the log says why and that
-/// what is written where it lands stays there. The quest's ledger is
-/// held from that judging until the seat is marked, so no end or
-/// stop of the quest comes between the two, and the seat is looked
-/// for once more under that hold: an ask of the same carry begun
-/// beside this one may have given it meanwhile, and its seat, read
-/// as a gift, would be made a person's that nothing takes back. On a quest a
-/// worker began, `to`, given nothing of it, is first marked as
-/// beginning it too ([`Places::begun_beside`]), so the seat reads as
-/// no person's gift: what `to` writes of the record comes home, and
-/// no gate it asks of the quest is answered, the quest being here by
-/// a worker's word alone. The carry's mark says where this ask made
-/// that one ([`Places::carry_began`]), so it goes with the seat the
-/// carry takes back ([`session_after`]), and with a seat that couldn't
-/// be marked; one that stood before the ask is never its to take. Where the marks can't be looked at,
-/// nothing says by whose word the quest is here, so `to` is given
-/// no seat and no mark on a guess, and the log says so; the carry is
+/// nothing. A worker this node reads as taking no carries is given one all
+/// the same, since whether it takes one is `from`'s node's to judge, by its
+/// own word of it. A place or a gift to write that stands is left as it is;
+/// a gift to read becomes the place, marked as the person's own as the gift
+/// was ([`Places::give_a_session`]), which the log says with how it is
+/// taken back. Nothing here shares the quest with this machine's links
+/// again, so a sharing the person stopped stays stopped. Answers whether it
+/// gave the place where `to` was given nothing of the quest, since only
+/// such a place is taken back where the carry lands nowhere
+/// ([`session_after`]); any other stands whatever the carry comes to, and
+/// so does the carry's own once a person gives `to` the quest by any word,
+/// which rewrites its mark ([`Places::given_a_session_for_a_carry`]). The
+/// carry is marked as asked of `from` before its own place is
+/// ([`Places::asking_a_carry`]), which the last ask of it answered takes
+/// away ([`settled`]), so a node stopped as it waits can say at its next
+/// start what it left ([`asked_as_stopped`]). The place is marked holding
+/// this machine's gifts, as a person's word that gives the quest holds
+/// them. No place is given on a quest no worker's link is served, or one
+/// whose handover here can't be told free of secrets
+/// ([`may_be_given::a_session`]): the carry is asked all the same, and the
+/// log says why and that what is written where it lands stays there. The
+/// quest's ledger is held from that judging until the place is marked, so
+/// no end or stop of the quest comes between the two, and the place is
+/// looked for once more under that hold: an ask of the same carry begun
+/// beside this one may have given it meanwhile, and its place, read as a
+/// gift, would be made a person's that nothing takes back. On a quest a
+/// worker began, `to`, given nothing of it, is first marked as beginning it
+/// too ([`Places::begun_beside`]), so the place reads as no person's gift:
+/// what `to` writes of the record comes home, and no gate it asks of the
+/// quest is answered, the quest being here by a worker's word alone. The
+/// carry's mark says where this ask made that one
+/// ([`Places::carry_began`]), so it goes with the place the carry takes
+/// back ([`session_after`]), and with a place that couldn't be marked; one
+/// that stood before the ask is never its to take. Where the marks can't be
+/// looked at, nothing says by whose word the quest is here, so `to` is
+/// given no place and no mark on a guess, and the log says so; the carry is
 /// asked all the same. One the person gave the quest to read keeps
 /// what that gift answers it, whatever the marks say.
 ///
 /// # Errors
 ///
-/// When the seat, or the mark before it, can't be made, so nothing
-/// is asked of `from`.
+/// When the place, or the mark before it, can't be made, so nothing is
+/// asked of `from`.
 pub fn session_for_asked(
     shares: &Places,
     (quest, from): (&str, &str),
@@ -514,7 +509,7 @@ pub fn session_for_asked(
         }
     };
     // Looked for again under the hold: an ask beside this one gives
-    // the carry's seat holding it too.
+    // the carry's place holding it too.
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
@@ -533,9 +528,9 @@ pub fn session_for_asked(
             return Ok(false);
         }
     };
-    // A gift to read is the person's, so the seat it becomes is too,
-    // and no worker began a quest so given; one given where nothing
-    // stood is the carry's, and marked so.
+    // A gift to read is the person's, so the place it becomes is too, and
+    // no worker began a quest so given; one given where nothing stood is
+    // the carry's, and marked so.
     let gave = if read {
         shares.give_a_session(to, quest)
     } else {
@@ -570,17 +565,16 @@ pub fn session_for_asked(
     Ok(!read)
 }
 
-/// Gives `to`, given nothing of `quest`, the carry's own seat on it
-/// ([`Places::session_for_a_carry`]), the carry being marked as asked
-/// of `from` first ([`Places::asking_a_carry`]): a node stopped
-/// before `from`'s answers then starts on that mark
-/// ([`asked_as_stopped`]). Where `makes` says no mark of `to` as
-/// beginning the quest stands and a worker began it, the carry's
-/// mark says this ask makes that one, which is then made
-/// ([`Places::begun_beside`]), before the seat. A seat that can't
-/// be marked leaves neither: no seat stands for them to speak of.
-/// A node stopped between that mark and the seat leaves it, and no
-/// start takes it away.
+/// Gives `to`, given nothing of `quest`, the carry's own place for a
+/// session on it ([`Places::session_for_a_carry`]), the carry being marked
+/// as asked of `from` first ([`Places::asking_a_carry`]): a node stopped
+/// before `from`'s answers then starts on that mark ([`asked_as_stopped`]).
+/// Where `makes` says no mark of `to` as beginning the quest stands and a
+/// worker began it, the carry's mark says this ask makes that one, which is
+/// then made ([`Places::begun_beside`]), before the place. A place that
+/// can't be marked leaves neither: no place stands for them to speak of. A
+/// node stopped between that mark and the place leaves it, and no start
+/// takes it away.
 fn session_marked(
     shares: &Places,
     (quest, from): (&str, &str),
@@ -604,15 +598,15 @@ fn session_marked(
 }
 
 /// Settles what the asks of a carry of `quest` to `to`, the last of
-/// them answered by `from`'s node, owe the seat one of them gave
-/// (`owed`): where that one was refused or never answered, the seat
-/// is taken back or left and the answer says which for the person
-/// ([`session_after`]); where it answered as done the seat stands and
-/// nothing is said. The carry's mark as asked
-/// ([`Places::asking_a_carry`]) then goes, unless another ask of it
-/// is still out, since the person has their answer: after the seat
-/// is settled, so a node stopped between the two starts on a mark
-/// with no seat and says nothing, never on a seat with no mark.
+/// them answered by `from`'s node, owe the session's place one of them gave
+/// (`owed`): where that one was refused or never answered, the place is
+/// taken back or left and the answer says which for the person
+/// ([`session_after`]); where it answered as done the place stands and
+/// nothing is said. The carry's mark as asked ([`Places::asking_a_carry`])
+/// then goes, unless another ask of it is still out, since the person has
+/// their answer: after the place is settled, so a node stopped between the
+/// two starts on a mark with no place and says nothing, never on a place
+/// with no mark.
 #[must_use]
 pub fn settled(
     shares: &Places,
@@ -636,21 +630,19 @@ pub fn settled(
 /// answer to ([`Places::carries_asking`]): the asks of a carry keep
 /// what they found in the node alone, so one stopped before the last
 /// of them was answered settled nothing ([`settled`]), and neither
-/// did one whose ask that gave the seat was dropped with no answer,
-/// whatever asks of that carry came after. A seat that
-/// still reads as the carry's own ([`Places::given_a_session_for_a_carry`]) is
-/// left, since a session may have started there, and the log says so
-/// once, with how it is taken back by hand; one a person gave anew
-/// since, or that stands no more, is theirs or gone, and nothing is
-/// said of it. Where the carry's mark says its ask marked the
-/// machine as beginning the quest too ([`Places::carry_began`]) and
-/// that mark stands, it is left as well, since nothing here tells a
-/// seat a session used from one none did, and the log says so once:
-/// the carry's mark was the one record of whose it was, and taking
-/// the seat back by hand leaves it. The carry's mark goes either
-/// way. Nothing holds the seat's
-/// mark between that look and the line, so a gift made in that
-/// moment is spoken of as the carry's.
+/// did one whose ask that gave the session's place was dropped with no
+/// answer, whatever asks of that carry came after. A place that still reads
+/// as the carry's own ([`Places::given_a_session_for_a_carry`]) is left,
+/// since a session may have started there, and the log says so once, with
+/// how it is taken back by hand; one a person gave anew since, or that
+/// stands no more, is theirs or gone, and nothing is said of it. Where the
+/// carry's mark says its ask marked the machine as beginning the quest too
+/// ([`Places::carry_began`]) and that mark stands, it is left as well,
+/// since nothing here tells a place a session used from one none did, and
+/// the log says so once: the carry's mark was the one record of whose it
+/// was, and taking the place back by hand leaves it. The carry's mark goes
+/// either way. Nothing holds the place's mark between that look and the
+/// line, so a gift made in that moment is spoken of as the carry's.
 pub fn asked_as_stopped(shares: &Places) {
     let asking = match shares.carries_asking() {
         Ok(asking) => asking,
@@ -707,15 +699,15 @@ pub fn asked_as_stopped(shares: &Places) {
 /// worker's sessions hand over stayed there, and each ended there
 /// and started nowhere. The mark is made whatever `from` is to this
 /// node. `there` is `from` as this node's record holds it, read as
-/// a seat's machine is ([`session_for_asked`]): what a machine served
-/// as no worker hands over crosses as the rest of its quest does,
-/// by no mark, so one that can't be made for it is only said in
-/// the log. Where the quest's handover here isn't yet named for
-/// sharing ([`Places::names_handover_anew`]), it is looked through
-/// for a file that names a secret ([`secrets::first_in`]), as a
-/// carry made from here and a seat given look through it, and
-/// named on that one reading, before the mark: named, any file of
-/// it may be served to a worker given the quest to write.
+/// the machine of a session's place is ([`session_for_asked`]): what a
+/// machine served as no worker hands over crosses as the rest of its quest
+/// does, by no mark, so one that can't be made for it is only said in the
+/// log. Where the quest's handover here isn't yet named for sharing
+/// ([`Places::names_handover_anew`]), it is looked through for a file that
+/// names a secret ([`secrets::first_in`]), as a carry made from here and a
+/// session's place given look through it, and named on that one reading,
+/// before the mark: named, any file of it may be served to a worker given
+/// the quest to write.
 ///
 /// # Errors
 ///
@@ -912,12 +904,12 @@ pub fn landed_nowhere(why: &str, quest: &str, to: &str) -> bool {
 }
 
 /// What an ask of a carry that was refused or never answered owes the
-/// seat given for the carry, as the asks of that carry out at once
-/// found between them ([`session_after`]).
+/// session's place given for the carry, as the asks of that carry out at
+/// once found between them ([`session_after`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owed {
     /// Another ask of the same carry is still out, and settles the
-    /// seat once it is answered.
+    /// place once it is answered.
     Beside,
     /// One of them may have landed a session on the machine, or the
     /// quest's sessions run there already.
@@ -926,29 +918,28 @@ pub enum Owed {
     Nowhere,
 }
 
-/// What becomes of the seat on `quest` that [`session_for_asked`] gave
-/// `to`, given nothing of it before, once a carry asked of `from`'s
-/// node was refused or never answered, as `owed` says: taken back
-/// ([`Places::take_back_a_carrys`]) where no ask of the carry landed
-/// a session there, so a room keeps no seat on a quest no session of
-/// which went to it, and with it the mark of `to` as beginning the
-/// quest too where this carry made it ([`Places::carry_began`]);
-/// left where one may have, since taking it back would leave
-/// what that session writes of the quest's record there; and left to
-/// another ask of the carry that is still out. The mark is read again
-/// first, minutes after it was made, whatever is owed: only one that
-/// still reads as the carry's own ([`Places::given_a_session_for_a_carry`]) is
-/// this carry's to speak of. One a person gave anew since, by hand,
-/// to write, to read or by sharing the quest with `to` again, is
-/// theirs and is left, and the answer says only that, naming no way
-/// to take back what they gave. The seat is looked at once more and
-/// taken holding this machine's gifts, as each word of a person's
-/// that gives the quest holds them, so a gift made in that moment
-/// stands before the look and is left, or waits until the seat is
-/// gone; where they can't be held the seat is left, and the answer
-/// says how it is taken back by hand. Says
-/// which in the log, and answers it for the person, with how the
-/// seat is taken back by hand where the carry's own stands.
+/// What becomes of the session's place on `quest` that
+/// [`session_for_asked`] gave `to`, given nothing of it before, once a
+/// carry asked of `from`'s node was refused or never answered, as `owed`
+/// says: taken back ([`Places::take_back_a_carrys`]) where no ask of the
+/// carry landed a session there, so a machine keeps no place on a quest no
+/// session of which went to it, and with it the mark of `to` as beginning
+/// the quest too where this carry made it ([`Places::carry_began`]); left
+/// where one may have, since taking it back would leave what that session
+/// writes of the quest's record there; and left to another ask of the carry
+/// that is still out. The mark is read again first, minutes after it was
+/// made, whatever is owed: only one that still reads as the carry's own
+/// ([`Places::given_a_session_for_a_carry`]) is this carry's to speak of.
+/// One a person gave anew since, by hand, to write, to read or by sharing
+/// the quest with `to` again, is theirs and is left, and the answer says
+/// only that, naming no way to take back what they gave. The place is
+/// looked at once more and taken holding this machine's gifts, as each word
+/// of a person's that gives the quest holds them, so a gift made in that
+/// moment stands before the look and is left, or waits until the place is
+/// gone; where they can't be held the place is left, and the answer says
+/// how it is taken back by hand. Says which in the log, and answers it for
+/// the person, with how the place is taken back by hand where the carry's
+/// own stands.
 #[must_use]
 pub fn session_after(shares: &Places, (quest, from): (&str, &str), to: &str, owed: Owed) -> String {
     let by_hand = format!("`mycelium unshare {quest} --from {to}`");
@@ -1265,7 +1256,7 @@ impl Hands for Through {
             Lent::Not if !beside && !by_way => self.shares.offer(quest, &scratch),
             Lent::TakesNone => return Err(ground::takes_none(to)),
             lent @ (Lent::Not | Lent::TakesCarries) => {
-                // Named as it was before a room beside was given a
+                // Named as it was before a machine beside was given a
                 // quest, where it was given one then.
                 let what = if lent == Lent::TakesCarries {
                     "a worker"
@@ -1335,7 +1326,7 @@ impl Hands for Through {
                     // A person's word took it back and none gave it
                     // by hand since, and this gives it again unasked
                     // of them, so it is said: what a carry gives
-                    // lifts nothing for that room's own seats, and
+                    // lifts nothing for that machine's own sessions, and
                     // they may want it taken back.
                     if let Ok(Some(at)) = self.shares.taken_back(to, quest)
                         && !self.shares.given_by_hand_since(to, quest)
@@ -1577,8 +1568,8 @@ struct Refusal {
 /// there, asking that machine back over its link where it is another.
 /// This is what `mycelium carry` does where it is typed on the
 /// machine it names: a carry's steps run where the sessions are, so
-/// run here they found none of a quest whose sessions run on a room.
-/// The node takes the ask only from the person's own login, so an
+/// run here they found none of a quest whose sessions run on an agents'
+/// machine. The node takes the ask only from the person's own login, so an
 /// agent's process that types it is refused there as at the
 /// launcher's door. Answers where its sessions went, as the node
 /// says it, and waits for as long as the node takes to answer. The
@@ -3623,7 +3614,7 @@ mod tests {
     }
 
     // The same terms: a carry that failed and is made again to
-    // another room marks its done file for the room it goes to then,
+    // another machine marks its done file for the machine it goes to then,
     // and a session carried again, its done file written anew, is
     // marked by that file's hash, so the earlier mark stands for
     // neither.
@@ -5003,7 +4994,7 @@ mod tests {
         let notes = places.scratch.join(quest).join("handover").join("skiff");
         fs::create_dir_all(&notes).expect("a handover");
         fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
-        // Lent by a provider's link, as a room is, and named by its node.
+        // Lent by a provider's link and named for agents by its node.
         let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
@@ -5073,8 +5064,8 @@ mod tests {
         let notes = places.scratch.join(quest).join("handover").join("skiff");
         fs::create_dir_all(&notes).expect("a handover");
         fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
-        // Paid for, as a room says it is, and reached by no provider's
-        // link, as one room reaches another: by a key's.
+        // Paid for, as an agents' machine says it is, and reached by no
+        // provider's link, as one such machine reaches another: by a key's.
         let paid = |name: &str| facts::Machine {
             declared: Some(Declared {
                 costs_money: true,
@@ -5083,7 +5074,7 @@ mod tests {
             ..facts::measure(name, &facts::Sources::nowhere())
         };
         let lasting = facts::measure("wren", &facts::Sources::nowhere());
-        // This machine first, as the node answers them: a room too.
+        // This machine first, as the node answers them: one for agents too.
         let machines = vec![paid("skiff"), paid("tern"), lasting];
         let mut hands = Through::new(
             dir.path().join("work.sock"),
@@ -5213,9 +5204,9 @@ mod tests {
         fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
         let login = notes.join("cells").join("auth.json");
         fs::write(&login, "{}").expect("a login");
-        // Paid for, as a room says it is, and as one of the person's
-        // own in the cloud is; made by the machine named, by its own
-        // word.
+        // Paid for, as an agents' machine says it is, and as one of the
+        // person's own in the cloud is; made by the machine named, by its
+        // own word.
         let paid = |name: &str, made_by: Option<&str>| facts::Machine {
             declared: Some(Declared {
                 costs_money: true,
@@ -5255,7 +5246,7 @@ mod tests {
             refused.contains(" isn't given to tern, a worker as this machine is; "),
             "a machine this one made is a worker beside it to its own end: {refused}"
         );
-        // Lent by a provider's link for agents, as a room is.
+        // Lent by a provider's link for agents, as one named for them is.
         let worker = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
@@ -5271,9 +5262,9 @@ mod tests {
         );
     }
 
-    // A session carried from one room to another writes its quest's
-    // record where it lands, and the node that asked the carry takes
-    // nothing a worker says of a quest it wasn't given.
+    // A session carried from one agents' machine to another writes its
+    // quest's record where it lands, and the node that asked the carry
+    // takes nothing a worker says of a quest it wasn't given.
     #[test]
     fn a_carry_asked_of_another_node_gives_the_worker_it_goes_to_a_session() {
         use super::{Places, session_for_asked};
@@ -5290,7 +5281,7 @@ mod tests {
         fs::create_dir_all(places.record(quest)).expect("its record");
         places.offer(quest, &[]).expect("shared from here");
         let named = |name: &str| facts::measure(name, &facts::Sources::nowhere());
-        // Lent by a provider's link, as a room is, and named by its node.
+        // Lent by a provider's link and named for agents by its node.
         let made = |name: &str| facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
@@ -5413,7 +5404,7 @@ mod tests {
              of the record comes home, and no gate it asks of it is answered"
         );
         // No folder can be made under a file, so heron's mark can't be.
-        // By hand: with the seat given before the mark, this leg fails.
+        // By hand: with the place given before the mark, this leg fails.
         fs::write(places.state.join("begun").join("heron"), "").expect("a file");
         let heron = facts::Machine {
             name: "heron".to_owned(),
@@ -5490,9 +5481,9 @@ mod tests {
         fs::write(plover.join(harbour), "").expect("its mark");
 
         // What the ask answers is read as it is written, since the
-        // answer itself came with the seat that is taken back.
-        // By hand: with a room given the quest to read marked as one
-        // that began it, as any other room is, this leg fails.
+        // answer itself came with the place that is taken back.
+        // By hand: with a machine given the quest to read marked as one
+        // that began it, as any other machine is, this leg fails.
         shared(harbour);
         places.give("osprey", harbour).expect("given to read");
         let gave = session_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]))
@@ -5518,8 +5509,8 @@ mod tests {
         let gave = session_for_asked(&places, (beacon, "tern"), &machine, &Guarded::of(&[]));
         let read = session_for_asked(&places, (anchor, "tern"), &machine, &Guarded::of(&[]));
         fs::set_permissions(&plover, fs::Permissions::from_mode(0o755)).expect("unlocked");
-        // By hand: with the marks looked at whatever the room was
-        // given, this leg fails.
+        // By hand: with the marks looked at whatever the machine was given,
+        // this leg fails.
         assert!(
             format!("{read:?}") == "Ok(false)"
                 && places.given_a_session("osprey", anchor)
@@ -5577,16 +5568,16 @@ mod tests {
             format!("{gave:?}")
         };
 
-        // By hand: with the carry's seat marked as one given by hand
-        // is, this leg fails.
+        // By hand: with the carry's place marked as one given by hand is,
+        // this leg fails.
         assert_eq!(
             (gives(), mark(), places.given_a_session("osprey", harbour)),
             ("Ok(true)".to_owned(), Some(carried.clone()), true),
             "the seat a carry gives is a seat, marked as the carry's own"
         );
 
-        // By hand: with a seat given by hand left as the carry's,
-        // or made the person's with no word of it, this leg fails.
+        // By hand: with a place given by hand left as the carry's, or made
+        // the person's with no word of it, this leg fails.
         places.give_a_session("osprey", harbour).expect("by hand");
         let said = crate::lines::said();
         assert!(
@@ -5597,8 +5588,8 @@ mod tests {
             "given by hand, the seat is the person's from then, which the log says: {said:?}"
         );
 
-        // By hand: with a share that names the room leaving the
-        // carry's mark, this leg fails.
+        // By hand: with a share that names the machine leaving the carry's
+        // mark, this leg fails.
         places.take_back("osprey", harbour).expect("taken back");
         assert_eq!((gives(), mark()), ("Ok(true)".to_owned(), Some(carried)));
         places
@@ -5610,7 +5601,7 @@ mod tests {
             "so it is once the quest is shared with the room again by name"
         );
 
-        // By hand: with a gift to read raised to a seat marked as the
+        // By hand: with a gift to read raised to a place marked as the
         // carry's own, this leg fails.
         places.take_back("osprey", harbour).expect("taken back");
         places.give("osprey", harbour).expect("given to read");
@@ -5622,7 +5613,7 @@ mod tests {
     }
 
     /// Places sharing HARBOR's quest, which a worker, plover, began,
-    /// and osprey, a room lent for agents.
+    /// and osprey, a machine lent for agents.
     fn harbour_a_worker_began(dir: &Path) -> (super::Places, crate::facts::Machine) {
         use crate::facts;
         let harbour = "QEST-20261115-HARBOR";
@@ -5658,8 +5649,8 @@ mod tests {
         let harbour = "QEST-20261115-HARBOR";
         let asked = || session_for_asked(&places, (harbour, "tern"), &machine, &Guarded::of(&[]));
         // As the node settles a carry refused: by hand, with its mark
-        // as asked taken before the seat is settled, each leg that
-        // takes the begun mark fails.
+        // as asked taken before the place is settled, each leg that takes
+        // the begun mark fails.
         let after = |owed: Owed| {
             let said = settled(&places, (harbour, "tern"), "osprey", (owed, true));
             said.unwrap_or_default()
@@ -5708,8 +5699,8 @@ mod tests {
             "a mark that stood before this carry asked isn't its to take: {said}"
         );
 
-        // By hand: with the marks an ask made left where its seat
-        // couldn't be given, this leg fails.
+        // By hand: with the marks an ask made left where its place couldn't
+        // be given, this leg fails.
         let begun = places.state.join("begun").join("osprey").join(harbour);
         fs::remove_file(&begun).expect("as if it never began it");
         let given = places.state.join("given");
@@ -5723,7 +5714,7 @@ mod tests {
         );
 
         // By hand: with a begun mark that stood before the ask taken
-        // where its seat couldn't be given, this leg fails.
+        // where its place couldn't be given, this leg fails.
         fs::create_dir_all(begun.parent().expect("its folder")).expect("made");
         fs::write(&begun, "").expect("as if it began it before");
         let refused = asked();
@@ -5733,7 +5724,7 @@ mod tests {
              {refused:?}"
         );
 
-        // By hand: with the seat given before the carry is marked as
+        // By hand: with the place given before the carry is marked as
         // asked, this leg fails.
         fs::remove_file(&begun).expect("as if it never began it");
         fs::remove_file(&given).expect("the gifts' folder may be made again");
@@ -5807,8 +5798,8 @@ mod tests {
             places.take_back("osprey", harbour),
         ];
         mode(0o644);
-        // By hand: with the seat taken on a look nothing holds, this
-        // leg fails.
+        // By hand: with the place taken on a look nothing holds, this leg
+        // fails.
         assert!(
             places.given_a_session_for_a_carry("osprey", harbour)
                 && said.contains("couldn't be taken back")
@@ -5887,8 +5878,8 @@ mod tests {
         );
         drop(lock);
 
-        // By hand: with the seat taken on the look made before the
-        // gifts are held, this leg fails.
+        // By hand: with the place taken on the look made before the gifts
+        // are held, this leg fails.
         places.give_a_session("osprey", harbour).expect("by hand");
         let taken = places.take_back_a_carrys("osprey", harbour).ok();
         assert!(
@@ -5989,7 +5980,7 @@ mod tests {
             fs::create_dir_all(places.record(quest)).expect("its record");
             places.offer(quest, &[]).expect("shared from here");
         };
-        // The carry is asked whatever the seat comes to.
+        // The carry is asked whatever the place comes to.
         let gives = |of: &str| {
             session_for_asked(&places, (of, "tern"), &machine, &Guarded::of(&[])).expect("asked");
             places.given("osprey", of)
@@ -8210,7 +8201,7 @@ mod tests {
             talked: None,
             ..facts::measure(name, &facts::Sources::nowhere())
         };
-        // Lent by a provider's link for agents, as a room is.
+        // Lent by a provider's link for agents, as one named for them is.
         let lent = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
