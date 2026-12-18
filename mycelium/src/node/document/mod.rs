@@ -79,6 +79,7 @@ mod pieces;
 mod shapes;
 mod words;
 
+pub(crate) use super::hyphae::kept::stores_keeping;
 pub(in crate::node) use attached::names_attached;
 use folders::{file_in, folder_below, folder_in, root_at};
 #[cfg(test)]

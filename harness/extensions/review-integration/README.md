@@ -55,10 +55,23 @@ the commit it stood at, so a wrong one can be put back by it. A
 branch that can't be ended never fails the merge, and its host
 is waited on for twenty seconds a question, no longer.
 
+The branch is ended in a checkout of the change's repository:
+the folder the act was asked in, where git says its origin is
+that repository, and else the first of the places a write to a
+host runs in (Where a Write to a Host Runs, below) of which git
+says so (`checkoutToEndIn` in `tools/offer-ends-branch.ts`). A
+session asks from its own folder, which is often its hypha's
+scratch and no repository: of some hundred closes one machine's
+sessions made in the week to 18 December 2026, seventy-two kept
+their branch for that alone. Where the machine names no checkout
+the branch stays, and the line says git's words of the folder
+the act was asked in.
+
 A merge a queue only accepted, or one handed to another to make,
 lands after its call has answered, so its branch is ended when
 the session's look finds it merged (`queued-ending.ts`): by the
-same rule, from the checkout the merge was asked in, tried once,
+same rule, from the checkout the merge was asked in or one the
+machine finds, tried once,
 and told to the session in one line beside the landing. A change
 queued by a `/merge` comment names no checkout, and its branch
 is left for whatever keeps the remote.
@@ -550,9 +563,40 @@ question, and the next line they type there answers it. Where
 it is a yes and nothing else ("yes", "do it", "go ahead", "you
 have my word", "ok, do all three":
 `lib/core/review/posting/plain-yes.ts`) it is their word for
-each act held, and they are told what it took ("Your yes takes:
+the act held, and they are told what it took ("Your yes takes:
 ..."). Any other line ends the wait: the act, tried again, is
 held and said again.
+
+One yes does the act, or the reply to it says the one thing
+still holding it (`lib/guardian/typed-yes.ts`). On 18 December
+the person typed yes four times to a merge held for their word
+and nothing took it: the harness had begun again under the row,
+which then took its answer on its row alone, while each refusal
+still called a typed yes their word. So a plain yes typed in the
+window takes the act whose row stands, however the row came to
+stand, and a refusal says a typed yes does the act only where
+one typed then would take it; in a session with no window it
+says the row is the one road and that a typed yes is not read.
+A yes grants what was asked of them there. Of several acts held
+it takes the first alone and says how many still wait. Where
+the session has asked them another thing since it held the act,
+a yes answers that and takes no held act: the row stands, and
+the session is told to say in its reply that the act still
+waits and that its answer is on its row. The telling of the
+hold is no other thing: an ask laid by the run that was refused
+the act, or one whose line names the change, which the refusal
+asks of the session. Where no refusal of the act is known, as
+after a start, an ask can't be told from the telling and the
+yes takes the act. A yes the act cannot
+take, since they left it on its row or it has waited past
+twelve hours, is answered once in that reply with what holds it
+and the road, and touches no act: one they left stays left. An
+act refused still after their yes is held no more anew: its
+refusal, said once, sends the session to the person's steward
+with the act, the change, its head and the time of their line,
+and asks them nothing again. Each typed yes that
+met an act held leaves one entry in the session's log,
+`held-act-typed-yes`, saying what it did.
 
 Our council and our security desk read the first cut the same
 day. Its yes answered all that had been held in twelve hours,
@@ -573,9 +617,9 @@ says in their name that a remark is settled or is not, and
 goes where they are behind the session, as an answer in it
 does. Neither is held for a yes, so what the person is told a
 yes covers names each as past it. A refusal on
-their own line that says not to is held for no yes. Nothing is
-held in a session with no window: no yes can be typed there, so
-none is promised.
+their own line that says not to is held for no yes. In a
+session with no window no yes can be typed, so none is
+promised: the act waits on its row.
 
 A session that no longer wants an act it holds takes it back
 itself. On 16 December six sessions held rows asking for a yes

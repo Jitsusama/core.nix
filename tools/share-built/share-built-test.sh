@@ -3,9 +3,10 @@
 # the store built itself of what another of a main's checks builds on,
 # through a derivation between as well, and of what lies beneath them that
 # the record doesn't name, a keeper's build making one of those, leaving
-# out a download and, counted, one past its largest size and one whose
-# closure holds such a one, and all of them where the store can't say
-# what their closures hold; keeps, at every run, all that lies beneath
+# out a download and, counted, one past its largest size, one that
+# bears no signature and one whose closure holds either, each handed on
+# once it is signed, and all of them where the store can't say what
+# their closures hold; keeps, at every run, all that lies beneath
 # its main and every output of that, each once at the last time named
 # and none of over a day ago, with when it first and last ran for each
 # main and once since when it keeps them, which a run that bounds a
@@ -44,7 +45,9 @@ case "$1 $2" in
   # Each path, then what was asked of it, as nix prints them: its bytes
   # set to the right in eleven columns, what a file under sizes says and
   # 1000 where none does, and then how it is signed, two signatures
-  # where it was fetched and nothing where one fetched is unsigned.
+  # where it was fetched and nothing where one fetched is unsigned;
+  # one built here bears the mark of that and a signature, or the mark
+  # alone where a file under keyless says the store held no key then.
   # Asked of their closures, it says each path and all it refers to,
   # itself or through another, as a file under refers says.
   sized=''
@@ -78,6 +81,8 @@ case "$1 $2" in
     fi
     if [ -z "$signed" ] || [ -e "$at/unsigned/${path##*/}" ]; then
       printf '\n'
+    elif [ -e "$at/keyless/${path##*/}" ]; then
+      printf '\tultimate\n'
     elif [ -e "$at/built-here/${path##*/}" ]; then
       printf '\tultimate cache.example-1:signed\n'
     else
@@ -185,6 +190,18 @@ dragging() {
   touch at/built-here/p-points-out at/built-here/q-through-out
   printf '%s\n' "$store/j-large-out" > at/refers/p-points-out
   printf '%s\n' "$store/p-points-out" "$store/g-deep-out" > at/refers/q-through-out
+}
+
+# Lays beneath the derivation between two more the record doesn't name,
+# both built here and small: one built while the store held no key, which
+# so bears no signature, and one that refers to it.
+keyless() {
+  mkdir -p at/refers at/keyless
+  touch store/t-bare.drv store/u-leans.drv
+  printf '%s\n' "$store/t-bare.drv" "$store/u-leans.drv" >> at/references/h-between.drv
+  touch at/valid/t-bare-out at/valid/u-leans-out at/keyless/t-bare-out
+  touch at/built-here/t-bare-out at/built-here/u-leans-out
+  printf '%s\n' "$store/t-bare-out" > at/refers/u-leans-out
 }
 
 # Runs share-built with the words given, keeping what it said, its exit,
@@ -324,6 +341,59 @@ run "$main" -- push
 says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB and 2 \
 whose closure holds an output past 256 MiB$tail$" \
   "the outputs a failed ask left out weren't handed on once the store answered"
+
+# An output built while the store held no key bears no signature, and a
+# push that packs it, or one that refers to it, is refused for the lot.
+# Both are left out and counted, each run, and handed on once the first
+# is signed.
+bare='1 with no signature'
+leans='1 whose closure holds an output with no signature'
+lay
+keyless
+run "$main" -- push
+says 0 "handed on 2 of $short's outputs this store built, leaving out $bare and $leans$tail$" \
+  "share-built didn't leave out, counted, an output with no signature and the one that refers to it"
+[ "$pushed" = "$store/a-package-out $store/g-deep-out " ] ||
+  fail "an output with no signature, or one that refers to it, was handed on: $pushed"
+run "$main" -- push
+says 0 "handed on nothing: this store built nothing of $short's that it hasn't handed on, \
+leaving out $bare and $leans$tail$" \
+  "share-built didn't say again the two it leaves out for a signature, with nothing new"
+rm at/keyless/t-bare-out
+run "$main" -- push
+says 0 "handed on 2 of $short's outputs this store built$tail$" \
+  "the two left out for a signature weren't handed on once the store had signed the first"
+[ "$pushed" = "$store/a-package-out $store/g-deep-out $store/t-bare-out $store/u-leans-out " ] ||
+  fail "the output since signed and the one that refers to it weren't handed on, once: $pushed"
+
+# Each of the four ways an output is left out, said in the one sentence.
+lay
+deeper
+dragging
+keyless
+run "$main" -- push
+says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB, $bare, 2 \
+whose closure holds an output past 256 MiB and $leans$tail$" \
+  "share-built didn't say in one sentence the four ways it left an output out, each counted"
+[ "$pushed" = "$store/a-package-out $store/g-deep-out $store/i-unnamed-out " ] ||
+  fail "more than the three outputs signed, within the size and clear of the rest went: $pushed"
+touch at/closures-fail
+rm at/pushed state/share-built/handed-on
+run "$main" -- push
+says 0 "handed on nothing: the store didn't say what the closures of $short's 6 outputs hold, \
+so none is handed on, leaving out 1 past 256 MiB and $bare$" \
+  "a store that failed asked of their closures didn't say the one left out for a signature"
+[ -z "$pushed" ] || fail "an output was handed on though the store never said its closure: $pushed"
+
+# A named derivation's output with no signature is left out, counted,
+# as a main's is, with the one that refers to it.
+lay
+keyless
+run --derived "$store/t-bare.drv" "$store/u-leans.drv" -- push
+says 0 "handed on nothing: this store built nothing of the named derivations' that it hasn't \
+handed on, leaving out $bare and $leans$tail$" \
+  "a named derivation's output with no signature wasn't left out with what refers to it"
+[ -z "$pushed" ] || fail "a named derivation's output with no signature was handed on: $pushed"
 
 lay
 deeper

@@ -69,6 +69,13 @@ Singleton {
         return Sign.answer(why);
     }
 
+    // Whether a `frame` niri says it showed is one of the sign that's up,
+    // which took the line when `after` was the newest frame its window had
+    // begun (CopySign.js's ownFrame).
+    function ownFrame(frame, after) {
+        return Sign.ownFrame(frame, after);
+    }
+
     // A frame of the sign that's up was seen.
     function frameSeen() {
         root.seen = root.line !== null;

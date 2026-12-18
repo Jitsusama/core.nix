@@ -177,7 +177,7 @@ impl Answers {
 
 impl<Out: Write> Window<Out> {
     /// What the cell shown is called, as a note has room to say it.
-    fn asker(&self) -> String {
+    pub(super) fn asker(&self) -> String {
         cut(&self.cell.name, NAMED)
     }
 
@@ -273,7 +273,7 @@ impl<Out: Write> Window<Out> {
     }
 
     /// The one of those the cell at `address` asks.
-    fn asked_by(&self, sessions: &[Value], address: &str) -> Option<Look> {
+    pub(super) fn asked_by(&self, sessions: &[Value], address: &str) -> Option<Look> {
         let mut asked = self.asked_among(sessions).into_iter();
         asked.find(|look| look.address.as_deref() == Some(address))
     }

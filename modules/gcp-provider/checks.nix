@@ -435,7 +435,14 @@ let
     dataClones = true;
     tunnelGcloud = standInGcloud;
     apiToken = standInApiToken;
+    afterMake = afterMakeStandIn;
   };
+  # A stand-in for the program a make starts after it, writing down its
+  # words and the provider's settings it was given where AFTER_MADE names.
+  afterMakeStandIn = pkgs.writeShellScriptBin "after-make-stand-in" ''
+    printf '%s\n' "words $*" "project $GCP_PROVIDER_PROJECT" "acts-as $GCP_PROVIDER_ACTS_AS" \
+      "token-program $GCP_PROVIDER_API_TOKEN" >>"$AFTER_MADE"
+  '';
   # An account given the module with every setting it takes, and the
   # realm its node is of.
   given = bareNixos [
@@ -759,6 +766,16 @@ onLinux {
         ${lib.getExe (providerOn false { gather = "${gatherer}"; } ./provider.sh)}
       touch $out
     '';
+
+  # A make starts the program its provider names after it, unwaited, or
+  # says it started none (modules/gcp-provider/a-make-starts-what-follows-it.sh).
+  a-make-starts-what-follows-it = pkgs.runCommandLocal "a-make-starts-what-follows-it" inputs ''
+    AFTER_MADE_BY=${lib.getExe afterMakeStandIn} \
+      ${lib.getExe pkgs.bash} ${./a-make-starts-what-follows-it.sh} \
+      ${lib.getExe (providerOn false { afterMake = afterMakeStandIn; } ./provider.sh)} \
+      ${lib.getExe (provider ./provider.sh)}
+    touch $out
+  '';
 
   # The provider's list says every machine rented here, whichever
   # machine made it: one read of Compute Engine within twenty seconds,

@@ -146,7 +146,6 @@ describe("what a machine's file keeps", () => {
 
 	it.each([
 		["a list", []],
-		["a key it doesn't know", { gitFolders: [], doors: {} }],
 		["git folders that are no list", { gitFolders: STORE }],
 		["folders that are no list", { folders: VIEWS }],
 		["a file that is no text", { files: [7] }],
@@ -155,6 +154,34 @@ describe("what a machine's file keeps", () => {
 		expect(keeps).toEqual(NO_KEEPS);
 		expect(said).toHaveLength(1);
 		expect(said.join()).toContain(MACHINE_KEEPS);
+	});
+
+	// Until 18 December 2026 a file naming a key its reader didn't know
+	// was read as of another shape, and kept nothing: one new word in it
+	// opened every store it kept to each pi older than the word.
+	it("passes over a key it doesn't know, says so once, and keeps what the others name", () => {
+		const { keeps, said } = read({
+			gitFolders: [STORE],
+			later: { any: "shape" },
+			files: [SETTINGS],
+		});
+		expect(keeps).toEqual({
+			...NO_KEEPS,
+			gitFolders: [STORE],
+			files: [SETTINGS],
+		});
+		expect(said).toEqual([
+			`this machine's ${MACHINE_KEEPS} names "later", a key this pi's harness doesn't read, so nothing is kept under it here, though what gitFolders, files and folders name is. A harness that reads it is newer than this session's: tell the person.`,
+		]);
+	});
+
+	it("says each key it doesn't know, and still refuses a list of another shape", () => {
+		const both = read({ later: [], later2: [], folders: [VIEWS] });
+		expect(both.keeps).toEqual({ ...NO_KEEPS, folders: [VIEWS] });
+		expect(both.said).toHaveLength(2);
+		const wrong = read({ later: [], folders: VIEWS });
+		expect(wrong.keeps).toEqual(NO_KEEPS);
+		expect(wrong.said.join()).toContain("it isn't {");
 	});
 
 	it("skips what isn't on this machine's disk without a word", () => {

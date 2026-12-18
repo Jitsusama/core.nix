@@ -29,9 +29,10 @@
  * counted by.
  *
  * The rows are counted again a moment after one leaves, so rows
- * lowered together, as a park lowers them or a yes they type takes
- * them, are said no fewer between: whoever lowers several lowers the
- * last held first, so none behind is said as the one before it goes.
+ * lowered together, as a park lowers them or another line they type
+ * ends them, are said no fewer between: whoever lowers several
+ * lowers the last held first, so none behind is said as the one
+ * before it goes. A yes they type takes the first alone.
  * A start that raises several kept rows says first how many are to
  * come ({@link rowsToCome}), so the first is said once, to the
  * letter as it was.

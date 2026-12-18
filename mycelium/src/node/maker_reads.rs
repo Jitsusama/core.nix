@@ -11,7 +11,9 @@
 //! is told as it takes what a receptor here finds: each cell that
 //! senses a unit that moved is told, as it is at home. A receptor
 //! here reads a unit only where a line said here told it of late
-//! ([`unread`]), so one its reader refuses stays its maker's to read.
+//! ([`unread`]), so one its reader refuses stays its maker's to read,
+//! and one a lane alone moved that a parked cell senses is its
+//! maker's to say too, since only that word wakes the cell.
 //!
 //! One ask at a time a source, each unit at the strictest fence of
 //! the cells here that sense it, as this node judged them. What that
@@ -235,7 +237,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .unwrap_or_else(PoisonError::into_inner);
         let standing: Vec<_> = held.values().cloned().collect();
         drop(held);
-        unread::left_to_maker(&mut asked, &standing, &self.sensing.tray);
+        let parked = self.sensing.parked();
+        unread::left_to_maker(&mut asked, &standing, (&self.sensing.tray, &parked));
         // Of what a node reads of itself, only what the maker keeps is
         // the maker's to say: what this node keeps it says itself.
         for (source, to) in &mut asked {

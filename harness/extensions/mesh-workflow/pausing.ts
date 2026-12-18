@@ -77,8 +77,9 @@
  * it, and would park it again at once. Each is said in the window and
  * in a host's journal. A Pause left for a parked session with no talk since still
  * holds when it wakes, and from its start: a session takes its inbox
- * three seconds after it starts, so its start reads what waits there
- * first, and counts as paused until then where that leaves it paused
+ * only once every extension has started, so its start reads what
+ * waits there first, and counts as paused until then where that
+ * leaves it paused
  * ({@link leavesPaused}). Writer and reader keep their own clocks, so a
  * steer within {@link CLOCKS_DIFFER_MS} of either moment still acts, as
  * does one with no time that can be read. A session made in the middle

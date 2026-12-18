@@ -112,6 +112,7 @@
     "puppyCrouchingC"
     "puppyDroppingA"
     "puppyDroppingB"
+    "puppyFacing"
     "puppyLanding"
     "puppyLookingOver"
     "puppyLookingUp"

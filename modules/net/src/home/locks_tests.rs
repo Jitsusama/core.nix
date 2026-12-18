@@ -158,7 +158,42 @@ fn a_word_a_lock_doesnt_take_names_what_it_does() {
     let (exit, said) = ran(Some(&network), &["devices", "Front Door", "mode"]).expect("its own");
     assert_eq!(exit, Exit::Usage, "refused as a usage: {said}");
     assert!(
-        said.contains("read, locked or unlocked"),
+        said.contains("read, locked, unlocked or set"),
         "saying what it takes: {said}"
     );
+}
+
+#[test]
+fn a_setting_a_lock_doesnt_take_is_refused_before_anything_is_sent() {
+    let network = house(lock("high"));
+    let wrongs = [
+        ("auto-lock", "soon", "seconds it waits"),
+        ("auto-lock", "0", "seconds it waits"),
+        ("beeps", "loud", "on or off"),
+        ("colour", "red", "auto-lock and its beeps"),
+    ];
+    for (setting, value, says) in wrongs {
+        let words = ["devices", "Front Door", "set", setting, value];
+        let (exit, said) = ran(Some(&network), &words).expect("its own");
+        assert_eq!(exit, Exit::Usage, "{setting} {value} is a usage: {said}");
+        assert!(
+            said.contains(says),
+            "{setting} {value} says what it takes: {said}"
+        );
+    }
+}
+
+#[test]
+fn each_setting_a_lock_takes_is_named() {
+    let lock = lock("high");
+    let settings = [
+        ("auto-lock", "off", Setting::AutoLock(None)),
+        ("auto-lock", "30", Setting::AutoLock(Some(30))),
+        ("beeps", "on", Setting::Beeps(true)),
+        ("beeps", "off", Setting::Beeps(false)),
+    ];
+    for (setting, value, named) in settings {
+        let taken = setting_of(&lock, setting, value).map_err(|failure| failure.what);
+        assert_eq!(taken, Ok(named), "{setting} {value} is named");
+    }
 }

@@ -307,24 +307,41 @@ describe("what stands over the acts held", () => {
 	});
 });
 
-describe("every act held, taken or rested at once", () => {
-	it("is taken by a yes they type with none of those behind said in between", () => {
+describe("a yes they type where several acts are held", () => {
+	it("takes the first alone, and the next comes up saying what waits behind it", async () => {
+		const { wants, standing } = rows();
+		holdsRerun(wants, true);
+		holdsMerge(wants, true);
+		holdsClose(wants, true);
+
+		answerWanted(SESSION, true, { text: "yes", at: NOON + MINUTE }, true);
+		await settled();
+
+		expect(
+			[RERUN, MERGE, CLOSE].map((key) => yesTo(SESSION, key, NOON + MINUTE)),
+		).toEqual(["yes", undefined, undefined]);
+		expect(standing()?.said).toBe("Held for your word: merging a#1");
+		expect(standing()?.asked).toContain(
+			"1 more act this session holds waits behind this one",
+		);
+	});
+});
+
+describe("every act held, ended or rested at once", () => {
+	it("is ended by another line they type with none of those behind said in between", () => {
 		const { wants, standing, heard } = rows();
 		holdsRerun(wants, true);
 		holdsMerge(wants, true);
 		holdsClose(wants, true);
 		const said = heard.length;
 
-		answerWanted(SESSION, true, { text: "yes", at: NOON + MINUTE }, true);
+		answerWanted(SESSION, false, { text: "no", at: NOON + MINUTE }, true);
 
 		expect(standing(), "a row stood on").toBeUndefined();
 		expect(
 			heard.slice(said).filter((want) => want.said !== null),
-			"a row was said as the rest were taken",
+			"a row was said as the rest were ended",
 		).toEqual([]);
-		for (const key of [RERUN, MERGE, CLOSE]) {
-			expect(yesTo(SESSION, key, NOON + MINUTE), key).toBe("yes");
-		}
 	});
 
 	it("rests for a park with none of those behind said in between, each named in the order held", async () => {

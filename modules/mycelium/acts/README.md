@@ -18,6 +18,7 @@ all.
 | `checks.nix`      | what both roads grant, and what an act the account does    |
 |                   | is, read from a machine's evaluation                       |
 | `checks-kept.nix` | of those, what a reaching act writes and is told           |
+| `checks-path.nix` | of those, an act whose one word is a path                  |
 
 An act root does takes nothing from whoever asks. On NixOS its unit starts with
 systemd's own environment, is ended once it outlasts the seconds the act
@@ -87,6 +88,18 @@ through no shell. An act that names no such hosts takes no word, and
 its node refuses an ask that hands it one. An act root does takes none:
 a unit is started with nothing, and the sudoers line names no argument.
 A node from before the word leaves the whole act out.
+
+The word may be a file's path instead. The act then names the folders it
+may be under (`takes.path`), each a path from the root, and the node runs
+it only for an ask whose word is a path from the root under one of them,
+every part a name and none `.` or `..`. The node reads the word's
+letters and follows no link. So a link under a listed folder is handed
+on as any name there is, and the command opens it wherever it leads:
+what a listed folder may hold, and who may write there, is the care of
+whoever declares it. A name with a space, a quote, a backslash or a
+letter outside ASCII is no word, so such a file can't be named to the
+act. An act names hosts or folders, never both, and a node from before
+a word could be a path runs such an act for no one.
 
 An act the account does may be fed its asker's input too. It names the
 most bytes of it (`takes.input`, a whole number from 1 to 16777216),
@@ -174,8 +187,10 @@ alone, so those are no more than the desktop takes to call the person
 idle. A line lets its session ask every act held so for those seconds,
 not the one thing the line was about, so name few; and the proof holds
 against habit and mistake, not against a process of the person's own
-account that no fence holds. A node from before the word leaves the
-whole act out and runs it for no one.
+account that no fence holds. The record the machine keeps of a run a
+line let says when its node saw that line (`typed_at`), so the run can
+be laid beside what the person wrote. A node from before the word
+leaves the whole act out and runs it for no one.
 
 Such an act names the most runs one of the person's lines lets its
 session too (`mostALine`), which the declaration hands the node as

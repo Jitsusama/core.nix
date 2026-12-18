@@ -271,16 +271,27 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(readKeptRows("s-1"), "the park forgot its act").toEqual([kept]);
 	});
 
-	it("is theirs on its row alone after a start: a yes typed in the new window takes nothing", () => {
+	// Until 18 December such a row was theirs on its row alone, and
+	// four yeses typed to one that day took nothing.
+	it("is taken by a yes typed in the new window after a start", () => {
 		holds(rows().wants, "seal:conclude:H1", NOON, SESSION, true);
-		const { standing, pick } = startsAgain();
+		const { standing } = startsAgain();
 
-		answerWanted(SESSION, true, { text: "yes", at: clock }, true);
+		answerWanted(SESSION, true, { text: "yes", at: clock }, false);
 
 		expect(
 			yesTo(SESSION, "seal:conclude:H1", clock),
-			"a yes typed after the start took it",
-		).toBeUndefined();
+			"a yes typed after the start took nothing",
+		).toBe("yes");
+		expect(standing(), "its row stood on, answered").toBeUndefined();
+	});
+
+	it("waits on its row after a start through a line typed there that is no yes", () => {
+		holds(rows().wants, "seal:conclude:H1", NOON, SESSION, true);
+		const { standing, pick } = startsAgain();
+
+		answerWanted(SESSION, false, { text: "where is it?", at: clock }, true);
+
 		expect(standing(), "the typed line lowered it").toBeDefined();
 		expect(pick("Conclude It"), "its row's answer was taken").toBe(true);
 	});

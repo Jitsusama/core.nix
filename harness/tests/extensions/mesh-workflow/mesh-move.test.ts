@@ -18,7 +18,7 @@ import { createPresences } from "../../../lib/mesh/presence.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { fixture, session, startSession } from "./support/mesh.ts";
 
-/** Past steering's first look at its inboxes, three seconds in. */
+/** How long steering's first look, made as a start ends, is waited for. */
 const STEER_TAKEN_MS = 6000;
 
 /** Past a waiting move's next look, two seconds on. */
@@ -50,7 +50,7 @@ describe("a move asked during a run", () => {
 			join(inbox, "1-move.json"),
 			JSON.stringify({ act: "move", to: "background" }),
 		);
-		// Taken at steering's first look, three seconds after the start.
+		// Taken at steering's first look, as the start ends.
 		await vi.waitFor(
 			() => {
 				expect(presences.of(session)?.moving?.holds).toBe("a run is under way");

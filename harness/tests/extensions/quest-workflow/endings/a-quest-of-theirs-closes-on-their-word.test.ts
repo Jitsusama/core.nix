@@ -181,8 +181,10 @@ describe("a hypha the person asked for, closed by its own session", () => {
 
 		expect(held).toContain("on a row in their launcher");
 		expect(held).toContain("1 item of its plan unchecked");
-		expect(held).toContain(
-			"so this session's word alone doesn't autolyse it. The autolyse is held on a row",
+		// The item is named between the two, to the session alone
+		// (a-refused-conclude-names-the-plan-item.test.ts).
+		expect(held).toMatch(
+			/so this session's word alone doesn't autolyse it\. What is unchecked is item 2 of PLAN-[^,]+, «open item»: .+ The autolyse is held on a row/u,
 		);
 		expect(held).toContain("on their yes, autolyse by the same call.");
 		expect(state.questStatus).toBe("active");

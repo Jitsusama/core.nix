@@ -67,6 +67,15 @@ interface Met {
 	readonly root?: string;
 	/** Whether its log refuses an entry an extension appends. */
 	readonly logRefuses?: boolean;
+	/**
+	 * Whether its extensions are starting still as this answers: its
+	 * start then ends when the case says `started`.
+	 */
+	readonly starting?: boolean;
+	/** The mesh messages it has taken in this runtime, by id. */
+	readonly seen?: readonly string[];
+	/** Its read marker, the id a start catches up from. */
+	readonly lastRead?: string;
 }
 
 /**
@@ -140,6 +149,8 @@ export function sessionOver(log: Entry[], met: Met) {
 		},
 		steering: undefined,
 		steerRoot: undefined,
+		seen: new Set(met.seen ?? []),
+		transport: { lastRead: () => met.lastRead },
 	};
 	// The steerer is wired against the whole peer state; these are the
 	// parts a machine's word reaches.
@@ -153,8 +164,14 @@ export function sessionOver(log: Entry[], met: Met) {
 	onTurnEnd(m.pi, steerer.wordsHeard);
 	tell("session_start", { reason: met.reason ?? "startup" });
 	steerer.steer(root);
+	// pi asks for resources once every extension's start has finished.
+	const started = () =>
+		tell("resources_discover", { reason: met.reason ?? "startup" });
+	if (!met.starting) started();
 	return {
 		root,
+		/** Every extension's start has finished, as pi says it. */
+		started,
 		sent,
 		said,
 		reached,

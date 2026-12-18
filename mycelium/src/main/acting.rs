@@ -29,7 +29,8 @@ pub(super) struct Acted {
     #[arg(long)]
     input: bool,
     /// The one word it is asked with, after `--`, where its machine
-    /// says it takes one: an https address on a host the act names.
+    /// says it takes one: an https address on a host the act names,
+    /// or a path from the root under a folder it names.
     #[arg(last = true, value_name = "WORD")]
     with: Option<String>,
 }

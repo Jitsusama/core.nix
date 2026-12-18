@@ -49,7 +49,8 @@ The lines are:
    "proves_from",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles", "joins_back", "carries_starts", "lays_ahead"}}`,
+   "settles", "joins_back", "carries_starts", "lays_ahead",
+   "settles_landed"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -293,6 +294,11 @@ The lines are:
    (`LayAhead`, frame 49), or refuses it saying why; an end from
    before it would skip the frame, and its asker, which waits with
    no bound, would wait until the link fell, so it is asked none.
+   `settles_landed` says it hands its node an ask to take the
+   scratch a carry left on its machine, on the arrival file handed
+   (`SettleLanded`, frame 50), or refuses it saying why; an end
+   from before it would skip the frame, and its asker would wait
+   half an hour on an answer that never comes, so it is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3392,7 +3398,14 @@ The lines are:
     machine's node knows the answering machine has none to give,
     and asks the machines beside it
     ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)),
-    so they aren't reworded without that end's read. The log says
+    so they aren't reworded without that end's read. A quest that
+    machine holds no folder of is judged by the README its node
+    kept of it, where the node kept a copy read from a machine it
+    hung from (`kept-of`, The Worker Socket): the node answers the
+    end of what it kept, and a quest any kept README of it marks to
+    keep its documents home is refused in that line. An end proved
+    alone is read such a copy only where each kept README of it
+    names that machine's realm. The log says
     which on that quest's line, and of
     an ask that names no hold and no session that it named none.
     A no is refused
@@ -4707,6 +4720,10 @@ The lines are:
 
     The node matches as it does at its own socket: a quest that
     keeps its documents home is matched for nobody, whoever asks.
+    What the node kept of the quests it read from the machine it
+    hangs from is matched for a link's end too, in the one entry
+    with its own records
+    ([Chemosense](the-socket/chemosense.md#chemosense)).
     The end reads none of its machine's marks, ledgers or READMEs
     for it.
 
@@ -5214,6 +5231,53 @@ The lines are:
     and by its asker again as a link next takes that machine's asks,
     since asked twice it joins the run the first began and lays
     nothing twice.
+50. `{"SettleLanded": {"ask", "session", "arrival"}}`: take the
+    scratch a carry of the other end's machine left there of
+    `session`, which landed on the sending end's machine, on
+    `arrival`, that session's arrival file as the sending end's
+    machine wrote it: an object of 262144 bytes at the most as it
+    is written. It is answered by `Started` with `{"Settled":
+    {"trees", "scratch_left", "let"}}`, what that machine's node
+    says became of each entry of that scratch (`SettleLanded`, The
+    Socket), or an error saying why nothing was taken. A node asks
+    it by itself, of a session whose arrival it holds ([A Node Asks
+    the Machine a Session Left to Take Its
+    Scratch](carrying-a-quest.md#a-node-asks-the-machine-a-session-left-to-take-its-scratch)).
+    An end hands the ask to its node, naming as `from` the machine
+    its link proved and never a word of the frame, only where
+    something proved which machine the other end is, the key its
+    link came in by or its own dial of a line of its SSH file:
+    `HERE takes the scratch a carry left only when asked over a link
+    whose other end is proved, which this one isn't`. Nor
+    does it hand on one that names no session or a session past 128
+    bytes, or that hands no arrival, one that is no object or one
+    past its bound: `HERE takes no ask to take a scratch that names
+    no session or one past 128 bytes, or hands an arrival that is
+    no object or is past 262144 bytes`. An end with no node beside
+    it answers `HERE runs beside no node to take the scratch a carry
+    left`; one whose node reads no such ask, `HERE's node is from
+    before this ask, so it took no scratch; it is asked again once
+    that node starts on a build that holds the ask`; one whose node
+    couldn't be asked, or went before it answered, `HERE's node
+    couldn't be asked, or went before it answered, so some of that
+    scratch may be gone and the rest kept; it is asked again:
+    ERROR`. Its log says `OTHER asked that the scratch a carry left
+    here be taken and was refused, said once a reason while this
+    link stands: WHY`, each
+    of the three reasons once a link, and says nothing of an ask it
+    handed on and never an arrival. An end sends it only to one
+    saying `settles_landed`; where the other end didn't say it, the
+    ask is answered at the asking end, `OTHER runs a node from
+    before this ask, so it was asked nothing and took no scratch; it
+    is asked again once its node starts on a build that holds the
+    ask`, and nothing crosses. A link the other machine dialled
+    carries one where it said `settles_landed` as it connected. The
+    answer is waited on thirty minutes, since the node asked runs a
+    program that removes what may be tens of gigabytes in a great
+    many files. The ask is put to no second link where the first
+    dropped it, since a taking begun runs to its end there whether
+    or not its answer comes; the node that asked asks again by its
+    own count.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

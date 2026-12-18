@@ -1,4 +1,5 @@
-//! The asks Home's rows send back to net's daemon (src/home/rows.rs): a
+//! The asks Home's rows send back to net's daemon (src/home/rows.rs), as a
+//! command typed in a fence asks them too (src/home/through.rs): a
 //! change, `{ "ask": "home", "do": "set", "device", "control", "to" }`,
 //! a key pressed, `{ "ask": "home", "do": "press", "device", "key" }`,
 //! or a TV's app opened or closed, `{ "ask": "home", "do": "open", "device",
@@ -19,6 +20,7 @@
 
 use std::collections::BTreeMap;
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use daemon_serve::serve::Peered;
@@ -46,6 +48,25 @@ const CONTROLS: [&str; 5] = ["mode", "heat", "cool", "power", "bolt"];
 /// of the launcher's own, since a row moves the launcher's cursor, not the
 /// TV's.
 pub const PRESSED: [&str; 4] = ["volume-up", "volume-down", "play", "pause"];
+
+/// The keys an ask may press: the remote's, as a command typed in a fence
+/// asks them of the daemon (through.rs), but its power key, since power is
+/// set, as on or standby, rather than turned over.
+const REMOTE: [&str; 13] = [
+    "volume-up",
+    "volume-down",
+    "mute",
+    "home",
+    "source",
+    "back",
+    "ok",
+    "up",
+    "down",
+    "left",
+    "right",
+    "play",
+    "pause",
+];
 
 /// An act a row asks: a control set to a value, or a key pressed.
 #[derive(Debug, PartialEq, Eq)]
@@ -82,7 +103,8 @@ pub fn peered(served: Weak<Served>) -> Peered {
             // Read before the act, which can take seconds, so the asker
             // is read while it still waits on its answer.
             let asker = who_asked::asker(stream);
-            let answer = match (unasked_unlock(asked, &asker), served.upgrade()) {
+            let processes = Path::new(who_asked::PROCESSES);
+            let answer = match (unasked_unlock(asked, &asker, processes), served.upgrade()) {
                 (Some(refusal), _) => refused(refusal),
                 (None, Some(served)) => answered(&served, &acting, asked),
                 (None, None) => refused(("stopping", "net is stopping".to_owned())),
@@ -95,11 +117,17 @@ pub fn peered(served: Weak<Served>) -> Peered {
 
 /// Why an unlock asked on the socket isn't made: the door opens only for
 /// the person's own programs, the launcher whose row asked them to be
-/// sure, by the reading the ostioles hold a show to. A line of manners, as
-/// that reading says, which keeps a session's command from the door.
-fn unasked_unlock(asked: &Value, by: &Asker) -> Option<Refusal> {
+/// sure, by the reading the ostioles hold a show to. That reading is a
+/// line of manners, so the asker must also stand beside the daemon, read
+/// in `processes`, which a fenced command can't (fence.rs).
+fn unasked_unlock(asked: &Value, by: &Asker, processes: &Path) -> Option<Refusal> {
     let unlocks = asked["do"] == "set" && asked["control"] == "bolt" && asked["to"] == "unlocked";
-    (unlocks && by.refused.is_some()).then(|| {
+    let fenced = || {
+        by.caller
+            .as_ref()
+            .is_none_or(|caller| !super::fence::beside(processes, caller.process))
+    };
+    (unlocks && (by.refused.is_some() || fenced())).then(|| {
         let said = "unlocking opens the door, so only the person asks it, not a session's command";
         (who_asked::NOT_THE_PERSONS, said.to_owned())
     })
@@ -183,7 +211,7 @@ fn parsed(asked: &Value) -> Option<Asked<'_>> {
         }
         ("press", device) => {
             let key = field("key")?;
-            PRESSED
+            REMOTE
                 .contains(&key)
                 .then_some(Asked::Press { device, key })
         }

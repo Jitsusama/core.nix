@@ -26,21 +26,21 @@ use crate::node::Shared;
 use crate::store::memory::Memory;
 
 /// What osprey's README of its quest says.
-const README: &str = "---\nstatus: active\n---\n# Osprey Fishes the Bay\n\nThe halibut run past \
+pub(super) const README: &str = "---\nstatus: active\n---\n# Osprey Fishes the Bay\n\nThe halibut run past \
                       the bar at dusk.\n";
 
 /// What its plan says.
-const FISHES: &str = "# Fishes\n\n- [x] bait\n- [ ] cast past the bar\n";
+pub(super) const FISHES: &str = "# Fishes\n\n- [x] bait\n- [ ] cast past the bar\n";
 
 /// Another plan of it.
 const SECOND: &str = "plans/PLAN-20261101-LATERS.md";
 
 /// A link to a node, as the machine at its far end holds it.
-type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
+pub(super) type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
 
 /// Skiff as a worker hanging from osprey whose node keeps a folder
 /// of its own under `dir`.
-fn keeping(dir: &Path) -> Shared<Memory> {
+pub(super) fn keeping(dir: &Path) -> Shared<Memory> {
     let mut machine = hanging(dir, "\"fence\"");
     machine.shares = Some(Arc::new(shares_in(dir)));
     machine
@@ -48,27 +48,27 @@ fn keeping(dir: &Path) -> Shared<Memory> {
 
 /// Skiff's node begun again in `anew`, a folder of its own, keeping
 /// what the node that ran in `dir` kept, with no link to any machine.
-fn begun_again(anew: &Path, dir: &Path) -> Shared<Memory> {
+pub(super) fn begun_again(anew: &Path, dir: &Path) -> Shared<Memory> {
     let mut machine = hanging(anew, "\"fence\"");
     machine.shares = Some(Arc::new(shares_in(dir)));
     machine
 }
 
 /// The ask for the document `name` of `quest`.
-fn document_of(quest: &str, name: &str) -> Value {
+pub(super) fn document_of(quest: &str, name: &str) -> Value {
     json!({"Hyphae": {"quest": quest, "document": name}})
 }
 
 /// Where a node whose folder lies under `dir` keeps `name` of
 /// osprey's `quest`, as read from osprey.
-fn kept_at(dir: &Path, quest: &str, name: &str) -> std::path::PathBuf {
+pub(super) fn kept_at(dir: &Path, quest: &str, name: &str) -> std::path::PathBuf {
     let kept = dir.join("state").join("kept-of").join("osprey");
     kept.join(quest).join(name)
 }
 
 /// Has a session on `machine` read `name` of `quest`, `link`'s far
 /// end answering it whole as `text` under the name `from`.
-async fn read_whole(
+pub(super) async fn read_whole(
     machine: &Shared<Memory>,
     (from, link): (&str, &mut Link),
     (quest, name): (&str, &str),

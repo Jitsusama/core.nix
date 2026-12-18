@@ -51,11 +51,12 @@ What `../acts.rs` keeps apart from itself:
   what is no id.
 - `takes.rs`: the one word an act takes of whoever asks it where its
   machine says it takes one (`takes`). The shape any word has, the
-  hosts a row may name, whether a word is an https address on one of
-  them, and what refuses a word for an act that takes none, none for
-  one that takes one, any other word, and every asker of a row that
-  names no host. Its cases are in `takes_word.rs` and with the
-  node's.
+  hosts or the folders a row may name, whether a word is an https
+  address on one of those hosts or a path from the root under one of
+  those folders, and what refuses a word for an act that takes none, none
+  for one that takes one, any other word, and every asker of a row
+  that names no host, no folder or both kinds. Its cases are in
+  `takes_word.rs`, `takes_path.rs` and with the node's.
 - `takes_input.rs`: the cases of a row that says the most input its
   act is fed: read as an act where it names a whole number of bytes
   a run may be fed, alone or beside the hosts of its word, and run

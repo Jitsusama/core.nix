@@ -152,6 +152,7 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
 import { heldCloseTold } from "../../../lib/internal/quest/held-close-told.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
@@ -172,7 +173,11 @@ import {
 	unreadSaid,
 	unsaidSaid,
 } from "../../../lib/mesh/looks/undelivered.ts";
-import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
+import {
+	openOnQuest,
+	questsListed,
+	reachedThem,
+} from "../../../lib/mesh/open-on-quest.ts";
 import { flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { toldTheirs } from "../../../lib/mesh/remains.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
@@ -322,6 +327,7 @@ function openOn(
 	quest: string,
 	whom: string,
 	askedAt: number | undefined,
+	undelivered: Undelivered | undefined,
 ): string[] {
 	const proposed = ownChangesBeside(stateDir("looks"));
 	const { planUnchecked, planUnread, liveChildren, waiting } = openOnQuest(
@@ -332,6 +338,7 @@ function openOn(
 			waiting: waitingFolder(),
 		},
 		quest,
+		undelivered,
 	);
 	const left = openLeftSince(proposed, quest, askedAt);
 	const open: string[] = [];
@@ -628,7 +635,10 @@ export function sealHeld(
 	const told = here ? toldTheirs(flowFolder(), here, quest) : undefined;
 	const beside = (whom: string) =>
 		action === "conclude"
-			? [...openOn(state, quest, whom, askedAt), ...sayOpen(told, whom)]
+			? [
+					...openOn(state, quest, whom, askedAt, undelivered),
+					...sayOpen(told, whom),
+				]
 			: [];
 	const open = (whom: string) => [...beside(whom), ...notOnSaid(notOn)];
 	// Read once: whether anything is open beside what it merged that is
@@ -733,6 +743,11 @@ export function sealHeld(
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
+	// Said to the session alone, never on their row: the item and the ways on.
+	const landed = reachedThem(undelivered);
+	const item =
+		action === "conclude" ? planOpenNamed(state.questDir, landed) : "";
+	const itemSaid = item === "" ? "" : ` ${item}`;
 	// Only a call that says why asks for their word: with no reason no
 	// row is raised, and the act is held only where a window stands for
 	// them to type a yes in, which takes it as it took a row's.
@@ -770,13 +785,13 @@ export function sealHeld(
 	}
 	if (!asks) {
 		return refuse(
-			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
+			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
 	const held = heldCloseTold(session, key, action, fresh);
 	return refuse(
 		action === "conclude"
-			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`
+			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`
 			: `${theirs}, so this session's word alone doesn't regress it. ${held}`,
 	);
 }

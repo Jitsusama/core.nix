@@ -298,7 +298,7 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     );
     assert_eq!(
         row("REEF02").map(|row| &row["note"]),
-        Some(&json!([{"said": "carried to tern by Tide Tables \u{b7} tern never answered"}])),
+        Some(&json!([{"said": "carried to petrel by Tide Tables \u{b7} tern never answered"}])),
         "a carry the node says is stuck is noted as Carried's own row notes it"
     );
     assert_eq!(

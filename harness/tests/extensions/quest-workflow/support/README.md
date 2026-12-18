@@ -8,6 +8,11 @@ driver, and a hypha created through the verbs.
 share: the same fresh root with no tree provider but a case's own, and a
 hypha that cut a tree by a provider that notes what it is asked.
 
+`ended-trees.ts` is what the tests of the machine's sweep of ended
+hyphae's trees share: one pass run as a sweep's unit runs it, its
+node's reader answered by the case, and the sealed and live hyphae
+those passes judge, over the root `sealed-trees.ts` makes.
+
 `their-session.ts` is what the tests of a hypha that closes on the
 person's word share: a session whose log holds lines of their own, the
 rows it raises heard as their launcher hears them.
