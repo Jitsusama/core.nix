@@ -10424,9 +10424,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed`, `--behind`, `--quest-as` and `--persons-model` say goes with it, and
-/// where the node is from before it took one and refuses the ask for it, the ask goes
-/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind`, `--quest-as`, `--persons-model` and `--kind` say goes with
+/// it, and where the node is from before it took one and refuses the ask for it, the ask
+/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10539,8 +10539,8 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks and that it was typed there, its name or its hypha's id, and that
-/// node is from before a sprout said so, it refuses the ask as one it
+/// surface asks and that it was typed there, its name, its hypha's id or its kind of work,
+/// and that node is from before a sprout said so, it refuses the ask as one it
 /// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).
 /// No other refusal is asked again, nor this one of an ask that said no such word.
