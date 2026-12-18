@@ -33,6 +33,19 @@
 //! what it held open; one made again under its name is opened anew. A
 //! cgroup whose files can't be opened, as with too many open, is read by
 //! its path each walk, as all were.
+//!
+//! The kernel hands a list over a page at a time, each a whole number of
+//! lines, so a read that comes back with room to spare for many more
+//! ([`SPARE`]) has reached the list's end, and no second read is made to
+//! be told so: that second read was a third of what a walk asked the
+//! kernel. Every [`RELIST`] walks each list is read until the kernel says
+//! it has ended, so one that answered short otherwise would leave a
+//! process unseen that long at most.
+//!
+//! What a walk found is shared by all who ask of the cgroup walked, and
+//! one asking of a cgroup under it is given its part a cgroup at a time:
+//! copying a thousand processes for each ask, and matching each one's
+//! path name by name, was a fifth of a walk.
 
 use std::fs::{self, File};
 use std::os::unix::fs::{FileExt, MetadataExt};
@@ -44,8 +57,14 @@ use std::rc::Rc;
 /// walks each second.
 pub const RELIST: u32 = 60;
 
-/// How much of a list of processes one read asks for.
+/// How much of a list of processes one read asks for: no more than the
+/// smallest page a kernel hands a list over in.
 const CHUNK: usize = 4096;
+
+/// How much of [`CHUNK`] a read leaves unfilled when the list has ended:
+/// a page is filled to within one line of its end, and a line is a pid of
+/// ten digits at most.
+const SPARE: usize = 64;
 
 /// A process and the cgroup that lists it, whose path every process in it
 /// shares: a walk a second over a thousand processes copied each one's
@@ -96,8 +115,9 @@ impl Node {
         }
     }
 
-    /// Reads its list of processes into `text`, saying whether it could.
-    fn read(&self, text: &mut Vec<u8>) -> bool {
+    /// Reads its list of processes into `text`, saying whether it could,
+    /// and when `whole` until the kernel says the list has ended.
+    fn read(&self, text: &mut Vec<u8>, whole: bool) -> bool {
         text.clear();
         let Some(procs) = &self.procs else {
             // One that can't be read has gone, as the walk takes it.
@@ -115,7 +135,12 @@ impl Node {
                     text.truncate(held);
                     return true;
                 }
-                Ok(read) => text.truncate(held + read),
+                Ok(read) => {
+                    text.truncate(held + read);
+                    if !whole && read + SPARE <= CHUNK {
+                        return true;
+                    }
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
                     text.truncate(held);
                 }
@@ -134,14 +159,17 @@ impl Node {
         }
     }
 
-    /// Adds the processes in it and below it to `found`, reading into
-    /// `text`, and says whether it could be read itself.
-    fn walk(&mut self, links: &Links, text: &mut Vec<u8>, found: &mut Vec<Found>) -> bool {
+    /// Adds the processes in it and below it to what `walk` found, and
+    /// says whether it could be read itself.
+    fn walk(&mut self, walk: &mut Walk) -> bool {
         let real = self.links();
         // A removed directory an ordinary filesystem keeps readable.
-        if real == Some(0) || !self.read(text) {
+        if real == Some(0) || !self.read(walk.text, walk.whole) {
             return false;
         }
+        let Walk {
+            links, text, found, ..
+        } = walk;
         found.extend(
             text.split(|byte| *byte == b'\n')
                 .filter_map(|pid| std::str::from_utf8(pid).ok()?.parse().ok())
@@ -160,8 +188,7 @@ impl Node {
             }
         }
         let before = self.below.len();
-        self.below
-            .retain_mut(|child| child.walk(links, text, found));
+        self.below.retain_mut(|child| child.walk(walk));
         let mut whole = self.below.len() == before;
         if !whole && remembered {
             // One it remembered has gone, so another may have come in its
@@ -172,7 +199,7 @@ impl Node {
                     continue;
                 }
                 let mut child = Node::open(path);
-                if child.walk(links, text, found) {
+                if child.walk(walk) {
                     self.below.push(child);
                 } else {
                     whole = false;
@@ -184,6 +211,17 @@ impl Node {
     }
 }
 
+/// What one walk of a cgroup reads with and adds to.
+struct Walk<'a> {
+    /// How a directory's link count is said.
+    links: &'a Links,
+    /// What a list of processes is read into.
+    text: &'a mut Vec<u8>,
+    found: &'a mut Vec<Found>,
+    /// Whether each list is read until the kernel says it has ended.
+    whole: bool,
+}
+
 /// What was walked, and each cgroup asked of as it was last found.
 pub struct Census {
     /// How a directory's link count is said.
@@ -192,7 +230,7 @@ pub struct Census {
     /// last whole listing.
     roots: Vec<(Node, u32)>,
     /// The cgroups walked since [`Census::begin`], each with what it found.
-    walked: Vec<(PathBuf, Vec<Found>)>,
+    walked: Vec<(PathBuf, Rc<[Found]>)>,
     /// What a list of processes is read into.
     text: Vec<u8>,
 }
@@ -224,11 +262,17 @@ impl Census {
     /// Every process in `dir` and in the cgroups below it, each with the
     /// cgroup that lists it: as a walk since [`Census::begin`] of it or of
     /// a cgroup above it found them, or else walked now.
-    pub fn under(&mut self, dir: &Path) -> Vec<Found> {
-        if let Some((_, found)) = self.walked.iter().find(|(root, _)| dir.starts_with(root)) {
+    pub fn under(&mut self, dir: &Path) -> Rc<[Found]> {
+        if let Some((root, found)) = self.walked.iter().find(|(root, _)| dir.starts_with(root)) {
+            if root == dir {
+                return Rc::clone(found);
+            }
+            // A walk says a cgroup's processes together, each sharing its
+            // path, so a path is matched once for all that hold it.
             return found
-                .iter()
-                .filter(|(_, cgroup)| cgroup.starts_with(dir))
+                .chunk_by(|one, next| Rc::ptr_eq(&one.1, &next.1))
+                .filter(|listed| listed[0].1.starts_with(dir))
+                .flatten()
                 .cloned()
                 .collect();
         }
@@ -242,23 +286,31 @@ impl Census {
             });
         let (root, walks) = &mut self.roots[place];
         *walks += 1;
-        if *walks >= RELIST {
+        let whole = *walks >= RELIST;
+        if whole {
             *walks = 0;
             root.forget_listings();
         }
         let mut found = Vec::new();
-        if !root.walk(&self.links, &mut self.text, &mut found) {
+        let mut walk = Walk {
+            links: &self.links,
+            text: &mut self.text,
+            found: &mut found,
+            whole,
+        };
+        if !root.walk(&mut walk) {
             // One that can't be read is opened anew at the next ask, as
             // one made since would need.
             self.roots.swap_remove(place);
         }
-        self.walked.push((dir.to_path_buf(), found.clone()));
+        let found: Rc<[Found]> = found.into();
+        self.walked.push((dir.to_path_buf(), Rc::clone(&found)));
         found
     }
 
     /// The pids alone of [`Census::under`].
     pub fn pids_under(&mut self, dir: &Path) -> Vec<u32> {
-        self.under(dir).into_iter().map(|(pid, _)| pid).collect()
+        self.under(dir).iter().map(|(pid, _)| *pid).collect()
     }
 }
 
@@ -306,14 +358,15 @@ mod tests {
 
     /// What was found, each cgroup's path its own, so it's said beside
     /// the paths a case made.
-    fn plain(found: Vec<Found>) -> Vec<(u32, PathBuf)> {
+    fn plain(found: impl AsRef<[Found]>) -> Vec<(u32, PathBuf)> {
         found
-            .into_iter()
-            .map(|(pid, cgroup)| (pid, cgroup.to_path_buf()))
+            .as_ref()
+            .iter()
+            .map(|(pid, cgroup)| (*pid, cgroup.to_path_buf()))
             .collect()
     }
 
-    fn sorted(found: Vec<Found>) -> Vec<(u32, PathBuf)> {
+    fn sorted(found: impl AsRef<[Found]>) -> Vec<(u32, PathBuf)> {
         let mut found = plain(found);
         found.sort();
         found
@@ -456,7 +509,7 @@ mod tests {
         census.under(&root);
         fs::remove_dir_all(&scope).unwrap();
         census.begin();
-        assert_eq!(census.under(&root), Vec::new());
+        assert_eq!(plain(census.under(&root)), Vec::new());
         cgroup(&scope, "10\n");
         *count.borrow_mut() = 4;
         census.begin();
@@ -537,7 +590,7 @@ mod tests {
         let root = tree("late");
         let late = root.join("late.slice");
         let mut census = Census::default();
-        assert_eq!(census.under(&late), Vec::new());
+        assert_eq!(plain(census.under(&late)), Vec::new());
         cgroup(&late, "7\n");
         census.begin();
         let found = census.under(&late);
@@ -550,6 +603,6 @@ mod tests {
         let root = tree("unread");
         let found = Census::default().under(&root.join("gone.slice"));
         fs::remove_dir_all(&root).unwrap();
-        assert_eq!(found, Vec::new());
+        assert_eq!(plain(found), Vec::new());
     }
 }

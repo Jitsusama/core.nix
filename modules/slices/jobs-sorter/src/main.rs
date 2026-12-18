@@ -4427,7 +4427,7 @@ fn rank_for_memory(
         };
         keep_windows(looking.under, looking.windows, dir, &ranking, ranks);
     }
-    let found: Vec<(PathBuf, Vec<census::Found>)> = settings
+    let found: Vec<(PathBuf, Rc<[census::Found]>)> = settings
         .no_real_time
         .iter()
         .map(|cgroup| {
@@ -4447,7 +4447,10 @@ fn rank_for_memory(
             .collect();
         real_time::take(&pids, dir, warned);
     }
-    let work: Vec<census::Found> = found.into_iter().flat_map(|(_, found)| found).collect();
+    let work: Vec<census::Found> = found
+        .iter()
+        .flat_map(|(_, found)| found.iter().cloned())
+        .collect();
     ranks.raised.raise(
         Path::new("/proc"),
         &work,
@@ -5112,7 +5115,7 @@ fn watch_door(
         stalled: stalled.unwrap_or(0.0),
     };
     let read = doorway.known.look(
-        census.under(&cgroup),
+        census.under(&cgroup).iter().cloned(),
         uptime,
         doorway.door.evaluators(),
         |pid| Some(parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?.start),
