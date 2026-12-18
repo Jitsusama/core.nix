@@ -120,6 +120,7 @@
 mod battery;
 mod brake;
 mod budget;
+mod cache;
 mod calls;
 mod ceiling;
 mod cli;
@@ -202,6 +203,11 @@ struct Settings {
     ceiling: Option<(String, u64)>,
     /// The slices whose wait on memory brings that ceiling down.
     spare: Vec<String>,
+    /// The cgroup whose every piece of work keeps a page cache of its own,
+    /// and the cache each is allowed, in bytes (src/cache.rs).
+    cache_ceiling: Option<(String, u64)>,
+    /// Where those ceilings are listed, and where a hand lifts them.
+    cache_ceilings: Option<PathBuf>,
     calls: Option<PathBuf>,
     /// Where the hourly test call names its process while it's on.
     test_call: Option<PathBuf>,
@@ -3094,6 +3100,10 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
             "--evaluator" => settings.evaluators.push(evaluator_from(&value()?)?),
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
+            "--cache-ceiling" => {
+                settings.cache_ceiling = Some(cache_ceiling_from(&value()?)?);
+            }
+            "--cache-ceilings" => settings.cache_ceilings = Some(PathBuf::from(value()?)),
             "--calls" => settings.calls = Some(PathBuf::from(value()?)),
             "--test-call" => settings.test_call = Some(PathBuf::from(value()?)),
             "--calls-elsewhere" => settings.calls_elsewhere = Some(elsewhere_from(&value()?)?),
@@ -3160,6 +3170,8 @@ fn unset() -> Settings {
         evaluators: Vec::new(),
         ceiling: None,
         spare: Vec::new(),
+        cache_ceiling: None,
+        cache_ceilings: None,
         calls: None,
         test_call: None,
         calls_elsewhere: None,
@@ -3257,7 +3269,75 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
             "--ceiling lifts a slice's memory ceiling while the --spare slices don't wait",
         ));
     }
+    // A ceiling listed nowhere is one a stop can't lift, and a list alone
+    // would name nothing.
+    if settings.cache_ceiling.is_some() != settings.cache_ceilings.is_some() {
+        return Err(wrongly(
+            "--cache-ceiling holds each piece of work's cache, and --cache-ceilings lists them",
+        ));
+    }
     Ok(settings)
+}
+
+/// `--cache-ceiling`'s value, a cgroup and the cache each piece of work
+/// in it is allowed, given in MiB and kept in bytes, or the refusal
+/// saying what it is.
+fn cache_ceiling_from(given: &str) -> Result<(String, u64), Failure> {
+    let refused = || {
+        cli::wrongly(
+            "jobs-sorter",
+            format!(
+                "--cache-ceiling is a cgroup, =, then the page cache each piece of work in it \
+                 is allowed in MiB, such as jobs.slice/jobs-work.slice=4096, not {given}"
+            ),
+        )
+    };
+    let (cgroup, allowed) = given.split_once('=').ok_or_else(refused)?;
+    let allowed = allowed
+        .parse::<u64>()
+        .ok()
+        .and_then(|mib| mib.checked_mul(1 << 20))
+        .filter(|allowed| *allowed > 0)
+        .ok_or_else(refused)?;
+    let named = cgroup.rsplit('/').next().is_some_and(|slice| {
+        slice
+            .strip_suffix(".slice")
+            .is_some_and(|stem| !stem.is_empty())
+    });
+    if !named || cgroup.starts_with('/') {
+        return Err(refused());
+    }
+    Ok((cgroup.to_owned(), allowed))
+}
+
+/// Starts holding each piece of work to a page cache of its own under
+/// `root`, where `settings` ask it (src/cache.rs): the tiers' slices in
+/// that cgroup hold pieces, and are none themselves, where the sorter
+/// ranks work into tiers.
+fn hold_caches(root: &Path, settings: &Settings) {
+    let (Some((cgroup, allowed)), Some(folder)) =
+        (&settings.cache_ceiling, &settings.cache_ceilings)
+    else {
+        return;
+    };
+    let slice = cgroup.rsplit('/').next().unwrap_or(cgroup);
+    let ranked = settings.tiers.is_some() && settings.parents.is_some();
+    let tiers = if ranked {
+        settings
+            .tier_order
+            .names()
+            .chain([tiers::UNRANKED])
+            .filter_map(|tier| tiers::slice_for(slice, tier))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let places = cache::Places {
+        base: root.join(cgroup),
+        tiers,
+        folder: folder.clone(),
+    };
+    cache::watch(places, *allowed);
 }
 
 /// `--ceiling`'s value, a slice and the ceiling it declares as a
@@ -3393,6 +3473,45 @@ mod settings_tests {
                     "jobs-sorter's help names {flag}, but it refuses it as unknown"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_cache_ceiling_is_a_cgroup_with_its_cache_in_mib_and_is_listed_somewhere() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got = parsed(
+            "--cache-ceiling jobs.slice/jobs-work.slice=4096 --cache-ceilings /run/user/1/sorter",
+        )
+        .expect("a cgroup, its cache and where they're listed");
+        assert_eq!(
+            got.cache_ceiling,
+            Some(("jobs.slice/jobs-work.slice".to_owned(), 4096 << 20))
+        );
+        assert_eq!(
+            got.cache_ceilings.as_deref(),
+            Some(Path::new("/run/user/1/sorter"))
+        );
+        for alone in [
+            "--cache-ceiling jobs.slice/jobs-work.slice=4096",
+            "--cache-ceilings /run/user/1/sorter",
+        ] {
+            assert!(
+                parsed(alone).is_err(),
+                "{alone} was taken alone, where a stop could lift nothing or nothing is held"
+            );
+        }
+        for wrong in [
+            "jobs.slice/jobs-work.slice",
+            "jobs.slice/jobs-work.slice=0",
+            "jobs.slice/jobs-work.slice=4G",
+            "jobs.slice/jobs.service=4096",
+            "/jobs.slice/jobs-work.slice=4096",
+            "=4096",
+        ] {
+            assert!(
+                parsed(&format!("--cache-ceiling {wrong} --cache-ceilings /run/x")).is_err(),
+                "{wrong} was taken for a slice's cgroup and a cache in MiB"
+            );
         }
     }
 
@@ -4202,6 +4321,7 @@ fn run(settings: &Settings) -> Result<(), String> {
         eprintln!("{line}");
     }
     ask_for_idle_cache(&root, settings, lists);
+    hold_caches(&root, settings);
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()
@@ -4810,6 +4930,17 @@ fn main() -> ExitCode {
             }
             Some((first, rest)) if first == "swap-in" => {
                 eprintln!("{}", swap_in::main(rest)?);
+                Ok(())
+            }
+            Some((first, rest)) if first == "lift-cache-ceilings" => {
+                let [folder] = rest else {
+                    return Err(cli::wrongly(
+                        "jobs-sorter lift-cache-ceilings",
+                        "jobs-sorter lift-cache-ceilings takes the folder the sorter lists them in",
+                    ));
+                };
+                let (lifted, of) = cache::lift_listed(Path::new(folder));
+                eprintln!("Lifted {lifted} of the {of} cache ceilings listed in {folder}.");
                 Ok(())
             }
             _ => {

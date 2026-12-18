@@ -56,7 +56,14 @@ fn its_help_opens_with_its_name_and_names_its_commands_and_flags() {
         help.starts_with("Usage:  jobs-sorter"),
         "help opened {help:?}"
     );
-    for word in ["probe", "swap-in", "--under", "--busy", "--door"] {
+    for word in [
+        "probe",
+        "swap-in",
+        "lift-cache-ceilings",
+        "--under",
+        "--busy",
+        "--door",
+    ] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }
     assert!(
@@ -68,7 +75,11 @@ fn its_help_opens_with_its_name_and_names_its_commands_and_flags() {
 
 #[test]
 fn each_command_answers_help_of_its_own() {
-    for (command, word) in [("probe", "--every"), ("swap-in", "--owned")] {
+    for (command, word) in [
+        ("probe", "--every"),
+        ("swap-in", "--owned"),
+        ("lift-cache-ceilings", "FOLDER"),
+    ] {
         let output = ran(&[command, "--help"]);
         let help = said(&output.stdout);
         assert_eq!(
@@ -107,5 +118,31 @@ fn a_swap_in_short_of_its_process_is_refused_as_asked_wrongly() {
         &["swap-in", "1"],
         "isn't a process",
         "jobs-sorter swap-in --help",
+    );
+}
+
+#[test]
+fn a_lift_short_of_its_folder_is_refused_as_asked_wrongly() {
+    refused(
+        &["lift-cache-ceilings"],
+        "the folder",
+        "jobs-sorter lift-cache-ceilings --help",
+    );
+}
+
+#[test]
+fn a_lift_where_nothing_is_listed_lifts_nothing_and_ends_done() {
+    let folder = std::env::temp_dir().join(format!("jobs-sorter-no-list-{}", std::process::id()));
+    let output = ran(&["lift-cache-ceilings", &folder.to_string_lossy()]);
+    let lifted = said(&output.stderr);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "it ended {:?}: {lifted}",
+        output.status
+    );
+    assert!(
+        lifted.contains("Lifted 0 of the 0 cache ceilings listed"),
+        "it said {lifted:?}"
     );
 }
