@@ -22,7 +22,7 @@ fn naming_nothing() -> Value {
 /// Asks that `started` began on skiff in a folder of its own under
 /// `home`, by a sprout's id, and that the stand-in holder, by the
 /// words it kept in `given`, was told the lane has no repository.
-fn began_with_no_repository(started: &Started, home: &Path, given: &Path) {
+pub(super) fn began_with_no_repository(started: &Started, home: &Path, given: &Path) {
     assert_eq!(started.machine, "skiff", "on its asker's machine");
     let own = started.folder.strip_prefix(home).map(Path::to_owned);
     assert!(
@@ -53,6 +53,30 @@ async fn a_lane_naming_nothing_from_a_hold_in_its_sessions_home_begins_with_no_r
         Err(why) => panic!("a lane with no folder to begin in begins in its own: {why}"),
     };
     began_with_no_repository(&started, dir.path(), &given);
+}
+
+// A strict hold's lane is held to no folder either, and its fence
+// won't let it write that home. Refused there, a strict cell in its
+// sessions' home starts no cell that names nothing, so it begins
+// with no repository too, strict.
+#[tokio::test]
+async fn a_strict_holds_lane_naming_nothing_from_its_sessions_home_begins_with_no_repository() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = a_machine(dir.path(), "skiff");
+    at_home_and_full(&mut skiff, dir.path());
+    let said = skiff.held.join("5e551011.fenced");
+    fs::remove_file(said).expect("its fence is said no more");
+    crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Strict).expect("said strict");
+    let started = match sprouts(&skiff, naming_nothing()).await {
+        Ok(started) => started,
+        Err(why) => panic!("a strict lane refused its sessions' home begins in its own: {why}"),
+    };
+    began_with_no_repository(&started, dir.path(), &given);
+    assert_eq!(
+        fenced_by(&given),
+        Some("FENCED=strict"),
+        "and it is begun in the strict fence"
+    );
 }
 
 // A hold whose start cut its tree stands where its launcher began it,
