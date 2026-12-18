@@ -22,7 +22,9 @@
 //! start, since that is when it is read, and goes when a later start
 //! of a command named for that hold succeeds, or when a hold begins
 //! again as that id ([`super::forget`]). It is the holder's own, one a
-//! hold: no node keeps or counts it.
+//! hold: no node keeps or counts it. A node that tells what it says
+//! marks beside it that it did ([`told`]), and the mark goes when it
+//! does.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -125,8 +127,12 @@ pub fn told(dir: &Path, id: &str) -> PathBuf {
 /// ids, from one reading of the folder.
 #[must_use]
 pub fn kept_in(dir: &Path) -> Vec<String> {
-    let _ = dir;
-    Vec::new()
+    let entries = fs::read_dir(dir).into_iter().flatten();
+    let names = entries.filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    names
+        .filter_map(|name| name.strip_suffix(".unstarted").map(str::to_owned))
+        .filter(|id| crate::hold::is_an_id(id))
+        .collect()
 }
 
 /// `word` as it is kept and said: at most `most` characters, none a
@@ -200,10 +206,12 @@ pub fn read(dir: &Path, id: &str) -> Option<Unstarted> {
 }
 
 /// Takes away what is kept of the hold `id` in `dir`, as a start of a
-/// command named for it that succeeds does.
+/// command named for it that succeeds does, and with it the node's
+/// mark that it told it ([`told`]).
 pub fn forget(dir: &Path, id: &str) {
     // One never kept leaves nothing to take away.
     let _ = fs::remove_file(path(dir, id));
+    let _ = fs::remove_file(told(dir, id));
 }
 
 #[cfg(test)]
