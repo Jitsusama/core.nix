@@ -7,7 +7,8 @@ use std::io;
 use serde::Serialize;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-use crate::wire::{Carry, Newer, Request};
+use crate::link::starts::heard::Said;
+use crate::wire::{Carry, Request};
 
 /// Writes `said` as one JSON line, in a single write so no reader sees part
 /// of it.
@@ -23,11 +24,12 @@ pub(super) async fn write(
 /// What a link of this build says to its node as it connects: that
 /// it carries its asks of `machine`, each kind added since the first
 /// links among them, that it reads the line that says its machine
-/// moved, and whether its end was started with the word that
-/// `machine` keeps `copies` of the quests shared with it.
-pub(super) fn carries(machine: &str, copies: bool) -> Request {
-    let kinds: Vec<_> = Carry::kinds()
-        .filter(|kind| copies || *kind != Newer::Copies)
-        .collect();
+/// moved, and the words that are no kind of ask, each only where
+/// `said` holds it: that its end was started with the word that
+/// `machine` keeps copies of the hyphae shared with it, and that
+/// `machine` said it lands a session parked.
+pub(super) fn carries(machine: &str, said: impl Into<Said>) -> Request {
+    let said = said.into();
+    let kinds: Vec<_> = Carry::kinds().filter(|kind| said.says(*kind)).collect();
     Request::Carry(Carry::of(machine.to_owned(), &kinds))
 }

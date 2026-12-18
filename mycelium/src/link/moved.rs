@@ -645,7 +645,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_kept_link_is_asked_over_itself_though_another_took_its_machines_asks() {
         let mut link = minded(true);
-        let (mut asked, _reaching, _kept) = link.asks.keep("wren", there());
+        let (mut asked, _reaching, _kept) = link.asks.keep("wren", (there(), false.into()));
         let (mut carried, _carrying) = link.asks.reach("wren", there());
         link.moves(Duration::from_secs(2)).await;
         assert!(

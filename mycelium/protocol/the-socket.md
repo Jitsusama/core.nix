@@ -720,6 +720,7 @@ written after `machine` in alphabetical order and read by name:
 - `held`
 - `hyphae`
 - `joins_back`
+- `lands_parked`
 - `lays_ahead`
 - `machine_moved`
 - `moves`
@@ -902,6 +903,11 @@ A link says `joins_back` as it connects too, since one from before
 it can't read a `JoinBack`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is too old to carry an ask
 to join a window back`.
+A link says `lands_parked` as it connects where the machine it
+reaches said that word in its hello: no kind of ask, the link's own
+word for as long as it carries. A node gives a carry's arrival the
+shape that lands parked only for a machine whose link says it and
+which declares the word itself (`lands_parked`, below).
 A link says `lays_ahead` as it connects too, since one from before
 it can't read a `LayAhead`, and to one that doesn't the node answers
 that ask itself as `<machine>'s link here is from before this ask,
@@ -4170,6 +4176,18 @@ is packed in parts for it; a machine that doesn't say so, and one
 nothing is known of, takes none. Said in any shape but `true`, it is
 read as not said, with all else the machine declares; a node from
 before this reads none and says none.
+Where true, `lands_parked` says the machine's launcher lands a
+carried session parked: given the nine words of an arrival that
+lands parked (Carrying a Quest), it runs `pi-carry arrive` with
+`--parked` where its sessions begin and starts no pi, so whoever
+sets what the machine declares says it only together with a launcher
+that does. A node reads it of the machine it would carry a session
+to, in that machine's own record, before it gives the arrival that
+shape; a machine that doesn't say so, and one nothing is known of,
+lands none parked, and a session carried to it lands awake. Said in
+any shape but `true`, it is read as not said, with all else the
+machine declares; a node from before this word reads none and says
+none.
 Where given, `proves_surfaces` says what this machine's node proves
 a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":

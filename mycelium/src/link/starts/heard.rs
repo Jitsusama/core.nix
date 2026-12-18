@@ -1,14 +1,92 @@
 //! What a node heard a link say of itself as that link took a
 //! machine's asks, and what it reads of it since.
+//!
+//! A link's end says two words that are no kind of ask: that it was
+//! started with the word that its machine keeps copies of the hyphae
+//! shared with it, and that its machine said in its hello that it
+//! lands a session parked. Each is that link's alone: kept with the
+//! link and gone with it, so a link that takes a machine's asks in
+//! its place says each for itself or not at all.
 
 use super::Asks;
+use crate::link::membership::Hello;
+use crate::wire::Newer;
+
+/// What a link's end said of itself as it took a machine's asks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Said {
+    /// Whether it was started with the word that its machine keeps
+    /// copies of the hyphae shared with it ([`Asks::keepers`]): by
+    /// the key that let it in, and never its name's.
+    pub(super) copies: bool,
+    /// Whether its machine said in its hello that it lands a session
+    /// parked ([`Asks::lands_parked`]).
+    pub(super) lands_parked: bool,
+}
+
+/// What a link says that says nothing of landing parked: whether it
+/// keeps `copies`, as a link from before the other word says.
+impl From<bool> for Said {
+    fn from(copies: bool) -> Self {
+        Self::of(copies, false)
+    }
+}
+
+impl Said {
+    /// What a link's end said: whether its machine keeps `copies`,
+    /// and whether it `lands_parked`.
+    pub(in crate::link) fn of(copies: bool, lands_parked: bool) -> Self {
+        Self {
+            copies,
+            lands_parked,
+        }
+    }
+
+    /// This, as a link the node keeps in its own process says it:
+    /// such a link never says its machine keeps copies, since no
+    /// line of this machine's let it in, and heard the hello itself.
+    pub(in crate::link) fn kept(self) -> Self {
+        Self::of(false, self.lands_parked)
+    }
+
+    /// Whether a link that heard this says `kind` to its node as it
+    /// asks to carry: each of the two words only where it holds, and
+    /// every kind of ask.
+    pub(in crate::link) fn says(self, kind: Newer) -> bool {
+        match kind {
+            Newer::Copies => self.copies,
+            Newer::LandsParked => self.lands_parked,
+            _ => true,
+        }
+    }
+}
+
+impl Hello {
+    /// What the end that heard this hello says of its link: whether
+    /// it was started with the word that the machine keeps `copies`,
+    /// and what the hello says of landing a session parked.
+    pub(in crate::link) fn said(&self, copies: bool) -> Said {
+        Said::of(copies, self.lands_parked)
+    }
+}
 
 impl Asks {
-    /// A stand-in that says no machine lands a session parked, so the
-    /// cases below fail until a link's word is kept.
+    /// Whether the link that reaches `machine` now said, as it took
+    /// that machine's asks, that `machine` lands a session parked:
+    /// the word of its end's hello, read off the very link an
+    /// arrival asked of `machine` is handed through. No where no
+    /// link reaches it, and where the link that does never said so,
+    /// as one from before the word and one that took its place
+    /// since; so the node a session leaves gives its arrival the
+    /// shape that lands parked (`carry::parked_arrival`) only on a
+    /// yes here, and a link taken between this answer and the ask
+    /// refuses that start where its end didn't say the word. It
+    /// says nothing of the machine's launcher, which the machine
+    /// declares ([`crate::declared::lands_parked`]).
     #[must_use]
-    pub fn lands_parked(&self, _machine: &str) -> bool {
-        false
+    pub fn lands_parked(&self, machine: &str) -> bool {
+        let links = self.lock();
+        (links.by_machine.get(machine)).is_some_and(|reaches| reaches.said.lands_parked)
     }
 }
 

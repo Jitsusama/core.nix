@@ -69,6 +69,13 @@ pub enum Newer {
     /// ([`super::JoinBack`]), which one from before the ask can't
     /// read; a link that doesn't say is handed none.
     JoinsBack,
+    /// No kind of ask: whether the machine the link reaches said in
+    /// its hello that its end weighs an arrival that lands parked as
+    /// an arrival (`carry::parked_arrival`); a link that
+    /// doesn't say reaches one that reads those words as any start,
+    /// so its node gives no arrival that shape. It is that link's
+    /// word alone, for as long as it carries.
+    LandsParked,
     /// Whether the link carries an ask that the machine it reaches
     /// lay a pass ahead of a session's carry
     /// ([`super::LayAhead`]), which one from before the ask can't
@@ -177,6 +184,7 @@ const WORDS: &[(Newer, &str)] = &[
     (Newer::Held, "held"),
     (Newer::Hypha, "hyphae"),
     (Newer::JoinsBack, "joins_back"),
+    (Newer::LandsParked, "lands_parked"),
     (Newer::LaysAhead, "lays_ahead"),
     (Newer::MachineMoved, "machine_moved"),
     (Newer::Moves, "moves"),
