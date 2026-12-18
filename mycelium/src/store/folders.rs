@@ -45,6 +45,7 @@ use super::{Carried, Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod asked;
 mod cases;
 mod gone;
 mod heard;
@@ -1917,16 +1918,7 @@ impl Store for Folders {
     }
 
     fn message(&self, id: &str) -> Option<Value> {
-        let file = format!("{}.json", safe(id).ok()?);
-        let messages = self.folder("messages").ok()?;
-        if messages.closed() {
-            return self.taken(&messages, id, &file);
-        }
-        // A copy kept while the folder was closed goes before a file
-        // that may have been laid over its message then.
-        (self.lingering(&file))
-            .or_else(|| read_in(&messages, &file))
-            .or_else(|| read_in(&moved(&messages, id)?, &file))
+        self.message_asked(id)
     }
 
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {
