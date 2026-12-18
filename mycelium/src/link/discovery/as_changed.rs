@@ -240,6 +240,116 @@ async fn a_line_with_a_note_under_it_is_named_afresh_by_that_note_alone() {
     );
 }
 
+/// Four lines of a vias file: tern's noted stopped, osprey's noted
+/// started, gull's under a comment with the word elsewhere than after
+/// its machine's name, and skiff's with nothing under it.
+const NOTED: &str = "moorage-link:tern\n# tern stopped\nmoorage-link:osprey\n# osprey started 1\n\
+                     moorage-link:gull\n# gull was stopped\nmoorage-link:skiff\n";
+
+// A node that starts dials every line of its links file. A stopped
+// machine's line kept there under a note that says so was dialled
+// with the rest: a tunnel begun to a machine that isn't there, for
+// each such line at each start.
+#[tokio::test]
+async fn a_line_whose_note_says_stopped_is_found_noted_stopped_until_that_note_changes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    written(dir.path(), NOTED);
+    let mut found = followed(dir.path());
+    let (_, tern) = next(&mut found, "tern, the file's first line").await;
+    let (_, osprey) = next(&mut found, "osprey, the file's second line").await;
+    let (_, gull) = next(&mut found, "gull, the file's third line").await;
+    let (_, skiff) = next(&mut found, "skiff, the file's last line").await;
+    let as_found = [&tern, &osprey, &gull, &skiff].map(Named::noted_stopped);
+    let was = tern.write();
+
+    written(dir.path(), &NOTED.replace("tern stopped", "tern started 2"));
+    let afresh = tokio::time::timeout(PATIENCE, tern.afresh(was)).await;
+
+    assert_eq!(
+        as_found,
+        [true, false, false, false],
+        "of tern, osprey, gull and skiff only tern's note has `stopped` after its name"
+    );
+    assert!(
+        afresh.is_ok(),
+        "tern's note changed, and no read in {PATIENCE:?} named tern afresh"
+    );
+    assert!(
+        !tern.noted_stopped(),
+        "tern's note says it started, so tern is noted stopped no longer"
+    );
+}
+
+// A file of fifty stopped lines said of each, at each start of its
+// node, that it was dialled now.
+#[tokio::test]
+async fn the_lines_a_read_finds_noted_stopped_are_counted_in_one_line_and_none_said_dialled() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    written(dir.path(), &NOTED.replace("# gull was", "# gull"));
+    let mut found = followed(dir.path());
+    for awaited in ["tern", "osprey", "gull", "skiff"] {
+        next(&mut found, awaited).await;
+    }
+
+    let file = dir.path().join("vias");
+    let now = |way: &str| {
+        format!(
+            "the links file {} names moorage-link {way}, dialled now",
+            file.display()
+        )
+    };
+    let counted = format!(
+        "the links file {} notes 2 of the ways it names as stopped, so each is left \
+         undialled until the note under its line changes, a take names its machine or \
+         that machine's start is said",
+        file.display()
+    );
+    assert_eq!(
+        crate::lines::said_holding("the links file"),
+        [now("osprey"), now("skiff"), counted],
+        "osprey and skiff are said as dialled, and tern and gull in one line that counts them"
+    );
+}
+
+// A machine that stops has its link drop, and its way dialled once
+// to hear it is stopped. Minutes on its note comes to say so, which
+// named its line afresh: a second dial to hear the same.
+#[tokio::test]
+async fn a_note_that_comes_to_say_stopped_or_says_it_in_other_words_names_no_line_afresh() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let noted = |note: &str| format!("moorage-link:tern\n# tern {note}\nmoorage-link:skiff\n");
+    written(dir.path(), &noted("started 1"));
+    let mut found = followed(dir.path());
+    let (_, tern) = next(&mut found, "tern, the file's first line").await;
+    let (_, bare) = next(&mut found, "skiff, the file's second line").await;
+    let (was, bare_was) = (tern.write(), bare.write());
+
+    written(dir.path(), &noted("stopped"));
+    let stop = tokio::time::timeout(PATIENCE, bare.afresh(bare_was)).await;
+    let (at_the_stop, bare_then) = (tern.write(), bare.write());
+    written(dir.path(), &noted("stopped 7"));
+    let tail = tokio::time::timeout(PATIENCE, bare.afresh(bare_then)).await;
+    let after_its_tail = tern.write();
+    written(dir.path(), &noted("started 8"));
+    let start = tokio::time::timeout(PATIENCE, tern.afresh(was)).await;
+
+    assert!(
+        stop.is_ok() && tail.is_ok(),
+        "skiff's line has no note, and no read in {PATIENCE:?} named it afresh as tern's \
+         note changed: {stop:?} {tail:?}"
+    );
+    assert_eq!(
+        (at_the_stop, after_its_tail),
+        (was, was),
+        "tern's note came to say stopped, then said it with another word after: neither \
+         names tern afresh"
+    );
+    assert!(
+        start.is_ok(),
+        "tern's note says it started, and no read in {PATIENCE:?} named tern afresh"
+    );
+}
+
 // A file written in place can be read half written, so a line is
 // taken out only once two reads by the clock, a beat apart, don't
 // name it. Two reads a change wakes may fall inside one write.

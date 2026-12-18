@@ -106,6 +106,23 @@ impl Named {
         }
     }
 
+    /// This, the note under its line saying its machine is stopped
+    /// as the write that names it now named it.
+    #[must_use]
+    pub fn said_stopped(self) -> Self {
+        todo!()
+    }
+
+    /// Whether the note under the machine's line says it is stopped:
+    /// it said so as the line was named ([`Self::said_stopped`]), and
+    /// nothing has named the line afresh since, which that note
+    /// changing does. So a way noted stopped is dialled by whatever
+    /// names it afresh, and is noted so no longer.
+    #[must_use]
+    pub fn noted_stopped(&self) -> bool {
+        todo!()
+    }
+
     /// What names the machine afresh, as a log says it.
     #[must_use]
     pub fn afresh_by(&self) -> &'static str {
