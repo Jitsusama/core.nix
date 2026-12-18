@@ -1,7 +1,7 @@
 //! What acts/borne.rs holds: a done no session is known to have taken
 //! stands through its to-do said again, by its own session or by the
-//! one that says it next, and is sent anew for that saying, never said
-//! late; one its session took, one handed over whose to-do was raised
+//! one that says it next, and is sent anew for that saying, its row
+//! never back and its record owed while unsent; one its session took, one handed over whose to-do was raised
 //! at another time since, and one whose to-do asks otherwise, waits on
 //! him again as before.
 
@@ -142,21 +142,27 @@ fn a_done_no_session_took_stands_through_its_to_do_said_again_and_is_sent_for_th
 }
 
 #[test]
-fn a_done_borne_on_never_comes_back_for_being_untold() {
+fn a_done_borne_on_never_comes_back_for_being_untold_and_its_record_says_it_is_owed() {
     let stood = Stood::refusing("harbour is out of reach");
     let acts = answered_far(&stood);
     let again = afar_as(saying(SKIFF, 2));
     ticked(&acts, &stood, &again, 0);
+    assert_eq!(
+        record(&acts, &again).get("owed"),
+        None,
+        "a done borne on this moment is not yet a minute unsent, so nothing says it owed"
+    );
     ticked(&acts, &stood, &again, 600);
     assert_eq!(
         (
             his(&acts, &again),
-            record(&acts, &again).get("owed").cloned(),
+            record(&acts, &again)["owed"]["since"].is_string(),
             stood.counted().0 > 2
         ),
-        (json!("done"), None, true),
+        (json!("done"), true, true),
         "ten minutes unsent, a done borne on to a saying he never pressed is his word \
-         still, its record says nothing owed, and it is sent on"
+         still, so its row stays away; its record says it is owed, since when, so a done \
+         that reached no session is never read as plain done; and it is sent on"
     );
     let kept = acts.answered();
     let started = Stood::refusing("harbour is out of reach");
@@ -168,11 +174,12 @@ fn a_done_borne_on_never_comes_back_for_being_untold() {
     assert_eq!(
         (
             his(&after, &again),
-            record(&after, &again).get("owed").cloned(),
+            record(&after, &again)["owed"]["since"].is_string(),
             sent(&started).first().cloned()
         ),
-        (json!("done"), None, Some(("SKIFF1".to_owned(), 2))),
-        "nor after the daemon starts again, which keeps that it was borne on: {kept:?}"
+        (json!("done"), true, Some(("SKIFF1".to_owned(), 2))),
+        "and the same after the daemon starts again, which keeps that it was borne on: \
+         {kept:?}"
     );
 }
 

@@ -32,9 +32,12 @@
 //!
 //! One his done was taken by, or handed to before a send bore a name,
 //! is left as it is: said again after that, it is a new ask, and its
-//! row waits on him. A done borne on is never said late, however long
-//! it is owed: he pressed nothing for that saying, so nothing of it
-//! comes back to him for being untold.
+//! row waits on him. A done borne on never brings its row back,
+//! however long it is owed: he pressed nothing for that saying, so
+//! nothing of it comes back to him for being untold. Its record says
+//! it is `owed` once it is a minute unsent, as any done's does
+//! (acts.rs's `owing`), so a done that reached no session is never
+//! read as plain done.
 //!
 //! What it does not do: a done its session turned back stands turned
 //! back, also where it was turned back for having crossed the saying

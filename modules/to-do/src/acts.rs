@@ -394,7 +394,10 @@ impl Acts {
     /// reached its session. A done there sends it anew. One whose
     /// session has ended is never marked: his done on it is owed the
     /// session that has its hypha loaded (acts/passed.rs), which he
-    /// never pressed it for, so nothing of it comes back to him.
+    /// never pressed it for, so nothing of it comes back to him. One
+    /// borne on to a saying he never pressed (acts/borne.rs) is marked
+    /// as any is, though it stays his word and its row away: a done
+    /// that reached no session is never read as plain done.
     fn owing(&self, records: &mut [Value], afar: &Afar) {
         let late = self.late();
         if late.is_empty() {
@@ -412,9 +415,7 @@ impl Acts {
                 continue;
             }
             let at = (key.to_owned(), of.to_owned());
-            let word = far
-                .get(&at)
-                .filter(|word| word.field == "done" && !word.borne);
+            let word = far.get(&at).filter(|word| word.field == "done");
             let Some(word) = word.filter(|_| late.contains(&at)) else {
                 continue;
             };
@@ -433,7 +434,8 @@ impl Acts {
     /// while the to-do still says the words it was given on, ready or
     /// not, and not while it is owed its session and late, unless that
     /// session has ended, whose to-do stays done however long his done
-    /// is owed the session that has its hypha loaded; and a put-off as
+    /// is owed the session that has its hypha loaded, or the done was
+    /// borne on to that saying (acts/borne.rs); and a put-off as
     /// the file's is told, current while it says the same.
     pub fn word(&self, file: &Settled, afar: &Afar) -> Settled {
         let late = self.late();
