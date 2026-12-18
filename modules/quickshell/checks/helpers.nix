@@ -715,7 +715,11 @@ let
         function said(each) { return [each.title, each.why, each.ready].join(" "); }
         function questOf(each) { return ""; }
         function windowOf(each) { return null; }
-        function settle(each, how) {}
+        // His words on the items, as a case reads them: each one's how,
+        // "back" where he took a put-off back, and its title.
+        property var worded: []
+        function settle(each, how) { worded = worded.concat([[how, each.title]]); }
+        function takeBack(each) { worded = worded.concat([["back", each.title]]); }
         signal unfound(var each)
         signal unkept(var each, string how)
         function go(each) {}
@@ -726,7 +730,12 @@ let
         property var sessionOf: ({})
         function session(each) { return sessionOf[each.title] ?? null; }
         function watched(each) { return true; }
-        function waitsFor(each) { return null; }
+        // What one not ready waits for, in its owner's words where it says
+        // them (`when`); how it is known done, which none here says; and
+        // how each quest's owner stands, of which none here is known.
+        function waitsFor(each) { return each.when ? { words: each.when } : null; }
+        function doneBy(each) { return null; }
+        property var owners: ({})
         // What the index says of a quest a look names, which holds none here.
         function ownerOf(quest) { return null; }
       '';

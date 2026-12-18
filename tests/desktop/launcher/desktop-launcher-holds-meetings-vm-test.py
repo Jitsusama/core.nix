@@ -1189,7 +1189,7 @@ def context_stands(shown: Json) -> str:
     assert leads["The First Trip"] == "it counts in that trip alone", leads
     assert leads["Both Trips"].endswith("\u2026"), leads
     assert BOTH.startswith(leads["Both Trips"][:-1] + " "), leads
-    # Put It Off, its last row, is never a scroll away, whatever the card says over its rows.
+    # Save It for Later, its last row, is never a scroll away, whatever the card says over its rows.
     assert shown["inView"] == {"top": 0, "bottom": 4}, shown
     # Its path, too long for the line with its count, is cut from its root: never the menu
     # it's filed in, and its own name not at all while what's before it can give way.
@@ -1313,7 +1313,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     # Go To isn't listed: it's the Return of the row he stands on. What led to the ask
     # stands whole in the card over its rows, with no drawer, so it stays as he moves
     # onto an answer, and the answers count from one under a row with no number.
-    acts = ["Deal With It", "Put It Off"]
+    acts = ["Deal With It", "Save It for Later"]
     assert shown["rows"] == [ASKED, "The First Trip", "Both Trips", *acts], shown
     assert shown["held"][:3] == ["now", "For You", "Needs You"], shown
     assert shown["selected"]["verb"] == "go to", shown
@@ -1455,7 +1455,9 @@ def all_on_the_glass(desktop: Desktop, shown: Json) -> int:
     assert shown["inView"] == {"top": 0, "bottom": len(shown["rows"]) - 1}, shown["inView"]
     assert 0 < card["top"] < card["foot"] < card["screen"], card
     desktop.machine.send_chars("G")
-    last = desktop.launcher_until(lambda now: (now["selected"] or {}).get("name") == "Put It Off")
+    last = desktop.launcher_until(
+        lambda now: (now["selected"] or {}).get("name") == "Save It for Later"
+    )
     assert (last["card"]["top"], last["card"]["foot"]) == (card["top"], card["foot"]), last
     assert last["letter"]["led"] == head["led"], last["letter"]
     desktop.close_launcher()
@@ -1551,7 +1553,7 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
 
     Its session says it takes his own words, as its harness writes that in its presence. The
     first row under its question is Go With Its Choice, saying that choice after its name
-    and so not over its options, then Deal With It, In Your Own Words and Put It Off. One
+    and so not over its options, then Deal With It, In Your Own Words and Save It for Later. One
     Return on it, once he's there, sends the session his yes with the choice as it wrote it,
     as his own words and nothing else of his; once that's in its inbox its letter is gone, its
     session asking still, the foot keeping what he did. Its session then takes that answer
@@ -1561,7 +1563,7 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
     machine, session = desktop.machine, "A quest of its own & whole"
     worded = {"choices": [], "allowOther": True}
     shown = asked_anew(desktop, {"parts": FEWER, "ask": worded}, "letter-goes-with")
-    acts = ["Deal With It", "In Your Own Words", "Put It Off"]
+    acts = ["Deal With It", "In Your Own Words", "Save It for Later"]
     assert shown["rows"] == [ASKED, "Go With Its Choice", *acts], shown
     assert shown["letter"]["cut"] is False, shown["letter"]
     assert "wait.\nOptions:\nFile it" in shown["letter"]["led"], shown["letter"]

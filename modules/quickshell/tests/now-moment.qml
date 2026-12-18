@@ -37,6 +37,7 @@ import QtQuick
 import "Hearing.js" as Hearing
 import "launcher" as Launcher
 import "launcher/ForYouClears.js" as Clears
+import "launcher/ForYouLater.js" as Later
 import "launcher/Reached.js" as Reached
 import "pieces" as Pieces
 
@@ -66,11 +67,18 @@ ShellRoot {
     // menus' order, and History as its own row while it keeps anything.
     // Most cases here are about a row and what it holds, wherever among
     // the menus it stands; the cases of the menus read them from
-    // waitingRows itself.
+    // waitingRows itself. Later's are left out, being what he took out
+    // of the rest: its cases read them from `later`.
     function laid() {
         return now.waitingRows().reduce((all, menu) => all.concat(
-            menu.key !== "on:waiting:history" ? menu.verbs()
+            menu.key === "on:waitingOnYou:menu:later" ? []
+            : menu.key !== "on:waiting:history" ? menu.verbs()
             : now.resolvedCount > 0 ? [menu] : []), []);
+    }
+
+    // What Later holds, as its menu lists it.
+    function later() {
+        return now.waitingRows()[3].verbs();
     }
 
     // The weather provider as Now reads it: an answer to its first word,
@@ -3882,9 +3890,9 @@ ShellRoot {
             JSON.stringify([longStart, longBroken]));
         const longActs = now.lookRow(longLook, Date.now()).verbs().map(act => act.name);
         expect("its session is told nothing, since its words opened, and its row, gone as "
-            + "it opens, ends with no Put It Off",
+            + "it opens, ends with no Save It for Later",
             JSON.stringify([longStart.tells, longBroken.tells]) === "[[],[]]"
-                && !longActs.includes("Put It Off"),
+                && !longActs.includes("Save It for Later"),
             JSON.stringify([longStart.tells, longBroken.tells, longActs]));
         Sessions.wanting = [wholeWant("ROOMW1", { kind: "file", title: "Shot W",
             target: "/r/shot.png", binary: true, bytes: 4096,
@@ -3907,8 +3915,8 @@ ShellRoot {
         // Its Open may so leave it unanswered, press after press, so its row has an
         // ending of its own: before, one whose file never came had none.
         const shotActs = now.lookRow(shotLook, Date.now()).verbs().map(act => act.name);
-        expect("a picture's row, which an Open may leave unanswered, ends with Put It Off",
-            shotActs[shotActs.length - 1] === "Put It Off", JSON.stringify(shotActs));
+        expect("a picture's row, which an Open may leave unanswered, ends with Save It for Later",
+            shotActs[shotActs.length - 1] === "Save It for Later", JSON.stringify(shotActs));
         // Its session is told so, as the machine's own line and no word of his: which
         // file of which quest didn't open, that he was shown nothing and it stands unseen,
         // and what brings it from where the session stands, each said with where it
@@ -5068,7 +5076,7 @@ ShellRoot {
                     "approval@2026-11-08T13:00:00.000Z", "yes", 7, "{\"raised\":7}"]]),
             JSON.stringify([wantLook?.id ?? null, refusedKept, wantAnswers]));
         // A room's ask is a look of its own window with choices (LookWants.js's leadsThere):
-        // its row is under its title with its choice first, and ends with Put It Off, as
+        // its row is under its title with its choice first, and ends with Save It for Later, as
         // what its session asks did, naming the ask it shows (#9511's round).
         Sessions.wanting = [{ address: "ROOMB2", title: "Room B", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:30:00.000Z", said: "Look: Test Row",
@@ -5082,10 +5090,10 @@ ShellRoot {
         const putOffBefore = Sessions.putOffAsked.length;
         ownActs[ownActs.length - 1]?.run();
         expect("a room's ask of its own window is a row under its title, its choice first, and"
-            + " ends with Put It Off, which puts off the ask it shows",
+            + " ends with Save It for Later, which puts off the ask it shows",
             JSON.stringify([ownRow?.name, ownActs.map(act => act.name),
                 Sessions.putOffAsked.slice(putOffBefore)])
-                === JSON.stringify(["Test Row", ["Keep It", "Go To", "Put It Off"],
+                === JSON.stringify(["Test Row", ["Keep It", "Go To", "Save It for Later"],
                     ["ROOMB2 approval@1"]]),
             JSON.stringify([ownRow?.name, ownActs.map(act => act.name),
                 Sessions.putOffAsked.slice(putOffBefore)]));
@@ -5129,7 +5137,7 @@ ShellRoot {
         now.lookAnswers = bidLookKept;
         theLauncher.said = bidLookFoot;
         // One that only shows him something is a thing to read, gone as he opens it, so its
-        // row ends with no Put It Off.
+        // row ends with no Save It for Later.
         Sessions.wanting = [{ address: "ROOMC3", title: "Room C", presence: { wants: {
             kind: "approval", since: "2026-11-08T13:40:00.000Z", said: "Look: Read C",
             asked: "Open: https://example.com/c",
@@ -5137,8 +5145,8 @@ ShellRoot {
         const toRead = now.looks.reading.find(one => one.want?.address === "ROOMC3") ?? null;
         const readActs = toRead === null ? null
             : now.lookRow(toRead, Date.now()).verbs().map(act => act.name);
-        expect("a room's look that only shows him something has no Put It Off",
-            readActs !== null && !readActs.includes("Put It Off"), JSON.stringify(readActs));
+        expect("a room's look that only shows him something has no Save It for Later",
+            readActs !== null && !readActs.includes("Save It for Later"), JSON.stringify(readActs));
         Sessions.wanting = [];
         now.lookAnswers = {};
         const answeredListed = agents.answered.length;
@@ -5692,26 +5700,6 @@ ShellRoot {
         // anew at each revision, so they're kept by what they say.
         const toDo = (title, deadline) => ({ v: 2, title: title, ready: true,
             raisedAt: Date.now() - 2 * 3600000, deadline: deadline ?? null });
-        // Later's drawer names each item it holds that says what it waits
-        // for or how long it has, as its row says it at its side, and
-        // names them all as any place does where none says either
-        // (#7188's round, 2).
-        // The node says when an item was raised as a time in words, as
-        // NeedsYou.waited reads it.
-        const laterRaised = new Date(Date.now() - 2 * 3600000).toISOString();
-        WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: laterRaised,
-            minutes: 5 }, { v: 2, title: "Say Nothing", ready: false, raisedAt: null }];
-        const laterFacts = now.laterRow?.drawer()?.facts ?? [];
-        expect("Later's drawer says what one waits for and how long, and leaves out the other",
-            laterFacts.length === 1 && laterFacts[0].label === "Pay The Bill"
-                && laterFacts[0].value.startsWith("5 min \u00b7 waiting "),
-            JSON.stringify(laterFacts));
-        WaitingOnYou.later = [{ v: 2, title: "Say Nothing", ready: false, raisedAt: null }];
-        const laterNamed = now.laterRow?.drawer() ?? null;
-        expect("Later's drawer names them as any place does where none says either",
-            laterNamed !== null && JSON.stringify(laterNamed).includes("Say Nothing"),
-            JSON.stringify(laterNamed));
-        WaitingOnYou.later = [];
         WaitingOnYou.now = [toDo("Sign In"), toDo("Say Yes")];
         now.lookTexts = { "d.json": lookAt("d", "Read D") };
         Sessions.wanting = [{ address: "WANTB", title: "Session B", presence: {
@@ -6060,14 +6048,14 @@ ShellRoot {
                 [false, "", "", false], [false, "", "", false]]),
             JSON.stringify(wordless));
         agents.wants = {};
-        // Joel's own report: a plain ask's Put It Off names the ask the
+        // Joel's own report: a plain ask's Save It for Later names the ask the
         // row shows, and one asked anew makes the row again with it.
         Sessions.knowns = { WANTB: "WANTB question@1" };
         const askedB = forYou().find(row => row.key === "on:waiting:want:WANTB");
         const putOffB = askedB.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:"));
         // It is how the row goes on d, so the foot keeps that d past the
         // colon short of room, as a Clear It's (Standing.restYielding).
-        expect("an ask's Put It Off lasts on a foot short of room", putOffB.lasts === true,
+        expect("an ask's Save It for Later lasts on a foot short of room", putOffB.lasts === true,
             putOffB.lasts);
         Sessions.knowns = { WANTB: "WANTB question@2" };
         // The row Joel read, pressed after the session asked anew, names
@@ -6075,7 +6063,7 @@ ShellRoot {
         putOffB.run();
         const askedAnew = forYou().find(row => row.key === "on:waiting:want:WANTB");
         askedAnew.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:")).run();
-        expect("a plain ask's Put It Off names the ask its row shows, last and staying",
+        expect("a plain ask's Save It for Later names the ask its row shows, last and staying",
             JSON.stringify(Sessions.putOffAsked)
                 === '["WANTB WANTB question@1","WANTB WANTB question@2"]'
                 && askedAnew !== askedB && putOffB.stays === true
@@ -6113,7 +6101,8 @@ ShellRoot {
                 && now.forYouBands.all.length === needsBefore + 1,
             JSON.stringify([gone?.name, gone?.note, gone?.side, ForYouHolds.count - countBefore,
                 now.forYouBands.all.length - needsBefore]));
-        expect("it offers each answer, his own words and Put It Off, and no way to a session",
+        expect("it offers each answer, his own words and Save It for Later, and no way to a "
+            + "session",
             JSON.stringify(actsOf(gone)) === JSON.stringify(["verb:on:waiting:answer:0",
                 "verb:on:waiting:answer:1", "verb:on:waiting:own", "verb:on:waiting:notNow"])
                 && gone.verbs().slice(0, 3).every(act => act.refusesWalks === true),
@@ -6157,7 +6146,7 @@ ShellRoot {
         Sessions.unheardAnswered = [];
         Sessions.unheardReply = { kept: "" };
         gone.verbs()[3].run();
-        expect("its Put It Off names the ask its record says",
+        expect("its Save It for Later names the ask its record says",
             JSON.stringify(Sessions.putOffAsked) === JSON.stringify([`GONEA ${goneAsk.known}`]),
             JSON.stringify(Sessions.putOffAsked));
         Sessions.putOffAsked = [];
@@ -6171,20 +6160,20 @@ ShellRoot {
         // One that offers no answers is still his to put off.
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: null })];
         const plainGone = goneRow();
-        expect("one that offers no answers holds Put It Off alone, its row made anew",
+        expect("one that offers no answers holds Save It for Later alone, its row made anew",
             plainGone !== gone
                 && JSON.stringify(actsOf(plainGone)) === '["verb:on:waiting:notNow"]',
             JSON.stringify(actsOf(plainGone ?? { verbs: () => [] })));
         // The line a reply ends on offers no answers, and the daemon serves it
         // taking his own words while its session is unheard (wants/kept.rs): it
-        // holds In Your Own Words beside Put It Off, whose prompt says where his
+        // holds In Your Own Words beside Save It for Later, whose prompt says where his
         // words go, so typing there never reads as typing into nothing (VV0WMB,
         // 2026-12-16). Before, such a row could only be put off.
         Sessions.unheardAsks = [Object.assign({}, goneAsk,
             { answers: { want: `question@${goneAt}`, own: true, choices: [] } })];
         const wordsGone = goneRow();
         const ownGone = wordsGone?.verbs()[0];
-        expect("one that takes his own words alone holds them beside Put It Off, said kept",
+        expect("one that takes his own words alone holds them beside Save It for Later, said kept",
             JSON.stringify(actsOf(wordsGone)) === '["verb:on:waiting:own","verb:on:waiting:notNow"]'
                 && ownGone.ask === "your answer \u00b7 kept until its session is heard again"
                 && ownGone.refusesWalks === true,
@@ -6468,9 +6457,9 @@ ShellRoot {
             keptPlace);
         const keptUnder = JSON.stringify(keptRows.slice(1).map(row => [row.name, row.note ?? ""]));
         expect("under it stand the answers its record offers, the first saying what follows "
-            + "it, then his own words and Put It Off",
+            + "it, then his own words and Save It for Later",
             keptUnder === JSON.stringify([["North", "it takes the ridge"], ["South", ""],
-                ["In Your Own Words", ""], ["Put It Off", ""]]),
+                ["In Your Own Words", ""], ["Save It for Later", ""]]),
             keptUnder);
         pile.on = pileWasOn;
         Sessions.unheardAsks = [];
@@ -6547,7 +6536,7 @@ ShellRoot {
                 && cellAt(besideKey) > cellAt("on:heading:cell:WANTB")
                 && withBeside.filter(row => row.key.startsWith("on:heading:cell:")).length === 1,
             JSON.stringify([withBeside.map(row => row.key), besideRow?.note]));
-        expect("it offers Deal With It, Go To and Put It Off, and no answers",
+        expect("it offers Deal With It, Go To and Save It for Later, and no answers",
             JSON.stringify(actsOf(besideRow ?? { verbs: () => [] }).map(key =>
                 key.replace(/:on:waiting:want:.*$/u, "")))
                 === JSON.stringify(["verb:on:waiting:deal", "verb:on:waiting:go",
@@ -6558,13 +6547,13 @@ ShellRoot {
         besideRow?.verbs().find(act => act.key.startsWith("verb:on:waiting:notNow:")).run();
         const besideDid = [Sessions.steered.slice(besideSteers).map(one =>
             [one.address, String(one.fields.text).includes("Push it?")]), Sessions.putOffAsked];
-        expect("its Deal With It names that ask, and its Put It Off puts off that ask alone",
+        expect("its Deal With It names that ask, and its Save It for Later puts off that ask alone",
             JSON.stringify(besideDid) === '[[["WANTB",true]],["WANTB WANTB approval@2"]]',
             JSON.stringify(besideDid));
         Sessions.steered = Sessions.steered.slice(0, besideSteers);
         Sessions.putOffAsked = [];
         // Its machine's link being made again, its row keeps its place under its own key,
-        // held still and saying for how long, its Put It Off still naming that ask alone;
+        // held still and saying for how long, its Save It for Later still naming that ask alone;
         // the row went with the link and came back with it, the cursor losing it. It is
         // among what stands through a redial, and none he can act on from here.
         Sessions.beside = {};
@@ -6587,7 +6576,7 @@ ShellRoot {
         Sessions.beside = { WANTB: [pushIt] };
         const rideBack = forYou().find(row => row.key === besideKey);
         expect("a thing asked beside a first keeps its row while its machine isn't reached, "
-            + "held still under its own key, its Put It Off naming that ask",
+            + "held still under its own key, its Save It for Later naming that ask",
             besideRode === JSON.stringify(["Push it? \u00b7 not reached 20 s", true,
                 "Session B isn't reached just now \u00b7 try again in a moment", "undefined",
                 null, [`verb:on:waiting:notNow:${besideKey}`]])
@@ -6849,7 +6838,7 @@ ShellRoot {
         const noLook = pageLooks();
         // One offering choices of its own waits on him, so it is a look only while he can
         // act on it from here (Sessions.standingHere), For You counts it as the look it is,
-        // and its Put It Off names the ask it came in, never its session's first, as an
+        // and its Save It for Later names the ask it came in, never its session's first, as an
         // answer given on it does.
         const pageAsks = Object.assign({}, pageBeside.wanting[0], { ask: Object.assign({},
             pageBeside.wanting[0].ask, { choices: [{ value: "keep", label: "Keep It" },
@@ -6884,7 +6873,7 @@ ShellRoot {
         now.lookAnswers = rideKept;
         theLauncher.said = rideFoot[0];
         theLauncher.saidLoose = rideFoot[1];
-        // For You counts it meanwhile, and its Put It Off names the ask it came in, never
+        // For You counts it meanwhile, and its Save It for Later names the ask it came in, never
         // its session's first.
         const rideCounts = ForYouHolds.holds.looks.map(one => one.id)
             .filter(id => id.startsWith("want:WANTB:"));
@@ -7037,7 +7026,8 @@ ShellRoot {
         answerThatReachedNobodyIsRead(toDo);
         changedThingsShowAgain(toDo, lookAt);
         trayLightsForWhatNeedsHim(toDo, lookAt);
-        forYouIsFourMenus(toDo, lookAt);
+        forYouIsFiveMenus(toDo, lookAt);
+        forYouKeepsLater(toDo);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         clearSaysWhyNot(toDo);
@@ -7051,7 +7041,7 @@ ShellRoot {
     // is a row as one of this machine's is, and differs in three things.
     // It offers Mark It Done only where the to-do daemon gave it a done
     // to ask, since a session that gives no address and name has nobody a
-    // done could be told to, and keeps Put It Off either way. It blocks
+    // done could be told to, and keeps Save It for Later either way. It blocks
     // no session here, its quest and owner being its session's own words.
     // And a word of his the daemon refused, which no press mends, is said
     // on the launcher's next opening, its row standing again.
@@ -7072,14 +7062,14 @@ ShellRoot {
         WaitingOnYou.sessionOf = {};
         const settles = () => forYou().find(row => row.key === "on:waiting:item:Sign Afar")
             ?.verbs().map(act => act.name)
-            .filter(name => name === "Mark It Done" || name === "Put It Off") ?? null;
+            .filter(name => name === "Mark It Done" || name === "Save It for Later") ?? null;
         WaitingOnYou.now = [afar(true)];
         const named = settles();
         WaitingOnYou.now = [afar(false)];
         const unnamed = settles();
         expect("a to-do said on another machine offers Done only where the daemon gave one",
             JSON.stringify([named, unnamed])
-                === JSON.stringify([["Mark It Done", "Put It Off"], ["Put It Off"]]),
+                === JSON.stringify([["Mark It Done", "Save It for Later"], ["Save It for Later"]]),
             JSON.stringify([named, unnamed]));
         const home = Object.assign({}, afar(true));
         delete home.far;
@@ -7252,7 +7242,7 @@ ShellRoot {
         theLauncher.sources = sources;
         expect("with Agents gone, its to-do offers no Talk, keeping its own acts, and no want row",
             JSON.stringify([withAgents, without]) === JSON.stringify([[1, 1, 1],
-                [["Deal With It", "Go To", "Mark It Done", "Put It Off"], null]]),
+                [["Deal With It", "Go To", "Mark It Done", "Save It for Later"], null]]),
             JSON.stringify([withAgents, without]));
         // Its look offers Talk and then Go To where it has a window, and only
         // Go To while it asks, among the look's own Open and Clear.
@@ -7908,13 +7898,14 @@ ShellRoot {
         expect("wanted again, the time is placed again only if a minute turned",
             theLauncher.placed - placedShut === (turned ? 2 : 0),
             `${theLauncher.placed - placedShut} placed, a minute turned: ${turned}`);
+        const laterSide = now.waitingRows()[3].side;
         const made = now.tally.rows;
         expect("wanted again, they're made as they stand",
             made > before && castRow()?.side === "to the speaker"
             && now.location.side === "Saltmarsh, Westmark"
-            && now.waiting.side === "2 to do" && now.laterRow?.side === "1",
+            && now.waiting.side === "2 to do" && laterSide === "1",
             JSON.stringify([made - before, castRow()?.side, now.location.side,
-                now.waiting.side, now.laterRow?.side]));
+                now.waiting.side, laterSide]));
         now.everything();
         expect("and once", now.tally.rows === made, now.tally.rows - made);
         // His own to-do, its deadline passed, outweighs a session's ask, so
@@ -8031,13 +8022,13 @@ ShellRoot {
         // No Talk: its ask is open, so words said to it would wait for
         // the answer they were meant to shape.
         expect("inside, the recommended answer first, then Deal With It apart, Go To the "
-            + "session, Put It Off last",
+            + "session, Save It for Later last",
             JSON.stringify(inside.map(one => [one.name, one.side ?? "", !!one.gap]))
                 === JSON.stringify([["Yes, push it", "recommended", false],
                     ["Not yet", "", false], ["Deal With It", "", true],
                     ["In Your Own Words", "", false],
                     ["Go To", "Session E", false],
-                    ["Put It Off", "until it asks something new", true]]),
+                    ["Save It for Later", "until it asks something new", true]]),
             JSON.stringify(inside.map(one => [one.name, one.side, one.gap])));
         expect("an answer copies its words and its drawer leads with what it means",
             inside[0].copies === "Yes, push it"
@@ -8152,10 +8143,10 @@ ShellRoot {
             JSON.stringify([Sessions.wentTo?.address ?? null, agents.answered.length,
                 Sessions.steered]));
         Sessions.wentTo = null;
-        named("Put It Off").run();
-        expect("Put It Off asks the daemon to put off its session's want, staying open",
+        named("Save It for Later").run();
+        expect("Save It for Later asks the daemon to put off its session's want, staying open",
             JSON.stringify(Sessions.putOffAsked) === '["WANTE WANTE question@1"]'
-                && named("Put It Off").stays === true,
+                && named("Save It for Later").stays === true,
             JSON.stringify(Sessions.putOffAsked));
         Sessions.putOffAsked = [];
         // Parked, it runs no ask, and woken it reads its inbox as it
@@ -8188,10 +8179,10 @@ ShellRoot {
         const approval = forYou().find(one => one.key === "on:waiting:want:WANTF");
         const asked = approval?.verbs() ?? [];
         expect("a yes asked with its choices says so, and holds them, Deal With It, Go To "
-            + "and Put It Off",
+            + "and Save It for Later",
             approval?.side === "needs your answer \u00b7 2 choices"
                 && JSON.stringify(asked.map(one => one.name))
-                    === '["Yes","No","Deal With It","Go To","Put It Off"]',
+                    === '["Yes","No","Deal With It","Go To","Save It for Later"]',
             JSON.stringify([approval?.side, asked.map(one => one.name)]));
         // In a launcher that holds the doors into Agents, what a session
         // asks leads to its cell's page too: Its Cell after Deal With It,
@@ -8212,12 +8203,13 @@ ShellRoot {
         expect("what a session asks leads to its cell's page, after Deal With It, or after Go "
             + "To where it serves no answers",
             JSON.stringify([answering, unanswering]) === JSON.stringify([
-                ["Yes", "No", "Deal With It", "Its Cell WANTF Session F", "Go To", "Put It Off"],
-                ["Go To", "Its Cell WANTF Session F", "Put It Off"]]),
+                ["Yes", "No", "Deal With It", "Its Cell WANTF Session F", "Go To",
+                    "Save It for Later"],
+                ["Go To", "Its Cell WANTF Session F", "Save It for Later"]]),
             JSON.stringify([answering, unanswering]));
         // One of a session this machine only hears of, which its want says by the machine
         // it lives on, gives what crosses to it and nothing else: the choices it shows,
-        // Go To and Put It Off, with no Deal With It and no Talk, each a steer the node
+        // Go To and Save It for Later, with no Deal With It and no Talk, each a steer the node
         // refuses for such a session. One that serves no choice is answered in its window
         // whatever it asks, a question that ended blocked among them, which says nothing
         // of an answer. Its pick names the want and the raising its row showed.
@@ -8242,19 +8234,20 @@ ShellRoot {
         Sessions.wanting = blockedF;
         agents.wants = answersHeld;
         const namesOf = row => (row?.verbs() ?? []).map(one => one.name);
-        root.same("a row from another machine gives its choices, Go To and Put It Off alone, "
+        root.same("a row from another machine gives its choices, Go To and Save It for Later "
+            + "alone, "
             + "its pick naming the raising it showed; with no choice it is answered in its "
             + "window, and one ended blocked there says nothing of an answer",
             [farRow?.side, namesOf(farRow), farPicked,
                 [farWindow?.side, farWindow?.verb, namesOf(farWindow)],
                 [farBlocked?.side === nearBlocked?.side, farBlocked?.verb, namesOf(farBlocked)],
                 namesOf(nearBlocked)],
-            ["needs your answer \u00b7 2 choices", ["Yes", "No", "Go To", "Put It Off"],
+            ["needs your answer \u00b7 2 choices", ["Yes", "No", "Go To", "Save It for Later"],
                 [["WANTF", { want: "approval@2026-11-12T07:00:00.000Z", raised: 4,
                     value: "yes" }]],
-                ["needs your answer \u00b7 in its window", "go to", ["Go To", "Put It Off"]],
-                [true, "go to", ["Go To", "Put It Off"]],
-                ["Deal With It", "talk", "Go To", "Put It Off"]]);
+                ["needs your answer \u00b7 in its window", "go to", ["Go To", "Save It for Later"]],
+                [true, "go to", ["Go To", "Save It for Later"]],
+                ["Deal With It", "talk", "Go To", "Save It for Later"]]);
         // A yes asked with no answers served, as a guard's panel asks it, is settled in its
         // session's window alone, which takes no answer from outside it: the row says so,
         // its Return goes there, and it holds no Deal With It, which laid a line under a
@@ -8282,7 +8275,8 @@ ShellRoot {
             + "goes there, one it could open no window for is counted and stays, and parked "
             + "it is the row it was",
             [panelled, panelWent, panelUnreached, panelParked],
-            [["needs your answer \u00b7 in its window", "go to", false, ["Go To", "Put It Off"]],
+            [["needs your answer \u00b7 in its window", "go to", false,
+                ["Go To", "Save It for Later"]],
                 ["WANTF", 0], [1, true], [false, "Deal With It"]]);
         asked[0]?.run();
         expect("its Yes asks the daemon to answer it",
@@ -8403,7 +8397,7 @@ ShellRoot {
             [head.led, head.left], ["", "Session H didn't say what led to this"]);
         same("under it stand the ask's own rows, as For You holds them, but for the one "
             + "that is its way in",
-            first.slice(1).map(row => row.name), ["Put It Off"]);
+            first.slice(1).map(row => row.name), ["Save It for Later"]);
         Sessions.wentTo = null;
         first[0].returns.run();
         same("Return on what it is is Go To, whole, and goes to its session",
@@ -8437,7 +8431,7 @@ ShellRoot {
                     ["Both Trips", "", bothLead, true, true,
                         { title: "Both Trips", body: bothLead, prose: true }]],
                 [["Deal With It", false], ["In Your Own Words", false],
-                    ["Put It Off", false]],
+                    ["Save It for Later", false]],
                 [false, false, false, true, true, true], { tall: 216, lines: 5, rows: 1 }]);
         // The head says whether it had to cut what led to it, and only then does the
         // row saying what it is hold a drawer, those words whole in their paragraphs.
@@ -8491,7 +8485,7 @@ ShellRoot {
                 theLauncher.said, pile.own(pile.current()).side],
             ["Eleven name two trips.\nOptions:\nThe first trip\nBoth trips",
                 [["Which trip does one count in?", false], ["Go With Its Choice", false],
-                ["Deal With It", true], ["In Your Own Words", true], ["Put It Off", true]],
+                ["Deal With It", true], ["In Your Own Words", true], ["Save It for Later", true]],
                 ["the first trip", true, ""],
                 [["WANTG", { want: "question@1",
                     other: "Yes, go with your choice: the first trip." },
@@ -8547,7 +8541,7 @@ ShellRoot {
         const signIn = place.verbs();
         same("a thing to do with nowhere to go says what it is, held still, over its acts",
             [place.name, signIn.map(row => row.name), signIn[0].still],
-            ["Sign In", ["Sign In", "Mark It Done", "Put It Off"], true]);
+            ["Sign In", ["Sign In", "Mark It Done", "Save It for Later"], true]);
         // A meeting's Return goes to its call, and it says when it began and who is in it,
         // never its own name again.
         place.beside(1);
@@ -9461,7 +9455,7 @@ ShellRoot {
         root.same("and is the same row while it says the same, the sessions listed anew",
             [row() === made], [true]);
         // Inside: Go To, the door to its cell where the launcher holds the
-        // doors into Agents, and Put It Off; nothing that says words to a
+        // doors into Agents, and Save It for Later; nothing that says words to a
         // session that isn't answering.
         const sourcesWere = theLauncher.sources;
         theLauncher.sources = sourcesWere.concat([{ settings: { name: "doors" },
@@ -9469,9 +9463,10 @@ ShellRoot {
                 acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
         const acts = made.verbs().map(act => [act.name, act.side ?? ""]);
         theLauncher.sources = sourcesWere;
-        root.same("inside are Go To, its cell's page and Put It Off, and no words to say to it",
+        root.same("inside are Go To, its cell's page and Save It for Later, and no words to say "
+            + "to it",
             acts, [["Go To", "The Lead"], ["Its Cell VEASWG The Lead", ""],
-                ["Put It Off", "until it stops answering again"]]);
+                ["Save It for Later", "until it stops answering again"]]);
         Sessions.wentTo = null;
         made.verbs()[0].run();
         root.same("Go To goes to its session", [Sessions.wentTo?.address ?? null], ["VEASWG"]);
@@ -9493,8 +9488,9 @@ ShellRoot {
             [lies?.from, lies?.does, letter?.triggered, letter?.is, letter?.holds,
                 letter?.led.split("\n").length],
             ["todo", true, "The Lead", "Find Out Why It Isn't Answering", "2 sessions", 3]);
-        // d on it puts it off; it stays out while it has stood since the
-        // same moment, u puts it back, and one standing anew is back.
+        // d on it saves it for later, by its name; it stays out while it
+        // has stood since the same moment, u puts it back, and one
+        // standing anew is back.
         const putOff = () => row().verbs().find(act => act.act === "ending");
         const off = putOff();
         off.run();
@@ -9520,9 +9516,10 @@ ShellRoot {
             [[true, 0, 0, "0", false, ""], null, 1]);
         // One whose quest is the one being driven is listed with nobody
         // waiting, saying since when and no count; one nothing hangs on, one stuck another
-        // way and one parked that weighs nothing aren't. The one he put
-        // off is let back first, these having stood since the same moment.
-        now.givenLeaves({});
+        // way and one parked that weighs nothing aren't. The one he saved
+        // for later is let back first, these having stood since the same
+        // moment.
+        now.laterLeaves({});
         const driven = stuck({ weight: { started: 0, orchestrates: 0, quest: "driving" } });
         // Twenty minutes back are said as the day where they reach past
         // midnight (ForYou.js's reason: how long ago within the day, before
@@ -10067,7 +10064,8 @@ ShellRoot {
         const forYou = now.waiting;
         const menus = now.waitingRows();
         const needs = menus[0];
-        const history = menus[3];
+        const later = menus[3];
+        const history = menus[4];
         const entry = needs.verbs().find(row => row.name === "Sign Off");
         const act = entry.verbs().find(row => row.act !== "ending");
         const done = now.historyRows().find(row => row.key === "on:waiting:done:Signed Off");
@@ -10076,7 +10074,7 @@ ShellRoot {
         same("dd on a menu, on History, on Later, on a History entry and on an act inside "
             + "an entry each says why it ends nothing there",
             [says([forYou], [needs]), says([forYou], [history]),
-                says([forYou, needs], [now.laterRow]), says([forYou, history], [done]),
+                says([forYou], [later]), says([forYou, history], [done]),
                 says([forYou, needs, entry], [act])],
             [menu, menu, menu, "History keeps this \u00b7 \u21b5 open",
                 "dd clears the entry, from its own line \u00b7 - up"]);
@@ -10091,7 +10089,7 @@ ShellRoot {
         laid();
     }
 
-    // For You's own rows are its four menus, always the four and in one
+    // For You's own rows are its five menus, always the five and in one
     // order, so nothing moves under his cursor as things come and go
     // (Joel, 2026-12-14 18:23Z: "the for you list with the groupings is
     // not how launcher works, we would want a menu for each category").
@@ -10101,7 +10099,7 @@ ShellRoot {
     // Needs You's alone to count: a look whose due alone presses stands
     // in Important, counted as a look still and never as to do (VV0WMB,
     // 2026-12-15), a link to it walks there, and :filter finds it.
-    function forYouIsFourMenus(toDo, lookAt) {
+    function forYouIsFiveMenus(toDo, lookAt) {
         const key = menu => `on:waitingOnYou:menu:${menu}`;
         const said = () => now.waitingRows().slice(0, 3).map(row => [row.key, row.name,
             row.note, row.side, row.hue, row.empty, row.verbs().map(one => one.name)]);
@@ -10118,8 +10116,13 @@ ShellRoot {
                 [key("interest"), "Might Interest You", "nothing new", "", "muted",
                     "Nothing new.", []]]);
         const calm = now.waitingRows();
-        same("and History stands last of the four", calm.map(row => row.key),
-            [key("needs"), key("important"), key("interest"), "on:waiting:history"]);
+        same("and Later stands fourth and History last of the five", calm.map(row => row.key),
+            [key("needs"), key("important"), key("interest"), key("later"),
+                "on:waiting:history"]);
+        same("Later holding none says so in its own words, as its list does",
+            [calm[3].name, calm[3].note, calm[3].side, calm[3].hue, calm[3].empty,
+                calm[3].glyph === Words.glyph("for-you:menu:later")],
+            ["Later", "nothing kept for later", "", "muted", "Nothing kept for later.", true]);
         const dueSoon = JSON.stringify(Object.assign(JSON.parse(lookAt("d", "Read D")),
             { due: Date.now() + 10 * 3600000 }));
         WaitingOnYou.now = [toDo("Sign In"), toDo("Say Yes")];
@@ -10135,7 +10138,8 @@ ShellRoot {
                     "Nothing new.", ["To Look At"]]]);
         const full = now.waitingRows();
         expect("the menus that say the same are the rows they were, and the rest made again",
-            full[3] === calm[3] && full.slice(0, 3).every((row, at) => row !== calm[at]),
+            full[3] === calm[3] && full[4] === calm[4]
+                && full.slice(0, 3).every((row, at) => row !== calm[at]),
             JSON.stringify(full.map((row, at) => row === calm[at])));
         same("what needs him is Needs You's alone, the look only due counted as a look",
             [now.toDoCount, now.waiting.side, inTray.value, ForYouHolds.count],
@@ -10158,6 +10162,224 @@ ShellRoot {
         agents.forYou = [];
         WaitingOnYou.now = [];
         now.lookTexts = {};
+        laid();
+    }
+
+    // Later is where an entry goes as he saves it for later, and where one
+    // its owner keeps for later stands (O3RDTN's design, 2026-12-18). ss
+    // on an ask takes it out of Needs You and its count into Later, muted,
+    // its side saying he keeps it, Return there still its answers. Its
+    // session is told once, as the machine's own line, only once the
+    // launcher has closed, so a u before then tells nothing. ss on it
+    // there brings it back, and u after that saves it again. dd on an ask
+    // saves it as ss does, and on one in Later says it is kept already. A
+    // to-do its owner keeps says what it waits for, at its side and first
+    // in its drawer, and refuses both keys in those words; one he saved
+    // is taken back by u and by ss in Later, as an ask is. An entry with
+    // no record of its own is saved by its name. A menu, History's entry
+    // and an act inside an entry each say why ss saves nothing there, and
+    // a save the agents daemon is too full to keep says so.
+    function forYouKeepsLater(toDo) {
+        const words = Words.field.operators ?? {};
+        const asking = { address: "WANTL", title: "Session WANTL", presence: {
+            session: "s-WANTL", addresses: [], wants: { kind: "question",
+                since: "2026-11-17T07:00:00Z", said: "Which branch?" } } };
+        const key = "on:waiting:want:WANTL";
+        const wasOpen = theLauncher.open;
+        const acts = row => typeof row.operands === "function" ? row.operands() : row.verbs();
+        const saveOf = row => Later.saveOf(row, acts(row));
+        // In Needs You an ask stands in Agents; Later lists it itself.
+        const inNeeds = () => laid().reduce((all, row) => all.concat([row],
+            row.key === "on:waitingOnYou:kind:agent" ? row.verbs() : []), [])
+            .find(row => row.key === key) ?? null;
+        const inLater = () => later().find(row => row.key === key) ?? null;
+        const stands = () => [inNeeds() !== null, inLater() !== null, now.toDoCount,
+            inTray.value];
+        theLauncher.open = true;
+        Sessions.saves = true;
+        Sessions.steeredUnasked = [];
+        Sessions.broughtBack = [];
+        WaitingOnYou.now = [toDo("Sign In")];
+        Sessions.wanting = [asking];
+        Sessions.knowns = { WANTL: "WANTL question@1" };
+        const asked = inNeeds();
+        const answers = asked.verbs().map(one => one.name);
+        const before = stands();
+        const save = saveOf(asked);
+        save.run();
+        const kept = inLater();
+        same("ss on an ask saves it: it leaves Needs You and its count for Later, muted, "
+            + "kept by him, the foot saying its session is told as this closes",
+            [before, stands(), save.name, kept?.side, kept?.hue, save.tells],
+            [[true, false, 2, "2"], [false, true, 1, "1"], "Save It for Later",
+                "later \u00b7 by you", "muted", "saved for later \u00b7 its session is told "
+                    + "as this closes \u00b7 u brings it back"]);
+        same("Return on it there is what it was, and inside are its answers, Bring It Back "
+            + "where Save It for Later stood",
+            [kept.verb === asked.verb, kept.verbs().map(one => one.name)],
+            [true, answers.map(name => name === "Save It for Later" ? "Bring It Back" : name)]);
+        // Open still, nothing is told; u takes the save back, and the
+        // launcher closing then has nothing to tell.
+        now.laterTells();
+        const toldOpen = Sessions.steeredUnasked.length;
+        save.undo();
+        const undone = stands();
+        theLauncher.open = false;
+        same("the launcher open its session is told nothing, and u brings it back untold "
+            + "though the launcher then closes",
+            [toldOpen, undone, Sessions.broughtBack, Sessions.steeredUnasked.length],
+            [0, before, ["WANTL WANTL question@1 true"], 0]);
+        theLauncher.open = true;
+        saveOf(inNeeds()).run();
+        theLauncher.open = false;
+        theLauncher.open = true;
+        theLauncher.open = false;
+        same("saved and the launcher closed, its session is told once, as the machine's own "
+            + "line and no word of his", Sessions.steeredUnasked, [{ address: "WANTL",
+                fields: { text: "the person saved this for later without answering: it is no "
+                    + "yes and no no, and it stands in the person's Later. Go on by a road that "
+                    + "does not need it, or ask anew only if what you ask changes.",
+                    from: "machine" } }]);
+        theLauncher.open = true;
+        const forYou = now.waiting;
+        const menus = now.waitingRows();
+        same("dd on it in Later ends nothing and says it is kept already, and how it comes back",
+            [rowEnds(inLater()),
+                Clears.said([forYou, menus[3]], [inLater()], row => rowEnds(row), words)],
+            [false, "it's already kept for later \u00b7 ss brings it back"]);
+        const back = saveOf(inLater());
+        back.run();
+        const broughtBack = stands();
+        back.undo();
+        theLauncher.open = false;
+        same("ss on it in Later brings it back to Needs You, and u saves it again as it "
+            + "was, its session told nothing more",
+            [back.name, back.saves, back.tells, broughtBack, back.undone, stands(),
+                Sessions.broughtBack.slice(1), Sessions.steeredUnasked.length],
+            ["Bring It Back", "bring back", "back in Needs You \u00b7 u undoes it", before,
+                "back in Later", [false, true, 1, "1"], ["WANTL WANTL question@1 false"], 1]);
+        theLauncher.open = true;
+        saveOf(inLater()).run();
+        const ending = acts(inNeeds()).find(one => one.act === "ending");
+        ending.run();
+        same("dd on an ask is Save It for Later too, and lands it in Later as ss does",
+            [ending.key === save.key, ending.ends, stands()],
+            [true, "later", [false, true, 1, "1"]]);
+        // What it asks changed since: it is back in Needs You, saying so.
+        Sessions.saved = [];
+        Sessions.wanting = [asking];
+        Sessions.returned = { WANTL: "changed" };
+        same("one whose session asks something new is back in Needs You, its side saying it "
+            + "changed since he saved it", [stands(), inNeeds()?.side],
+            [before, "changed since you saved it: Session WANTL"]);
+        Sessions.returned = {};
+        Sessions.wanting = [];
+        // A to-do its owner keeps for later, with its owner's words for
+        // what it waits for.
+        WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: null,
+            when: "the invoice arrives" }];
+        const owners = later().find(row => row.name === "Pay The Bill");
+        const notReady = "not ready: it waits for the invoice arrives \u00b7 \u21b5 open";
+        same("a to-do its owner keeps stands in Later saying what it waits for, first in its "
+            + "drawer too, and ss and dd on it each say it is not ready",
+            [owners?.side, owners?.hue, owners?.drawer().facts[0], saveOf(owners),
+                Later.said([forYou, menus[3]], [owners], row => saveOf(row) !== null, words),
+                Clears.said([forYou, menus[3]], [owners], row => rowEnds(row), words)],
+            ["later \u00b7 waits for the invoice arrives", "muted", { label: "Later",
+                value: "waits for the invoice arrives \u00b7 back when its owner says it is "
+                    + "ready" }, null, notReady, notReady]);
+        WaitingOnYou.later = [];
+        // Where ss saves nothing it says why, in that row's own words.
+        WaitingOnYou.asked = [toDo("Signed Off")];
+        WaitingOnYou.settled = { done: { "Signed Off": Date.now() - 3600000 } };
+        const entry = laid().find(row => row.name === "Sign In");
+        const done = now.historyRows().find(row => row.key === "on:waiting:done:Signed Off");
+        const says = (trail, rows) => Later.said(trail, rows, row => saveOf(row) !== null, words);
+        const menu = "ss saves an entry for later, not a menu \u00b7 \u21b5 in";
+        const none = "nothing to save for later";
+        same("ss on a menu, on History, on a History entry and on an act inside an entry "
+            + "each says why it saves nothing there; several rows taken, or a row met with "
+            + "no step into For You, say only that nothing was saved",
+            [says([forYou], [menus[0]]), says([forYou], [menus[4]]),
+                says([forYou, menus[4]], [done]),
+                says([forYou, menus[0], entry],
+                    [entry.verbs().find(one => one.name === "Mark It Done")]),
+                says([forYou], [menus[0], menus[4]]), says([], [menus[0]])],
+            [menu, menu, "it's done with \u00b7 \u21b5 open",
+                "ss saves the entry, from its own line \u00b7 - up", none, none]);
+        // A to-do's save is taken back as any other's: u after it takes
+        // his put-off back, and ss on it in Later does, where its
+        // drawer says so and u saves it again.
+        WaitingOnYou.worded = [];
+        const mine = saveOf(entry);
+        mine.run();
+        mine.undo();
+        same("ss on a to-do says what every save says, counted among them, and u takes his "
+            + "put-off back",
+            [mine?.name, Later.doneSaid([mine], 0, words), Later.doneSaid([save, mine], 0, words),
+                WaitingOnYou.worded],
+            ["Save It for Later", "saved for later \u00b7 u brings it back",
+                "2 saved for later \u00b7 u brings them back",
+                [["notNow", "Sign In"], ["back", "Sign In"]]]);
+        WaitingOnYou.worded = [];
+        WaitingOnYou.later = [Object.assign(toDo("Sign In"), { putOff: true }),
+            Object.assign(toDo("Wait It Out"), { putOff: true, ready: false })];
+        const mineLater = later().find(row => row.name === "Sign In");
+        const mineBack = saveOf(mineLater);
+        mineBack?.run();
+        mineBack?.undo();
+        same("a to-do he saved stands in Later as his, its drawer saying ss brings it back, "
+            + "dd saying it is kept already; ss there takes his put-off back and u saves it "
+            + "again; one not ready since is its owner's to bring back",
+            [mineLater?.side, mineLater?.drawer().facts[0],
+                Clears.said([forYou, menus[3]], [mineLater], row => rowEnds(row), words),
+                mineBack?.name, mineBack?.saves, mineBack?.tells, mineBack?.undone,
+                WaitingOnYou.worded,
+                saveOf(later().find(row => row.name === "Wait It Out"))],
+            ["later \u00b7 by you", { label: "Later",
+                value: "by you \u00b7 back when its owner says something new, or with ss" },
+                "it's already kept for later \u00b7 ss brings it back", "Bring It Back",
+                "bring back", "back in Needs You \u00b7 u undoes it", "back in Later",
+                [["back", "Sign In"], ["notNow", "Sign In"]], null]);
+        WaitingOnYou.later = [];
+        WaitingOnYou.worded = [];
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        // An entry with no save among its acts is saved by its name: out
+        // of its menu and the count, in Later, and back by ss there.
+        agents.forYou = [{ row: { key: "given:plain", name: "Change Passwords",
+            side: "3 breached", forYou: { kind: "do", source: "passwords" } },
+            thing: { kind: "todo", ready: true } }];
+        const given = rows => rows.find(row => row.key === "given:plain") ?? null;
+        const counted = now.toDoCount;
+        const named = saveOf(given(laid()));
+        named.run();
+        const out = [given(laid()) === null, given(later())?.hue,
+            String(given(later())?.side).startsWith("later \u00b7 by you"),
+            now.toDoCount - counted];
+        const namedBack = saveOf(given(later()));
+        namedBack.run();
+        same("an entry with no save of its own is saved by its name, out of its menu and "
+            + "the count and into Later, and ss there brings it back to its menu",
+            [named.name, out, namedBack.name, namedBack.tells, given(laid()) !== null,
+                given(later()) === null, now.toDoCount - counted],
+            ["Save It for Later", [true, "muted", true, -1], "Bring It Back",
+                "back in Needs You \u00b7 u undoes it", true, true, 0]);
+        agents.forYou = [];
+        // The daemon keeps so many and no more: the press it refused says so.
+        Sessions.savedFull(64);
+        same("a save the agents daemon is too full to keep says so where he pressed",
+            [theLauncher.said, theLauncher.saidLoose],
+            [[["Later is full at 64 asks \u00b7 answer one there first", ""]], true]);
+        Sessions.saves = false;
+        Sessions.saved = [];
+        Sessions.knowns = {};
+        Sessions.steeredUnasked = [];
+        Sessions.broughtBack = [];
+        Sessions.putOffAsked = [];
+        WaitingOnYou.now = [];
+        now.laterLeaves({});
+        theLauncher.open = wasOpen;
         laid();
     }
 
@@ -10412,10 +10634,10 @@ ShellRoot {
     }
 
     // Every row Now makes for For You as Joel's to do offers inside a way to
-    // do it and Put It Off: a to-do, a session's plain ask, one with its
+    // do it and Save It for Later: a to-do, a session's plain ask, one with its
     // answers, a yes. Joel found a session's yes he could neither answer nor
     // put off on 16 Nov ("i can't get this highlighted notice to go away"),
-    // so a row with answers offers each one, and each session's Put It Off
+    // so a row with answers offers each one, and each session's Save It for Later
     // puts off the ask it showed, though the session asked anew since. Rows
     // from other sources offer their own: Agents' sessions to reopen go by
     // Reopen or Forget and put off only the last boot's, and Sound's offer
@@ -10467,7 +10689,7 @@ ShellRoot {
         for (const row of doing.filter(one => one.key.startsWith("on:waiting:want:"))) {
             row.verbs().find(putOff).run();
         }
-        expect("each session's Put It Off in For You puts off the ask its row showed",
+        expect("each session's Save It for Later in For You puts off the ask its row showed",
             JSON.stringify(Sessions.putOffAsked.slice().sort()) === JSON.stringify([
                 "WANTG WANTG question@1", "WANTH WANTH approval@1", "WANTI WANTI question@1"]),
             JSON.stringify(Sessions.putOffAsked));
@@ -10489,8 +10711,10 @@ ShellRoot {
             .map(row => `${row.key} ${ending(row)?.name ?? "none"}`).sort();
         expect("every row that needs him in For You says an ending for d",
             JSON.stringify(endings) === JSON.stringify(["given:plain Clear It",
-                "on:waiting:item:Sign In Put It Off", "on:waiting:want:WANTG Put It Off",
-                "on:waiting:want:WANTH Put It Off", "on:waiting:want:WANTI Put It Off"]),
+                "on:waiting:item:Sign In Save It for Later",
+                "on:waiting:want:WANTG Save It for Later",
+                "on:waiting:want:WANTH Save It for Later",
+                "on:waiting:want:WANTI Save It for Later"]),
             JSON.stringify(endings));
         Sessions.putOffAsked = [];
         ending(forYou().find(row => row.key === "on:waiting:want:WANTG")).run();

@@ -81,7 +81,7 @@ QtObject {
         expect("one that bears no done offers none, one with no acts neither",
             [servedOf([record("mute", {}, { acts: [sign.acts[1]] })])[0].far.asks.done,
                 servedOf([record("plain", {}, { acts: undefined })])[0].far.asks],
-            [null, { done: null, notNow: null }]);
+            [null, { done: null, notNow: null, back: null }]);
         expect("they're listed by quest, then as raised, then by key",
             ids(servedOf([record("b", {}), record("a", { raisedAt: "2026-12-16T00:00:00Z" }),
                 record("c", { quest: "QEST-20261201-AAAAAA" }), record("0", {})])),
@@ -208,6 +208,35 @@ QtObject {
         expect("an ask the daemon refused as its record stood isn't asked again as it stands",
             [Afar.owed(done, [item], refused).length, Afar.owed(done, [carried], refused).length],
             [0, 1]);
+
+        // A put-off he takes back leaves his words at that press, so the
+        // to-do waits on him at once; the daemon is asked to drop its own
+        // by the ask its record gives, and the word that he took it back
+        // goes once the record bears it out.
+        const backAsk = { ask: "act", act: "notNowBack", item: item.far.key, of: "KTT752/s-ktt",
+            said: sign.acts[1].ask.said };
+        const toldBack = servedOf([record("sign", {}, { state: "later",
+            joel: { said: "not now", at: at, current: true }, back: { ask: backAsk } })]);
+        const took = Afar.worded(put, toldBack[0], "back", at + 5);
+        expect("a record his put-off stands on gives the ask that takes it back, whole",
+            [toldBack[0].far.asks.back, item.far.asks.back], [backAsk, null]);
+        expect("one whose put-off he took back waits on him now, under no word, though the "
+            + "daemon tells it put off still",
+            [Afar.weighed(none, [], toldBack, took).now.map(one => [one.id, one.putOff, one.back]),
+                ids(Afar.weighed(none, [], toldBack, put).later)],
+            [[["sign", false, null]], ["sign"]]);
+        expect("the daemon is asked to drop its put-off by that ask while its record says it, "
+            + "never once it doesn't, nor as refused as it stands",
+            [Afar.owed(took, toldBack, {}).map(one => [one.how, one.ask, one.at]),
+                Afar.owed(took, [item], {}),
+                Afar.owed(took, toldBack, { [item.far.key]: backAsk.said })],
+            [[["back", backAsk, at + 5]], [], []]);
+        expect("the taking back is kept while the record says the put-off or isn't told, and "
+            + "goes once the record bears it out or is another saying; no other word goes",
+            [Afar.unbacked(took, toldBack) === took, Afar.unbacked(took, []) === took,
+                Afar.unbacked(took, [item]), Afar.unbacked(took, [reworded]),
+                Afar.unbacked(put, [item]) === put],
+            [true, true, {}, {}, true]);
 
         // His words as the daemon's are heard: one on another saying is
         // let go, and one told no longer is kept a week, should it come back.

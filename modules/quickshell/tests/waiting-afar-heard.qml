@@ -8,7 +8,10 @@ pragma ComponentBehavior: Bound
 // to-do daemon with the record's own ask, again whenever the daemon tells
 // it as waiting still. One he answered waits again only once its ask
 // reads otherwise, silent, or its owner raised it anew, which rings once
-// a raising, across a restart. The `for-you-holds-to-dos-said-on-other-machines`
+// a raising, across a restart. A put-off he takes back leaves what the
+// shell keeps at that press, the folder's and a far one's alike, its row
+// where it was at once and ringing nothing, and the daemon is asked to
+// drop its own. The `for-you-holds-to-dos-said-on-other-machines`
 // check runs it twice over one state folder, `RUN` saying which: first,
 // where the daemon's to-dos are heard for the first time ever, and again,
 // as a shell and a daemon started again find what the first left.
@@ -64,6 +67,15 @@ ShellRoot {
     function told(record, state, word) {
         return Object.assign({}, record, { state: state, ready: state !== "done" },
             word ? { joel: word } : {});
+    }
+
+    // A record as the daemon tells one his put-off stands on, with the
+    // ask that takes it back (modules/to-do's acts/back.rs).
+    function putOff(record) {
+        const given = askOf(record, "notNow");
+        return Object.assign(told(record, "later", { said: "not now", at: 1, current: true }),
+            { back: { ask: { ask: "act", act: "notNowBack", item: given.item, of: given.of,
+                said: given.said } } });
     }
 
     readonly property var sign: far("sign", {})
@@ -348,13 +360,41 @@ ShellRoot {
                 + " rang once its session raised it anew; then the next to-do rang",
                 notices.slice(2), [`Do ${unrung.item.id}`, `Do ${ends.item.id}`, "Do edit"]);
             root.waiting = "his put-off on it to be kept";
-            root.answers = [{ done: true, tells: [told(edit, "later", { said: "not now", at: 1,
-                current: true })] }];
+            root.answers = [{ done: true, tells: [putOff(edit)] }];
             WaitingOnYou.settle(item("edit"), "notNow");
             return true;
         },
         "his put-off on it to be kept": () => {
             if (acts.length < 6 || served("edit")?.far.putOff !== true)
+                return false;
+            root.waiting = "his put-off taken back to be asked of the daemon";
+            root.answers = [{ done: true, tells: [edit] }];
+            WaitingOnYou.takeBack(item("edit"));
+            Expect.same("a put-off he takes back leaves his words at the press, on disk too, a"
+                + " word that he took it back in its place, and its row waits on him at once"
+                + " though the daemon tells it put off still",
+                [ids(WaitingOnYou.now).includes("edit"), ids(WaitingOnYou.later).includes("edit"),
+                    WaitingOnYou.afarWords[`${quest}:edit`]?.how,
+                    onDisk().words?.[`${quest}:edit`]?.how, served("edit")?.far.putOff],
+                [true, false, "back", "back", true]);
+            return true;
+        },
+        "his put-off taken back to be asked of the daemon": () => {
+            if (acts.length < 7 || served("edit")?.far.putOff !== false
+                    || WaitingOnYou.afarWords[`${quest}:edit`] !== undefined)
+                return false;
+            Expect.same("the daemon is asked by the ask its record gave for that, and once its"
+                + " record says no put-off the word goes, its row standing and nothing rung",
+                [acts[6], ids(WaitingOnYou.now).includes("edit"),
+                    Object.keys(onDisk().words).includes(`${quest}:edit`), notices.length],
+                [putOff(edit).back.ask, true, false, 5]);
+            root.waiting = "his put-off on it to be kept again";
+            root.answers = [{ done: true, tells: [putOff(edit)] }];
+            WaitingOnYou.settle(item("edit"), "notNow");
+            return true;
+        },
+        "his put-off on it to be kept again": () => {
+            if (acts.length < 8 || served("edit")?.far.putOff !== true)
                 return false;
             root.waiting = "his put-off to stand through other words";
             root.answers = [{ done: true, tells: [told(editReworded, "later",
@@ -365,12 +405,12 @@ ShellRoot {
             return true;
         },
         "his put-off to stand through other words": () => {
-            if (acts.length < 7 || served("edit")?.far.putOff !== true)
+            if (acts.length < 9 || served("edit")?.far.putOff !== true)
                 return false;
             Expect.same("said in other words, asking the same, it stays put off, and his word is"
                 + " asked of the daemon again by the record as it then reads",
                 [ids(WaitingOnYou.later).includes("edit"), ids(WaitingOnYou.now).includes("edit"),
-                    acts[6].act, acts[6].said.startsWith("4 ")], [true, false, "notNow", true]);
+                    acts[8].act, acts[8].said.startsWith("4 ")], [true, false, "notNow", true]);
             root.waiting = "one that asks otherwise to come back";
             tell(toDoWatch, [editAsksMore]);
             return true;
@@ -418,6 +458,14 @@ ShellRoot {
             Expect.same("raised anew since his done, it waits again, says so, and rings once more",
                 [ids(WaitingOnYou.now).includes("anew"), back?.how, back?.anew, notices[6]],
                 [true, "done", true, "Do anew"]);
+            WaitingOnYou.settle(item("home"), "notNow");
+            const offHome = [ids(WaitingOnYou.now).includes("home"),
+                ids(WaitingOnYou.later).includes("home")];
+            WaitingOnYou.takeBack(item("home"));
+            Expect.same("the folder's own he put off and took back is where it was at once, the"
+                + " shell keeping his put-off no longer",
+                [offHome, ids(WaitingOnYou.now).includes("home"),
+                    Object.keys(WaitingOnYou.settled.notNow ?? {})], [[false, true], true, []]);
             root.waiting = "the folder's own raised anew after his done to ring";
             WaitingOnYou.settle(item("home"), "done");
             Expect.same("the folder's own goes at his done", ids(WaitingOnYou.now).includes("home"),
@@ -427,8 +475,15 @@ ShellRoot {
             return true;
         },
         "the folder's own raised anew after his done to ring": () => {
-            if (notices.length < 8)
+            if (notices.length < 8 || acts.length < 14)
                 return false;
+            Expect.same("the daemon was asked to drop the folder's put-off too, by the ask made"
+                + " here where its record gives none, and taking it back rang nothing",
+                [acts.slice(11).map(one => [one.act, one.item, one.of]), notices.slice(0, 7)],
+                [[["notNow", "slack:home", undefined], ["notNowBack", "slack:home", undefined],
+                    ["done", "slack:home", undefined]],
+                    ["Home", "Do review", `Do ${unrung.item.id}`, `Do ${ends.item.id}`, "Do edit",
+                        "Do anew", "Do anew"]]);
             const back = item("home").back;
             Expect.same("the folder's own, raised anew since his done, waits again, says so, and"
                 + " rings once more, though it was said as a notice before",

@@ -171,9 +171,17 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # And the one, raised since the shell began, that For You is told he
 # has had. And one for a second answer of his to one ask, let go in
 # its turn. And one for a second answer of his to one ask that its
-# session turned back in its turn.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 41 more" 45 \
+# session turned back in its turn. And one he then saves for later and
+# brings back, which rings no second time, as one the daemon alone held
+# saved rings none when he brings it back.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 42 more" 46 \
   "sessions: rang the want bell for LIVE01 (approval)"
+# Each ask he brings back is said to leave Later by his bringing it, the
+# address and the time its session's record handed quoted whole.
+heard "an ask he brought back said to leave Later by his bringing it back" 2 \
+  "left Later, brought back by him; asks standing in Later: "
+heard "no ask said saved at a time its record never said" 0 \
+  'saved for later at "1970-'
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
 heard "the want bell held for a call held for him, his keys an hour still" 1 \
@@ -388,9 +396,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the sixty-one bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 62 "sessions: as it rang "
-heard "no window having the keys as it rang" 59 "sessions: as it rang no window had the keys"
+# Under the sixty-two bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 63 "sessions: as it rang "
+heard "no window having the keys as it rang" 60 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
