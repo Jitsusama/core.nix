@@ -7010,7 +7010,13 @@ Three seams shape a link:
   holds the lock still, as a command stopped does, the arrival
   is refused. An end makes the marks of four arrivals of one
   machine's at once; one asked meanwhile waits its turn, taking
-  no thread, and one asked while 16 are in hand is refused, so
+  no thread, and each is tried in its turn, however many wait:
+  no count of them refuses one, so a machine that carries tens
+  of sessions in one breath has each let. One is refused untried
+  only where 13 marks made since it was asked each waited those
+  five seconds and found the lock another's, which is a lock
+  that is stuck: sixteen marks are tried against it, whichever
+  waited behind them is answered inside twenty seconds, and
   a worker machine that repeats itself while the lock is stuck takes no
   more threads than four. A worker machine
   asks an arrival once, so one refused either way is judged

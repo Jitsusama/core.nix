@@ -151,7 +151,7 @@ use asks::older::cannot_carry;
 use asks::running::{Runs, know_how_it_runs, runs_asked_anew};
 pub(crate) use asks::senses::{SENSED_LONGEST, SENSED_MOST, SENSES_MOST};
 use asks::senses::{SENSES_WITHIN, Sensing, fences_of};
-use asks::starting::{MARKS_AT_ONCE, MARKS_IN_HAND, Unlet, gates_of};
+use asks::starting::{Unlet, gates_of};
 use asks::talks::Unfollowed;
 pub use asks::{relayed_ends::Book, senses::Senses};
 use before::Before;
@@ -1455,8 +1455,7 @@ async fn run_paced<S: Store>(
         starters,
         returns,
         answering,
-        marks: Arc::new(tokio::sync::Semaphore::new(MARKS_AT_ONCE)),
-        marks_in_hand: Arc::new(tokio::sync::Semaphore::new(MARKS_IN_HAND)),
+        marks: asks::marks::Turns::default(),
         away: node_away::Away::new(took),
         going: presence::told::going::Going::default(),
         start_until: None,
@@ -3062,12 +3061,9 @@ struct End<S: Store> {
     returns: returns::Returns,
     /// Where the answers to starts asked of this machine go, to be sent.
     answering: mpsc::UnboundedSender<(u64, Reply)>,
-    /// The turns of the arrivals whose marks this end makes at once
-    /// ([`MARKS_AT_ONCE`]).
-    marks: Arc<tokio::sync::Semaphore>,
-    /// The places of the arrivals this end keeps in hand
-    /// ([`MARKS_IN_HAND`]).
-    marks_in_hand: Arc<tokio::sync::Semaphore>,
+    /// The turns of the marks this end makes of what the other end
+    /// asks, arrivals and lanes.
+    marks: asks::marks::Turns,
     /// What holds a start the other end asks while this machine's
     /// node is away, until it is back ([`node_away::Away`]).
     away: node_away::Away,
