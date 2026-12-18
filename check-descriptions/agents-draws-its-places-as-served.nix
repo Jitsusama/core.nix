@@ -61,6 +61,9 @@
   the step held made again watching the lens so asked, which leads with what it was asked
   for, a second :filter narrowing the first, either alone putting its half back, :sort!
   turning the order round or refused where there is none, an order the headline doesn't
-  offer refused, a filter keeping nothing one row that says so, and the ask forgotten once
-  the lens is left
+  offer refused, one typed before any headline is held said to be unread and blamed on no
+  word, a filter keeping nothing one row that says so, a line from the fold that asks
+  nothing new leaving him in it, the place asked at before watched no longer, the ask kept
+  while the launcher is shut on the lens, forgotten once the lens is left, and held again
+  by a step put back as it was left
 ''

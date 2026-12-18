@@ -1,12 +1,13 @@
 // How a list the launcher shows takes a change under it, run in Qt's own
 // JavaScript engine, the one the shell runs it in. The
 // `the-launcher-holds-still-as-it-refreshes` check copies
-// modules/quickshell/launcher/Steady.js beside this file and runs
+// modules/quickshell/launcher/Steady.js and PlaceAsked.js beside this file and runs
 // `qml -platform offscreen steady.qml`. Each case is a promise Joel leans on
 // while a dozen agents change around him: rows keep the order they're shown
 // in, and the selection stays on its row.
 import QtQuick
 import "Steady.js" as Steady
+import "PlaceAsked.js" as PlaceAsked
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -337,6 +338,37 @@ QtObject {
             if (got !== want)
                 failures.push(`${what}: ${got}, not ${want}`);
         }
+        // A place the step is asked to watch in another's stead is made by
+        // its source's next change, whatever was pressed since, however
+        // late and with the bound switched off: by no time and no key, so
+        // Steady.making, which goes by both, never takes it for its own.
+        const lensAsked = PlaceAsked.opening("agents");
+        const late = { catches: true, now: 90000, keys: 9, within: 0 };
+        const lensMade = [PlaceAsked.makes(lensAsked, "agents", true),
+            PlaceAsked.makes(lensAsked, "people", true),
+            PlaceAsked.makes(lensAsked, "agents", false),
+            PlaceAsked.makes(stepped, "agents", true), PlaceAsked.makes(null, "agents", true),
+            Steady.making(lensAsked, "agents", late),
+            Steady.making(lensAsked, "agents", { catches: true, now: 0, keys: 0 })];
+        if (lensMade.join(" ") !== "true false false false false false false")
+            failures.push("a place asked isn't made by its own source's change alone, one "
+                + `that holds back while shut: ${lensMade.join(" ")}`);
+        // Made once: its source made, it's spent, and the change after
+        // holds still as any does. A step's opening is spent by none, and
+        // a place asked by no other source's making.
+        const spends = [PlaceAsked.spent(lensAsked, ["agents"]),
+            PlaceAsked.spent(lensAsked, ["people"]), PlaceAsked.spent(lensAsked, []),
+            PlaceAsked.spent(stepped, ["agents"]), PlaceAsked.spent(null, [])];
+        if (spends[0] !== null || spends[1] !== lensAsked || spends[2] !== lensAsked
+            || spends[3] !== stepped || spends[4] !== null)
+            failures.push("a place asked isn't spent by its source's making alone, or a "
+                + "step's opening is spent");
+        // The place asked, not yet answered, holds no row, so its answer
+        // comes into an empty step and stands as served, however late.
+        const answer = [{ key: "row:asked" }, { key: "cell:b" }, { key: "cell:a" }];
+        if (Steady.kept([], answer, id).map(one => one.key).join(" ")
+            !== "row:asked cell:b cell:a")
+            failures.push("rows that come into an empty step don't stand as served");
         if (Steady.makingBound(undefined) !== 500 || Steady.makingBound(0) !== 0)
             failures.push("the bound isn't half a second where none is set, or isn't the one set");
         if (Steady.drawnAt(whole, 5000).drawn !== 1000 || Steady.drawnAt(null, 5000) !== null)

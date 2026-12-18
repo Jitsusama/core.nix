@@ -162,13 +162,17 @@ its place's name alone, so nothing is kept of either, and the lens
 named without them is the lens as it was.
 
 - `filter` holds the words typed, in lower case, a space between them
-  and each once. A word names one thing a cell is on that exists now: a
-  standing by its id (`quiet`), a machine by its name, a repository as
-  the mesh spells it, or a network by its short name, or by its whole
-  name where an earlier one took the short one; a word that is two of
-  those is the first of them, in that order. A cell is kept that is on
-  every one. A part that holds a `/`, a `:` or a `%` spells it `%2F`,
-  `%3A` or `%25`, as a repository's place does.
+  and each once; the daemon reads a name written otherwise the same
+  way, a space alone parting the words. A word names one thing a cell
+  is on that exists now: a standing by its id (`quiet`), a machine by
+  its name, a repository as the mesh spells it, or a network by its
+  short name, or by its whole name where an earlier thing took the
+  short one. Each word names one thing, the first to take it in that
+  order, and a thing whose word an earlier one took goes by its kind
+  and that word (`network-harbour`, `repository-quiet`), so everything
+  offered has a word that keeps its own cells. A cell is kept that is
+  on every one. A part that holds a `/`, a `:` or a `%` spells it
+  `%2F`, `%3A` or `%25`, as a repository's place does.
 - `sort` is `spend`, `context`, `age` or `turn`: the cell that spent
   the most today first, the one whose context is fullest, the one begun
   last, the one whose last turn ended last. A `!` after it turns it
@@ -2477,20 +2481,28 @@ finds itself doing one of those asks for the row instead.
   `:filter` with words asks the lens with those words added to the
   ones it has, `:sort` with an order asks it so ordered, `:sort!` turns
   the order it has round, and either alone puts its half back. From
-  its fold the lens itself is asked, and he stands at its top. It asks
-  by watching the lens's asked place in the step he holds, made again
-  from the row he stepped from, so he steps nowhere and `-` leaves the
-  lens as it did; the ask is kept while a step holds that lens and
-  forgotten once none does. An order the headline doesn't offer is
-  refused on the line as Vim refuses an argument ("E475: Invalid
-  argument: weight"), and `:sort!` with no order to turn as one
-  missing ("E471: Argument required"); a filter's word is the
-  daemon's to judge, which says one that names nothing in the lens's
-  first row. The lens asked for is drawn as a place just stepped into
-  is, in the order served and with no row of the lens before held
-  still in it, so its first row leads and a cell it dropped is gone.
-  A cell's key and Return are as in any lens. A lens come to through
-  a door outside Agents takes neither yet.
+  its fold the lens itself is asked, and he stands at its top; a line
+  that asks what the lens is asked already does nothing, and leaves
+  him in the fold. It asks by watching the lens's asked place in the
+  step he holds, made again from the row he stepped from, so he steps
+  nowhere and `-` leaves the lens as it did. The ask is kept while a
+  step holds that lens, through the launcher shutting on it, and
+  forgotten once none does; a step put back as it was left, by
+  Ctrl+O, Ctrl+T or an opening onto the steps he left, holds its lens
+  as it was asked then. The place a lens was asked at before is
+  watched no longer once no step holds it. An order the headline
+  doesn't offer is refused on the line as Vim refuses an argument
+  ("E475: Invalid argument: weight"), and `:sort!` with no order to
+  turn as one missing ("E471: Argument required"); while no headline
+  is held, the lens not yet answered, the line says so and blames no
+  word. A filter's word is the daemon's to judge, which says one that
+  names nothing in the lens's first row. The lens asked for is drawn
+  as served, with no row of the lens before held still in it, so its
+  first row leads, its cells stand in the order asked and a cell it
+  dropped is gone, whenever its answer comes and whatever he pressed
+  meanwhile: the shell named that place itself, so no bound of time or
+  keys decides it. A cell's key and Return are as in any lens. A lens
+  come to through a door outside Agents takes neither yet.
 - **The Catalogue.** Cells is a whole; each lens is a list; the deepest
   step is not raised; a cell's row is in the check that every row has a
   Return.

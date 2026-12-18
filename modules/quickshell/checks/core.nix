@@ -386,7 +386,8 @@ in
   # A list the launcher shows holds still as what's in it changes: its rows keep
   # their order, new ones come last and the selection keeps its row, as
   # modules/quickshell/tests/steady.qml holds launcher/Steady.js to it in Qt's
-  # own engine.
+  # own engine, and launcher/PlaceAsked.js to a place asked being made once,
+  # on no bound of time.
   the-launcher-holds-still-as-it-refreshes =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -394,6 +395,7 @@ in
     pkgs.runCommandLocal "the-launcher-holds-still-as-it-refreshes" { } ''
       cp ${../tests/steady.qml} steady.qml
       cp ${../launcher/Steady.js} Steady.js
+      cp ${../launcher/PlaceAsked.js} PlaceAsked.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}

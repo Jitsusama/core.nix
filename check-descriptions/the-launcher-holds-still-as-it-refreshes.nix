@@ -10,5 +10,8 @@
   while shut, each change since its own place opened with no key taken since and soon
   after its frame, each before it where a frame is awaited, or soon after it opened where
   none is, the selection going to the first row where its own went and staying on the
-  first where it stood there, whatever became of its row
+  first where it stood there, whatever became of its row; and a place the step shown is
+  asked to watch in another's stead is made by its source's next change alone, whatever the
+  keys, the time and the bound, and once, rows that come into the step it emptied standing
+  as served
 ''

@@ -6,13 +6,17 @@
 //! `lens/<holder>/filter/<words>/sort/<order>`. Nothing is kept of
 //! either: the lens named without them is the lens as it was.
 //!
-//! `filter` holds the words typed, a space between them. Each names
-//! one thing a cell is on that exists now: a standing by its id, a
-//! machine by its name, a repository as the mesh spells it, or a
-//! network by its short name, or by its whole name where an earlier
-//! one took the short one. A cell is kept that is on every one of
-//! them. A word that names nothing keeps no cell, and the lens says
-//! which word.
+//! `filter` holds the words typed, a space between them, read in lower
+//! case and each once whoever wrote the name. Each names one thing a
+//! cell is on that exists now: a standing by its id, a machine by its
+//! name, a repository as the mesh spells it, or a network by its short
+//! name, or by its whole name where an earlier thing took the short
+//! one. A thing whose word an earlier one took, as a network called
+//! what a machine is, goes by its kind and that word, `network-harbour`,
+//! so each word names one thing and each thing offered has a word that
+//! keeps its cells. A cell is kept that is on every one of them. A
+//! word that names nothing keeps no cell, and the lens says which
+//! word.
 //!
 //! `sort` is `spend`, `context`, `age` or `turn`: the cell that spent
 //! the most today first, the one whose context is fullest, the one
@@ -20,7 +24,7 @@
 //! turns it round. A cell with no such figure comes after those with
 //! one either way, in the one order, and is never ordered as nought.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use serde_json::{Value, json};
 
@@ -128,7 +132,15 @@ impl<'a> Asked<'a> {
         if let [part, words, after @ ..] = tail
             && part == FILTER
         {
-            filter = words.split_whitespace().map(str::to_lowercase).collect();
+            // A space alone parts them, as the name is written, and a
+            // word twice is one word: the lens says each once, whoever
+            // named the place.
+            let typed = words.split(' ').filter(|word| !word.is_empty());
+            for word in typed.map(str::to_lowercase) {
+                if !filter.contains(&word) {
+                    filter.push(word);
+                }
+            }
             if filter.is_empty() {
                 return None;
             }
@@ -182,8 +194,9 @@ impl Field {
     }
 }
 
-/// One thing a filter can name: the word typed for it and its name as
-/// the lens says it.
+/// One thing a filter can name: the word typed for it, none where
+/// every word it could go by was taken, and its name as the lens says
+/// it.
 #[derive(Debug)]
 struct Named {
     field: Field,
@@ -221,8 +234,10 @@ pub struct Values<'r> {
     by_word: HashMap<String, usize>,
     /// Each machine by its name in lower case.
     machines: HashMap<String, usize>,
-    /// The repositories and networks a session is on, by pi's id of it.
-    on: HashMap<&'r str, Vec<usize>>,
+    /// The repositories and networks a session is on, by pi's id of it:
+    /// a set, since a session writes its own list of trees, and one of
+    /// thousands searched at each would cost their square.
+    on: HashMap<&'r str, BTreeSet<usize>>,
 }
 
 impl<'r> Values<'r> {
@@ -238,7 +253,7 @@ impl<'r> Values<'r> {
         for stands in STANDINGS {
             values.add(
                 Field::Standing,
-                stands.id().to_owned(),
+                &[stands.id().to_owned()],
                 words.word(stands.id()),
             );
         }
@@ -246,7 +261,7 @@ impl<'r> Values<'r> {
             let machine = cell.session.machine();
             let word = worded(machine);
             if !word.is_empty() && !values.machines.contains_key(&word) {
-                let at = values.add(Field::Machine, word.clone(), machine);
+                let at = values.add(Field::Machine, std::slice::from_ref(&word), machine);
                 values.machines.insert(word, at);
             }
         }
@@ -255,14 +270,23 @@ impl<'r> Values<'r> {
         values
     }
 
-    /// Adds a value, answering where it is held; its word is its own
-    /// unless an earlier value took it.
-    fn add(&mut self, field: Field, word: String, name: &str) -> usize {
+    /// Adds a value, answering where it is held. Its word is the first
+    /// of `words` no earlier value took, else its kind and the first of
+    /// them, as `network-harbour`, so no two values go by one word:
+    /// offered under a word an earlier one took, a value said how many
+    /// cells it would keep and the word kept the other's. Where that is
+    /// taken too it has no word, and is neither offered nor named.
+    fn add(&mut self, field: Field, words: &[String], name: &str) -> usize {
         let at = self.each.len();
-        self.by_word.entry(word.clone()).or_insert(at);
+        let by_kind = words.first().map(|word| format!("{}-{word}", field.id()));
+        let free = |word: &&String| !word.is_empty() && !self.by_word.contains_key(*word);
+        let word = words.iter().chain(&by_kind).find(free).cloned();
+        if let Some(word) = &word {
+            self.by_word.insert(word.clone(), at);
+        }
         self.each.push(Named {
             field,
-            word,
+            word: word.unwrap_or_default(),
             name: name.to_owned(),
         });
         at
@@ -270,16 +294,15 @@ impl<'r> Values<'r> {
 
     /// Says the session `id` is on the value at `at`, once.
     fn holds(&mut self, id: &'r str, at: usize) {
-        let on = self.on.entry(id).or_default();
-        if !on.contains(&at) {
-            on.push(at);
-        }
+        self.on.entry(id).or_default().insert(at);
     }
 
     /// The repositories: each a repository's network names, which the
     /// node calls `repo.` and its spelling, holding its cells, and each
     /// a cell's tree is of, holding that cell, the two one where the
-    /// mesh spells them alike.
+    /// mesh spells them alike. A network's name is spelled again here,
+    /// so one the node wrote otherwise is still the word a tree of it
+    /// gives and the word typed, which is read in lower case.
     fn repositories(&mut self, realm: &'r Realm) {
         let mut spelled: HashMap<String, usize> = HashMap::new();
         for (_, network) in realm.inputs.networks.records() {
@@ -287,9 +310,13 @@ impl<'r> Values<'r> {
             let Some(spelling) = network_repository::of_network(name) else {
                 continue;
             };
-            let at = *spelled.entry(spelling.to_owned()).or_insert_with(|| {
-                self.add(Field::Repository, spelling.to_owned(), called(network))
-            });
+            let spelling = network_repository::spelled(spelling);
+            if spelling.is_empty() {
+                continue;
+            }
+            let at = *spelled
+                .entry(spelling.clone())
+                .or_insert_with(|| self.add(Field::Repository, &[spelling], called(network)));
             for cell in members(realm, network) {
                 self.holds(cell.session.id(), at);
             }
@@ -305,32 +332,27 @@ impl<'r> Values<'r> {
                 }
                 let at = *spelled
                     .entry(spelling.clone())
-                    .or_insert_with(|| self.add(Field::Repository, spelling, name));
+                    .or_insert_with(|| self.add(Field::Repository, &[spelling], name));
                 self.holds(cell.session.id(), at);
             }
         }
     }
 
     /// The networks of every other shape, each by its short name, or
-    /// by its whole name where an earlier network took the short one.
+    /// by its whole name where an earlier value took the short one.
     fn networks(&mut self, realm: &'r Realm) {
-        let mut taken: Vec<String> = Vec::new();
         for (_, network) in realm.inputs.networks.records() {
             let name = survey::name_of(network);
             if network_repository::of_network(name).is_some() {
                 continue;
             }
-            let short = network["short"].as_str().map(worded).unwrap_or_default();
-            let word = if short.is_empty() || taken.contains(&short) {
-                worded(name)
-            } else {
-                short
-            };
-            if word.is_empty() {
+            let short = network["short"].as_str().map(worded);
+            let words: Vec<String> = short.into_iter().chain([worded(name)]).collect();
+            let words: Vec<String> = words.into_iter().filter(|word| !word.is_empty()).collect();
+            if words.is_empty() {
                 continue;
             }
-            taken.push(word.clone());
-            let at = self.add(Field::Network, word, called(network));
+            let at = self.add(Field::Network, &words, called(network));
             for cell in members(realm, network) {
                 self.holds(cell.session.id(), at);
             }
@@ -381,7 +403,8 @@ impl<'r> Values<'r> {
 
     /// What Tab offers after `:filter` in a lens narrowed so: each value
     /// not yet named that would keep some of its cells and not all of
-    /// them, with how many, the standings first in their order, then
+    /// them, under the word that keeps them, with how many, the
+    /// standings first in their order, then
     /// the machines, repositories and networks, of each the one on the
     /// most cells first, `OFFERED_MOST` at the most.
     pub fn offers(&self, narrowed: &Narrowed) -> Value {
@@ -394,6 +417,7 @@ impl<'r> Values<'r> {
         let all = narrowed.kept.len();
         let mut offered: Vec<usize> = (0..self.each.len())
             .filter(|at| counts[*at] > 0 && counts[*at] < all && !narrowed.chosen.contains(at))
+            .filter(|at| !self.each[*at].word.is_empty())
             .collect();
         offered.sort_by(|one, other| {
             let (first, second) = (&self.each[*one], &self.each[*other]);

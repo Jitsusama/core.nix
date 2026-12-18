@@ -1986,49 +1986,79 @@ def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shel
     the lens so asked at, so he steps nowhere; either command alone puts its half back; a word
     that names nothing says so in words, never an empty place; and an order the lens doesn't
     take is refused on the line, as Vim refuses an argument, and asks nothing.
+
+    The lens asked for is another place than the one the step showed, and its answer comes a
+    round trip after the ask. The shell named that place itself, so it draws it as served
+    whenever the answer comes and whatever was pressed meanwhile, on no bound of time: the
+    making's bound stays off here, as for every other case, and one ask is followed at once
+    by a move down, as he types ahead. Bounded as a step's catching up is, a key before the
+    answer left the cells in the order before, under a row naming the new one (a council,
+    2026-12-18).
     """
     name = "Listening Quest"
     held = ["agents", "Cells", "Quiet"]
-    opened(shell)
-    shell.step_in()
-    shell.down_to("Quiet")
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["held"] == held and name in shown["rows"])
-    plain = shell.showing()["rows"]
+    # Two more of the quiet, each begun an hour before the last, so an order by age is one
+    # order and no other: the session the suite laid as it began is the newest of the three.
+    hour = 3_600_000
+    aged = (("MIDDLE", "Middling Quest", 1), ("ELDEST", "Eldest Quest", 2))
+    for address, title, ago in aged:
+        began = {**owner(), "startedAt": int(time.time() * 1000) - ago * hour}
+        lay(address, title, {"busy": False, "state": "listening", "owner": began})
+    newest = [name, "Middling Quest", "Eldest Quest"]
 
-    def asked(line: str, leads: str | None) -> list[str]:
-        """Run `line` on the : line and give the lens's rows once they lead with `leads`."""
+    def asked(line: str, leads: str, cells: int = 3, *, ahead: bool = False) -> list[str]:
+        """Run `line` on the : line and give the rows once `leads` leads `cells` cells.
+
+        With `ahead`, a move down follows the Return at once, ahead of the lens's answer.
+        """
         shell.normal()
         shell.send_chars(f":{line}")
         shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == line)
         shell.send_key("ret")
+        if ahead:
+            shell.send_key("down")
         shell.launcher_until(
             lambda shown: (
                 shown["held"] == held
                 and shown["command"] is None
-                and (shown["rows"] == plain if leads is None else shown["rows"][:1] == [leads])
+                and shown["rows"][:1] == [leads]
+                and len(shown["rows"]) == cells + 1
             )
         )
         return cast("list[str]", shell.showing()["rows"])
 
-    # The lens asked for is another place than the one the step showed, and its answer comes a
-    # frame after the ask: that is the place being made, as it ships, so its rows lead with
-    # what it was asked for and hold no cell of the lens before. The bound, off for every
-    # other case, is set far out, since no check judges how soon a builder answers.
-    shell.as_account(shell.ipc("makingWithin", "600000"))
     try:
+        for address, _, _ in aged:
+            node_holds(f"session:s-{address.lower()}")
+        opened(shell)
+        shell.step_in()
+        shell.down_to("Quiet")
+        shell.step_in()
+        shell.launcher_until(
+            lambda shown: shown["held"] == held and all(one in shown["rows"] for one in newest)
+        )
+        plain = shell.showing()["rows"]
+        assert sorted(plain) == sorted(newest), f"the quiet are the three laid: {plain}"
         ordered = asked("sort age", "newest first")
-        assert sorted(ordered[1:]) == sorted(plain), f"an order lost or gained a cell: {ordered}"
-        turned = asked("sort!", "oldest first")
-        assert sorted(turned[1:]) == sorted(plain), f"an order turned lost or gained one: {turned}"
+        assert ordered[1:] == newest, f"the newest leads, under what was asked: {ordered}"
+        turned = asked("sort!", "oldest first", ahead=True)
+        assert turned[1:] == newest[::-1], f"turned, the oldest leads, a key since: {turned}"
         unknown = "no standing, machine, repository or network is called nowhere-at-all"
-        none = asked("filter nowhere-at-all", f"{unknown} \u00b7 oldest first")
-        assert len(none) == 1, f"a word that names nothing kept a cell, or said no row: {none}"
+        asked("filter nowhere-at-all", f"{unknown} \u00b7 oldest first", 0)
         asked("filter", "oldest first")
-        kept = asked("filter quiet", "quiet \u00b7 oldest first")
-        assert sorted(kept[1:]) == sorted(plain), f"the quiet, filtered to the quiet: {kept}"
-        asked("sort", "quiet")
-        asked("filter", None)
+        kept = asked("filter quiet", "quiet \u00b7 oldest first", ahead=True)
+        assert kept[1:] == newest[::-1], f"the quiet, filtered to the quiet, as ordered: {kept}"
+        unordered = asked("sort", "quiet")
+        assert unordered[1:] == plain, f"its own order put back, the filter kept: {unordered}"
+        shell.normal()
+        shell.send_chars(":filter")
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == held and shown["command"] is None and shown["rows"] == plain
+            )
+        )
         shell.normal()
         shell.send_chars(":sort weight")
         shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "sort weight")
@@ -2041,7 +2071,7 @@ def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shel
             )
         )
     finally:
-        shell.as_account(shell.ipc("makingWithin", "0"))
+        catching_up_ends(shell, tuple(address for address, _, _ in aged))
 
 
 def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -> None:

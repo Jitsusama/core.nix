@@ -69,6 +69,27 @@ fn a_lenss_name_says_its_holder_then_its_filter_its_order_and_its_fold() {
         }),
         "a ! after the order turns it round"
     );
+    // Whoever wrote the name: a client of the socket that isn't the shell
+    // names the one lens, said the one way. A space alone parts the
+    // words, so one the shell would write whole is whole here.
+    let twice = parts("costliest/filter/heron Heron  moving heron/sort/age");
+    let odd = parts("costliest/filter/he\u{85}ron");
+    assert_eq!(
+        (
+            Asked::of(&twice).map(|asked| asked.filter),
+            Asked::of(&odd).map(|asked| asked.filter)
+        ),
+        (
+            Some(vec!["heron".to_owned(), "moving".to_owned()]),
+            Some(vec!["he\u{85}ron".to_owned()])
+        ),
+        "a word written twice is one word, and only a space parts two"
+    );
+    assert_eq!(
+        leads(&contract::inputs(), "lens/costliest/filter/heron heron").0,
+        "heron",
+        "so the lens says each word once"
+    );
     let plain = parts("costliest");
     let asked = Asked::of(&plain).expect("a lens of a figure");
     assert!(
@@ -203,6 +224,91 @@ fn a_network_whose_short_name_is_taken_goes_by_its_whole_name() {
     );
 }
 
+/// What the headline of `place` offers to filter by, as made of
+/// `inputs`: each value's word and how many cells it says it keeps.
+fn offers(inputs: &Inputs, place: &str) -> Vec<(String, String)> {
+    let made = contract::made_of(inputs, place, &[]);
+    let filters = made[&format!("head:{place}")]["head"]["filters"].clone();
+    let said = |one: &Value, field: &str| one[field].as_str().unwrap_or("?").to_owned();
+    let each = filters.as_array().into_iter().flatten();
+    each.map(|one| (said(one, "value"), said(one, "side")))
+        .collect()
+}
+
+#[test]
+fn a_thing_whose_word_an_earlier_kind_took_goes_by_another_and_keeps_what_it_says() {
+    // A network called by its short name what a machine is, one with no
+    // short name called what another machine is, and a repository
+    // spelled as a standing: the word stays the earlier kind's.
+    let inputs = contract::inputs_but(|realm| {
+        realm["network"]["group.harbour"] = json!({
+            "name": "group.harbour", "shape": "group", "short": "harbour",
+            "title": null, "cells": ["KELP01"], "machines": ["tern"]});
+        realm["network"]["heron"] = json!({
+            "name": "heron", "shape": "group", "title": null,
+            "cells": ["DORY01"], "machines": ["dory"]});
+        realm["network"]["repo.quiet"] = json!({
+            "name": "repo.quiet", "shape": "repository", "short": "quiet",
+            "title": null, "cells": ["SKIF01", "KELP01"], "machines": ["harbour"]});
+    });
+    let plain = contract::inputs();
+    for word in ["harbour", "heron", "quiet"] {
+        let lens = format!("lens/costliest/filter/{word}");
+        assert_eq!(
+            cells(&inputs, &lens),
+            cells(&plain, &lens),
+            "{word} names what it named before the later kind took the name"
+        );
+    }
+    let offered = offers(&inputs, "lens/costliest");
+    let mut words: Vec<&str> = offered.iter().map(|(word, _)| word.as_str()).collect();
+    let all = words.len();
+    words.sort_unstable();
+    words.dedup();
+    assert_eq!(
+        words.len(),
+        all,
+        "no two things are offered under one word: {offered:?}"
+    );
+    for (word, kept) in [
+        ("group.harbour", vec!["KELP01"]),
+        ("network-heron", vec!["DORY01"]),
+        ("repository-quiet", vec!["KELP01", "SKIF01"]),
+    ] {
+        let lens = format!("lens/costliest/filter/{word}");
+        assert_eq!(
+            cells(&inputs, &lens),
+            kept,
+            "the later thing goes by its whole name, else by its kind and the word"
+        );
+        assert!(
+            offered.contains(&(word.to_owned(), kept.len().to_string())),
+            "and is offered under that word with how many it keeps: {offered:?}"
+        );
+    }
+    // A thing whose every word is taken has none: it is not offered, and
+    // the word goes on naming what took it.
+    let wordless = contract::inputs_but(|realm| {
+        realm["session"]["s-dory01"]["machine"] = json!("network-heron");
+        realm["session"]["s-dory01"]["presence"]["machine"] = json!("network-heron");
+        realm["network"]["heron"] = json!({
+            "name": "heron", "shape": "group", "title": null,
+            "cells": ["KELP01"], "machines": ["tern"]});
+    });
+    assert_eq!(
+        cells(&wordless, "lens/costliest/filter/network-heron"),
+        ["DORY01"],
+        "the machine called so keeps its cell"
+    );
+    let offered = offers(&wordless, "lens/costliest");
+    let named = |word: &str| offered.iter().filter(|(one, _)| one == word).count();
+    assert_eq!(
+        (named("heron"), named("network-heron"), named("")),
+        (1, 1, 0),
+        "and the network with no word left is offered under none: {offered:?}"
+    );
+}
+
 #[test]
 fn a_filter_that_keeps_nothing_says_so_in_words_and_is_never_an_empty_place() {
     let inputs = contract::inputs();
@@ -273,6 +379,34 @@ fn an_order_goes_most_first_and_turned_least_first_with_no_figure_last_either_wa
         (&turned[..amounts], &turned[amounts..]),
         (&cheapest[..], &spend[amounts..]),
         "turned, those with an amount come cheapest first and the rest after, as they were"
+    );
+    // One the day's book names in words alone has no amount: it follows
+    // every amount whichever way they go, and leads those of whom
+    // nothing is read. Ordered as nought, it led the cheapest.
+    let worded = contract::inputs_but(|realm| {
+        realm["spend"]["sessionsOver"]
+            .as_object_mut()
+            .expect("the realm's spans are a book")
+            .remove("s-tide01");
+    });
+    let at = |order: &str, cell: &str| {
+        let listed = cells(&worded, &format!("lens/costliest/sort/{order}"));
+        listed.iter().position(|one| one == cell)
+    };
+    assert_eq!(
+        (
+            at("spend!", "KELP01"),
+            at("spend!", "TIDE01"),
+            at("spend!", "CHAN01")
+        ),
+        (Some(0), at("spend", "TIDE01"), at("spend", "CHAN01")),
+        "turned, the least amount leads, and one that says only words stands where it \
+         stood, after every amount and ahead of the unread"
+    );
+    assert!(
+        at("spend", "KELP01") < at("spend", "TIDE01")
+            && at("spend", "TIDE01") < at("spend", "CHAN01"),
+        "as it does unturned"
     );
     assert_eq!(
         (&ordered("context")[..3], &ordered("context!")[..3]),

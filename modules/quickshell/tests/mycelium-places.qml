@@ -13,7 +13,7 @@ pragma ComponentBehavior: Bound
 // went; a search is the daemon's, a cell no watch serves among what it
 // found; the shut launcher watches Home's one record, paced; and a lens
 // takes :filter and :sort, the step held made again watching the lens so
-// asked, last since each asked lens is one more place kept. It exits 0
+// asked, last since a lens stepped into is one more place kept. It exits 0
 // once every case holds, and otherwise 1, saying which didn't. Long because
 // it is one walk through the places over one stand-in daemon, each case
 // starting from the step the one before left held: split, each part would
@@ -1436,6 +1436,15 @@ ShellRoot {
             [theLauncher.commandSaid, lensRow() === lens, theLauncher.placesAsked],
             [[["E475: Invalid argument: weight", true], ["E471: Argument required", true]],
                 true, []]);
+        // A lens whose headline isn't held yet, stepped into and not yet answered, knows
+        // no order to be wrong: the line says it's unread and blames no word.
+        const unread = Object.assign({ key: "unread" }, places.lensStep("lens/machine/tern"));
+        theLauncher.commandSaid = [];
+        unread.commands()[1].run(called("age"));
+        Expect.same("an order typed before the lens's headline is held is no ask and no "
+            + "invalid argument: the line says the lens isn't read yet",
+            [theLauncher.commandSaid, theLauncher.placesAsked],
+            [[["the lens isn't read yet, so the orders it takes aren't known", true]], []]);
         const before = places.moved;
         sort.run(called("Age"));
         const ordered = lensRow();
@@ -1503,8 +1512,20 @@ ShellRoot {
             + "filtered by and that none of how many are, never an empty place",
             rows.map(row => [row.name, row.side, row.heading]),
             [["harbour", "none of 3", true]]);
+        // Each ask named another place, and the step was made again on it: the lens as it
+        // was asked before is let go, never kept among the places left of late.
+        Expect.same("of the lens as asked, only the place a step holds is still watched",
+            watching().filter(one => one.includes(`${root.moving}/`)),
+            [`row+head of ${asked}`]);
         const fold = Object.assign({ key: "fold" }, places.lensStep(`${asked}/rest`));
         theLauncher.held = theLauncher.held.concat([{ row: fold }]);
+        theLauncher.placesAsked = [];
+        fold.commands()[1].run(called(""));
+        fold.commands()[0].run(called("Harbour"));
+        Expect.same("from a lens's fold a line that asks what the lens is asked already "
+            + "does nothing, and leaves him in the fold",
+            [theLauncher.held.length, theLauncher.placesAsked, lensRow().watches],
+            [4, [], asked]);
         fold.commands()[1].run(called("spend"));
         Expect.same("from a lens's fold the lens itself is asked, by its own headline's "
             + "orders, and he is stepped back to it",
@@ -1513,8 +1534,27 @@ ShellRoot {
         lensHeld();
         Expect.same("a lens is asked for as long as a step holds it",
             lensRow().watches, `${asked}/sort/spend`);
+        // Shut, the launcher holds no step to read and keeps those he left: the lens is
+        // asked still, so an opening onto them draws it as he left it.
+        theLauncher.open = false;
+        const shut = lensRow().watches;
+        theLauncher.open = true;
+        Expect.same("a lens asked stays asked while the launcher is shut on it",
+            [shut, lensRow().watches], [`${asked}/sort/spend`, `${asked}/sort/spend`]);
+        const left = theLauncher.held.slice();
         theLauncher.held = theLauncher.held.slice(0, 2);
         Expect.same("and left, it is the lens as served, stepped into anew",
+            lensRow().watches, root.moving);
+        // Ctrl+O, Ctrl+T and an opening onto steps kept put back the steps themselves, the
+        // lens's as it was asked: what it watches is what is asked again.
+        theLauncher.held = left;
+        Expect.same("a step put back as it was left holds its lens as it was asked then",
+            lensRow().watches, `${asked}/sort/spend`);
+        left[2].row.commands()[0].run(called(""));
+        Expect.same("so :filter alone still puts that half back",
+            lensRow().watches, `${root.moving}/sort/spend`);
+        theLauncher.held = theLauncher.held.slice(0, 2);
+        Expect.same("and left again, it is the lens as served once more",
             lensRow().watches, root.moving);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
@@ -2517,7 +2557,7 @@ ShellRoot {
             return;
         Expect.same("a new connection is told again what the launcher shows, as it stands",
             shownSaid().slice(root.shownBefore), [[null, skiffOut]]);
-        // The last cases, since each lens asked for is one more place kept, and the cases
+        // The last cases, since a lens stepped into is one more place kept, and the cases
         // before read the places their own steps left kept.
         theLauncher.selected = null;
         theLauncher.restsOn = null;

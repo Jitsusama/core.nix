@@ -627,11 +627,28 @@ Scope {
         // stepped past, and either way is watched ahead no more.
         if (wanted.join("\n") !== steppedNow.join("\n"))
             watchAhead("");
+        const before = steppedNow.slice();
         steppedNow.length = 0;
         wanted.forEach(place => steppedNow.push(place));
+        // A step put back as it was left, by Ctrl+O, Ctrl+T or an opening onto the steps he
+        // left, holds its lens as it was asked then, though the ask was forgotten as he
+        // left it: what the step watches is what he sees, so it is what is asked again,
+        // and the rows that step to the lens are made again to say so. Unheld, :filter
+        // alone judged the lens plain already and did nothing, and the lens turned whole
+        // under him at Agents' next change. Only a place the steps newly hold: one held
+        // already is the place before an ask, until its step is made again.
+        for (const place of wanted) {
+            const lens = before.includes(place) ? null : Lens.of(place);
+            const whole = lens === null ? "" : Lens.asked(lens.base, lens.filter, lens.order);
+            if (lens === null || whole === lens.base || askedOf[lens.base] === whole)
+                continue;
+            askedOf[lens.base] = whole;
+            lensRemade(lens.base);
+        }
         // A lens no step holds any longer is asked nothing: stepped into again, it is the
-        // lens as served.
-        for (const base of Object.keys(askedOf)) {
+        // lens as served. Only while the launcher is open: shut, it holds no step to read
+        // and keeps those he left, which an opening onto them draws as they were asked.
+        for (const base of open ? Object.keys(askedOf) : []) {
             if (wanted.some(place => Lens.of(place)?.base === base))
                 continue;
             delete askedOf[base];
@@ -651,6 +668,17 @@ Scope {
             heldLately.push(place);
             if (wanted.includes(place))
                 steppedInto[place] = true;
+        }
+        // A lens as it was asked before is let go once no step holds it, rather than kept
+        // among the places left of late: each ask names another place, so a lens narrowed
+        // in four asks pushed out the pages and lists he had come by, which then filled
+        // a round trip late as he stepped back. Come back to, it is asked for again. Only
+        // while the launcher is open: shut, the steps he left are kept, and an opening
+        // onto them draws the lens they hold as it was left.
+        for (const place of open ? Object.keys(watched) : []) {
+            const lens = now.includes(place) ? null : Lens.of(place);
+            if (lens !== null && Lens.asked(lens.base, lens.filter, lens.order) !== lens.base)
+                forget(place);
         }
         actsSoon();
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
@@ -772,7 +800,10 @@ Scope {
     // From its fold the lens itself is asked, and he stands at its top; the headline
     // read is the lens's, which its fold has none of. An order the headline doesn't offer
     // is refused in Vim's words, since the daemon serves a lens named for one as no
-    // place at all.
+    // place at all; while no headline is held, the lens not yet answered, no order is
+    // known to be wrong, so the line says the lens is unread rather than blame the word.
+    // A line that asks what the lens is asked already does nothing, and from the fold
+    // leaves him in it.
     function lensCommands(place) {
         const lens = Lens.of(place);
         const whole = Lens.asked(lens.base, lens.filter, lens.order);
@@ -780,6 +811,8 @@ Scope {
         const said = Words.of("agents:cells").said ?? {};
         const launcher = maker.launcher;
         const asks = (filter, order) => {
+            if (Lens.asked(lens.base, filter, order) === whole)
+                return;
             if (lens.folds)
                 launcher?.back();
             places.lensAsk(lens.base, filter, order);
@@ -808,6 +841,8 @@ Scope {
                     const word = call.arg.trim().toLowerCase();
                     if (order === null)
                         launcher?.commandSay("E471: Argument required", true);
+                    else if (word !== "" && head === null)
+                        launcher?.commandSay(String(said.sortUnread ?? ""), true);
                     else if (word !== "" && !sorts.some(one => one.value === word))
                         launcher?.commandSay(`E475: Invalid argument: ${call.arg.trim()}`, true);
                     else
