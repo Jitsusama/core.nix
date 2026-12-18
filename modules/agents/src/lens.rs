@@ -37,16 +37,31 @@
 //! all. Reopening opens a window, which the shell does, so Reopen is its
 //! act to put first and Reopen Them All its act to do; what the daemon
 //! does of them, Forget It and Not Now, each row asks.
+//!
+//! Any lens takes a filter and an order, named after its holder
+//! (`lens/<holder>/filter/<words>/sort/<order>`, lens_asked.rs): the
+//! cells its holder holds that are on everything the words name, in
+//! the order asked, which shows its first twelve whatever they do, as
+//! a lens of a figure does, each row saying the figure it is ordered
+//! by. Such a lens leads with one row saying what it is filtered and
+//! ordered by and how many of its cells it holds, which says so in
+//! words where it holds none. A filter is of cells, so the sessions to
+//! reopen, which are none, are left out of the ended filtered. Every
+//! lens's headline says what Tab offers after `:filter` and `:sort`.
 
+use std::cmp::Ordering;
 use std::collections::HashSet;
 
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
 use crate::cell_row;
+use crate::cell_spend;
 use crate::cell_uses;
 use crate::cells_place::step;
 use crate::clock;
+use crate::figures;
+use crate::lens_asked::{self, Asked, Figure, Narrowed, Order, REST, Values};
 use crate::ready::{self, Made};
 use crate::realm::{Cell, Realm};
 use crate::standing::Standing;
@@ -55,23 +70,24 @@ use crate::tally::Tally;
 /// The first part of every lens's name.
 pub const PLACE: &str = "lens";
 
-/// The part that names a lens's fold.
-const REST: &str = "rest";
-
 /// The lens of every live cell ordered by what each uses of its
 /// machine: `lens/heaviest`.
 const HEAVIEST: &str = "heaviest";
 
-/// Whether the place `name` is that lens or its fold: the lists whose
-/// rows say what a cell uses, of cells on other machines too.
+/// Whether the place `name` is that lens or its fold, filtered or not:
+/// the lists whose rows say what a cell uses, of cells on other
+/// machines too. Asked for in another order, its rows say that
+/// order's figure and nothing of what a cell uses.
 #[must_use]
 pub fn shows_uses(name: &str) -> bool {
     let parts = ready::parts(name);
-    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
-    matches!(
-        parts.as_slice(),
-        [PLACE, HEAVIEST] | [PLACE, HEAVIEST, REST]
-    )
+    let Some((PLACE, rest)) = parts
+        .split_first()
+        .map(|(first, rest)| (first.as_str(), rest))
+    else {
+        return false;
+    };
+    Asked::of(rest).is_some_and(|asked| is(asked.holder, &[HEAVIEST]) && asked.order.is_none())
 }
 
 /// The kind of holder a budget is: `lens/budget/<name>`.
@@ -82,20 +98,45 @@ fn is(holder: &[String], parts: &[&str]) -> bool {
     holder.iter().map(String::as_str).eq(parts.iter().copied())
 }
 
-/// How much a cell of whom nothing is read has of a figure, as a lens
-/// orders by it: less than any that is read.
-const UNREAD: (f64, u64) = (-1.0, 0);
+/// How much a cell has of a figure, as a lens orders by it and then by
+/// what breaks a tie; none where its row says the figure in words that
+/// give nothing to order by.
+type Much = Option<(f64, u64)>;
 
-/// A figure of a cell's own that a lens of every live cell orders by.
+/// A figure of a cell's own that a lens orders by.
 #[derive(Clone, Copy)]
 enum By {
-    /// What it spent today (`lens/costliest`).
+    /// What it spent today (`lens/costliest`, `sort/spend`).
     Spent,
     /// What it holds of its machine (`lens/heaviest`).
     Held,
+    /// How full its context is (`sort/context`).
+    Full,
+    /// When it began (`sort/age`).
+    Began,
+    /// When its last turn ended (`sort/turn`).
+    Turned,
+}
+
+/// A moment as a row says it after its standing: how long ago, in
+/// `words`, which hold `{time}`.
+fn moment(at: i64, words: &str) -> Vec<Value> {
+    let mut said = time::said(at, Form::Ago, words);
+    said["keep"] = json!(3);
+    vec![said]
 }
 
 impl By {
+    /// The figure an order asked for is by.
+    fn asked(order: Order) -> Self {
+        match order.by {
+            Figure::Spend => Self::Spent,
+            Figure::Context => Self::Full,
+            Figure::Age => Self::Began,
+            Figure::Turn => Self::Turned,
+        }
+    }
+
     /// The figure the lens `holder` names orders by, where it names one.
     fn of(holder: &[String]) -> Option<Self> {
         match holder {
@@ -107,19 +148,31 @@ impl By {
     }
 
     /// What `cell` has of this figure: how much, as the lens orders by
-    /// it and then by what breaks a tie, and what its row says of it
-    /// after how it stands. None where nothing reads it: what it spent
-    /// where its row says none ([`cell_row::spent`]), which is the
-    /// watch's figure or the floor its own harness counts. What it uses is
-    /// always said, and where no reading says how much it comes last.
-    fn figure(self, realm: &Realm, cell: &Cell) -> Option<((f64, u64), Vec<Value>)> {
+    /// it, and what its row says of it after how it stands. None where
+    /// nothing reads it: what it spent where its row says none
+    /// ([`cell_row::spent`]), which is the watch's figure or the floor
+    /// its own harness counts, and an amount of nothing, which the
+    /// day's book says in words alone, is no amount to order by. What
+    /// it uses is always said, and where no reading says how much it
+    /// comes after those one does. How full it is only of a cell whose
+    /// row may say so, and not again on a row that leads with it.
+    fn figure(self, realm: &Realm, cell: &Cell) -> Option<(Much, Vec<Value>)> {
+        let words = &realm.inputs.words;
+        let presence = cell.session.presence();
+        let at = |said: Option<&Value>| {
+            let at = said.and_then(clock::ms_of)?;
+            Some(at.min(realm.now_ms))
+        };
+        // A moment is ordered by its whole milliseconds, which is what
+        // breaks a tie between two amounts alike.
+        let latest = |at: i64| Some((0.0, u64::try_from(at).unwrap_or(0)));
         match self {
             Self::Spent => {
                 // The money every row ends with, held longer here, where
                 // the lens is ordered by it.
                 let (dollars, mut said) = cell_row::spent(realm, cell)?;
                 said["keep"] = json!(3);
-                Some(((dollars, 0), vec![said]))
+                Some(((dollars > 0.0).then_some((dollars, 0)), vec![said]))
             }
             Self::Held => {
                 let worded = cell_uses::worded(realm, cell);
@@ -128,9 +181,49 @@ impl By {
                 let keeps = [3, 1].into_iter().skip(2 - worded.side.len().min(2));
                 let said = worded.side.iter().zip(keeps);
                 let said = said.map(|(said, keep)| json!({"said": said, "keep": keep}));
-                Some((worded.much.unwrap_or(UNREAD), said.collect()))
+                Some((worded.much, said.collect()))
+            }
+            Self::Full => {
+                if matches!(cell.stands, Standing::Ended | Standing::Unreachable) {
+                    return None;
+                }
+                let usage = presence.and_then(|presence| presence.get("usage"));
+                let share = figures::fullness(usage);
+                let leads = !figures::full(usage, &words.agents).is_empty();
+                let said = words.agents.fill("full", &[("share", &share.to_string())]);
+                let said = (!leads).then(|| json!({"said": said, "keep": 3}));
+                (share > 0.0).then(|| (Some((share, 0)), said.into_iter().collect()))
+            }
+            Self::Began => {
+                let began = at(presence.map(cell_spend::began))?;
+                Some((latest(began), moment(began, words.cells.word("begun"))))
+            }
+            Self::Turned => {
+                let last = presence.and_then(|presence| presence.pointer("/usage/turns/last/at"));
+                let last = at(last)?;
+                Some((latest(last), moment(last, words.cells.word("lastTurn"))))
             }
         }
+    }
+
+    /// Which of two cells comes first by how much each has of the
+    /// figure: those with an amount, the most first or `turned` the
+    /// least, then those that say it in words alone, then those of
+    /// whom nothing is read. Those alike keep the order they came in.
+    fn first(one: Option<Much>, other: Option<Much>, turned: bool) -> Ordering {
+        let tier = |has: Option<Much>| match has {
+            Some(Some(_)) => 0,
+            Some(None) => 1,
+            None => 2,
+        };
+        let amounts = match (one.flatten(), other.flatten()) {
+            (Some(one), Some(other)) => {
+                let most = other.0.total_cmp(&one.0).then(other.1.cmp(&one.1));
+                if turned { most.reverse() } else { most }
+            }
+            _ => Ordering::Equal,
+        };
+        tier(one).cmp(&tier(other)).then(amounts)
     }
 }
 
@@ -144,15 +237,48 @@ fn listed(realm: &Realm, cell: &Cell, place: &str, by: Option<By>) -> Value {
     if let (Some((_, said)), Some(side)) = (figure, row["side"].as_array_mut()) {
         let spent = cell_row::spent(realm, cell).and_then(|_| side.pop());
         side.extend(said);
-        // What the cell holds ends at the lowest keep a row says, and the
-        // shell gives way the earlier of two alike: the money says one
-        // under it, so it is still the first to go.
-        if let Some(mut spent) = spent.filter(|_| matches!(by, Some(By::Held))) {
-            spent["keep"] = json!(0);
-            side.push(spent);
+        match (by, spent) {
+            (Some(By::Spent), _) | (_, None) => {}
+            // What the cell holds ends at the lowest keep a row says, and
+            // the shell gives way the earlier of two alike: the money says
+            // one under it, so it is still the first to go.
+            (Some(By::Held), Some(mut spent)) => {
+                spent["keep"] = json!(0);
+                side.push(spent);
+            }
+            (_, Some(spent)) => side.push(spent),
         }
     }
     row
+}
+
+/// The row a lens asked for a filter or an order leads with: what it is
+/// filtered by, as each word's thing is called, and ordered by, and at
+/// its right how many of its holder's `all` cells it holds. A word that
+/// names nothing is said so in its place, and a lens that holds none
+/// says none of how many, so it is never an empty place.
+fn asked_row(place: &str, asked: &Asked, narrowed: &Narrowed, all: usize, realm: &Realm) -> Value {
+    let words = &realm.inputs.words.cells;
+    let unknown = narrowed.unknown.as_deref();
+    let unknown = unknown.map(|word| words.fill("filterUnknown", &[("word", word)]));
+    let filtered = unknown.into_iter().chain(narrowed.names.iter().cloned());
+    let ordered = asked.order.map(|order| order.said(words));
+    let name: Vec<String> = filtered.chain(ordered).collect();
+    let all = all.to_string();
+    let side = match narrowed.kept.len() {
+        0 => words.fill("noneOf", &[("all", &all)]),
+        held => words.fill("heldOf", &[("held", &held.to_string()), ("all", &all)]),
+    };
+    json!({
+        "key": ready::key(place, "asked"),
+        "place": place,
+        "kind": "heading",
+        "name": name.join(" \u{b7} "),
+        "depth": 0,
+        "side": [{"said": side}],
+        "hue": "muted",
+        "acts": [],
+    })
 }
 
 /// How many cells a lens shows before its fold, and how many its fold's
@@ -392,31 +518,42 @@ fn more(place: &str, beyond: usize, realm: &Realm) -> Value {
 
 /// A lens's rows and headline, or its fold's.
 pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
-    let (holder, folds) = match rest.split_last() {
-        Some((last, holder)) if last == REST && (holder.len() == 2 || By::of(holder).is_some()) => {
-            (holder, true)
-        }
-        _ => (rest, false),
-    };
+    let asked = Asked::of(rest)?;
+    let (holder, folds) = (asked.holder, asked.folds);
     let mut cells = held(realm, holder)?;
-    let (waiting, cant) = waiting(realm, holder);
+    let (waiting, cant) = if asked.filter.is_empty() {
+        waiting(realm, holder)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     // One to reopen that the node still holds a record of is listed once.
     let reopening: HashSet<&str> = waiting
         .iter()
         .filter_map(|record| record["session"]["id"].as_str())
         .collect();
     cells.retain(|cell| !reopening.contains(cell.session.id()));
+    let all = cells.len();
+    // What a word names is read of the whole realm, so only by a lens
+    // that is filtered or whose headline offers what to filter by.
+    let values = (!folds || !asked.filter.is_empty()).then(|| Values::of(realm));
+    let narrowed = values
+        .as_ref()
+        .map(|values| values.narrowed(&asked.filter, cells.clone()));
+    if let Some(narrowed) = &narrowed {
+        cells.clone_from(&narrowed.kept);
+    }
     cell_row::in_order(&mut cells, realm);
-    let by = By::of(holder);
+    let by = asked.order.map(By::asked).or_else(|| By::of(holder));
     if let Some(by) = by {
         if matches!(by, By::Held) {
             realm.inputs.measured.wants_holds();
         }
         // Those with the same, and those of whom nothing is read, who
         // come last, keep the one order among themselves.
-        let much = |cell: &Cell| by.figure(realm, cell).map_or(UNREAD, |(much, _)| much);
+        let turned = asked.order.is_some_and(|order| order.turned);
+        let much = |cell: &Cell| by.figure(realm, cell).map(|(much, _)| much);
         let mut each: Vec<_> = cells.iter().map(|cell| (much(cell), *cell)).collect();
-        each.sort_by(|(one, _), (other, _)| other.0.total_cmp(&one.0).then(other.1.cmp(&one.1)));
+        each.sort_by(|(one, _), (other, _)| By::first(*one, *other, turned));
         cells = each.into_iter().map(|(_, cell)| cell).collect();
     }
     let parts: Vec<&str> = std::iter::once(PLACE)
@@ -437,14 +574,16 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
         }
         row
     });
-    let all =
+    let reopen_all =
         (!folds && !waiting.is_empty()).then(|| reopen_all(&place, waiting.len(), cant, realm));
+    let leads = narrowed.as_ref().filter(|_| !folds && !asked.plain());
+    let leads = leads.map(|narrowed| asked_row(&place, &asked, narrowed, all, realm));
     let listed = reopens
         .iter()
         .map(|record| reopen(&place, record, realm))
         .chain(of_cells)
         .take(most);
-    let mut rows: Vec<Value> = all.into_iter().chain(listed).collect();
+    let mut rows: Vec<Value> = leads.into_iter().chain(reopen_all).chain(listed).collect();
     let here = reopens.len() + of.len();
     if folds && here > most {
         rows.push(more(&place, here - most, realm));
@@ -461,7 +600,13 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     let side: Vec<Value> = (to_reopen.into_iter())
         .chain(counted.into_iter().flatten())
         .collect();
-    let head = json!({"said": Tally::said(&side), "graph": tally.strip()});
+    let mut head = json!({"said": Tally::said(&side), "graph": tally.strip()});
+    // What Tab offers after `:filter` and `:sort` is the lens's to say,
+    // and its fold's commands read it from the lens above.
+    if let (false, Some(values), Some(narrowed)) = (folds, &values, &narrowed) {
+        head["filters"] = values.offers(narrowed);
+        head["sorts"] = lens_asked::sorts(&realm.inputs.words.cells);
+    }
     Some(Made {
         rows,
         beside: vec![ready::head(&place, &head)],

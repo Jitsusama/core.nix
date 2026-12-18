@@ -399,9 +399,11 @@
   "launcher/Media.js" = [ "Music.js" ];
   "launcher/Moment.js" = [ "launcher/Numbers.js" ];
   "launcher/Most.js" = [ "launcher/Order.js" ];
+  "launcher/MyceliumLens.js" = [ "launcher/Mycelium.js" ];
   "launcher/MyceliumPlaces.qml" = [
     "Fuzzy.js"
     "launcher/Mycelium.js"
+    "launcher/MyceliumLens.js"
     "launcher/Pressed.js"
     "launcher/ReadyRows.js"
     "launcher/StartsStopped.js"

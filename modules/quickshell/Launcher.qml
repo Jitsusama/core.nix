@@ -7389,6 +7389,18 @@ Scope {
     function makingSet() {
         return makingWithin >= 0 ? makingWithin : undefined;
     }
+    // A place the step held is asked to watch in another's stead, as a lens
+    // of cells asked to keep or to order them otherwise (MyceliumPlaces'
+    // lensAsk), is opened as a step into it is: what `source` says next is
+    // that place being made, so its rows are taken in its own order with
+    // those of the place it stood for left out. Held still as a place
+    // changing is, the row saying what a lens was asked for stood last,
+    // under the cells, and the cells a filter dropped stood dimmed above
+    // those it kept.
+    function placeAsked(source) {
+        const askedAt = Steady.unawaited(openAsked, KeyTimes.now());
+        placeOpened = Steady.opened(prompt.keysTaken, askedAt, source.settings.name, askedAt);
+    }
     // A change told from a daemon's line is timed from it, on the
     // monotonic clock, to the frame niri presents with it (Hearing.js).
     // It's heard when the launcher takes the change its line is timed

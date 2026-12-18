@@ -139,7 +139,8 @@
   its machine, which a cell's page says too where its hold was read, those two alone
   asking for the holds; and at a thousand cells and at five thousand the top is still
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
-  fifty, a lens shows twelve and its fold, a fold's place and a
+  fifty, a lens shows twelve and its fold, filtered or ordered too with the row that says
+  so before them and no more to filter by offered than fifty, a fold's place and a
   search list fifty, a search finding a closed orchestrator by its name as it
   rests, after a cell found as well and never beside its own cell listed too, counting
   as many found however many rows are asked for, and a
@@ -254,7 +255,16 @@
   found it gone counting from its read,
   the costliest lens saying it once and the heaviest after what the cell holds, a
   budget's lens listing the live cells spend-watch says draw on it and no other, and
-  no place at all with no book of who draws on what, a
+  no place at all with no book of who draws on what, any lens named with a filter keeping
+  the cells on every word of it, a standing, a machine, a repository or a network, a word
+  that names nothing keeping none and said in the lens's first row, which says none of how
+  many where none is kept and is never left out, one named with an order listing by spend,
+  context, age or turn, a ! turning it round and a cell with no such figure after those
+  with one either way, each row saying the figure once, a name's parts read back with
+  their colon, slash and percent, a filter of no word or an order of no figure being no
+  place, the ended filtered leaving out the sessions to reopen, and every lens's headline
+  offering what would keep some of its cells and not all, with how many, and the four
+  orders, a
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,

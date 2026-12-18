@@ -38,8 +38,10 @@ const NAMED: &str = "repo.";
 /// lower-cased, each run of anything but letters and digits one hyphen,
 /// none at either end. The harness's `part()` (lib/mesh/scope.ts) is the
 /// rule itself, which the repositories' page spells by too
-/// (modules/repos/site/joins.ts): the three change together.
-fn spelled(name: &str) -> String {
+/// (modules/repos/site/joins.ts): the three change together. Open to
+/// the crate, since a lens filtered by a repository finds the cells
+/// with a tree of it by the same spelling (`lens_asked.rs`).
+pub(crate) fn spelled(name: &str) -> String {
     let mut spelling = String::with_capacity(name.len());
     for letter in name.to_lowercase().chars() {
         if letter.is_ascii_lowercase() || letter.is_ascii_digit() {
@@ -63,11 +65,17 @@ pub(crate) fn named(key: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
+/// The repository a network called `name` is of, as the mesh spells
+/// it, or none for a network that isn't a repository's.
+pub(crate) fn of_network(name: &str) -> Option<&str> {
+    name.strip_prefix(NAMED).filter(|rest| !rest.is_empty())
+}
+
 /// The key of the repository the network `name` is of, read from the
 /// trees of its `cells`, or none where they name none or more than one.
 #[must_use]
 pub fn key<'a>(name: &str, cells: &[&'a Cell<'a>]) -> Option<&'a str> {
-    let spelling = name.strip_prefix(NAMED).filter(|rest| !rest.is_empty())?;
+    let spelling = of_network(name)?;
     let trees = cells
         .iter()
         .flat_map(|cell| cell.trees.as_array().into_iter().flatten());

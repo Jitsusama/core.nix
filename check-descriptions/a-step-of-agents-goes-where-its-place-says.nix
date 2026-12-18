@@ -1,6 +1,9 @@
 ''
   A step of Agents goes where the place its row names says, by launcher/Mycelium.js alone: a
-  place the agents daemon serves (the top, Cells, a lens and what it folds, Networks and a
+  place the agents daemon serves (the top, Cells, a lens and what it folds, filtered and
+  ordered too, its name read by launcher/MyceliumLens.js into its holder, its filter's words
+  and its order and written back with either left out, an order turned round by a ! or asked
+  anew, and a name that is no lens's read as none, Networks and a
   heading's rest, Machines with Idle and Out of Reach, a cell's, network's or machine's page,
   Health and its links, Footprint by machine and by disk) is a watch of its rows under the row;
   another thing's own page met in a place that is some thing's, a cell in a network's list or a

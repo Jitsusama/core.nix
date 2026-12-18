@@ -1431,6 +1431,56 @@
     "key": "head:lens/standing/moving",
     "kind": "head",
     "head": {
+      "filters": [
+        {
+          "field": "machine",
+          "note": "heron",
+          "side": "2",
+          "value": "heron"
+        },
+        {
+          "field": "machine",
+          "note": "osprey",
+          "side": "1",
+          "value": "osprey"
+        },
+        {
+          "field": "network",
+          "note": "Tide Tables",
+          "side": "2",
+          "value": "tides"
+        },
+        {
+          "field": "network",
+          "note": "Reef Survey",
+          "side": "2",
+          "value": "ties.reef02"
+        },
+        {
+          "field": "network",
+          "note": "Lamps",
+          "side": "1",
+          "value": "lamps"
+        }
+      ],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "said": "3 of 3 moving",
       "graph": {
         "shape": "strip",
@@ -1759,6 +1809,98 @@
     "key": "head:lens/network/repo.kelp",
     "kind": "head",
     "head": {
+      "filters": [
+        {
+          "field": "standing",
+          "note": "needs you",
+          "side": "1",
+          "value": "needs"
+        },
+        {
+          "field": "standing",
+          "note": "stuck",
+          "side": "1",
+          "value": "stuck"
+        },
+        {
+          "field": "standing",
+          "note": "moving",
+          "side": "3",
+          "value": "moving"
+        },
+        {
+          "field": "standing",
+          "note": "quiet",
+          "side": "1",
+          "value": "quiet"
+        },
+        {
+          "field": "standing",
+          "note": "out of reach",
+          "side": "1",
+          "value": "unreachable"
+        },
+        {
+          "field": "machine",
+          "note": "heron",
+          "side": "3",
+          "value": "heron"
+        },
+        {
+          "field": "machine",
+          "note": "osprey",
+          "side": "2",
+          "value": "osprey"
+        },
+        {
+          "field": "machine",
+          "note": "dory",
+          "side": "1",
+          "value": "dory"
+        },
+        {
+          "field": "machine",
+          "note": "tern",
+          "side": "1",
+          "value": "tern"
+        },
+        {
+          "field": "network",
+          "note": "Reef Survey",
+          "side": "4",
+          "value": "ties.reef02"
+        },
+        {
+          "field": "network",
+          "note": "Tide Tables",
+          "side": "3",
+          "value": "tides"
+        },
+        {
+          "field": "network",
+          "note": "Lamps",
+          "side": "1",
+          "value": "lamps"
+        }
+      ],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "said": "1 needs you · 1 stuck · 3 of 7 moving",
       "graph": {
         "shape": "strip",
@@ -2323,6 +2465,38 @@
     "key": "head:lens/machine/heron",
     "kind": "head",
     "head": {
+      "filters": [
+        {
+          "field": "standing",
+          "note": "stuck",
+          "side": "1",
+          "value": "stuck"
+        },
+        {
+          "field": "standing",
+          "note": "moving",
+          "side": "2",
+          "value": "moving"
+        }
+      ],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "said": "1 stuck · 2 of 3 moving",
       "graph": {
         "shape": "strip",
@@ -8799,6 +8973,25 @@
   },
   {
     "head": {
+      "filters": [],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "graph": {
         "shape": "strip",
         "values": [],
@@ -8949,6 +9142,134 @@
   },
   {
     "head": {
+      "filters": [
+        {
+          "field": "standing",
+          "note": "needs you",
+          "side": "2",
+          "value": "needs"
+        },
+        {
+          "field": "standing",
+          "note": "stuck",
+          "side": "1",
+          "value": "stuck"
+        },
+        {
+          "field": "standing",
+          "note": "paused",
+          "side": "1",
+          "value": "paused"
+        },
+        {
+          "field": "standing",
+          "note": "moving",
+          "side": "3",
+          "value": "moving"
+        },
+        {
+          "field": "standing",
+          "note": "quiet",
+          "side": "3",
+          "value": "quiet"
+        },
+        {
+          "field": "standing",
+          "note": "dormant",
+          "side": "1",
+          "value": "dormant"
+        },
+        {
+          "field": "standing",
+          "note": "out of reach",
+          "side": "1",
+          "value": "unreachable"
+        },
+        {
+          "field": "machine",
+          "note": "harbour",
+          "side": "5",
+          "value": "harbour"
+        },
+        {
+          "field": "machine",
+          "note": "heron",
+          "side": "3",
+          "value": "heron"
+        },
+        {
+          "field": "machine",
+          "note": "osprey",
+          "side": "2",
+          "value": "osprey"
+        },
+        {
+          "field": "machine",
+          "note": "dory",
+          "side": "1",
+          "value": "dory"
+        },
+        {
+          "field": "machine",
+          "note": "tern",
+          "side": "1",
+          "value": "tern"
+        },
+        {
+          "field": "repository",
+          "note": "kelp",
+          "side": "7",
+          "value": "kelp"
+        },
+        {
+          "field": "repository",
+          "note": "charts",
+          "side": "3",
+          "value": "charts"
+        },
+        {
+          "field": "network",
+          "note": "Reef Survey",
+          "side": "4",
+          "value": "ties.reef02"
+        },
+        {
+          "field": "network",
+          "note": "Tide Tables",
+          "side": "3",
+          "value": "tides"
+        },
+        {
+          "field": "network",
+          "note": "Lamps",
+          "side": "2",
+          "value": "lamps"
+        },
+        {
+          "field": "network",
+          "note": "watch",
+          "side": "1",
+          "value": "watch"
+        }
+      ],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "graph": {
         "shape": "strip",
         "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
@@ -10138,6 +10459,134 @@
   },
   {
     "head": {
+      "filters": [
+        {
+          "field": "standing",
+          "note": "needs you",
+          "side": "2",
+          "value": "needs"
+        },
+        {
+          "field": "standing",
+          "note": "stuck",
+          "side": "1",
+          "value": "stuck"
+        },
+        {
+          "field": "standing",
+          "note": "paused",
+          "side": "1",
+          "value": "paused"
+        },
+        {
+          "field": "standing",
+          "note": "moving",
+          "side": "3",
+          "value": "moving"
+        },
+        {
+          "field": "standing",
+          "note": "quiet",
+          "side": "3",
+          "value": "quiet"
+        },
+        {
+          "field": "standing",
+          "note": "dormant",
+          "side": "1",
+          "value": "dormant"
+        },
+        {
+          "field": "standing",
+          "note": "out of reach",
+          "side": "1",
+          "value": "unreachable"
+        },
+        {
+          "field": "machine",
+          "note": "harbour",
+          "side": "5",
+          "value": "harbour"
+        },
+        {
+          "field": "machine",
+          "note": "heron",
+          "side": "3",
+          "value": "heron"
+        },
+        {
+          "field": "machine",
+          "note": "osprey",
+          "side": "2",
+          "value": "osprey"
+        },
+        {
+          "field": "machine",
+          "note": "dory",
+          "side": "1",
+          "value": "dory"
+        },
+        {
+          "field": "machine",
+          "note": "tern",
+          "side": "1",
+          "value": "tern"
+        },
+        {
+          "field": "repository",
+          "note": "kelp",
+          "side": "7",
+          "value": "kelp"
+        },
+        {
+          "field": "repository",
+          "note": "charts",
+          "side": "3",
+          "value": "charts"
+        },
+        {
+          "field": "network",
+          "note": "Reef Survey",
+          "side": "4",
+          "value": "ties.reef02"
+        },
+        {
+          "field": "network",
+          "note": "Tide Tables",
+          "side": "3",
+          "value": "tides"
+        },
+        {
+          "field": "network",
+          "note": "Lamps",
+          "side": "2",
+          "value": "lamps"
+        },
+        {
+          "field": "network",
+          "note": "watch",
+          "side": "1",
+          "value": "watch"
+        }
+      ],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "graph": {
         "shape": "strip",
         "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
@@ -11419,6 +11868,56 @@
   },
   {
     "head": {
+      "filters": [
+        {
+          "field": "standing",
+          "note": "needs you",
+          "side": "1",
+          "value": "needs"
+        },
+        {
+          "field": "standing",
+          "note": "moving",
+          "side": "1",
+          "value": "moving"
+        },
+        {
+          "field": "machine",
+          "note": "heron",
+          "side": "1",
+          "value": "heron"
+        },
+        {
+          "field": "machine",
+          "note": "osprey",
+          "side": "1",
+          "value": "osprey"
+        },
+        {
+          "field": "network",
+          "note": "Tide Tables",
+          "side": "1",
+          "value": "tides"
+        }
+      ],
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ],
       "graph": {
         "shape": "strip",
         "values": [1.0, 0.6],
@@ -11775,6 +12274,317 @@
         }
       ],
       "thing": "carry:s-skif01:2026-12-13T20:00:00.000Z"
+    }
+  },
+  {
+    "head": {
+      "filters": [],
+      "graph": {
+        "shape": "strip",
+        "values": [0.6, 0.6],
+        "warn": false
+      },
+      "said": "2 of 2 moving",
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ]
+    },
+    "key": "head:lens/standing/moving/filter/heron/sort/age",
+    "kind": "head"
+  },
+  {
+    "key": "row:lens/standing/moving/filter/heron/sort/age:asked",
+    "kind": "row",
+    "row": {
+      "acts": [],
+      "depth": 0,
+      "hue": "muted",
+      "key": "row:lens/standing/moving/filter/heron/sort/age:asked",
+      "kind": "heading",
+      "name": "heron · newest first",
+      "order": 1024,
+      "place": "lens/standing/moving/filter/heron/sort/age",
+      "side": [
+        {
+          "said": "2 of 3"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:lens/standing/moving/filter/heron/sort/age:cell:REEF02",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/REEF02"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "favourite"
+          },
+          "key": "verb:agent:favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF02"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "carry",
+            "quest": "QEST-20261204-REEF02",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "ask": {
+            "address": "REEF02",
+            "ask": "stop"
+          },
+          "key": "verb:agent:stop"
+        },
+        {
+          "copy": "QEST-20261204-REEF02",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF02",
+      "glyph": "agent",
+      "held": {
+        "address": "REEF02",
+        "favourite": false,
+        "machine": "heron",
+        "session": "s-reef02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/standing/moving/filter/heron/sort/age:cell:REEF02",
+      "kind": "cell",
+      "name": "Reef Survey",
+      "note": [
+        {
+          "said": "running cargo test"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/standing/moving/filter/heron/sort/age",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
+        }
+      ],
+      "thing": "cell:REEF02"
+    }
+  },
+  {
+    "key": "row:lens/standing/moving/filter/heron/sort/age:cell:TIDE01",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "switch"
+          },
+          "key": "verb:agent:switch"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
+          "key": "verb:agent:talk"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/TIDE01"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
+          "key": "verb:agent:favourite",
+          "wordState": "favourite"
+        },
+        {
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
+          "key": "verb:agent:pause"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
+          "key": "verb:agent:carry"
+        },
+        {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
+          "key": "verb:agent:stop"
+        },
+        {
+          "copy": "QEST-20261203-TIDE01",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
+      "held": {
+        "address": "TIDE01",
+        "favourite": true,
+        "machine": "heron",
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/standing/moving/filter/heron/sort/age:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 3072,
+      "place": "lens/standing/moving/filter/heron/sort/age",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797249240000
+        },
+        {
+          "keep": 1,
+          "said": "$7.88"
+        }
+      ],
+      "thing": "cell:TIDE01"
+    }
+  },
+  {
+    "head": {
+      "filters": [],
+      "graph": {
+        "shape": "strip",
+        "values": [],
+        "warn": false
+      },
+      "said": "none",
+      "sorts": [
+        {
+          "note": "costliest first",
+          "value": "spend"
+        },
+        {
+          "note": "fullest first",
+          "value": "context"
+        },
+        {
+          "note": "newest first",
+          "value": "age"
+        },
+        {
+          "note": "latest turn first",
+          "value": "turn"
+        }
+      ]
+    },
+    "key": "head:lens/standing/moving/filter/harbour",
+    "kind": "head"
+  },
+  {
+    "key": "row:lens/standing/moving/filter/harbour:asked",
+    "kind": "row",
+    "row": {
+      "acts": [],
+      "depth": 0,
+      "hue": "muted",
+      "key": "row:lens/standing/moving/filter/harbour:asked",
+      "kind": "heading",
+      "name": "harbour",
+      "order": 1024,
+      "place": "lens/standing/moving/filter/harbour",
+      "side": [
+        {
+          "said": "none of 3"
+        }
+      ]
     }
   }
 ]

@@ -1976,6 +1976,74 @@ def test_a_page_held_under_a_lens_follows_its_cell_out_of_the_lens(shell: Shell)
     held_page_follows_its_cell_to_work(shell, held)
 
 
+def test_a_lens_takes_filter_and_sort_and_says_what_it_was_asked_for(shell: Shell) -> None:
+    """A lens takes :filter and :sort, the daemon keeping and ordering, and says what it was asked.
+
+    A session among hundreds isn't found by reading a lens down, so each lens of cells takes
+    `:filter` with a standing, a machine, a repository or a network and `:sort` with spend,
+    context, age or turn, and then leads with a row saying what it is filtered and ordered by
+    (B3QV1X, 2026-12-18). The step he holds is made again watching the place the daemon serves
+    the lens so asked at, so he steps nowhere; either command alone puts its half back; a word
+    that names nothing says so in words, never an empty place; and an order the lens doesn't
+    take is refused on the line, as Vim refuses an argument, and asks nothing.
+    """
+    name = "Listening Quest"
+    held = ["agents", "Cells", "Quiet"]
+    opened(shell)
+    shell.step_in()
+    shell.down_to("Quiet")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == held and name in shown["rows"])
+    plain = shell.showing()["rows"]
+
+    def asked(line: str, leads: str | None) -> list[str]:
+        """Run `line` on the : line and give the lens's rows once they lead with `leads`."""
+        shell.normal()
+        shell.send_chars(f":{line}")
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == line)
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == held
+                and shown["command"] is None
+                and (shown["rows"] == plain if leads is None else shown["rows"][:1] == [leads])
+            )
+        )
+        return cast("list[str]", shell.showing()["rows"])
+
+    # The lens asked for is another place than the one the step showed, and its answer comes a
+    # frame after the ask: that is the place being made, as it ships, so its rows lead with
+    # what it was asked for and hold no cell of the lens before. The bound, off for every
+    # other case, is set far out, since no check judges how soon a builder answers.
+    shell.as_account(shell.ipc("makingWithin", "600000"))
+    try:
+        ordered = asked("sort age", "newest first")
+        assert sorted(ordered[1:]) == sorted(plain), f"an order lost or gained a cell: {ordered}"
+        turned = asked("sort!", "oldest first")
+        assert sorted(turned[1:]) == sorted(plain), f"an order turned lost or gained one: {turned}"
+        unknown = "no standing, machine, repository or network is called nowhere-at-all"
+        none = asked("filter nowhere-at-all", f"{unknown} \u00b7 oldest first")
+        assert len(none) == 1, f"a word that names nothing kept a cell, or said no row: {none}"
+        asked("filter", "oldest first")
+        kept = asked("filter quiet", "quiet \u00b7 oldest first")
+        assert sorted(kept[1:]) == sorted(plain), f"the quiet, filtered to the quiet: {kept}"
+        asked("sort", "quiet")
+        asked("filter", None)
+        shell.normal()
+        shell.send_chars(":sort weight")
+        shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "sort weight")
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["commandSaid"] == "E475: Invalid argument: weight"
+                and shown["held"] == held
+                and shown["rows"] == plain
+            )
+        )
+    finally:
+        shell.as_account(shell.ipc("makingWithin", "0"))
+
+
 def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -> None:
     """A cell's page come back to by Ctrl+O, past a door gone through from it, follows the cell.
 

@@ -277,6 +277,48 @@ fn a_lens_folds_at_twelve_and_its_fold_lists_fifty() {
     }
 }
 
+/// A lens asked for a filter or an order is bounded as any: the row
+/// that says what it was asked for, twelve and its fold, and fifty in
+/// its fold's place; its headline offers fifty values at the most.
+#[test]
+fn a_lens_filtered_or_ordered_folds_at_twelve_too() {
+    let lenses = [
+        "lens/costliest/filter/m3",
+        "lens/costliest/filter/shoal moving",
+        "lens/machine/m3/sort/spend!",
+        "lens/network/repo.shoal/filter/m2/sort/age",
+    ];
+    for size in SIZES {
+        for lens in lenses {
+            let (shown, took) = rows(size, lens);
+            println!("{lens} at {size} cells: {shown} rows in {took:?}");
+            assert_eq!(
+                shown,
+                SHOWN_MOST + 2,
+                "{lens} at {size} cells shows what it was asked for, twelve and its fold"
+            );
+            let (rest, _) = rows(size, &format!("{lens}/rest"));
+            assert_eq!(rest, REST_MOST + 1, "{lens}'s fold at {size} cells");
+        }
+        let (inputs, now) = held(size);
+        let mut watched = Watched::default();
+        watched.add("lens/costliest".to_owned());
+        let moved = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
+            let desk = Desk::default();
+            let realm = Realm::of(&inputs, known, now).at(&desk).named("shoal");
+            Ready::default().take(&realm, &watched)
+        });
+        let head = moved.changed.iter().find(|record| record["kind"] == "head");
+        let offered = head.and_then(|head| head["head"]["filters"].as_array());
+        assert!(
+            offered
+                .is_some_and(|offered| !offered.is_empty()
+                    && offered.len() <= crate::lens_asked::OFFERED_MOST),
+            "the costliest's headline at {size} cells offers some values and fifty at the most"
+        );
+    }
+}
+
 /// Fifty rows is the most a search makes, whatever it finds, at home's
 /// size as at thousands: at 161 cells those fifty cost 3.2 ms, about 48
 /// µs a row, where one making of today's rows costs 6 to 8 and the top

@@ -1808,8 +1808,19 @@ works the same way everywhere.
   of cells, a network's, a machine's, a count's, is one lens: one order
   (needs you, stuck, paused, moving, quiet, dormant, out of reach,
   ended; inside one, last spoke first), twelve rows and then one row
-  that counts the rest and opens them. Typing finds any cell from
-  anywhere, fifty at the most. The top's Cells row is where the cursor
+  that counts the rest and opens them. A lens of hundreds isn't read
+  down either, so each takes the launcher's own two commands: `:filter`
+  with a standing, a machine, a repository or a network, several
+  narrowing together, and `:sort` with spend, context, age or turn,
+  `:sort!` the other way, Tab completing each from what there is now
+  with how many cells it keeps. The lens then leads with one row that
+  says what it is filtered and ordered by and how many of how many it
+  holds ("heron · newest first", "2 of 3"), a filter that keeps nothing
+  says so there in words, a cell with no such figure comes last and
+  never as nought, and either command alone puts its half back. The
+  daemon filters and orders; the shell passes the words and draws, and
+  keeps the ask only while he stands in that lens. Typing finds any
+  cell from anywhere, fifty at the most. The top's Cells row is where the cursor
   rests, and its drawer names up to three that need him and the three
   he was with last, so the place opens on his work and not on a census.
 - **A cell stands one of eight ways,** said by one rule everywhere a

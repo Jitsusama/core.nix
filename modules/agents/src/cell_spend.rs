@@ -66,8 +66,9 @@ const STALE_MS: i64 = 15 * 60 * 1000;
 /// When the cell of `presence` began, as its harness stamps it: a
 /// conversation held in pi's host by when the host opened it, since
 /// its owner is the host, which began long before; any other by its
-/// own process's start.
-fn began(presence: &Value) -> &Value {
+/// own process's start. Open to the crate, since a lens ordered by
+/// age orders by the same moment (`lens.rs`).
+pub(crate) fn began(presence: &Value) -> &Value {
     let hosted = &presence["hosted"];
     if matches!(hosted, Value::Null | Value::Bool(false)) {
         &presence["owner"]["startedAt"]

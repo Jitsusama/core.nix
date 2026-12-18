@@ -352,7 +352,8 @@ in
   # daemon's rows under the row, a door to another thing's page, or a place of
   # the launcher's own, and every step the seam's rows serve is one of them, as
   # modules/quickshell/tests/mycelium.qml holds launcher/Mycelium.js to it in
-  # Qt's own engine, over modules/agents/contract/places.json.
+  # Qt's own engine, over modules/agents/contract/places.json, and
+  # launcher/MyceliumLens.js to what a lens's name says it is asked for.
   a-step-of-agents-goes-where-its-place-says =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -362,7 +363,10 @@ in
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../agents/contract/places.json} places.json
       cp ${../mycelium-link/places.txt} places.txt
-      ${copied [ "launcher/Mycelium.js" ]}
+      ${copied [
+        "launcher/Mycelium.js"
+        "launcher/MyceliumLens.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}

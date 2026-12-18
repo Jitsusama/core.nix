@@ -9,6 +9,7 @@
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/Mycelium.js" as Mycelium
+import "launcher/MyceliumLens.js" as Lens
 
 QtObject {
     Component.onCompleted: Expect.run(cases)
@@ -48,15 +49,59 @@ QtObject {
             "machine/heron/machines", "network/ties.reef02/networks",
             "network/ties.reef02/machines", "cell/TIDE01/networks", "cell/TIDE01/started",
             "health", "footprint", "carried",
-            "footprint/machines", "footprint/disk", "footprint/node"])
+            "footprint/machines", "footprint/disk", "footprint/node",
+            "lens/standing/moving/filter/heron kelp", "lens/costliest/sort/age!",
+            "lens/network/repo.kelp/filter/heron/sort/spend/rest", "lens/network/rest",
+            "lens/machine/filter/sort/age"])
             Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
         for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
             "machines/heron", "health/cells", "health/links", "quest/QEST-20261203-TIDE01",
             "cells/TIDE01",
-            "lens", "lens//moving", "cell/TIDE01/machines", "machine/heron/cells",
+            "lens", "lens/standing/moving/filter/heron/sort/age/rest/rest",
+            "cell/TIDE01/machines", "machine/heron/cells",
             "network//machines"])
             Expect.expect(`the daemon serves no ${JSON.stringify(place)}`,
                 !Mycelium.served(place), "served");
+
+        Expect.same("a lens's name says its holder, then what it keeps, its order and its fold",
+            Lens.of("lens/network/repo.kelp/filter/heron moving/sort/spend!/rest"),
+            { base: "lens/network/repo.kelp", filter: ["heron", "moving"], order: "spend!",
+                folds: true });
+        Expect.same("and one asked nothing is its own base", Lens.of("lens/costliest"),
+            { base: "lens/costliest", filter: [], order: "", folds: false });
+        Expect.same("a network called rest is a holder, never a fold",
+            Lens.of("lens/network/rest"),
+            { base: "lens/network/rest", filter: [], order: "", folds: false });
+        // Mycelium.js takes any name under `lens` of a lens's length as served, since the
+        // daemon answers one that is no lens's with no row; what a lens is, is read here.
+        for (const place of ["cells", "lens", "lens//moving", "lens/standing",
+            "lens/costliest/filter", "lens/costliest/sort/age/filter/heron",
+            "lens/costliest/rest/rest", "lens/costliest/heron"])
+            Expect.same(`${JSON.stringify(place)} is no lens`, Lens.of(place), null);
+        Expect.same("a machine called filter is a holder, never a filter with no words",
+            Lens.of("lens/machine/filter/sort/age"),
+            { base: "lens/machine/filter", filter: [], order: "age", folds: false });
+        Expect.same("a lens asked for is named by its words in lower case, each once, then "
+            + "its order", Lens.asked("lens/standing/moving", ["Heron", " kelp heron"],
+                "age!"), "lens/standing/moving/filter/heron kelp/sort/age!");
+        Expect.same("a word's colon and slash are written as a part writes them, and read "
+            + "back", [Lens.asked("lens/costliest", ["tree.kelp:joel/lamps"], ""),
+                Lens.of("lens/costliest/filter/tree.kelp%3Ajoel%2Flamps").filter],
+            ["lens/costliest/filter/tree.kelp%3Ajoel%2Flamps", ["tree.kelp:joel/lamps"]]);
+        Expect.same("and one asked for neither is the lens",
+            Lens.asked("lens/costliest", [], ""), "lens/costliest");
+        Expect.same(":sort with a word orders by it, with a ! the other way round; alone "
+            + "it puts the lens's own order back; a ! alone turns the order asked round, "
+            + "and back, and with none asked has nothing to turn",
+            [Lens.ordered("", "Age", false), Lens.ordered("spend", "age", true),
+                Lens.ordered("age!", "", false), Lens.ordered("age", "", true),
+                Lens.ordered("age!", "", true), Lens.ordered("", "", true)],
+            ["age", "age!", "", "age!", "age", null]);
+        Expect.same("a lens asked for is its holder's, as the lens is",
+            [Mycelium.thingOf("lens/network/repo.kelp/filter/heron/sort/age"),
+                Mycelium.thingOf("lens/standing/moving/filter/heron"),
+                Mycelium.catalogued("lens/costliest/sort/age")],
+            ["network:repo.kelp", "", "list"]);
 
         Expect.same("AI Spend is the launcher's collection", Mycelium.ours("spend"),
             { collection: "spend" });

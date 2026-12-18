@@ -828,7 +828,20 @@
         "stuckUnsaid": "it says it is stuck, and not why",
         "toFind": "{count} more · type to find",
         "toReopen": "{count} to reopen",
-        "writtenTo": "written to {time} · waiting for its reply"
+        "writtenTo": "written to {time} · waiting for its reply",
+        "heldOf": "{held} of {all}",
+        "noneOf": "none of {all}",
+        "filterUnknown": "no standing, machine, repository or network is called {word}",
+        "sortSpend": "costliest first",
+        "sortSpendTurned": "cheapest first",
+        "sortContext": "fullest first",
+        "sortContextTurned": "emptiest first",
+        "sortAge": "newest first",
+        "sortAgeTurned": "oldest first",
+        "sortTurn": "latest turn first",
+        "sortTurnTurned": "longest since a turn first",
+        "begun": "begun {time} ago",
+        "lastTurn": "last turn {time} ago"
       },
       "term": "Agents/cell",
       "verb": "more"

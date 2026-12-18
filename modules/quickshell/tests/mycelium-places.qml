@@ -11,7 +11,9 @@ pragma ComponentBehavior: Bound
 // its page holds its parts, a cell, a network and a machine on it each a
 // door, which lands under that thing's part of the top; the shell says he
 // went; a search is the daemon's, a cell no watch serves among what it
-// found; and the shut launcher watches Home's one record, paced. It exits 0
+// found; the shut launcher watches Home's one record, paced; and a lens
+// takes :filter and :sort, the step held made again watching the lens so
+// asked, last since each asked lens is one more place kept. It exits 0
 // once every case holds, and otherwise 1, saying which didn't. Long because
 // it is one walk through the places over one stand-in daemon, each case
 // starting from the step the one before left held: split, each part would
@@ -491,6 +493,24 @@ ShellRoot {
             held = held.concat([{ row: row }]);
         }
 
+        function back() {
+            held = held.slice(0, -1);
+        }
+
+        // What the command line was given to say, and whether as a failure.
+        property var commandSaid: []
+
+        function commandSay(words, failed) {
+            commandSaid = commandSaid.concat([[words, failed]]);
+        }
+
+        // Each source that said the place the step shows is asked for anew.
+        property var placesAsked: []
+
+        function placeAsked(source) {
+            placesAsked = placesAsked.concat([source.settings.name]);
+        }
+
         // No frame is drawn here, so what waits on one runs at once, but where a case draws
         // each frame itself (`framing`), as the one that paces a cell's acts made ahead.
         property bool framing: false
@@ -785,6 +805,12 @@ ShellRoot {
             shownAlone();
         else if (waiting === "a new connection")
             shownAgain();
+        else if (waiting === "a lens's rows")
+            lensAsked();
+        else if (waiting === "a lens filtered and ordered")
+            lensFiltered();
+        else if (waiting === "a lens filtered to nothing")
+            lensEmptied();
     }
 
     function named(rows, name) {
@@ -1343,6 +1369,155 @@ ShellRoot {
         root.away = true;
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         theLauncher.enter(root.healthRow);
+    }
+
+    // The row of Cells that steps to the lens of the moving, as Cells offers it now, and
+    // the steps holding it: the launcher makes a step it holds again of the row the step
+    // above offers now under its key (Held.js's remade), which no launcher stood in does.
+    function lensRow() {
+        return named(root.cellsRow.verbs(), "Moving");
+    }
+    function lensHeld() {
+        theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.cellsRow },
+            { row: lensRow() }];
+        return theLauncher.held[2].row;
+    }
+    // What a command is run with, as the line calls it.
+    function called(arg, bang) {
+        return { name: "", bang: bang === true, arg: arg, things: [], count: 0 };
+    }
+    // The cells a place lists as the seam serves them, by name in the order served.
+    function cellsServed(place) {
+        return records.filter(one => one.kind === "row" && one.row.place === place
+            && one.row.kind === "cell").sort((one, other) => one.row.order - other.row.order)
+            .map(one => one.row.name);
+    }
+
+    // A lens gives the line :filter and :sort while he stands in it. The daemon keeps,
+    // orders and counts: the shell names the place it serves the lens filtered and
+    // ordered at, which the row that steps to the lens then watches in its stead.
+    readonly property string moving: "lens/standing/moving"
+    property var lensTide: null
+    function lensAsked() {
+        const lens = theLauncher.held[2].row;
+        const rows = lens.verbs();
+        if (rows.length < 3)
+            return;
+        const [filter, sort] = lens.commands();
+        Expect.same("a lens gives the line :filter and :sort while he stands in it, a ! "
+            + "taken by :sort alone",
+            lens.commands().map(one => [one.command, one.short, one.title, one.bang]),
+            [["filter", "filt", "Show Only Some Cells", false],
+                ["sort", "sor", "Order the Cells", true]]);
+        Expect.same("Tab offers after :filter what the lens's headline says would narrow it, "
+            + "each by its word, what it is, what it's called and how many cells it keeps",
+            filter.args("").map(one => [one.value, one.field, one.note, one.side]),
+            [["heron", "machine", "heron", "2"], ["osprey", "machine", "osprey", "1"],
+                ["tides", "network", "Tide Tables", "2"],
+                ["ties.reef02", "network", "Reef Survey", "2"],
+                ["lamps", "network", "Lamps", "1"]]);
+        Expect.same("but for a word typed already",
+            filter.args("Heron ").map(one => one.value),
+            ["osprey", "tides", "ties.reef02", "lamps"]);
+        Expect.same("and after :sort the orders the headline says it takes, each saying "
+            + "which way it goes", sort.args,
+            [{ value: "spend", note: "costliest first" },
+                { value: "context", note: "fullest first" },
+                { value: "age", note: "newest first" },
+                { value: "turn", note: "latest turn first" }]);
+        theLauncher.commandSaid = [];
+        theLauncher.placesAsked = [];
+        sort.run(called("weight"));
+        sort.run(called("", true));
+        sort.run(called(""));
+        Expect.same("an order the lens doesn't take, a ! with no order to turn round and "
+            + "the order it has already are no ask: the first two are refused in Vim's "
+            + "words, and none makes its row again or tells the launcher of a place",
+            [theLauncher.commandSaid, lensRow() === lens, theLauncher.placesAsked],
+            [[["E475: Invalid argument: weight", true], ["E471: Argument required", true]],
+                true, []]);
+        const before = places.moved;
+        sort.run(called("Age"));
+        const ordered = lensRow();
+        Expect.same(":sort has the row that steps to the lens made again under its key, "
+            + "watching the lens ordered, and says its rows moved",
+            [ordered !== lens, ordered.key === lens.key, ordered.watches,
+                places.moved > before], [true, true, `${root.moving}/sort/age`, true]);
+        Expect.same("and tells the launcher its place is asked for anew, so the rows are "
+            + "drawn in the lens's order and not held still in the one before",
+            theLauncher.placesAsked, ["agents"]);
+        ordered.commands()[0].run(called(" Heron  heron"));
+        Expect.same(":filter keeps the order asked, its words in lower case and each once",
+            lensRow().watches, `${root.moving}/filter/heron/sort/age`);
+        root.lensTide = named(rows, "Tide Tables");
+        root.waiting = "a lens filtered and ordered";
+        lensHeld();
+    }
+
+    // The lens asked for, drawn as served: the row saying what it is filtered and ordered
+    // by and how many of how many it holds, then its cells, each as it is in the lens.
+    function lensFiltered() {
+        const lens = theLauncher.held[2].row;
+        const rows = lens.verbs();
+        if (rows.length < 3)
+            return;
+        const asked = `${root.moving}/filter/heron/sort/age`;
+        Expect.same("the lens asked for is watched as any place a step holds, and leads "
+            + "with what it is filtered and ordered by and how many of how many it holds, "
+            + "a heading no selection rests on",
+            [watching().includes(`row+head of ${asked}`), rows[0].name, rows[0].side,
+                rows[0].heading], [true, "heron \u00b7 newest first", "2 of 3", true]);
+        const tide = named(rows, "Tide Tables");
+        Expect.same("then its cells in the order served, each doing by Return and holding "
+            + "by its step what it does in the lens",
+            [names(rows.slice(1)), tide.returns?.key, tide.watches,
+                tide.operands().map(one => one.wordsId ?? one.key)],
+            [cellsServed(asked), root.lensTide.returns?.key, root.lensTide.watches,
+                root.lensTide.operands().map(one => one.wordsId ?? one.key)]);
+        lens.commands()[1].run(called("", true));
+        const turned = lensRow().watches;
+        lensRow().commands()[1].run(called(""));
+        const unordered = lensRow().watches;
+        lensRow().commands()[0].run(called("harbour"));
+        const narrowed = lensRow().watches;
+        lensRow().commands()[0].run(called(""));
+        Expect.same(":sort! alone turns the order asked round, :sort alone puts the lens's "
+            + "own back, :filter narrows what is kept by one word more, and :filter alone "
+            + "keeps every cell again", [turned, unordered, narrowed, lensRow().watches],
+            [`${root.moving}/filter/heron/sort/age!`, `${root.moving}/filter/heron`,
+                `${root.moving}/filter/heron harbour`, root.moving]);
+        lensRow().commands()[0].run(called("harbour"));
+        root.waiting = "a lens filtered to nothing";
+        lensHeld();
+    }
+
+    // A filter that keeps no cell is the one row saying so; from a lens's fold the lens
+    // itself is asked; and a lens left is asked nothing.
+    function lensEmptied() {
+        const lens = theLauncher.held[2].row;
+        const rows = lens.verbs();
+        if (rows.length < 1)
+            return;
+        const asked = `${root.moving}/filter/harbour`;
+        Expect.same("a filter that keeps no cell lists the one row saying what it was "
+            + "filtered by and that none of how many are, never an empty place",
+            rows.map(row => [row.name, row.side, row.heading]),
+            [["harbour", "none of 3", true]]);
+        const fold = Object.assign({ key: "fold" }, places.lensStep(`${asked}/rest`));
+        theLauncher.held = theLauncher.held.concat([{ row: fold }]);
+        fold.commands()[1].run(called("spend"));
+        Expect.same("from a lens's fold the lens itself is asked, by its own headline's "
+            + "orders, and he is stepped back to it",
+            [fold.watches, theLauncher.held.length, lensRow().watches],
+            [`${asked}/rest`, 3, `${asked}/sort/spend`]);
+        lensHeld();
+        Expect.same("a lens is asked for as long as a step holds it",
+            lensRow().watches, `${asked}/sort/spend`);
+        theLauncher.held = theLauncher.held.slice(0, 2);
+        Expect.same("and left, it is the lens as served, stepped into anew",
+            lensRow().watches, root.moving);
+        root.waiting = "the end";
+        Qt.callLater(() => Qt.exit(0));
     }
 
     // A link's walk to a cell Cells doesn't list: Cells, then its page, which Cells offers
@@ -2342,7 +2517,12 @@ ShellRoot {
             return;
         Expect.same("a new connection is told again what the launcher shows, as it stands",
             shownSaid().slice(root.shownBefore), [[null, skiffOut]]);
-        root.waiting = "the end";
-        Qt.callLater(() => Qt.exit(0));
+        // The last cases, since each lens asked for is one more place kept, and the cases
+        // before read the places their own steps left kept.
+        theLauncher.selected = null;
+        theLauncher.restsOn = null;
+        root.away = false;
+        root.waiting = "a lens's rows";
+        lensHeld();
     }
 }
