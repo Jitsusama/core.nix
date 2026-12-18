@@ -324,6 +324,42 @@ describe("the first run's wait for the servers a session had", () => {
 		expect(began).toBe("after the wait");
 	});
 
+	it("still waits for a project's where asking pi whether it trusts it fails, as a stale context's ask does", async () => {
+		const ctx = {
+			...had("mcp__docs"),
+			isProjectTrusted: () => {
+				throw new Error("this context is stale");
+			},
+		};
+		mkdirSync(join(ctx.cwd, ".pi"), { recursive: true });
+		writeFileSync(
+			join(ctx.cwd, ".pi", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
+		);
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
+
+		const began = await begins(() => fire("before_agent_start", run, ctx));
+
+		expect(began).toBe("after the wait");
+	});
+
+	it("reads a project's file in the folder the run names, where its context names none", async () => {
+		const { cwd, ...nowhere } = had("mcp__docs");
+		mkdirSync(join(cwd, ".pi"), { recursive: true });
+		writeFileSync(
+			join(cwd, ".pi", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: "docs-server" } } }),
+		);
+		const there = { ...run, systemPromptOptions: { sections: {}, cwd } };
+		const { fire } = activate(["bash"], {}, { servers: () => [] });
+
+		const began = await begins(() =>
+			fire("before_agent_start", there, nowhere),
+		);
+
+		expect(began).toBe("after the wait");
+	});
+
 	it("waits as it did where pi can't say what it has registered", async () => {
 		const { fire } = activate(
 			["bash"],
