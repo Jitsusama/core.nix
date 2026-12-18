@@ -17,6 +17,7 @@ import {
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	type Packed,
 	type ParkLine,
 	parkRetired,
 } from "../../../../lib/internal/carry/park-retired.ts";
@@ -70,6 +71,8 @@ const SESSION = "01a19111-retired";
 const PACKED = "2026-12-18T14:00:00.000Z";
 const SINCE = "2026-12-18T15:00:00.000Z";
 const NEWER = "2026-12-18T16:00:00.000Z";
+/** When its node laid the claim on the park made at {@link PACKED}. */
+const CLAIMED = "2026-12-18T14:20:00.123456789Z";
 
 /**
  * The machine a session packed parked at {@link PACKED} left, its
@@ -104,21 +107,26 @@ function left() {
 		writeFileSync(file, "kept while it slept\n");
 	}
 	const marker = parkedPath(SESSION, from.park);
-	const retires = () =>
-		parkRetired({
-			hypha: HYPHA,
-			session: SESSION,
-			packed: PACKED,
-			from,
-			self: 4242,
-		});
+	const retiring = (packed: Packed) => () =>
+		parkRetired({ hypha: HYPHA, session: SESSION, packed, from, self: 4242 });
+	const retires = retiring({ at: PACKED });
+	const retiresClaimed = retiring({ claimed: CLAIMED });
 	const parksAgain = (parkedAt: string) => () =>
 		markParked(parks(parkedAt), from.park);
 	const standing = () =>
 		(JSON.parse(readFileSync(marker, "utf8")) as Parked).parkedAt;
 	const aside = () =>
 		readdirSync(dirname(marker)).filter((name) => name.endsWith(".clearing"));
-	return { from, marker, beside, retires, parksAgain, standing, aside };
+	return {
+		from,
+		marker,
+		beside,
+		retires,
+		retiresClaimed,
+		parksAgain,
+		standing,
+		aside,
+	};
 }
 
 /** A link refused as a folder that takes none refuses it. */
@@ -179,6 +187,25 @@ describe("a park made between the retire's two looks", () => {
 		fsRaces.rename = parksAgain(SINCE);
 
 		const retired = retires();
+
+		expect(retired.well, "keeping it is no failure").toBe(true);
+		expect(retired.line, "it says the park is kept").toMatchObject({
+			kind: "park",
+			did: "kept",
+		} satisfies Partial<ParkLine>);
+		expect(standing(), "the park made since stands again").toBe(SINCE);
+		expect(
+			beside.filter((file) => !existsSync(file)),
+			"and what lies beside it is its own still",
+		).toEqual([]);
+		expect(aside(), "nothing is left set aside").toEqual([]);
+	});
+
+	it("is put back and kept where the retire goes by its node's claim, being made after it", () => {
+		const { retiresClaimed, parksAgain, standing, beside, aside } = left();
+		fsRaces.rename = parksAgain(SINCE);
+
+		const retired = retiresClaimed();
 
 		expect(retired.well, "keeping it is no failure").toBe(true);
 		expect(retired.line, "it says the park is kept").toMatchObject({
