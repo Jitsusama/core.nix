@@ -11,6 +11,7 @@ import "MarginCatFollows.js" as Follows
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatRests.js" as Rests
 import "MarginCatRounds.js" as Rounds
 import "MarginCatTrots.js" as Trots
 
@@ -214,7 +215,7 @@ QtObject {
                 waits.every(step => step.stands.puppy.past === 1 && step.stands.puppy.x === 760)],
             [[4], ["B"], true]);
         const long = Mail.script(close.steps[0].stands, Ledge.pace);
-        Follows.watches(long, 76);
+        Rests.watches(long, 76);
         expect("a long wait has a wag of his tail in it, and no hold of over 0.6 s",
             [long.steps.map(frames), long.steps.map(shape)],
             [[24, 8, 8, 36], ["B", "Wag", "B", "B"]]);
@@ -287,6 +288,26 @@ QtObject {
                 [gallop[0], gallop[3]].indexOf(fast[from + flat.length + 1].pose) >= 0
                 || !/Bolting/.test(fast[from + flat.length + 1].pose)],
             [true, "puppyPostingLanding", true]);
+        // A gap is under a stride of his gallop: he stood seven frames in his landing
+        // at each, stopped dead from his race (a real niri, 2026-12-18).
+        const strode = at => {
+            const all = Follows.jumps({ slow: 1, now: { puppy: { x: 1246 } },
+                screen: { top: 32 } }, Trots.way(1246, 46, Object.assign(Rounds.gaited(false),
+                { starts: true, stops: true, slowdown: 1, hurries: { out: 0, back: 0 } })),
+            [{ from: at, to: at + 32 }], false);
+            const up = all.filter(on => on.y > 0);
+            const lit = all.indexOf(up[0]);
+            const came = all.slice(lit - 1, lit + up.length + 7).map((on, nth, some) =>
+                (nth === 0 ? 0 : some[nth - 1].x - on.x)).slice(1);
+            return [all.slice(lit - 1, lit + up.length + 7).map(on => on.pose.slice(-1))
+                .join(""), Math.max(...up.map(on => on.y)), Math.min(...came),
+            all.some(on => /Landing/.test(on.pose))];
+        };
+        expect("at his race and his gallop he takes a gap in his stride: off his push, his "
+            + "flying drawing over it, down on his forelegs, gathered and on, no frame "
+            + "slower and no landing stood; at his canter he hops it yet",
+            [strode(700), strode(330), strode(300).slice(1)],
+            [["ABBBBBCCCDDDD", 4, 8, false], ["ABBBBCCCDDDA", 4, 6, false], [8, 0, true]]);
         const bears = ran(packed(1, true), 544, 4533);
         const lifted = Ledge.drawn(bears).filter(on => (on.stands.puppy.lifted ?? 0) > 0);
         const top = lifted.find(on => on.stands.puppy.pose === "puppyBearingTucked");
