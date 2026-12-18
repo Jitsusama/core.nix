@@ -11,8 +11,10 @@
  * first of the places it is given whose origin is the repository. A
  * write for a repository no place holds runs as it always did, since
  * most machines ask nothing of where one runs; where it then fails
- * with no answer from the host, what it wrote ends on how to give a
- * checkout.
+ * and nothing shows the host or the network failed it, what it wrote
+ * ends on how to give a checkout. A checkout once found is used for
+ * the repository's later writes while git still says it is one, so a
+ * run of writes walks the places once.
  *
  * Such a machine may refuse a mutation outright, and says so in its
  * settings rather than leaving each act to fail in the program's own
@@ -20,9 +22,12 @@
  * refuses it with {@link mutationRefused}.
  */
 
-import type { Exec, ExecResult } from "../exec/index.ts";
-import { namesOneRepository, remoteSpelledBy } from "../work/kept-checkout.ts";
-import type { RepoLocator } from "./change.ts";
+import type { Exec, ExecResult } from "../../exec/index.ts";
+import {
+	namesOneRepository,
+	remoteSpelledBy,
+} from "../../work/kept-checkout.ts";
+import type { RepoLocator } from "../change.ts";
 
 /** How writes to a code host go on this machine. */
 export interface HostWrites {
@@ -67,9 +72,29 @@ export interface CheckoutSearch {
 /** How the host's program says the host itself answered a call. */
 const HOST_ANSWERED = /\(HTTP \d{3}\)/;
 
+/** How a program says it never reached its host. */
+const HOST_UNREACHED =
+	/\b(?:error connecting|dial tcp|no such host|timed out|timeout)\b/i;
+
+/**
+ * Whether a failed call may have been refused for where it ran: it
+ * said why, and nothing it wrote shows the host answered (a status,
+ * or a body on stdout, as a refused GraphQL call leaves) or was never
+ * reached. A call that was killed says nothing and is none.
+ */
+function maybeRefusedHere(ran: ExecResult): boolean {
+	return (
+		ran.code !== 0 &&
+		ran.stderr.trim() !== "" &&
+		ran.stdout.trim() === "" &&
+		!HOST_ANSWERED.test(ran.stderr) &&
+		!HOST_UNREACHED.test(ran.stderr)
+	);
+}
+
 /** What a failed write that ran in no checkout of `key` ends on. */
 function noCheckoutOf(key: string): string {
-	return `This machine ran that in no checkout of ${key}: none was named, this session holds no tree of it and the folders its settings name as homes of repositories keep none. Where its host program takes a write only from one, give it one and ask again: name a checkout of it with \`repo\`, or cut a tree of it with \`work tree\`.`;
+	return `This machine found no checkout of ${key} to run that in, so it ran where pi does: of the checkout the call named, the one its review settings name, this session's trees and the folders its settings name as homes of repositories, git said of none that its origin is that repository. If its host program refused the write for where it ran, give it a checkout and ask again: name one with \`repo\`, or cut a tree of it with \`work tree\`.`;
 }
 
 /**
@@ -80,17 +105,30 @@ function noCheckoutOf(key: string): string {
 export function hostWritesIn(search: CheckoutSearch): HostWrites {
 	const anywhere: Exec = (command, args) => search.run(command, args);
 
+	/** The checkout each remote's last write ran in. */
+	const found = new Map<string, string>();
+
+	async function holds(folder: string, remote: string): Promise<boolean> {
+		const origin = await search
+			.run("git", ["-C", folder, "remote", "get-url", "origin"])
+			// A git that can't run in a folder proves no checkout there.
+			.catch(() => undefined);
+		return (
+			origin?.code === 0 && namesOneRepository(origin.stdout.trim(), remote)
+		);
+	}
+
 	async function checkoutOf(remote: string, repo: RepoLocator) {
+		const before = found.get(remote);
+		if (before !== undefined && (await holds(before, remote))) return before;
+		found.delete(remote);
 		for (const place of search.places) {
-			for (const folder of await place(repo)) {
-				const origin = await search
-					.run("git", ["-C", folder, "remote", "get-url", "origin"])
-					// A git that can't run in a folder proves no checkout there.
-					.catch(() => undefined);
-				if (
-					origin?.code === 0 &&
-					namesOneRepository(origin.stdout.trim(), remote)
-				) {
+			// A place that can't be read holds no checkout: the write still
+			// runs, by the places after it or as it always did.
+			const folders = await place(repo).catch(() => []);
+			for (const folder of folders) {
+				if (await holds(folder, remote)) {
+					found.set(remote, folder);
 					return folder;
 				}
 			}
@@ -108,7 +146,7 @@ export function hostWritesIn(search: CheckoutSearch): HostWrites {
 			}
 			return async (command, args) => {
 				const ran = await search.run(command, args);
-				if (ran.code === 0 || HOST_ANSWERED.test(ran.stderr)) return ran;
+				if (!maybeRefusedHere(ran)) return ran;
 				const heard = ran.stderr.replace(/\n+$/, "");
 				return {
 					...ran,
@@ -127,5 +165,5 @@ export function hostWritesIn(search: CheckoutSearch): HostWrites {
  * what was left as it was, as `o/r#7 was not marked ready`.
  */
 export function mutationRefused(does: string, left: string): string {
-	return `This machine's settings say its host program refuses mutations (review.hostMutations), and ${does} only by one, so ${left}. Ask a session on a machine whose settings don't say so to do it: \`mesh_send\` to \`need\`, saying the change and the act.`;
+	return `This machine's settings say its host program refuses mutations (review.hostMutations), and ${does} only by one, so ${left}. Ask the network for a session on a machine whose settings don't say so: \`mesh_send\` to \`need\`, \`about\` the repository, saying the change, the act and that this machine's host program refuses it.`;
 }

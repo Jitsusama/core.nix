@@ -92,6 +92,28 @@ describe("where the review tools' writes to a host run", () => {
 		expect(ranIn).toEqual(["/named"]);
 	});
 
+	it("is the checkout the review settings name, ahead of a tree the session holds", async () => {
+		mkdirSync(join(packageConfigPath(), ".."), { recursive: true });
+		writeFileSync(
+			packageConfigPath(),
+			JSON.stringify({
+				version: 1,
+				sections: {
+					review: {
+						repos: [{ match: "github:Harbour/world", path: "/settled" }],
+					},
+				},
+			}),
+		);
+		origins["/settled"] = WORLD;
+		sessionHolds("/tree");
+		origins["/tree"] = WORLD;
+
+		await write({ key: "github:Harbour/world" });
+
+		expect(ranIn).toEqual(["/settled"]);
+	});
+
 	it("is a tree the session asked for, where no checkout was named", async () => {
 		sessionHolds("/tree");
 		origins["/tree"] = WORLD;

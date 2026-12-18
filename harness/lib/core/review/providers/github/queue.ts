@@ -22,10 +22,10 @@
 import { graphqlFile } from "../../../../internal/github/graphql-file.ts";
 import { type Exec, run } from "../../../exec/index.ts";
 import type { ChangeRef } from "../../change.ts";
-import { type HostWrites, mutationRefused } from "../../host-writes.ts";
 import type { Landability } from "../../landing.ts";
 import type { MergeOutcome } from "../../provider.ts";
 import type { QueueState } from "../../queue.ts";
+import { type HostWrites, mutationRefused } from "../host-writes.ts";
 
 /** The GraphQL selection this module reads. */
 export const QUEUE_QUERY = graphqlFile(

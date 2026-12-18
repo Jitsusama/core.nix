@@ -38,12 +38,12 @@ import type {
 	Verdict,
 	WireReview,
 } from "../../conversation.ts";
+import type { ConversationFacet } from "../../provider.ts";
 import {
 	type HostWrites,
 	mutationRefused,
 	writesAnywhere,
-} from "../../host-writes.ts";
-import type { ConversationFacet } from "../../provider.ts";
+} from "../host-writes.ts";
 import { GHOST, ownerRepoFromKey } from "./claims.ts";
 
 /** Message id prefixes, naming which REST route owns the id. */
@@ -59,13 +59,13 @@ const THREADS_QUERY = graphqlFile(
 
 /**
  * Marks a review thread resolved. Its file holds the operation alone,
- * with no name and no comment line, and it is sent with the thread's
- * id as its one variable: the one form of a mutation a machine that
- * keeps its host program may still take.
+ * with no comment line, and it is sent with its name taken off and
+ * the thread's id as its one variable: the one form of a mutation a
+ * machine that keeps its host program may still take.
  */
 const RESOLVE_MUTATION = graphqlFile(
 	new URL("./resolve.graphql", import.meta.url),
-);
+).replace(/^mutation \w+/, "mutation");
 
 const UNRESOLVE_MUTATION = graphqlFile(
 	new URL("./unresolve.graphql", import.meta.url),
@@ -519,7 +519,7 @@ export function githubConversation(
 				: "";
 			if (!/^\d+$/.test(comment)) {
 				throw new Error(
-					`Thread ${thread.id} of ${ref.label} was read with no comment a REST route names, so no reply was posted. Read the change's threads again and reply to the thread as that read gives it.`,
+					`Thread ${thread.id} of ${ref.label} opens with a comment GitHub gave no number, and a reply hangs from that number, so no reply was posted. Say it as a comment on the change instead, naming the thread: \`review_say\` with \`comment\`.`,
 				);
 			}
 			return postJson(

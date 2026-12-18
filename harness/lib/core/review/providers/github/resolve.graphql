@@ -1,4 +1,4 @@
-mutation ($threadId: ID!) {
+mutation ResolveThread($threadId: ID!) {
 	resolveReviewThread(input: { threadId: $threadId }) {
 		thread {
 			id

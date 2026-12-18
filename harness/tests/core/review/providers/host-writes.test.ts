@@ -5,12 +5,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { ExecResult } from "../../../lib/core/exec/index.ts";
+import type { ExecResult } from "../../../../lib/core/exec/index.ts";
 import {
 	hostWritesIn,
 	type RepoLocator,
 	writesAnywhere,
-} from "../../../lib/core/review/index.ts";
+} from "../../../../lib/core/review/index.ts";
 
 const repo: RepoLocator = { key: "github:Harbour/world" };
 
@@ -109,8 +109,64 @@ describe("where a write to a host runs", () => {
 
 		expect(answered.code).toBe(1);
 		expect(answered.stderr).toBe(
-			"refused: not in a checkout\nThis machine ran that in no checkout of github:Harbour/world: none was named, this session holds no tree of it and the folders its settings name as homes of repositories keep none. Where its host program takes a write only from one, give it one and ask again: name a checkout of it with `repo`, or cut a tree of it with `work tree`.",
+			"refused: not in a checkout\nThis machine found no checkout of github:Harbour/world to run that in, so it ran where pi does: of the checkout the call named, the one its review settings name, this session's trees and the folders its settings name as homes of repositories, git said of none that its origin is that repository. If its host program refused the write for where it ran, give it a checkout and ask again: name one with `repo`, or cut a tree of it with `work tree`.",
 		);
+	});
+
+	it.each([
+		[
+			"the host answered with a body and no status",
+			'{"errors":[{"type":"NOT_FOUND"}]}',
+			"gh: Could not resolve to a node",
+		],
+		["the host was never reached", "", "error connecting to api.github.com"],
+		["the call was killed and said nothing", "", ""],
+	])("adds nothing where %s", async (_what, stdout, stderr) => {
+		const failed = { code: 1, stdout, stderr };
+		const { writes } = machine({}, [[]], failed);
+
+		expect(await (await writes.execFor(repo))("gh", WRITE)).toEqual(failed);
+	});
+
+	it("takes a place that can't be read as holding none", async () => {
+		const ran: (string | undefined)[] = [];
+		const writes = hostWritesIn({
+			run: async (command, _args, cwd) => {
+				if (command === "gh") ran.push(cwd);
+				return {
+					code: 0,
+					stdout: "https://github.com/Harbour/world",
+					stderr: "",
+				};
+			},
+			places: [
+				async () => {
+					throw new Error("records unreadable");
+				},
+				async () => ["/kept"],
+			],
+			refusesMutations: async () => false,
+		});
+
+		await (await writes.execFor(repo))("gh", WRITE);
+
+		expect(ran).toEqual(["/kept"]);
+	});
+
+	it("walks the places once for a run of writes to one repository", async () => {
+		const { writes, ran, asked } = machine(
+			{ "/kept": "https://github.com/Harbour/world" },
+			[[], ["/kept"]],
+		);
+
+		await (await writes.execFor(repo))("gh", WRITE);
+		await (await writes.execFor(repo))("gh", WRITE);
+
+		expect(asked).toEqual([0, 1]);
+		expect(ran.filter((each) => each.words.startsWith("gh"))).toEqual([
+			{ words: `gh ${WRITE.join(" ")}`, cwd: "/kept" },
+			{ words: `gh ${WRITE.join(" ")}`, cwd: "/kept" },
+		]);
 	});
 
 	it("adds nothing where the host itself answered the write", async () => {

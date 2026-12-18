@@ -27,11 +27,6 @@ import { isRecord } from "../../../../internal/record.ts";
 import { type Exec, run } from "../../../exec/index.ts";
 import type { Change, ChangeRef, RepoLocator } from "../../change.ts";
 import type { RerunOutcome } from "../../checks.ts";
-import {
-	type HostWrites,
-	mutationRefused,
-	writesAnywhere,
-} from "../../host-writes.ts";
 import type {
 	AuthoringFacet,
 	ChangeDraft,
@@ -40,6 +35,11 @@ import type {
 	MergeRequest,
 	SetEdit,
 } from "../../provider.ts";
+import {
+	type HostWrites,
+	mutationRefused,
+	writesAnywhere,
+} from "../host-writes.ts";
 import { askedAgain, type Wait, waited } from "./again.ts";
 import { githubChange, ownerRepoFromKey } from "./claims.ts";
 import { labelsAndAssignees } from "./fields.ts";
@@ -66,6 +66,19 @@ function slugOf(repo: RepoLocator): string {
  * the host failed on is asked again, a test's to shorten, and `writes`
  * how its machine's writes to the host go: as `exec` does, left out.
  */
+/** Why a move between draft and ready is refused where mutations are. */
+function draftRefused(ref: ChangeRef, draft: boolean): string {
+	return draft
+		? mutationRefused(
+				"GitHub returns a pull request to draft",
+				`${ref.label} was not returned to draft`,
+			)
+		: mutationRefused(
+				"GitHub marks a pull request ready",
+				`${ref.label} was not marked ready`,
+			);
+}
+
 export function githubAuthoring(
 	exec: Exec,
 	wait: Wait = waited,
@@ -401,6 +414,12 @@ export function githubAuthoring(
 			return proposalFrom(ref.repo, raw);
 		},
 
+		async setDraftRefused(ref: ChangeRef, draft: boolean) {
+			return (await writes.refusesMutations())
+				? draftRefused(ref, draft)
+				: undefined;
+		},
+
 		async setDraft(ref: ChangeRef, draft: boolean): Promise<void> {
 			// Not a field on the pull request. GitHub moves a change
 			// between draft and ready only through these two mutations,
@@ -409,17 +428,7 @@ export function githubAuthoring(
 			// request reads as not moved: on 17 December GitHub's GraphQL
 			// died on this five times in two minutes for one pull request.
 			if (await writes.refusesMutations()) {
-				throw new Error(
-					draft
-						? mutationRefused(
-								"GitHub returns a pull request to draft",
-								`${ref.label} was not returned to draft`,
-							)
-						: mutationRefused(
-								"GitHub marks a pull request ready",
-								`${ref.label} was not marked ready`,
-							),
-				);
+				throw new Error(draftRefused(ref, draft));
 			}
 			await askedAgain(
 				async () => {

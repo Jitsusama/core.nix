@@ -13,8 +13,8 @@
 import type { ProviderDeps } from "../../../exec/index.ts";
 import type { Capabilities } from "../../capabilities.ts";
 import type { Reaction } from "../../conversation.ts";
-import { type HostWrites, writesAnywhere } from "../../host-writes.ts";
 import type { ReviewProvider } from "../../provider.ts";
+import { type HostWrites, writesAnywhere } from "../host-writes.ts";
 import { githubAuthoring } from "./authoring.ts";
 import { githubChanges } from "./changes.ts";
 import {

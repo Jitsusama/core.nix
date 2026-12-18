@@ -98,7 +98,7 @@ export interface ReviewConfig {
 	 * (`review.hostMutations`): `refused` where the program that
 	 * reaches a code host is kept from sending one, so an act only a
 	 * mutation does is refused here before it is tried
-	 * (`host-writes.ts`). Left out, the program takes them.
+	 * (`providers/host-writes.ts`). Left out, the program takes them.
 	 */
 	hostMutations?: "refused";
 }

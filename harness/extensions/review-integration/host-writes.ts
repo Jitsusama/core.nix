@@ -25,13 +25,7 @@ import {
 import { repositoryHomesHere } from "../../lib/internal/room/repository-homes.ts";
 import { REVIEW_COMMANDS } from "./commands.ts";
 import { loadReviewConfig } from "./config.ts";
-import { ownWorktreePaths } from "./work.ts";
-
-/**
- * How long git may take to say a folder's origin. It reads local
- * config, so this bounds a git that hangs rather than one that works.
- */
-const ORIGIN_PROBE_MS = 5_000;
+import { ownWorktreePaths, REMOTE_PROBE_MS } from "./work.ts";
 
 /**
  * This machine's writes to a code host, for the session `session`
@@ -45,7 +39,7 @@ export function hostWritesFor(session: () => string): HostWrites {
 				[...args],
 				{
 					...(cwd === undefined ? {} : { cwd }),
-					...(command === "git" ? { timeout: ORIGIN_PROBE_MS } : {}),
+					...(command === "git" ? { timeout: REMOTE_PROBE_MS } : {}),
 				},
 			);
 			return { code, stdout, stderr };

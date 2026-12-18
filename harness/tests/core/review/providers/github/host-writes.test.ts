@@ -105,7 +105,9 @@ describe("replying in a thread", () => {
 				{ ...thread, comments: [{ ...at0(thread), id: "PRRC_kwDO" }] },
 				"because",
 			),
-		).rejects.toThrow(/PRRT_kwDO.*no comment.*REST/);
+		).rejects.toThrow(
+			/^Thread PRRT_kwDO\w* of Harbour\/world#123 opens with a comment GitHub gave no number, .* so no reply was posted\. Say it as a comment on the change instead, naming the thread: `review_say` with `comment`\.$/,
+		);
 		expect(written).toEqual([]);
 	});
 });
@@ -284,13 +286,26 @@ describe("a machine whose host program refuses mutations", () => {
 			const { gh, read, written } = provider(answers, true);
 
 			await expect(act(gh)).rejects.toThrow(
-				/^This machine's settings say its host program refuses mutations \(review\.hostMutations\), and GitHub .* only by one, so .*Harbour\/world#123 .*\. Ask a session on a machine whose settings don't say so to do it: `mesh_send` to `need`, saying the change and the act\.$/,
+				/^This machine's settings say its host program refuses mutations \(review\.hostMutations\), and GitHub .* only by one, so .*Harbour\/world#123 .*\. Ask the network for a session on a machine whose settings don't say so: `mesh_send` to `need`, `about` the repository, saying the change, the act and that this machine's host program refuses it\.$/,
 			);
 			expect(said([...read, ...written]).join(" ")).not.toContain("graphql");
 		},
 	);
 
-	it("still resolves a thread, replies and posts", async () => {
+	it("says ahead that a move between draft and ready is refused, and nothing where it is taken", async () => {
+		const kept = provider(answers, true).gh.authoring;
+		const free = provider(answers).gh.authoring;
+
+		expect(await kept?.setDraftRefused?.(ref, false)).toMatch(
+			/Harbour\/world#123 was not marked ready\. Ask the network/,
+		);
+		expect(await kept?.setDraftRefused?.(ref, true)).toMatch(
+			/Harbour\/world#123 was not returned to draft\. Ask the network/,
+		);
+		expect(await free?.setDraftRefused?.(ref, false)).toBeUndefined();
+	});
+
+	it("still resolves a thread and replies to one", async () => {
 		const { gh, written } = provider(
 			[
 				{ when: ["replies"], stdout: "{}" },

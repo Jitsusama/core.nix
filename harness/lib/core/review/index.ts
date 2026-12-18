@@ -362,12 +362,6 @@ export {
 	receptionOf,
 	tallyReceptions,
 } from "./followup.ts";
-export {
-	type CheckoutSearch,
-	type HostWrites,
-	hostWritesIn,
-	writesAnywhere,
-} from "./host-writes.ts";
 export { changeKey, repoKey, targetKey } from "./keys.ts";
 export type { Landability } from "./landing.ts";
 export { standsAt } from "./landing.ts";
@@ -418,6 +412,12 @@ export {
 	ownerRepoFromKey,
 } from "./providers/github/claims.ts";
 export { createGitHubProvider } from "./providers/github/index.ts";
+export {
+	type CheckoutSearch,
+	type HostWrites,
+	hostWritesIn,
+	writesAnywhere,
+} from "./providers/host-writes.ts";
 export type { QueuePosture, QueueRefusal, QueueState } from "./queue.ts";
 export { queueRefusal } from "./queue.ts";
 export type {

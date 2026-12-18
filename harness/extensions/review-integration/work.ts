@@ -53,7 +53,7 @@ import { ensuredForRound } from "./round-reads.ts";
  * than a budget: the failure it exists for is a git that blocks on a
  * prompt, and waiting on that costs the round it was protecting.
  */
-const REMOTE_PROBE_MS = 5_000;
+export const REMOTE_PROBE_MS = 5_000;
 
 /**
  * What one conversation knows of its working layer.
