@@ -517,8 +517,31 @@ two dogs. Of two edges it takes the nearer. Off her ground, or whole
 past her top's end, it's drawn anywhere across the screen
 (`MarginCatLedge.qml`'s `reach`): waiting on the next column's top to
 go round down, it was cut away at her top's end, gone five seconds (a
-real niri, 2026-12-18). A stack in a middle column
-has no way to an edge from its lower row, and there it hops yet:
+real niri, 2026-12-18).
+
+Up from a ground that reaches no edge, as the lower row of a stack in a
+middle column, it sprang a window's height beside the side. It never
+springs so far up: up is always by going round (E6N55C, 2026-12-18).
+As she sets off it goes to its row's end at its canter from its
+wind-up (`Leaps.canters`), off the end in its stride with no stop and
+no squat, one arc that rises its stride's four pixels over the gap
+and goes on down it to the floor in its drop's drawings, never still
+in the air (`Hops.sinks`, `Leaps.sails`), lands at its race with no stand and no
+slow start, and is out over the screen's edge and in at her level in
+one run, seen running all the way but its time off the glass
+(`Leaps.through`): no sit, no stand and no hail under her level. On
+his laptop's thirds that run is 6.6 s after 2.5 s of packing, so with
+her set off from the middle of her column, whole on her top at 6.1 s,
+it's by her 3.0 s after, where its spring took 4.6; with her sat by
+the corner, up at 4.2 s, 4.9 s after. Only where it would be
+by her before she sits does it wait: on the floor, at its run-up
+short of the screen's edge, the last place in sight before its round
+(`Leaps.drops`), sat and looking up at her, its way found anew from
+there, and out once she's whole on her top; it's off its row's end
+the one way it has, waiting or not. Stopped short of its
+row's end for her, she on its ground yet, it waits there and goes the
+whole way once she's up. Where her own top reaches no edge either, and
+down a middle column's stack, it hops yet:
 
 - Down or up its own column it goes to the column's end that's the
   shorter way round, turns to face the window and squats with no stand
