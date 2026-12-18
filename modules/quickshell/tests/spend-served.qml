@@ -28,6 +28,7 @@ import "launcher" as Launcher
 import "launcher/ActForms.js" as ActForms
 import "launcher/Catalogue.js" as Catalogue
 import "launcher/SpendDrawer.js" as SpendDrawer
+import "Reading.js" as Reading
 import "Expect.js" as Expect
 
 ShellRoot {
@@ -355,6 +356,16 @@ ShellRoot {
             JSON.stringify(sides) === JSON.stringify([[{ said: "85%" }, out],
                 [{ said: "85% of 5 h" }, out], [{ said: "40%" }]])
             && rows[0].side === "85% \u00b7 runs out about 14:58", JSON.stringify(sides));
+        // Where a row has no room for both, the share gives way whole and
+        // what warns stays whole: never a name run into nor a moment cut.
+        const named = [{ said: "85% of 5 h" },
+            { said: "Week runs out about 16:40 tomorrow", hue: "warning" }];
+        const fitted = room => Reading.keptItems(named, room, words => words.length)
+            .map(item => item.said ?? item).join(" \u00b7 ");
+        expect("a side too long for its room keeps the run-out whole and lets the share go",
+            fitted(47) === "85% of 5 h \u00b7 Week runs out about 16:40 tomorrow"
+            && fitted(40) === "Week runs out about 16:40 tomorrow",
+            `${fitted(47)} | ${fitted(40)}`);
         const plan = drawnOf(rows, "budget:claude");
         expect("a budget's drawer, its windows by their own names",
             plan?.eyebrow === "your own \u00b7 plan" && !plan.eyebrowNames

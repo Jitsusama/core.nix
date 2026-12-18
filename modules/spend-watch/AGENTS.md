@@ -300,7 +300,8 @@ feed speaks.
   no new reading say the same words. A window
   read once since it began, one not rising, one last read over two and a
   half hours ago and one that says no reset say none; one its feed says
-  is refusing ran out when it was read so. `src/budgets.rs` attributes,
+  is refusing ran out when it was first read so since it last wasn't,
+  never at its latest reading. `src/budgets.rs` attributes,
   `src/standing.rs` says how each stands, `src/share_out.rs` when a
   share runs out.
 - **Rent.** The machines rented for the work cost money no model's bill

@@ -206,19 +206,22 @@ fn a_window_that_lasts_or_can_t_be_told_says_nothing_of_running_out() {
     }
 }
 
-// A window its feed says is refusing ran out when it was read so, to the
-// minute and not at a rate, in the alert's role; and one whose climb
-// leaves it minutes is in the alert's too, as the tokens warning is.
+// A window its feed says is refusing ran out when it was first read so,
+// to the minute and not at a rate, in the alert's role, and says that
+// moment at each reading since, though each is read later than the
+// last; and one whose climb leaves it minutes is in the alert's too, as
+// the tokens warning is.
 #[test]
 fn a_window_out_or_minutes_off_says_so_in_the_alerts_role() {
     let refused = History::memory();
-    read(
-        &refused,
-        "five-hours",
-        0.72,
-        "2026-10-14T14:10:00Z",
-        "refused",
-    );
+    for (at, state) in [
+        ("2026-10-14T13:40:00Z", "refused"),
+        ("2026-10-14T13:55:00Z", "ok"),
+        ("2026-10-14T14:10:00Z", "refused"),
+        ("2026-10-14T14:25:00Z", "refused"),
+    ] {
+        read(&refused, "five-hours", 0.72, at, state);
+    }
     let collected_refused = collected(&refused);
     let plan_refused = plan(&collected_refused);
     assert_eq!(
@@ -228,9 +231,10 @@ fn a_window_out_or_minutes_off_says_so_in_the_alerts_role() {
     );
     assert_eq!(
         facts(&plan_refused.rows[0]),
-        "state=refusing requests; ran-out=14:10!alert; resets=16:20; read=plan at 14:10; \
+        "state=refusing requests; ran-out=14:10!alert; resets=16:20; read=plan at 14:25; \
          warns=at 80%",
-        "its drawer didn't say when it ran out after what its feed says"
+        "its drawer didn't say when it ran out after what its feed says: since it last \
+         began refusing, not when it was last read nor when it refused before"
     );
     // From 50% to 95% in two hours leaves it thirteen minutes.
     let near = History::memory();
@@ -241,6 +245,61 @@ fn a_window_out_or_minutes_off_says_so_in_the_alerts_role() {
         out(plan(&collected_near)),
         Some(("runs out about 14:43", "alert")),
         "a window minutes from running out wasn't in the alert's role"
+    );
+}
+
+// A window whose moment passed with nothing read since ran out about
+// then, as far as its climb says: its rows and its drawer say so in the
+// alert's role, still about and at this rate, since no reading said it
+// is out; and past two runs missed nothing is said of it at all.
+#[test]
+fn a_run_out_whose_moment_passed_unread_says_it_ran_out_about_then() {
+    let history = rising();
+    let passed = collected_at(&history, NOW + 90.0 * 60.0);
+    let plan_passed = plan(&passed);
+    assert_eq!(
+        out(plan_passed),
+        Some(("ran out about 15:50", "alert")),
+        "at 16:00 the budget's row didn't say its window ran out ten minutes before"
+    );
+    let five = &plan_passed.rows[0];
+    assert_eq!(out(five), out(plan_passed), "nor did the window's own");
+    let said = facts(five);
+    assert!(
+        said.starts_with("ran-out=about 15:50 at this rate!alert; resets=16:20"),
+        "its drawer didn't say it ran out about then, where this rate led: {said}"
+    );
+}
+
+// Of two windows that both run out, a budget's row says the one that
+// presses most, whichever it stands by, and of two pressing alike the
+// sooner.
+#[test]
+fn a_budget_s_row_says_the_run_out_that_presses_most_and_of_two_alike_the_sooner() {
+    // Five hours runs out at 15:50, over an hour off; the week, at less
+    // of its whole, rose 40% in thirteen minutes, which leaves it eleven.
+    let pressing = History::memory();
+    read(&pressing, "five-hours", 0.3, "2026-10-14T12:30:00Z", "ok");
+    read(&pressing, "five-hours", 0.72, "2026-10-14T14:30:00Z", "ok");
+    read(&pressing, "week", 0.2, "2026-10-14T14:15:00Z", "ok");
+    read(&pressing, "week", 0.6, "2026-10-14T14:28:00Z", "ok");
+    let collected_pressing = collected(&pressing);
+    let plan_pressing = plan(&collected_pressing);
+    assert_eq!(
+        (plan_pressing.side.as_str(), out(plan_pressing)),
+        ("72% of 5 h", Some(("Week runs out about 14:41", "alert"))),
+        "the week, minutes off, gave way to five hours, an hour and more off"
+    );
+    // Both hours off: five hours at 15:50, the week tomorrow. The row
+    // stands by the week here, the fuller, so five hours is named.
+    let alike = rising();
+    read(&alike, "week", 0.5, "2026-10-13T12:00:00Z", "ok");
+    read(&alike, "week", 0.75, "2026-10-14T14:20:00Z", "ok");
+    let collected_alike = collected(&alike);
+    assert_eq!(
+        out(plan(&collected_alike)),
+        Some(("Five Hours runs out about 15:50", "warning")),
+        "of two run-outs hours off the later was said"
     );
 }
 

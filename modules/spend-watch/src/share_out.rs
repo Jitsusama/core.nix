@@ -69,7 +69,9 @@ pub fn view(history: &History, cap: Cap, now: f64) -> Result<CapView, String> {
         _ => cap.used,
     };
     let runs_out = match (since, resets) {
-        (Some(_), Some(_)) if cap.state == "refused" => Some(cap.at),
+        (Some(began), Some(_)) if cap.state == "refused" => {
+            Some(refused_since(history, &cap, began)?)
+        }
         (Some(began), Some(next)) if now - cap.at <= STALE => {
             reaches(&readings(history, &cap, began)?, window, next)
         }
@@ -86,6 +88,21 @@ pub fn view(history: &History, cap: Cap, now: f64) -> Result<CapView, String> {
         runs_out,
         cap,
     })
+}
+
+/// When a window whose feed says it refuses was first read so and has
+/// been at every reading since, in this window: when it ran out, which
+/// its latest reading, a later one at each pass, is not.
+fn refused_since(history: &History, cap: &Cap, began: f64) -> Result<f64, String> {
+    let first = history.db.query_row(
+        "SELECT MIN(at) FROM caps WHERE feed = ?1 AND budget = ?2 AND name = ?3
+         AND at >= ?4 AND at <= ?5 AND state = 'refused' AND at > COALESCE((
+             SELECT MAX(at) FROM caps WHERE feed = ?1 AND budget = ?2 AND name = ?3
+             AND at >= ?4 AND at <= ?5 AND state != 'refused'), ?4 - 1)",
+        rusqlite::params![cap.feed, cap.budget, cap.name, began, cap.at],
+        |row| row.get::<_, Option<f64>>(0),
+    );
+    Ok(first.map_err(fail)?.unwrap_or(cap.at))
 }
 
 /// Each reading of a share since its window began, oldest first, as when
