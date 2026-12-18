@@ -266,6 +266,19 @@ export function sessionsDir(home = homedir()): string {
 }
 
 /**
+ * The session folder pi keeps for `cwd`, under the store `sessions`.
+ * It is here, with the store's own place, so that what asks only
+ * where a record lies loads nothing more: a launcher's question waits
+ * on it before every start (lib/internal/carry/begins-hand.ts).
+ */
+export function sessionFolderOf(sessions: string, cwd: string): string {
+	return join(
+		sessions,
+		`--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`,
+	);
+}
+
+/**
  * Resolve the single package-level configuration file shared
  * by every extension in this package. Unlike {@link configDir}
  * this is not scoped to a consumer slug: it is one file whose

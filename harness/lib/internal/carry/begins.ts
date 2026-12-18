@@ -21,7 +21,7 @@ import {
 	statSync,
 } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { sessionFolderOf } from "../quest/reopening/carried.ts";
+import { sessionFolderOf } from "../paths.ts";
 import { isRecord } from "../record.ts";
 
 /** How much of a record is read for its first line. */

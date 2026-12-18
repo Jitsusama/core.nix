@@ -34,6 +34,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import type { CarriedSession } from "../../../core/work/carry.ts";
 import type { QuestTree } from "../../../quest/types.ts";
+import { sessionFolderOf } from "../../paths.ts";
 import { writeWholeBy } from "../../write-whole.ts";
 import { parseQuestDoc } from "../documents/quest-doc.ts";
 import { noteWriteMadeElsewhere } from "../io.ts";
@@ -94,13 +95,9 @@ export function carriedSessions(
 	return found;
 }
 
-/** The session folder pi keeps for `cwd`, under the store `sessions`. */
-export function sessionFolderOf(sessions: string, cwd: string): string {
-	return join(
-		sessions,
-		`--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`,
-	);
-}
+// Named from here still by what places a session, as it was before it
+// moved beside the store's own place.
+export { sessionFolderOf };
 
 /**
  * Places `carried` for `homeCwd` in the store `sessions`: a copy of its
