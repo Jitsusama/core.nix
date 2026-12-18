@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime};
 
 use super::super::held::{MINUTE, kept_sent};
 use super::{
-    apart, held_since, hold_since, linked, marked_twice, moved, sent, tally, text, together,
+    apart, held_since, hold_since, linked, marked_twice, moved, says, sent, tally, together,
     written,
 };
 use crate::facts::Machine;
@@ -24,14 +24,14 @@ use crate::store::folders::Folders;
 use crate::store::folders::together::older_here;
 
 /// `tern` as it says itself measured at `minute`.
-fn measured(minute: u64) -> Machine {
+pub(super) fn measured(minute: u64) -> Machine {
     let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
     tern.measured_at = format!("2026-10-29T06:{minute:02}:00Z");
     tern
 }
 
 /// When `store` says `tern` was measured.
-fn measured_at(store: &Folders) -> Option<String> {
+pub(super) fn measured_at(store: &Folders) -> Option<String> {
     let machines = store.machines();
     let tern = machines.into_iter().find(|one| one.name == "tern");
     tern.map(|tern| tern.measured_at)
@@ -129,10 +129,10 @@ fn a_record_let_go_as_its_whole_says_under_a_word_of_the_file_has_the_file_writt
     store.put_tally("tern", &tally(7)).expect("tallied");
     store.put_tally("tern", &tally(8)).expect("tallied again");
     drop(link);
-    let said = text(&claims, "moved.together");
-    assert!(
-        said.contains("\"kestrel.linked\"") && !said.contains("\"tern."),
-        "the file is written with nothing of that machine: {said}"
+    assert_eq!(
+        says(&claims),
+        ["kestrel.linked"],
+        "the file is written with nothing of that machine"
     );
     assert_eq!(
         apart(&dir).linked_until("tern"),
@@ -177,10 +177,10 @@ fn claims_let_go_one_after_another_leave_the_file_of_what_moved_to_its_turn() {
     );
     older_here(Duration::from_secs(60));
     assert_eq!(store.linked_until("skiff"), Some(3_000), "read by the node");
-    let said = text(&claims, "moved.together");
     assert!(
-        written(&claims) != lies && said.contains("\"skiff.linked\"") && !said.contains("tern"),
-        "the file is written at its turn, with nothing of a machine let go: {said}"
+        written(&claims) != lies && says(&claims) == ["skiff.linked"],
+        "the file is written at its turn, with nothing of a machine let go: {:?}",
+        says(&claims)
     );
     assert_eq!(apart.linked_until("skiff"), Some(3_000), "and read apart");
     drop(links);

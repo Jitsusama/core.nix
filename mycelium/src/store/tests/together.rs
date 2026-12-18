@@ -12,7 +12,9 @@
 //! killed one left reads the records as the file last said them.
 //! The file is held to no length of its own: a record of what is
 //! held back is written whole where more is said of it than may be
-//! said of one, and lies as it was however long the file is.
+//! said of one, and lies as it was however long the file is. How
+//! the file itself lies, and what a write of it costs, is held by
+//! the cases under `together/`.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -26,6 +28,9 @@ use crate::store::Store;
 use crate::store::folders::Folders;
 use crate::store::folders::together::{older_here, unwritten_for_here};
 
+#[cfg(target_os = "linux")]
+mod by_count;
+mod entries;
 mod let_go;
 mod older_build;
 
@@ -73,7 +78,17 @@ fn killed(dir: &tempfile::TempDir) -> tempfile::TempDir {
 
 /// Where what moved in `claims` is written out.
 pub(super) fn moved(claims: &Path) -> PathBuf {
-    claims.join("moved.together")
+    claims.join("moved.since")
+}
+
+/// The records the file of what moved in `claims` says a word of,
+/// by their names in order: of one named twice, as its last entry
+/// says.
+fn says(claims: &Path) -> Vec<String> {
+    let said: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&text(claims, "moved.since")).expect("the file is one object");
+    let said = said.into_iter().filter(|(_, word)| !word.is_null());
+    said.map(|(file, _)| file).collect()
 }
 
 /// What the file `name` of `claims` holds, as text.
@@ -82,11 +97,12 @@ fn text(claims: &Path, name: &str) -> String {
     String::from_utf8(bytes).expect("it is text")
 }
 
-/// Which file holds what moved in `claims`, and when it was last
-/// written: another write of it makes another file.
-fn written(claims: &Path) -> Option<(u64, SystemTime)> {
+/// Which file holds what moved in `claims`, how long it is and
+/// when it was last written: another write of it makes another
+/// file, or a longer one.
+fn written(claims: &Path) -> Option<(u64, u64, SystemTime)> {
     let found = fs::metadata(moved(claims)).ok()?;
-    Some((found.ino(), found.modified().ok()?))
+    Some((found.ino(), found.len(), found.modified().ok()?))
 }
 
 /// A tally of a link made at `since`.
@@ -211,10 +227,10 @@ fn a_claim_let_go_writes_its_machines_records_whole() {
     );
     assert_eq!(written(&claims), None, "and the file waits its turn");
     store.write_together().expect("written out");
-    let said = text(&claims, "moved.together");
-    assert!(
-        said.contains("\"kestrel.linked\"") && !said.contains("\"tern.linked\""),
-        "where what else moved is written out, with nothing of that machine: {said}"
+    assert_eq!(
+        says(&claims),
+        ["kestrel.linked"],
+        "where what else moved is written out, with nothing of that machine"
     );
     assert_eq!(
         apart(&dir).linked_until("kestrel"),
@@ -474,36 +490,76 @@ fn a_record_that_cant_be_written_out_stays_held_and_is_written_next() {
     );
 }
 
-// Held all, the record names none as not held back; with 700 of
-// 1,200 held it names 500, which is more than may be said of it
-// since its whole.
+// Held 700 of 1,200, the record names 500 as not held back; held
+// all, it names none, in a few dozen bytes. What moved since its
+// whole names the 500, some eighteen thousand bytes: past sixteen
+// thousand, and hundreds of times the record as it would be
+// written, so a whole takes all of it out of the file.
 #[test]
 fn what_moved_past_its_bound_has_the_held_back_record_written_whole() {
     let (dir, store, claims) = together();
     let _link = linked(&store, "tern");
     let ids = sent(&store, 1_200);
-    hold(&store, &ids);
+    hold(&store, &ids[..700]);
     store.write_together().expect("written out");
     let whole = text(&claims, "tern.held");
-    hold(&store, &ids[1..]);
+    hold(&store, &ids[..699]);
     store.write_together().expect("written out again");
     assert_eq!(
         text(&claims, "tern.held"),
         whole,
         "one message let go leaves the record as it lies"
     );
-    hold(&store, &ids[..700]);
+    hold(&store, &ids);
     store.write_together().expect("written out a third time");
     assert_ne!(
         text(&claims, "tern.held"),
         whole,
-        "500 let go have the record written whole"
+        "500 held again have the record written whole"
     );
     assert!(
         !moved(&claims).exists(),
         "and nothing is said of it since, so the file is gone"
     );
-    assert_eq!(held(&apart(&dir)), ids[..700], "which a store apart reads");
+    assert_eq!(held(&apart(&dir)), ids, "which a store apart reads");
+}
+
+// Held all, the record names none as not held back; with 700 of
+// 1,200 held it names 500. What moved since its whole names the
+// 500, some eighteen thousand bytes, past sixteen thousand; and the
+// record written whole would name them too, in some fifteen
+// thousand. A whole would take nothing out of what the next keeps
+// say, and each of them would be said over it again.
+#[test]
+fn what_moved_within_four_times_its_record_leaves_the_record_as_it_lies() {
+    let (dir, store, claims) = together();
+    let _link = linked(&store, "tern");
+    let ids = sent(&store, 1_200);
+    hold(&store, &ids);
+    store.write_together().expect("written out");
+    let whole = text(&claims, "tern.held");
+    hold(&store, &ids[..700]);
+    store.write_together().expect("written out again");
+    assert_eq!(
+        text(&claims, "tern.held"),
+        whole,
+        "500 let go leave the record as it lies"
+    );
+    assert_eq!(
+        says(&claims),
+        ["tern.held"],
+        "and are said in the file of what moved"
+    );
+    let said = text(&claims, "moved.since").len();
+    assert!(
+        said > 16 * 1024,
+        "in more than sixteen thousand bytes: {said}"
+    );
+    assert_eq!(
+        held(&apart(&dir)),
+        ids[..700],
+        "which a store apart reads laid over the record"
+    );
 }
 
 // What a link does again over records a minute old: a message
@@ -551,7 +607,7 @@ fn a_store_started_over_what_a_killed_one_left_reads_it_as_last_written_out() {
 
 // Forty machines each let go 450 of a thousand held, and one of
 // three that are older: some sixteen thousand bytes said of each
-// hour's record, just under what may be said of one since its
+// hour's record, within what may be said of one since its
 // whole, and two thirds of a million in all. The file is held to no
 // length of its own, so each record lies as it was, and the file is
 // as long as what is said of each comes to: under eighteen thousand

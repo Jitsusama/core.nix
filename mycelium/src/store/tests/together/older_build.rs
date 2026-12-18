@@ -17,7 +17,7 @@ use crate::store::{Store, last_linked};
 /// knows no such file reads there.
 fn knowing_no_file(dir: &tempfile::TempDir) -> (tempfile::TempDir, Folders) {
     let left = killed(dir);
-    for name in ["moved.together", "moved.log"] {
+    for name in ["moved.together", "moved.since"] {
         let file = left.path().join("claims").join(name);
         if file.exists() {
             fs::remove_file(&file).expect("the file is taken away");
