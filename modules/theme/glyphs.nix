@@ -1893,10 +1893,13 @@ in
   # His trot with his bag on: the trot's eight drawings, each with the bag across his back
   # at columns 12 to 31 of his square, eight of its rows over his back's line and four
   # lapping his trunk, and a girth two pixels wide from its foot down his barrel, so he's a
-  # dog with a big pack on, his chest, belly and four legs whole under it and his head, ear
-  # and tail before it, and not a box with a head (Joel, 2026-12-16 19:24Z: "the bag on his
-  # back doesn't look great"). It lags his stride: where his trunk dips a row (AOn, COn) it
-  # stays up, and it comes down a row the drawing after (BOn, DOn). He comes and goes in
+  # dog with a big pack on, his chest, belly and four legs whole under it and his head and
+  # ear before it, and not a box with a head (Joel, 2026-12-16 19:24Z: "the bag on his
+  # back doesn't look great"). It's on his near side wherever it's by him, so all of it past
+  # his head is in sight and his tail is behind it, its tip up over the bag only as he
+  # wags: on the bag's face his tail read as a badge, and the bag as a smaller one than it
+  # lies (2026-12-17 23:10Z: "Even his bag changes sizes when it is on or off him"). It
+  # lags his stride: where his trunk dips a row (AOn, COn) it stays up, and it comes down a row the drawing after (BOn, DOn). He comes and goes in
   # these, so the bag is never seen to appear (Joel, 2026-12-14: "things don't ever just pop
   # into view, I want them to be brought in").
   puppyPostingA = {
@@ -1959,8 +1962,10 @@ in
   };
   # Taking his bag up and setting it down, between the bag laid on the ledge and his sit
   # with it on (puppyPostingSat). He stands over where it lies, his column 12 on its near
-  # edge, all of him before it: in A his head is low and the bag lies as it's laid, seen
-  # past his rump and between his legs. It goes on by way of his sit, so it's never hidden
+  # edge, and it's on his near side, every pixel of it before him: in A his head is low
+  # past its near end and his back and tail show over its top. Under him it was a sliver
+  # past his rump, and so a smaller bag than the one he'd laid (the same words of
+  # Joel's as the trot's). It goes on by way of his sit, so it's never hidden
   # behind him and then on his back in one drawing (Joel, 2026-12-17 23:10Z: "way less
   # care and attention than the kitty"; a drawing with it half way up his far side did
   # that): sat with it on, the bag lies where it's laid, so he sits down against it and
@@ -2041,7 +2046,7 @@ in
   };
   # Getting his bag off with his mouth full: stood as he carries (puppyCarryingB's head
   # and jaws, the letter at column 10, row 18), in B the bag lies as it's laid, at columns
-  # 12 to 31 of his square with all of him before it, so it's seen whole as he steps off.
+  # 12 to 31 of his square and whole before him, so it's the one bag as he steps off.
   # It comes off by way of his sit, as it goes on: with the letter held, Settling is
   # puppyBearingSittingDown's with the bag lying as it's laid, the letter's top edge on
   # row 20 ending at column 9, and Squatting is this head and these jaws on his bare
@@ -2686,11 +2691,10 @@ in
   # dog that waits sits), and a sit is a dog made taller, not longer: he's puppyOffering
   # with his jaws shut, its head rows, chest, fore legs and haunches, four columns nearer
   # his front so his nose is on column 0. His back is upright, so his bag has come down
-  # off it to stand on the ledge behind him against his back, the same 20 by 12, nine of
-  # its columns in sight past his haunch with its flap's far end, and his tail runs under
-  # it, its knob on the bag's lower far corner. Sitting down is half way: his head a row
-  # lower and a column less far over, the bag half way down. The wag lifts the knob two
-  # rows.
+  # off it to stand on the ledge by him, on his near side, the same 20 by 12 and every
+  # pixel of it in sight, his haunch and his tail behind it. Sitting down is half way: his
+  # head a row lower and a column less far over, the bag half way down. The wag lifts his
+  # tail's tip up over the bag's top, behind his back.
   puppyPostingSittingDown = {
     glyph = nerd "f0a43";
     console = "d";

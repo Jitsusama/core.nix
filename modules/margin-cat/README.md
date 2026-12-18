@@ -190,14 +190,18 @@ goes, its tail going on a drawing as it stops, and sets the bag down.
 The bag goes on and comes off through its sit, its own size and in
 sight all the way (Joel, 2026-12-17: "Even his bag changes sizes when
 it is on or off him"; it popped onto its back in one drawing). Setting
-it down it squats with the bag on, sits, and the bag slides down behind
-its rump to the ground where it stays; it rises out of it through its
-half-sit and its squat, bare, the bag lying behind it. Taking it up is
+it down it squats with the bag on, sits, and the bag slides down its
+near side to the ground where it stays, whole before its haunch; it
+rises out of it through its half-sit and its squat, bare, behind the
+bag where it lies. Taking it up is
 that backwards: it sits down against the bag and gets up wearing it.
 Seven drawings each way (`Rounds.SLINGS`), each four frames but the sat
 one, held ten, about a quarter of a second more than the two drawings
-it had. Worn, its head and tail are before the bag and its body behind
-it, so no bag is carried over it as a drawing of its own: the worn
+it had. Worn, its head is before the bag and its body and tail behind
+it, the tail's tip up over it as it wags; in each of the seven the bag is on its near
+side, every pixel of it in sight where it lies (under the puppy it was
+a sliver, and so a smaller bag). No bag is carried over it as a drawing
+of its own: the worn
 bag's pixels land on the laid bag's, and the ledge's own bag goes as
 the first of the seven takes it up and comes back as the last has set
 it down. A letter in its jaws stays there, following its head down and
