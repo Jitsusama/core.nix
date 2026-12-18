@@ -13,6 +13,10 @@
 //! program that waits on its descriptors with `select` can't take one
 //! numbered past 1024, and a session's tools are no business of the
 //! node's limit.
+//!
+//! On a Mac the most a limit may be is read by a call of C, and that
+//! call stands in [`macs`] beside the node's others of a Mac's kernel,
+//! so one place answers for each.
 
 use std::sync::OnceLock;
 
@@ -122,34 +126,91 @@ fn said(limit: Option<u64>) -> String {
 /// runtime reads it too, or 10240 where it can't be read.
 #[cfg(target_os = "macos")]
 fn ceiling() -> Option<u64> {
-    most_per_process().or(Some(MACOS_OPEN_MAX))
+    macs::most_per_process().or(Some(MACOS_OPEN_MAX))
 }
 
-/// `kern.maxfilesperproc`, as macOS says it, or none where it says
-/// nothing a limit could be.
+/// What a Mac's kernel says only through its calls of C: this file's
+/// read of the most open files, and what the node reads of a process
+/// that asks at its socket (`node::asker::unit::job`). They stand
+/// together so the lint that refuses unsafe code is turned off once,
+/// for calls that each write into bytes their caller holds and no
+/// further.
 #[cfg(target_os = "macos")]
-fn most_per_process() -> Option<u64> {
-    let mut most: libc::c_int = 0;
-    let mut size = size_of::<libc::c_int>();
-    #[expect(
-        unsafe_code,
-        reason = "macOS says its most open files per process only through sysctl"
-    )]
-    // SAFETY: the name is a NUL-ended string, and the value is read into
-    // an int of the size given, only once sysctlbyname says it succeeded.
-    let read = unsafe {
-        libc::sysctlbyname(
-            c"kern.maxfilesperproc".as_ptr(),
-            (&raw mut most).cast(),
-            &raw mut size,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    (read == 0)
-        .then_some(most)
-        .and_then(|most| u64::try_from(most).ok())
-        .filter(|most| *most > 0)
+#[expect(
+    unsafe_code,
+    reason = "macOS says these of itself and of a process only through sysctl and libproc"
+)]
+pub(crate) mod macs {
+    use std::ffi::{c_int, c_uint, c_void};
+
+    /// `kern.maxfilesperproc`, as macOS says it, or none where it says
+    /// nothing a limit could be.
+    pub(super) fn most_per_process() -> Option<u64> {
+        let mut most: c_int = 0;
+        let mut size = size_of::<c_int>();
+        // SAFETY: the name is a NUL-ended string, and the value is read
+        // into an int of the size given, only once sysctlbyname says it
+        // succeeded.
+        let read = unsafe {
+            libc::sysctlbyname(
+                c"kern.maxfilesperproc".as_ptr(),
+                (&raw mut most).cast(),
+                &raw mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        (read == 0)
+            .then_some(most)
+            .and_then(|most| u64::try_from(most).ok())
+            .filter(|most| *most > 0)
+    }
+
+    /// What flavour `flavour` of `proc_pidinfo` tells of process
+    /// `pid`, written into `into`: how many bytes, or none where the
+    /// kernel tells nothing of it.
+    pub(crate) fn told(pid: i32, flavour: c_int, into: &mut [u8]) -> Option<usize> {
+        let size = c_int::try_from(into.len()).ok()?;
+        // SAFETY: the bytes are live and as many as the size given, and
+        // the kernel writes no more than that into them.
+        let wrote = unsafe {
+            libc::proc_pidinfo(pid, flavour, 0, into.as_mut_ptr().cast::<c_void>(), size)
+        };
+        usize::try_from(wrote).ok().filter(|wrote| *wrote > 0)
+    }
+
+    /// The path of the program process `pid` runs, as `proc_pidpath`
+    /// writes it into `into`: how many bytes, or none where the kernel
+    /// tells nothing of it.
+    pub(crate) fn program(pid: i32, into: &mut [u8]) -> Option<usize> {
+        let size = u32::try_from(into.len()).ok()?;
+        // SAFETY: the bytes are live and as many as the size given, and
+        // the kernel writes no more than that into them.
+        let wrote = unsafe { libc::proc_pidpath(pid, into.as_mut_ptr().cast::<c_void>(), size) };
+        usize::try_from(wrote).ok().filter(|wrote| *wrote > 0)
+    }
+
+    /// What `sysctl` says under the numbers `name`, written into
+    /// `into`: how many bytes, or none where it says nothing.
+    pub(crate) fn named(name: &[c_int], into: &mut [u8]) -> Option<usize> {
+        let mut name = name.to_vec();
+        let count = c_uint::try_from(name.len()).ok()?;
+        let mut size = into.len();
+        // SAFETY: the name is as many live ints as the count given, and
+        // the bytes are live and as many as the size given, which the
+        // kernel sets to what it wrote.
+        let read = unsafe {
+            libc::sysctl(
+                name.as_mut_ptr(),
+                count,
+                into.as_mut_ptr().cast::<c_void>(),
+                &raw mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        (read == 0).then_some(size)
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
