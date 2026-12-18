@@ -4,6 +4,11 @@
 //! machine's node, never of a word the key said. That node is told
 //! as the last part of a session's scratch lands, so it asks the
 //! session's lay and no turn of the session's has to.
+//!
+//! The stream is landed inside a runtime, and the word is said on a
+//! thread of its own that is inside none ([`apart`]): the read of
+//! the account a node runs as makes a runtime and drops it, and a
+//! runtime dropped on a thread that is inside one panics.
 
 use std::io;
 use std::path::Path;
@@ -17,24 +22,49 @@ use mycelium::wire::{BulkLanded, Request, Response};
 
 /// Says to this machine's node at `socket`, where it runs as
 /// `account`, that every part of `session`'s scratch landed from
-/// `from` under `quest`.
+/// `from` under `quest`. It is said on a thread of its own
+/// ([`apart`]), and the stream waits here for it as long as the ask
+/// takes: each write of it and each read is given up on after
+/// [`super::HEALTH_WITHIN`].
 ///
 /// # Errors
 ///
 /// In the words of whatever took no such word: no node there, one
-/// that runs as another account, one from before the word, or one
-/// that refused it.
+/// that runs as another account, one from before the word, one that
+/// refused it, or the thread it was to be said on ([`apart`]).
 fn told(socket: &Path, account: u32, of: (&str, &str, &str)) -> Result<(), String> {
     apart(|| asked(socket, account, of))
 }
 
-/// What `ask` gives.
+/// What the landing end says where the system gives it no thread to
+/// say the word on, before the system's own words of why.
+const NO_THREAD: &str = "the landing end had no thread to say the word on";
+
+/// What the landing end says where the thread that said the word
+/// panicked, so nothing is known of an answer.
+const STOPPED: &str = "the thread that said the word stopped before an answer was read";
+
+/// What `ask` gives, run on a thread of its own that is inside no
+/// runtime and waited for here, so `ask` may make a runtime and
+/// drop it whatever the thread that calls this is inside.
+///
+/// # Errors
+///
+/// As `ask` fails; and where no thread could be started, or the
+/// thread panicked, in words that say so. Neither is raised here:
+/// a word that isn't said fails nothing of a stream.
 fn apart(ask: impl FnOnce() -> Result<(), String> + Send) -> Result<(), String> {
-    ask()
+    std::thread::scope(|threads| {
+        std::thread::Builder::new()
+            .spawn_scoped(threads, ask)
+            .map_err(|error| format!("{NO_THREAD}: {error}"))?
+            .join()
+            .unwrap_or_else(|_| Err(STOPPED.to_owned()))
+    })
 }
 
 /// Asks what [`told`] says of the node at `socket`, on the thread
-/// that calls it.
+/// that calls it, which must be inside no runtime.
 fn asked(
     socket: &Path,
     account: u32,
