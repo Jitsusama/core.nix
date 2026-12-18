@@ -698,7 +698,9 @@ echo "full avg10=1.00 avg60=0.00 avg300=0.00 total=1" >>"${here}/pressure"
 UPKEEP_WHOLE_AT_MOST=1000 UPKEEP_PRESSURE=${here}/pressure run "${git}" "${state}" --keep "${root}" 2
 ended 0 "a large store"
 holds "${root}/store/.git" "1 packs, 0 loose" "a large store"
-# git's gc writes no index over the packs; its geometric fold does.
+# git 2.51's gc writes no index over the packs; the geometric fold does,
+# and on git 2.56 a plain run is that fold too, so there the run's own
+# words below are what tell the task was named.
 [[ -e ${root}/store/.git/objects/pack/multi-pack-index ]] || fail "a large store was packed by something other than git's geometric fold"
 says "so only its small packs are folded" "a large store"
 says "to 1 and 0, folding its small packs only)" "a large store"

@@ -18,14 +18,23 @@
 # So this removes a lock that is empty, over six hours old and that no
 # process holds open, saying whose it was and its day, then runs `git
 # maintenance run --auto` itself, in the foreground, so git alone
-# decides whether a repository needs anything: nothing under its own
-# bars of 6,700 loose objects or 50 packs, and past them its own
-# clean-up, a fold of the packs on git 2.56 and its gc on 2.51, either
-# of which drops what nothing reaches once it is two weeks old and
-# nothing sooner. A part-written pack, or its index or reverse index
-# (objects/pack/tmp_pack_*, tmp_idx_* and tmp_rev_*), over a day old
-# that no process holds open goes too, since a stopped fetch or repack
-# leaves them and git drops them only when its gc next runs.
+# decides whether a repository needs anything. On git 2.56, which
+# core's pin gives it, that is git's geometric strategy: it folds
+# nothing while under about 6,700 objects lie loose and no two packs
+# would fold into one, and otherwise packs the loose objects and folds
+# the small packs, leaving a pack be while it outweighs those it would
+# be folded with. Once none does it folds every pack into one, and
+# that whole fold drops what nothing reaches once it is two weeks old,
+# by the day of the pack that held it, and nothing sooner. It never
+# runs git's prune, so a loose object nothing reaches stays however
+# old. On git 2.51 the same command is git's gc, past 6,700 loose
+# objects or 50 packs, which drops the same and prunes the old loose
+# ones too; those two figures are the bars this job names a
+# repository past, on either git. A part-written pack, or its index
+# or reverse index (objects/pack/tmp_pack_*, tmp_idx_* and tmp_rev_*),
+# over a day old that no process holds open goes too, since a stopped
+# fetch or repack leaves them and git drops them only when its prune
+# next runs, which only its gc starts.
 #
 # The repositories are found by listing the roots it is given, each to
 # its own depth and never past 5,000 folders, stopping at a repository
@@ -46,10 +55,12 @@
 # another's.
 #
 # A store over 1 GiB, half the 2G the unit may hold before it is
-# slowed, gets git's geometric fold in place of its gc: it packs the
-# loose objects and folds the small packs into one, leaving the large
-# pack be unless the small ones together outweigh it, when it folds
-# every pack into one and drops as git's gc does. While git runs,
+# slowed, is given that fold's task alone, which git 2.51 lacks: it
+# packs the loose objects and folds the small packs into one, leaving
+# the large pack be only while it outweighs them. Once it doesn't, the
+# task folds every pack into one, a rewrite of the whole store that
+# drops as said above. On git 2.56 a plain run folds the same way, so
+# naming the task there only leaves git's other tasks out. While git runs,
 # this reads its own cgroup's memory pressure and, once «full avg10»
 # passes 1.00, stops git in that repository, names it and gives it
 # git's incremental repack from the next run on: the machine's figure
@@ -204,7 +215,8 @@ done
 ((${#roots[@]} > 0)) || wrongly "give it a root to look under"
 whole='^[0-9]+$'
 # The bytes free a repack waits for, the seconds git gets in one
-# repository, the bytes of objects git's gc may rewrite whole, the
+# repository, the bytes of objects past which a store is given git's
+# geometric fold alone, the
 # seconds between two reads of the memory pressure, and the lsof and
 # the find asked.
 free_at_least=${UPKEEP_FREE_AT_LEAST:-$((10 * 1024 * 1024 * 1024))}
@@ -242,7 +254,9 @@ lock_stale_after=$((6 * 60 * 60))
 pack_stale_after=$((24 * 60 * 60))
 # How long after a failure of its own a run does nothing.
 rests_after_failing=$((20 * 60 * 60))
-# git's own bars: its gc repacks past this many loose objects or packs.
+# The bars a repository is named past: git 2.51's own, where its gc
+# repacks. git 2.56 folds past as many loose objects, and wherever two
+# packs would fold into one.
 loose_bar=6700
 packs_bar=50
 # The memory pressure, in hundredths of a percent of ten seconds, past
