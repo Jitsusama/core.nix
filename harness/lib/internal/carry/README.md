@@ -15,11 +15,17 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `room-git.ts`, `held-once.ts`, `stays-here.ts`, `last-copy.ts`,
 `own-top.ts`, `went.ts`, `made-at.ts`, `carry-failed.ts`,
 `quest-trees-along.ts` for the trees a hypha holds that go with
-its last session here and those it leaves, `stayed-said.ts` for
+its last session here and those it leaves, `along-placed.ts` for
+one of them that lies where no arrival takes a tree and the place
+its carry names it at, `handed-name.ts` for what a tree's files
+and such a place are named, `stayed-said.ts` for
 how a carry that went says what it left,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
+`trees-packed.ts` for a leaving carry's trees packed several at a
+time in a room's shared trees, and held back together once one of a
+hypha's own is refused,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays,
 `log-rolled.ts` for a session's log staged rolled, down to what the
@@ -135,6 +141,9 @@ it begins,
 `scratch-late-parts.ts` for a scratch's parts that land after its
 arrival came on, which says they follow and reads none until every
 one has landed,
+`scratch-lay-claim.ts` for the claim one asking of `pi-carry lays`
+holds against another, a pi's turn and the machine's node, so the
+second waits for the first to end,
 `parent-laid.ts` for a rolled log's parent laid beside it in pi's
 store once it landed whole by its bytes and their sum,
 `parent-late.ts` for one that lands after its session started, laid

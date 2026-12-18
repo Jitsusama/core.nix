@@ -38,7 +38,7 @@ mod records;
 mod reviews;
 mod stuck;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
@@ -50,9 +50,11 @@ use jiff::tz::TimeZone;
 use terminal_kit::Failure;
 
 use crate::findings;
-use crate::mesh::{Mesh, Message, Presence, Rosters, running};
+use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::paused::Pause;
-use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
+use crate::{
+    DAY, KEEPER, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly,
+};
 // Asked For reads the open misses the hour last kept (axes/asked.rs).
 pub(crate) use card::Kept;
 use card::{FOR_JOEL, compose, own_lines};
@@ -68,9 +70,9 @@ pub use owing::{
 use records::{RECORD_READ, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
-/// rules and its quarantine are cadence's keeper's, the net that finds a
-/// broken check is its own owner's, and core's lock is the bumps' keeper's.
-const NET_RULES: &str = "80ECO2";
+/// rules and its quarantine are cadence's keeper's, [`KEEPER`], named in
+/// one place for all of cadence, the net that finds a broken check is
+/// its own owner's, and core's lock is the bumps' keeper's.
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
 
@@ -880,17 +882,12 @@ fn heard(mesh: &Mesh, ledger: &mut [findings::Entry], now: i64) -> Vec<String> {
         return Vec::new();
     }
     let from = owing::shown::heard_from(ledger, now);
-    let questions: Vec<Message> = mesh
-        .sent_since_by(from, &BTreeSet::from([crate::FROM.to_owned()]))
-        .into_iter()
-        .filter(|question| asked.contains(&question.id))
-        .collect();
-    let senders = owing::shown::senders(ledger, &questions);
-    let replies: Vec<Message> = mesh
-        .sent_since_by(from, &senders)
-        .into_iter()
-        .filter(|reply| reply.re.as_ref().is_some_and(|re| asked.contains(re)))
-        .collect();
+    let (questions, replies) = mesh.asked_and_answered(
+        from,
+        crate::FROM,
+        |question| asked.contains(&question.id),
+        |questions| owing::shown::senders(ledger, questions),
+    );
     owing::shown::hear(ledger, &questions, &replies, now)
 }
 
@@ -1095,7 +1092,7 @@ fn merge_to_on(
             seen.lifted = Some(seen.lifted.map_or(moved, |lifted| lifted.min(moved)));
         }
     }
-    let mut measured = measures::merge_to_on(card, NET_RULES, kept.core_held.as_ref(), at);
+    let mut measured = measures::merge_to_on(card, KEEPER, kept.core_held.as_ref(), at);
     let shown = measures::card_median(card, "Merge to on").is_some();
     if let Some(seen) = kept.core_held.as_mut() {
         seen.carried |= shown && seen.carried_by(at);
@@ -1189,7 +1186,7 @@ fn gather(
     let mut all = vec![
         checked,
         measures::untested(misses, folder, checkouts, &switches),
-        measures::undated(quarantine.as_deref(), &today(now), NET_RULES),
+        measures::undated(quarantine.as_deref(), &today(now), KEEPER),
         landed(&core_log, &harness_log, &machine_log, now),
     ];
     // An unread list excuses no failure, so each still counts as broken.
@@ -1217,7 +1214,7 @@ fn gather(
     ));
     let fetched = &mut kept.fetched;
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
-    all.extend(measures::commit_to_merge(&card_text, NET_RULES));
+    all.extend(measures::commit_to_merge(&card_text, KEEPER));
     let health = text(&state_home.join(CODE_HEALTH));
     let health = measures::written::read(&health, &core_log, &core, state_home, now);
     all.extend(measures::clean(&health));
@@ -1232,7 +1229,7 @@ fn gather(
     // The balance service names a day's file by the date here, so read yesterday's too.
     let day = |at| text(&state_home.join(format!("mycelium/balance/{}.jsonl", today(at))));
     let minutes = [day(now - DAY), day(now)].join("\n");
-    all.extend(measures::balanced(&minutes, now, NET_RULES));
+    all.extend(measures::balanced(&minutes, now, KEEPER));
     let hearer = state_home.join("pain-points");
     let (pains, read_at) = measures::summary(&hearer);
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
@@ -2760,7 +2757,7 @@ mod tests {
         let (dir, file) = held(3600);
         let mut kept = Kept::default();
         let split = [
-            owed("merge-to-on", 30.0, NET_RULES),
+            owed("merge-to-on", 30.0, KEEPER),
             owed(measures::HELD_BY_A_HOLD, 60.0, "16V6F4"),
         ];
         let lifted = |kept: &Kept| kept.core_held.as_ref().map(|seen| seen.lifted);
@@ -2803,7 +2800,7 @@ mod tests {
         let past = HELD_AT + 600 + measures::LIFTED_FOR + 60;
         assert_eq!(
             an_hour(dir.path(), KEPT_LONG, "", &mut kept, (past, past)),
-            [owed("merge-to-on", 400.0, NET_RULES)],
+            [owed("merge-to-on", 400.0, KEEPER)],
             "a hold whose file went with no switch still held past what the card can hold"
         );
     }
@@ -2826,7 +2823,7 @@ mod tests {
                     &mut kept,
                     (HELD_AT, HELD_AT)
                 ),
-                [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
+                [owed("merge-to-on", 40.0, KEEPER), unjudged()],
                 "a switch that didn't move core off the held rev since it began was the holder's"
             );
             assert!(
@@ -2855,7 +2852,7 @@ mod tests {
                 (HELD_AT + 2400, HELD_AT + 3000)
             ),
             [
-                owed("merge-to-on", 0.0, NET_RULES),
+                owed("merge-to-on", 0.0, KEEPER),
                 owed(measures::HELD_BY_A_HOLD, 90.0, "16V6F4")
             ],
             "a card drawn before the lift was noticed didn't give the holder its wait"
@@ -2866,7 +2863,7 @@ mod tests {
         assert_eq!(
             an_hour(dir.path(), WAITING, &switches, &mut kept, at(3600)),
             [
-                owed("merge-to-on", 10.0, NET_RULES),
+                owed("merge-to-on", 10.0, KEEPER),
                 owed(measures::HELD_BY_A_HOLD, 80.0, "16V6F4")
             ],
             "a hold whose file went before its switch wasn't lifted when the file went"
@@ -2884,7 +2881,7 @@ mod tests {
         switches.push_str(&switch_to(HELD_AT + 6900, "cccc3333"));
         assert_eq!(
             an_hour(dir.path(), SWITCHED, &switches, &mut kept, at(7200)),
-            [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
+            [owed("merge-to-on", 40.0, KEEPER), unjudged()],
             "a later switch was taken for the one that carried core past the hold"
         );
         let past = at(3600 + measures::LIFTED_FOR);
@@ -2910,12 +2907,12 @@ mod tests {
         let past = 300 + measures::LIFTED_FOR + 60;
         assert_eq!(
             an_hour(dir.path(), KEPT_LONG, &switches, &mut kept, at(past)),
-            [owed("merge-to-on", 400.0, NET_RULES)],
+            [owed("merge-to-on", 400.0, KEEPER)],
             "a hold whose file stood after a switch moved core past it still held"
         );
         assert_eq!(
             an_hour(dir.path(), KEPT_LONG, "", &mut kept, at(past)),
-            [owed("merge-to-on", 400.0, NET_RULES)],
+            [owed("merge-to-on", 400.0, KEEPER)],
             "a journal read as empty stood again a hold whose file outlived its switch"
         );
     }
@@ -3005,7 +3002,7 @@ mod tests {
                 &mut kept,
                 (late + 300, late + 300)
             ),
-            [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
+            [owed("merge-to-on", 40.0, KEEPER), unjudged()],
             "a switch hours after a hold's lift was charged to the hold, or the hold forgotten"
         );
     }

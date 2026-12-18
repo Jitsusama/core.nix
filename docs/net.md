@@ -339,7 +339,8 @@ crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
 `mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
 `mycelium/scripts/writers-gate-address.sh`,
 `mycelium/scripts/writers-gate-watched.sh`,
-`mycelium/scripts/writers-gate-held.sh` or
+`mycelium/scripts/writers-gate-held.sh`,
+`mycelium/scripts/writers-gate-left.sh` or
 `tools/merge-net/left-to-the-gate.txt`.
 A head that adds a script to one of those gates adds it to that list.
 
@@ -483,9 +484,19 @@ where that base's list names a check, `ready` holds the pass to having built
 the library as well, by the head's own log: it says which copy of the gate
 ran, which is then main's, red where the build compiled nothing of the
 head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
-as that build ends well. The log alone is still the pass. The checks left
-are built on what merged, by the set mycelium's keeper lays at each main,
-which is where what only an optimised or a static build shows is found.
+as that build ends well. A head that moves nothing compiled under the
+crate's folder builds no library there: the gate lets it off the library's
+tests, the command's and the doc tests
+(`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
+`left to the landed run:` in that build's place, which `ready` takes as it
+takes the build's and says with its yes. What that gives up: no test of the
+library runs on such a head before its merge, so the checks left to the
+gate first run on the main that holds the merge, where a red is one revert
+by the head's writer; and the line is taken at the log's word, as the rest
+of the log is. The log alone is still the pass. The checks left
+are built on what merged, by the set mycelium's keeper lays at the newest
+main that moved the crate, which may hold several merges and is where what
+only an optimised or a static build shows is found.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name
@@ -493,7 +504,11 @@ is the twin a gate builds in its place (`docs/testing.md`). The net builds
 such a check as it builds any, at each main that moved it, and holds its
 failure as any check's. `ready` reads no list for it: it says again, with its
 yes, each line in which a run the head merges on said what it left
-(`tools/merge-net/src/ready/own/left.rs`).
+(`tools/merge-net/src/ready/own/left.rs`). A check
+`tools/merge-net/left-to-the-merge.txt` names first on a line is said left in
+the same line and built the same way at main: a run before a merge that must
+build mycelium's tests builds its twin, the debug build, in its place, unless
+the change moves what says how the crate is built (`docs/testing.md`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
@@ -637,8 +652,14 @@ file there holds, is in a line main added under `mycelium/` since, and where one
 is, the name or the string, the file it left and main's first line with
 it; (4) clippy over every target in `mycelium/` of the merge's tree,
 as main's check asks it, which `ready` runs itself
-where a run is named, main moved a file of the head's since and the
-three before it passed.
+where the ask's environment holds `MERGED_TREE_LINTS_HERE`, main moved
+a file of the head's since and the three before it passed, a run named
+or not. `ready` can't tell a machine lent for builds from one that
+isn't, and the lint is minutes of every core, so that word is what says
+this machine lints a merged tree: the run road lays a ready with it, an
+ask made on a machine lent for builds sets it, and an ask without it is
+told the fourth term isn't run here, why, and that it is its writer's
+to run.
 Each of the three is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
@@ -665,9 +686,9 @@ at that commit, whatever it comes to ask. Clippy stands where
 `cargo check --all-targets --locked` did until 17 December 2026, when
 main's check stood red for forty minutes on a future that passed
 clippy's bound at its head and not joined with main; a tree clippy
-passes compiles, so nothing is run beside it. It is run only for a head
-that names a run, so a join of two heads that share no file, or of one
-that names none, is still linted first on main. The seconds below are
+passes compiles, so nothing is run beside it. It is run only where main
+moved a file of the head's, so a join of two heads that share no file
+is still linted first on main. The seconds below are
 the compile's, clippy's own being said by its first runs.
 The merge's `mycelium/` is laid afresh each ask under the net's state,
 as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside
@@ -1638,29 +1659,30 @@ again.
 
 Mycelium's crate lands by its own gate once it is brought in under
 `mycelium/`, and that gate's pass is kept on the room that ran it, said by
-no commit. So where a merge since the last main the net called good moved
+no commit. So where a merge between a round's base and its head moved
 a path under `mycelium/`, the net calls the new main good only once it
 holds, at that main, a pass of each check
 `tools/merge-net/mycelium-gate.txt` names, moved or not. It reads the list
-from that last good main, the round's base, so a change can't thin the list
-that judges it; a merge that changes the list alone is judged by the old
-one and, once good, is the base whose list judges the next.
+from the round's base, so a change can't thin the list that judges it; a
+merge that changes the list alone is judged by the old one and is the base
+whose list judges the next.
 
 A listed check the main doesn't have, or can't evaluate, one that failed
 or stalled, and one that passed only because main's quarantine list names
 the subtests it failed in, each is a `gate-unpassed` finding with the
 check's name and why. None goes on behind the round, and no quarantine
-entry excuses one. A main refused so is told as a failed round, and is not
-the next round's base as a main that failed a test is: `passed` in
-`state.json` stays the last good main, so the next main is compared with
-it and held to the same list. A main that puts the folder back as that
-main held it, as a revert does, owes nothing, which is the way out of a
-refusal no fix forward can pass: a listed check renamed or dropped lands
-as a change to the list first, and the rename after it.
+entry excuses one. A main refused so is told as a failed round, and is the
+next round's base as a main that failed a test is. Each name it left with
+no pass is handed to the next round with the base whose list named it
+(What a Round Hands the Next, below), so the next main owes those names
+still, whatever the list says by then. A main that puts the folder back as
+that base held it, as a revert does, owes none of them, which is the way
+out of a refusal no fix forward can pass: a listed check renamed or
+dropped lands as a change to the list first, and the rename after it.
 
 Only a check that failed is searched for its merge and held. A main
-refused for a check it lacks holds no switch: nothing but `passed` and the
-finding say it. A base whose list is absent, or names no check, owes
+refused for a check it lacks holds no switch: nothing but its round's
+line and the finding say it. A base whose list is absent, or names no check, owes
 nothing, which the net says. It reads nothing of what else that gate asks,
 its red-first cases and its keepers' yeses.
 
@@ -1672,6 +1694,51 @@ repository that keep entries for the folder's files. Each row is
 judged alone: a main owes a folder's gate only where that folder moved,
 by that folder's list, and the net says each pass and each refusal by the
 folder's name. A main that moved two is good only past both.
+
+## What a Round Hands the Next
+
+A round compares main's newest head with the head the round before it
+ended at, whatever that round came to, and runs what main moved between
+the two. A round that ended red would leave its red unrun until a merge
+moved it, so it hands the next round what it owes, kept in `handed.json`
+beside `state.json` (`tools/merge-net/src/watch/handed.rs`):
+
+- each test that failed twice in it, and each that no builder took;
+- each test still running behind it, by the head it runs at, until the
+  record says how it ended there: a pass lets it go, and two failures hand
+  it to the round that reads them;
+- each name it left with no pass of a folder's gate, with the base whose
+  list named it.
+
+The next round runs these at its own head beside what main moved, in the
+round and never behind it. One that fails there again is red at that head
+and is searched for no merge a second time, since its search began where
+it first failed. One that no builder took has no search yet, and a search
+for it begins at the base of the round it first belonged to. A round cut
+short, as by a restart, begins again with all it was handed. A test that
+stalled twice isn't handed on, nor one main keeps out.
+
+A round where nothing failed and no builder took some test ends as the
+others do: its head is the next base, it isn't green, and the next round
+runs the test at its own head. Until 18 December such a round was looked at
+again at its own head, minute after minute, while main moved on. On a main
+that doesn't move, the test waits for the next merge.
+
+Until 18 December a round that failed with a folder's gate unpassed kept
+its base, and each round after it ran everything main had moved since: on
+17 December one ran some 470 checks across 104 merges for two hours. A
+state a build of then left has no `handed.json`, so its first round under
+a later build compares from the base it kept. What such a state keeps as
+broken in `green.json` no round was handed, so the first round to find no
+`handed.json`, or one that doesn't say this was done, runs each test kept
+there as failed twice or unheard beside what main moved, once, and hands on
+what fails. It is the one time a round acts on `green.json`.
+
+A `handed.json` that doesn't read hands nothing of its own. Its round is
+handed what `green.json` keeps as broken, which holds the tests, and no
+name left unpassed of a folder's gate, which nothing else keeps: such a name
+is owed again by the first main that moves its folder. The net says so and
+writes a finding of kind `handed-unread` at the round's head.
 
 ## What Holds Nothing
 
@@ -2015,9 +2082,10 @@ round. A head is green once four things hold:
 - no test is broken that this head's round didn't run: one that failed or
   stalled twice at a head, or no longer evaluates there, and hasn't passed at
   that head or a later one since; one of which nothing was heard, below; or
-  one a hold stands on. A held test runs again only where a head moves what
-  it is built from, so a round can pass at a head as broken as the one
-  before.
+  one a hold stands on. A test that failed twice in a round runs again in
+  each round after it until it passes. One that stalled twice, or that no
+  longer evaluates, runs again only where a head moves what it is built
+  from, so a round can pass at a head broken so still.
 
 The net says a head green then, once, in one line, and keeps it in
 `~/.local/state/net/green.json` with what it still waits on and what is
@@ -2033,10 +2101,10 @@ passes there. Only the newest eight heads are waited on: a head let go with
 a test still unheard takes with it each head after it up to the first that
 ran the test, which is said, and where no head since has the test's result
 it is kept as broken until it passes or runs in a round that does, as is a
-test no builder took in a round that failed, which the next round doesn't
-run again. A round that fails with a folder's gate unpassed keeps its base,
-so the next head is compared with that base and builds its tests: what
-passed at the failed head mends no break and frees no later head. Only a
+test no builder took in its round, until the next round has run it. A file
+a build from before 18 December left may hold a head whose
+round failed with a folder's gate unpassed and kept its base: what passed
+at such a head mends no break and frees no later head. Only a
 pass mends: a test that fails twice where main's list keeps it out leaves a
 break standing until a round passes at a head whose own list names the test.
 

@@ -166,6 +166,7 @@
 
 mod archived;
 mod asking;
+mod away;
 mod busy;
 mod cargo;
 mod carry;
@@ -1426,6 +1427,8 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // every build its tools ask would say again.
     let asked = if builds_itself() {
         asked.unsent_here()
+    } else if sends_away().is_some() {
+        asked.never_idle_here()
     } else {
         asked
     };
@@ -5467,6 +5470,13 @@ const NO_STATE: &str = "neither XDG_STATE_HOME nor HOME is an absolute path, so 
 /// folder says nothing.
 fn builds_itself() -> bool {
     gate::config().is_some_and(|config| changed::itself::builds_itself(&config))
+}
+
+/// What this machine says of sending its builds away, as its own file
+/// under XDG's config folder says (`away.rs`), or nothing where it
+/// doesn't say so or has no such folder.
+pub fn sends_away() -> Option<away::Away> {
+    gate::config().and_then(|config| away::sends_away(&config))
 }
 
 #[cfg(test)]

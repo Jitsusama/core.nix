@@ -301,9 +301,9 @@ impl<S: Store> End<S> {
     /// that end's own reach, as most of a reading from a mark a
     /// day old are: it files each, told to nobody
     /// ([`Self::brings_none_so_old`]), so such a reading leaves the
-    /// other end holding the lines and wakes no seat there. A
-    /// send that fails ends the link, and the next reads on from
-    /// the last slice marked.
+    /// other end holding the lines and wakes no session there. A send that
+    /// fails ends the link, and the next reads on from the last slice
+    /// marked.
     pub(in crate::link) async fn read_its_own_back(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,

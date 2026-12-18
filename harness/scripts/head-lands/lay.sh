@@ -49,8 +49,16 @@
 # The writer then merges its own head: `review_offer merge` with the
 # head's whole id as expectedHead, which finds the yes standing and
 # merges. A yes another holder owes before the gate (docs/
-# before-the-gate.md) stays the writer's to get: nothing here asks
-# after one, and the repository's gate holds a head to none.
+# before-the-gate.md) stays the writer's to get, and nothing here
+# asks anybody for one. One of them the repository's gate does hold
+# a head to: a his-side reader's read, of a head that moves a file
+# tools/merge-net/his-side.txt lists. A writer that hadn't asked for
+# it heard so only at its run's end, twenty minutes in, and laid a
+# second run once it was written. So where the head moves a listed
+# file, by this file's own plain read of main's list (the gate's read
+# is the one that counts), the lay says so as it lays, and the writer
+# asks for the read while the run goes; the run asks the gate again
+# for fifteen minutes for a read written meanwhile.
 #
 # A run's name is the writer's address, `hl`, and eight characters of
 # the head, and a name runs once. Run again for the same head, this
@@ -61,10 +69,13 @@
 #
 # Where the road lies and what a run machine keeps are the machine's
 # to say, and nothing here names either. A machine with a run road
-# says both in one file, ~/.config/head-lands/machine.sh (under
-# XDG_CONFIG_HOME where that is set): bash a run of its road begins
-# with, written into each run laid after its settings, with two lines
-# among its comments that this reads,
+# says both in one file, head-lands/machine.sh, which its setup lays
+# for every account under /etc/xdg (each folder XDG_CONFIG_DIRS
+# names, where that is set) and an account may lay for itself under
+# ~/.config (XDG_CONFIG_HOME, where set), the account's read first:
+# bash a run of its road begins with, written into each run laid
+# after its settings, with two lines among its comments that this
+# reads,
 #
 #   # road FOLDER      the road's folder, which holds inbox/ and ended/
 #   # carried FOLDER   where a run's out comes back, a folder a run
@@ -86,6 +97,31 @@
 # names no run road or the checkout no such origin.
 
 PROGRAM=harness/scripts/head-lands/laid-run.sh
+HIS_SIDE=tools/merge-net/his-side.txt
+
+# Of the paths on its input, a line each, those the list in LIST
+# names: a line of it whole, or a folder of it (a line ending in a
+# slash) the path lies under, a test or a README apart. A line's
+# trailing ? or ~ is a mark and no part of its path.
+read -r -d '' LISTED << 'LISTS' || true
+BEGIN {
+  count = split(ENVIRON["LIST"], lines, "\n")
+  for (i = 1; i <= count; i++) {
+    line = lines[i]
+    gsub(/^[ \t]+|[ \t]+$/, "", line)
+    if (line == "" || line ~ /^#/) continue
+    while (line ~ /[ \t][?~]$/) sub(/[ \t]+[?~]$/, "", line)
+    if (line ~ /\/$/) folders[line] = 1; else files[line] = 1
+  }
+}
+($0 in files) { print; next }
+{
+  parts = split($0, part, "/")
+  if (part[parts] == "README.md" || part[parts] == "tests.rs") next
+  for (i = 1; i < parts; i++) if (part[i] == "tests") next
+  for (folder in folders) if (index($0, folder) == 1) { print; next }
+}
+LISTS
 
 # Ends `$1`, saying `$2`.
 refused() {
@@ -100,6 +136,7 @@ plain() { tr -d '\000-\010\013-\037\177' | cut -c1-600; }
 # `$tag` for the head `$h` of the branch `$b`, asked by `$a`.
 lay() {
   local origin heads main tip met count moved made paths such rc text laying from runtime
+  local list all his
   origin=$(git remote get-url origin 2> /dev/null) ||
     refused 69 "this folder is no checkout with an origin, so nothing was read: run it from a checkout of the repository"
   heads=$(git ls-remote origin refs/heads/main "refs/heads/$b" 2> /dev/null) ||
@@ -162,20 +199,63 @@ lay() {
   fi
   rmdir "$laying"
   echo "head-lands: laid $tag for $h on origin's main $main; to stop it, make the empty file $road/inbox/$tag.stop"
+  list=$(git cat-file blob "$main:$HIS_SIDE" 2> /dev/null) || list=
+  all=$(git diff --name-only --no-renames "$met" "$h" 2> /dev/null) || all=
+  his=$(LIST=$list awk "$LISTED" <<< "$all") || his=
+  if [[ -n $his ]]; then
+    count=$(grep -c . <<< "$his") || count=0
+    such=$(head -n 5 <<< "$his" | cut -c1-160 | tr '\n' ' ') || such=
+    echo "head-lands: $h moves $count file(s) that main's $HIS_SIDE lists: ${such% }. The repository's gate says no yes of such a head until a his-side reader has read it. Unless a read of this head stands already, ask for one NOW, while the run goes, by a need put to the mesh about \"his-side read\" with the head's whole name: the run asks the gate again for fifteen minutes after a no for want of one, and ends with no yes after that"
+  fi
 }
+
+# The waiter, run as a program of its own whose words hold the run's
+# name: it ends when the file `$1` holds the run's end, when the
+# second `$2` has come, or within two seconds of the lay's going, so
+# none outlives the lay that would read the end. Read here as text,
+# since the lay comes down a pipe and has no file beside it to run.
+read -r -d '' WAITER << 'WAITS' || true
+until [[ -s $1 ]]; do
+  parent=$(ps -o ppid= -p $$ 2> /dev/null) || parent=
+  [[ ${parent// /} == "$PPID" ]] || exit 4
+  [[ $EPOCHSECONDS -lt $2 ]] || exit 3
+  sleep 2
+done
+WAITS
 
 # Waits for the end of the run `$tag`, prints what it left and ends
 # as it ended.
+#
+# The road tells an asker of each run's end by a line on the mesh,
+# and asks an answer of one it finds at rest. A lay reads the end
+# itself, so while it waits it says so where the road looks: the
+# file waits/TAG in the road's folder, holding the pid of a live
+# program whose words hold the run's name, which is how the road
+# knows a pid for a waiter and not a number used again. The road
+# then says nothing of that end. A lay that can't write the file
+# waits all the same, and is told the end as any asker is.
+#
+# A waiter that ends with no end laid and the wait not run out, as
+# one killed under the lay does, is started again and said anew: a
+# lay that went on waiting with none was told its end by the road
+# as well as reading it.
 await() {
-  local ended=$road/ended/$tag out came
+  local ended=$road/ended/$tag out came waits=$road/waits/$tag
   local until=$((EPOCHSECONDS + secs)) first='' word=''
+  # However a waiter ended, the file below is what says the end.
   until [[ -s $ended ]]; do
     if [[ $EPOCHSECONDS -ge $until ]]; then
+      rm -f "$waits"
       echo "head-lands: $tag has no end laid after $secs s; it runs still, and this run again waits on"
       exit 3
     fi
-    sleep 5
+    bash -c "$WAITER" "head-lands-waits-$tag" "$ended" "$until" &
+    { mkdir -p "$road/waits" && echo "$!" > "$waits"; } 2> /dev/null || true
+    # The pause keeps a waiter that can't run from being started over
+    # and over with nothing between.
+    wait "$!" || sleep 2
   done
+  rm -f "$waits"
   echo "head-lands: $tag ended"
   plain < "$ended"
   out=$carried/$tag/out
@@ -206,7 +286,13 @@ main() {
   set -uo pipefail
   unset GIT_DIR GIT_WORK_TREE
   local a=${1-} h=${2-} b=${3-} n=${4-}
-  local machine=${HEAD_LANDS_MACHINE:-${XDG_CONFIG_HOME:-${HOME-}/.config}/head-lands/machine.sh}
+  local machine=${HEAD_LANDS_MACHINE:-} folder
+  local -a folders
+  IFS=: read -r -a folders <<< "${XDG_CONFIG_HOME:-${HOME-}/.config}:${XDG_CONFIG_DIRS:-/etc/xdg}"
+  for folder in "${folders[@]}"; do
+    [[ -n $machine || ! -r $folder/head-lands/machine.sh ]] || machine=$folder/head-lands/machine.sh
+  done
+  [[ -n $machine ]] || machine=${folders[0]}/head-lands/machine.sh
   local road=${HEAD_LANDS_ROAD:-} carried=${HEAD_LANDS_CARRIED:-}
   local secs=${HEAD_LANDS_WAIT:-10800} cores=${HEAD_LANDS_CORES:-48}
   if [[ -r $machine ]]; then
@@ -227,7 +313,7 @@ main() {
   [[ -n $secs && $secs != *[!0123456789]* && -n $cores && $cores != *[!0123456789]* ]] ||
     refused 64 "HEAD_LANDS_WAIT and HEAD_LANDS_CORES are each a count, not '$secs' and '$cores'"
   [[ -n $road ]] ||
-    refused 69 "this machine names no run road, in HEAD_LANDS_ROAD or a '# road' line of $machine, so nothing was laid: run this from a session on a machine that has one"
+    refused 69 "this machine names no run road, in HEAD_LANDS_ROAD or a '# road' line of $machine, so nothing was laid. Where the machine has a run road, a folder holding inbox/ and ended/ that run machines take runs from, write that file yourself, as harness/scripts/head-lands/README.md says, and run this again; where it has none, run this from a session on a machine that has one"
   [[ -d $road/inbox ]] ||
     refused 69 "this machine has no run road at $road (no inbox there), so nothing was laid: run this from a session on a machine that has one"
 

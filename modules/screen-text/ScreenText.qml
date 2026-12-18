@@ -4,8 +4,9 @@
 // no row of its own. The asking is Taken.qml's, on its one connection to
 // the daemon, each text asked once; this says the launcher found more once
 // an answer comes, so what's typed is searched again, and lets the
-// connection go once the launcher closes. A machine without screen-text
-// has no provider asking.
+// connection go once the launcher closes, and has it made as a letter is
+// typed at home, ahead of the text long enough to ask. A machine without
+// screen-text has no provider asking.
 import qs
 import QtQuick
 
@@ -57,6 +58,16 @@ Provider {
         function onOpenChanged(): void {
             if (!provider.launcher.open)
                 provider.searchRests();
+        }
+
+        // A letter typed at home has the connection made (Taken's reach):
+        // never one given the field while the launcher is shut, which
+        // would hold it at rest.
+        function onTypedChanged(): void {
+            const launcher = provider.launcher;
+            if ((launcher.open || launcher.opening === true) && launcher.held.length === 0
+                && launcher.typed.trim() !== "")
+                Taken.reach();
         }
     }
     function searchRests() {

@@ -26,11 +26,13 @@
 //! with its figures, read from the one cell, and its cases are in a
 //! file of their own already.
 
+use ready_rows::money::{dollars, maybe_about};
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
 use crate::address::capitals;
 use crate::cell_spend::{self, Span};
+use crate::own_cost::{self, Own};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
@@ -113,8 +115,9 @@ fn started<'r, 'a>(realm: &'r Realm<'a>, address: &str) -> Started<'r, 'a> {
 /// only step about the page itself.
 const NOT_ROWS: [&str; 3] = ["verb:agent:answer", "verb:details", "verb:more"];
 
-/// What a figure says: words, a time, nothing, that nothing reads it
-/// yet, or no word at all, as an amount does on a shared screen.
+/// What a figure says: words, a time, nothing, the unread mark with
+/// why it waits, or no word at all, as an amount does on a shared
+/// screen.
 enum Says {
     Words(String),
     /// Words in parts, each said apart and all copied as one line.
@@ -123,8 +126,14 @@ enum Says {
     /// nothing: what an earlier id of the cell's address spent isn't in
     /// it, which its drawer says.
     Floor(String),
+    /// Words, or none where there are none, of a figure that isn't the
+    /// whole of what its name says, with what it is in words, which
+    /// its drawer says: what a cell's own harness counts of its spend.
+    Noted(String, String),
     At(i64, Form),
-    Unread,
+    /// A figure that exists and isn't read, with what it waits on in
+    /// words, which its drawer says.
+    Waits(String),
     Unsaid,
 }
 
@@ -135,11 +144,12 @@ impl Says {
     }
 
     /// What spend-watch says of a span: its words, none where it says
-    /// it in no words, unread, and nothing at all while shared.
-    fn of(span: Span) -> Self {
+    /// it in no words, unread for the cause `why` gives, and nothing at
+    /// all while shared.
+    fn of(span: Span, why: impl FnOnce() -> String) -> Self {
         match span {
             Span::Hidden => Self::Unsaid,
-            Span::Unread => Self::Unread,
+            Span::Unread => Self::Waits(why()),
             Span::Said(said, _) => Self::words(said),
             Span::Short("", _) => Self::Floor(String::new()),
             Span::Short(said, _) => Self::Floor(cell_spend::floored(said)),
@@ -191,16 +201,22 @@ impl<'a> Page<'_, 'a> {
     /// names it, under `agents`. Return copies what it says.
     fn figure(&self, parent: Option<&str>, id: &str, word: &str, says: Says) -> Value {
         let words = self.words();
-        let floor = matches!(says, Says::Floor(_));
+        // Why it says less than a whole figure: a floor leaves out what
+        // an earlier id spent, and a mark waits on what its cause says.
+        let why = match &says {
+            Says::Floor(_) => Some(words.places.word(cell_spend::EARLIER)),
+            Says::Waits(why) | Says::Noted(_, why) => Some(why.clone()),
+            _ => None,
+        };
         let (side, copy) = match says {
             Says::Floor(said) if said.is_empty() => {
                 (vec![json!({"said": words.agents.word("unread")})], None)
             }
-            Says::Words(said) if said.is_empty() => {
+            Says::Words(said) | Says::Noted(said, _) if said.is_empty() => {
                 let none = words.agents.word("none");
                 (vec![json!({ "said": none })], Some(json!(none)))
             }
-            Says::Words(said) | Says::Floor(said) => {
+            Says::Words(said) | Says::Floor(said) | Says::Noted(said, _) => {
                 (vec![json!({ "said": said })], Some(json!(said)))
             }
             Says::Each(parts) => {
@@ -209,11 +225,12 @@ impl<'a> Page<'_, 'a> {
                 (side.collect(), Some(copy))
             }
             Says::At(at, form) => (vec![time::at(at, form)], Some(time::at(at, form))),
-            Says::Unread => (vec![json!({"said": words.agents.word("unread")})], None),
+            Says::Waits(_) => (vec![json!({"said": words.agents.word("unread")})], None),
             Says::Unsaid => (Vec::new(), None),
         };
         let copy = copy.map(|copy| json!({"key": "verb:copy", "copy": copy}));
-        let acts: Vec<Value> = copy.into_iter().chain(floor.then(page::peek)).collect();
+        let peek = why.is_some().then(page::peek);
+        let acts: Vec<Value> = copy.into_iter().chain(peek).collect();
         let name = words.names.word(word);
         let mut row = json!({
             "key": self.key(id),
@@ -227,8 +244,7 @@ impl<'a> Page<'_, 'a> {
         if let Some(parent) = parent {
             row["parent"] = json!(self.key(parent));
         }
-        if floor {
-            let why = words.places.word(cell_spend::EARLIER);
+        if let Some(why) = why {
             row["drawer"] = json!({"title": name, "facts": [{"name": name, "said": why}]});
         }
         row
@@ -241,6 +257,70 @@ impl<'a> Page<'_, 'a> {
             acts.insert(0, cells_place::step(place));
         }
         row
+    }
+
+    /// Why a span the watch gives no words of waits: the watch has no
+    /// reading that may be shown, or its reading says no such figure of
+    /// the cell, which is all that can be told of one it names for
+    /// another span, one it leaves out and one whose logs it wasn't
+    /// brought.
+    fn unspent(&self) -> String {
+        let read = cell_spend::read(self.realm.inputs).is_some();
+        let why = if read { "spanUnsaid" } else { "noReading" };
+        self.words().spend.word(why).to_owned()
+    }
+
+    /// What the cell spent over `period` where the watch says no
+    /// figure of it: what its own harness says its own calls cost
+    /// (`own_cost.rs`), a floor while the span runs, with what that is
+    /// in its drawer after why the watch says none. A span its harness
+    /// counts nothing over, or says nothing of, waits on the watch:
+    /// what the cell's runs cost is unknown, never nothing, and the
+    /// drawer says which of the two its harness says.
+    fn own_over(&self, period: &str) -> Says {
+        let spend = &self.words().spend;
+        let span = spend.word(own_cost::span_word(period));
+        let with = |key: &str| {
+            let word = spend.fill(key, &[("span", span)]);
+            Spoken::dotted(&[self.unspent(), word])
+        };
+        match own_cost::over(&self.presence()["usage"], period, self.realm.now_ms) {
+            Own::Floor(cost) => Says::Noted(Self::about(cost, true), with("ownCalls")),
+            Own::Nothing => Says::Waits(with("ownNone")),
+            Own::Older => Says::Waits(with("harnessOlder")),
+            Own::Unsaid => Says::Waits(self.unspent()),
+        }
+    }
+
+    /// What the cell's last answer cost, as its own harness says it,
+    /// which is the one source that says a turn of a single cell: no
+    /// amount on a shared screen, and the mark where its harness has
+    /// counted no answer yet, is older than the figure, or the cell
+    /// says no usage at all.
+    fn turn(&self) -> Says {
+        let word = |key: &str| self.words().spend.word(key).to_owned();
+        let usage = &self.presence()["usage"];
+        match own_cost::last(usage) {
+            Some(_) if self.realm.inputs.sharing => Says::Unsaid,
+            Some(cost) => Says::Noted(Self::about(cost, false), word("turnOwn")),
+            None if own_cost::counts(usage) => Says::Waits(word("turnNone")),
+            None if usage.is_object() => Says::Waits(word("harnessOlder")),
+            None => Says::Waits(word("turnUnsaid")),
+        }
+    }
+
+    /// An amount at list price, which is about, as a floor where
+    /// `floor`; no words for one under a cent.
+    fn about(cost: f64, floor: bool) -> String {
+        if cost < 0.005 {
+            return String::new();
+        }
+        let about = maybe_about(dollars(cost), true);
+        if floor {
+            cell_spend::floored(&about)
+        } else {
+            about
+        }
     }
 
     /// What the session's usage says, by the drawer's ids for each.
@@ -303,7 +383,9 @@ impl<'a> Page<'_, 'a> {
         // where it writes none.
         let stood = match since {
             Some(at) => Says::At(at, Form::Moment),
-            None if cell_row::says_since(self.cell, self.realm) => Says::Unread,
+            None if cell_row::says_since(self.cell, self.realm) => {
+                Says::Waits(words.cells.word("sinceUnread").to_owned())
+            }
             None => Says::words(words.agents.word("notSaid")),
         };
         let turn = match since {
@@ -336,7 +418,7 @@ impl<'a> Page<'_, 'a> {
             figure("last-turn", "last-turn", last),
             figure("turns", "turns", Says::words(self.usage("turns"))),
             context,
-            figure("rebuilt", "rebuilt", Says::of(rebuilt)),
+            figure("rebuilt", "rebuilt", Says::of(rebuilt, || self.unspent())),
             figure("model", "model", Says::words(self.usage("model"))),
             figure("hears", "hears", Says::words(hears.join(" \u{b7} "))),
             figure("since", "since", stood),
@@ -590,7 +672,15 @@ impl<'a> Page<'_, 'a> {
         if side.is_empty() {
             side.push(json!({"said": words.agents.word("none")}));
         }
-        let mut rows = vec![self.part(PART, PART, side)];
+        let mut part = self.part(PART, PART, side);
+        // None known and one that may be is a mark, which says why.
+        if led.cells.is_empty() && led.short {
+            let name = part["name"].clone();
+            let why = words.cells.word("startedUnread");
+            part["drawer"] = json!({"title": name, "facts": [{"name": name, "said": why}]});
+            part["acts"] = json!([{"key": "verb:more", "step": "rows"}, page::peek()]);
+        }
+        let mut rows = vec![part];
         if !with.is_empty() {
             rows.push(json!({
                 "key": self.key("heading:talks"),
@@ -628,7 +718,17 @@ impl<'a> Page<'_, 'a> {
                 }
             }
             Starter::He => Says::words(words.agents.word("you")),
-            Starter::Unread => Says::Unread,
+            // A word of the node's that names nobody is told apart from
+            // a record that says nothing of who started it.
+            Starter::Unread => {
+                let unread = started_by::unreadable(self.session());
+                let why = if unread {
+                    "starterUnread"
+                } else {
+                    "starterUnsaid"
+                };
+                Says::Waits(words.cells.word(why).to_owned())
+            }
         };
         rows.push(self.figure(Some(PART), "started-by", "started-by", by));
         rows.extend(self.started(&led, &self.key(PART)));
@@ -717,11 +817,12 @@ impl<'a> Page<'_, 'a> {
         let id = self.session().id();
         let inputs = self.realm.inputs;
         let watch = cell_spend::read(inputs);
-        let unseen = || {
+        let why = |key: &str| Says::Waits(words.spend.word(key).to_owned());
+        let unseen = |why: String| {
             if inputs.sharing {
                 Says::Unsaid
             } else {
-                Says::Unread
+                Says::Waits(why)
             }
         };
         // The watch says a span under a cent as no words, which the
@@ -734,17 +835,24 @@ impl<'a> Page<'_, 'a> {
         let (session, now) = (self.session(), self.realm.now_ms);
         let who = cell_spend::Who::of(session);
         let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
-        let over = |period: &str| {
-            Says::of(cell_spend::over(inputs, quiet, who, period).floor(short(period)))
+        // Where the watch says a figure of the cell it alone speaks;
+        // where it says none, the cell's own harness may.
+        let over = |period: &str| match cell_spend::over(inputs, quiet, who, period)
+            .floor(short(period))
+        {
+            Span::Unread => self.own_over(period),
+            span => Says::of(span, || self.unspent()),
         };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
         // over the other read.
         let side = match &today {
-            Says::Words(today) | Says::Floor(today) if !today.is_empty() => {
+            Says::Words(today) | Says::Floor(today) | Says::Noted(today, _)
+                if !today.is_empty() =>
+            {
                 vec![json!({"said": words.agents.fill("today", &[("spent", today)]), "keep": 2})]
             }
-            Says::Words(_) => page::unspent(&words.places, SpendSeen::Read),
+            Says::Words(_) | Says::Noted(..) => page::unspent(&words.places, SpendSeen::Read),
             Says::Unsaid => page::unspent(&words.places, SpendSeen::Hidden),
             _ => page::unspent(&words.places, SpendSeen::Unread),
         };
@@ -767,7 +875,12 @@ impl<'a> Page<'_, 'a> {
                     Says::words(runs)
                 }
             }
-            _ => unseen(),
+            // A Today the watch says nothing of leaves its runs waiting
+            // on the watch, whatever the cell's own harness says, which
+            // counts no run; one read by a watch with no such book
+            // waits on that.
+            (Says::Waits(_) | Says::Noted(..), _) => unseen(self.unspent()),
+            _ => unseen(words.spend.word("runsUnkept").to_owned()),
         };
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
             let name = budgets["sessions"][id].as_str()?;
@@ -777,6 +890,20 @@ impl<'a> Page<'_, 'a> {
         });
         let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
         let mut part = self.part(PART, PART, side);
+        // The part says the mark its Today does, and why with it: what
+        // it waits on, or that a floor of nothing leaves out what an
+        // earlier id spent. One its own harness says is no whole, and
+        // says what it is.
+        let cause = match &today {
+            Says::Waits(cause) | Says::Noted(_, cause) => Some(cause.clone()),
+            Says::Floor(said) if said.is_empty() => Some(words.places.word(cell_spend::EARLIER)),
+            _ => None,
+        };
+        if let Some(cause) = cause {
+            let name = part["name"].clone();
+            part["drawer"] = json!({"title": name, "facts": [{"name": name, "said": cause}]});
+            part["acts"] = json!([{"key": "verb:more", "step": "rows"}, page::peek()]);
+        }
         if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
             part["graph"] = graph.clone();
         }
@@ -791,17 +918,22 @@ impl<'a> Page<'_, 'a> {
             figure("spend:hour", "spend:hour", hour),
             figure("spend:week", "spend:week", over("week")),
             figure("spend:month", "spend:month", over("month")),
-            figure("spend:own", "own", Says::Unread),
+            figure("spend:own", "own", why("ownUnsaid")),
             figure("spend:runs", "spend:runs", runs),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
-            figure("spend:turn", "spend:turn", Says::Unread),
+            figure("spend:turn", "spend:turn", self.turn()),
             match budget {
                 Some((name, label)) => {
                     let place = ready::named(&["budget", name]);
                     self.door(PART, "spend:budget", "budget", Says::words(label), &place)
                 }
-                None => figure("spend:budget", "budget", Says::Unread),
+                // No book of budgets read is told apart from one that
+                // names none for this cell.
+                None if inputs.budgets.is_none() => {
+                    figure("spend:budget", "budget", why("budgetsUnread"))
+                }
+                None => figure("spend:budget", "budget", why("budgetUnnamed")),
             },
             delivered,
         ]
@@ -836,8 +968,12 @@ impl<'a> Page<'_, 'a> {
             }
         }
         let read = cell_uses::FIGURES.into_iter().zip(worded.figures);
-        let read = read.map(|(id, parts)| (id, parts.map_or(Says::Unread, Says::Each)));
-        let unread = ["trees", "log", "traffic"].map(|id| (id, Says::Unread));
+        // A figure with no parts waits on what its part's drawer says.
+        let cause = worded.cause.clone().unwrap_or_default();
+        let waits = || Says::Waits(cause.clone());
+        let read = read.map(|(id, parts)| (id, parts.map_or_else(waits, Says::Each)));
+        let unread = words.footprint.word("unreadYet");
+        let unread = ["trees", "log", "traffic"].map(|id| (id, Says::Waits(unread.to_owned())));
         std::iter::once(part)
             .chain(read.chain(unread).map(|(id, says)| {
                 let id = format!("footprint:{id}");
@@ -1132,6 +1268,10 @@ mod tests;
 #[cfg(test)]
 #[path = "cell_page_spend_tests.rs"]
 mod spend_tests;
+
+#[cfg(test)]
+#[path = "cell_page_own_tests.rs"]
+mod own_tests;
 
 #[cfg(test)]
 #[path = "cell_page_quest_tests.rs"]

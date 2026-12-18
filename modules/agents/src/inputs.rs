@@ -10,6 +10,7 @@
 //! Long because its cases are near half of it: each feeds several sources
 //! at once to show how they meet in one record, which only this file can.
 
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -328,6 +329,13 @@ pub struct Inputs {
     /// What the last weighing of what was heard found, which the loop
     /// counts for the minute's line (turns.rs) and nothing made reads.
     pub weighing: crate::turns::Weighing,
+    /// The folds the tree laid before the sessions said only whether
+    /// they work or listen, in the turn being weighed (sources.rs's
+    /// `heard_all`), which its weighing takes; none in any other.
+    pub folds_before: Option<Vec<String>>,
+    /// What the weighing spared reading of every session and owes yet
+    /// (weighed.rs's `Spared`).
+    pub spared: crate::weighed::Spared,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
@@ -407,24 +415,6 @@ impl Inputs {
     fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
         let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;
         Some(said.into_owned())
-    }
-
-    /// Whom spend-watch's books name each session by, by pi's id for
-    /// it, with whether its today is short of what its address spent
-    /// (`cell_spend.rs`'s `Who` and `short_today`): none where no
-    /// amount is said at all.
-    fn named_today(&self, now_ms: u128) -> HashMap<&str, (cell_spend::Who<'_>, bool)> {
-        if self.sharing || self.spend.is_none() {
-            return HashMap::new();
-        }
-        let today = clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
-        let sessions = self.sessions.records().map(|(_, one)| Session(one));
-        sessions
-            .map(|session| {
-                let short = cell_spend::short_today(self.spend.as_ref(), session, &today);
-                (session.id(), (cell_spend::Who::of(session), short))
-            })
-            .collect()
     }
 
     /// Each quest's title as the node's quest records give it, by its id.
@@ -1165,6 +1155,24 @@ impl Inputs {
         })
     }
 
+    /// The key of each fold the tree lays at `ms`, the wall's
+    /// milliseconds, laid as a light making lays it and no row made.
+    pub(crate) fn folds(&self, ms: i64) -> Vec<String> {
+        let sessions = self.in_order();
+        self.laying(u128::try_from(ms).unwrap_or(0), |by| {
+            row::folds(&sessions, by)
+        })
+    }
+
+    /// Whether the tree lays a fold at `ms` that is not among `before`,
+    /// those it laid before the sessions said whether they work or
+    /// listen: a row to come, which a watch is told of at once. One is
+    /// taken to have come where none were laid then, since it can't
+    /// be told.
+    pub(crate) fn fold_came(&self, before: Option<&[String]>, ms: i64) -> bool {
+        before.is_none_or(|before| self.folds(ms).iter().any(|fold| !before.contains(fold)))
+    }
+
     /// Hands `read` what the tree is laid by at `now_ms` (row.rs's
     /// `laid`), with no row made.
     fn laying<R>(&self, now_ms: u128, read: impl FnOnce(&Laying) -> R) -> R {
@@ -1255,10 +1263,32 @@ impl Inputs {
     pub fn knowing<R>(&self, now_ms: u128, read: impl FnOnce(&Known) -> R) -> R {
         let joel_can = self.joel_can(now_ms);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        let named = self.named_today(now_ms);
+        // Whom spend-watch's books name a session by, by pi's id for it,
+        // with whether its today is short of what its address spent
+        // (`cell_spend.rs`'s `Who` and `short_today`); none where no
+        // amount is said at all. Read as a row first says what that one
+        // spent and kept for the rows after it: a search lists fifty
+        // rows at the most, and read for every session before each it
+        // was a ninth of a search at 472 cells.
+        let by_id: OnceCell<HashMap<&str, Session>> = OnceCell::new();
+        let today = OnceCell::new();
+        let named = RefCell::new(HashMap::new());
         let spent = |id: &str| {
-            let (who, short) = named.get(id)?;
-            self.spent(*who, *short)
+            if self.sharing || self.spend.is_none() {
+                return None;
+            }
+            let sessions = by_id.get_or_init(|| {
+                let sessions = self.sessions.records().map(|(_, one)| Session(one));
+                sessions.map(|session| (session.id(), session)).collect()
+            });
+            let (id, session) = sessions.get_key_value(id)?;
+            let (who, short) = *named.borrow_mut().entry(*id).or_insert_with(|| {
+                let today =
+                    today.get_or_init(|| clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX)));
+                let short = cell_spend::short_today(self.spend.as_ref(), *session, today);
+                (cell_spend::Who::of(*session), short)
+            });
+            self.spent(who, short)
         };
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
@@ -2247,6 +2277,135 @@ mod tests {
         inputs
     }
 
+    /// What a whole making of `inputs` at `now` serves.
+    fn served_whole(inputs: &Inputs, now: u128) -> served::Served {
+        let mut served = served::Served::default();
+        let _ = served.take(inputs.made_as(now));
+        served
+    }
+
+    /// What a light making of `inputs` at `now` moves of what is
+    /// `served`, or none where it gives way to one of the rows.
+    fn light_moves(
+        inputs: &Inputs,
+        served: &mut served::Served,
+        now: u128,
+    ) -> Option<served::Moved> {
+        let made = inputs.made_light(now, served)?;
+        Some(served.take(made))
+    }
+
+    /// Each way a field is said of a session in the cases below: the
+    /// words a state or a standing may say, and what is no word.
+    fn ways() -> Vec<Value> {
+        let said = [
+            "unreachable",
+            "ended",
+            "parked",
+            "paused",
+            "busy",
+            "waiting",
+            "tide",
+        ];
+        let others = [
+            json!(true),
+            json!(false),
+            json!({"now": 9}),
+            json!(7),
+            Value::Null,
+        ];
+        said.map(Value::from).into_iter().chain(others).collect()
+    }
+
+    // No making is let run where sessions say only whether they work
+    // or listen and the tree lays no fold it didn't before (sources.rs's
+    // `weighed`). So each such field, said each way of each kind of
+    // session, must move no record a light making makes where no fold
+    // came by it, or the bell, the bar and a window found by its
+    // session would be as late as the launcher's pace; and where one
+    // came, the light making let run must find it.
+    #[test]
+    fn whether_a_session_works_or_listens_moves_no_record_told_at_once_but_a_fold() {
+        let now = 1_800_000_000_000;
+        let ms = i64::try_from(now).expect("a time that fits");
+        let held = held_with_a_fold_to_come;
+        let before = held().folds(ms);
+        let mut as_served = served_whole(&held(), now);
+        let ways = ways();
+        let sessions = [
+            "session:p",
+            "session:e",
+            "session:w",
+            "session:q",
+            "session:r",
+            "session:o",
+        ];
+        let (mut came, mut brought) = (Vec::new(), Vec::new());
+        for (field, session) in weighed::STANDS
+            .iter()
+            .flat_map(|field| sessions.map(|session| (*field, session)))
+        {
+            for value in &ways {
+                // A session going out of reach, or coming back, is named
+                // `reach` by the weighing and made with the rows (turns.rs).
+                if field == "state" && value == "unreachable" {
+                    continue;
+                }
+                let inputs = saying(held(), session, field, value);
+                let folds = inputs.fold_came(Some(&before), ms);
+                let moved = light_moves(&inputs, &mut as_served, now);
+                if folds {
+                    came.push((field, session, value.clone()));
+                }
+                if moved != (!folds).then(served::Moved::default) {
+                    brought.push((field, session, value.clone()));
+                    as_served = served_whole(&held(), now);
+                }
+            }
+        }
+        assert_eq!(
+            brought,
+            Vec::new(),
+            "each field saying whether a session works or listens, said each way of \
+             a session that works under another, one elsewhere that asks, one in a \
+             window, one that only waits, one that works beside it and one that \
+             orchestrates, moves no record a light making makes where no fold came, \
+             and has the light making give way to the rows where one did"
+        );
+        // A fold laid before, gone as its member works again, is none
+        // to come: the row served is left for the whole making.
+        let folded = || saying(held(), "session:r", "presence.busy", &json!(false));
+        let unfolded = saying(folded(), "session:r", "presence.busy", &json!(true));
+        let mut with_fold = served_whole(&folded(), now);
+        assert_eq!(
+            (
+                before,
+                folded().folds(ms),
+                came.contains(&("presence.busy", "session:r", json!(false))),
+                came.contains(&("presence.state", "session:r", json!("parked"))),
+                came.iter().any(|(field, ..)| *field == "state"),
+                unfolded.fold_came(Some(&folded().folds(ms)), ms),
+                light_moves(&unfolded, &mut with_fold, now),
+                held().fold_came(None, ms),
+            ),
+            (
+                Vec::new(),
+                vec!["agents:fold:O".to_owned()],
+                true,
+                true,
+                false,
+                false,
+                Some(served::Moved::default()),
+                true,
+            ),
+            "no fold is laid at first and one is once the second session only \
+             waits; it comes as that one stops working or parks, and never by \
+             the node's word for a session's state; a fold gone is none to come \
+             and moves no record told at once; and one is taken to have come \
+             where none were laid before"
+        );
+    }
+
     // No making is let run for a field told at a pace (floor.rs), so
     // none of them may move a record a light making makes, nor bring
     // the fold it looks for: the bell, the bar and a window found by
@@ -2254,17 +2413,8 @@ mod tests {
     #[test]
     fn what_is_told_at_a_pace_moves_no_record_told_at_once() {
         let now = 1_800_000_000_000;
-        let served = || {
-            let mut served = served::Served::default();
-            let _ = served.take(held_with_a_fold_to_come().made_as(now));
-            served
-        };
-        // What a light making of `inputs` moves of what is served, or
-        // none where it gives way to one of the rows.
-        let moves = |inputs: &Inputs, served: &mut served::Served| {
-            let made = inputs.made_light(now, served)?;
-            Some(served.take(made))
-        };
+        let served = || served_whole(&held_with_a_fold_to_come(), now);
+        let moves = |inputs: &Inputs, served: &mut served::Served| light_moves(inputs, served, now);
         let mut as_served = served();
         let kinds = as_served
             .but_landed()
@@ -2286,23 +2436,7 @@ mod tests {
             "a want, a window and a cell are served, a light making of the same moves \
              none, and a second session that only waits brings a fold: {kinds:?}"
         );
-        let said = [
-            "unreachable",
-            "ended",
-            "parked",
-            "paused",
-            "busy",
-            "waiting",
-            "tide",
-        ];
-        let said = said.map(Value::from);
-        let others = [
-            json!(true),
-            json!(false),
-            json!({"now": 9}),
-            json!(7),
-            Value::Null,
-        ];
+        let ways = ways();
         let sessions = [
             "session:p",
             "session:e",
@@ -2315,7 +2449,7 @@ mod tests {
             .iter()
             .flat_map(|field| sessions.map(|session| (*field, session)))
         {
-            for value in said.iter().chain(&others) {
+            for value in &ways {
                 let inputs = saying(held_with_a_fold_to_come(), session, field, value);
                 if moves(&inputs, &mut as_served) != Some(served::Moved::default()) {
                     brought.push((field, session, value.clone()));

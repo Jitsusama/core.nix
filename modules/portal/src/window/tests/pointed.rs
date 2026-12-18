@@ -6,6 +6,7 @@ use crate::looks::whole::{Carried, Kept, Whole};
 
 mod asked;
 mod elsewhere;
+mod todos;
 
 #[test]
 fn looks_lists_what_cells_point_him_at_and_return_says_what_one_points_at() {

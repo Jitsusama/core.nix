@@ -6,13 +6,14 @@ import {
 	waitingInOrder,
 	waitReasons,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { CLASS_HOLDS_FOR_MS } from "../../../../lib/internal/priority/walk-order.ts";
 import { job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
 describe("walks of World's objects by the class World's push gate ranks", () => {
 	const walk = (id: string, agoMs: number, over: Partial<Job> = {}) =>
 		job(id, {
-			kind: "world-walk",
+			kind: WALK,
 			what: "git fetch origin main",
 			walk: "main-fetch",
 			since: startedAgo(agoMs),

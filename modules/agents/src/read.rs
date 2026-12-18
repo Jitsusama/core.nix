@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 use crate::asker;
 use crate::clock;
 use crate::feedback::Landings;
+use crate::pained;
 use crate::sources::Heard;
 use crate::starts::{self, Keeping};
 use crate::wants::kept::ungiven::{self, Ungiven};
@@ -93,10 +94,9 @@ impl Reads {
     /// [`of`]: Reads::of
     pub fn with_keeps(kept: &Path, landings: Landings, from_any: bool) -> (Keeps, Self) {
         let keeping = Keeping::read(&kept.with_file_name(starts::FILE), clock::now_ms());
-        let (kept, unread) = Kept::read(&kept.with_file_name(FILE));
-        for line in unread {
-            eprintln!("{line}");
-        }
+        let (mut kept, unread) = Kept::read(&kept.with_file_name(FILE));
+        // That none stands for a file unread is a pain (pained.rs).
+        pained::say(unread, &kept.pained());
         let ungiven = kept.ungiven();
         let reads = Self::of(landings, from_any);
         ((keeping, kept), Self { ungiven, ..reads })
@@ -433,6 +433,36 @@ mod tests {
             Ok(()),
             "a daemon started {FROM_ANY} didn't take a read from a program that is no shell"
         );
+    }
+
+    /// The rows kept that a start can't read are a pain of the
+    /// daemon's, said as it starts so the machine's count hears it
+    /// (pained.rs); a file read whole says none.
+    #[test]
+    fn a_start_on_rows_kept_that_cant_be_read_says_so_as_a_pain() {
+        let folder = std::env::temp_dir().join(format!("agents-read-pain-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a folder for the case");
+        let kept = folder.join("reopen.json");
+        let asks = kept.with_file_name(FILE);
+        let started = |written: &str| {
+            std::fs::write(&asks, written).expect("the file of the asks kept");
+            let _ = pained::said();
+            let _ = Reads::with_keeps(&kept, Landings::default(), false);
+            pained::said()
+        };
+        let cut = started("{\"v\": 1, \"asks\": [");
+        let whole = started("{\"v\": 1, \"asks\": []}");
+        let _ = std::fs::remove_dir_all(&folder);
+        let opens = format!(
+            "agents: can't read the asks kept, {}, so none stands: ",
+            asks.display()
+        );
+        assert!(
+            cut.len() == 1 && cut[0].0.starts_with(&opens) && cut[0].1 == pained::Pain::Unread,
+            "a start on a file of the asks kept cut short said no pain of it: {cut:?}"
+        );
+        assert_eq!(whole, [], "a start on a file read whole said a pain");
     }
 
     #[test]

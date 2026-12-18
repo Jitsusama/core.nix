@@ -147,6 +147,19 @@ describe("bringing a pull's branch up from its base", () => {
 		});
 	});
 
+	it("reads no host for a pull of a repository its row does not name", async () => {
+		const { run, puts, record } = host();
+
+		expect(
+			await run(["--host", "github.com", "--repo", "harbour/pier", PAGE]),
+		).toEqual({
+			code: 3,
+			why: "harbour/quay is not on this machine's list of repositories a pull's branch is brought up on for another machine",
+		});
+		expect(puts()).toEqual([]);
+		expect(record).toMatchObject([{ ended: 3 }]);
+	});
+
 	it("reads no host for a page of a host its row does not list, or words in no shape", async () => {
 		const { run, puts, record } = host();
 

@@ -380,7 +380,14 @@ function waits(to, chase) {
                 : { lets: after, hurries: trails });
             faced(end.way);
         } else if (leaves) {
-            goes(rim, { lets: () => 0 });
+            // Never past her: she on its own ground yet, before the place
+            // it waits at, it stops the bag's place short of her on its
+            // side, and takes the run-up it has from there.
+            const level = chase.over !== undefined
+                && Math.abs(chase.over - up) < Letters.SQUARE;
+            const before = level && chase.her > to.now.puppy.x + Letters.SQUARE / 2;
+            goes(before ? Math.min(rim, chase.her - Mail.OVER - Letters.SQUARE) : rim,
+                { lets: () => 0 });
             faced(1);
         } else {
             // To a column's end it trots into its turn to the window.
@@ -428,16 +435,16 @@ function looks(from, up, at) {
 }
 
 // Sat with its bag on and nothing to do, it blinks at most of its
-// rests, by a `roll`, as it does sat at ease (Rests.blinks): its lids
-// half down, shut, half down and open, 150 ms in all.
+// rests, by a `roll`, as it does sat at ease (Rests.blinks): shut, its
+// lids half down and open, each held as long as hers in place.
 function blinks(to, roll) {
     if (!sat(to.now.puppy, ["sits"]) || roll >= BLINKS) {
         return;
     }
     const faces = to.now.puppy.faces;
     levelled(to, () => {
-        for (const [how, frames] of [["lids", Rests.HELD.lids], ["shuts", Rests.HELD.shuts],
-            ["lids", Rests.HELD.lids], ["sits", 1]]) {
+        for (const [how, frames] of [["shuts", Rests.HELD.shuts], ["lids", Rests.HELD.lids],
+            ["sits", 1]]) {
             Mail.show(to, frames, "blinks", seated(to, how, faces));
         }
     });

@@ -31,8 +31,8 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
+use notify::EventKind;
 use notify::event::ModifyKind;
-use notify::{EventKind, RecursiveMode};
 use rustix::fs::FlockOperation;
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,6 +47,7 @@ use crate::link::tally::Tally;
 
 mod cases;
 mod gone;
+mod heard;
 mod held;
 mod held_pair;
 mod laid;
@@ -1730,7 +1731,8 @@ impl Folders {
             own
         };
         let strict = self.strict();
-        let closed = shared.closed_by(own, marked).strictest(strict);
+        let named = (kind == "messages").then(|| Arc::clone(self.listing.copies()));
+        let closed = (shared.closed_by(own, marked).strictest(strict)).named_by(named);
         // Each before any file there is judged by who may write it.
         // What other accounts laid goes first, so the marker of the
         // account's own with none of theirs says theirs were judged
@@ -1886,7 +1888,8 @@ impl Folders {
     /// may take one between its listing and its opening; the
     /// messages folder itself is made as the store opens, so one
     /// that isn't there was taken away and is a fault. Always read
-    /// from the disk, whatever listing is kept ([`listed`]).
+    /// from the disk, whatever listing is kept ([`listed`]), but for
+    /// the names of the copies, read where they are kept ([`heard`]).
     fn listed_since(&self, since: i64) -> (Vec<String>, Option<io::Error>) {
         match self.read_since(since) {
             Ok((messages, read, fault)) => (self.taken_of(&messages, read.since(since)), fault),
@@ -1907,7 +1910,9 @@ impl Folders {
         // `since`'s day holds none that new.
         let earliest = day_of(since).unwrap_or_default();
         let messages = (self.folder("messages")).map_err(|error| fault_of("messages", &error))?;
-        let names = listed_or(messages.names(), "messages", &mut fault);
+        // Of the copies no file stands under, only those sent since.
+        let late = |name: &str| heard::sent_late(name, since);
+        let names = listed_or(messages.names_where(late), "messages", &mut fault);
         // A closed folder reads a message at the top or in its own
         // day's folder alone, so a file laid in another day's is none.
         let closed = messages.closed();
@@ -1933,22 +1938,6 @@ impl Folders {
         }
         read.top = records(names);
         Ok((messages, read, fault))
-    }
-
-    /// Those of `ids`, listed in `messages`, that are taken as
-    /// messages, in the order of their ids. Where the folder is
-    /// closed its listing holds each copy kept, whatever became of
-    /// its file, and a file refused is left out, as is one an end
-    /// from before wrote since the stricter close that isn't taken
-    /// as it is judged here: judged at each ask, of a listing kept
-    /// as of one read from the disk.
-    fn taken_of(&self, messages: &Folder, ids: Vec<String>) -> Vec<String> {
-        if !messages.closed() {
-            return ids;
-        }
-        let ids = ids.into_iter().collect();
-        let taken = self.unloose(messages, self.unrefused(messages, ids));
-        taken.into_iter().collect()
     }
 
     /// Whether this store's watch stands, so that it is told of each
@@ -3193,32 +3182,24 @@ impl Folders {
             self.leases(),
             PathBuf::clone(&self.claims),
         ];
-        // With the copies' folder, last, where presence opens closed.
-        let heard = self.copies_to_hear();
-        let new = (folders.iter().chain(&heard))
-            .map(|folder| (folder.clone(), RecursiveMode::NonRecursive))
-            .collect::<Vec<_>>();
-        let answers = crate::watching::watch_all(&mut watcher, &[], &new);
-        let heard = answers.get(folders.len()) == Some(&true);
-        if let Some(at) = answers.iter().take(folders.len()).position(|took| !took) {
-            return Err(io::Error::other(format!(
-                "{} can't be watched",
-                folders[at].display()
-            )));
-        }
+        // With each copies' folder, where its own opens closed.
+        let [heard, named] = self.watches(&mut watcher, &folders)?;
         // Only now does a reading stand to be kept: this watch tells it
         // of every change to presence the node doesn't make itself,
-        // and of each to its copies where their folder took the watch.
-        let copies = heard.then(|| self.reading.watch_copies());
-        let watch = (self.reading.watch(), copies, self.leased.watch());
+        // and of each to its copies where their folder took the watch,
+        // as it tells the names kept of the messages' copies of theirs.
+        let copies = heard.map(|_| self.reading.watch_copies());
+        let named = named.map(|folder| self.listing.copies().hear(folder));
+        let watch = (self.reading.watch(), copies, named, self.leased.watch());
         // In this order, as a tuple drops: the watch stops standing
         // before its watcher goes, so nothing it would see is missed.
         Ok(Box::new((watch, watcher, ends)))
     }
 }
 
-/// Brings the `listing` kept of `messages`, the folder's top, up to
-/// `event` ([`listed`]), before any link is told of it: a record
+/// Brings the `listing` kept of `messages`, the folder's top, and
+/// the names kept of its copies ([`heard::hears`]) up to `event`
+/// ([`listed`]), before any link is told of it: a record
 /// there that is a plain file, looked at without following it, is
 /// added, so what is kept names it as a listing would. Anything
 /// else that may change what a listing reads drops what is kept,
@@ -3230,6 +3211,7 @@ impl Folders {
 /// writes it. A record that is no plain file, or can't be looked
 /// at, is left for the next listing from the disk to judge.
 fn lists(listing: &listed::Listing, messages: &Path, event: &notify::Result<notify::Event>) {
+    heard::hears(listing.copies(), event);
     let event = match event {
         Ok(event) if !event.need_rescan() => event,
         _ => return listing.drop_kept(),
@@ -4102,10 +4084,13 @@ fn stat(pid: i32) -> Option<Stat> {
 
 #[cfg(test)]
 mod tests {
+    use notify::RecursiveMode;
     use serde_json::json;
 
     use super::*;
 
+    #[cfg(target_os = "linux")]
+    mod copied;
     mod moved;
 
     /// How long a test waits for the system to tell of a change.
@@ -5090,11 +5075,11 @@ mod tests {
         put.map_err(|error| (error.kind(), error.to_string()))
     }
 
-    // Two rooms link each other, and their home tells each of the other's
-    // sessions. Whichever came first stood: where it was home's stub, the
-    // room's own word of its session was refused as not that room's to
-    // say, and the room was reached only through home for as long as
-    // home's link stood.
+    // Two machines link each other, and their home tells each of the
+    // other's sessions. Whichever came first stood: where it was home's
+    // stub, the machine's own word of its session was refused as not that
+    // machine's to say, and the machine was reached only through home for
+    // as long as home's link stood.
     #[test]
     fn a_machines_own_word_takes_the_place_of_a_stub_of_its_session() {
         let (_dir, folders) = store();
@@ -5164,10 +5149,10 @@ mod tests {
         );
     }
 
-    // The same two links the other way round: the room's own word came
-    // first, so home's stub of its session was refused at each link open
-    // in the words a session taken by a stranger is, and the log said so
-    // each time, 2,628 lines on one room of nothing wrong.
+    // The same two links the other way round: the machine's own word came
+    // first, so home's stub of its session was refused at each link open in
+    // the words a session taken by a stranger is, and the log said so each
+    // time, 2,628 lines on one machine of nothing wrong.
     #[test]
     fn a_stub_waits_behind_the_word_of_the_machine_it_names() {
         let (_dir, folders) = store();
@@ -7552,10 +7537,10 @@ mod tests {
         told
     }
 
-    // A room's claims are its node's account's alone, so a session
-    // there could read of no session elsewhere that it had ended, and
-    // took one never told for one gone (the link cell's first row:
-    // the harness's reading of sessions gone, on rooms).
+    // An agents' machine's claims are its node's account's alone, so a
+    // session there could read of no session elsewhere that it had ended,
+    // and took one never told for one gone (the link cell's first row: the
+    // harness's reading of sessions gone, on machines).
     #[test]
     fn a_session_let_go_is_written_as_gone_to_the_folder_the_claims_name_too() {
         use std::os::unix::fs::PermissionsExt as _;
@@ -10662,9 +10647,9 @@ mod tests {
         assert_eq!(read_of_store(&store), [""; 0], "so nothing reads");
     }
 
-    // An end from before the copies keeps none, and stays on rooms
-    // until each is built again, so a file with no copy still reads
-    // where it is the node's account's and says what a presence does:
+    // An end from before the copies keeps none, and stays on agents'
+    // machines until each is built again, so a file with no copy still
+    // reads where it is the node's account's and says what a presence does:
     // its session is its name's, and it says no list of leases, as a
     // holding does. What a harness says of its background runs under
     // that word is an object, and a presence's own. Another account's

@@ -245,7 +245,8 @@ The lines are:
    end older than it drops the word unread and writes the steer
    into an inbox of its own machine, where no session reads it, so
    no steer for another machine is sent to an end that doesn't say
-   it. No end says it yet.
+   it. An end that says it hands such a steer to its machine's
+   node, which alone passes one on.
    `ended_here` says it takes how the holds its machine's relayed
    starts began on the other end's machine ended (`EndedHere`,
    frame 41) for its own node; an end older than it skips the
@@ -1214,7 +1215,8 @@ The lines are:
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts names as that hold's
-   starter, which the other end writes
+   starter, or keeps as asking a start relayed there that began it
+   (The Socket), which the other end writes
    into the presence as `startedByAs`, only where it is an address and
    the presence names a `held` id. A worker's node is whoever runs on
    the machine lent, so its word is kept only of an address the hearing
@@ -1447,14 +1449,20 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended` and
-   `code`: what mesh and need routing, pivots, hubs from use, the
-   node's hubs, carries, wakes and a start bringing it back read,
-   who it is, whether it ended, and which build of its harness it
-   runs. Of `ended`, a time the node holding a park sets where the
-   park ended, which the link's last word of it says in place of
-   its `state`, a stub says the instant it names, as of `code`'s
-   times below, and nothing where it names none. A sending node
+   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`
+   and `ownWindow`: what mesh and need routing, pivots, hubs from
+   use, the node's hubs, carries, wakes and a start bringing it
+   back read, who it is, whether it ended, which build of its
+   harness it runs, and whether it is the person's own window. Of
+   `ownWindow`, only where it is `true`: that the session is the
+   person's own window, by which whoever puts a question to it is
+   told to send it to the person; any other value under the name
+   goes with no stub, and a sending node of an older build cuts
+   it away, so its asker is told nothing. Of `ended`, a time the
+   node holding a park sets where the park ended, which the link's
+   last word of it says in place of its `state`, a stub says the
+   instant it names, as of `code`'s times below, and nothing
+   where it names none. A sending node
    of an older build cuts it away, and the far end then reads that
    word as a session running; a far end of an older build keeps it
    with the rest and reads the word as running all the same. Of
@@ -1489,8 +1497,8 @@ The lines are:
    it is, where a word reaches it and whether it ended, and nothing
    in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
-   says what its quest is called, and no `wants`, `cwd` or
-   `code`. The
+   says what its quest is called, and no `wants`, `cwd`, `code`
+   or `ownWindow`. The
    title of such a quest is said to no worker machine, and a session's
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
@@ -2151,9 +2159,31 @@ The lines are:
     in those words, M what was said, and fails no frame. In each
     refusal A and M are cut to their first 40 characters. A pick
     for a session it
-    did tell it refuses too, as no end passes one on yet: `HERE
-    passes no steer on to M yet, so this pick for A is said to no
-    session: make the pick on that machine`. A
+    did tell it hands to its machine's node (The Socket, The
+    Person's Marks, `SteerPassed`), with what only the end knows of
+    it: the machine at its far end, whether that end said `checked`,
+    the surface it said, where the word is one a surface is named
+    by, and whether this node dialled that machine itself by a line
+    of its SSH file that names it. The end judges none of them. Its
+    node vouches the pick or doesn't and sends it on to M, and the
+    end says the node's answer back as it came, in the node's own
+    time: the link carries on meanwhile. A node from before
+    `SteerPassed` answers that it is no request, in its own words,
+    which the end says back as any refusal. An end with no socket
+    of its node answers `HERE passes no steer on over this link, so
+    this pick for A is said to no session: answer on M`. One whose
+    node wasn't reached, or was written less than the ask's whole
+    line, wrote the pick nowhere for sure, which is no refusal of
+    the person's answer: it answers in the words a node says a
+    pick went nowhere by, `passed nowhere: HERE's node wasn't
+    reached, so A can't be told now. It failed: WHY`, and the
+    machine the pick was made on keeps it and hands it again. One
+    whose node was asked and gave no answer that reads can't know
+    that, and refuses: `HERE's node gave no answer that reads of
+    this pick, so A may have been told: look at its row before
+    picking again, or answer on M. It said: WHY`. WHY is last and
+    cut, so each is 240 characters at the most and its way is
+    never cut. A
     steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
@@ -2531,7 +2561,8 @@ The lines are:
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
-    from every machine (see A Carry an Orchestrator Orders). Each holds
+    from every machine (see A Node Tells a Session to Carry Itself).
+    Each holds
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
@@ -2541,8 +2572,8 @@ The lines are:
     one saying no such time, as an older harness writes it, was
     written when its file changed. A link, a pipe or a folder at a done
     file's name is no done file written. Those it asked another
-    machine's node to make and kept a line of (see A Carry an
-    Orchestrator Orders) are
+    machine's node to make and kept a line of (see A Node Tells a
+    Session to Carry Itself) are
     among them, each `left`, since that node answered that it carried.
     So is each it is asking another machine's node to make, from
     before the ask is sent until that node answers or the link to it
@@ -4697,20 +4728,34 @@ The lines are:
     whose link dropped before it answered is not asked again.
 44. `{"SwearBy": {"key"}}`: the key the receiving end's machine
     swears its carries by (frame 45), 64 hex digits. The machine
-    that made a worker says it, over its own dial of a name a make
-    of its node's booked and only to an end whose hello says
-    `swears`, once as the link opens and again where the key
-    changed. The key is that machine's one secret hashed with the
-    worker's name and the way its dial reached the worker over: the
-    file name of the program that made the worker, a space and the
-    place its make said. So it keeps nothing of a worker beside its
-    book of makes and reads the word of one long gone, and a
-    machine made again under a name at another place is said
-    another key. The secret is the file `sworn-secret` of
-    its node's state, its account's alone to read, made as the
-    first key is asked for. A machine that lost its secret makes
-    another, says each worker a new key at its next dial, and takes
-    no line sworn under the old. The end that hears a key keeps it,
+    that made a worker says it, over its own dial of a worker it
+    held to its name before the worker said one, and only to an
+    end whose hello says `swears`, once as the link opens and
+    again where the key changed. It holds a worker so where a make
+    of its node's booked the name, or where its dial by a
+    provider's program is at a place that is the name. A program's
+    way at another place, a line of the SSH file, a key and a
+    hello hold a worker to no name before it says one, and such a
+    worker is said no key. For a name a make booked, the key is
+    that machine's one secret hashed with the worker's name and
+    the way its dial reached the worker over: the file name of the
+    program that made the worker, a space and the place its make
+    said. So it keeps nothing of a worker beside its book of makes
+    and reads the word of one long gone, and a machine made again
+    under a name at another place is said another key. For a name
+    no make booked, at a place that is the name, the key is that
+    secret hashed with the worker's name alone, derived under
+    other words than a make's key is, so no make's key of a name
+    is the key of that name alone. A node books none of the
+    machines a line of its ways names, so once such a worker is
+    gone it keeps no way to read, and that key alone says it held
+    a worker to the name. The secret is the file
+    `sworn-secret` of its node's state, its account's alone to
+    read, drawn from the system's random source as the first key
+    is asked for. A machine that lost its secret makes another,
+    says each worker a new key at its next dial, and takes no line
+    sworn under the old, whichever way the worker that swore it
+    was held to its name. The end that hears a key keeps it,
     as the file `sworn-by` of its node's state, its account's alone
     to read, only from the machine kept as having made its own
     (`made-by`, A Shared Quest), over a link a key a hand pinned
@@ -4743,13 +4788,15 @@ The lines are:
     A made machine tells the end kept as having made it the lines
     it keeps so: as each link opens, even where it keeps none, and
     at the catch-up after they change. That end keeps them under
-    the made machine's name (`sworn-told/<machine>`) where a make
-    of its own node's booked that name and each line names that
+    the made machine's name (`sworn-told/<machine>`) where it held
+    that machine to its name before the machine said one, which is
+    where it says a key (frame 44), and each line names that
     machine as `to`, 64 at the most, in place of what it told
-    before. Any other telling is dropped whole, which its log says
-    once a link, and what a machine told over one link is let go as
-    the next under its name opens. What its node gives by them is
-    in Carrying a Quest. From any other end the frame is let go.
+    before. Any other telling
+    is dropped whole, which its log says once a link, and what a
+    machine told over one link is let go as the next under its
+    name opens. What its node gives by them is in Carrying a
+    Quest. From any other end the frame is let go.
 46. `{"Sessions": {"ask"}}`: say the other end's machine's own
     sessions, answered by `Started` with `{"SessionsOn":
     [session]}`, what that machine's node answers of its own
@@ -5541,7 +5588,12 @@ Three seams shape a link:
   owned by a user other than the node's or root, or that its group
   or anyone may write, or that isn't a plain file, is refused, since
   each line names a program
-  the node runs; root may own it, as Nix's store does), for a machine
+  the node runs; root may own it, as Nix's store does; a node that
+  keeps its looks at what it would stop or start follows beside it
+  the file `started` of that folder, which it writes itself as its
+  provider starts a machine for it, the two read as one, so a line
+  both name is dialled once and its link ends once neither names
+  it), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
   input and output to `mycelium link` on that machine, let in there by
@@ -6613,7 +6665,8 @@ Three seams shape a link:
   same, and the command fails saying so and where the time is
   kept. The mark is made
   holding the lock a person's taking back holds (`given.lock`,
-  see A Carry an Orchestrator Orders), and only where the time
+  see A Node Tells a Session to Carry Itself), and only where
+  the time
   kept is still the one the arrival was judged against, so a
   taking back that comes between refuses that arrival. The
   mark is made away from the link's own work, since an end a

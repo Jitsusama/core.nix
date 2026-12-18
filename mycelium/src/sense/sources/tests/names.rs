@@ -27,7 +27,7 @@ fn refs() -> Sources {
 fn line(unit: &str) -> Result<String, String> {
     refs()
         .said("refs", &json!({"unit": unit, "fields": {"head": HEAD}}))
-        .map(|said| said.unit.to_string())
+        .map(|(said, _)| said.unit.to_string())
 }
 
 #[test]

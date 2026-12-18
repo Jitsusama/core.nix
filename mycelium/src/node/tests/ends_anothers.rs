@@ -1,7 +1,7 @@
 //! No session ends a hold as another's orchestrator. A session ends
 //! the hold it runs in, and the hold this node's book says it
-//! started; any other is refused, whatever a record of
-//! orchestrations says of it, in words that end on a way it can
+//! started; any other is refused, whoever says it orchestrates
+//! the session there, in words that end on a way it can
 //! take, and the hold stands. An end for an ended starter's
 //! orchestrator, which a client from before this may still say at
 //! the socket, is read and refused so too, and asked of no machine.
@@ -24,8 +24,8 @@ fn stands(held: &Path, holder: u32, program: u32) -> bool {
     runs(holder) && runs(program) && held.join("e0d4.json").exists()
 }
 
-// WCJQSG orchestrates HARBOR by this node's record of orchestrations,
-// by the list of hyphae and by the mesh's groups. It neither runs in
+// WCJQSG orchestrates HARBOR by its own word to this node, by the
+// list of hyphae and by the mesh's groups. It neither runs in
 // HARBOR's hold nor started it, so it ends it no more than any other
 // session does.
 #[tokio::test]
@@ -214,13 +214,51 @@ async fn a_starter_of_a_hold_here_two_sessions_claim_is_told_the_book_cant_say_w
         "the book names KESTRL its starter, and can't say of which session"
     );
     assert!(stands(&held, holder, program), "so the hold stands");
-    let claimed = "KESTRL asked to end \"e0d4\", refused: 2 sessions there claim it \
+    let claimed = "KESTRL asked to end \"e0d4\", refused: 2 sessions claim it \
                    (\"s-harbour\", \"s-twin\"), so this node's book can't say which of them it \
                    started";
     let said = crate::lines::said();
     assert!(
         said.iter().any(|line| line.contains(claimed)),
         "the log says who asked and who claims it: {said:?}"
+    );
+}
+
+// The same hold, which two sessions claim, asked by OSPHT4, which
+// the book doesn't name: it hears what it hears of any hold it
+// neither runs in nor started, and nothing of who claims this one,
+// in its refusal or in the log, which is said to its starter alone.
+#[tokio::test]
+async fn a_cell_the_book_doesnt_name_hears_nothing_of_who_claims_a_hold_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], false).await;
+    let _let_go = LetGo(vec![holder, program]);
+    let twin = json!({
+        "session": "s-twin", "addresses": ["TWIN01"], "groups": [],
+        "busy": false, "state": "listening", "at": jiff::Timestamp::now().to_string(),
+        "fence": "strict", "wake": held.join("e0d4.wake"),
+        "owner": {"pid": P7005, "startTicks": started_at(P7005)},
+    });
+    store.start_here("s-twin", twin, true);
+    listed_in_e0d4(&socket, 2).await;
+
+    assert_eq!(
+        ends_e0d4(&socket, P7002).await,
+        neither("OSPHT4"),
+        "the book doesn't name OSPHT4, whoever claims the hold"
+    );
+    assert!(stands(&held, holder, program), "so the hold stands");
+    let said = crate::lines::said_holding("OSPHT4 asked to end");
+    assert_eq!(
+        said.iter()
+            .map(|line| line.split_once("OSPHT4").map(|(_, of)| of))
+            .collect::<Vec<_>>(),
+        [Some(
+            " asked to end \"e0d4\", refused: it neither runs in it nor started it"
+        )],
+        "and the log names no session that claims it"
     );
 }
 

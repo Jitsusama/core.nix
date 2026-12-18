@@ -172,6 +172,10 @@ use serde::Deserialize;
 
 use crate::share::exchange::Say;
 
+pub use crate::link::sending::allowance::Allowance;
+use crate::link::sending::rate_said::RateSaid;
+use crate::link::sending::yields::Yields;
+
 /// How often the pace asks whether the person is at the machine.
 pub const ASKED_EVERY: Duration = Duration::from_secs(1);
 
@@ -226,16 +230,9 @@ pub const CALL_ANSWERS_WITHIN: Duration = Duration::from_secs(10);
 /// How often a call program still running is looked at.
 const CALL_LOOKED_AT_EVERY: Duration = Duration::from_millis(50);
 
-/// The most an allowance holds unspent: what a second earns, so a link
-/// quiet for an hour can't send a minute's worth at once.
-const MOST_HELD: Duration = Duration::from_secs(1);
-
 /// How long after the record of the person's minutes last saw them they
 /// still count as there, where the settings name none.
 const AFTER: u64 = 600;
-
-/// A minute, in milliseconds, which rates are said per.
-const MINUTE_MS: u128 = 60_000;
 
 /// How often a node reads its settings again as it runs: soon, since a
 /// pace is lowered because the line hurts now, and the read is of one
@@ -504,80 +501,6 @@ fn call_on(call: &[String], given_up: impl Fn(Duration) -> bool) -> bool {
     }
 }
 
-/// What every link may send of files: earned at a rate, held up to what a
-/// second earns, and spent as each send is counted, owing what it spends
-/// past it, so the send after waits until the debt is paid.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Allowance {
-    per_minute: u64,
-    held: i128,
-    filled_at: Duration,
-}
-
-impl Allowance {
-    /// An allowance of `per_minute`, empty at `now`.
-    #[must_use]
-    pub fn new(per_minute: u64, now: Duration) -> Self {
-        Self {
-            per_minute: per_minute.max(1),
-            held: 0,
-            filled_at: now,
-        }
-    }
-
-    /// How long a send of `bytes` at `now` waits before it goes. It is
-    /// counted at once, so a send asked after it waits behind it.
-    pub fn take(&mut self, bytes: u64, now: Duration) -> Duration {
-        self.fill(now);
-        let owed = if self.held >= 0 {
-            Duration::ZERO
-        } else {
-            self.time_for(self.held.unsigned_abs())
-        };
-        self.held -= i128::from(bytes);
-        owed
-    }
-
-    /// Earns at `per_minute` from `now` on. What it owes stands and is
-    /// paid off at the new rate, so a rate lowered lets go of nothing
-    /// sent at the one before, and one put right is waited on no
-    /// longer than its bytes take at it.
-    fn repaced(&mut self, per_minute: u64, now: Duration) {
-        self.fill(now);
-        // Time that earned nothing at the rate before earns nothing at
-        // this one either: a fill leaves its mark where it earned none.
-        self.filled_at = self.filled_at.max(now);
-        self.per_minute = per_minute.max(1);
-        self.held = self.held.min(self.most());
-    }
-
-    /// The most it holds unspent: what [`MOST_HELD`] earns, a byte at
-    /// least.
-    fn most(&self) -> i128 {
-        let most = u128::from(self.per_minute) * MOST_HELD.as_millis() / MINUTE_MS;
-        i128::try_from(most).unwrap_or(i128::MAX).max(1)
-    }
-
-    /// Grows what it holds by what the time since it last grew earned.
-    fn fill(&mut self, now: Duration) {
-        let elapsed = now.saturating_sub(self.filled_at).as_millis();
-        let earned = u128::from(self.per_minute) * elapsed / MINUTE_MS;
-        if earned > 0 {
-            let earned = i128::try_from(earned).unwrap_or(i128::MAX);
-            self.held = self.held.saturating_add(earned).min(self.most());
-            self.filled_at = now;
-        }
-    }
-
-    /// How long the rate takes to earn `bytes`, to the millisecond above.
-    fn time_for(&self, bytes: u128) -> Duration {
-        let ms = bytes
-            .saturating_mul(MINUTE_MS)
-            .div_ceil(u128::from(self.per_minute));
-        Duration::from_millis(u64::try_from(ms).unwrap_or(u64::MAX))
-    }
-}
-
 /// The most every link together sends of files in a minute: while the
 /// person is at the machine, and while they are away, where `away` is
 /// none when nothing paces them then.
@@ -596,21 +519,6 @@ impl Rates {
     }
 }
 
-/// The rates as a node says them of its links' shares, after "go".
-impl fmt::Display for Rates {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "at most {} bytes a minute while the person is at the machine and ",
-            self.here
-        )?;
-        match self.away {
-            Some(away) => write!(f, "{away} bytes a minute while away"),
-            None => f.write_str("unpaced while away"),
-        }
-    }
-}
-
 /// The pace every link of this process sends files at: one allowance at a
 /// time, the person's while they are there and the one for while they are
 /// away otherwise, each begun afresh as they come or go.
@@ -624,6 +532,9 @@ pub struct Pace {
     /// change of it.
     presence: Mutex<Way>,
     state: Mutex<State>,
+    /// The bytes of carries that the files of other links wait on
+    /// before they ask this pace.
+    pub(in crate::link) yields: Yields,
 }
 
 /// A way the person is asked after, held by the pace and by each link
@@ -639,6 +550,8 @@ struct State {
     /// When the ask after the person now out began, while one is.
     asking_since: Option<Duration>,
     here: bool,
+    /// What the log holds of the person coming and going.
+    rate_said: RateSaid,
     /// How many times the settings were told again. An ask begun
     /// before a telling answers nothing after it: it asked the way
     /// before.
@@ -669,6 +582,7 @@ impl Pace {
     pub fn new(rates: Rates, presence: Box<dyn Presence>) -> Self {
         Self {
             began: Instant::now(),
+            yields: Yields::default(),
             presence: Mutex::new(Arc::new(Mutex::new(presence))),
             // The person is taken as there until first told, so the line
             // stays theirs while a call program can't yet say.
@@ -678,6 +592,7 @@ impl Pace {
                 asked_at: None,
                 asking_since: None,
                 here: true,
+                rate_said: RateSaid::default(),
                 told: 0,
                 late: false,
                 said_given_up: None,
@@ -960,7 +875,9 @@ impl Pace {
     /// otherwise as last learned. `out_for` is how long an ask may have
     /// been out before they are taken as there: [`ANSWER_HOLDS_FOR`] to
     /// a link due to ask, no time to one that gave up on its own ask,
-    /// and to the others no ask is ever out too long.
+    /// and to the others no ask is ever out too long. A send that
+    /// finds the person gone or back says so in the log, with the
+    /// rate shares go at from then ([`RateSaid::says`]).
     fn counted(
         &self,
         bytes: u64,
@@ -988,6 +905,10 @@ impl Pace {
                     .of(here)
                     .map(|per_minute| Allowance::new(per_minute, now));
             }
+        }
+        let (here, rate) = (state.here, state.rates.of(state.here));
+        if let Some(line) = state.rate_said.says(here, rate, now) {
+            said!("{line}");
         }
         state
             .allowance
@@ -1467,6 +1388,8 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use super::*;
+
+    mod rate_told;
 
     /// Six thousand bytes a minute: a hundred a second.
     const RATE: u64 = 6_000;

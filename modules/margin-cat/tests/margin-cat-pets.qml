@@ -29,6 +29,10 @@ QtObject {
         shaded(expect);
         sits(expect);
         drops(expect);
+        shakes(expect);
+        winds(expect);
+        flicks(expect);
+        slings(expect);
         smiles(expect);
         strokes(expect);
         rests(expect);
@@ -110,6 +114,69 @@ QtObject {
         expect("falling, he is one size legs out and legs down",
             falls.filter(fall => Math.abs(top(`${fall}A`) - top(`${fall}B`)) > 1
                 || Math.abs(lit(`${fall}A`) - lit(`${fall}B`)) * 12 > lit(`${fall}A`)), []);
+    }
+
+    // Fallen with the letters he shakes it off sat as he landed, as she does on her feet (the
+    // same words of Joel's): in each view of his sit his crown is a column toward his shoulder
+    // and then a column away, his eyes shut with no glint in them, and from his haunches down
+    // he's his sit's own pixels. Landed, he sat up as if he hadn't fallen.
+    function shakes(expect) {
+        const his = name => Drawings.poses[name];
+        const crown = name => his(name)[9].search(/[^.]/);
+        const planted = (name, sat) => his(name).slice(26).join() === his(sat).slice(26).join();
+        const shaken = sat => ["A", "B"].map(turn => `${sat}Shaking${turn}`).map(name =>
+            [crown(name) - crown(sat), planted(name, sat), /w/.test(his(name).join())]);
+        expect("shaking a fall off, his head tosses a column each way and his feet stay",
+            ["puppySettling", "puppyWaiting"].map(shaken),
+            [[[1, true, false], [-1, true, false]], [[1, true, false], [-1, true, false]]]);
+    }
+
+    // Trotting, his ear swings on its own beat (the same words of Joel's): two steps of
+    // his trot's eight changed nothing above his legs, bare or with a letter in his jaws.
+    // His ear is flung out behind as his head comes down and swung forward as it comes up,
+    // so each drawing differs above his legs from the one before it.
+    function flicks(expect) {
+        const above = name => Drawings.poses[name].slice(0, 24).map(row => row.slice(0, 24));
+        const strides = ["A", "AOn", "B", "BOn", "C", "COn", "D", "DOn"];
+        const still = trot => strides.filter((on, at) =>
+            above(trot + on).join() === above(trot + strides[(at + 1) % 8]).join());
+        expect("at a trot with no bag, no drawing holds his head still",
+            ["puppyTrotting", "puppyCarrying"].map(still), [[], []]);
+    }
+
+    // His bag goes on and comes off by way of his sit (the same words of Joel's; it was
+    // hidden behind him and then on his back in one drawing): sat with it on, it lies where
+    // it's laid, so he sits down against it and gets up wearing it, a letter held or none.
+    // Each drawing of the way up with how far its bag is off the ledge: the laid bag's own
+    // pixels there, some of them in sight.
+    function slings(expect) {
+        const laid = Drawings.poses.mailbag;
+        const lies = (name, up) => Drawings.poses[name].every((row, y) => Array.from(row)
+            .every((cell, x) => !/[%&]/.test(cell) || (laid[y + up] ?? "")[x - 7] === cell));
+        const shown = name => Drawings.poses[name].join("").replace(/[^%&]/g, "").length;
+        const way = (stood, bare, laden) => [stood, bare + "Squatting", bare + "Settling",
+            laden + "Sat", laden + "SittingDown", laden + "Squatting"]
+            .map((name, at) => [name, [0, 0, 0, 0, 5, 9][at]]);
+        const ways = way("puppyShoulderingA", "puppyShouldering", "puppyPosting")
+            .concat(way("puppyUnslingingB", "puppyUnslinging", "puppyBearing"));
+        expect("by way of his sit his bag stays in sight, five rows at most",
+            ways.filter(([name, up]) => !lies(name, up) || shown(name) < 12).map(([name]) => name),
+            []);
+    }
+
+    // Winding up before his first stride with his pack on (the same words of Joel's; the
+    // jump's squat held there read as a nod): his eyes are on his stand's row, his back and
+    // the bag on it two rows down, and his feet two columns forward, so laid two pixels
+    // back he draws back over feet that stay where he stood.
+    function winds(expect) {
+        const his = name => Drawings.poses[name];
+        const reads = [name => his(name).findIndex(row => /w/.test(row)),
+            name => his(name).findIndex(row => /%/.test(row)),
+            name => his(name)[31].search(/[^.]/)];
+        expect("winding up to go, his head stays, his back sinks two rows and his feet are planted",
+            ["Posting", "Bearing"].map(worn => reads.map(read =>
+                read(`puppy${worn}Gathering`) - read(`puppy${worn}Wag`))),
+            [[0, 2, -2], [0, 2, -2]]);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,

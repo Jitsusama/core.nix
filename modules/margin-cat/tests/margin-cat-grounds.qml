@@ -117,6 +117,20 @@ QtObject {
                 Grounds.reads(unsat, Object.assign({}, wanders, { departing: true,
                     tiles: [west] }), null).falls],
             [true, true, false, true]);
+        // A real niri, 2026-12-18: her window put out of its stack, she rode it
+        // and pile, bag and puppy fell to the floor.
+        const rides = Object.assign({}, wanders, { borne: true, place: { x: 438, y: 236 } });
+        expect("her own window moved with her on it, she borne by it: a row that's hers is "
+            + "at her place, and one that isn't, or she not borne or nowhere, is left be",
+            [Grounds.borne(rides, true, false), Grounds.borne(rides, false, true),
+                Grounds.borne(wanders, true, false),
+                Grounds.borne(Object.assign({}, rides, { place: null }), true, true)],
+            [{ x: 438, y: 236 }, null, null, null]);
+        // A real niri, 2026-12-18: the slide ended between two frames, 148 px on.
+        expect("and the turn after she was last borne, set down where her window rests: "
+            + "the row is set down there with her, and a row not hers is left be",
+            [Grounds.borne(wanders, true, true), Grounds.borne(wanders, false, true)],
+            [wanders.place, null]);
         expect("she's away, as in the overview, with no place: it holds to nothing",
             Grounds.reads(unsat, Object.assign({}, sat, { place: null, tiles: [west, half, lower] }),
                 lower).holds, false);
@@ -267,11 +281,32 @@ QtObject {
                 true, "puppyPostingDroppingA", Mail.DRAWN.posts[Trots.STOOD]]);
         const offers = stood(Mail.posed(Mail.DRAWN.sits, 76, "offering"), Mail.jaws(76, -2));
         const thud = Grounds.thuds(offers, { slowdown: 1, ends: 400 });
-        expect("landed, it's down on its haunches five frames, the letter it holds out two "
+        expect("landed, it's down on its haunches seven frames, the letter it holds out two "
             + "rows lower with its head, and then as it was",
             [thud.steps.length, thud.steps[0].stands.puppy.pose, thud.steps[0].stands.held.y,
                 Math.round(thud.ends / Trots.TICK), thud.done.puppy.pose, thud.done.held.y,
                 thud.done.lie],
-            [1, "puppySettlingLanding", 0, 5, Mail.DRAWN.sits, -2, [14, 19]]);
+            [1, "puppySettlingLanding", 0, 7, Mail.DRAWN.sits, -2, [14, 19]]);
+        // As she shakes a fall off (MarginCatFalls.js's SHAKES), so does it.
+        const shaken = from => Grounds.thuds(from, { slowdown: 1, ends: 400 }).steps.slice(1)
+            .map(step => [step.beat, step.stands.puppy.pose.replace("puppy", ""),
+                Math.round(step.ms / Trots.TICK), step.stands.puppy.x, step.stands.lie]);
+        const free = stood(Mail.posed(Mail.DRAWN.settles, 76, "sat"), null);
+        const turned = stood(Mail.posed(Mail.DRAWN.turned, 76, "sat"), null);
+        expect("sat with its jaws free it shakes the fall off once landed, six turns of two "
+            + "drawings over her 320 ms, where it sat and the pile as it lay; facing out, the "
+            + "pair drawn so; stood, lying or with its bag on, it has no shake",
+            [shaken(free), shaken(turned).map(turn => turn[1]),
+                Grounds.thuds(free, { slowdown: 1, ends: 400 }).done.puppy.pose,
+                shaken(stood(Mail.posed(Mail.DRAWN.lies, 76, "lying"), null)),
+                shaken(stood(Mail.posed("puppyPostingB", 46, "laden"), null))],
+            [[["shakes", "SettlingShakingA", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingB", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingA", 4, 76, [14, 19]],
+                ["shakes", "SettlingShakingB", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingA", 3, 76, [14, 19]],
+                ["shakes", "SettlingShakingB", 3, 76, [14, 19]]],
+            ["WaitingShakingA", "WaitingShakingB", "WaitingShakingA", "WaitingShakingB",
+                "WaitingShakingA", "WaitingShakingB"], Mail.DRAWN.settles, [], []]);
     }
 }

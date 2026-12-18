@@ -25,6 +25,7 @@ use crate::store::Store;
 use crate::wire::{ByAProgram, Reply, Response};
 use serde_json::Value;
 
+mod failed_there;
 mod leaves;
 mod taken_back;
 
@@ -38,8 +39,8 @@ const TURN_HELD: Duration = Duration::from_secs(60 * 60);
 /// goes.
 const TURNS_A_PAIR: usize = 16;
 
-/// What an answer and the log say of a seat a window here is joined
-/// to: its asker chooses, since this node refuses nothing for it.
+/// What an answer and the log say of a session a window here is joined to:
+/// its asker chooses, since this node refuses nothing for it.
 const JOINED: &str = "a window is joined to it";
 
 /// The carries programs here asked between pairs of machines that
@@ -51,14 +52,17 @@ pub(super) struct Turns {
     held: Mutex<HashMap<(String, String), Vec<Turn>>>,
 }
 
-/// One quest's turn of a pair: the quest whose carry holds it, since
+/// One hypha's turn of a pair: the hypha whose carry holds it, since
 /// when as the wall clock said it and as this process counts time,
-/// and which taking of a turn it is.
+/// which taking of a turn it is, and what the machine asked that
+/// carry answered to carry on, once it answered
+/// ([`failed_there::Carried`]).
 struct Turn {
     quest: String,
     since: jiff::Timestamp,
     began: tokio::time::Instant,
     taking: u64,
+    carried: Option<failed_there::Carried>,
 }
 
 impl Turns {
@@ -113,6 +117,7 @@ impl Turns {
             since: jiff::Timestamp::now(),
             began: tokio::time::Instant::now(),
             taking,
+            carried: None,
         });
         Ok(taking)
     }
@@ -173,26 +178,25 @@ fn refused_anew<'a>(
 }
 
 impl<S: Store> Shared<S> {
-    /// Asks the room `quest`'s sessions run on to carry its one seat
-    /// of it to the room `to`, for the program that asks here with
-    /// the reason `why`, and answers what that room's node answered:
-    /// its seat told and carried on by that node, or why not.
+    /// Asks the machine `quest`'s sessions run on to carry its one session
+    /// of it to the machine `to`, for the program that asks here with the
+    /// reason `why`, and answers what that machine's node answered: its
+    /// session told and carried on by that node, or why not.
     ///
     /// The asker is the process at this connection, by the agents'
     /// unit its control group names ([`asker::agents_own`]). One in
     /// no such unit is answered as a carry with no reason is
     /// ([`Self::carry_back`]), which carries for the person's own
     /// login, whose carry needs no reason, and refuses every other.
-    /// One in an agents' unit is asked for only between two rooms
-    /// made for agents, neither of them this machine
-    /// ([`Self::between_machines`]); anything else is refused as an
-    /// agent's carry always was, word for word, and the log says
-    /// which of those failed, once for the same words. Its reason is
-    /// held here to what the room holds it to ([`reason`]), so a
-    /// program hears of its own node that it said none. What these
-    /// give: a program's word moves a session only among machines
-    /// made for agents, never onto the machine it runs on, and off
-    /// that machine only where it is the one unit the machine
+    /// One in an agents' unit is asked for only between two machines made
+    /// for agents, neither of them this machine
+    /// ([`Self::between_machines`]); anything else is refused as an agent's
+    /// carry always was, word for word, and the log says which of those
+    /// failed, once for the same words. Its reason is held here to what the
+    /// machine holds it to ([`reason`]), so a program hears of its own node
+    /// that it said none. What these give: a program's word moves a session
+    /// only among machines made for agents, never onto the machine it runs
+    /// on, and off that machine only where it is the one unit the machine
     /// declares its sessions leave by, which this node carries
     /// itself ([`Self::leaves_by`], [`Self::carry_off_here`]).
     ///
@@ -205,7 +209,11 @@ impl<S: Store> Shared<S> {
     /// sees the session where it went or again where it left, or the
     /// session says it refused the carry
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
-    /// is made once and never again by this node.
+    /// is made once and never again by this node. A turn whose carry
+    /// the machine asked answered to carry on goes as well where, as
+    /// the hypha's carry is asked again, that machine says the carry
+    /// failed ([`Self::let_go_where_failed`]): the ask is then made
+    /// as any is.
     ///
     /// `standing` says how long the order stands through its
     /// session's refusal, handed on as it is said and refused first
@@ -254,6 +262,7 @@ impl<S: Store> Shared<S> {
         }
         reason(&unit, &self.machine, why)?;
         let pair = Turns::pair(&from, to);
+        self.let_go_where_failed(&pair, quest).await;
         let taking = self.turns.take(&pair, quest).inspect_err(|held| {
             self.says_once(&format!(
                 "{} asks a carry of {} to {}, which isn't asked of {from}: {held}",
@@ -272,6 +281,10 @@ impl<S: Store> Shared<S> {
             .ask_its_machine((&unit, why, standing), (quest, &from, to), joined)
             .await;
         if under_way {
+            if answered.is_ok() {
+                let carried = failed_there::Carried::of(&sessions, (quest, &from, to));
+                self.turns.carried_on(&pair, taking, carried);
+            }
             self.turn_until_seen(pair, taking, (quest, &from, to), before);
         } else {
             self.turns.let_go(&pair, taking);
@@ -279,8 +292,8 @@ impl<S: Store> Shared<S> {
         answered
     }
 
-    /// The room `quest`'s sessions all run on, among `sessions`,
-    /// where it and `to` are both machines made for agents
+    /// The machine `quest`'s sessions all run on, among `sessions`, where
+    /// it and `to` are both machines made for agents
     /// ([`crate::made::Book::agent_machines`]) and neither is this
     /// machine, whatever that file names.
     ///
@@ -314,22 +327,22 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Asks the room `from`, once, to carry its seat of `quest` to
-    /// `to` for the unit `unit` and its reason `why`, and answers
-    /// what the program is answered and whether a carry may be under
-    /// way after it: the room's node told its seat, or it was asked
-    /// and gave no answer. A refusal, an answer of another kind and
-    /// an ask never sent leave none under way.
+    /// Asks the machine `from`, once, to carry its session of `quest` to
+    /// `to` for the unit `unit` and its reason `why`, and answers what the
+    /// program is answered and whether a carry may be under way after it:
+    /// the machine's node told its session, or it was asked and gave no
+    /// answer. A refusal, an answer of another kind and an ask never sent
+    /// leave none under way.
     ///
     /// Nothing is asked where `to` doesn't write the quest home
     /// ([`Self::written_comes_here`]). `to` is dialled again first
     /// where its link was let rest, as any carry that names it does,
-    /// since what the room asks of `to` goes by this machine. The
-    /// log says the ask and how it ended, naming the unit: each
-    /// ending but a carry and an ask unanswered once for the same
-    /// words ([`Self::says_once`]). Nothing is refused for a window
-    /// joined to the seat, as `joined` says: the log and the answer
-    /// say so ([`JOINED`]), and its asker chooses.
+    /// since what the machine asks of `to` goes by this machine. The log
+    /// says the ask and how it ended, naming the unit: each ending but a
+    /// carry and an ask unanswered once for the same words
+    /// ([`Self::says_once`]). Nothing is refused for a window joined to the
+    /// session, as `joined` says: the log and the answer say so
+    /// ([`JOINED`]), and its asker chooses.
     async fn ask_its_machine(
         &self,
         (unit, why, standing): (&str, &str, Standing),
@@ -401,15 +414,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// Refuses where this node shares quests and `to` is given
-    /// `quest` neither to write nor as a seat here, as its gifts
-    /// read now: a seat given for a carry under way reads as one a
-    /// hand gave. This node gives no machine a quest at a program's
-    /// asking, and what a session writes of a quest's record on a
-    /// machine given it only to read, or not at all, doesn't come
-    /// here. What it gives: a program's carry lands no seat on a
-    /// room that, as it is asked, writes nothing of the quest home.
-    /// A node that shares no quests reads no gift: the room asked
-    /// judges by its maker's word of what was given.
+    /// `quest` neither to write nor as a session here, as its gifts read
+    /// now: a session given for a carry under way reads as one a hand gave.
+    /// This node gives no machine a quest at a program's asking, and what a
+    /// session writes of a quest's record on a machine given it only to
+    /// read, or not at all, doesn't come here. What it gives: a program's
+    /// carry lands no session on an agents' machine that, as it is asked,
+    /// writes nothing of the quest home. A node that shares no quests reads
+    /// no gift: the machine asked judges by its maker's word of what was
+    /// given.
     async fn written_comes_here(&self, quest: &str, to: &str) -> Result<(), String> {
         let Some(shares) = self.shares.clone() else {
             return Ok(());
@@ -433,7 +446,8 @@ impl<S: Store> Shared<S> {
                 tells = crate::acts::TELLS
             ));
         }
-        // The call is said only of a room a quest can be given by name.
+        // The call is said only of an agents' machine a quest can be given
+        // by name.
         if !crate::share::exchange::may_be_machine(to) {
             return Err(format!(
                 "{quest} isn't given to {to} to write on {here}, whole or as a seat, so what \

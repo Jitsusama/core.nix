@@ -1,17 +1,16 @@
-//! The tests of a seat the person carries from a room beside to a
-//! machine that keeps which one made it: its start is an agent's, and
-//! its arrival is noted, so it stands as the cell it left as, only on
-//! the proofs the room can check, and renames nothing that stands
-//! there.
+//! The tests of a session the person carries from a machine beside to a
+//! machine that keeps which one made it: its start is an agent's, and its
+//! arrival is noted, so it stands as the cell it left as, only on the
+//! proofs the machine can check, and renames nothing that stands there.
 
 use super::makers::{BESIDE, Keeps, a_machine, booked_last, relayed_as};
 use super::*;
 
-/// The quest the seat carried from the room beside works.
+/// The quest the session carried from the machine beside works.
 const CARRIED: &str = "QEST-20261112-HARBOR";
 
 /// Leaves in skiff's scratch under `dir` the cell `cell` that
-/// `session` left the room beside as, with a tie to KELP01 twice as
+/// `session` left the machine beside as, with a tie to KELP01 twice as
 /// strong as a message here makes one. Skiff reads its arrivals there.
 fn left_beside(link: &mut Shared<Memory>, dir: &Path, (session, cell): (&str, &str)) {
     link.scratch = Some(dir.join("scratch"));
@@ -66,9 +65,9 @@ fn stands_as(link: &Shared<Memory>, (session, address): (&str, &str), state: &st
     judged_alone(link);
 }
 
-/// Has `session` stand yet on the room beside under `address`, as
-/// skiff hears of it while that room's record of the seat it carried
-/// away has not gone.
+/// Has `session` stand yet on the machine beside under `address`, as skiff
+/// hears of it while that machine's record of the session it carried away
+/// has not gone.
 fn lingers_beside(link: &Shared<Memory>, (session, address): (&str, &str)) {
     link.store.start_elsewhere(
         session,
@@ -93,7 +92,7 @@ fn arrives_as(link: &Shared<Memory>) -> &'static str {
 
 /// The person's carry of `session` in [`CARRIED`] to skiff, as the
 /// node of `from` relays it: word for word what its carry writes,
-/// declaring the agent fence a room's seat ran in there.
+/// declaring the agent fence an agents' machine's session ran in there.
 fn carried_from(from: &str, session: &str) -> Start {
     let done = crate::carry::Done {
         session: session.to_owned(),
@@ -169,8 +168,8 @@ async fn a_session_carried_from_a_machine_beside_stands_as_the_cell_it_was() {
     let refused = refused.expect_err("no carry of the room beside's");
     assert!(refused.contains("is still live on skiff"), "{refused}");
     assert_eq!(arrives_as(&link), "STAND1", "nor read for one");
-    // Nor is one that names the room beside in other letters than
-    // the link knows it by: no arrival of that room's, word for word.
+    // Nor is one that names the machine beside in other letters than the
+    // link knows it by: no arrival of that machine's, word for word.
     let lettered = Start {
         folder: Some(dir.path().to_owned()),
         ..carried_from("WREN", "s-harbour")
@@ -217,7 +216,7 @@ async fn a_session_carried_from_a_machine_beside_stands_as_the_cell_it_was() {
     link.starts_apart = true;
 
     // Only its own standing here bars the note: not another session
-    // that runs here, nor what the room it leaves still says of it.
+    // that runs here, nor what the machine it leaves still says of it.
     stands_as(&link, ("s-tern", "TERN01"), "working");
     lingers_beside(&link, ("s-harbour", "HARBOR"));
     let began = relayed_as(&link, dir.path(), (BESIDE, true, false), carried).await;
@@ -415,10 +414,10 @@ async fn a_session_carried_from_a_machine_beside_renames_nothing_that_stands_her
 }
 
 /// Asks `link` the arrival of `s-native`, which stands there already
-/// in a way its node's record doesn't hold, as the room beside
-/// relays the person's carry of it with a cell file left for it, and
-/// holds that it runs after as NATIVE, named by no file left beside,
-/// the log saying once that it stands `how`.
+/// in a way its node's record doesn't hold, as the machine beside relays
+/// the person's carry of it with a cell file left for it, and holds that it
+/// runs after as NATIVE, named by no file left beside, the log saying once
+/// that it stands `how`.
 async fn native_keeps_its_name(link: &Shared<Memory>, dir: &Path, how: &str) {
     let before = crate::lines::said().len();
     let native = carried_from(BESIDE, "s-native");

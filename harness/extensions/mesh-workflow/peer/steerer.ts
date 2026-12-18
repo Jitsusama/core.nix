@@ -60,7 +60,6 @@ import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
-	ANSWER_UNNAMED_WHY,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
@@ -83,7 +82,7 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
-import { counts, countUnnamed } from "./steer-counts.ts";
+import { counts, countUntaken } from "./steer-counts.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
@@ -354,8 +353,8 @@ export function createSteerer(m: MeshState) {
 		const taken = answerTaken(one, (onHisList) => {
 			why = onHisList;
 		});
-		// Counted where it named no asking and no ask took it.
-		if (why === ANSWER_UNNAMED_WHY) countUnnamed(m.pi, one);
+		// Counted where no ask took it for a why the log keeps a count of.
+		countUntaken(m.pi, one, why);
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
@@ -603,7 +602,7 @@ export function createSteerer(m: MeshState) {
 			asks: steerAsks(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
-				// carries it, an orchestrator or this machine's node, not proof
+				// carries it, the session itself or this machine's node, not proof
 				// of who wrote it (lib/mesh/steer.ts).
 				// A carry is judged by what the last one latched, and one that
 				// never left lets that go only as its mark is looked at: so it

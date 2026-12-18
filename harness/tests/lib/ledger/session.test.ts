@@ -26,8 +26,8 @@ function questLine(cwd: string | null, questId: string | null): string {
 
 describe("repoOf", () => {
 	it("names a repo by its host, owner and name", () => {
-		expect(repoOf("/Users/j/src/github.com/Quay/world")).toBe(
-			"github.com/Quay/world",
+		expect(repoOf("/Users/j/src/github.com/Quay/wharf")).toBe(
+			"github.com/Quay/wharf",
 		);
 		expect(repoOf("/Users/j/src/gitlab.com/jitsusama/designs/sub/dir")).toBe(
 			"gitlab.com/jitsusama/designs",
@@ -79,13 +79,13 @@ describe("readTurns session attribution", () => {
 
 	it("reports the directory and quest the log names", () => {
 		const scan = readTurns("s1", [
-			questLine("/Users/j/src/github.com/Quay/world", "QEST-1"),
+			questLine("/Users/j/src/github.com/Quay/wharf", "QEST-1"),
 			assistantLine("a1", "2026-09-21T17:10:00.000Z"),
 		]);
 
 		expect(scan.session.sessionId).toBe("s1");
-		expect(scan.session.cwd).toBe("/Users/j/src/github.com/Quay/world");
-		expect(scan.session.repo).toBe("github.com/Quay/world");
+		expect(scan.session.cwd).toBe("/Users/j/src/github.com/Quay/wharf");
+		expect(scan.session.repo).toBe("github.com/Quay/wharf");
 		expect(scan.session.quest).toBe("QEST-1");
 	});
 
@@ -102,9 +102,9 @@ describe("readTurns session attribution", () => {
 
 	it("keeps the last quest a log names, since a session can move", () => {
 		const scan = readTurns("s1", [
-			questLine("/Users/j/src/github.com/Quay/world", "QEST-1"),
+			questLine("/Users/j/src/github.com/Quay/wharf", "QEST-1"),
 			assistantLine("a1", "2026-09-21T10:00:00.000Z"),
-			questLine("/Users/j/src/github.com/Quay/world", "QEST-2"),
+			questLine("/Users/j/src/github.com/Quay/wharf", "QEST-2"),
 		]);
 
 		expect(scan.session.quest).toBe("QEST-2");

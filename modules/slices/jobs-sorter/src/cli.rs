@@ -5,7 +5,7 @@
 use terminal_kit::{Exit, Failure, Help};
 
 /// Every flag the sorter takes, each with a value, as its units give it.
-const FLAGS: [(&str, &str); 36] = [
+const FLAGS: [(&str, &str); 38] = [
     (
         "--under SLICE[=CGROUP]",
         "a slice of terminals it watches, and where their busy work goes; app.slice",
@@ -106,6 +106,14 @@ const FLAGS: [(&str, &str); 36] = [
         "a slice whose wait on memory brings the --ceiling back down",
     ),
     (
+        "--cache-ceiling CGROUP=MIB",
+        "a cgroup whose every piece of work keeps at most MIB of page cache of its own",
+    ),
+    (
+        "--cache-ceilings FOLDER",
+        "where those ceilings are listed, and a file cache-ceilings-off lifts them for an hour",
+    ),
+    (
         "--calls PW-DUMP",
         "the pw-dump that hears a call, which the door keeps room for",
     ),
@@ -169,6 +177,26 @@ pub fn help() -> Help {
         .exit(
             Exit::Failed,
             "the process is root's, whose memory isn't read back",
+        ),
+    )
+    .subcommand(
+        Help::new(
+            "lift-cache-ceilings",
+            "takes off each cache ceiling the sorter listed, as its unit does when it stops",
+        )
+        .example(
+            "jobs-sorter lift-cache-ceilings jobs.slice/jobs-work.slice \
+             \"$XDG_RUNTIME_DIR/jobs-sorter\"",
+            "lifts every one a sorter that was killed left behind",
+        )
+        .argument(
+            "CGROUP",
+            "the cgroup --cache-ceiling named: only a piece of work in it is lifted",
+        )
+        .argument("FOLDER", "the folder --cache-ceilings named")
+        .exit(
+            Exit::Failed,
+            "it isn't run under an account's manager, so it found no cgroup",
         ),
     )
     .exit(Exit::Failed, "it couldn't read or sort the cgroups");

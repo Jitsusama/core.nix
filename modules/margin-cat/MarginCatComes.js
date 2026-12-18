@@ -114,7 +114,7 @@ function trails(to, chase) {
         const after = out > 0 ? { most: 1, pace: her.pace }
             : { from: Math.max(Trots.HURRIES, back), pace: her.pace };
         const paced = Object.assign(Rounds.gaited(bears, to),
-            { stops: true, slowdown: to.slow, trails: after });
+            { stops: true, settles: true, slowdown: to.slow, trails: after });
         return Follows.jumps(to, Trots.way(edge, Mail.OVER, paced), gaps, bears);
     };
     now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD], edge, "laden");
@@ -434,7 +434,7 @@ function arrives(to, way, waited) {
 function follows(to) {
     const before = to.steps.length;
     const bears = to.now.held !== null;
-    const paced = Object.assign(Rounds.gaited(bears, to),
+    const paced = Object.assign(Rounds.gaited(bears, to), Rounds.stands(bears),
         { starts: true, stops: true, slowdown: to.slow });
     const trots = (out, how) => {
         const steps = Trots.way(to.now.puppy.x, out, Object.assign({}, paced, how));

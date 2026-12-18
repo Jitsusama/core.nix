@@ -21,7 +21,7 @@ const diskOf = (...folders: string[]) => ({
 	isFolder: (path: string) => folders.includes(path),
 });
 
-const ROOM = diskOf("/world/world.git/objects", "/world/trees");
+const ROOM = diskOf("/wharf", "/wharf/wharf.git/objects", "/wharf/trees");
 
 describe("what a pi-carry says its arrival takes", () => {
 	// Under both keys: a leaving harness from before the newer one
@@ -84,7 +84,11 @@ describe("what a pi-carry says its arrival takes", () => {
 	it("says it makes none where the disk is no room's", () => {
 		const none =
 			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true}';
-		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
+		expect(takesSaid(diskOf("/wharf", "/wharf/trees")), "no store").toBe(none);
+		expect(
+			takesSaid(diskOf("/wharf/wharf.git/objects", "/wharf/trees")),
+			"no root that is a folder",
+		).toBe(none);
 		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});
 });

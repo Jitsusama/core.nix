@@ -20,6 +20,12 @@
  * request, a remark whose line is not in the diff going into its
  * summary. What it posted is one line in a record here, which is what
  * tells the next ask that a pull has its review, or its approval.
+ *
+ * The person's say is asked twice. Reading the host takes a second or
+ * two, and a decline or a bid to be shown the review made meanwhile
+ * would be missed, so it is asked again as the last step before the
+ * record's line and the post, and judged again by that answer
+ * (`node-said.ts` says what each road hears then).
  */
 
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
@@ -40,7 +46,8 @@ import {
 	type KeptPost,
 	type PullSaid,
 } from "./judge.ts";
-import type { SaidOf } from "./node-said.ts";
+import type { SaidOf, SayAsked } from "./node-said.ts";
+import { NO_NAME, rowOf, unlistedBy } from "./push-at-home.ts";
 import {
 	draftFrom,
 	ENDS,
@@ -67,7 +74,7 @@ export type Asked =
 
 /** How the words are written, said where they are in no shape. */
 const SHAPE =
-	"its words are --host NAME [--host NAME]... PAGE, the page a pull's, as https://HOST/OWNER/NAME/pull/NUMBER";
+	"its words are --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE, the page a pull's, as https://HOST/OWNER/NAME/pull/NUMBER";
 
 /** A pull's page, and nothing after its number. */
 const PULL_PAGE =
@@ -75,37 +82,33 @@ const PULL_PAGE =
 
 /**
  * The words read: the row's, then the page last. `does` says what
- * this machine does on a listed host for another machine.
+ * this machine does on a listed host for another machine. A row that
+ * names repositories, each as OWNER/NAME or OWNER/* for every one of
+ * an owner's, holds the act to them; one that names none lets it go
+ * to any repository on a listed host.
  */
 export function asked(
 	words: readonly string[],
 	does = "a review is posted on",
 ): Asked {
-	const hosts: string[] = [];
-	const rows = words.slice(0, -1);
-	for (let at = 0; at < rows.length; at += 2) {
-		const value = rows[at + 1];
-		if (rows[at] !== "--host" || !value) return { ok: false, why: SHAPE };
-		hosts.push(value.toLowerCase());
-	}
+	const row = rowOf(words.slice(0, -1));
 	const page = words.at(-1) ?? "";
 	const [, host, owner, repo, number] = PULL_PAGE.exec(page) ?? [];
 	if (
-		hosts.length === 0 ||
+		row === undefined ||
 		host === undefined ||
 		owner === undefined ||
 		repo === undefined ||
-		number === undefined
+		number === undefined ||
+		NO_NAME.test(owner) ||
+		NO_NAME.test(repo)
 	) {
 		return { ok: false, why: SHAPE };
 	}
-	if (!hosts.includes(host)) {
-		return {
-			ok: false,
-			why: `${host} is not on this machine's list of hosts ${does} for another machine`,
-		};
-	}
-	return { ok: true, page, host, owner, repo, number };
+	const why = unlistedBy(row, host, owner, repo, `${does} for another machine`);
+	return why === undefined
+		? { ok: true, page, host, owner, repo, number }
+		: { ok: false, why };
 }
 
 /** A text `value` holds under `key`, or nothing. */
@@ -256,8 +259,12 @@ export interface HomeDeps {
 	readonly change: (page: string) => ChangeRef | null;
 	/** The list and the accounts this machine's config keeps. */
 	readonly config: () => Promise<Pick<HomeKeeps, "listed" | "own">>;
-	/** What the person said of a post on the pull at this machine's node. */
-	readonly node: (of: SaidOf) => Promise<HomeKeeps["node"]>;
+	/**
+	 * What the person said of a post on the pull at this machine's
+	 * node, as it stands at each ask: asked once to judge and again as
+	 * the post would leave.
+	 */
+	readonly node: (of: SaidOf) => Promise<SayAsked>;
 	/** The marks of our workings in bodies, or nothing where they bear none. */
 	readonly workings: (bodies: readonly string[]) => string | undefined;
 	/** The record of what this road posted. */
@@ -377,6 +384,37 @@ async function recorded(
 }
 
 /**
+ * What ends the program where a node listed the person's biddings at
+ * the first ask and none does as the post would leave.
+ */
+const UNHEARD_SINCE =
+	"this machine's node listed what the person bid as the pull was first read and lists nothing as the post would leave, so a decline of theirs since can't be told; ask the act again";
+
+/**
+ * What lets `draft` go on the pull `of` names, by the person's `said`
+ * as one ask heard it and what this machine keeps, its record read
+ * now; or how the program ends where nothing does, or their say did
+ * not read or is too old.
+ */
+async function letBy(
+	said: SayAsked,
+	of: SaidOf,
+	draft: HomeDraft,
+	config: Pick<HomeKeeps, "listed" | "own">,
+	record: string,
+): Promise<LetBy | (Ended & { readonly why: string })> {
+	if (said?.says === "unread") return { code: ENDS.shape, why: said.why };
+	if (said?.says === "old") return { code: ENDS.old, why: said.why };
+	const verdict = await judged(draft, of.page, of.pull, {
+		...config,
+		// Where no node lists their biddings, the list alone decides.
+		...(said === undefined || said.says === "unheard" ? {} : { node: said }),
+		kept: keptIn(record),
+	});
+	return verdict.posts ? verdict.on : { code: verdict.ends, why: verdict.why };
+}
+
+/**
  * Do what the program is asked by `words` and the draft `input`: post
  * the review where the rule lets it go, and say how it ended.
  */
@@ -406,36 +444,35 @@ export async function postAtHome(
 	};
 	try {
 		const pull = await pullSaid(deps.exec, ask, change.repo.key, diff);
-		const [config, node] = await Promise.all([
-			deps.config(),
-			deps.node({
-				page: ask.page,
-				host: ask.host,
-				repository: `${ask.owner}/${ask.repo}`,
-				pull,
-			}),
-		]);
-		const verdict = await judged(draft, ask.page, pull, {
-			...config,
-			...(node === undefined ? {} : { node }),
-			kept: keptIn(deps.record),
-		});
-		if (!verdict.posts) return { code: verdict.ends, why: verdict.why };
+		const of: SaidOf = {
+			page: ask.page,
+			host: ask.host,
+			repository: `${ask.owner}/${ask.repo}`,
+			pull,
+		};
+		const config = await deps.config();
+		const heard = await deps.node(of);
+		const first = await letBy(heard, of, draft, config, deps.record);
+		if ("code" in first) return first;
 		const refused = gated(draft, deps.workings);
 		if (refused !== undefined) return { code: ENDS.gate, why: refused };
 		const read = await diff();
+		// Asked again here, with only the record's line and the post to
+		// follow: what the person said while the host was read holds it.
+		const last = await deps.node(of);
+		if (last?.says === "unheard" && heard?.says !== "unheard") {
+			return { code: ENDS.old, why: UNHEARD_SINCE };
+		}
+		const on = await letBy(last, of, draft, config, deps.record);
+		if ("code" in on) return on;
 		const landed = await recorded(
 			deps,
 			ask.page,
 			draft,
-			{ bytes: Buffer.byteLength(input), on: verdict.on },
+			{ bytes: Buffer.byteLength(input), on },
 			() => post(deps, change, draft, read),
 		);
-		const posted: HomePosted = {
-			...landed,
-			author: pull.author,
-			on: verdict.on,
-		};
+		const posted: HomePosted = { ...landed, author: pull.author, on };
 		return { code: 0, out: postedWritten(posted) };
 	} catch (error) {
 		return {

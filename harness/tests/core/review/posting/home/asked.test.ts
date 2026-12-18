@@ -107,6 +107,51 @@ describe("asking the person's own machine to post a review", () => {
 		expect(paused).toEqual([20_000]);
 	});
 
+	const OLD = ran(
+		ENDS.old,
+		"",
+		"pi-review-at-home: PI_REVIEW_BIDDINGS holds what its reader read 14 s before this machine's clock now",
+	);
+
+	it("asks once more at once where what that machine read of the person's say was too old to post by", async () => {
+		const { road, asked, paused } = standIn(OLD, ran(0, postedWritten(POSTED)));
+
+		expect(await postingHome(road)(PAGE, DRAFT)).toEqual(POSTED);
+		expect(asked).toHaveLength(2);
+		expect(paused).toEqual([]);
+	});
+
+	it("says so where it was too old the second time too, and asks no third", async () => {
+		const refused = await refusal(OLD, OLD);
+
+		expect(refused.kind).toBe("old");
+		expect(refused.message).toContain("person's own machine");
+		expect(refused.message).toContain("read 14 s before");
+		expect(refused.message).toContain("Nothing was posted.");
+		expect(refused.message).toContain(
+			"Publish again: each ask has that machine read the person's say anew",
+		);
+		expect(refused.message).toContain(
+			"Where it ends so again, that machine reads the host slower than it lets a read stand: Send the person's steward",
+		);
+	});
+
+	it("counts the ask made again for an old read among none of its asks of a busy machine", async () => {
+		const { road, asked, paused } = standIn(
+			OLD,
+			...[1, 2, 3, 4, 5, 6].map(() => BUSY),
+		);
+
+		const refused = await postingHome(road)(PAGE, DRAFT).catch(
+			(error: HomePostRefused) => error,
+		);
+
+		expect(refused).toMatchObject({ kind: "busy" });
+		expect(String(refused)).toContain("each of the 6 times");
+		expect(asked).toHaveLength(7);
+		expect(paused).toHaveLength(5);
+	});
+
 	it("says so where it was posting for others every time", async () => {
 		const refused = await refusal(BUSY, BUSY, BUSY, BUSY, BUSY, BUSY);
 

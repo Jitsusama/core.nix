@@ -17,7 +17,8 @@ What `../stops_starts.rs` keeps in files of their own:
   would empty before it empties it: which look cordons one and
   that it moves nothing then, that one machine is cordoned to be
   emptied at a time, which later look begins the emptying, once
-  the machine says no heavy run in hand, what the node's record
+  the machine says no heavy run in hand and names this node as
+  the one that empties it, what the node's record
   says of it, and when the cordon comes off; and that a machine
   its watch would stop where it stands is cordoned three looks
   before its stop is asked.
@@ -26,12 +27,23 @@ What `../stops_starts.rs` keeps in files of their own:
   machine's sessions, where they land, and how a machine emptied
   is stopped at a later look, or left up, cordoned still, to be
   emptied again.
+- `emptied_by.rs`: how one node alone empties a machine: which
+  machines a node asks to empty in its own record, which of the
+  nodes that ask a machine's own node takes and how long it keeps
+  it, that an emptying begins only once the machine names its
+  node, and that a machine refuses a program's carry asked from
+  any other.
 - `starts.rs`: how an armed node starts a machine where its
   watch would start one: the file of the machines it stopped by
   a look, which of them a look starts and how seldom, which
   machine another stopped it starts where it has none of its
   own to ask, and the asking itself, by the book's make or the
   arming file's line.
+- `dials.rs`: how an armed node has a machine it started dialled
+  at once: the file of the ways to the machines beside its book
+  that its provider started for it, which its discovery follows
+  beside the node's links file; when a line is written, which
+  look takes one out, and how many it keeps.
 - `left.rs`: which machines another stopped an armed node keeps
   to start once none of its records holds them any more: what
   it holds of each machine's last record, the file of those it
@@ -87,7 +99,7 @@ What `../stops_starts.rs` keeps in files of their own:
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.
-- `tests/`: the cases of those twelve.
+- `tests/`: the cases of those files.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

@@ -1,12 +1,12 @@
 //! A stop's record asked kept or dropped through the worker socket:
-//! no ask of that socket, so a seat on a room neither holds nor frees
+//! no ask of that socket, so a session on a worker neither holds nor frees
 //! a session there by its machine's stops folder.
 //!
-//! A room's node keeps and drops a stop's record at the word of the
-//! machine that made it, asked over that machine's link or at the
-//! node's own socket ([`crate::stop_kept`]). A seat reaches its node
-//! by the worker socket alone, whose asks are a list of their own
-//! that holds none of a stop.
+//! A worker's node keeps and drops a stop's record at the word of the
+//! machine that made it, asked over that machine's link or at the node's
+//! own socket ([`crate::stop_kept`]). A session reaches its node by the
+//! worker socket alone, whose asks are a list of their own that holds none
+//! of a stop.
 
 use std::fs;
 
@@ -35,10 +35,10 @@ async fn a_session_that_asks_a_stops_record_kept_or_dropped_is_asked_nothing_of_
     tokio::task::spawn_blocking(move || {
         let dropping = json!({"machine": "skiff", "act": {"drop": "stop-1"}});
         let keeping = json!({"machine": "skiff", "act": {"keep": {"id": "stop-2"}}});
-        // Each round's seat is a session of its own, by a name of
-        // its own: the node lets a seat's presence go only once it
-        // has read that seat's close, so the same session presented
-        // again at once may be refused as living still.
+        // Each round's session is a session of its own, by a name of its
+        // own: the node lets a session's presence go only once it has read
+        // that session's close, so the same session presented again at once
+        // may be refused as living still.
         let mut number = 0;
         for act in [dropping, keeping] {
             // As a client of the node's own socket says it, and as a

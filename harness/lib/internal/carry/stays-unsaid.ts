@@ -18,8 +18,8 @@
  * So the session is told, in its own conversation and before that is
  * carried, so that it reads it where it arrives: each tree's ignored
  * paths by name, a folder holding nothing else as one name, how many
- * facts stay, the scratch folder's paths that stay by name and how
- * many its `tmp` holds. Nothing is refused for them and none is carried:
+ * facts stay, the scratch folder's paths that stay by name, and how
+ * many its `tmp` holds with the first of them. Nothing is refused for them and none is carried:
  * an ignored file is as often a credential or a gigabyte of packages
  * as it is work, and which it is isn't the carry's to say. What that
  * costs is one listing a tree, which walks no folder git ignores
@@ -62,6 +62,7 @@ import {
 	type ScratchUnlisted,
 	scratchIn,
 } from "./stays-scratch.ts";
+import { packedInOrder, packsTogether } from "./trees-packed.ts";
 
 /**
  * How many trees on no branch are named; the rest are counted. On 23
@@ -283,6 +284,12 @@ async function looseHere(folder: string): Promise<number> {
 	}
 }
 
+/** What one tree leaves here unsaid: itself, on no branch, or what git ignores in it. */
+interface StaysOf {
+	readonly offBranch?: OffBranch;
+	readonly ignored?: IgnoredThere | Unlisted | undefined;
+}
+
 /**
  * What the session of the carry `leaving` is told it leaves here
  * unsaid, or nothing where it leaves none. A tree on no branch stays
@@ -294,26 +301,30 @@ export async function whatStaysUnsaid(
 ): Promise<string | undefined> {
 	// As the carry's own git runs: on a room, a tree's settings put aside.
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
-	const ignored: (IgnoredThere | Unlisted)[] = [];
-	const offBranch: OffBranch[] = [];
 	const fenced =
 		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
-	for (const tree of leaving.trees) {
-		if (tree === fenced) {
-			ignored.push({ tree, unread: FENCED_UNLISTED });
-			continue;
-		}
+	const read = async (tree: string): Promise<StaysOf> => {
+		if (tree === fenced) return { ignored: { tree, unread: FENCED_UNLISTED } };
 		const head = await headOf(exec, tree);
-		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
-		if (head.kind !== "branch") continue;
-		const there = await ignoredIn(exec, tree);
-		if (there !== undefined) ignored.push(there);
-	}
+		if (head.kind === "none")
+			return { offBranch: { tree, commit: head.commit } };
+		if (head.kind !== "branch") return {};
+		return { ignored: await ignoredIn(exec, tree) };
+	};
+	// Read as the carry then packs them: a room's shared trees several
+	// at a time, where 27 read one after another took 103 seconds
+	// (18 December), and said in the order they were given.
+	const stays = await packedInOrder(
+		leaving.trees,
+		(tree) => tree !== fenced && packsTogether(tree, leaving.room),
+		read,
+		() => false,
+	);
 	return saidOfWhatStays({
 		to: leaving.to,
 		here: leaving.here,
-		offBranch,
-		ignored,
+		offBranch: stays.flatMap((one) => one.offBranch ?? []),
+		ignored: stays.flatMap((one) => one.ignored ?? []),
 		loose: await looseOf(leaving),
 		scratch:
 			leaving.scratch === undefined
@@ -482,8 +493,9 @@ function reasonSaid(reason: string): string {
  * The line for the quest's scratch folder, where it holds what stays
  * or couldn't be listed: the paths its archive leaves out, those it
  * leaves out only for their size, which a carry in parts takes, then
- * how many entries its `tmp` holds. A quest's name and a folder's are written as
- * a tree's is, so neither starts a line of its own.
+ * how many entries its `tmp` holds and the first of them. A quest's
+ * name and a folder's are written as a tree's is, so neither starts a
+ * line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 	if (scratch === undefined) return [];
@@ -502,9 +514,7 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 			: []),
 		...sizedSaid(scratch.sized),
 		...(scratch.tmp > 0
-			? [
-					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
-				]
+			? [tempSaid(scratch.tmp, "its tmp/", scratch.tmpNamed)]
 			: []),
 		...apartSaid(scratch.apart),
 	];
@@ -534,12 +544,29 @@ function sizedSaid(sized: ScratchThere["sized"]): string[] {
  */
 function apartSaid(apart: ScratchThere["apart"]): string[] {
 	if (apart === undefined) return [];
-	const where = `${codesShown(apart.folder)}, the TMPDIR of its commands`;
+	const where = codesShown(apart.folder);
 	return [
 		apart.held === undefined
-			? `what is in ${where}, which couldn't be listed`
-			: `${counted(apart.held, "entry", "entries")} in ${where}`,
+			? `what is in ${where}, the TMPDIR of its commands, which couldn't be listed`
+			: tempSaid(apart.held, where, apart.named),
 	];
+}
+
+/**
+ * The `held` entries of the temporary folder said as `where`, which
+ * no carry takes, and the first of them by name: a session that kept
+ * a result there reads what it left, and not only how many. Each name
+ * is written as an ignored path's is, since a command chose it.
+ */
+function tempSaid(
+	held: number,
+	where: string,
+	named: readonly string[] = [],
+): string {
+	const said = `${counted(held, "entry", "entries")} in ${where}, the TMPDIR of its commands, which no carry takes`;
+	if (named.length === 0) return said;
+	const rest = held > named.length ? ` and ${held - named.length} more` : "";
+	return `${said}: ${named.map(nameSaid).join(", ")}${rest}`;
 }
 
 /** The line for the facts under no quest, where any stay or went uncounted. */

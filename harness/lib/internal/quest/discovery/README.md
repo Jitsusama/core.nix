@@ -2,7 +2,9 @@
 
 Finding hyphae across the tree: when to walk (`discovery.ts`), the walk
 that builds the index (`discovery-walk.ts`) and what it reads and
-remembers between calls, the reverse-mention index, which hypha
+remembers between calls, the index's two maps, which answer a hypha's
+id under either prefix it may open with (`by-id.ts`), the
+reverse-mention index, which hypha
 a working directory belongs to, whether a hypha is finished in any realm
 (`sealed.ts`), which hyphae a worker machine left behind, by the
 node's read of those it took up (`left-behind.ts`), and the table of

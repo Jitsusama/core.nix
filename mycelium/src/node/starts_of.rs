@@ -1,16 +1,16 @@
-//! A room's starts, stopped, resumed or listed at the word of the
-//! machine that made it ([`crate::starts_of`]).
+//! An agents' machine's starts, stopped, resumed or listed at the word of
+//! the machine that made it ([`crate::starts_of`]).
 //!
 //! A node takes the person's stop of agents' starts only from their
-//! own login ([`Shared::starts_asked`]), and a room has none. So a
-//! room's node does the same for one more asker: the end of its link
-//! with the machine that made it, believed as it is for a stop's
-//! record ([`Shared::makers_word`]). Where the person works, the node
-//! takes the ask only from the person's own login or an agent shown
-//! unfenced ([`Shared::person_or_unfenced`]), and puts it
-//! to the link that reaches the room now: it dials none and asks
-//! nothing again. The stop the person says of that machine's own
-//! starts reaches each room by the same ask ([`super::machines_stopped`]).
+//! own login ([`Shared::starts_asked`]), and an agents' machine has none.
+//! So a machine's node does the same for one more asker: the end of its
+//! link with the machine that made it, believed as it is for a stop's
+//! record ([`Shared::makers_word`]). Where the person works, the node takes
+//! the ask only from the person's own login or an agent shown unfenced
+//! ([`Shared::person_or_unfenced`]), and puts it to the link that reaches
+//! the machine now: it dials none and asks nothing again. The stop the
+//! person says of that machine's own starts reaches each machine by the
+//! same ask ([`super::machines_stopped`]).
 //!
 //! An agent lifts no stop the person laid: it resumes by name only
 //! the starts an agent's word stopped by name, and none while the
@@ -116,8 +116,8 @@ impl<S: Store> Shared<S> {
         Ended::stands(self.starts.stopped(), newest)
     }
 
-    /// Asks `machine`, a room this machine made, to stop, resume or
-    /// list its starts, through the link that reaches it now, for
+    /// Asks `machine`, an agents' machine this machine made, to stop,
+    /// resume or list its starts, through the link that reaches it now, for
     /// `by`: the person's own login, or an agent shown unfenced or
     /// taken as one, since a fenced agent that could ask it would stop
     /// whichever machine it chose, and read the folders of the sessions

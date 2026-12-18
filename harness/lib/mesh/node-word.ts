@@ -23,6 +23,10 @@
  * - it is no finding, since a node takes a finding under its own name
  *   that answers nothing though it never said it, as a link and a share
  *   write one by paths of their own;
+ * - it is no program's line: one the node said for a program that is
+ *   no session, with that program's label beside its name (message.ts,
+ *   `programOf`), is the program's word, whose question reads an
+ *   answer, and the node's own in nothing but the name it goes under;
  * - the node said it to this process at a socket, as written: told on
  *   a watch, the daemon socket's at home and the worker socket's where
  *   the node carries the mesh, or served by `get`.
@@ -46,14 +50,12 @@
  */
 
 import { thisMachine } from "../internal/machine/machine.ts";
-import type { Message } from "./message.ts";
+import { type Message, programOf } from "./message.ts";
 import { isUnread, type Unread } from "./message-file.ts";
 import { nodeGroupOf } from "./node-group.ts";
+import { nodeOf } from "./node-name.ts";
 import type { Said, Served } from "./receptor.ts";
 import type { Transport } from "./transport.ts";
-
-/** The name a node speaks as, before the `@` and its machine. */
-const NODES = "mycelium";
 
 /**
  * The most lines held as said by the node at a socket; the oldest goes
@@ -61,17 +63,6 @@ const NODES = "mycelium";
  * a turn it starts, so this is days of them on a busy machine.
  */
 export const NODE_WORDS_KEPT = 1024;
-
-/** The machine `from` names a node of, or nothing where it names none. */
-function nodeOf(from: string): string | undefined {
-	const at = from.indexOf("@");
-	if (at < 0 || at === from.length - 1) return undefined;
-	const letters = from
-		.slice(0, at)
-		.replace(/[^A-Za-z]/g, "")
-		.toLowerCase();
-	return letters === NODES ? from.slice(at + 1) : undefined;
-}
 
 /**
  * Whether `from` reads as some machine's node's name: `mycelium` before
@@ -137,13 +128,14 @@ export interface NodeWord {
 	served(id: string, said: Said): void;
 	/**
 	 * Whether `message` is one the node could vouch for: under this
-	 * machine's node's name and no finding, whoever wrote it.
+	 * machine's node's name, no finding and no program's line, whoever
+	 * wrote it.
 	 */
-	claims(message: Pick<Message, "from" | "intent">): boolean;
+	claims(message: Pick<Message, "from" | "intent" | "program">): boolean;
 	/**
 	 * Whether `message` is the node's own word: under this machine's
-	 * node's name, no finding, and said by the node at a socket as
-	 * written.
+	 * node's name, no finding, no program's line, and said by the node
+	 * at a socket as written.
 	 */
 	vouches(message: Message): boolean;
 }
@@ -171,14 +163,18 @@ export function createNodeWord(
 			if (oldest !== undefined) said.delete(oldest);
 		}
 	};
+	// A program's line is read by the label it carries, whatever the node
+	// holds of it: the node is asked of none, and vouches for none as its
+	// own.
+	const claims = (message: Pick<Message, "from" | "intent" | "program">) =>
+		programOf(message) === undefined && vouchable(message.from, message.intent);
 	return {
 		told: (message) =>
 			hold(message.id, { ...message, groups: message.to.map(nodeGroupOf) }),
 		served: (id, served) => hold(id, served),
-		claims: (message) => vouchable(message.from, message.intent),
+		claims,
 		vouches: (message) =>
-			vouchable(message.from, message.intent) &&
-			asTold(message, said.get(message.id)),
+			claims(message) && asTold(message, said.get(message.id)),
 	};
 }
 

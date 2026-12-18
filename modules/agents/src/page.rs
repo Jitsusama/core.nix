@@ -246,6 +246,20 @@ impl Row {
         self.with("gap", true)
     }
 
+    /// The same, with `why` it says no figure in a drawer under its
+    /// own name, a peek away after its other acts: the unread mark
+    /// alone says a figure exists, and never what it waits on.
+    #[must_use]
+    pub fn caused(self, why: &str) -> Self {
+        let name = self.0["name"].clone();
+        let acts = self.0.get("acts").and_then(Value::as_array);
+        let mut acts = acts.cloned().unwrap_or_default();
+        acts.push(peek());
+        let facts = json!([{"name": name, "said": why}]);
+        self.acts(acts)
+            .with("drawer", json!({"title": name, "facts": facts}))
+    }
+
     /// Its key.
     #[must_use]
     pub fn key(&self) -> &str {
@@ -285,6 +299,15 @@ pub fn figure(place: &str, id: &str, name: &str, value: &str) -> Row {
         .acts(vec![json!({"key": "verb:copy", "copy": value})])
 }
 
+/// A figure that exists and isn't read: the unread mark, which copies
+/// nothing, and `why` in its drawer (`Row::caused`).
+#[must_use]
+pub fn waiting(spoken: &Spoken, place: &str, id: &str, name: &str, why: &str) -> Row {
+    Row::new(place, id, "figure", name)
+        .side(vec![said(spoken.unread())])
+        .caused(why)
+}
+
 /// A time, which Return copies: the time itself, since the shell words
 /// every clock and the daemon none.
 #[must_use]
@@ -311,14 +334,16 @@ pub fn unspent(spoken: &Spoken, seen: SpendSeen) -> Vec<Value> {
 
 /// AI Spend's figures on the page at `place`: the costliest of `spent`
 /// (`Survey::costliest`), each cell by what it spent today, a floor
-/// where `book` says its today is short of its address's, as its own
-/// page does.
+/// where `book` says its today is short of its address's, or says no
+/// figure of it, the amount being what its own harness counts, as its
+/// own page does.
 #[must_use]
 pub fn spenders(place: &str, spent: &[(&Cell, f64, bool)], book: &Book) -> Vec<Row> {
     let parent = ready::key(place, "spend");
     let rows = spent.iter().take(COSTLIEST).map(|(cell, cost, estimated)| {
         let mut cost = maybe_about(dollars(*cost), *estimated);
-        if book.short(cell.session, "today") {
+        let own = book.unread(cell.session, "today");
+        if own || book.short(cell.session, "today") {
             cost = cell_spend::floored(&cost);
         }
         let id = format!("spend:cell:{}", cell.address);
@@ -450,6 +475,42 @@ pub fn bounded(place: &str, mut rows: Vec<Value>, spoken: &Spoken) -> Vec<Value>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_figure_that_waits_says_the_mark_and_why_in_its_drawer() {
+        let spoken = crate::spoken::spoken();
+        let why = "nothing reads it yet";
+        let row = waiting(
+            &spoken,
+            "machine/heron",
+            "footprint:holds",
+            "What Holds Disk",
+            why,
+        );
+        let row = row.made();
+        assert_eq!(row["side"], json!([{"said": "\u{2026}"}]), "the mark alone");
+        assert_eq!(
+            row["acts"],
+            json!([{"key": "verb:details", "step": "drawer"}]),
+            "a mark copies nothing, and Return opens why"
+        );
+        assert_eq!(
+            row["drawer"],
+            json!({"title": "What Holds Disk",
+                "facts": [{"name": "What Holds Disk", "said": why}]}),
+            "its drawer says why under its own name"
+        );
+        let part = Row::new("network/a.b", "footprint", "part", "Footprint")
+            .acts(vec![json!({"key": "verb:more", "step": "rows"})])
+            .caused(why)
+            .made();
+        assert_eq!(
+            part["acts"],
+            json!([{"key": "verb:more", "step": "rows"},
+                {"key": "verb:details", "step": "drawer"}]),
+            "a part keeps its own acts ahead of the peek"
+        );
+    }
 
     #[test]
     fn a_things_drawer_is_its_page_at_a_glance() {

@@ -1,15 +1,15 @@
 ## The Store
 
-`store::Store` is where a node keeps messages and presence on its machine.
-Today that is the harness mesh's own folders (`store::folders`), so pi
-sessions go on reading and writing them unchanged while the node carries
-them between machines:
+`store::Store` is where a node keeps messages and presence on its
+machine. Today that is the harness mesh's own folders
+(`store::folders`), so pi sessions go on reading and writing them
+unchanged while the node carries them between machines:
 
 - `messages/<id>.json`, one per message, the mesh's own shape.
 - `presence/<session>.json`, one per session.
 
-Every file is written whole, through a dot-file renamed into place, as the
-mesh writes its own.
+Every file is written whole, through a dot-file renamed into place, as
+the mesh writes its own.
 
 A presence file that says a machine carries a session stands for
 that session only under the session's own name: that name letter
@@ -61,14 +61,15 @@ The node's record of the session names those machines, least first,
 as `twice`, only where the session is held here, and nothing acts on
 it. A stub a home node passes on is counted as that node's own word,
 so a machine named may be one that only passed a stub on, where the
-stub says the session lives on the machine it names. Where two worker machines
-that link only their home both hold a session, home keeps the word of
-the first to say it and may pass the second a stub of it: only where
-it does, and the first's word says the session lives there, does the
-second worker machine's record name home, and neither the first worker machine's record
-nor home's names any machine. A stub that waits behind its machine's
-own word, of a session not held here, is counted among a link's 64
-too where it says the session lives, though no record says it.
+stub says the session lives on the machine it names. Where two worker
+machines that link only their home both hold a session, home keeps the
+word of the first to say it and may pass the second a stub of it: only
+where it does, and the first's word says the session lives there, does
+the second worker machine's record name home, and neither the first
+worker machine's record nor home's names any machine. A stub that waits
+behind its machine's own word, of a session not held here, is counted
+among a link's 64 too where it says the session lives, though no record
+says it.
 
 The mesh's folder may be shared with another account, as a worker
 machine's is with the account its sessions run as, which can then put a
@@ -150,8 +151,8 @@ Whether a folder is closed is judged each time it is opened, since an
 account that may write in the mesh's root can put another folder in
 its place at any time: `presence/` is read as it stands only where it
 and the root are both the node's account's alone to write in, and the
-log says each time it is newly found otherwise. Found the account's alone
-again, it is read as it stands, a file another account left there
+log says each time it is newly found otherwise. Found the account's
+alone again, it is read as it stands, a file another account left there
 before with the rest, and the copies kept of it are let go, so none
 stands again later for a session let go since. Where the account's own
 folder can't be had, as where it or the claims that hold it are
@@ -274,14 +275,14 @@ and left lying among them: what isn't wanted is cleared from `messages/`
 first.
 
 In a closed folder the file every end reads, a message's, a presence's
-or a holding's, is opened for its account alone to write in place and for
-any to read: no mask the node runs under gives another account leave to
-write it, and a mask may take the others' leave to read it, as it may of
-any file the node writes. An end from before wrote each for its group to
-write. A file of the account's own that its group or any other account
-may write in place says nothing of who wrote its words, since an account
-that may write in the folder could have given it any, and a name to go
-with them by a rename. So such a file with no copy is none of the
+or a holding's, is opened for its account alone to write in place and
+for any to read: no mask the node runs under gives another account leave
+to write it, and a mask may take the others' leave to read it, as it may
+of any file the node writes. An end from before wrote each for its group
+to write. A file of the account's own that its group or any other
+account may write in place says nothing of who wrote its words, since an
+account that may write in the folder could have given it any, and a name
+to go with them by a rename. So such a file with no copy is none of the
 account's own, a message, a presence or a holding: a message or a
 presence is judged as another account's is, and a holding reads as none.
 
@@ -388,9 +389,9 @@ under another name, in a folder that is no day's, in a day that is not
 its own or stamped further ahead is left as it is, and is judged as any
 file laid is once it stands as a message, a presence or a holding: so
 nothing kept aside then can be given words later and brought in as the
-account's. Nothing a worker machine held then goes unread. The log says how many
-it took and how many it couldn't, which are judged as any file laid is.
-`presence.first-closed`, `leases.first-closed` and
+account's. Nothing a worker machine held then goes unread. The log says
+how many it took and how many it couldn't, which are judged as any file
+laid is. `presence.first-closed`, `leases.first-closed` and
 `messages.first-closed` beside the claims keep it from being done again,
 so a file found for its group to write at any later opening is left as
 it is. Each is written before anything is taken, saying when the opening
@@ -409,8 +410,8 @@ anything else of the node's is read or written in that folder, what it
 reads or writes in the other closed folders waits on it too, and the log
 says when it begins. What another account wrote into a file before that
 opening is read as the node's account's word, as it was until then: that
-closes with the opening. So for their week the messages a worker machine held then
-are on disk twice, as those the account puts are.
+closes with the opening. So for their week the messages a worker machine
+held then are on disk twice, as those the account puts are.
 
 What other accounts laid in `messages/` is taken apart from the
 account's own, at the account's first opening of it on a build that
@@ -483,16 +484,16 @@ account's file is taken only where all of these hold:
   before it, since a copy goes by its message's stamp;
 - it holds no more than 256 KiB, since a copy of it is kept in the
   node's account's own state;
-- it says no more than the home end of a link lets a worker's session say,
-  nor than a worker's socket takes: nothing of a shape the mesh does not
-  know, as an `intent` that is none of its words or a `to` that is no
-  list of words; no `from` that reads as a receptor's name; no hold,
-  pivot or end of a hold; nothing to the whole machine or answering what
-  was; no group beyond a worker; no more than 64 targets, nor one longer
-  than 128 bytes; no `supersedes` of another sender's message; an `omni`
-  only within a worker's bounds; and none of `worker`, `heardFrom`,
-  `fromRealm`, `forRealm` and `filed`, which only a node writes. A
-  message it
+- it says no more than the home end of a link lets a worker's session
+  say, nor than a worker's socket takes: nothing of a shape the mesh
+  does not know, as an `intent` that is none of its words or a `to` that
+  is no list of words; no `from` that reads as a receptor's name; no
+  hold, pivot or end of a hold; nothing to the whole machine or
+  answering what was; no group beyond a worker; no more than 64 targets,
+  nor one longer than 128 bytes; no `supersedes` of another sender's
+  message; an `omni` only within a worker's bounds; and none of
+  `worker`, `heardFrom`, `fromRealm`, `forRealm` and `filed`, which only
+  a node writes. A message it
   answers is read only where the account vouches for it, by its copy or
   by a file of its own that bears the mark, so judging one file never
   judges another; where that one can't be read this once, the file is
@@ -510,11 +511,11 @@ account's file is taken only where all of these hold:
 
 So a harness's line for its own session is read, and it speaks as no
 session held elsewhere and as nobody. It can speak as any session held
-on its own machine, since every session of a worker machine is one account: that is
-open, and closes when no harness lays a message of its own. Its `pid`,
-`at`, `hosted` and `proposes`, and any field the mesh does not name, are
-read as the file says them, where a worker's socket writes a message
-again with its own: that is open the same way.
+on its own machine, since every session of a worker machine is one
+account: that is open, and closes when no harness lays a message of its
+own. Its `pid`, `at`, `hosted` and `proposes`, and any field the mesh
+does not name, are read as the file says them, where a worker's socket
+writes a message again with its own: that is open the same way.
 A copy of a presence vouches until the node lets it go, so a session
 that has ended is spoken as until the node judges it ended. A harness
 reads `messages/` itself, so what the node refuses is kept only from
@@ -564,28 +565,28 @@ the mark above a listing judges first and leaves out where it is left
 unread. Put in the very words its file holds, it is kept as that file's
 copy and is not new, so nobody is told of it a second time, a session by
 a wake or a watcher of the socket by a telling, until each lists again:
-what a worker machine held before its folder was closed, sent again after, wakes
-no session. Such a file under the mark is written over besides, so the
-node is told of a file it reads, and still wakes none: the end from
-before that wrote it woke its sessions then. A `session` at the top of
-the file is none of its words there, since no put says one: an end from
-before wrote a far end's as it came, and such a file, passed over at the
-first opening and refused after, is kept so when its message is sent
-again. Put in any other words it is new, and written over the file. So
-an account that may write there and knows a message's id and words
-before it comes can lay it first, and have it come as not new: that is
-open, and does no more than taking the file away after would. Nothing
-else standing in `messages/` decides a put. A day's folder that can't be
-opened, a file or a link under a day's name, a link under the message's
-own, or a file there that can't be read for what it is, each reads as
-nothing there, since any account that may write in the folder can lay
-one and a put that failed for it would keep no message of that day. So a
-message an end from before wrote into a day's folder that can't be
-opened now is put again, and wakes its session twice. A folder laid
-under a message's own name still fails that message's put, by an account
-that knew its id first. The tidy still moves and lets go of the files in
-`messages/` by name and age, whoever wrote them, and reads one there
-only to know a hold that stands.
+what a worker machine held before its folder was closed, sent again
+after, wakes no session. Such a file under the mark is written over
+besides, so the node is told of a file it reads, and still wakes none:
+the end from before that wrote it woke its sessions then. A `session` at
+the top of the file is none of its words there, since no put says one:
+an end from before wrote a far end's as it came, and such a file, passed
+over at the first opening and refused after, is kept so when its message
+is sent again. Put in any other words it is new, and written over the
+file. So an account that may write there and knows a message's id and
+words before it comes can lay it first, and have it come as not new:
+that is open, and does no more than taking the file away after would.
+Nothing else standing in `messages/` decides a put. A day's folder that
+can't be opened, a file or a link under a day's name, a link under the
+message's own, or a file there that can't be read for what it is, each
+reads as nothing there, since any account that may write in the folder
+can lay one and a put that failed for it would keep no message of that
+day. So a message an end from before wrote into a day's folder that
+can't be opened now is put again, and wakes its session twice. A folder
+laid under a message's own name still fails that message's put, by an
+account that knew its id first. The tidy still moves and lets go of the
+files in `messages/` by name and age, whoever wrote them, and reads one
+there only to know a hold that stands.
 
 A copy is placed before its file, so a node stopped between the two
 leaves a message the account reads and lists and no harness reading the
@@ -698,19 +699,19 @@ that account, so a fenced start it declares no launcher for is refused
 in one line before anything begins, never started as the node's own
 account under pi's fence alone.
 
-A worker machine's parked session is woken by its own node. Its park marker is its
-own account's and names no wake, the folder of its holds is the
-node's alone, and a line a session sends on its own worker machine passes no link,
-so neither a sender nor a link can wake it. Where a node's sessions
-run as an account of their own, and nowhere else, it judges each line
-that lands in its store, by a link or by its own worker socket,
-against the sessions of its machine as a session's sender judges one
-at home: a pivot reaching it, a question or hold to its own address,
-such an answer to a line it sent, on this worker machine or another.
-A question to a named group wakes a parked session on a worker
-machine only as such an answer or where it names the session's own
-address beside the group, and news or a finding wakes none but as
-such an answer: a node reads no presence's word of who leads its
+A worker machine's parked session is woken by its own node. Its park
+marker is its own account's and names no wake, the folder of its holds
+is the node's alone, and a line a session sends on its own worker
+machine passes no link, so neither a sender nor a link can wake it.
+Where a node's sessions run as an account of their own, and nowhere
+else, it judges each line that lands in its store, by a link or by its
+own worker socket, against the sessions of its machine as a session's
+sender judges one at home: a pivot reaching it, a question or hold to
+its own address, such an answer to a line it sent, on this worker
+machine or another. A question to a named group wakes a parked session
+on a worker machine only as such an answer or where it names the
+session's own address beside the group, and news or a finding wakes none
+but as such an answer: a node reads no presence's word of who leads its
 session. A session's `at` is its
 harness's word, written anew at each start of its process and each
 change of what it says, which one at work makes about each half
@@ -726,7 +727,11 @@ either, each far word is written whole and none is behind its file.
 A session held
 only as the stub a home node relays of another machine's session,
 which says `relayedFrom`, says no `at` as a link keeps it, and
-with none it is read as no session at all. One kept with an `at` that
+with none it is read as no session at all. Where such a stub says
+`wants` or `looks` the node lists a row of it for its readers all
+the same, and lists it still once it says neither, while it is
+told and lives (see The Daemon Interface), and it is a session to
+nothing else. One kept with an `at` that
 is a string, as a store from before links took it away may hold,
 is read, where the rest of its body reads, as a session of the
 machine that relayed it, under the first name it lists that is
@@ -775,18 +780,18 @@ among the ends. At
 home a question to a named group wakes each member.
 That home and worker machines differ here is a known
 difference, kept until a link marks a
-worker's line: a session on a worker machine may ask a named group, a node can't
-say which line is such a session's, and the count below paces a node's
-wakes and denies no sender. Nor is the narrowing surer than a line's
-sender is: a session of a worker machine may send as an address no session living
-or parked holds here, an ended leader's among them, and a file laid on
-a worker machine speaks as any session held on it, so a session may ask as a
-leader so named or so held, and wake that leader's parked sessions by
-one question to their group, which buys what a question to each
-one's own address does. A node from before this judges as a worker's
-link does, and a session parked on a worker machine sleeps on its
-leader's pivot and on its leader's question to its group. A session is
-woken where the node keeps its presence for a
+worker's line: a session on a worker machine may ask a named group, a
+node can't say which line is such a session's, and the count below paces
+a node's wakes and denies no sender. Nor is the narrowing surer than a
+line's sender is: a session of a worker machine may send as an address
+no session living or parked holds here, an ended leader's among them,
+and a file laid on a worker machine speaks as any session held on it, so
+a session may ask as a leader so named or so held, and wake that
+leader's parked sessions by one question to their group, which buys what
+a question to each one's own address does. A node from before this
+judges as a worker's link does, and a session parked on a worker machine
+sleeps on its leader's pivot and on its leader's question to its group.
+A session is woken where the node keeps its presence for a
 parked hold: the node writes `{"session", "messageId", "at"}` whole
 as that hold's wake file, the one its own mark beside the hold names
 for the session, in its own folder of holds. Nothing a line or a
@@ -813,10 +818,10 @@ it can't say which link a line came by as it lands, where a link
 counts for each far machine. A wake past the count is owed, not
 dropped: the journal says once how many wait, and each is woken as
 the count allows, with no new line. The count bounds how fast
-parked sessions are started on a worker machine, so a start of its node begins no new one:
-when each session of the last minute was woken is kept in `woken`
-beside the holds, one line of times in milliseconds, and a node
-started within a minute of a wake counts it as its own. A session
+parked sessions are started on a worker machine, so a start of its node
+begins no new one: when each session of the last minute was woken is
+kept in `woken` beside the holds, one line of times in milliseconds, and
+a node started within a minute of a wake counts it as its own. A session
 woken reads as parked
 until its holder starts it, so for 5 minutes, or until its hold's
 record says it started or the node keeps a new park of it, a further
@@ -844,8 +849,8 @@ takes a session's presence and no word that reads those lines
 that landed since, stays to be judged, among the 256 kept, and is
 owed a session from when the session is first read, not from when the
 line landed. Where more than 256 wait so, the first to reach this
-worker machine are let go, and the journal says so once, with how many went
-then. A line that landed while the node ran reached it when it
+worker machine are let go, and the journal says so once, with how many
+went then. A line that landed while the node ran reached it when it
 landed, by the node's own clock. One its store held as the node
 started reached it when its id says it was sent, and before both
 the node's listing of that store and every line the node saw
@@ -887,45 +892,45 @@ wakes nobody; past 1024 settled lines a session may be started once
 for nothing; and a node that can't read the file starts as one with
 none.
 
-A session's own machine judges whether it lives, from its process, and is
-told the moment it ends: on Linux the node holds each session's process
-by a pidfd, which wakes it as the process exits, so nothing is judged on a
-timer; a Mac judges every session again each few seconds until it has a
-way of its own. A process that has exited but not been reaped has ended.
-Should a Linux node become unable to wait on those processes, its log
-says so, as a session's end may then go untold until the node starts
-again.
+A session's own machine judges whether it lives, from its process, and
+is told the moment it ends: on Linux the node holds each session's
+process by a pidfd, which wakes it as the process exits, so nothing is
+judged on a timer; a Mac judges every session again each few seconds
+until it has a way of its own. A process that has exited but not been
+reaped has ended. Should a Linux node become unable to wait on those
+processes, its log says so, as a session's end may then go untold until
+the node starts again.
 A process that holds a `Present` connection to its node (see The Socket)
 is told ended the moment that connection closes, on either system, since
 the kernel closes it however the process ends; without one, or between
 one closing and the next, it is judged by its process as before.
-The node reads presence once for each change handed to it, and every link
-shares that one reading rather than reading the folder again for itself.
-A change of presence is handed to the node, and to each link, at once
-only where none was handed to it in the half second before: one told
-within that is held and handed on once as that half second ends, however
-many came, so presence alone wakes each no oftener than twice a second
-whatever the sessions write. That holds for all that is told as a change
-of presence alike, a session's end, a lease taken or let go and a fence
-narrowed among them, and on any machine whose sessions are writing, not
-only a busy one: whoever reads the store reads each the moment it
-happens, but the node's judgement of it and a link's word of it, where
-this document says the moment or at once, may follow by up to half a
-second. A message waits on no such beat and takes a change of presence
-held ahead of it, so no session's word is handed on before its presence;
-the half second runs again from there, so where messages come between
-the writes, presence is handed on once with each as well. What a machine
-says and carries wait on nothing either, and take nothing held with
-them. A watch that may have missed something has presence read whole, so
-it stands for a change of presence held or told right behind it, and one
-told in the half second after it is held as after any other.
-The presence of a session elsewhere is kept with its process taken out, which
-the mesh takes as there, and with `machine` naming where it runs. It never
-goes over a session of this machine's or of a third machine's.
+The node reads presence once for each change handed to it, and every
+link shares that one reading rather than reading the folder again for
+itself. A change of presence is handed to the node, and to each link, at
+once only where none was handed to it in the half second before: one
+told within that is held and handed on once as that half second ends,
+however many came, so presence alone wakes each no oftener than twice a
+second whatever the sessions write. That holds for all that is told as a
+change of presence alike, a session's end, a lease taken or let go and a
+fence narrowed among them, and on any machine whose sessions are
+writing, not only a busy one: whoever reads the store reads each the
+moment it happens, but the node's judgement of it and a link's word of
+it, where this document says the moment or at once, may follow by up to
+half a second. A message waits on no such beat and takes a change of
+presence held ahead of it, so no session's word is handed on before its
+presence; the half second runs again from there, so where messages come
+between the writes, presence is handed on once with each as well. What a
+machine says and carries wait on nothing either, and take nothing held
+with them. A watch that may have missed something has presence read
+whole, so it stands for a change of presence held or told right behind
+it, and one told in the half second after it is held as after any other.
+The presence of a session elsewhere is kept with its process taken out,
+which the mesh takes as there, and with `machine` naming where it runs.
+It never goes over a session of this machine's or of a third machine's.
 
-The node judges its sessions apart from what asks of it, one judgement at
-a time, so it answers while a contended disk holds a judgement back. An
-ask can be answered from the judgement before one still in flight: a
+The node judges its sessions apart from what asks of it, one judgement
+at a time, so it answers while a contended disk holds a judgement back.
+An ask can be answered from the judgement before one still in flight: a
 client that writes a presence and asks at once may not see it yet, and
 one that must waits until a watch sends it.
 
@@ -969,10 +974,10 @@ word that waits, by its name alone where that is letters and digits
 and no more than 64 of them, and as «a line that names no word»
 else, since the name is the asker's own writing; the first ask let
 go; and, as the read ends, how many waited and were answered and
-how many were let go. What a presence taken so starts is a judgement of the
-sessions and a look at what the worker machine's parked sessions are owed, which
-judges the lines that landed since the node watched and, of those
-its store held, none before the read hands them over. A node from
+how many were let go. What a presence taken so starts is a judgement of
+the sessions and a look at what the worker machine's parked sessions are
+owed, which judges the lines that landed since the node watched and, of
+those its store held, none before the read hands them over. A node from
 before this takes no client before that read ends. A worker machine's
 sessions try its socket again 1, 3, 7, 15 and 31 seconds after its
 node went, and every 30 seconds from then, each to say its presence,
@@ -1036,17 +1041,17 @@ whole and it moved, so a node killed between the two leaves a message
 named in both and never one named in neither.
 
 The file is written whole each time, so it costs what it holds. The
-node holds it to 192 KiB: once what it would say passes that, the
-node writes whole the records the file says most of, most first,
-until the file is within it, and says nothing of them after. What is
-held back is written so with what is older beside it. A machine's
-record is written so with only the keys that moved in one of its
-last five keeps written last, and is left as it lies where each key
-written last moved in one of them. A record the file says less than
-2 KiB of is left said, and so are a mark and a tally, which a whole
-makes no smaller, and the records of a machine whose claim the node
-doesn't hold. Known wrong: a file those take past 192 KiB stays past
-it.
+node holds it to 384 KiB. Where what the file says passes that, the
+node writes the file and then, whole, the records of what is held
+back that it says most of: most first and each alone, until what the
+file will say next is within 384 KiB. It says nothing of those
+records after. The file, written before them, says what moved in the
+record beside each, so a node killed between those writes leaves a
+message named in both and never one named in neither. A record the
+file says less than 2 KiB of is left said. So are a mark and a
+tally, which a whole makes no smaller; a machine's record; and the
+records of a machine whose claim the node doesn't hold. Known wrong:
+a file those take past 384 KiB stays past it.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
@@ -1137,26 +1142,26 @@ Nor is a mark laid where the store can't say whether the claim is
 held, since it may be.
 A node hands a link it dialled on to a newer one before the way under
 it grows old, where the way is one that something ends by age: a way
-through a provider's program is, since a tunnel into the machine it reaches may end at
-an hour its provider sets, as one does at its twelfth, and the link
-with it, and a way over SSH alone is not, so its link is never handed
-on and nothing that crosses it is dropped to move it. Once the link of
-a way that ends is ten hours old, and up to forty minutes more that
-the way's name alone gives, so that links begun together move apart,
-the node dials the way a second time, in its turn of the node's dials,
-and runs the link that comes of it beside the first. The newer asks
-for the machine's claim as any newer link does, the older lets it go
-and lays no mark, as above, and the node goes on with the newer as the
-way's link. The newer owes the marks of a drop from before it begins,
-and the older lays none once one is being made for it, where a link
-takes its claim up. While an ask of the older link's end is
-unanswered, or a run, a lend or a session's entries cross it, the node
-waits, twenty minutes at most from when the link fell due, and hands
-it on then all the same, saying so in its log: what still crosses it
-is dropped as at any takeover. An older link that ends of itself while
-the newer is being made leaves the newer as the way's link, the log
-saying how it ended; one that ends as its machine handed over is the
-node's to hear as ever, and the newer is let go owing no mark. The
+through a provider's program is, since a tunnel into the machine it
+reaches may end at an hour its provider sets, as one does at its
+twelfth, and the link with it, and a way over SSH alone is not, so its
+link is never handed on and nothing that crosses it is dropped to move
+it. Once the link of a way that ends is ten hours old, and up to forty
+minutes more that the way's name alone gives, so that links begun
+together move apart, the node dials the way a second time, in its turn
+of the node's dials, and runs the link that comes of it beside the
+first. The newer asks for the machine's claim as any newer link does,
+the older lets it go and lays no mark, as above, and the node goes on
+with the newer as the way's link. The newer owes the marks of a drop
+from before it begins, and the older lays none once one is being made
+for it, where a link takes its claim up. While an ask of the older
+link's end is unanswered, or a run, a lend or a session's entries cross
+it, the node waits, twenty minutes at most from when the link fell due,
+and hands it on then all the same, saying so in its log: what still
+crosses it is dropped as at any takeover. An older link that ends of
+itself while the newer is being made leaves the newer as the way's link,
+the log saying how it ended; one that ends as its machine handed over is
+the node's to hear as ever, and the newer is let go owing no mark. The
 older lets go at an ask it heeds, the newer's or another link's, and
 before the asker holds the claim, so the node says the hand-on in its
 log, and counts the newer's dial as one whose link stood, only once
@@ -1376,10 +1381,10 @@ rest are let go. While a link stands it touches each file it carried
 once a minute, and a mark keeps the file's time, so a copy whose time
 has stopped moving is one no link still vouches for. A machine whose
 record is gone, taken away by something other than the node as for a
-worker machine long deleted, may never link again to settle them, so each minute
-the node lets go, under its claim, each of its sessions out of reach
-over a day, kept among those gone; a machine a link claims is left, and
-any link puts its record back as it comes up.
+worker machine long deleted, may never link again to settle them, so
+each minute the node lets go, under its claim, each of its sessions out
+of reach over a day, kept among those gone; a machine a link claims is
+left, and any link puts its record back as it comes up.
 
 A link a node dialled ends, to that node, as the far end's words
 stopping, and its log says of that only that the link ended. So the

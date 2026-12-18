@@ -82,6 +82,10 @@
 //! its bytes still wait is kept once, so what waits never grows past
 //! the parts the other end has asked for, nor past [`MOST_ASKED`], nor
 //! do the names those asks carry past [`MOST_ASKED_BYTES`].
+//!
+//! A file's bytes ask the pace only once the bytes of a carry's
+//! handover going to a worker have had their turn, on whichever link
+//! of the node those go ([`yields`]).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
@@ -92,6 +96,8 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
 use crate::link::Frame;
+use crate::link::sending::let_go::LetGo;
+use crate::link::sending::yields;
 use crate::link::share_pace::{self, Pace};
 
 /// How many files asked of an end it keeps still to read. An end keeps a
@@ -130,7 +136,7 @@ const MOST_ASKED_BYTES: usize = 16 * 1024 * 1024;
 /// ([`share_pace`]). An ask let go inside it goes unsaid and is
 /// counted, and the next line says how many did; where no ask is let
 /// go once it has passed, those are never said.
-const LET_GO_SAID_APART: Duration = Duration::from_secs(15 * 60);
+pub(in crate::link) const LET_GO_SAID_APART: Duration = Duration::from_secs(15 * 60);
 
 /// How long the pace is waited on to say how long a file's bytes wait:
 /// a second past what an ask after the person may be out
@@ -214,41 +220,10 @@ pub(super) struct Outbox {
     /// as the frame was made, so what it waited here is taken off
     /// as it goes ([`Self::as_it_goes`]).
     waited_since: HashMap<u64, Instant>,
-}
-
-/// A line for asks let go while the asks kept are full: said as one is
-/// let go, no sooner than [`LET_GO_SAID_APART`] after it was last said,
-/// whether or not the asks kept were read in between. An end that asks
-/// as fast as this one reads never has them all read, and its asks are
-/// let go for as long as it does.
-#[derive(Default)]
-struct LetGo {
-    /// When it was last said.
-    said: Option<Instant>,
-    /// How many asks were let go unsaid since.
-    unsaid: u64,
-}
-
-impl LetGo {
-    /// What an ask let go now has said of those let go unsaid since the
-    /// line before, where it is said, which this takes it to be; none
-    /// where it goes unsaid, which this counts.
-    fn says(&mut self) -> Option<String> {
-        let now = Instant::now();
-        if self
-            .said
-            .is_some_and(|said| now.saturating_duration_since(said) < LET_GO_SAID_APART)
-        {
-            self.unsaid = self.unsaid.saturating_add(1);
-            return None;
-        }
-        self.said = Some(now);
-        Some(match std::mem::take(&mut self.unsaid) {
-            0 => String::new(),
-            1 => "; 1 ask was let go unsaid since this was last said".to_owned(),
-            unsaid => format!("; {unsaid} asks were let go unsaid since this was last said"),
-        })
-    }
+    /// Whether the link is a worker's, whose bytes of a quest's
+    /// handover the files of every other link wait on at the pace
+    /// ([`yields`]).
+    worker: bool,
 }
 
 /// An ask of the pace how long a file's bytes wait, made away from the
@@ -345,7 +320,16 @@ impl Outbox {
             unheard: Vec::new(),
             first: First::Unasked,
             waited_since: HashMap::new(),
+            worker: false,
         }
+    }
+
+    /// This outbox as that of a worker's link when `worker`: a worker
+    /// is sent a carry's files only where the carry goes to it.
+    #[must_use]
+    pub(super) fn of_a_worker(mut self, worker: bool) -> Self {
+        self.worker = worker;
+        self
     }
 
     /// Whether files' bytes go at a pace here, so a file asked for is
@@ -523,11 +507,16 @@ impl Outbox {
                 return Ok(Next::Read(wanted));
             };
             let bytes = carried(first);
+            let carrys = self.worker && handed_over(first);
             match &mut self.first {
                 First::Unasked => {
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
                         break;
                     };
+                    if let Some(wait) = pace.yields.waits(&self.other, bytes, carrys) {
+                        tokio::time::sleep(wait).await;
+                        continue;
+                    }
                     self.first = First::Asking(asked_of(pace, bytes));
                 }
                 First::Asking(ask) => {
@@ -544,7 +533,11 @@ impl Outbox {
                         Some(owed) => owed.map_err(io::Error::other)?,
                         None => self.given_up(bytes, told),
                     };
-                    self.first = First::Goes(Instant::now() + owed);
+                    let at = Instant::now() + owed;
+                    if let Some(pace) = self.pace.as_ref().filter(|_| carrys) {
+                        pace.yields.carried(&self.other, bytes, at);
+                    }
+                    self.first = First::Goes(at);
                 }
                 First::Goes(at) => {
                     tokio::time::sleep_until(*at).await;
@@ -809,6 +802,11 @@ fn carried(frame: &Frame) -> u64 {
     }
 }
 
+/// Whether `frame` carries bytes of a file of a quest's handover.
+fn handed_over(frame: &Frame) -> bool {
+    matches!(frame, Frame::Share(say) if yields::of_a_handover(say))
+}
+
 #[cfg(test)]
 mod tests {
     use std::future::Future as _;
@@ -938,7 +936,7 @@ mod tests {
         let hands = crate::lend::Hands {
             lend: serde_json::json!({}),
             key: crate::lend::Key("a key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let asked = serde_json::json!({"Entries": {"ask": 10, "asked": {"session": "heron"}}});
         vec![

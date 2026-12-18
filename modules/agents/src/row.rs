@@ -727,6 +727,18 @@ pub fn laid<'a>(sessions: &[Session<'a>], by: &Laying) -> (Vec<String>, HashSet<
     found
 }
 
+/// The key of each fold [`laid`] lays for `sessions`, and of no row
+/// beside them. Whether a session works or listens brings no row but
+/// a fold, so the weighing holds these against those laid before one
+/// said so (sources.rs's `weighed`).
+pub fn folds(sessions: &[Session], by: &Laying) -> Vec<String> {
+    let (rows, _) = laid(sessions, by);
+    let folds = rows
+        .into_iter()
+        .filter(|row| row.starts_with("agents:fold:"));
+    folds.collect()
+}
+
 fn keyed<'a>(
     laid: &[Laid],
     sessions: &[Session<'a>],

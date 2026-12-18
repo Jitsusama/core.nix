@@ -8,6 +8,13 @@
 //! proves it alone. A word the node can't prove is dropped, its log
 //! saying why, and the ask goes on as one that named no surface.
 //!
+//! A Mac keeps no control groups, and launchd starts each of its
+//! jobs under a label where a service manager runs a unit. So there
+//! the unit a machine declares is that label, and the asker is
+//! proved the process launchd itself started under it
+//! ([`launchds_job`]), which a process another left behind can't
+//! be, though launchd is given it and it runs the same program.
+//!
 //! One word of a sprout's is proved by less: `command`, which the
 //! `mycelium sprout` command says where the person asks and no
 //! session does. Whatever program of the person's says it to the
@@ -23,8 +30,9 @@
 //! holds can set itself in that unit and run that program.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use super::unit::job;
 use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
@@ -201,6 +209,49 @@ const AN_AGENTS: &str = "its asker is an agent's process";
 /// at.
 const UNNAMED: &str = "nothing names the process that asks it";
 
+/// What a machine's kernel tells that its node proves a surface by.
+enum Tells<'node> {
+    /// The unit each process runs in, in its folder of processes.
+    Units(&'node Path),
+    /// Which process launchd itself started, by the tools under
+    /// this root, where no control group is kept.
+    Jobs(&'node Path),
+}
+
+/// What this machine's node proves a surface by, where it can prove
+/// one at all: what its kernel tells of a process, the unit it runs
+/// in or that launchd itself started it, and what the machine
+/// declares as proving its surfaces, as far as that is `known`;
+/// else why it proves none, whoever asks.
+fn proves_by<'node>(
+    processes: &'node Processes,
+    known: &'node Result<Option<Declared>, NotKnown>,
+) -> Result<(Tells<'node>, &'node ProvesSurfaces), String> {
+    let declared = known
+        .as_ref()
+        .map_err(|NotKnown| "what this machine declares gave no answer as it was read")?;
+    let proves = declared
+        .as_ref()
+        .and_then(|declared| declared.proves_surfaces.as_ref())
+        .ok_or("this machine declares nothing as proving its surfaces")?;
+    let tells = match processes.kernel() {
+        Processes::Folder(procs) => Tells::Units(procs),
+        Processes::Listed(root) if job::tells(root) => Tells::Jobs(root),
+        _ => return Err("this machine's kernel names no unit of a process".to_owned()),
+    };
+    Ok((tells, proves))
+}
+
+/// Whether this machine's node can prove a surface of any asker
+/// ([`proves_by`]): where it can't, no steer asked here bears one,
+/// so a pick made here is one no other machine's node passes on.
+pub(in crate::node) fn can_prove(
+    processes: &Processes,
+    known: &Result<Option<Declared>, NotKnown>,
+) -> bool {
+    proves_by(processes, known).is_ok()
+}
+
 /// The unit the asker runs in, where it is proved the program this
 /// machine declares as proving its surfaces; else why it isn't.
 fn proved(
@@ -212,20 +263,16 @@ fn proved(
     if by != By::Person {
         return Err(AN_AGENTS.to_owned());
     }
-    let declared = known
-        .as_ref()
-        .map_err(|NotKnown| "what this machine declares gave no answer as it was read")?;
-    let proves = declared
-        .as_ref()
-        .and_then(|declared| declared.proves_surfaces.as_ref())
-        .ok_or("this machine declares nothing as proving its surfaces")?;
-    let Processes::Folder(procs) = processes.kernel() else {
-        return Err("this machine's kernel names no unit of a process".to_owned());
-    };
+    let (tells, proves) = proves_by(processes, known)?;
     let pid = client.ok_or(UNNAMED)?;
-    let process = procs.join(pid.to_string());
-    in_its_unit(&process, proves)?;
-    runs_its_program(&process, proves)?;
+    match tells {
+        Tells::Units(procs) => {
+            let process = procs.join(pid.to_string());
+            in_its_unit(&process, proves)?;
+            runs_its_program(&process, proves)?;
+        }
+        Tells::Jobs(root) => launchds_job(root, pid, proves)?,
+    }
     crate::node::worker::still_the_asker((pid, started), processes)?;
     Ok(proves.unit.clone())
 }
@@ -252,22 +299,100 @@ fn in_its_unit(process: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
 /// That the process whose folder is `process` runs the program
 /// `proves` names, read where that leads now; else which it runs.
 fn runs_its_program(process: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
-    let declared = proves.program.display();
-    let leads = fs::canonicalize(&proves.program).map_err(|error| {
-        format!(
-            "{declared}, the program this machine declares as proving its surfaces, leads \
-             nowhere: {error}"
-        )
-    })?;
+    let leads = leads(proves)?;
     let found = fs::read_link(process.join("exe"))
         .map_err(|error| format!("the program its asker runs couldn't be read: {error}"))?;
+    same_program(&found, &leads, proves)
+}
+
+/// Where the program `proves` names leads now; else that it leads
+/// nowhere, and why.
+fn leads(proves: &ProvesSurfaces) -> Result<PathBuf, String> {
+    fs::canonicalize(&proves.program).map_err(|error| {
+        format!(
+            "{}, the program this machine declares as proving its surfaces, leads nowhere: \
+             {error}",
+            proves.program.display()
+        )
+    })
+}
+
+/// That `found`, the program an asker runs, is `leads`, where the
+/// program `proves` names leads; else both.
+fn same_program(found: &Path, leads: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
     if found == leads {
         return Ok(());
     }
     Err(format!(
-        "its asker runs the program {}, not {}, where {declared} leads, which this machine \
-         declares as proving its surfaces",
+        "its asker runs the program {}, not {}, where {} leads, which this machine declares \
+         as proving its surfaces",
         found.display(),
-        leads.display()
+        leads.display(),
+        proves.program.display()
     ))
+}
+
+/// Why a word is dropped of an asker the kernel tells nothing of.
+const UNTOLD: &str = "this machine's kernel tells nothing of its asker, as it tells nothing of a \
+                      process that has ended";
+
+/// The longest label a log line says.
+const LABEL_LONGEST: usize = 255;
+
+/// That process `pid` is the job `proves` names, on a machine whose
+/// kernel keeps no control groups and tells what [`job`] reads, its
+/// tools under `root`: it runs the declared program; its own memory
+/// holds the declared label, read only once the program is proved,
+/// since a process writes its own; and launchd itself started it,
+/// which no process another left behind can say. All three are told
+/// of one process, the kernel's own number for it read again after
+/// them. Else why it isn't.
+fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), String> {
+    let declared = &proves.unit;
+    let told = job::told(root, pid).ok_or(UNTOLD)?;
+    let leads = leads(proves)?;
+    let found = told.program.as_deref().ok_or(
+        "the program its asker runs couldn't be read: this machine's kernel tells nothing of it",
+    )?;
+    same_program(found, &leads, proves)?;
+    let said = |label: &&str| {
+        (1..=LABEL_LONGEST).contains(&label.len())
+            && label.chars().all(|letter| letter.is_ascii_graphic())
+    };
+    match told.label.as_deref().filter(said) {
+        Some(found) if found == declared => {}
+        Some(found) => {
+            return Err(format!(
+                "its asker holds launchd's label {found}, not {declared}, which this machine \
+                 declares as proving its surfaces"
+            ));
+        }
+        None => {
+            return Err(format!(
+                "its asker holds no label of launchd's, not {declared}, which this machine \
+                 declares as proving its surfaces"
+            ));
+        }
+    }
+    match told.launchds_own {
+        Some(true) => {}
+        Some(false) => {
+            return Err(format!(
+                "its asker holds launchd's label {declared}, which this machine declares as \
+                 proving its surfaces, but launchd didn't start it itself"
+            ));
+        }
+        None => {
+            return Err(
+                "this machine's kernel tells nothing of launchd, which would have started its \
+                 asker"
+                    .to_owned(),
+            );
+        }
+    }
+    let again = job::told(root, pid).map(|again| again.unique);
+    if again != Some(told.unique) {
+        return Err(UNTOLD.to_owned());
+    }
+    Ok(())
 }

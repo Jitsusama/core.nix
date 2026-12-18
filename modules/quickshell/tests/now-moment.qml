@@ -972,6 +972,30 @@ ShellRoot {
                 JSON.stringify(found.map(row => [row.notice, row.name])));
             expect("and listed again, it isn't made again",
                 pastNotices.search("parcel").rows[0] === found[0], "made again");
+            // A letter typed on is answered anew, mostly with what the answer
+            // before it found: the same notice under other words is the row
+            // already made of it, and one that reads otherwise is made anew.
+            const answered = pastNotices.answers.kept;
+            const first = answered.find(one => one.words === "parcel");
+            const key = first.keys[0];
+            const brought = (words, row) => ({ words: words, keys: [key], rows: { [key]: row },
+                made: {}, found: 1, at: first.at });
+            const same = JSON.parse(JSON.stringify(first.rows[key]));
+            const other = Object.assign({}, same, { name: "Parcel delivered twice" });
+            pastNotices.answers.kept = answered.concat([brought("parcel d", same),
+                brought("parcel t", other)]);
+            const madeSoFar = pastNotices.tally.rows;
+            const again = pastNotices.search("parcel d").rows;
+            expect("a notice an answer before it brought is the row that answer made, made once",
+                again[0] === found[0] && pastNotices.tally.rows === madeSoFar,
+                `${again[0] === found[0] ? "the same row" : "another row"}, `
+                    + `${pastNotices.tally.rows - madeSoFar} made`);
+            const anew = pastNotices.search("parcel t").rows;
+            expect("a notice an answer brought reading otherwise is made anew",
+                anew[0] !== found[0] && anew[0]?.name === "Parcel delivered twice"
+                    && pastNotices.tally.rows === madeSoFar + 1,
+                `${anew[0]?.name}, ${pastNotices.tally.rows - madeSoFar} made`);
+            pastNotices.answers.kept = answered;
             // Two asks typed over, then typed back to what's kept: neither
             // answer is searched again for, and only the last to come says
             // it was dropped, which ends a key's wait on the notices.
@@ -5963,6 +5987,51 @@ ShellRoot {
             JSON.stringify(typedToOldSaid) === JSON.stringify([0, 1, 2, 3].map(() => [false,
                 typedBefore, "what you typed before is laid in"])),
             JSON.stringify(typedToOldSaid));
+        // The one key is the named kinds' alone (wants/kept/let_by.rs's set): a word the
+        // daemon comes to say later, or `sent`, which says no refusal, lays his words in
+        // as an unknown does, since a key given to it could send them twice.
+        const keyedSaid = ["aged", "raised", "ended", "node", "turned", "sent", "mended",
+            "Turned"].map(kind => {
+            agents.wants = { WANTB: letGo({ answerWordsCut: false, answerRefusedBy: kind }) };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [actsOf(row).includes("verb:on:waiting:sendAgain"), ownOf(row).offered()];
+        });
+        expect("only the kinds the daemon names for it take the key that sends his words again",
+            JSON.stringify(keyedSaid) === JSON.stringify([true, true, true, true, true, false,
+                false, false].map(keyed => [keyed, typedBefore])), JSON.stringify(keyedSaid));
+        // One its session turned back says so from the mark the daemon serves beside it
+        // (`turnedBack`, wants/kept/turned.rs), which a shell begun since reads as one that
+        // heard the receipt does: when, how many times where more than one, and the
+        // session's own why whole, after his answer in its drawer. Its side is the
+        // daemon's sentence, as the bell's card says it. A mark beside another kind, or
+        // one that is no mark, says nothing.
+        const turnedOf = (mark, kind) => {
+            agents.wants = { WANTB: letGo({ answerWordsCut: false, answerRefusedBy: kind,
+                answerRefused: "its session turned the answer back", turnedBack: mark }) };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [row.side].concat(row.drawer().facts.map(one => [one.label, one.value])
+                .filter(one => drawerLines.includes(one[0])));
+        };
+        const drawerLines = ["Your Answer", "Turned Back", "Its Session Said", "What You Typed"];
+        const itsWhy = "nothing here waits for it any more,\nso nothing took it";
+        const turnedSaid = [turnedOf({ at: heardLostAt, why: itsWhy, times: 1 }, "turned"),
+            turnedOf({ at: heardLostAt, why: " ", times: 3 }, "turned"),
+            turnedOf({ at: heardLostAt, why: itsWhy, times: 2 }, "aged"),
+            turnedOf(undefined, "turned"),
+            turnedOf({ at: "then", why: 7, times: "2" }, "turned")];
+        const turnedSide = "your answer could not be given: its session turned the answer back";
+        const answerLine = ["Your Answer", `given ${heardLostSaid} \u00b7 could not be given: its`
+            + " session turned the answer back"];
+        const typedLine = ["What You Typed", "the blue key, not the red one"];
+        expect("an answer its session turned back says when, how often and why from its mark",
+            JSON.stringify(turnedSaid) === JSON.stringify([
+                [turnedSide, answerLine, ["Turned Back", heardLostSaid], ["Its Session Said",
+                    "nothing here waits for it any more, so nothing took it"], typedLine],
+                [turnedSide, answerLine, ["Turned Back", `3 times, first at ${heardLostSaid}`],
+                    typedLine],
+                [turnedSide, answerLine, typedLine], [turnedSide, answerLine, typedLine],
+                [turnedSide, answerLine, typedLine]]),
+            JSON.stringify(turnedSaid));
         // Words beside no why, or that say nothing, are none: the daemon says them only
         // of an answer it let go, and the row is as it was. An ask that takes no words
         // of his offers none back, whatever its record bears.
@@ -8127,6 +8196,46 @@ ShellRoot {
                 ["Yes", "No", "Deal With It", "Its Cell WANTF Session F", "Go To", "Put It Off"],
                 ["Go To", "Its Cell WANTF Session F", "Put It Off"]]),
             JSON.stringify([answering, unanswering]));
+        // One of a session this machine only hears of, which its want says by the machine
+        // it lives on, gives what crosses to it and nothing else: the choices it shows,
+        // Go To and Put It Off, with no Deal With It and no Talk, each a steer the node
+        // refuses for such a session. One that serves no choice is answered in its window
+        // whatever it asks, a question that ended blocked among them, which says nothing
+        // of an answer. Its pick names the want and the raising its row showed.
+        agents.wants = { WANTF: Object.assign({ relayedFrom: "kestrel" }, answersHeld.WANTF, {
+            answers: Object.assign({ raised: 4 }, answersHeld.WANTF.answers) }) };
+        const farRow = forYou().find(one => one.key === "on:waiting:want:WANTF");
+        const farFrom = agents.answered.length;
+        const farFoot = theLauncher.said;
+        farRow?.verbs()[0]?.run();
+        const farPicked = agents.answered.slice(farFrom).map(one => [one.address, one.fields]);
+        agents.answered = agents.answered.slice(0, farFrom);
+        theLauncher.said = farFoot;
+        agents.wants = { WANTF: { relayedFrom: "kestrel", answers: null } };
+        const farWindow = forYou().find(one => one.key === "on:waiting:want:WANTF");
+        const blockedF = Sessions.wanting;
+        Sessions.wanting = [Object.assign({}, blockedF[0], { presence: Object.assign({},
+            blockedF[0].presence, { wants: { kind: "blocked", since: since,
+                said: "Waiting on the tide" } }) })];
+        const farBlocked = forYou().find(one => one.key === "on:waiting:want:WANTF");
+        agents.wants = {};
+        const nearBlocked = forYou().find(one => one.key === "on:waiting:want:WANTF");
+        Sessions.wanting = blockedF;
+        agents.wants = answersHeld;
+        const namesOf = row => (row?.verbs() ?? []).map(one => one.name);
+        root.same("a row from another machine gives its choices, Go To and Put It Off alone, "
+            + "its pick naming the raising it showed; with no choice it is answered in its "
+            + "window, and one ended blocked there says nothing of an answer",
+            [farRow?.side, namesOf(farRow), farPicked,
+                [farWindow?.side, farWindow?.verb, namesOf(farWindow)],
+                [farBlocked?.side === nearBlocked?.side, farBlocked?.verb, namesOf(farBlocked)],
+                namesOf(nearBlocked)],
+            ["needs your answer \u00b7 2 choices", ["Yes", "No", "Go To", "Put It Off"],
+                [["WANTF", { want: "approval@2026-11-12T07:00:00.000Z", raised: 4,
+                    value: "yes" }]],
+                ["needs your answer \u00b7 in its window", "go to", ["Go To", "Put It Off"]],
+                [true, "go to", ["Go To", "Put It Off"]],
+                ["Deal With It", "talk", "Go To", "Put It Off"]]);
         // A yes asked with no answers served, as a guard's panel asks it, is settled in its
         // session's window alone, which takes no answer from outside it: the row says so,
         // its Return goes there, and it holds no Deal With It, which laid a line under a

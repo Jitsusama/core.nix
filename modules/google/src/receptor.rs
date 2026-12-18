@@ -289,6 +289,7 @@ mod tests {
             cc: String::new(),
             others: Vec::new(),
             subject: String::new(),
+            sort: crate::sorted::Sort::Direct,
             invitation: None,
             sent: false,
             went: Vec::new(),

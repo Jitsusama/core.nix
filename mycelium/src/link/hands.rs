@@ -92,11 +92,13 @@ impl Handing {
     /// this handing keeps what its look last found too, so a machine the
     /// lender forgot, past the most it notes, is said once a link-up,
     /// never once a look.
-    /// Each look reads the cuts and the file once
-    /// ([`Lender::looks_at_named`]), and its hand, its reason and whether it
-    /// is fed all come of that reading.
-    /// A lender that reads no lend file hands no machine anything, and
-    /// says nothing of it.
+    /// Each look reads the cuts and the file once for its hand, its
+    /// reason and whether it is fed ([`Lender::looks_at_named`]), and
+    /// once more for a machine fed, for what its lender would feed.
+    /// A lender that reads no lend file hands no machine a lend, and
+    /// says nothing of it: one that lends what it was handed passes
+    /// on to `machine`, a machine beside it, what its own lender fed
+    /// it ([`super::asks::lends::passes_on`]).
     pub(super) fn start_paced(
         lender: Arc<Lender>,
         (machine, booked): (String, bool),
@@ -104,6 +106,12 @@ impl Handing {
         feeding: bool,
         (looked, every): (Duration, Duration),
     ) -> Self {
+        // A lender of what it was handed hands no machine a lend: it
+        // passes on to one beside it the tokens its own lender fed it.
+        if lender.lends_a_hand() {
+            let passing = super::asks::lends::passes_on(lender, machine, saying, (looked, every));
+            return Self(tokio::spawn(passing));
+        }
         Self(tokio::spawn(async move {
             let mut looking = tokio::time::interval(looked);
             // When it last said something, and whether that handed a
@@ -113,12 +121,26 @@ impl Handing {
             // Why this handing's last look found the machine handed
             // nothing, said or not.
             let mut noted = Noted::of(lender.clone(), &machine);
+            // The machines it last said it would feed: a hand to a
+            // machine fed says them, read apart from the look, and a
+            // look that finds them changed, as by a cut of another
+            // machine, hands at once, so a worker passes on by them
+            // ([`Lender::passes_on`]) within a look of the change.
+            let mut said_would = None;
             loop {
                 looking.tick().await;
                 let looked = lender.looks_at_named(&machine, booked).over_a_link(feeding);
                 let fed = looked.is_fed();
-                let said = to_say(looked, &mut noted, &mut said_last, every).await;
+                let would = fed.then(|| lender.would_feed()).flatten();
+                let pace = if would == said_would {
+                    every
+                } else {
+                    Duration::ZERO
+                };
+                let said = to_say(looked, &mut noted, &mut said_last, pace).await;
                 if let Some(mut said) = said {
+                    said.would_feed.clone_from(&would);
+                    said_would = would;
                     // A mint runs only when a token is due, within its
                     // command's 30 s, and the hand waits for it. A cut
                     // machine's take-back is fed nothing, as is any
@@ -414,6 +436,8 @@ mod tests {
     mod fed;
     /// What two links to one machine leave of each other's reasons.
     mod looks;
+    /// What a worker passes on, and what a lender says it would feed.
+    mod passed_on;
 
     #[test]
     fn a_lend_that_cant_be_read_leaves_the_hand_and_one_that_refuses_takes_it_back() {

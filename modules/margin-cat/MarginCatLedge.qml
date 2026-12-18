@@ -91,9 +91,11 @@ Item {
     property var drawnOn: null
     // Whether the tile it's drawn on is no longer hers, so her screen is
     // asked for every tile (`scouts`), and the row's fall while its
-    // ground is gone (Grounds.falls), with how the ledge stood then.
+    // ground is gone (Grounds.falls), with how the ledge stood then;
+    // and whether she was borne by her window the turn before (rides()).
     property bool astray: false
     property var fall: null
+    property bool bore: false
     // The way she was last going across the screen (Letters.trails), the
     // side she came to her seat from, and the side she left the ledge's top
     // by, null while she's on it yet (Letters.went): the puppy comes in by
@@ -361,6 +363,30 @@ Item {
         return true;
     }
 
+    // Her own window moves with her on it: the row goes where it goes,
+    // drawn at her place for as long as she's borne (Grounds.borne), on
+    // her window's tile from then; what the puppy was about plays on,
+    // and nothing is settled until her ride is done. Whether it is so:
+    // set down, the row is set down with her, to the pixel, and for good
+    // only as the ledge `settles`, since her screen's word changes more
+    // than once in the turn she is (a real niri, 2026-12-18: borne no
+    // longer a word before her last place, the row was left nine tenths
+    // of a pixel short, taken for one not at her seat and packed).
+    function rides(settles: bool): bool {
+        const hers = up && lies !== null && tailed === "" && fall === null
+            && (perch === null || Grounds.afoot(stands));
+        const to = Grounds.borne(doing, hers, bore);
+        bore = to !== null && (doing.borne === true || !settles);
+        if (to === null)
+            return false;
+        if (to.x !== drawnAt.x)
+            bears(to.x - drawnAt.x);
+        if (to.y !== drawnAt.y)
+            drawnAt = { x: drawnAt.x, y: to.y };
+        [laidAt, drawnOn, perch] = [laidAt && drawnAt, column, null];
+        return doing.borne === true;
+    }
+
     // Her seat to be where the puppy can run after her to it in sight,
     // as she does `now`: the one her screen says, or the one it last
     // said once she has sat there, `laid`.
@@ -404,7 +430,7 @@ Item {
     function strays(next: var): bool {
         const one = doing.bound ?? null;
         const runs = next.beat === "follows" && !next.done && drawnAt !== null
-            && (next.puppy.lifted ?? 0) === 0;
+            && (next.puppy.lifted ?? 0) === 0 && !doing.borne;
         const unsaid = home === null && one === null && Boolean(doing.sitting && doing.place)
             && Letters.there(drawnAt, doing.place);
         const off = runs && !blink.running && !unseen(true) && !unsaid
@@ -465,13 +491,13 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on)
+        if (rode.on || (!read && rides(true)))
             return;
         const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(
             Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt),
             up ? drawnAt : null, column, heard.bound), up && perch === null ? drawnAt : null)];
-        // The row's fall waits on no blink: a window niri grows into the
-        // place is over the row at once, the ledge drawn under the windows.
+        // The row's fall waits on no blink: she falls at once as a row
+        // closes under her, and the row is one piece with her.
         const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));
         if ((!read && grounds(now, held)) || held)
             return;
@@ -606,7 +632,8 @@ Item {
         }, behind !== null ? { trails: true, side: behind.side, gaps: [],
             waited: waited && lies.ends >= Letters.REACH }
             : hops === null ? { gaps: heads.gaps }
-            : { legs: hops.legs, waits: !lands, faces: trail.way * lies.side > 0 ? 1 : -1 });
+            : { legs: hops.legs, waits: !lands, faces: trail.way * lies.side > 0 ? 1 : -1,
+                over: now.place ? (drawnAt.y - now.place.y) / lies.pixel : undefined });
         wentBy = set.here || !up || onward !== null || heads !== null || hops !== null ? null
             : Letters.went(wentBy, lies, now, { wide, way: trail.way });
         // The puppy at play with her comes with the mail once its visit ends.
@@ -764,9 +791,11 @@ Item {
             blink.restart();
         later();
     }
+    // Borne with her it goes in this very turn, never a frame behind.
     onDoingChanged: {
         slides();
-        later();
+        if (rode.on || !rides(false))
+            later();
     }
     onLiesChanged: later()
     onCardedChanged: {

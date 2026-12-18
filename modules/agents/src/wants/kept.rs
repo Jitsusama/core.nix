@@ -80,13 +80,17 @@ use serde_json::{Value, json};
 use crate::address::capitals;
 use crate::by_page;
 use crate::clock;
+use crate::pained::{self, Pain};
 
+mod afar;
 mod ended;
 mod left;
 mod let_by;
 mod let_go;
 mod let_words;
 mod owed;
+#[cfg(test)]
+mod pains;
 mod seen;
 mod turned;
 mod unborne;
@@ -380,6 +384,9 @@ pub struct Kept {
     steered: left::Steered,
     /// The answers read as turned back, not said yet (turned.rs).
     unsaid: turned::Unsaid,
+    /// The lines made since they were last taken that are pains
+    /// (the crate's `pained.rs`), for whoever says the lines.
+    pains: pained::Marked,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -837,29 +844,36 @@ impl Kept {
         // nobody stands by its own file (ungiven.rs).
         let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
         ungiven.given_back(answers);
-        let none = |ungiven| Self {
+        let none = |ungiven, pains| Self {
             ungiven,
+            pains,
             ..Self::default()
+        };
+        // The line of a file that is there and can't be read, which
+        // is a pain: every row kept of an unheard session went.
+        let unread = |why: &dyn std::fmt::Display| {
+            let line = format!("agents: can't read the asks kept, {file}, so none stands: {why}");
+            let mut pains = pained::Marked::default();
+            pains.mark(&line, Pain::Unread);
+            (line, pains)
         };
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return (none(ungiven), lines);
+                return (none(ungiven, pained::Marked::default()), lines);
             }
             Err(why) => {
-                lines.push(format!(
-                    "agents: can't read the asks kept, {file}, so none stands: {why}"
-                ));
-                return (none(ungiven), lines);
+                let (line, pains) = unread(&why);
+                lines.push(line);
+                return (none(ungiven, pains), lines);
             }
         };
         let said: Value = match serde_json::from_slice(&bytes) {
             Ok(said) => said,
             Err(why) => {
-                lines.push(format!(
-                    "agents: can't read the asks kept, {file}, so none stands: {why}"
-                ));
-                return (none(ungiven), lines);
+                let (line, pains) = unread(&why);
+                lines.push(line);
+                return (none(ungiven, pains), lines);
             }
         };
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
@@ -903,6 +917,7 @@ impl Kept {
             ungiven,
             steered: left::Steered::default(),
             unsaid: turned::Unsaid::default(),
+            pains: pained::Marked::default(),
         };
         lines.extend(unmatched);
         (kept, lines)
@@ -994,6 +1009,11 @@ impl Kept {
     /// settled that gate another way, and his yes meets no later one.
     /// Where another session began under its address it stands
     /// `BACK_FOR_MS` first, as an ask does (`Stood::yes_unasked`).
+    ///
+    /// A line that is a pain is marked so (`pained`): one of an ask
+    /// with no answer of his that left as its session came back
+    /// without it, and one of an ask let go unanswered past the
+    /// most kept.
     #[must_use = "its lines are the journal's"]
     pub fn heard(
         &mut self,
@@ -1040,6 +1060,11 @@ impl Kept {
                 let since = unnamed.unwrap_or(now_ms);
                 let long = now_ms - since >= UNLISTED_AFTER_MS;
                 one.listing = Listing::Unnamed { since, long };
+            }
+            // His pick the node took for a session this machine only
+            // hears of ended the ask, whose row is then listed no more.
+            if stands == Heard::Unlisted && one.taken_afar(&self.steered) {
+                return one.leaves(left::TAKEN, &mut lines);
             }
             // One kept beside a first stands as unheard while its
             // session holds asks for its wake: his answer goes to no
@@ -1089,7 +1114,7 @@ impl Kept {
                 (true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
                     let how = self.steered.how(one, left::BACK);
-                    now_ms - back < BACK_FOR_MS || one.leaves(how, &mut lines)
+                    now_ms - back < BACK_FOR_MS || one.leaves_back(how, &mut lines, &mut self.pains)
                 }
             }
         });
@@ -1201,6 +1226,13 @@ impl Kept {
         lines
     }
 
+    /// The lines made since this was last asked that are pains, for
+    /// whoever says the lines to say each as one (`pained::say`).
+    #[must_use = "its marks say which lines are pains"]
+    pub fn pained(&mut self) -> pained::Marked {
+        self.pains.taken()
+    }
+
     /// Whether his answer is kept, owed or taken, for the raising of
     /// a `thing` the session at `address` asks, its first or one
     /// beside that.
@@ -1279,22 +1311,35 @@ impl Kept {
             if answered.is_some() {
                 self.ungiven.made(&gone, ungiven::PAST_THE_MOST, now_ms);
             }
+            // An ask off his list unmet is a pain of this daemon's;
+            // his answer never given is one where its record is made.
             let costs = [
-                (answered, "his answer to it never given", gone.unborne()),
+                (
+                    answered,
+                    "his answer to it never given",
+                    gone.unborne(),
+                    None,
+                ),
                 (
                     unmet,
                     "unanswered, and off his list from now",
                     String::new(),
+                    Some(Pain::Dropped),
                 ),
             ];
-            for (since, how, bore) in costs {
-                lines.extend(since.map(|since| {
-                    format!(
-                        "agents: let go what {} asked at {since}, {how}: the oldest of the \
-                         asks kept, past the {AT_MOST} kept at most{bore}",
-                        gone.address
-                    )
-                }));
+            for (since, how, bore, pain) in costs {
+                let Some(since) = since else {
+                    continue;
+                };
+                let line = format!(
+                    "agents: let go what {} asked at {since}, {how}: the oldest of the \
+                     asks kept, past the {AT_MOST} kept at most{bore}",
+                    gone.address
+                );
+                if let Some(pain) = pain {
+                    self.pains.mark(&line, pain);
+                }
+                lines.push(line);
             }
         }
         lines
@@ -1845,10 +1890,14 @@ impl Stood {
 /// served the same (`chosen`), so his words to it unheard go as the
 /// talk they are and never as an answer beside that (Y2YBTS,
 /// 2026-12-16: "yours is for a heard session only and must not serve
-/// a second answer beside it").
+/// a second answer beside it"). None either for one of a session this
+/// machine only hears of, whose node passes no words of his on
+/// (wants/relayed.rs): it is answered where its session lives.
 fn own_words(record: &Value) -> Option<Value> {
     let kind = record["wants"].as_str()?;
-    if !["question", "blocked"].contains(&kind) || chosen(record).is_some() {
+    let afar = super::relayed::of(record).is_some();
+    let worded = ["question", "blocked"].contains(&kind) && !afar;
+    if !worded || chosen(record).is_some() {
         return None;
     }
     let since = record["since"]
@@ -2506,7 +2555,7 @@ mod tests {
 
     /// SKIFF unheard asking three things, his yes kept for the first
     /// two, each named by its own want, with the two beside as made.
-    fn two_of_three_answered() -> (Kept, Value, Value) {
+    pub(super) fn two_of_three_answered() -> (Kept, Value, Value) {
         let (mut kept, second, third) = unheard_with_two_beside();
         let first = json!({"want": format!("question@{AT}"), "value": "yes"});
         let next = json!({"want": second["answers"]["want"], "value": "yes"});
@@ -3578,7 +3627,7 @@ mod tests {
 
     /// As many asks as are kept at most, of S0 on, each a millisecond
     /// after the last.
-    fn the_most() -> Vec<Value> {
+    pub(super) fn the_most() -> Vec<Value> {
         let since = |at: usize| format!("2026-12-15T12:00:00.{at:03}Z");
         (0..AT_MOST)
             .map(|at| asks(&format!("S{at}"), &since(at), "aa"))

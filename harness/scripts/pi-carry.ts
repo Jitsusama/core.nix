@@ -44,8 +44,8 @@
  * quest's carried notes this machine's memory lacks, and appends how
  * long each step took, whole or failed, to mycelium's timings log
  * (lib/internal/carry/timings.ts). Given `--by` and `--why`, which
- * the mycelium node passes only for a carry an orchestrator ordered,
- * one the session asked of itself (the address it goes by), or one the node
+ * the mycelium node passes only for a carry
+ * the session asked of itself (the address it goes by), or one the node
  * of the machine it left chose (`node@<that machine>`), it
  * then tells the session, by a steer from this machine's pi-carry, who
  * carried it and why (lib/internal/carry/ordered.ts), so it never takes
@@ -174,6 +174,7 @@ import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
+import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
 import { settledHere } from "../lib/internal/carry/settle-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
@@ -262,6 +263,9 @@ if (positionals[0] === "takes") {
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
+	// Held until this process ends, however it does: another asking for
+	// the session, a pi's turn or the node's, waits for this one.
+	process.on("exit", await layingClaimedFor(at.workspaces, values.session));
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);
@@ -351,7 +355,7 @@ if (arriving) {
 		(carrier === undefined || why === undefined || why.trim() === "")
 	) {
 		refuse(
-			"Say who carried it and why together, with --by <the address of the orchestrator that ordered it, or the session's own where it asked the carry itself> or --by node@<the machine it left>, and --why <reason>, or neither.",
+			"Say who carried it and why together, with --by <the address the session goes by, where it asked the carry itself> or --by node@<the machine it left>, and --why <reason>, or neither.",
 		);
 	}
 	const handover = handoverOf(workspaces, quest, from);

@@ -1,5 +1,5 @@
-//! That a line a room is told is one its source's reader may say, so
-//! the room's node takes it as it takes its own reader's, on the
+//! That a line an agents' machine is told is one its source's reader may
+//! say, so the machine's node takes it as it takes its own reader's, on the
 //! helpers of `machines.rs`: a change held with a state its ending
 //! disagrees with is told without that state.
 
@@ -38,7 +38,7 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
         "it is told without the state its ending disagrees with, and every other \
          field whole"
     );
-    // The room's node, a cell of which senses the change.
+    // The machine's node, a cell of which senses the change.
     let machine = tray();
     machine.stand(&one(&[&change]), 4_000);
     let taken = found(&machine, &lines, 5);

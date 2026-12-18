@@ -17,10 +17,10 @@ const REFUSAL_MOST: usize = 600;
 /// log line would escape is said as a space, so none of it moves a
 /// reader's terminal, ends its line or turns the way the line reads,
 /// and what is past [`REFUSAL_MOST`] characters is left off, saying
-/// so. What a room answers is held to a shape, and why it answered
-/// nothing is that room's choosing as much. The worker socket says
-/// its refusal of a machine no link reaches through this too, whose
-/// name is the choosing of the seat that asked.
+/// so. What an agents' machine answers is held to a shape, and why it
+/// answered nothing is that machine's choosing as much. The worker socket
+/// says its refusal of a machine no link reaches through this too, whose
+/// name is the choosing of the session that asked.
 pub(super) fn plain(why: &str) -> String {
     let spaced = |said: char| {
         if crate::declared::escaped(said) {
@@ -271,9 +271,9 @@ impl<S: Store> Shared<S> {
     /// it, passed on whole or not at all. Whoever asks reads the
     /// answer here, at the one node it trusts, and that machine's end
     /// chose each word of it. So an answer that says another
-    /// machine's name is refused, since whoever gathers the rooms'
-    /// words tells them apart by the name each says; so is one with
-    /// a word out of the shape a room says it in
+    /// machine's name is refused, since whoever gathers the machines' words
+    /// tells them apart by the name each says; so is one with a word out of
+    /// the shape an agents' machine says it in
     /// ([`crate::take::stood::Stood::whole`]), and an answer to
     /// anything else. Why that machine answered nothing is heard as
     /// it said it, plain and no longer than its bound ([`plain`]),

@@ -39,11 +39,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { bringTempAcross } from "../../lib/core/internal/quest/temp-across.ts";
 import {
 	makeQuestTemp,
 	questWorkspace,
 } from "../../lib/core/internal/quest/workspace.ts";
 import { removeTreeOff } from "../../lib/internal/files/remove-tree.ts";
+import { isSealedStatus } from "../../lib/internal/quest/status.ts";
 import {
 	btrfsFolders,
 	makeWorkspace,
@@ -287,6 +289,44 @@ export function questCommandEnvironment(
 	};
 }
 
+/** The hypha a session has loaded, as far as its commands are told of it. */
+interface LoadedQuest {
+	readonly questId: string | null;
+	/** Its status as the session last read it; `concluded` or `retired` once ended. */
+	readonly questStatus?: string | null;
+}
+
+/**
+ * What the session's loaded hypha gives its commands as it stands: all
+ * of {@link questCommandEnvironment} while it lives, and its id alone
+ * once it has ended, laying it no scratch, temporary folder or link.
+ *
+ * A session runs on after it ends its own hypha, and its next command
+ * made the scratch and the temporary folder again, empty, seconds after
+ * the end had taken them. Its node asks for them to go once, as the
+ * hypha ends, so what was made after stood for good. Such a command's
+ * temporary files go where pi's own do.
+ */
+export function loadedQuestEnvironment(
+	loaded: LoadedQuest,
+	workspaceRoot: string,
+	linkRoot: string = shortLinkRoot(),
+	cacheRoot?: string,
+	tempsRoot?: string,
+): Record<string, string> | undefined {
+	const { questId } = loaded;
+	if (questId && isSealedStatus(loaded.questStatus ?? undefined)) {
+		return { [QUEST_ENV]: questId };
+	}
+	return questCommandEnvironment(
+		workspaceRoot,
+		questId,
+		linkRoot,
+		cacheRoot,
+		tempsRoot,
+	);
+}
+
 /**
  * Take away a quest's short links once its workspace is gone, when each
  * is still ours and points there: where links go now, and in the system
@@ -321,8 +361,9 @@ function dropLink(link: string, questId: string): void {
  * The `TMPDIR` for a quest's commands, made on first need: a short link
  * to its temporary folder, or that folder itself when the link cannot
  * be made. The folder is its workspace's `tmp/`, or its own under
- * `tempsRoot` where temporary folders lie apart; one that can't be had
- * there is the `tmp/` after all, said once. Undefined for an ID that
+ * `tempsRoot` where temporary folders lie apart, which takes what its
+ * `tmp/` was left holding; one that can't be had there is the `tmp/`
+ * after all, said once. Undefined for an ID that
  * names no workspace.
  */
 export function questTempDir(
@@ -338,6 +379,10 @@ export function questTempDir(
 	makeWorkspace(dir, folders);
 	const { tmp, passedOver } = makeQuestTemp(workspaceRoot, questId, tempsRoot);
 	if (tempsRoot) sayApart(questId, tmp, passedOver);
+	// Where it lies apart the `tmp/` takes nothing, so what is found
+	// there was left before it did: one look, as each command starts.
+	const own = questWorkspace(workspaceRoot, questId).tmp;
+	if (tmp !== own) bringTempAcross(own, tmp);
 	shareJitiCache(tmp, jitiCache);
 	const link = path.join(linkRoot, `${TEMP_LINK_PREFIX}${questId}`);
 	try {

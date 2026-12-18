@@ -1,15 +1,15 @@
-//! A carry of a room's seat to a room beside that a program on this
-//! machine, the one that made both rooms, asks of its node with a
-//! reason, over the daemon's interface: asked of the room the seat
-//! runs on in one frame that names the unit that asks and never says
-//! the person's mark; only between machines made for agents; one
-//! carry of a quest at a time, and sixteen quests' between a pair of
-//! machines.
-//! A quest's turn goes where the session carried says it refused its
-//! carry, and the log says each ask a turn refuses.
+//! A carry of an agents' machine's session to a machine beside that a
+//! program on this machine, the one that made both machines, asks of its
+//! node with a reason, over the daemon's interface: asked of the machine
+//! the session runs on in one frame that names the unit that asks and never
+//! says the person's mark; only between machines made for agents; one carry
+//! of a quest at a time, and sixteen quests' between a pair of machines. A
+//! quest's turn goes where the session carried says it refused its carry,
+//! and the log says each ask a turn refuses.
 
 use super::*;
 
+mod failed_there;
 mod leaves;
 mod not_shown;
 mod stands;
@@ -59,7 +59,7 @@ fn message(answered: &Value) -> &str {
     answered["error"]["message"].as_str().unwrap_or_default()
 }
 
-/// The room's answer that its node told the seat and carries it on.
+/// The machine's answer that its node told the session and carries it on.
 fn handed() -> Response {
     Response::Carried(json!({
         "step": "handed", "state": "done", "machine": "wren",
@@ -96,9 +96,9 @@ async fn a_program_at_home_asks_a_machine_to_carry_its_session_beside_and_says_w
     );
 }
 
-// A program's word moves a seat only between rooms made for agents,
-// and never to the machine it asks on, whatever the file of rooms
-// names. Anything else is refused as an agent's carry always was,
+// A program's word moves a session only between machines made for agents,
+// and never to the machine it asks on, whatever the file of agents'
+// machines names. Anything else is refused as an agent's carry always was,
 // word for word.
 #[tokio::test]
 async fn a_programs_carry_is_asked_only_between_machines_made_for_agents() {
@@ -123,7 +123,7 @@ async fn a_programs_carry_is_asked_only_between_machines_made_for_agents() {
         persons,
         "nor is one from a machine that is none: {answered}"
     );
-    // The same ask, both rooms named, is asked of tern.
+    // The same ask, both machines named, is asked of tern.
     machines_for_agents(&socket, "tern\nwren\n");
     tern.client.ask(carry(5, "wren", WHY)).await;
     let frame = tern.asked().await;
@@ -175,8 +175,8 @@ async fn a_programs_carry_is_asked_only_to_a_machine_given_the_quest_to_write() 
     );
 }
 
-// A reason is owed, and held here to what the room would hold it to,
-// so a program learns at once, of its own node, that it said none.
+// A reason is owed, and held here to what the machine would hold it to, so
+// a program learns at once, of its own node, that it said none.
 #[tokio::test]
 async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -243,9 +243,9 @@ async fn a_quest_is_carried_one_session_at_a_time_and_a_refusal_lets_its_turn_go
 
 // A quest a session says is held to no shape as its node keeps it,
 // and a program's carry names a quest by that word. The call that
-// gives a seat is one to paste, so it is said only of a quest's id:
-// a word that is none is said back in quotes, a backtick in it as
-// its code point, with no call and with who is told of it.
+// gives a session is one to paste, so it is said only of a quest's id: a
+// word that is none is said back in quotes, a backtick in it as its code
+// point, with no call and with who is told of it.
 #[tokio::test]
 async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -279,9 +279,10 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
     );
 }
 
-// A room whose name no quest is given by can be given no seat, so
-// the call that gives one is said of no such room: the refusal says
-// who is told, the room's name said back in quotes, with no call.
+// An agents' machine whose name no quest is given by can be given no
+// session, so the call that gives one is said of no such machine: the
+// refusal says who is told, the machine's name said back in quotes, with no
+// call.
 #[tokio::test]
 async fn a_programs_carry_to_a_machine_no_quest_is_given_by_is_refused_with_no_call() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -319,10 +320,17 @@ async fn handed_to_wren(tern: &mut PlayedTern, id: u64) {
 }
 
 /// What the program's ask `id` of HARBOR's carry to wren is refused
-/// with, nothing where it isn't refused.
+/// with, nothing where it isn't refused. Where skiff first asks tern
+/// how the session stands there, tern answers that it runs.
 async fn refused_with(tern: &mut PlayedTern, id: u64) -> String {
-    tern.client.ask(carry(id, "wren", WHY)).await;
-    message(&tern.client.next().await).to_owned()
+    let answered = match failed_there::first_of(tern, id).await {
+        failed_there::Came::Answered(answered) => answered,
+        failed_there::Came::Asked(ask, _) => {
+            let runs = failed_there::stands_there(&json!({"is": "runs"}));
+            tern.answers(ask, runs).await
+        }
+    };
+    message(&answered).to_owned()
 }
 
 /// What a session says of its own carry to `to`, standing as `state`

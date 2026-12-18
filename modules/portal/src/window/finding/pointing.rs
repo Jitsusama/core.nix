@@ -64,6 +64,7 @@ use terminal_kit::layout::cut;
 use super::super::{Told, Window};
 use super::asking::Answers;
 use super::taken::{self, Followed};
+use super::turned::Turned;
 use crate::cells::{self, Cell};
 use crate::finder::Found;
 use crate::looks::answer::{self, Lowered, Pointed, Tell, Unsent};
@@ -135,6 +136,8 @@ pub(in crate::window) struct Beheld {
     /// The answers the node handed on, until each one's session
     /// says what it made of it.
     pub(super) followed: Followed,
+    /// The to-dos whose Done their sessions turned back.
+    pub(super) turned: Turned,
 }
 
 impl Beheld {
@@ -154,12 +157,13 @@ impl<Out: Write> Window<Out> {
     /// machine, where nothing of the look is handed to an opener
     /// here and the node holds that cell: the one Return on such a
     /// look shows. A session's own question leads to its cell too,
-    /// which is all it points at.
+    /// and so does what it waits on him to do: its cell is all
+    /// either points at.
     pub(in crate::window) fn led_by(&self, look: &Look) -> Option<Cell> {
         let copied = self.opener.is_some() && look.whole.is_some();
         let leads = match look.kind {
             Kind::There => !copied,
-            Kind::Asked => true,
+            Kind::Asked | Kind::ToDo => true,
             _ => false,
         };
         let address = look.address.as_deref().filter(|_| leads)?;
@@ -424,6 +428,9 @@ impl<Out: Write> Window<Out> {
             Err(Unsent::Gone) if drawn.kind == Kind::Asked => {
                 "that question is gone: nothing was sent".to_owned()
             }
+            Err(Unsent::Gone) if drawn.kind == Kind::ToDo => {
+                "that to-do is gone: nothing was sent".to_owned()
+            }
             Err(Unsent::Gone) => "that look is gone: nothing was sent".to_owned(),
             Err(Unsent::Another) => format!("{by} asks something else now: nothing was sent"),
             Err(Unsent::Unnamed) => format!("nothing here can tell {by} you picked \"{label}\""),
@@ -498,6 +505,10 @@ impl<Out: Write> Window<Out> {
     /// and once the node has it the list is asked for again.
     pub(in crate::window) fn opened(&mut self, pointed: Pointed) {
         let words = matches!(pointed, Pointed::Said(_));
+        let todo = match &pointed {
+            Pointed::Done(_, todo) => Some(todo.clone()),
+            _ => None,
+        };
         let opened = match pointed {
             Pointed::Page(opened) => opened,
             Pointed::Unopened(Steered { by, of, went }) => {
@@ -510,7 +521,8 @@ impl<Out: Write> Window<Out> {
                 return;
             }
             Pointed::Seen(Lowered { by, went, picked })
-            | Pointed::Said(Lowered { by, went, picked }) => {
+            | Pointed::Said(Lowered { by, went, picked })
+            | Pointed::Done(Lowered { by, went, picked }, _) => {
                 // A look its session was told of is no longer the
                 // node's to list: the list is asked for again, so
                 // the row leaves with no key of his.
@@ -551,7 +563,7 @@ impl<Out: Write> Window<Out> {
                 self.modes.note = Some(said.collect());
                 // Its session may have refused it already.
                 if let Ok(talk) = went {
-                    self.beheld.followed.follows(talk, by, did, pick);
+                    self.beheld.followed.follows((talk, by), did, pick, todo);
                     self.says_what_became();
                 }
                 return;

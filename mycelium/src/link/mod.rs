@@ -146,7 +146,7 @@ use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Draft, Fare, Reply, Response};
 use asks::asked_back::CarryingBack;
 use asks::asking::{Piece, asked_of};
-use asks::lends::{Lending, hand_of, handing_through, lends_to};
+use asks::lends::{Lending, hand_of, lends_to};
 use asks::older::cannot_carry;
 use asks::running::{Runs, know_how_it_runs, runs_asked_anew};
 pub(crate) use asks::senses::{SENSED_LONGEST, SENSED_MOST, SENSES_MOST};
@@ -998,14 +998,13 @@ pub async fn run(
     shares: Option<Places>,
     starting: Option<Starting>,
 ) -> io::Result<Ending> {
-    let pace = share_pace::given();
     // An end's state is the most a link holds, so it is kept apart from
     // whatever runs the link rather than inside that future.
     Box::pin(run_paced(
         store,
         membership,
         connection,
-        (shares, pace),
+        (shares, share_pace::given()),
         (starting, None),
     ))
     .await
@@ -1471,7 +1470,7 @@ async fn run_paced<S: Store>(
         next_ask: 0,
         exchange,
         gates,
-        outbox: outbox::Outbox::new(pace, &other.machine),
+        outbox: outbox::Outbox::new(pace, &other.machine).of_a_worker(worker),
         other: other.machine.clone(),
         said: other,
         reach,
@@ -1550,20 +1549,13 @@ async fn run_paced<S: Store>(
     // holds back, and again what it took up of what waited, unjudged and in no store now.
     if let Err(error) = opened {
         end.keep_tally(&writing.tallied());
-        end.keep_held_back(true);
+        end.keep_held_back(true).await;
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
         return result;
     }
-    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {
-        hands::Handing::start(
-            Arc::clone(lender),
-            (end.other.clone(), name_booked),
-            end.runs.saying.clone(),
-            end.worker,
-        )
-    });
+    let _handing = end.handings();
 
     let (mut keeping, mut looking) = paces();
     let mut queued = Waiting::default();
@@ -1661,7 +1653,7 @@ async fn run_paced<S: Store>(
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
     }
-    end.keep_held_back(true);
+    end.keep_held_back(true).await;
     // What this process held back of the ledgers is written as the
     // link ends: no look of this link's comes after, and a link that
     // is a process of its own takes what it held back with it. Each
@@ -5984,7 +5976,7 @@ impl<S: Store> End<S> {
         self.ahead.keep(now() - millis(READ_BACK));
         self.catch_up(writing).await?;
         self.keep_carried()?;
-        self.keep_held_back(false);
+        self.keep_held_back(false).await;
         self.say_unkept();
         self.say_paths(false);
         self.say_filed();
@@ -7776,6 +7768,7 @@ mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
     mod beside_one_node;
+    mod carried_first;
     mod catch_up_left;
     mod catch_up_week;
     mod chemosense;
@@ -9315,7 +9308,7 @@ mod tests {
         let hands = Hands {
             lend: json!({}),
             key: crate::lend::Key("a key".to_owned()),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         };
         vec![
             steer_to(1),
@@ -9662,7 +9655,7 @@ mod tests {
         let handed = Frame::Hands(Hands {
             lend: json!({}),
             key: crate::lend::Key("a key".to_owned()),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         });
         for stops in [Frame::Unrun { ask: 4 }, Frame::Unlend { ask: 2 }] {
             for ahead in [steer_to(3), started.clone(), handed.clone()] {
@@ -9744,7 +9737,7 @@ mod tests {
                 // prints.
                 lend: json!({ "handed": key }),
                 key: crate::lend::Key(key.to_owned()),
-                feeds: Vec::new(),
+                ..Hands::taken_back()
             })
         };
         let started = Frame::Started {
@@ -16865,15 +16858,14 @@ mod tests {
         );
     }
 
-    /// Hears a keep of skiff's link pass, the `n`th a test waits on:
-    /// the machine a keep says last, past a message skiff says first,
-    /// so every frame said before the keep is read by then.
+    /// Hears a keep of skiff's link pass, the `n`th a test waits on: time
+    /// passes only as the link stands idle, to a moment past its keep, which
+    /// so held all the far end said; a message skiff says then ends its frames.
     async fn a_keep_heard(skiff: &Memory, lines: &mut FarLines, n: usize) {
+        time_passes(KEEP_EVERY + Duration::from_millis(1)).await;
         let marker = recent(0, "16V6F4", 1_000 + n);
         said(skiff, &marker, "@CIJMZQ");
         heard_until(lines, |frame| message_of(frame, &marker)).await;
-        tokio::time::advance(KEEP_EVERY).await;
-        heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await;
     }
 
     /// Has `skiff` hold back the `n`th message sent hours ago for a
@@ -32076,6 +32068,7 @@ mod tests {
     // nothing; whether one is handed at all is weighed here instead.
     #[test]
     fn a_lend_is_handed_only_through_a_lender_to_an_end_that_takes_one() {
+        use asks::lends::handing_through;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let lending = Lending::By(Arc::new(handing_tern(dir.path())), true);
         let older = Hello {
@@ -32163,7 +32156,7 @@ mod tests {
         let hands = |which: &str| Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "agents"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         };
         handed_on.send_replace(Some(hands("older")));
         handed_on.send_replace(Some(Hands::taken_back()));
@@ -32226,7 +32219,7 @@ mod tests {
         let hands = Frame::Hands(Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "agents"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         });
         let said = Frame::Message {
             id: message.to_owned(),
@@ -42688,7 +42681,7 @@ mod tests {
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..Hands::taken_back()
         })
         .expect("skiff takes what it was handed");
         Arc::new(hand)
@@ -52592,7 +52585,7 @@ mod tests {
     }
 
     // Two hundred go between two keeps, however many presences are
-    // said between them: thirteen seats back within a minute are
+    // said between them: thirteen sessions back within a minute are
     // thirteen such passes.
     //
     // A keep the link came to late says the line past two hundred

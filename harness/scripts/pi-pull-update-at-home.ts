@@ -14,7 +14,11 @@
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
  *         <install>/scripts/pi-pull-update-at-home.ts \
- *         --host NAME [--host NAME]... PAGE
+ *         --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE
+ *
+ * A row that names repositories, each as OWNER/NAME or OWNER/* for
+ * every one of an owner's, holds the act to them; one that names
+ * none lets it go to any repository on a listed host.
  *
  * The sign-in never crosses, and the page is all the asker sends.
  * Whether the host is asked is judged here, from what the host says
@@ -23,8 +27,8 @@
  *
  * It needs of the fence an act runs in: `gh` on its path with this
  * machine's sign-in to the host, and the host's API in reach; and the
- * review state folder, to write, where every pass and refusal is a
- * line.
+ * folder `for-machines` in the review state folder, to write, where
+ * every pass and refusal is a line. It writes nothing else there.
  *
  * It ends 0 with its answer; 3 where its words or the page are in no
  * shape it reads; 4 where the pull is not open or its branch moved

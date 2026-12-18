@@ -167,9 +167,10 @@ says and `MarginCatLedge.qml` draws by); the letters and the bag stay
 within it. The drop and the spring are the theme's own drawings, with
 the bag on or with a letter in its jaws too: legs out, legs down for the
 ground, squashed onto it, gathered, sprung. A drop makes a coming for
-one letter 7.3 seconds wherever she sits on her top, and with the
-longest fall 7.75; over the edge it's the old trot's time and at most a
-fifth of a second more. No coming is over 8.5 seconds: from the far end of a
+one letter 8.0 seconds wherever she sits on her top, and with the
+longest fall 8.5, its letter lying still by 4.7 and 5.2; over the edge
+it's the old trot's time and at most a fifth of a second more. No
+coming's news is over 8.5 seconds: from the far end of a
 wide top the trot ran to 9.2, and there it drops in now.
 
 It trots along her top, stops over two shorter steps where the bag
@@ -229,7 +230,7 @@ sits side on, turned to her and the pile, wags, and looks up at her.
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
 rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
-blink of 150 ms, two, an ear's twitch, up and back and one time in
+blink, shut quicker than it opens, two, an ear's twitch, up and back and one time in
 three twice, or a breath, which is one drawing in, a hold of under a
 second with no frame drawn, and one drawing out, about one rest in
 five, since at this size a breath is a sigh. About one in four is
@@ -316,7 +317,14 @@ the puppy counted from there with no step of its own, drawn past her
 top's end to the screen's edge (`Follows.heads`), and it sets off after
 her (`Follows.runs`): turned to her first where it faced away, then
 along the tops to the bag's place by her seat, 44 pixels out, where it
-halts with one wag, its hail, and lays the pile out again as ever. It
+halts with one wag, its hail, and lays the pile out again as ever. As
+she crouches back 110 ms before her first stride and stands 180 ms
+after her last, so does it on any way longer than a trot beside the
+pile (`Trots.SETS`): a crouch two pixels back for seven frames before
+its first stride from a stand, that stride drawn where it stood so
+nothing moves over two pixels; none out of a turn through a step or a
+landing, which are their own ways in; and stood eleven frames after
+its last stride before its hail, on a coming too. It
 jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
@@ -441,7 +449,11 @@ and fell as far the same (a real niri, 2026-12-17; Joel, 2026-12-16
 19:24Z: "the puppy is not racing across the screen"). Where its own
 top and hers both reach the same edge of the screen, each over its own
 end, along level tops or in its one bound (`Comes.edged`), it waits
-130 pixels short of that end, its run-up, turned out; once she's whole
+130 pixels short of that end, its run-up, turned out, and never past
+her: she on its own ground yet before that place, as on the floor
+where they fell together, it stops the bag's place short of her on
+its side and takes the run-up it has (under her top it may pass, she
+up on it); once she's whole
 on her new top it gallops out over the edge at its level and in at
 hers, straight on to the bag's place, and the pile is laid on that
 side of her. It's off the glass for as long as its bolt would take
@@ -474,7 +486,7 @@ has no way to an edge from its lower row, and there it hops yet:
 A hop beside a side takes what its height gives, up to 1.9 seconds. A
 fall of over half a second is drawn as its drop from above, bag and
 tail trailing up, landed through its landing with the bag settling;
-before a spring that long it gathers ten frames. Each drawing rises no
+before a spring it gathers seven frames, as she crouches. Each drawing rises no
 further than its ink stays under the screen's top. On her top its last
 run is its run after her as on any top. On his laptop it halts beside
 her about 4.1 seconds after she's whole on her new top down a stack
@@ -528,16 +540,41 @@ and judges nothing until they're heard:
   places to one another and go down beside her, at her height however
   she comes down and at her fall's weight left to themselves, the puppy
   in its seated fall, and land where she does, it down on its
-  haunches five frames and then as it was. A lying letter so moves
+  haunches seven frames, shaking the fall off over her 320 ms where
+  it's sat with its jaws free (six turns of two drawings, its body
+  and feet still, `Grounds.thuds`; stood, lying, packed or holding a
+  letter out it has no shake), and then as it was. A lying letter so moves
   with its ground gone, all of the row at one speed, and no other way
   but by the puppy. Where she leaves the row's side on her way down it
   falls on by itself to the top or the floor under her seat. The fall
-  waits on no blink, since a window grown into the place would be over
-  the row.
+  waits on no blink: she falls at once, in front of the window grown
+  into the place, and the row is one piece with her.
 - Landed where she sits, as on the floor of a workspace left empty,
   it lies as it lay. Landed on the floor with a window left, which is
   no seat, the puppy packs there and goes round by the screen's edge
   to her top (`Comes.rounds`, its ground the floor).
+
+The row is on her window and goes where her window goes (Joel,
+2026-12-16 06:19Z: "instead of staying fixed on the window it is
+perched on, same with the dog & mail &etc"). Her own window moved
+with her on it, put out of its stack or made another size, she rides
+it to where it rests on niri's own spring and her screen says she's
+`borne`; for as long as it does, the ledge is drawn at her place in
+the turn she's there (`Grounds.borne`, the ledge's `rides()`), and
+once more the turn she's set down, niri's slide ending between two
+frames: letters, bag and puppy keep their places to her, what the
+puppy was about plays on, nothing falls and nothing is packed, and a
+puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
+of its stack with her on it, her window left the row to fall to the
+floor. A fall is for ground truly gone: a window closed. Known wrong:
+taken into a column she isn't borne, niri parking her tile as it lays
+the column out, so she drops to the floor and walks to her seat, and
+the puppy packs and goes after her as before; so wherever else she
+can't be borne (her window's new place inside another or off the
+screen, or she'd set off already); a puppy afoot that rode with her
+and is set down on her top before she has sat finds no way along it,
+and springs off by the screen's top and drops in by her; and a puppy
+waiting apart on a top of its own doesn't ride hers.
 
 Her window made narrower than the row is no ground gone: her seat is
 level with it yet, and it goes to her along her top. Known wrong: a
@@ -580,7 +617,7 @@ to 3.7 seconds after the mail came, two or three windows side by side.
 On his desk monitor two windows side by side are 3.8 to 4.7 seconds.
 A way of over five seconds isn't taken (`Comes.LONGEST`, a cap and not
 its pace): then, as where no top ends beside that edge, it drops in
-beside her as above. Its laying out after is under two and a half
+beside her as above. Its laying out after is under 2.6
 seconds however many the letters, so the last of them lies still, or
 the one somebody waits on is held out, inside the 8.5 seconds no
 coming's news may take. Known wrong: onto a stack's lower window from
@@ -597,10 +634,10 @@ longest spring). It waits over the screen's top, unseen, and drops at
 the bag's place beside her new seat so its feet touch down a quarter of
 a second after she sits; its landing is its hail, which she glances at.
 The bag comes off at once, the pile comes out in one tug, two for a
-fan, and one shove of its nose takes it home: laid about 1.8 seconds
+fan, and one shove of its nose takes it home: laid about 2.1 seconds
 after she sat, and then it goes to its seat as ever. With a letter
 waited on it lands with that in its jaws, sweeps the rest out and
-hurries to its seat with it: held out inside two seconds of her
+hurries to its seat with it: held out inside 2.2 seconds of her
 sitting. On a long walk of hers the pile is away for her walk and two
 seconds more, the puppy out of sight; onto a stack's lower window it
 lands up to 0.6 s after her. The ledge
@@ -759,7 +796,7 @@ of its animations and natural flow of what it does"). Now she glances
 its way: her eyes go a pixel toward the side the ledge lies on
 (`lookingOver` to her right, `lookingAbout` to her left), the rest of
 her as she sat, for as long as it hails her and 0.9 s at the least,
-since its hail in passing is a fifth of a second and her eyes would
+since its hail in passing is a quarter of a second and her eyes would
 only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.

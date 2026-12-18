@@ -13,9 +13,16 @@
   # Mentions of something deliberately absent, each `file path`, each
   # with its reason in a comment where it's listed.
   exempt ? [ ],
+  # The folder holding what each of its checks proves, from the tree's top,
+  # where it keeps one: each .nix file in it is read for the paths it names
+  # as a doc is, since a description is prose in a file no doc reader sees.
+  descriptions ? null,
   name ? "docs-name-what-exists",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe bash} ${./docs-name-what-exists.sh} ${import ../rules/as-stored.nix src} ${writeText "exempt" (lib.concatLines exempt)}
+  ${lib.getExe bash} ${./docs-name-what-exists.sh} ${import ../rules/as-stored.nix src} \
+    ${writeText "exempt" (lib.concatLines exempt)} ${
+      lib.optionalString (descriptions != null) (lib.escapeShellArg descriptions)
+    }
   touch $out
 ''

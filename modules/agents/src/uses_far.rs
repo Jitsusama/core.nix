@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use crate::sprout;
-use crate::uses::{Answer, Listed, Used};
+use crate::uses::{Answer, Failed, Listed, Used};
 
 /// How long this machine's node may take over one ask: it waits thirty
 /// seconds on the machine it asks, and answers after.
@@ -79,8 +79,9 @@ pub enum Said {
 /// What the node's `reply` says the `sessions` asked of use on
 /// `machine`, heard at `heard`. A session it left out has no figure
 /// there, which is said as one this machine's node lists bare. A
-/// refusal is kept in its words, on one line, and a reply of neither
-/// shape, or none, is a node that didn't answer.
+/// refusal is kept in its words, on one line. A reply of neither
+/// shape is one not read here, and none is a node that didn't answer
+/// in time, until its asker says what became of the ask.
 #[must_use]
 pub fn answer(machine: &str, sessions: &[String], reply: Option<&Value>, heard: Instant) -> Answer {
     let uses = reply.and_then(|reply| reply["Ok"]["Uses"].as_object());
@@ -99,12 +100,34 @@ pub fn answer(machine: &str, sessions: &[String], reply: Option<&Value>, heard: 
         let shown = why.chars().filter(|one| !one.is_control());
         shown.take(WORDS_MOST).collect()
     };
+    let failed = match (reply, &said, refused) {
+        (_, Some(_), _) | (_, _, Some(_)) => None,
+        (Some(_), None, None) => Some(Failed::Misshapen),
+        (None, None, None) => Some(Failed::Silent),
+    };
     Answer {
         machine: machine.to_owned(),
         heard,
         said,
         refused: refused.map(plain),
+        failed,
     }
+}
+
+/// What the ask of `machine` about `sessions` that `reply` ended says,
+/// heard at `heard`. This machine's node failing is said of it, never
+/// of the machine it was asked about.
+fn ended(
+    machine: &str,
+    sessions: &[String],
+    reply: &Result<Value, sprout::Unanswered>,
+    heard: Instant,
+) -> Answer {
+    let mut answer = answer(machine, sessions, reply.as_ref().ok(), heard);
+    if let Err(unanswered) = reply {
+        answer.failed = Some(Failed::of(unanswered));
+    }
+    answer
 }
 
 /// Why the ask of `machine` that `reply` ended brought no figures,
@@ -235,7 +258,7 @@ fn ask(
     thread::spawn(move || {
         let request = json!({"UsesOn": {"machine": machine, "sessions": sessions}});
         let reply = sprout::asked(&node, &request, PATIENCE);
-        let answer = answer(&machine, &sessions, reply.as_ref().ok(), Instant::now());
+        let answer = ended(&machine, &sessions, &reply, Instant::now());
         asking.ended(&machine, unread(&reply, &answer));
         if !tell(Said::Answered(answer)) {
             asking.gone.store(true, Ordering::Release);

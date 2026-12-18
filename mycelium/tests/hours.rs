@@ -242,9 +242,9 @@ fn an_hour_with_no_reading_that_says_it_fails_saying_what_keeps_them() {
     );
 }
 
-// A room's node keeps no realm's balance, so the figure is asked of the
-// machine that follows it: said, or an empty room reads as a fault of
-// the realm's. No folder is made for the asking.
+// An agents' machine's node keeps no realm's balance, so the figure is
+// asked of the machine that follows it: said, or an empty machine reads as
+// a fault of the realm's. No folder is made for the asking.
 #[test]
 fn an_hour_on_a_machine_that_keeps_no_reading_fails_saying_where_one_is_kept() {
     let made = tempfile::tempdir().expect("a temporary folder");

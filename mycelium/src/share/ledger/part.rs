@@ -241,6 +241,28 @@ impl<V: Clone> Columns<V> {
     pub fn clear(&mut self) {
         self.0.clear();
     }
+
+    /// Each machine's column, to change, in the machines' order.
+    pub(super) fn columns_mut(&mut self) -> impl Iterator<Item = &mut Column<V>> {
+        self.0.values_mut().map(DerefMut::deref_mut)
+    }
+}
+
+impl<V: Clone + PartialEq> Columns<V> {
+    /// Holds `held` under `key` in `machine`'s column, an empty one
+    /// where it had none, and answers what the key held there. Where
+    /// another machine's column holds `held` under `key`, the two
+    /// hold one in memory: most of what machines hold of a file they
+    /// hold alike.
+    pub fn hold(&mut self, machine: &str, key: String, held: V) -> Option<V> {
+        let mut others = self.0.iter().filter(|(named, _)| *named != machine);
+        let alike = others.find_map(|(_, column)| column.alike_at(&key, &held));
+        let column = self.entry(machine.to_owned()).or_default();
+        match alike {
+            Some(alike) => column.hold(alike),
+            None => column.insert(key, held),
+        }
+    }
 }
 
 /// The place of one machine's column in a map by machine.

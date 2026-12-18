@@ -7,10 +7,18 @@
  * holds a stand-in for the run.
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { git } from "../../support/git-fixture.ts";
+import { until } from "../../support/until.ts";
 // Imported only to be named, so `--changed` runs this file when the
 // script it runs changes alone.
 import "../../../scripts/head-lands/lay.sh";
@@ -54,6 +62,8 @@ function lay(
 			PATH: process.env.PATH ?? "",
 			HOME: on.state,
 			XDG_STATE_HOME: on.state,
+			// None of this machine's own word of a road.
+			XDG_CONFIG_DIRS: join(on.state, "etc"),
 			GIT_CONFIG_GLOBAL: "/dev/null",
 			HEAD_LANDS_ROAD: on.road,
 			HEAD_LANDS_CARRIED: on.carried,
@@ -133,6 +143,27 @@ describe("a writer's lay of its own head", SLOW, () => {
 		expect(again.code).toBe(0);
 	});
 
+	it("takes the file a machine's setup laid for every account, and the account's own ahead of it", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const env = { HEAD_LANDS_ROAD: "", HEAD_LANDS_CARRIED: "" };
+		const said = (folder: string, keeps: string): void => {
+			mkdirSync(join(on.state, folder, "head-lands"), { recursive: true });
+			writeFileSync(
+				join(on.state, folder, "head-lands", "machine.sh"),
+				`# road ${on.road}\nexport MACHINE_KEEPS=${keeps}\n`,
+			);
+		};
+		said("etc", "setup");
+		expect((await lay(on, head, { env })).code).toBe(3);
+		expect(runLaid(on, head)).toContain("export MACHINE_KEEPS=setup\n");
+		said(".config", "account");
+		expect((await lay(on, head, { env, again: "2" })).code).toBe(3);
+		expect(
+			readFileSync(join(on.road, "inbox", tagOf(head, "2"), "run.sh"), "utf8"),
+		).toContain("export MACHINE_KEEPS=account\n");
+	});
+
 	it("reads where a run's out came back from the road's word of its end, where no setting says", async () => {
 		const on = await holding();
 		const head = await pushed(on, MINE);
@@ -157,6 +188,48 @@ describe("a writer's lay of its own head", SLOW, () => {
 		expect(ended.err).toContain("is no program bash reads");
 		expect(readdirSync(on.road).sort()).toEqual(["ended", "inbox"]);
 		expect(laid(on)).toEqual([]);
+	});
+});
+
+describe("a head his side must read, as the lay says it", SLOW, () => {
+	/** Main's list: a file whole, a folder, and a line with its mark. */
+	const LIST = `# what reaches the person\n${PACKAGE}/rings.ts\n${PACKAGE}/rows/\n\n${PACKAGE}/coming.ts ~\n`;
+	const listing = () =>
+		withRoad({
+			[RUN_ON_MAIN]: RUN_TEXT,
+			"tools/merge-net/his-side.txt": LIST,
+		});
+
+	it("lays the run and says to ask for the read now, naming the listed files the head moves", async () => {
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			[`${PACKAGE}/rings.ts`]: "rings\n",
+			[`${PACKAGE}/rows/laid.ts`]: "a row\n",
+			[`${PACKAGE}/coming.ts`]: "come\n",
+			// Neither counts under a folder of the list: a README and a test.
+			[`${PACKAGE}/rows/README.md`]: "rows\n",
+			[`${PACKAGE}/rows/tests/laid.test.ts`]: "a case\n",
+		});
+		const ended = await lay(on, head);
+		expect(laid(on)).toEqual([tagOf(head)]);
+		expect(ended.out).toContain(
+			`${head} moves 3 file(s) that main's tools/merge-net/his-side.txt lists: ${PACKAGE}/coming.ts ${PACKAGE}/rings.ts ${PACKAGE}/rows/laid.ts. The repository's gate says no yes of such a head until a his-side reader has read it.`,
+		);
+		expect(ended.out).toContain(
+			'ask for one NOW, while the run goes, by a need put to the mesh about "his-side read"',
+		);
+	});
+
+	it("says nothing of a read for a head that moves no listed file", async () => {
+		const on = await listing();
+		const head = await pushed(on, {
+			...MINE,
+			[`${PACKAGE}/rows/README.md`]: "rows\n",
+		});
+		const ended = await lay(on, head);
+		expect(laid(on)).toEqual([tagOf(head)]);
+		expect(ended.out).not.toContain("his-side");
 	});
 });
 
@@ -261,5 +334,105 @@ describe("a run's end, as the lay says it", SLOW, () => {
 		endedWith(on, tagOf(head), 0, "RED: said by a run that ended 0\n");
 		const ended = await lay(on, head, WAITING);
 		expect(ended.code).toBe(1);
+	});
+});
+
+/** The words the program `pid` was started with, or nothing where none runs. */
+function wordsOf(pid: string): string {
+	try {
+		return execFileSync("ps", ["-o", "args=", "-p", pid]).toString().trim();
+	} catch {
+		return "";
+	}
+}
+
+/** Starts a lay of `head` on `on` that waits, and hands back the program. */
+function waiting(on: Road, head: string) {
+	const child = spawn("bash", ["-s", "--", WRITER, head, "work"], {
+		cwd: on.checkout,
+		env: {
+			PATH: process.env.PATH ?? "",
+			HOME: on.state,
+			XDG_STATE_HOME: on.state,
+			GIT_CONFIG_GLOBAL: "/dev/null",
+			HEAD_LANDS_ROAD: on.road,
+			HEAD_LANDS_CARRIED: on.carried,
+			HEAD_LANDS_WAIT: "60",
+		},
+		stdio: ["pipe", "ignore", "ignore"],
+	});
+	const ended = new Promise<number>((resolve) => {
+		child.on("exit", (code) => resolve(code ?? -1));
+	});
+	child.stdin.end(LAY);
+	return { child, ended };
+}
+
+/** Longer than a lay's reads of origin, and than the waiter's two-second look. */
+const LONG = 20_000;
+
+describe("a lay's wait, as the road reads it", SLOW, () => {
+	const waitsOf = (on: Road, head: string) =>
+		join(on.road, "waits", tagOf(head));
+
+	it("says its waiter under waits/, a live program named for the run, until the run's end", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		await until("the lay to say its waiter", () => existsSync(waits), LONG);
+		const said = readFileSync(waits, "utf8");
+		expect(said).toMatch(/^[0-9]+\n$/);
+		expect(wordsOf(said.trim())).toContain(tagOf(head));
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		expect(await ended).toBe(0);
+		expect(readdirSync(join(on.road, "waits"))).toEqual([]);
+		expect(wordsOf(said.trim())).toBe("");
+	});
+
+	it("leaves no waiter living once the lay is killed", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { child, ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		await until("the lay to say its waiter", () => existsSync(waits), LONG);
+		const pid = readFileSync(waits, "utf8").trim();
+		expect(wordsOf(pid)).toContain(tagOf(head));
+		child.kill("SIGKILL");
+		await ended;
+		await until("the waiter to go", () => wordsOf(pid) === "", LONG);
+		expect(wordsOf(pid)).toBe("");
+	});
+
+	it("says a waiter anew where the one it said died under it", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const { ended } = waiting(on, head);
+		const waits = waitsOf(on, head);
+		const saidNow = () =>
+			existsSync(waits) ? readFileSync(waits, "utf8").trim() : "";
+		await until("the lay to say its waiter", () => saidNow() !== "", LONG);
+		const first = saidNow();
+		process.kill(Number(first), "SIGKILL");
+		await until(
+			"the lay to say another waiter",
+			() => !["", first].includes(saidNow()),
+			LONG,
+		);
+		expect(wordsOf(saidNow())).toContain(tagOf(head));
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		expect(await ended).toBe(0);
+		expect(readdirSync(join(on.road, "waits"))).toEqual([]);
+	});
+
+	it("waits and ends as the run did where waits/ can't be written", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		writeFileSync(join(on.road, "waits"), "no folder\n");
+		await lay(on, head);
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(0);
+		expect(ended.out).toContain("GREEN: ready's yes is written");
 	});
 });

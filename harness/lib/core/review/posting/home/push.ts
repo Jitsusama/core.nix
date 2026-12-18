@@ -112,15 +112,20 @@ const REMOTE =
 	/^(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/(?:[^@/]+@)?|[^@/:]+@)([A-Za-z0-9.-]+)[/:]([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;
 
 /**
- * The page of `branch` in the repository at the remote address
- * `remote`, or nothing where the address names no repository on a
- * host.
+ * The page of the repository at the remote address `remote`, or
+ * nothing where the address names no repository on a host.
  */
-export function branchPage(remote: string, branch: string): string | undefined {
+export function repositoryPage(remote: string): string | undefined {
 	const [, host, owner, repo] = REMOTE.exec(remote.trim()) ?? [];
 	return host === undefined || owner === undefined || repo === undefined
 		? undefined
-		: `https://${host.toLowerCase()}/${owner}/${repo}/tree/${branch}`;
+		: `https://${host.toLowerCase()}/${owner}/${repo}`;
+}
+
+/** The page of `branch` in that repository, or nothing where it has none. */
+export function branchPage(remote: string, branch: string): string | undefined {
+	const page = repositoryPage(remote);
+	return page === undefined ? undefined : `${page}/tree/${branch}`;
 }
 
 /** One push, as the tree's publisher asks for it. */

@@ -32,6 +32,7 @@ use crate::inputs::Inputs;
 use crate::joels::JoelCan;
 use crate::kept_places::KeptPlaces;
 use crate::landed;
+use crate::pained;
 use crate::seen::Seen;
 use crate::session::{self, Session};
 use crate::shut;
@@ -445,8 +446,26 @@ impl Inputs {
         at: (Instant, i64),
     ) -> Option<bool> {
         let (moved, lift) = self.heard_all(said, still, paths, at);
-        let found = Moved::of(&self.weighing, moved);
+        let before = self.folds_before.take();
+        let found = match Moved::of(&self.weighing, moved) {
+            // Whether sessions work or listen moves no record told at
+            // once and brings none but a fold. Where the tree lays no
+            // fold it didn't before they said so, the move is left to
+            // the watch's pace as a step is, and no making is let run
+            // that would move nothing; where it does, a light making
+            // finds the fold and makes the rows, as before.
+            Moved::Stands if self.fold_came(before.as_deref(), at.1) => Moved::Doing,
+            Moved::Stands => Moved::Paced,
+            found => found,
+        };
         let made = floor.makes(found, lift, at.0);
+        // What the sessions ask, left unkept as they answered lightly,
+        // is kept before the making now let run, of whatever kind: it
+        // serves what they ask as kept at its own turn, as each did
+        // when every turn that moved kept it.
+        if made.is_some() && std::mem::take(&mut self.spared.behind) {
+            self.keep_wants_read(at.1, paths);
+        }
         // Said for the loop, which makes the places for it all the same.
         self.weighing.left = found == Moved::Paced && made.is_none();
         made
@@ -472,11 +491,29 @@ impl Inputs {
         let mut lift = Lift::None;
         let mut found = Weighing::default();
         let networks = self.networks_moved;
+        self.folds_before = None;
+        // Whether the sessions were read whole for any answer of theirs.
+        let mut reread = false;
         for one in said {
             let (places, whose, name) = (one.moves_places(), one.whose(), one.name());
+            // The node's taking of his answer moves no row, and the
+            // keep reads it at the next turn that does.
+            let took = matches!(one, Heard::WantTaken(..));
+            let (mut theirs, mut lightly) = (false, false);
             match &one {
                 Heard::Sessions(answer) => {
                     let fields = turns::differing(&self.sessions, answer);
+                    // One that moves no session but by how it does is
+                    // taken in with none read again, unless more was
+                    // heard since they last were (weighed.rs's `Spared`).
+                    lightly = crate::weighed::lightly(&fields) && !self.spared.owed;
+                    (theirs, reread) = (true, reread || !lightly);
+                    // The folds as laid before sessions say only that
+                    // they work or listen, held against those laid
+                    // once all is taken (`weighed`).
+                    if self.folds_before.is_none() && crate::weighed::stand_alone(&fields) {
+                        self.folds_before = Some(self.folds(ms));
+                    }
                     found.fields.extend(fields);
                 }
                 Heard::Files(landed) => {
@@ -490,13 +527,14 @@ impl Inputs {
             // A session's answer is stamped by the clock the rides are weighed by.
             let heard = match one {
                 Heard::Sessions(answer) => {
-                    let (moved, beside) = self.hear_sessions(&answer, paths, ms);
+                    let (moved, beside) = self.take_sessions(&answer, paths, (ms, lightly));
                     found.beside |= beside;
                     moved
                 }
                 Heard::SessionsStand(stood) => self.sessions_stand(&stood, ms),
                 other => self.hear(other, paths),
             };
+            self.spared.owed |= took || heard && !theirs;
             if whose.lifts(heard) > lift {
                 (lift, found.lifted) = (whose.lifts(heard), Some(name));
             }
@@ -526,15 +564,36 @@ impl Inputs {
         // The wait's clock stops in a sleep, but the sessions said again
         // on waking weigh the wall's.
         moved |= came("due", self.came_due(ms));
+        self.spared.owed |= !found.came.is_empty();
         self.weighing = found;
         if moved {
             // What the sessions ask is kept before the rows are made of
             // it, so a making serves what stands while one is unheard.
-            self.keep_wants_read(ms, paths);
+            self.keep_wants_unless_spared(reread, ms, paths);
             self.made_on = clock::date_of(ms);
             self.made_at = ms;
         }
         (moved, lift)
+    }
+
+    /// Keeps what the sessions ask at `ms`, a turn that moved
+    /// (`keep_wants_read`), unless all that moved was the sessions,
+    /// lightly (weighed.rs's `lightly`), with none of their answers
+    /// read `whole` and nothing owed a whole reading. Nothing they ask
+    /// reads otherwise then, and it is kept before the next making
+    /// instead (`weighed`). A time that brings something is said due,
+    /// and is kept here. Four things no wait says come as late as
+    /// that making: an answer of his the node missed, handed again at
+    /// the first keeping a minute on; an answer handed again that the
+    /// node says nothing of, let go as turned back; a yes twelve hours
+    /// old, let go; and the journal's counts of answers let go.
+    fn keep_wants_unless_spared(&mut self, whole: bool, ms: i64, paths: &Paths) {
+        let moved = Moved::of(&self.weighing, true);
+        let lightly = matches!(moved, Moved::Paced | Moved::Stands);
+        self.spared.behind = lightly && !whole && !self.spared.owed;
+        if !self.spared.behind {
+            self.keep_wants_read(ms, paths);
+        }
     }
 
     /// Keeps what the sessions ask at `ms` (`keep_wants`), how each
@@ -670,9 +729,10 @@ impl Inputs {
         };
         self.kept_wants.near(&near_listed(&self.sessions));
         self.kept_wants.begun(&saying, ms);
-        for line in self.kept_wants.heard(&made, stands, ms) {
-            eprintln!("{line}");
-        }
+        // A line of a row that left unanswered is a pain, said as
+        // one entry the machine's count hears (pained.rs).
+        let lines = self.kept_wants.heard(&made, stands, ms);
+        pained::say(lines, &self.kept_wants.pained());
         // What is kept under an address left out for reach is kept
         // for reach, so a yes to its gate meets the raising the
         // person answered and no other (wants/kept/unreached.rs).
@@ -794,17 +854,42 @@ impl Inputs {
     /// fields: a landing seen, a shut session placed or the list read,
     /// which the floor makes every record for (weighed.rs's `Moved`).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
+        self.take_sessions(answer, paths, (ms, false))
+    }
+
+    /// Takes the node's answer of its sessions as `hear_sessions` says.
+    /// One said to move them `lightly` (weighed.rs's `lightly`)
+    /// changes nothing those words and that reach are read of, nor
+    /// which session kept to reopen ended, so none is read again for
+    /// it: that each in reach was heard so at `ms` is kept as one
+    /// moment, and stamped before the next answer read whole is taken
+    /// in, which may mark one out of reach.
+    fn take_sessions(
+        &mut self,
+        answer: &Value,
+        paths: &Paths,
+        (ms, lightly): (i64, bool),
+    ) -> (bool, bool) {
         let read = reads("sessions", answer);
         // A verdict of now ends the word kept as the watch last went:
         // left standing, a list refused since read as its last reading
         // beside a node away.
         let left = read.is_some() && took(&mut self.answered.sessions_left, false);
         let read = read.is_some_and(|read| took(&mut self.answered.sessions, read)) || left;
+        if let Some(to) = self.spared.reached_to.take().filter(|_| !lightly) {
+            let heard = self.sessions.records().map(|(_, one)| Session(one));
+            self.reached = crate::ride::reached_still(&self.reached, heard, to);
+        }
         let moved = self.sessions.took_moving(answer);
-        let heard = || self.sessions.records().map(|(_, one)| Session(one));
-        self.joined = crate::joels::joined_still(&self.joined, heard());
-        self.reached = crate::ride::reached_still(&self.reached, heard(), ms);
-        let placed = self.shut_placed(paths);
+        if lightly {
+            self.spared.reached_to = Some(ms);
+        } else {
+            let heard = || self.sessions.records().map(|(_, one)| Session(one));
+            self.joined = crate::joels::joined_still(&self.joined, heard());
+            self.reached = crate::ride::reached_still(&self.reached, heard(), ms);
+            self.spared.owed = false;
+        }
+        let placed = self.shut_placed(paths, lightly);
         // The landings first, so one said and withdrawn in one presence
         // is held as its withdrawal is weighed.
         let landed = self.saw_landings(answer, paths);
@@ -894,6 +979,8 @@ impl Inputs {
         if matches!(stood, Stands::Away(_)) {
             let heard = self.sessions.records().map(|(_, one)| Session(one));
             self.reached = crate::ride::reached_still(&self.reached, heard, ms);
+            // Stamped until now, later than any moment still owed.
+            self.spared.reached_to = None;
             // Said again while away, the word kept as it first went stands.
             let kept = self.answered.sessions || self.answered.sessions_left;
             let left = took(&mut self.answered.sessions_left, kept);
@@ -1135,8 +1222,10 @@ impl Inputs {
     /// The node has said its sessions: places each cut held from before
     /// it had, and lets go each kept whose session has since ended where
     /// it ran (shut.rs's ended), saying each to the journal. Whether any
-    /// was placed.
-    fn shut_placed(&mut self, paths: &Paths) -> bool {
+    /// was placed. Where they answered `lightly` (weighed.rs's
+    /// `lightly`) and no cut was placed, none can have ended since
+    /// they were last read, and none is looked for.
+    fn shut_placed(&mut self, paths: &Paths, lightly: bool) -> bool {
         let mut placed = false;
         for (address, now) in self.unplaced.placed() {
             if self.shut_at(&address, now) {
@@ -1145,7 +1234,10 @@ impl Inputs {
                 eprintln!("agents: no session running elsewhere at {address:?} to offer again");
             }
         }
-        let gone = self.kept.ended(self.sessions.records().map(|(_, one)| one));
+        let read = !lightly || placed;
+        let gone = read
+            .then(|| self.kept.ended(self.sessions.records().map(|(_, one)| one)))
+            .flatten();
         for address in gone.iter().flatten() {
             eprintln!(
                 "agents: the session at {address:?} is kept to reopen no longer: the node says \
@@ -2153,17 +2245,17 @@ pub(crate) mod tests {
     // light, and where that brings a row the rows are made with it,
     // as they are for whatever else may bring one and does; the rest
     // waits for the whole making owed, ahead of the telling, and what
-    // no record told at once reads is left to that alone.
+    // no record told at once reads is left to that alone, as is a
+    // session that works or listens again and brings no fold.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
-        use crate::served::Tier;
+        use crate::served::{Served, Tier};
 
         let paths = paths_in(&std::env::temp_dir().join("agents-made-light"));
         let mut inputs = Inputs::default();
-        let (mut still, mut floor) = (Still::default(), Floor::default());
-        let mut served = crate::served::Served::default();
-        let start = Instant::now();
-        let ms = 1_794_312_000_000;
+        let (mut still, mut floor, mut served) =
+            (Still::default(), Floor::default(), Served::default());
+        let (start, ms) = (Instant::now(), 1_794_312_000_000);
         (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
         let session = |address: &str, mut presence: Value| {
             presence["addresses"] = json!([address]);
@@ -2207,7 +2299,10 @@ pub(crate) mod tests {
             (4000, 6000),
         );
         let begun = turn(vec![session("Q", json!({"busy": true}))], (6000, 4000));
-        let after = turn(vec![session("O", json!({}))], (8000, 2000));
+        // What it waits on is how it does, and no more than that.
+        let waits = |busy: bool| session("O", json!({"busy": busy, "waits": [{"job": "j7"}]}));
+        let waited = turn(vec![waits(true)], (7000, 3000));
+        let after = turn(vec![waits(false)], (8000, 2000));
         // Its machine lost, which says which sessions are offered again.
         let mut lost = session("P", listens("writing"));
         lost["state"] = json!("unreachable");
@@ -2219,8 +2314,7 @@ pub(crate) mod tests {
             (tier, rows.iter().any(|one| one == row))
         };
         let drawn = |made: &Option<(Tier, Vec<String>)>| {
-            let (_, rows) = made.clone().unwrap_or_default();
-            rows.iter().any(|one| one.starts_with("drawer:"))
+            (made.iter().flat_map(|one| &one.1)).any(|row| row.starts_with("drawer:"))
         };
         assert_eq!(
             (
@@ -2228,6 +2322,7 @@ pub(crate) mod tests {
                 stepped,
                 moved(&folded, "row:agents:fold:O"),
                 moved(&begun, "row:agents:Q"),
+                waited,
                 after,
                 moved(&away, "row:agents:P"),
                 moved(&owed, "drawer:agents:Q")
@@ -2238,20 +2333,23 @@ pub(crate) mod tests {
                 (Tier::Rows, true),
                 (Tier::Rows, true),
                 Some((Tier::Light, Vec::new())),
+                None,
                 (Tier::Laid, false),
                 (Tier::Whole, true)
             ),
             "the first making whole; a step makes nothing; two that stop working \
              fold, a row to come, so the rows are made; a session begun is made \
-             with the rows; one that stops working and folds nothing is made \
-             light, no row moved; one out of reach, the rows laid the ones \
+             with the rows; what one waits on is made light, no row moved; \
+             one that stops working and folds nothing makes nothing; one out \
+             of reach, the rows laid the ones \
              served, has only what is told at once made; and the whole making \
              owed is made ahead of the telling, the begun session's drawer with it"
         );
         assert_eq!(
             left,
-            [false, true, false, false, false, false, false],
-            "and only the step is said left to the watch's pace"
+            [false, true, false, false, false, true, false, false],
+            "and only the step and the one that stopped working and folded \
+             nothing are said left to the watch's pace"
         );
         assert_eq!(
             [&folded, &begun, &away].map(drawn),
@@ -2847,6 +2945,61 @@ pub(crate) mod tests {
             skiff_want(&same, NOON + 1_000),
             None,
             "an ask its own session says no more, heard, stood on: he answered it there"
+        );
+    }
+
+    /// A row with no answer of his that goes as another session
+    /// begins under its address and never asks it is a pain of the
+    /// daemon's: the making that lets it go says its line as one
+    /// (pained.rs), so the machine's count hears what only someone
+    /// reading the journal counted (a question and an approval, each
+    /// gone so and asked anew minutes on, 2026-12-17). One the new
+    /// session says again inside its time left nothing, and says none.
+    #[test]
+    fn a_row_gone_as_its_session_came_back_without_it_is_said_as_a_pain() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-pained-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Value, ms: i64| {
+            heard_at(inputs, &paths, Heard::Sessions(said), ms)
+        };
+        let begun = |inputs: &mut Inputs| {
+            let _ = heard(inputs, json!({"records": [skiff_asking()]}), NOON);
+            let anew = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+            let _ = heard(inputs, anew, NOON + 1_000);
+            let _ = pained::said();
+        };
+        let past = NOON + 1_000 + wants::kept::BACK_FOR_MS;
+
+        let mut late = Inputs::default();
+        begun(&mut late);
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), past - 1);
+        let within = pained::said();
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), past);
+        let gone = pained::said();
+
+        let mut again = Inputs::default();
+        begun(&mut again);
+        let mut asking = skiff_asking();
+        asking["key"] = json!("session:b");
+        let _ = heard(&mut again, json!({"records": [asking]}), past - 1);
+        let _ = heard(&mut again, json!({"records": [skiff_anew()]}), past);
+        let asked_again = pained::said();
+        let _ = fs::remove_dir_all(&folder);
+
+        let line = "agents: SKIFF's question at 2026-12-15T12:00:00.000Z left: its session \
+            came back without it";
+        assert_eq!(
+            (within, gone),
+            (vec![], vec![(line.to_owned(), pained::Pain::CameBack)]),
+            "the pains said of a row whose new session never asks it, a millisecond short \
+             of the time it stands and at it"
+        );
+        assert_eq!(
+            asked_again,
+            [],
+            "a row its new session said again, then dropped while heard, was said as a pain"
         );
     }
 
@@ -4493,5 +4646,246 @@ pub(crate) mod tests {
             );
             let _ = fs::remove_dir_all(&folder);
         }
+    }
+
+    /// The sessions the cases of answers taken lightly are heard of:
+    /// SKIFF here and asking, FAR and LOST elsewhere and asking, each
+    /// with words that join it, one parked, and one closed that said
+    /// it ended by choice.
+    fn kinds() -> Vec<Value> {
+        let far = |address: &str| {
+            let mut one = skiff_asking();
+            one["key"] = json!(format!("session:{}", address.to_lowercase()));
+            one["here"] = json!(false);
+            one["machine"] = json!("reef");
+            one["attach"] = json!(["ssh", "reef"]);
+            one["presence"]["addresses"] = json!([address]);
+            one["presence"]["session"] = json!(format!("s-{address}"));
+            one
+        };
+        vec![
+            skiff_asking(),
+            far("FAR"),
+            far("LOST"),
+            json!({"key": "session:park", "standing": "parked",
+                "presence": {"addresses": ["PARK"]}}),
+            json!({"key": "session:done", "standing": "closed",
+                "presence": {"addresses": ["DONE"], "endChosen": true,
+                    "ended": "2026-12-15T11:59:00.000Z"}}),
+        ]
+    }
+
+    /// Those sessions as heard, and when they last were: LOST out of
+    /// reach past a redial, so what it asks is kept unheard, FAR kept
+    /// to reopen, and all of them read whole since anything else was
+    /// heard.
+    fn held_lightly(paths: &Paths) -> (Inputs, i64) {
+        let mut inputs = Inputs::default();
+        let mut hear = |said: Value, ms: i64| {
+            let _ = heard_at(&mut inputs, paths, Heard::Sessions(said), ms);
+        };
+        hear(json!({"records": kinds()}), NOON);
+        let mut lost = kinds().remove(2);
+        lost["state"] = json!("unreachable");
+        lost["presence"]["unreachableSince"] = json!(NOON + 1_000);
+        hear(json!({"changed": [lost]}), NOON + 1_000);
+        let past = NOON + 2_000 + crate::ride::REDIAL_MS;
+        hear(json!({"changed": []}), past);
+        hear(
+            json!({"changed": [{"key": "session:a", "changed": 2}]}),
+            past + 500,
+        );
+        inputs.kept.shut(&kinds()[1], &clock::text_of(NOON));
+        (inputs, past + 500)
+    }
+
+    /// `key`'s session saying `field` as `value`, as the node says a
+    /// session `inputs` hold again.
+    fn saying(inputs: &Inputs, key: &str, field: &str, value: &Value) -> Heard {
+        let mut record = json!({"key": key});
+        match field.strip_prefix("presence.") {
+            Some(under) => {
+                let mut presence = inputs.sessions.get(key).expect("held")["presence"].clone();
+                presence[under] = value.clone();
+                record["presence"] = presence;
+            }
+            None => record[field] = value.clone(),
+        }
+        Heard::Sessions(json!({"changed": [record]}))
+    }
+
+    /// Whether `one` reads as `other` does at `ms`: who can be joined,
+    /// what the sessions ask as kept and who asked it, and every
+    /// record a whole making serves.
+    fn alike(one: &Inputs, other: &Inputs, ms: i64) -> bool {
+        let now = u128::try_from(ms).unwrap_or(0);
+        let mut served = crate::served::Served::default();
+        served.take(other.made_as(now));
+        served.take(one.made_as(now)).is_empty()
+            && one.joined == other.joined
+            && one.kept_wants == other.kept_wants
+            && one.want_askers == other.want_askers
+    }
+
+    // Sessions that answer lightly are taken in with none of them read
+    // again, and what they ask left as kept (weighed.rs's `Spared`).
+    // So each field told at a pace or saying whether a session works
+    // or listens, said each way of each kind of session, must leave
+    // who is joined, what is kept of their asks and every record
+    // served as reading them all again does; and once FAR's machine is
+    // then lost, FAR must read last in reach as their answer was
+    // heard, whichever way that answer was taken.
+    #[test]
+    fn sessions_that_answer_lightly_read_as_those_read_whole() {
+        let named = |name: &str| {
+            std::env::temp_dir().join(format!("agents-lightly-{name}-{}", std::process::id()))
+        };
+        let paths = ["spared", "whole"].map(|name| paths_in(&named(name)));
+        let said = ["tide", "parked", "ended", "busy"].map(Value::from);
+        let others = [json!(7), json!(true), Value::Null];
+        let keys = ["a", "far", "lost", "park", "done"].map(|key| format!("session:{key}"));
+        let fields = crate::weighed::PACED.iter().chain(&crate::weighed::STANDS);
+        let (mut spared, mut unspared, mut differ) = (0, Vec::new(), Vec::new());
+        for (field, key) in fields.flat_map(|field| keys.iter().map(move |key| (*field, key))) {
+            for value in said.iter().chain(&others) {
+                let (mut lightly, at) = held_lightly(&paths[0]);
+                let (mut whole, _) = held_lightly(&paths[1]);
+                whole.spared.owed = true;
+                let mut both = |said: &dyn Fn(&Inputs) -> Heard, ms: i64| {
+                    let (one, other) = (said(&lightly), said(&whole));
+                    let moved = heard_at(&mut lightly, &paths[0], one, ms).0;
+                    let _ = heard_at(&mut whole, &paths[1], other, ms);
+                    (moved, lightly.spared.behind, alike(&lightly, &whole, ms))
+                };
+                let (moved, behind, same) =
+                    both(&|held| saying(held, key, field, value), at + 1_000);
+                let since = json!(at + 2_500);
+                let lost = |held: &Inputs| {
+                    let Heard::Sessions(mut gone) =
+                        saying(held, "session:far", "presence.unreachableSince", &since)
+                    else {
+                        unreachable!("a session's answer")
+                    };
+                    gone["changed"][0]["state"] = json!("unreachable");
+                    Heard::Sessions(gone)
+                };
+                let (_, _, same_since) = both(&lost, at + 3_000);
+                spared += usize::from(behind);
+                if moved && !behind {
+                    unspared.push((field, key.as_str()));
+                }
+                if !(same && same_since && lightly.reached == whole.reached) {
+                    differ.push((field, key.as_str(), value.clone()));
+                }
+            }
+        }
+        for name in ["spared", "whole"] {
+            let _ = fs::remove_dir_all(named(name));
+        }
+        assert_eq!(
+            differ,
+            Vec::new(),
+            "each field told at a pace or saying whether a session works or listens, \
+             said each way of a session here that asks, one elsewhere, one out of \
+             reach, one parked and one ended, taken in with no session read again, \
+             reads as it does with all of them read again"
+        );
+        unspared.dedup();
+        assert_eq!(
+            (spared > 0, unspared),
+            (true, vec![("state", "session:lost")]),
+            "and each that moved was so taken, but a state said of the session out \
+             of reach, which says it is in reach again"
+        );
+    }
+
+    // What the sessions ask is kept before any making, where it was
+    // left as kept for answers taken lightly. His answer the node
+    // missed is handed again at the first keeping a minute on
+    // (wants/kept.rs's `said_again`), which no wait says: a step said
+    // then keeps nothing and hands nothing, and the whole making the
+    // watch's pace owes hands it, at that making's own moment.
+    #[test]
+    fn an_answer_the_node_missed_is_handed_again_before_the_next_making() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-pace-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let asking = Heard::Sessions(json!({"records": [skiff_asking()]}));
+        let _ = heard_at(&mut inputs, &paths, asking, NOON);
+        let why = "skiff is out of reach, so SKIFF can't be told now";
+        let answer = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb",
+            "unreached": why});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, NOON + 1_000);
+        let _ = heard_at(&mut inputs, &paths, kept, NOON + 1_000);
+        let handed = inputs.kept_wants.to_give(NOON + 1_000).len();
+        let missed = wants::kept::Gave::Missed(why.to_owned());
+        let given = Heard::WantGiven("SKIFF".to_owned(), missed);
+        let _ = heard_at(&mut inputs, &paths, given, NOON + 1_100);
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        // What a batch has made at `ms`, a watch next told so long on,
+        // with how many of his answers are handed the node then and
+        // whether what the sessions ask is left as kept.
+        let mut turn = |step: Option<&str>, (after, told_in): (u64, u64), ms: i64| {
+            let said = step.map(|step| saying(&inputs, "session:a", "presence.step", &json!(step)));
+            floor.paced(Some(Duration::from_millis(told_in)));
+            let at = (start + Duration::from_millis(after), ms);
+            let said = said.into_iter().collect();
+            let made = inputs.weighed(said, (&mut still, &mut floor), &paths, at);
+            let handed = inputs.kept_wants.to_give(ms).len();
+            (made.is_some(), handed, inputs.spared.behind)
+        };
+        let first = turn(Some("reading"), (0, 10_000), NOON + 30_000);
+        let minute_on = NOON + 1_000 + wants::kept::MISSED_AGAIN_MS;
+        let stepped = turn(Some("writing"), (2_000, 8_000), minute_on);
+        let owed = turn(None, (9_500, 500), minute_on + 1_000);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (handed, first, stepped, owed),
+            (1, (true, 0, false), (false, 0, true), (true, 1, false)),
+            "his answer is handed as he gives it; the first making keeps what is \
+             asked and hands nothing half a minute on; a step a minute on makes \
+             nothing, keeps nothing and hands nothing; and the whole making owed \
+             keeps it first, which hands his answer again"
+        );
+    }
+
+    // Only sessions answering lightly leave what they ask as kept: the
+    // node's word that it took an answer of his moves no row, and the
+    // keep reads it at the next turn that does, however light; and a
+    // window that moved has the sessions' next answer read whole, for
+    // which kept to reopen ended.
+    #[test]
+    fn more_heard_than_sessions_answering_lightly_has_them_read_whole() {
+        let folder = std::env::temp_dir().join(format!("agents-spared-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let (mut inputs, at) = held_lightly(&paths);
+        let mut step = 0;
+        let mut stepped = |inputs: &mut Inputs, before: Option<Heard>| {
+            step += 1;
+            if let Some(said) = before {
+                let _ = heard_at(inputs, &paths, said, at + step * 1_000);
+            }
+            let said = saying(inputs, "session:a", "presence.step", &json!(step));
+            let _ = heard_at(inputs, &paths, said, at + step * 1_000 + 500);
+            (inputs.spared.behind, inputs.spared.owed)
+        };
+        let alone = stepped(&mut inputs, None);
+        let want = "question@2026-12-15T12:00:00.000Z".to_owned();
+        let took = Heard::WantTaken("SKIFF".to_owned(), want, None);
+        let taken = stepped(&mut inputs, Some(took));
+        let window = Heard::Windows(json!({"changed": [{"key": "window:1", "title": "a"}]}));
+        let moved = stepped(&mut inputs, Some(window));
+        let again = stepped(&mut inputs, None);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            [alone, taken, moved, again],
+            [(true, false), (false, false), (false, false), (true, false)],
+            "a step alone leaves what is asked as kept; one after the node took an \
+             answer, and one after a window moved, keeps it and owes nothing more; \
+             and the step after is left as kept again"
+        );
     }
 }

@@ -81,10 +81,10 @@ async fn until_it(holds: impl Fn() -> bool, what: &str) {
     );
 }
 
-// A room the node made is let go by what keeps it while its way
-// waits on its rest: the way is dropped, and its rest, left standing,
-// was said dialled again of a room that was gone, and dropped the
-// first link of a room made again under the name, unsaid.
+// An agents' machine the node made is let go by what keeps it while its way
+// waits on its rest: the way is dropped, and its rest, left standing, was
+// said dialled again of a machine that was gone, and dropped the first link
+// of a machine made again under the name, unsaid.
 #[tokio::test(start_paused = true)]
 async fn a_rest_goes_with_the_way_that_waited_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");

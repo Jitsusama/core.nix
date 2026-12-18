@@ -116,12 +116,12 @@ QtObject {
             [["trails", "follows", "hails"], 4, ["Leaping", "Tucked", "Reaching", "Landing"], 19,
                 421, 360, Follows.LEAPS.rises, 1]);
         expect("he trails her at her pace, never within 62 pixels of her as she walks, and "
-            + "halts at the bag's place with his bag on under a second after she sits",
+            + "halts at the bag's place with his bag on inside 1.1 seconds of her sitting",
             [ground.every((stands, at) => at === 0
                 || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
                 came.least, came.all.length - came.sits, came.showing.done.puppy,
                 came.showing.steps[came.showing.steps.length - 1].rest],
-            [true, true, 66, 46, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+            [true, true, 66, 63, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
                 set: "laden" }, true]);
         const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
         expect("she sits and he lays the pile out beside her, on the side she came from",
@@ -147,7 +147,7 @@ QtObject {
         expect("far behind her he gallops out of his landing to close, and trots at her "
             + "pace from 240 pixels behind her",
             [poses.slice(0, 5), came.least >= Trots.FAR, came.showing.done.puppy.x],
-            [["Leaping", "Tucked", "Reaching", "Landing", "BoltingA"], true, Mail.OVER]);
+            [["Leaping", "Tucked", "Reaching", "Landing", "BoltingD"], true, Mail.OVER]);
     }
 
     // Her seat on a `tile`'s top with those of `glass` in sight, the
@@ -395,12 +395,12 @@ QtObject {
                 true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [194, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [198, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [194, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [198, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "
@@ -418,11 +418,11 @@ QtObject {
             return showing.steps.slice(0, showing.steps.map(told).lastIndexOf(false) + 1)
                 .reduce((ms, step) => ms + step.ms, 0) - to.length * Trots.TICK;
         };
-        expect("his laying out is under two and a half seconds however many the letters, so "
+        expect("his laying out is under 2.6 seconds however many the letters, so "
             + "after a way in of five at the most no coming's news takes over eight and a half",
             [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
                 [1, 4].map(count => Math.round(lays(count, true)))],
-            [[1983, 1967, 1667, 1350], [1967, 2267]]);
+            [[2533, 2567, 2200, 1817], [2150, 2450]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

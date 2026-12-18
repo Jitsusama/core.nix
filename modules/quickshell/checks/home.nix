@@ -43,6 +43,7 @@ let
         property var parked: []
         property var wants: ({})
         readonly property var wantsKind: ({ answered: true })
+        property string wantsNoticed: ""
         function wakeToGo(resting, session) { return true; }
       '';
       "Words.qml" = singleton "Words.qml" ''
@@ -465,7 +466,10 @@ in
   # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
-  # holds WaitingWord.js and launcher/NeedsYou.js to.
+  # holds WaitingWord.js and launcher/NeedsYou.js to. And an ask the agents
+  # daemon serves that stands on no row of his list is said once past its
+  # bound, as modules/quickshell/tests/ask-life.qml holds
+  # launcher/AskLife.js to.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -478,6 +482,8 @@ in
       cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/far-record.js} far-record.js
       cp ${../tests/wants-left.qml} wants-left.qml
+      cp ${../tests/ask-life.qml} ask-life.qml
+      cp ${../launcher/AskLife.js} AskLife.js
       ${copied [
         "Rides.js"
         "Waiting.js"
@@ -494,6 +500,7 @@ in
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-word.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml ask-life.qml
       touch $out
     '';
 
@@ -564,9 +571,10 @@ in
       ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
       ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
-      ${said "first" "serves 4 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
+      ${said "first" "serves 5 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
       ${said "first" "of the session KTT752, an end left unfinished, is held back from For You while"}
-      ${said "first" "of the session KTT752, held back while that session's ask stood, is drawn in For"}
+      ${said "first" "ask stood, is drawn in For You now with no notice of its own: the ask was that"}
+      ${said "first" "of the session REEF22, held back while that session's ask stood, is drawn in For"}
       ${said "first" "a to-do the session KTT752 said on another machine left For You with no word of"}
       ${said "first" "was said in other words and asks the same, so the person's put-off stands"}
       ${said "first" "asking otherwise than the person's put-off was given on: its steps (b), silent"}

@@ -1863,7 +1863,11 @@ def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell
     above not resized yet, and lays the column out again once it has. The cat rode that first
     word to the floor, 856 px in three frames, walked the floor and climbed the column's side
     from its foot (a pictured run, 2026-12-17; Joel, 2026-12-16 06:19Z: "i still see the cat
-    climbing up the side of the screen instead of the window often").
+    climbing up the side of the screen instead of the window often"). Held through that
+    word, it then took it for where its window had been, knew no top under it and fell to
+    what lay below (a real niri, 2026-12-18): it rides its window to its row, as it does
+    put out of a column (the same words: "instead of staying fixed on the window it is
+    perched on").
     """
     since = shell.mark()
     shell.opened("a row its window joins from beside")
@@ -1881,6 +1885,9 @@ def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell
     floored = [at for at in seen if at["y"] + at["size"] >= at["reach"]]
     assert not floored, f"the cat went to the screen's floor: {told}"
     assert any(at.get("walk") for at in seen), f"the cat was put there, never walking: {told}"
+    beats = [at["walk"]["beat"] for at in seen if at.get("walk")]
+    assert beats[0] == "rides", f"the cat set off after its window, never riding it: {told}"
+    assert "falls" not in beats, f"the cat fell on its way to its window's row: {told}"
 
 
 def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
@@ -2513,40 +2520,66 @@ def landed_on_her_row(said: str) -> bool:
     )
 
 
-def falls_off_a_row_put_out(shell: Shell, upper: Json, lower: Json) -> list[str]:
-    """Put her window out of its stack under the puppy; say each report with it gone or flown.
+def takes_her_window_back(shell: Shell, lower: Json, letters: int) -> None:
+    """Take her window back into the column on its left, and wait for the pile laid by her.
+
+    The pile is waited for from her sitting there on, since it lay at rest before the move too.
+    """
+    back = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-left")
+    heard(shell, flush_on_a_lower_row(lower), back)
+    laid_beside(shell, lower, shell.mark(), letters=letters)
+
+
+def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -> list[str]:
+    """Move her own window with her on it; say each report with the row fallen, packed or gone.
 
     She climbs to the upper row and comes down again, and the puppy goes round by the screen's
     edge after her. As it lands on the lower row's top, in over the edge on the last of its
-    way to her, that window is put out of the column: nothing is left at that level, and what
-    was on it stood and ran on in the air (the view's case; a real niri showed the laid row's
-    fall there, 2026-12-18). It falls where it is, or by a slow machine the row it has begun
-    to lay falls with it, lands on the floor, and goes from there under the windows to the
-    screen's edge her top's end is by and in at her level. The window is taken back into the
-    column after, the pile on its lower row as it was. It gives each report with the puppy
-    gone, or dropping or springing but in its fall, and says so where nothing fell.
+    way to her, that window is put out of the column, and she rides it up and across to its
+    place: a real niri showed pile, bag and puppy fall to the floor there, and the puppy
+    afoot moved across the screen in its fall (2026-12-18). The row is on her window and goes
+    where it goes. Taken back into the column she isn't borne: niri parks her tile as it lays
+    the column out, she drops to the floor and walks to her seat, and the puppy packs and
+    goes after her by the ways there are. Then, the pile laid and all at rest, the window is
+    put out once more, which is the fault that was on Joel's own screen: nothing is taken up
+    for it. It gives each report with the row falling, and each of that last move with the
+    puppy gone, dropping in or springing out, or a letter taken up; the window is in its
+    column at the end. Afoot and set down on her top before she has sat, the puppy goes to
+    its place by the air yet, which is known wrong and not held here.
     """
     wake(shell)
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {upper['id']}")
-    laid_beside(shell, upper, since, letters=2)
+    laid_beside(shell, upper, since, letters=letters)
     wake(shell)
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {lower['id']}")
     heard(shell, landed_on_her_row, since)
     out = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-right")
-    laid_beside(shell, lower, out, letters=2)
+    laid_beside(shell, lower, out, letters=letters)
+    takes_her_window_back(shell, lower, letters)
+    again = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-right")
+    # Off the lower row first, so the pile at rest before the move isn't taken for the end.
+    heard(shell, lambda said: not flush_on_a_lower_row(lower)(said), again)
+    laid_beside(shell, lower, shell.mark(), letters=letters)
+    laid, _ = shell.said_since(again)
+    takes_her_window_back(shell, lower, letters)
     said, _ = shell.said_since(out)
-    back = shell.mark()
-    shell.as_account("niri msg action consume-or-expel-window-left")
-    heard(shell, flush_on_a_lower_row(lower), back)
-    laid_beside(shell, lower, back, letters=2)
-    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
-    fell = [at for at in seen if at is not None and at["ledge"]["beat"] == "falls"]
-    gone = [f"{at['ledge']}" for at in seen if at is not None and at["ledge"]["puppy"] is None]
-    flown = by_the_top([at for at in seen if at is None or at["ledge"]["beat"] != "falls"])
-    return gone + flown + ([] if fell else ["nothing fell with the row put out from under it"])
+    fell = [
+        f"{at['ledge']}"
+        for at in (placed(report[len(SITS) :]) for report in said if report.startswith(SITS))
+        if at is not None and at["ledge"]["beat"] == "falls"
+    ]
+    seen = [placed(report[len(SITS) :]) for report in laid if report.startswith(SITS)]
+    packed = [
+        f"{at['ledge']}"
+        for at in seen
+        if at is not None and (at["ledge"]["puppy"] is None or len(at["ledge"]["at"]) < letters)
+    ]
+    return fell + by_the_top(seen) + packed
 
 
 def laid_on_the_floor(letters: int) -> Callable[[str], bool]:
@@ -2678,9 +2711,9 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
     scrolls as it runs after her (scrolled_as_it_runs). Its first coming, and its going with
     no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge),
-    to a window alone mid-glass too (bounds_to_a_lone_window). Her window put out of its
-    stack from under the puppy as it comes round to her, it falls and goes on from the floor
-    (falls_off_a_row_put_out). At the end the windows under her are closed, and the row goes
+    to a window alone mid-glass too (bounds_to_a_lone_window). Her own window moved with her
+    on it, out of its stack and back, the row rides it: nothing falls and nothing is packed
+    (rides_her_window). At the end the windows under her are closed, and the row goes
     down with her (keeps_its_ground).
     """
     since = shell.mark()
@@ -2711,8 +2744,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     laid_beside(shell, lower, since, letters=2)
     over += rounds_a_stack(shell, first, lower)
     assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
-    aground = falls_off_a_row_put_out(shell, first, lower)
-    assert not aground, "her window was put out from under the puppy:\n" + "\n".join(aground)
+    off = rides_her_window(shell, first, lower)
+    assert not off, "her window moved with her on it and the row left it:\n" + "\n".join(off)
     wake(shell)
     shell.as_account("niri msg action focus-workspace-down")
     since = shell.mark()

@@ -30,7 +30,7 @@ use std::thread;
 
 use serde_json::Value;
 
-use super::Look;
+use super::{Look, todos};
 use crate::cells;
 use crate::looks::whole::told::Steered;
 use crate::node::{self, Node};
@@ -38,7 +38,7 @@ use crate::opener::Opened;
 
 /// The most a raising counts to: the harness counts in JavaScript,
 /// whose whole numbers are exact only this far.
-const RAISED_MOST: u64 = (1 << 53) - 1;
+pub(super) const RAISED_MOST: u64 = (1 << 53) - 1;
 
 /// The most letters a look's id is taken to have.
 const ID_MOST: usize = 128;
@@ -60,7 +60,8 @@ const SEEN: &str = "seen";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Names {
     /// A want, as the harness names one: its kind, an `@` and since
-    /// when, to the thousandth of a second.
+    /// when, to the thousandth of a second; or a to-do, by its
+    /// quest and its id (todos.rs), which is answered as a want is.
     Want(String),
     /// A look no want stands behind, by the id its session's
     /// presence gives it.
@@ -320,6 +321,10 @@ pub enum Pointed {
     Page(Opened),
     Seen(Lowered),
     Said(Lowered),
+    /// A pick that said a to-do is done, and that to-do's key
+    /// (todos.rs): its session may turn it back, which is said on
+    /// that to-do's row.
+    Done(Lowered, String),
     Unopened(Steered),
 }
 
@@ -331,12 +336,13 @@ pub fn telling(node: Node, heard: impl Fn(Pointed) + Send + 'static) -> Sender<T
         for Tell { answer, by } in all {
             let went = node::saw(&node, &answer, cells::now());
             let words = matches!(answer.picked.as_deref(), Some(Pick::Words(_)));
+            let todo = todos::named(&answer.names);
             let picked = answer.picked.map(|pick| pick.said().to_owned());
             let lowered = Lowered { by, went, picked };
-            heard(if words {
-                Pointed::Said(lowered)
-            } else {
-                Pointed::Seen(lowered)
+            heard(match todo {
+                Some(todo) => Pointed::Done(lowered, todo),
+                None if words => Pointed::Said(lowered),
+                None => Pointed::Seen(lowered),
             });
         }
     });
@@ -651,5 +657,24 @@ mod tests {
             let told = Pointed::Seen(Lowered { by, went, picked });
             assert_eq!(lowered, Ok(told), "each as it went, in turn");
         }
+        // One that says a to-do is done comes back with its key.
+        let key = "to-do:QEST-1:sign-in";
+        let (value, label) = ("done".to_owned(), "Done".to_owned());
+        let answer = Answer {
+            address: "MIRROR".to_owned(),
+            names: Names::Want(key.to_owned()),
+            raised: Some(3),
+            picked: Some(Box::new(Pick::Choice { value, label })),
+        };
+        let by = "The Mirror Builds".to_owned();
+        tells.send(Tell { answer, by }).expect("the thread stands");
+        let lowered = Lowered {
+            by: "The Mirror Builds".to_owned(),
+            went: Err("the node didn't answer".to_owned()),
+            picked: Some("Done".to_owned()),
+        };
+        let done = Pointed::Done(lowered, key.to_owned());
+        let came = came.recv_timeout(Duration::from_secs(10));
+        assert_eq!(came, Ok(done), "a to-do's Done, named");
     }
 }

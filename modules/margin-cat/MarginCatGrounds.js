@@ -113,6 +113,24 @@ function stays(now) {
         && !(now.departing || now.moving || now.riding || now.held || now.landed);
 }
 
+// Where a row that's `hers` (laid by her, or the puppy afoot on her
+// top) is drawn as niri moves her own window with her on it, from what
+// she does `now`: at her place, each frame, for as long as her screen
+// says she's `borne` by it, so the row is on her window and goes where
+// her window goes, nothing fallen and nothing packed (Joel, 2026-12-16
+// 06:19Z: "instead of staying fixed on the window it is perched on,
+// same with the dog & mail &etc"; a real niri, 2026-12-18: her window
+// put out of its stack, she rode it and pile, bag and puppy fell to the
+// floor), and once more the turn after she `bore` it, set down where
+// her window rests: niri's slide ends between two frames, so the last
+// she's borne is short of it (a real niri, 2026-12-18: by 148 px and 88
+// down, the puppy left in the air behind her). Null where she isn't, or
+// the row isn't hers.
+function borne(now, hers, bore) {
+    const rides = hers && Boolean((now.borne || bore) && now.place);
+    return rides ? { x: now.place.x, y: now.place.y } : null;
+}
+
 // What the ledge makes of the ground under a row that's up, drawn `on`
 // a tile with no top of the puppy's own apart from it (`kept`: that
 // tile, what the row `spans` of a screen so far `across`, and whether
@@ -187,9 +205,10 @@ function lasted(speed, deep) {
 // her fall's weight (Ways.falling, for a cat of her `cell` and `tall`),
 // and beside her wherever she's straight over or under where the row
 // is drawn (`her`, else null), at her height however she comes down:
-// she set off first, and a row behind her would be behind the window
-// niri grows into the place wherever the ledge is drawn under the
-// windows. Where a window grown from under her lifts her, it rises
+// she set off first, and they fall in front of the window niri grows
+// into the place as one piece (MarginCat.inFront raises her surface,
+// the ledge on it, for the fall's leg), so a row behind her would be
+// two falls. Where a window grown from under her lifts her, it rises
 // with her. From `fall`, how
 // it fell so far ({ from, at }, null as it begins), the row's `y` now
 // and the y it lands at (`to`), by the `clock` in ms: its new `y`,
@@ -219,11 +238,17 @@ function falls(fall, at) {
 // from the screen's top, legs out and then down for the ground.
 const BARE = {
     sat: { drops: ["puppySettlingFalling", "puppySettlingFalling"],
-        lands: "puppySettlingLanding", down: 2 },
+        lands: "puppySettlingLanding", down: 2,
+        shakes: ["puppySettlingShakingA", "puppySettlingShakingB"] },
     out: { drops: ["puppyWaitingFalling", "puppyWaitingFalling"],
-        lands: "puppyWaitingLanding", down: 2 },
+        lands: "puppyWaitingLanding", down: 2,
+        shakes: ["puppyWaitingShakingA", "puppyWaitingShakingB"] },
     low: { drops: ["puppyDroppingA", "puppyDroppingB"], lands: "puppyLanding", down: 0 }
 };
+
+// Its shake after a fall, the six turns of her own over 320 ms
+// (MarginCatFalls.js's SHAKES) in whole frames.
+const SHAKES = [3, 3, 4, 3, 3, 3];
 
 // How near the ground its legs come down for it, in the screen's pixels.
 const NEARS = 48;
@@ -263,7 +288,11 @@ function aloft(stood, left) {
 
 // Its landing as a showing (Posts.shows), from how the ledge `stood`
 // when its ground went: the squash, held as any landing of its is, and
-// then as it was, so what's wanted next is planned from there.
+// then as it was, so what's wanted next is planned from there. Sat,
+// its jaws free, it shakes the fall off first as she does hers, once
+// and only here (Joel, 2026-12-17: "way less care and attention than
+// the kitty"): the two drawings of its shake turn about, its body and
+// feet the landed drawing's own, so nothing by it moves.
 function thuds(stood, at) {
     const to = Mail.script(stood, at);
     const kind = poses(stood);
@@ -271,6 +300,12 @@ function thuds(stood, at) {
         puppy: Object.assign({}, stood.puppy, { pose: kind.lands }),
         held: stood.held && Object.assign({}, stood.held, { y: stood.held.y + kind.down })
     });
+    if (kind.shakes && stood.held === null) {
+        SHAKES.forEach((held, turn) => {
+            Mail.show(to, held, "shakes",
+                { puppy: Object.assign({}, stood.puppy, { pose: kind.shakes[turn % 2] }) });
+        });
+    }
     return { steps: to.steps, ends: to.steps.reduce((ms, step) => ms + step.ms, 0),
         done: Mail.copied(stood) };
 }

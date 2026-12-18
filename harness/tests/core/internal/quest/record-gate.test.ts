@@ -154,6 +154,27 @@ describe("judgeRecordWrite", () => {
 		expect(refusal?.reason).toContain("raw data");
 	});
 
+	// A session keeping a run's small log as evidence reached for
+	// attachments/, was sent to the scratch folder, and was told nowhere
+	// that the scratch goes with the hypha: five refusals in a day, each
+	// a log a Journey entry was to cite.
+	it("says how what raw data shows outlives the scratch folder", () => {
+		const reason = judge({ path: q("attachments/red-before.log") })?.reason;
+
+		expect(reason).toContain(
+			"The scratch folder goes when the hypha is autolysed or regressed",
+		);
+		expect(reason).toContain("`hypha journal`");
+		expect(reason).toContain("a note in attachments/");
+	});
+
+	it("says so of raw data only, not of a checkout among attachments", () => {
+		const reason = judge({ path: q("attachments/clone/.git/HEAD") })?.reason;
+
+		expect(reason).toContain("part of a git checkout");
+		expect(reason).not.toContain("`hypha journal`");
+	});
+
 	it("judges any hypha's folder, not only one that is loaded", () => {
 		expect(
 			judge({ path: "/quests/QEST-20260101-OTHER1/scratch/x.txt" })?.instead,

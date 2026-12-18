@@ -16,7 +16,7 @@ so several asks share one connection. A direct answer also carries
 | `unwatch` | nothing; the watch with that `id` ends |
 | `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
-| `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
+| `steer` with `address` and `steer`, and `surface` where its asker says one | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there, and the `surface` the node laid where it laid one |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it; at a worker socket, what was asked of its machine's follower |
 | `carry` with `quest` and `to`, and `why` where a program asks, and `stands` where its order stands | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told, with `standsUntil` where the order stands |
 | `carry-withdrawn` with `quest` and `to` | `carried`, with `step` `withdrawn` and `sessions`, each session told that the order a program's carry left is taken back |
@@ -63,6 +63,64 @@ once the hold it parked in has ended and its session has written
 nothing since, so a link that stands tells such a park as `parked`
 to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
+A session this node holds only as a relayed stub (`Presence`, see
+The Store) is listed too once its stub says `wants` or `looks`,
+and never before. Known wrong: no node as built lists one. The
+listing, the word a watch is given of such a row, and the passing
+on of a pick for one are switched off together, and stand so until
+a desk gives a row's choices back. It is listed as a session of
+the machine its `relayedFrom` names, never `here`, under the first
+name it lists that is an address or, where none is, its id. Its
+row says its
+`title`; its `state`, which is `unreachable` once the stub is
+marked out of reach, `ended` where it lives no more or says it
+parked, `busy` where it says so and `idle` otherwise; its
+`standing`, as a session heard of this boot says it, whenever that
+time was; its `wants`, read as any presence's are, where its
+`ask` offers a choice to pick, and unsaid where it offers none,
+since only an answer picked is passed on from here; the stub
+whole as its `presence`, where its `looks` are read; and
+`picks_cross`, which no other session's record says: `true` where
+a pick made on this machine can cross to the row's session, and
+`false` where it can't. The node that passes a pick on takes it
+only by a surface this node proved made it (The Person's Marks,
+`SteerPassed`), so the word is `true` only where this node can
+prove a surface at all: the machine declares a program as proving
+its surfaces (`proves_surfaces`) and its kernel tells what a
+surface is proved by: the unit a process runs in on Linux, and on
+a Mac that launchd itself started it. A reader offers a row's
+choices only where the word is `true`, and where it is `false`
+shows the row with the words that open its session. Where the
+stub says `joins`, an object that says `held`, an id a holder
+gives, and no other word, the row says that id as its `held`, and
+as its `attach` the words that open the session from a terminal
+here: `mycelium --realm REALM attach --on MACHINE ID --`, then the
+words this node's link says run a command on the machine whose
+node told the stub, asking it `mycelium --realm REALM attach --on
+MACHINE ID --through-here` ([A Held
+Session](../a-held-session.md#a-held-session)). It says no `attach`
+while no link of this node's reaches that machine, or where
+MACHINE is shaped as no machine's name, and neither where `joins`
+is anything else. It says no
+other field a session says. Its `at` is its want's own `since`,
+when the session began to ask, or, where its row says no want, the
+newest `at` a look of it says, and never when the stub came, so an
+ask keeps its time however often its stub is told again; one that
+says neither as an instant is not listed. Nor is one that names
+this machine, or one that lists no address under an id that reads
+as a source's name. A row that was listed stays listed for as
+long as its stub is told and lives, though the stub says no want
+and no look any more: it says no `wants`, and its `at` is the one
+its row last said. So a reader that keeps an ask it read of a row
+tells two apart: a session that asks no more, whose row is listed
+without the ask, and one its machine tells of no more, whose row
+is listed nowhere. The node keeps which rows it listed in its
+memory alone: one that restarts lists a stub again once it says a
+want or a look. Only the `session` kind,
+and the `cell` and `network` kinds made of what it lists, hold such
+a row, and nothing that judges, holds, joins, carries or ends a
+session reads one: a steer to its address is refused as one to no
+session. A node from before this lists none.
 A session's record says `stuck` where the node's look each minute
 found it so, or where the session says so of itself, and no such
 key where neither does: `why`, a word a reader draws by name;
@@ -529,11 +587,14 @@ though the session's presence keeps them all), `usage`, the networks it
 session's record says a book of starts names, else the orchestrator it
 names, each only as an address other than its own) with
 `started_by_from` (`book` or `presence`; only `book` is a node's word,
-as `presence` is the session's own claim; for a session elsewhere,
-`book` is its own machine's node's word as this machine's store keeps
-it, which its link writes there, so whatever can write that store can
-say it, as it can any presence, and of a worker's session it is the
-word of whoever runs on that worker, kept only of an address no other
+as `presence` is the session's own claim; of a start relayed to this
+machine, `book` names the cell the book's line keeps as asking it,
+which is the word of the node that relayed it and which nothing
+weighs (The Socket); for a session elsewhere, `book` is its own
+machine's node's word as this machine's store keeps it, which its
+link writes there, so whatever can write that store can say it, as
+it can any presence, and of a worker's session it is the word of
+whoever runs on that worker, kept only of an address no other
 machine's rows show (The Link); a hold two living sessions claim
 takes no starter from this node's book, which can't say which of them
 it started), `made_by` (who its session's record says asked for its
@@ -1269,6 +1330,23 @@ less than ten minutes ago, and any session ended here where the node's
 last look couldn't read all the `end` kind needs, or while it can't
 read which sessions are parked as this is asked.
 
+Beside `runs`, `parked` and `unknown`, and beside no other, a node
+says `carry` where the newest carry of that session from its machine
+is one it kept as failed: `{"to", "failed", "at"}`, the machine the
+session was going to, the step the carry failed at and when it was
+ordered, each as the node's record of carries says it and each text
+of 1 to 128 bytes. It is said for as far back as the node reads
+that record, seven days, and no longer once it keeps a newer carry
+of the session from that machine, and is left out where the record
+can't be read. Whoever asked the carry reads there, by the
+session's id, that it failed and at which step, where the word
+alone says of a session that carry closed only `unknown`. It
+changes no word: whoever purges reads `is` alone and purges on no
+`carry`.
+A `carry` that is no object of those three, or holds a word past
+its bound, reads as none said and fails no answer, and a node from
+before this reads the word alone.
+
 What stands here is answered before what the record keeps, so a
 session that came back runs or is parked. Whoever purges what was held
 in a session's name reads this and keeps the claim on `unknown` and on
@@ -1289,11 +1367,16 @@ machine, the node answers as above. Of another it asks that machine
 once over the link that reaches it now, waiting thirty seconds, and
 passes on what came back of the ids asked alone, an id left out as
 `{"is": "unknown"}`. That is the word of the machine a link here
-reaches under that name, which chose each word of it: nothing a node
-does goes by it, and whoever purges purges on none of it. It is passed
+reaches under that name, which chose each word of it: whoever purges
+purges on none of it, and a node goes by it in one thing alone, a
+turn it lets go on a `carry` said there (a `carry` said with `why`,
+below), taking that word unproved. It is passed
 on whole or not at all, so a word longer than 128 bytes or one a log
 line would escape, an `ended` judged by more than eight rules and an
-answer to anything else each pass on nothing. The node dials nothing
+answer to anything else each pass on nothing. A `carry` that holds
+such a word is left out alone, the word it was said beside passed
+on, and a node or an end of a link from before this leaves every
+`carry` out as it passes the answer on. The node dials nothing
 for it, a machine whose link it let rest no more than one no link
 reaches, and keeps one such ask out to a machine at a time, a second
 refused while it is. Every refusal is in words that open with the
@@ -1794,6 +1877,54 @@ of them.
 So a caller takes `not-a-steer` as final, `unreached` as nothing
 written and to be sent again, and `refused` as not known to be
 either.
+A `steer` may say `surface`, which of the person's surfaces asks
+it, as `"Steer"` may: one word, which the node keeps only where it
+proves it of the client at this connection, as it proves a
+`"Sprout"`'s, its log saying the one line of it. Then the steer's
+line bears who asked, and `steered` names the `surface` beside the
+`machine`, as `Steered` does. A word the node can't prove is
+dropped and the steer told as one that named none, `steered`
+naming the `machine` alone. A `surface` left out or `null` names
+none; one that is anything but a word of 1 to 32 lowercase
+letters is `not-an-ask`, and nothing of its steer is told. The
+node's own socket answers each refusal of a steer in words alone,
+so a client that says its surface and must tell `not-a-steer`,
+`unreached` and `refused` apart asks here. A node from before
+this reads no `surface` here and names none.
+A steer for a session this node lists only by a stub's row, which
+lives on a machine no link of this node's reaches, goes to no inbox
+here. Only a pick goes on: an answer that gives a choice an ask or
+a look showed, as the person's, which this node saw the person's
+own login make. The node hands it to the node that told the stub,
+to pass on to the machine the stub names (The Person's Marks,
+`SteerPassed`), bearing the `surface` this node proved asked
+where it proved one, and answers as that node does, the answer's
+`machine` the one the session lives on. That node passes on only
+a pick that bears a surface, and turns any other back in its own
+words, which cross the link as they came and are `refused` here,
+to the client that asked: `HERE's node didn't say which surface
+of the person's made this pick, so T passes it on to nobody: pick
+it on the desk's row, or answer on M`, T the machine whose node
+told the stub. Anything else said to such a row is `refused` and
+goes nowhere: `A lives on M, which this
+machine reaches through another's node alone, and only the shown
+choices can be picked from here: say this on M`. So is a pick the
+node didn't see the person's own login make, its log saying which
+process asked and never what it picked: `this machine's node didn't
+see the person's own login make this pick for A, so it is passed on
+to nobody: make it again here, or on M`, or the words any steer an
+agent says as the person's is refused in. And so is every pick
+made where this node can prove no surface at all, where a row
+says `picks_cross` is `false`: `HERE's node can prove no surface
+of the person's, so it passes no pick on to A on M: open that
+session's window and answer in it`. A pick that can go
+nowhere now is `unreached`, as nothing of it was written anywhere:
+where the stub says its session's machine is out of reach, where no
+link reaches the node that told it, where that node is from before
+`steers_on`, where the end of that node's link
+didn't reach its own node, and where that node says the machine is
+out of its own reach. Whatever else that node refuses is `refused`
+in its own words, which say where the person answers instead.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.
@@ -1803,7 +1934,7 @@ and before anything is taken
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)).
 A `carry` is the person's one act to carry `quest` to machine `to`,
 as a launcher asks it, and only the person's own login may ask it:
-one an agent's process asks is `refused`, as a `"Free"` is. The node
+one an agent's process asks is `refused`, as a `"Starts"` is. The node
 finds the one machine `quest`'s sessions run or are parked on, then
 runs the carry's steps itself against its own socket, or asks that
 machine's node over its link with `checked` set. It is answered once
@@ -1835,10 +1966,27 @@ carry is out is `refused`, saying that the quest holds the turn, since
 when, that it is held an hour at most and when to ask again; a
 seventeenth quest's is `refused`, saying which quest holds the oldest
 turn, since when, that sixteen are a pair's most and when to ask again.
-Both open with the quest that holds the turn, are said before anything
-is waited for, and the log says that ask: at most one line for each ask
+Both open with the hypha that holds the turn, and the log says that
+ask: at most one line for each ask
 refused, fewer where the words repeat inside the 256 lines the node
-keeps. It gives no machine the quest. Where it shares quests, a
+keeps. A pair's most is said before anything is waited for. Before
+a hypha's own turn refuses its second ask, where the machine asked
+the turn's carry answered that its node carries it on, the node
+asks that machine once how the sessions it carried on stand
+(`StandsOn`, above), over the link that reaches it now and waiting
+thirty seconds at the most. A `carry` that machine says of one of
+them, to the machine the turn's carry goes to, lets the turn go:
+the log says whose word did, and the ask is made as any is. The
+word is taken unproved, and gains its sayer only that it is asked
+the carry again, which it judges by its own rules. Its node kept
+the order
+before it answered, so the `carry` it says after is of that order
+or a later one. Where that machine can't be asked, answers nothing
+in time or says no such `carry`, the refusal stands, said once that
+ask has ended; a turn whose carry that machine never answered, and
+one this node carries on itself, is let go by no such word, and
+its second ask is refused at once.
+It gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
 gifts read then, is `refused` before any worker machine is asked, since
 what a session wrote of the quest there wouldn't come here; the refusal
@@ -2711,7 +2859,7 @@ so nobody is asked for what they already did. A probe that says not
 done, can't tell, or isn't known keeps it. While any act shown may
 yet change, the kind's watchers are told again every 30 seconds, so
 one done since is seen gone with no change to its file. The node's
-own judgements, such as who orchestrates a quest, read every record.
+own judgements, such as which quest holds a session, read every record.
 A program that can't run is said in the node's log once, and every
 wait on it stays. The probes:
 

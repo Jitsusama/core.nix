@@ -531,6 +531,9 @@ async fn a_sprout_says_a_surfaces_words_were_typed_only_as_the_program_proved_to
 
 // An agent's asker is refused the word in its own sentence,
 // whatever surface it names and whatever its process is proved.
+// A node off Linux reads no asker's folders, so it refuses an
+// agent's sprout before it weighs the word: there the sentence is
+// that refusal's own, and only that it is refused is held.
 #[tokio::test]
 async fn an_agents_sprout_says_its_words_were_typed_of_no_surface() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -543,10 +546,16 @@ async fn an_agents_sprout_says_its_words_were_typed_of_no_surface() {
     let typed = json!({"surface": "launcher", "typed_here": true});
     let answer = sprouted(&skiff, sprout_saying(&dir, &typed)).await;
     let said = answer.pointer("/Refused/why").or_else(|| answer.get("Err"));
-    assert_eq!(
-        said,
-        Some(&json!(TYPED_AN_AGENTS)),
-        "wanted an agent's sprout that says its words were typed refused so: {answer}"
+    if cfg!(target_os = "linux") {
+        assert_eq!(
+            said,
+            Some(&json!(TYPED_AN_AGENTS)),
+            "wanted an agent's sprout that says its words were typed refused so: {answer}"
+        );
+    }
+    assert!(
+        said.is_some_and(Value::is_string),
+        "wanted an agent's sprout that says its words were typed refused: {answer}"
     );
     assert!(
         !dir.join("given").exists(),

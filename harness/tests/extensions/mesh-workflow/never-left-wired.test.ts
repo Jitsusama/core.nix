@@ -340,7 +340,7 @@ describe("a whole session carried from a folder that keeps a fact under no quest
 });
 
 describe("an order that holds its room's word, steered into a whole session", () => {
-	const ROOM = "v2s-gcp-provider-lane-1";
+	const ROOM = "skiff-cloud-room-lane-1";
 
 	// The order looks at the session's trees by the word, twice, and
 	// then hands its carry over: handed the room's name alone there, the

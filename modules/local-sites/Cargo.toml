@@ -17,13 +17,13 @@ daemon-serve = { path = "../daemon-serve" }
 # A request's head, read where it was only peeked, so a feed's handshake
 # still finds it.
 httparse = "1.10.1"
+# poll(2), which std has no word for: a page's connection waits on its
+# page and on the lines owed to it at once (src/turn.rs). The tests use
+# it too, for listen(2) with a backlog they choose
+# (tests/serve/stand_in.rs).
+libc = "0.2.191"
 serde_json = "1.0.154"
 # A page's feed, over a WebSocket on a plain thread per page, as every
 # daemon here serves a client; only the handshake and frames, no TLS,
 # since it's loopback.
 tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
-
-[dev-dependencies]
-# listen(2) with a backlog the tests choose, which std has no word for: the
-# stand-in for a socket that takes no connection (tests/serve/stand_in.rs).
-libc = "0.2.191"

@@ -219,14 +219,14 @@ QtObject {
                     .map(step => Math.round(step.ms / Trots.TICK)))], [true, true, 6]);
         const goes = frames(shown(from, "under", 240, { faces: -1 }, other.done));
         expect("as she's whole on her new top he wags once, is up and hops: beside her inside "
-            + "four seconds of her landing by either end, where it was six and a half; sat at "
+            + "4.3 seconds of her landing by either end, where it was six and a half; sat at "
             + "her end he's up, round and down into his squat with no stand between",
             [acts(goes).slice(0, 4), goes.filter(on => /Wag$/.test(on.pose)
                 && on.up === 434).length, goes.length,
                 acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
                 frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
-            [["SatWag", "SittingDown", "trots", "Squatting"], 6, 227,
-                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 234]);
+            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 253,
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 258]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
@@ -236,11 +236,11 @@ QtObject {
                 level.done.puppy.waits],
             [Array(6).fill("SatLooking"), null, null, "puppyPostingSat", true]);
         const blink = Posts.idles(other.done, 0.3, Ledge.pace);
-        expect("and at most of his rests he blinks, 150 ms, where he sat with a dead stare",
+        expect("and at most of his rests he blinks, shut quicker than open, where he sat with a "
+            + "dead stare",
             [frames(blink).map(on => on.pose), Posts.idles(other.done, 0.6, Ledge.pace),
                 blink.done.puppy.lifted],
-            [["SatLidded", "SatLidded", "SatLidded", "SatShut", "SatShut", "SatShut", "SatLidded",
-                "SatLidded", "SatLidded", "Sat"], null, 434]);
+            [Array(8).fill("SatShut").concat(Array(8).fill("SatLidded"), ["Sat"]), null, 434]);
         // Where the letter is in his square: its top edge's row and the
         // column it ends at, as glyphs.nix says of each drawing's jaws.
         const jaws = (all, pose) => {
@@ -276,11 +276,11 @@ QtObject {
         expect("to the end, turned to face the window and straight down into his "
             + "squat, back off it and down",
             [told(all.slice(0, lands + 12)).filter(pose => !/^[A-D](On)?$/.test(pose)),
-                all.slice(first - 10, first - 6).every(on => on.pose === "Veering"),
+                all.slice(first - 11, first - 7).every(on => on.pose === "Veering"),
                 all.slice(0, first).filter(on => on.pose === "Squatting").length,
                 [-3, -1, 0, 4, 9, 13].map(at => all[turn + at].x - all[turn - 4].x)],
             [["Veering", "About", "Veering", "Squatting", "DroppingA", "DroppingB", "Landing",
-                "Wag"], true, 6, [2, 2, 4, 6, 7, 8]]);
+                "Wag"], true, 7, [2, 2, 4, 6, 7, 8]]);
         expect("he faces the window all the way down and never goes backward but off the edge",
             [air.every(on => on.faces === -1), air[0].x > all[first - 1].x,
                 Math.max(...air.map(on => on.x)), air[air.length - 1].x,
@@ -303,14 +303,14 @@ QtObject {
         expect("the rows he may rise past a screen's top are read off his drawings, none cut off",
             Object.keys(drawn).map(part => least(part) - Leaps.CLEAR[part]), [0, 0, 0, 0, 1, 0, 0]);
         const down = all.slice(lands);
-        expect("he lands whole on her top's end, five frames of landing, his bag settling",
-            [down[0].x, down[0].up, down.slice(0, 5).every(on => on.pose === "Landing"),
-                down[5].pose, down[down.length - 1].x, down[down.length - 1].pose],
+        expect("he lands whole on her top's end, seven frames of landing, his bag settling",
+            [down[0].x, down[0].up, down.slice(0, 7).every(on => on.pose === "Landing"),
+                down[7].pose, down[down.length - 1].x, down[down.length - 1].pose],
             [192, 0, true, "Wag", 44, "B"]);
         const rise = frames(shown(packed("under", 300, { side: 1 }), "over", 240, {}));
         const sprung = rise.filter(on => on.up !== -434 && on.up !== 0);
         const start = rise.indexOf(sprung[0]);
-        expect("going up he gathers ten frames, is out from under the window over him before "
+        expect("going up he gathers seven frames, is out from under the window over him before "
             + "he's higher than his drawing is clear, springs beside the side and comes in "
             + "over the top",
             [rise.slice(0, start).filter(on => on.pose === "Squatting").length,
@@ -319,7 +319,7 @@ QtObject {
                 Math.max(...sprung.map(on => on.up)),
                 sprung.filter(on => on.x < 224 && on.up < -217)
                     .every(on => on.up + 434 <= clear(on))],
-            [10, ["Springing", "Tucked", "Reaching"], true, 10, true]);
+            [7, ["Springing", "Tucked", "Reaching"], true, 10, true]);
     }
 
     // Between the rows of a stack he goes round by the screen's edge
@@ -409,6 +409,21 @@ QtObject {
         expect("he waits there sat, turned out the way he'll go, and never past his run-up",
             [wait[wait.length - 1].pose, wait[wait.length - 1].faces, wait[wait.length - 1].x,
                 Math.max(...wait.map(on => on.x))], ["Sat", 1, 62, 62]);
+        // On the floor with her, as where they fell together, his way to
+        // the edge may lie through her.
+        const floored = (her, over) => frames(Posts.shows(Waits.raised(Mail.relaid(
+            grounded.packs.done, low.side, low.puppy), low.puppy.lifted),
+        Object.assign({ along: "there waits" }, off, { side: low.side }),
+        paced(Letters.laid(laidOn("loneOver", 650, { side: low.side })), { chase: {
+            legs: low.legs, her, over, left: 9000, pace: 2, waits: true, faces: -1 } })))
+            .map(on => on.x);
+        expect("waiting on the floor to go round he's never past her while she's on the "
+            + "floor before him: the bag's place short of her on his side, and only "
+            + "turned about where he's nearer; she up on her top or behind him, he goes "
+            + "his run-up short of the edge, under her",
+            [[300, -868], [100, -868], [300, 0], [0, -868]].map(([her, over]) =>
+                [Math.min(...floored(her, over)), Math.max(...floored(her, over))]),
+            [[43, 224], [40, 43], [43, 612], [43, 612]]);
     }
 
     // To the next column's lower window and back up: forward all the way.

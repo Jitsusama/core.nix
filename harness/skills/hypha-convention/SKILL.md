@@ -169,6 +169,18 @@ is usually filing a follow-up or a ramus for later or for
 another session: `extend` the new hypha to work on it
 here, or `inoculate` it to give it a session of its own.
 
+A hypha has one live session, its cell, whose purpose is
+the hypha's. `extend` and `inoculate` refuse to put a
+second live session on one, a handover apart: a session
+that takes over once the earlier one has ended. So a
+piece of a hypha's work never goes to a second session on
+it. Germinate a ramus under the hypha, with a title naming
+the piece and a note saying what done is, then `inoculate`
+the ramus. Where `inoculate` starts nothing or is refused,
+as from a cloud machine, start the piece with `mesh_sprout`
+and name no hypha for it to extend: its session makes a
+hypha of its own, named for the piece.
+
 ## When to Colonise a Document
 
 Plans, research, briefs and reports live as documents
@@ -259,9 +271,15 @@ While a session extends a hypha, commands run with
 cloud room at a folder of its own that no group can write,
 and with Go's caches in the scratch folder too. Use
 `$TMPDIR` or `mktemp`, never a path you name in `/tmp`,
-which is refused with that remedy. `autolyse` and `regress` remove
-the whole scratch folder, so move what's worth keeping
-into `attachments/` first. A write to any hypha's scratch
+which is refused with that remedy. A move to another
+machine takes the scratch folder and leaves `$TMPDIR`
+behind, so put what a later step reads in the scratch
+folder. `autolyse` and `regress` remove
+the whole scratch folder, so first move what a document
+cites into `attachments/`. Raw data never goes there,
+however small: of a run's log kept as evidence, quote the
+lines that carry the claim in the Journey entry, or write
+them as a note in `attachments/`. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While
 a plan is foraged or colonised, only edits to tracked code
 in the hypha's own trees wait for `fruit` (any tree, while
@@ -399,7 +417,8 @@ changes anything:
   `force` would use; pass `layout` (window, tab or pane),
   `terminal` or `nesting` to change it for this call, and
   leave them out to follow the person's settings.
-- `inoculate` starts a session on a hypha, in a terminal
+- `inoculate` starts a session on a hypha no live session
+  extends, in a terminal
   in the person's default layout; `layout` names another.
   Pass `dryRun` to see where it would open first.
 
@@ -515,6 +534,13 @@ brings in is paid for on every turn after it, so a shell
 is refused with the `show` call that answers it. Asked
 again, it goes through, for the rare time the raw file is
 what you need.
+
+A hypha another machine keeps is read with `show` through
+this machine's node, and never written here. A document of
+it is read in one call by naming its hypha before it
+(`id: F0BKO3/PLAN-20261128-IIMUVI`), what it attaches is
+listed with `id: F0BKO3/attachments`, and one attachment
+is read by the name that list gives.
 
 Ending a hypha cascades so it leaves nothing live behind:
 its growth drops to `latent` and every document still
