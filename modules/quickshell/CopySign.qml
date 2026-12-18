@@ -11,7 +11,8 @@ pragma Singleton
 //
 // It is the shell's own line and no notice: the notices daemon keeps what
 // it's sent and may knock for it, and a copy is neither kept nor rung for.
-// It lays no row and counts nowhere. Each ask is one line in the journal.
+// It lays no row and counts nowhere. Each ask is one line in the journal,
+// and a sign that went with no frame of it seen one more.
 //
 // Whether he could see it is read where the want bell reads it: his away
 // mark and the lock from Sessions, a call heard on this machine from
@@ -33,8 +34,11 @@ Singleton {
     property var line: null
     // The ask that line signs, for what the journal says of it after.
     property var signed: null
+    // Whether a frame of that sign has been seen, as its line says of the
+    // frames niri shows (CopySignLine.qml).
+    property bool seen: false
     // How many signs have been put up, so one that takes another's place
-    // begins a moment of its own.
+    // begins a moment of its own, unseen until a frame of its own is.
     property int raised: 0
 
     // What the shell answers an act that says the session at `address`
@@ -45,13 +49,16 @@ Singleton {
             console.warn(Sign.refused(ask.lacks));
             return Sign.UNSIGNED;
         }
+        const casts = [Niri.castsHeard, Niri.casts, Recorder.windowSession];
         const why = Sign.dropped({
             away: Sessions.markedAway,
             locked: Sessions.behindTheLock,
             calling: CallHeard.on,
-            shared: Shared.hidden(Niri.castsHeard, Niri.casts, Recorder.windowSession)
+            shared: Shared.hidden(...casts)
         });
-        console.info(Sign.said(ask, why));
+        if (why === "")
+            root.gone();
+        console.info(Sign.said(ask, why, Shared.why(...casts)));
         if (why === "") {
             const name = Sign.named(Sessions.running.concat(Sessions.parked), ask.address,
                 presence => Sessions.named(presence));
@@ -62,13 +69,31 @@ Singleton {
         return Sign.answer(why);
     }
 
-    // The sign's moment is over, which puts it down. One no frame of was
-    // `seen` in it is said in the journal, which otherwise says only that
-    // it was shown: a screen that showed nothing of it for its most left
-    // the copy unseen all the same.
-    function spent(seen) {
-        if (root.line !== null && !seen)
+    // Whether a `frame` niri says it showed is one of the sign that's up,
+    // which took the line when `after` was the newest frame its window had
+    // begun (CopySign.js's ownFrame).
+    function ownFrame(frame, after) {
+        return Sign.ownFrame(frame, after);
+    }
+
+    // A frame of the sign that's up was seen.
+    function frameSeen() {
+        root.seen = root.line !== null;
+    }
+
+    // The sign that's up goes, as its moment is spent or another copy's
+    // takes its place. One no frame of was seen is said in the journal,
+    // which otherwise says only that it was shown: a screen that showed
+    // nothing of it left the copy unseen all the same.
+    function gone() {
+        if (root.line !== null && !root.seen)
             console.warn(Sign.unseen(root.signed));
+        root.seen = false;
+    }
+
+    // The sign's moment is over, which puts it down.
+    function spent() {
+        root.gone();
         root.line = null;
     }
 

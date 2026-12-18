@@ -85,7 +85,18 @@ export type OwnLineHow = "typed" | "outside" | "look" | "skill" | "start";
  * says so between the two halves, as most cells' sprouts do.
  */
 const SPROUT_OPENS =
-	/^The (?:person|cell \S+) sprouted this session(?:, naming \S+ as the cell the work comes from,)? from /;
+	/^The (person|cell \S+) sprouted this session(?:, naming \S+ as the cell the work comes from,)? from /;
+
+/**
+ * Whether `words` open as a cell's sprout opens the session it
+ * starts: the node's prose of a cell's ask, which nobody typed and
+ * which holds no ask of the person's. One that says the person
+ * sprouted the session answers no: its words are their ask, and
+ * whether they are behind that start is its node's to say.
+ */
+export function cellSproutOpens(words: string): boolean {
+	return SPROUT_OPENS.exec(words)?.[1]?.startsWith("cell ") === true;
+}
 
 /**
  * How `words`, a line a session read as the person's, came, and the

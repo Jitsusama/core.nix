@@ -39,6 +39,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
+import { nodesMycelium } from "../../lib/mesh/nodes-program.ts";
 import type { HostRoster } from "./roster.ts";
 
 /**
@@ -144,7 +145,7 @@ export function wakeHandOff(options: {
 		async runs(entry) {
 			let listed: string;
 			try {
-				listed = await run("mycelium", ["--realm", realm, "held"], {
+				listed = await run(nodesMycelium(), ["--realm", realm, "held"], {
 					cwd: tmpdir(),
 					timeoutMs: HELD_READ_MS,
 				});
@@ -166,7 +167,7 @@ export function wakeHandOff(options: {
 		},
 		async start(entry) {
 			await run(
-				"mycelium",
+				nodesMycelium(),
 				[
 					"--realm",
 					realm,

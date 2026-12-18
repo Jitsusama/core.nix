@@ -25,8 +25,13 @@
  * quests that can't be read, a record of proposed changes or a file
  * of what waits that is there and can't be read are each not known.
  * Known as none: no folder of the quest's, no README in it, no
- * primary plan named, a plan with no box or every box checked, no
- * record of changes and no file of what waits.
+ * primary plan named, a plan that is sporulated, whatever boxes it
+ * holds, a plan with no box or every box checked, no record of
+ * changes and no file of what waits. An aborted plan's boxes are
+ * none too, but only once something the quest delivered is known to
+ * have reached the person ({@link reachedThem}): a plan given up
+ * does not by itself make its quest landed
+ * (lib/internal/quest/documents/plan-drift.ts).
  */
 
 import { readdirSync } from "node:fs";
@@ -58,7 +63,11 @@ export interface OpenPlaces {
  * nothing known of one that could not be read.
  */
 export interface OpenOnQuest {
-	/** Items of its primary plan left unchecked. */
+	/**
+	 * Items of its primary plan left unchecked: none of a sporulated
+	 * plan's, and none of an aborted plan's once something of the quest's
+	 * reached the person.
+	 */
 	readonly planUnchecked: number | undefined;
 	/** Which file left the plan's items not known, where they are not. */
 	readonly planUnread?: "readme" | "plan";
@@ -106,6 +115,18 @@ function liveUnder(index: QuestIndex, quest: string): number {
 }
 
 /**
+ * Whether something the quest delivered is known to have reached the
+ * person, as `undelivered` counts what it merged: a change on trunk
+ * that is on every machine of theirs built from its repository. Not
+ * where nobody asked their machines, since nothing is known then.
+ */
+export function reachedThem(undelivered: Undelivered | undefined): boolean {
+	if (undelivered === undefined) return false;
+	const { landed, notOn, unread } = undelivered;
+	return landed - notOn.length - unread > 0;
+}
+
+/**
  * What stands open on `quest`, read from `places`. No plan item is
  * counted where no folder of the quest's is given, and the quests
  * under it are not known where the quests could not be read. What it
@@ -117,7 +138,9 @@ export function openOnQuest(
 	quest: string,
 	undelivered?: Undelivered,
 ): OpenOnQuest {
-	const left = places.questDir ? primaryPlanLeftIn(places.questDir) : undefined;
+	const left = places.questDir
+		? primaryPlanLeftIn(places.questDir, reachedThem(undelivered))
+		: undefined;
 	const drift = left?.known ? left.drift : undefined;
 	return {
 		planUnchecked:

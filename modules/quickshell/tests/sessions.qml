@@ -2455,8 +2455,14 @@ ShellRoot {
     function bellAsksTheFocus(live, bells, heardAnew) {
         const kept = { listed: Niri.windows, current: Niri.current, pid: Sessions.kittyPidRead };
         const p = Quickshell.env("PORTAL_PID");
+        // A browser's window among them, as the one that had his keys on
+        // 2026-12-18 while a bell rang rightly, and a portal the launcher
+        // opened: what is said under each is read from the journal.
+        const far = Sessions.portalNamed("FARAWY");
         Niri.windows = Object.assign({}, kept.listed,
-            { "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" } });
+            { "90": { id: 90, pid: 900, title: "zsh", opened: "kitty" },
+                "8": { id: 8, pid: 213705, title: "Inbox", opened: "google-chrome" },
+                "77": { id: 77, pid: 4242, title: "Far", opened: far } });
         Sessions.kittyPidRead = "4242";
         const rows = [
             ["its own window has the keys", live.window.id, "", 0],
@@ -2464,11 +2470,14 @@ ShellRoot {
             ["that portal shows another cell", 90, `OUTRCH ${p}\n`, 1],
             ["the line naming its cell is no running portal's", 90, "LIVE01 1\n", 1],
             ["a terminal with the keys holds no portal", 90, "", 1],
+            ["a browser has the keys, where no portal is typed", 8, "", 1],
+            ["a portal the launcher opened shows another cell", 77, "", 1, `OUTRCH ${p}\n`],
             ["no window has the keys", null, `LIVE01 ${p}\n`, 1]
         ];
-        const got = rows.map(([, current, says]) => {
+        const got = rows.map(([, current, says, , onFar]) => {
             Niri.current = current;
             shownInKitty.setText(says);
+            shownOnFar.setText(onFar ?? "");
             const before = bells();
             return heardAnew() - before;
         });
@@ -2734,19 +2743,27 @@ ShellRoot {
         // no bell above rang under: a window no file is read for, by each
         // reason none is, one named a portal's apart from any other of a
         // session's; and one niri names that the shell holds no record of,
-        // apart from no window at all.
-        const unreadFor = (portals, classed, pid) => ({ focused: "91", window: 91, name: "",
-            unread: SessionWindows.unread(portals, classed, pid, "700") });
-        const keys = [unreadFor(true, true, "800"), unreadFor(false, true, "700"),
-            unreadFor(false, false, ""), unreadFor(false, false, "700"),
-            { focused: "91", window: 91, name: "",
-                unread: SessionWindows.unread(true, true, "800", "") },
-            { focused: "92", window: null }, { focused: "", window: null },
-            { focused: "90", window: 90, name: "kitty-900", said: true, cell: "", doubt: "gone" },
-            { focused: "90", window: 90, name: "kitty-900", said: true, cell: "OUTRCH" }]
+        // apart from no window at all. Each of these is kitty's by the
+        // app id it opened under, kitty's own name or a session's class,
+        // and is said by its number alone.
+        const portal = Sessions.portalNamed("FARAWY");
+        const unreadFor = (app, pid, kitty) => ({ focused: "91", window: 91, app, name: "",
+            unread: SessionWindows.unread(Sessions.aPortalsName(app), app.startsWith("pi-"), pid,
+                kitty ?? "700") });
+        const typed = { focused: "90", window: 90, app: "kitty", name: "kitty-900" };
+        const opened = { focused: "77", window: 77, app: portal, name: "FARAWY" };
+        const reads = [{ said: false, cell: "", doubt: "" },
+            { said: true, cell: "", doubt: "gone" }, { said: true, cell: "OUTRCH", doubt: "" }];
+        const keys = [unreadFor(portal, "800"), unreadFor("pi-session.4", "700"),
+            unreadFor("kitty", ""), unreadFor("kitty", "700"), unreadFor(portal, "800", ""),
+            { focused: "92", window: null }, { focused: "", window: null }]
+            .concat(reads.map(read => Object.assign({}, typed, read)),
+                reads.map(read => Object.assign({}, opened, read)))
             .map(SessionWindows.keysSaid);
         const rang = "sessions: as it rang window 91 had the keys, no portal's file read for it, ";
-        expect("a bell that rang says which window had the keys and what its file gave",
+        const his = "sessions: as it rang window 90 had the keys, its portal's file kitty-900 ";
+        const ours = "sessions: as it rang window 77 had the keys, its portal's file FARAWY ";
+        expect("a bell that rang says which window of kitty's had the keys and what its file gave",
             JSON.stringify(keys) === JSON.stringify([
                 `${rang}named a portal's but drawn by another than the sessions' terminal`,
                 `${rang}opened under a session's class`, `${rang}of no pid niri says`,
@@ -2754,10 +2771,43 @@ ShellRoot {
                 `${rang}named a portal's while the sessions' terminal's pid is unread`,
                 "sessions: as it rang window 92 had the keys, one the shell holds no record of",
                 "sessions: as it rang no window had the keys",
-                "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
-                    + "not believed, its pid running nothing",
-                "sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
-                    + "showing OUTRCH"]), JSON.stringify(keys));
+                `${his}saying nothing`, `${his}not believed, its pid running nothing`,
+                `${his}showing OUTRCH`, `${ours}saying nothing`,
+                `${ours}not believed, its pid running nothing`, `${ours}showing OUTRCH`]),
+            JSON.stringify(keys));
+        // A window that opened under any other app id is named by it and
+        // said not kitty, and what is read for it is said as the file a
+        // portal would write, never as its portal's: on 2026-12-18 his
+        // browser, window 8 of pid 213705, had the keys as a bell rang
+        // rightly, and its line, of its portal's file kitty-213705 saying
+        // nothing, was read by three cells as a portal's file found empty.
+        // A kitty he starts under a class of his own is such a window too,
+        // its file read as ever, so one showing a cell is a portal typed
+        // there. Where no file is read the cause is said as one. The app
+        // id is its program's to choose, so it is said plainly, cut at 64
+        // characters, and as none where it is empty.
+        const browser = { focused: "8", window: 8, app: "google-chrome", name: "kitty-213705" };
+        const classed = { focused: "12", window: 12, app: "scratch", name: "kitty-555" };
+        const others = [Object.assign({}, browser, reads[0]),
+            Object.assign({}, classed, reads[1]), Object.assign({}, classed, reads[2]),
+            Object.assign(unreadFor("google-chrome", ""), { focused: "8", window: 8 }),
+            Object.assign(unreadFor("google-chrome", "700"), { focused: "8", window: 8 }),
+            Object.assign({}, browser, reads[0], { app: "a b\u001b[1m\nc" }),
+            Object.assign({}, browser, reads[0], { app: "" }),
+            Object.assign({}, browser, reads[0], { app: "x".repeat(65) })]
+            .map(SessionWindows.keysSaid);
+        const named = app => `sessions: as it rang window 8 (${app}) had the keys, not kitty by `
+            + "its app id, the file a portal there would write, kitty-213705, saying nothing";
+        const scratch = "sessions: as it rang window 12 (scratch) had the keys, not kitty by "
+            + "its app id, the file a portal there would write, kitty-555, ";
+        const none = "sessions: as it rang window 8 (google-chrome) had the keys, not kitty by "
+            + "its app id, and no portal's file was read for it, since ";
+        expect("a bell that rang names a window that isn't kitty's by its app, and no portal's",
+            JSON.stringify(others) === JSON.stringify([named("google-chrome"),
+                `${scratch}not believed, its pid running nothing`, `${scratch}showing OUTRCH`,
+                `${none}niri says no pid of it`, `${none}the sessions' terminal draws it`,
+                named("a?b??1m?c"), named("no app id"), named(`${"x".repeat(64)}...`)]),
+            JSON.stringify(others));
     }
 
     // A node out of reach refuses a wake at once, inside wake(), so that

@@ -855,6 +855,36 @@
       "glyph": "reply"
     },
     {
+      "id": "on:waiting:passed",
+      "in": "on:waiting",
+      "name": "An Answer Kept and Used",
+      "glyph": "look",
+      "said": {
+        "kind": "an answer kept and used",
+        "side": "used {used} \u00b7 you answered {answer} {answered}",
+        "sideWhen": "used {used} \u00b7 you answered {answered}",
+        "sideTwice": "may have run twice \u00b7 used again {used} \u00b7 you answered {answer} {answered}",
+        "sideTwiceWhen": "may have run twice \u00b7 used again {used} \u00b7 you answered {answered}",
+        "why": "the agents daemon kept your answer and gave it to the same ask once its session raised it again",
+        "twice": "the agents daemon gave this answer once before, and no word of its session says it read it"
+      }
+    },
+    {
+      "id": "on:waiting:passed:used",
+      "in": "on:waiting",
+      "name": "Used"
+    },
+    {
+      "id": "on:waiting:passed:why",
+      "in": "on:waiting",
+      "name": "Why It Was Used"
+    },
+    {
+      "id": "on:waiting:passed:twice",
+      "in": "on:waiting",
+      "name": "May Have Run Twice"
+    },
+    {
       "id": "for-you:kind:to-do",
       "in": "on:waiting",
       "name": "To-Dos",
@@ -1103,6 +1133,11 @@
       "id": "on:waiting:history:looks",
       "in": "on:waiting:history",
       "name": "Looks"
+    },
+    {
+      "id": "on:waiting:history:passed",
+      "in": "on:waiting:history",
+      "name": "Answers Kept and Used"
     },
     {
       "id": "on:waiting:history:elsewhere",

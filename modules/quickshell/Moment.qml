@@ -4,7 +4,9 @@
 // a screen slow to draw it went before it was seen, as the desktop test's
 // did on builders drawing a frame in 1.3 to 2 s (17 and 18 November). One
 // whose frame is never said shown is spent ten seconds after it last
-// began, so a screen that never tells can't keep it up. Plain QtQuick, so
+// began, so a screen that never tells can't keep it up; one first shown
+// late in those ten seconds still lasts its moment from that frame, since
+// what it shows was never seen before it. Plain QtQuick, so
 // modules/quickshell/tests/meter-moment.qml times it in Qt's own engine.
 import QtQuick
 
@@ -30,6 +32,16 @@ Item {
             last.restart();
     }
 
+    // Begins it anew, as another took the place of what it times while
+    // it showed (CopySignLine.qml): no frame of the new one has been shown,
+    // however many of the old were, so it waits for one as at first.
+    function afresh() {
+        seen = false;
+        last.stop();
+        if (showing)
+            cap.restart();
+    }
+
     // A frame of it was shown.
     function shown() {
         if (showing)
@@ -45,8 +57,10 @@ Item {
             cap.stop();
     }
     onSeenChanged: {
-        if (seen)
-            last.restart();
+        if (!seen)
+            return;
+        cap.stop();
+        last.restart();
     }
 
     Timer {

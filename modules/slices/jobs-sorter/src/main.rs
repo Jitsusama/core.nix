@@ -168,6 +168,7 @@ mod strays;
 mod swap_in;
 mod tiers;
 mod whose;
+mod wrote;
 
 use std::collections::{HashMap, HashSet};
 use std::ffi::{c_int, c_long};

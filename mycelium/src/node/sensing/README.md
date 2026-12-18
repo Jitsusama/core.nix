@@ -9,7 +9,10 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
 - `let_go.rs`: units the machine that made an agents' machine shut,
   let go so it is asked of them once more. One a cell is refused
   stays kept and is asked of at once, its cells refused till the
-  answer; one no cell is refused is forgotten.
+  answer; one no cell is refused is forgotten. A unit stays named as
+  refused for an hour after a cell was last refused it, so a cell
+  that goes and comes back, as its session starts again, is refused
+  as it was.
 - `moved.rs`: the lines saying what moved of a cell's senses from one
   gathering to the next. A sense taken that a look then leaves out
   waits and is said by the look's line alone, and taken again is said
@@ -24,6 +27,11 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   gathering holds as parked is asked once by the node when a record of
   its own moves, and woken by its park's wake file: 0 to 30 s after the
   move, and at most once in 120 s, naming every unit that moved since.
+  A park newly held is woken too by a move its cell was never shown,
+  as one made between its last read and the gathering that first
+  holds its park. A move a lane alone said wakes it once the node's
+  own word or, on an agents' machine, its maker's says the same, and
+  that machine is asked of each such unit a parked cell senses.
 - `rolled.rs`: the session a cell's log rolled over from, as its
   presence names it and only where that one has gone.
 - `sensed_by.rs`: what a receptor's record says the node counted of

@@ -1426,8 +1426,8 @@ describe("reaching the person", () => {
 		await pi.goAway();
 
 		hold({ guard: "pr", title: "Open PR #1" });
-		await pi.runEnds("Blocked: needs your npm one-time password.");
 		for (let i = 0; i < 3; i++) await pi.runEnds("Hmm.", 0);
+		await pi.runEnds("Blocked: needs your npm one-time password.");
 		hide();
 
 		// Resting is no want, so it still says so, quietly.
@@ -1705,14 +1705,14 @@ describe("saying what it wants of the person", () => {
 		]);
 	});
 
-	it("says a Blocked: again while away once a run between ended with nothing left", async () => {
+	it("says a Blocked: again while away once a run between said it was over", async () => {
 		const pi = activate();
 		pi.wakeable("a Needs You item, npm-otp, not yet settled");
 		await pi.fire("session_start");
 		await pi.goAway();
 
 		await pi.runEnds("Blocked: needs your npm one-time password.");
-		await pi.runEnds("A peer lent one.\n\nDone: published.");
+		await pi.runEnds("A peer lent one.\n\nDone: no longer blocked, published.");
 		await pi.runEnds(
 			"It lapsed.\n\nBlocked: needs your npm one-time password.",
 		);
@@ -1754,7 +1754,7 @@ describe("saying what it wants of the person", () => {
 		]);
 	});
 
-	it("takes a Blocked run's want back when a later run, sent back or woken, ends otherwise", async () => {
+	it("takes a Blocked run's want back when a later run, sent back or woken, says it is over", async () => {
 		const pi = activate();
 		pi.wakeable("a Needs You item, npm-otp, not yet settled");
 		await pi.fire("session_start");
@@ -1762,7 +1762,7 @@ describe("saying what it wants of the person", () => {
 
 		await pi.runEnds("Blocked: needs your npm one-time password.");
 		expect(desktop.filter(Boolean), "its notice is up").toHaveLength(1);
-		await pi.runEnds("A peer lent one.\n\nDone: published.");
+		await pi.runEnds("A peer lent one.\n\nDone: no longer blocked, published.");
 
 		expect(saidOf(pi.wants)).toEqual([
 			["blocked", "needs your npm one-time password."],
@@ -1863,14 +1863,14 @@ describe("saying what it wants of the person", () => {
 
 	// On 30 November cells waiting only on a peer wrote "Blocked: nothing
 	// needs Joel", and showed as asks for him.
-	it("reaches nobody for a run that rests waiting, and takes back a Blocked before it", async () => {
+	it("reaches nobody for a run that rests waiting, and takes back a Blocked it says is over", async () => {
 		const pi = activate();
 		pi.wakeable("a question awaiting an answer");
 		await pi.fire("session_start");
 		await pi.goAway();
 
 		await pi.runEnds("Blocked: needs your npm one-time password.");
-		await pi.runEnds("Asked 1OGSE7.\n\nWaiting: 1OGSE7's round on #12.");
+		await pi.runEnds("Waiting: no longer blocked, on 1OGSE7's round on #12.");
 
 		expect(saidOf(pi.wants)).toEqual([
 			["blocked", "needs your npm one-time password."],
@@ -1906,7 +1906,7 @@ describe("saying what it wants of the person", () => {
 
 		await pi.runEnds("Blocked: needs your npm one-time password.");
 		await pi.runEnds("Blocked: needs your npm one-time password.");
-		await pi.runEnds("Asked nobody.\n\nWaiting: #12 merging.");
+		await pi.runEnds("Waiting: no longer blocked, on #12 merging.");
 
 		expect(saidOf(pi.wants).at(-1)).toEqual(["blocked", null]);
 		expect(pi.jobs.length, "the Waiting run was sent back").toBe(2);
@@ -1940,7 +1940,7 @@ describe("saying what it wants of the person", () => {
 		expect(saidOf(pi.wants).at(-1)).toEqual(["question", null]);
 	});
 
-	it("says no question from a Waiting: line, and takes back an earlier one", async () => {
+	it("says no question from a Waiting: line, and leaves an earlier one standing", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
@@ -1949,10 +1949,7 @@ describe("saying what it wants of the person", () => {
 			"Waiting: 09:00, then ask WCJQSG whether B opens or waits?",
 		);
 
-		expect(saidOf(pi.wants)).toEqual([
-			["question", "say which of the two."],
-			["question", null],
-		]);
+		expect(saidOf(pi.wants)).toEqual([["question", "say which of the two."]]);
 	});
 
 	// On 9 December a seat's question was answered through a peer; its
@@ -2085,7 +2082,7 @@ describe("saying what it wants of the person", () => {
 		]);
 	});
 
-	for (const ending of ["Waiting: #12 merging.", "Done: merged it."]) {
+	for (const ending of ["Waiting: no longer asked", "Done: no longer asked"]) {
 		it(`takes back a question when a run away ends "${ending}"`, async () => {
 			const pi = activate();
 			await pi.fire("session_start");

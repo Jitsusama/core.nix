@@ -1,0 +1,7 @@
+{
+	"name": "ASKS_AGAIN_MS",
+	"where": "lib/mesh/nodes-program.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long after a node named no program a session may run that its socket is asked again, while the same socket stands. A node that hangs costs the caller the whole of ASKS_WITHIN_MS, so asking at each command would stall every one; at this pace a hung node costs a session 2 s in 300, under one part in a hundred, and a node that restarts is asked at once whatever this says, since its socket is bound anew."
+}

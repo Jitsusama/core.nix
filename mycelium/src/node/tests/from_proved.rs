@@ -121,15 +121,19 @@ async fn a_line_laid_in_the_store_saying_it_was_proved_is_handed_on_without_the_
         let of = |id: &str| lines.iter().find(|one| one.id == id).cloned();
         (of(&laid), of(&own.id))
     };
-    let (mut by_hand, mut proved) = read().await;
-    for _ in 0..200 {
-        if by_hand.is_some() {
-            break;
+    // The node reads the line off its own thread: the wait ends as it
+    // lists it, and the tests' patience only bounds a node that never
+    // does.
+    let listed = async {
+        loop {
+            if let (Some(by_hand), proved) = read().await {
+                break (by_hand, proved);
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        tokio::time::sleep(Duration::from_millis(20)).await;
-        (by_hand, proved) = read().await;
-    }
-    let by_hand = by_hand.expect("the node reads the line laid in its store");
+    };
+    let listed = tokio::time::timeout(PATIENCE, listed).await;
+    let (by_hand, proved) = listed.expect("the node reads the line laid in its store");
     assert_eq!(
         by_hand.rest.get(KEY),
         None,

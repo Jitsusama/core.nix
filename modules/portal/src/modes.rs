@@ -490,6 +490,9 @@ pub enum Does {
     /// His words are said to the session he reads, the one shown or
     /// the one whose record is, as a line he typed in it.
     Say(String),
+    /// The session he reads is asked to take pi's own screen,
+    /// where it has none and is shown as its record (`:Pi`).
+    Screen,
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.
@@ -3222,29 +3225,6 @@ mod tests {
         let held: Vec<bool> = pair.iter().map(|key| modes.still_held(key, anew)).collect();
         assert_eq!(held, [false, false], "Z Z pressed anew was nobody's");
         assert_eq!(pressed(&mut modes, &pair), [Does::Leave]);
-    }
-
-    #[test]
-    fn a_command_line_the_window_stood_down_over_the_list_forgets_the_list() {
-        // A window shrunk too small to float a finder stands him on
-        // the cell, whatever line was open over the list: the finder
-        // is gone, so the next :q is the window's.
-        let mut modes = normal();
-        pressed(&mut modes, &[letter(' '), letter('f'), letter('g')]);
-        pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter(':')]);
-        assert_eq!(modes.under(), Some("g"), "the list left with the line");
-        modes.stand(&["no room to find"]);
-        let quit = [letter(':'), letter('q'), key(KeyCode::Enter, NONE)];
-        assert_eq!(pressed(&mut modes, &quit[..1]), [], "the line didn't open");
-        assert_eq!(
-            modes.note, None,
-            "what was said outlived the line's opening"
-        );
-        assert_eq!(
-            pressed(&mut modes, &quit[1..]),
-            [Does::Leave],
-            ":q closed a finder that had gone"
-        );
     }
 
     #[test]

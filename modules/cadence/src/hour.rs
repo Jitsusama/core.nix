@@ -1203,6 +1203,7 @@ fn gather(
     all.extend(measures::said_none(misses, now));
     all.extend(measures::said_fixed(misses, now));
     all.extend(measures::cited::read(
+        folder,
         state_home,
         now,
         &today(now),

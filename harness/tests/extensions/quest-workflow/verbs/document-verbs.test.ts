@@ -323,7 +323,7 @@ describe("show with words no item reads", () => {
 		const result = succeeded(
 			await run({ action: "show", query: "second|old notes" }),
 		);
-		expect(result.message).toContain("under Work: - [ ] Second item");
+		expect(result.message).toContain("under Work, item 2: - [ ] Second item");
 		expect(result.message).toContain("under Notes: Old notes.");
 	});
 
@@ -454,7 +454,7 @@ describe("the outline of a document kept here", () => {
 			await run({ action: "show", id: basename(planPath, ".md") }),
 		);
 
-		expect(outline.message).toContain("Sections, with their sizes in bytes:");
+		expect(outline.message).toContain("Sections, each with its size in bytes");
 		expect(outline.message).toContain("`tick` and `section` change them.");
 	});
 
@@ -466,7 +466,7 @@ describe("the outline of a document kept here", () => {
 		);
 
 		expect(outline.message).toContain(
-			"`query` with words no item reads (`a|b` for either) lists the lines holding them.",
+			"`query` with words no item reads (`a|b` for either) lists the lines holding them, whole and numbered.",
 		);
 	});
 });

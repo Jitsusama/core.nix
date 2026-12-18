@@ -46,6 +46,10 @@ than fewer, longer ones.
   root's commands set under headings that name what each set holds,
   and the help a command typed with none of those under it prints,
   bare `mycelium` among them.
+- `helped_json.rs`: a command's help as a program reads it, the
+  terminal kit's `help/1` on one line, made from what each command
+  declares to clap and answered where a line that asks for help says
+  `--format json`, `--format jsonl` or `--json`.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `hyphae_asked.rs`: what is asked of the quests a node holds by the
@@ -140,6 +144,10 @@ than fewer, longer ones.
 - `sprout_refused.rs`: how `mycelium sprout` refuses what it never
   asks a node, or asks no more of one: as a failure, its refusal
   printed first as a socket answers one where JSON is asked for.
+- `sprout_stays.rs`: what `mycelium sprout --stays` says, why its
+  session stays on the machine it starts on, and what the command
+  says of a node from before a sprout said it; a module of
+  `sprouting.rs`.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the

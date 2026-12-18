@@ -24,7 +24,7 @@ const HESITATIONS: [&str; 13] = [
 /// `text`'s words as they're compared, heard.
 #[must_use]
 pub fn words(text: &str) -> Vec<String> {
-    // A curly apostrophe is an apostrophe, as tidy.rs reads one.
+    // A curly apostrophe is an apostrophe, as dictation's tidy.rs reads one.
     let lower = text.to_lowercase().replace('’', "'");
     lower
         .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '-' | '_')))

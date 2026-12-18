@@ -3504,6 +3504,51 @@ def test_a_kept_opening_into_a_place_has_only_its_own_source_follow_first(
     )
 
 
+@pytest.mark.parametrize("place", [LEADS, "capture"])
+def test_a_place_opened_whole_has_only_its_own_source_follow_first(
+    shell: Shell, place: str
+) -> None:
+    """A chord into a place opened whole from shut has only that place's source follow first.
+
+    The first chord under a share opens its place whole, as a place a program asks for does:
+    Joel's three chords stopping a recording and the file picker asked for after each were the
+    six of sixty openings not drawn from what was kept, and each spent 14 to 20 ms of its
+    settling with every source following the open in its turn, reaching the screen 44 to 53 ms
+    from its chord (his journal, 2026-12-18). Home is kept, so the place's own source is all
+    it draws, as in a kept place's fill: only that one and Now follow before their turn to
+    wake, and the rest wake in slices after its frame.
+    """
+    shell.unshared()
+    shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    with casts_stood_in(shell, said=False):
+        since = shell.mark()
+        opened = opened_by(shell, "collection", place)
+        said = shell.log.read_bytes()[since:]
+        early = {name for names in FOLLOWED_NAMED.findall(said) for name in names.decode().split()}
+        woke: list[Json] = []
+
+        def woken(_: Json) -> bool:
+            woke[:] = [each for each in openings(shell) if each.get("nth") == opened["nth"]]
+            return bool(woke) and "slices" in woke[0]
+
+        try:
+            if early:
+                shell.launcher_until(woken)
+        finally:
+            shell.close_launcher()
+    assert not opened.get("kept"), f"the first chord under a share was drawn as kept: {opened}"
+    assert WANTED_UNFOLLOWED not in said, (
+        "a source's rows were wanted before it followed the launcher's open:"
+        f" {said.decode(errors='replace').splitlines()[-40:]}"
+    )
+    assert early == {LEADS, place}, (
+        f"opening {place} whole, these followed its open before their turn to wake: {early}"
+    )
+    slices = cast("list[Json]", woke[0]["slices"])
+    late = {name for each in slices for name in each["woke"]} - early
+    assert late, f"no other source woke after the frame of {place} opened whole: {slices}"
+
+
 def test_an_opening_begun_while_an_acts_row_is_held_has_only_its_source_follow_first(
     shell: Shell,
 ) -> None:

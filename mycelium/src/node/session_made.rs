@@ -15,9 +15,11 @@ mod joined;
 mod opened;
 mod passed;
 mod stubs;
+pub(super) mod written;
 
 /// What the node keeps between asks of the sessions it lists: the
-/// record last made of each, and which stubs it listed a row of.
+/// record last made of each, which stubs it listed a row of, and the
+/// line a list last wrote of each.
 #[derive(Default)]
 pub(super) struct Made {
     /// The record last made of each session ([`daemon::Made`]).
@@ -25,6 +27,9 @@ pub(super) struct Made {
     /// The stubs a row was listed of, which stay listed
     /// ([`stubs::Listed`]).
     listed: stubs::Listed,
+    /// The line a list of the sessions wrote of each
+    /// ([`written::Written`]).
+    pub(super) written: written::Written,
 }
 
 /// What a session's record is made of, and all of it: a record made of

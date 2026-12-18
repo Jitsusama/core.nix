@@ -324,6 +324,11 @@ ShellRoot {
         // His answers that reached nobody, as Agents' answersUngiven lists the
         // daemon's records of them, which a case sets.
         property var answersUngiven: []
+
+        // His answers the daemon kept and gave to the same ask raised again, as
+        // Agents' answersPassed lists the daemon's records of them, which a case
+        // sets.
+        property var answersPassed: []
     }
 
     // The launcher's placing of an answered thing, as Launcher.qml's
@@ -4715,6 +4720,102 @@ ShellRoot {
                 Sessions.wentTo],
             [true, [["xdg-open", "http://sites.localhost:8484/disk/"]],
                 [["STOODR", "read-2", "seen"]], [], null]);
+        // A look its session's presence says, its want gone, that names a place of the
+        // launcher's is shown that place from its row as its want's was (LookStands.js's
+        // record): before, only a page on the web was opened of a presence's, so once
+        // its session started again a look of Footprint that asked nothing was no row
+        // at all, and one that asked led to its session's window (V668RG, 2026-12-18).
+        // The doors are those the want's cases stand in.
+        const saidPlaceStood = [theLauncher.sources, theLauncher.toldShut,
+            theLauncher.walkTold, theLauncher.hereTold, theLauncher.stayAsked, agents.answered];
+        theLauncher.sources = placeSources.concat([placeDoors]);
+        const saidPlaceIs = one => one.id === "stood:STOODP:place-1";
+        const saidPlaced = more => {
+            now.givenLeaves({});
+            now.lookAnswers = {};
+            now.wholeTold = {};
+            Sessions.running = heldBefore[0].concat([{ address: "STOODP", title: "Session P",
+                reachable: true, presence: { session: "s-p", wants: null,
+                    quest: "QEST-1-ABCDEF", looks: [Object.assign({ id: "place-1",
+                        title: "Its Footprint", at: root.lookedAt, state: "waiting",
+                        kind: "page", target: "mycelium:footprint", asks: false,
+                        choices: [] }, more)] } }]);
+            return now.looks.waiting.concat(now.looks.reading).find(saidPlaceIs) ?? null;
+        };
+        // What a press on `look` did, as placePressed says it, with what its session was
+        // sent as his answer and whether it is his to read still. None for no look.
+        const saidPlaceTold = "The launcher couldn't show the place of your look "
+            + "\"Its Footprint\" when the person pressed it: ";
+        const saidPlacePressed = (look, goes, walked) => {
+            if (look === null)
+                return null;
+            const from = Sessions.steered.length;
+            const pressed = placePressed(look, goes, walked);
+            return { opened: pressed.opened, walk: pressed.walk, asked: pressed.asked,
+                opens: pressed.opens, told: pressed.told,
+                tells: pressed.tells.map(one => [one[0], one[1],
+                    String(one[2]).startsWith(saidPlaceTold)]),
+                sent: Sessions.steered.slice(from).map(one => [one.address,
+                    one.fields?.look, one.fields?.value]),
+                read: now.bandsAt(Date.now()).read.filter(item => item.look
+                    === "stood:STOODP:place-1").length };
+        };
+        const saidPlace = saidPlaced({});
+        root.same("a look a presence says that names a place of the launcher's is his to "
+            + "read, of that place",
+            [saidPlace?.kind ?? null, saidPlace?.target ?? null, saidPlace?.place ?? null],
+            ["page", "mycelium:footprint", "footprint"]);
+        const saidPlaceRow = saidPlace === null ? null : now.lookRow(saidPlace, Date.now());
+        const saidPlaceActs = saidPlaceRow?.verbs() ?? [];
+        const saidPlaceAct = saidPlaceRow === null ? {} : placeOpens(saidPlaceRow);
+        root.same("its row's Return shows its place with the launcher kept, its act named "
+            + "for the collection its place is in, and it ends by Clear It, as a look a "
+            + "presence says does, never Save It for Later",
+            [saidPlaceRow?.verb ?? null, saidPlaceRow?.stays ?? null,
+                saidPlaceRow?.changes ?? null, saidPlaceRow?.through ?? null,
+                saidPlaceAct.name ?? null, saidPlaceAct.wordsId ?? null,
+                saidPlaceActs.some(act => act.name === "Save It for Later"),
+                saidPlaceActs.some(act => act.name === "Clear It")],
+            ["show", true, false, true, "Show in Agents", "verb:on:look:place", false, true]);
+        root.same("pressed, it is shown inside the launcher and never by the desktop, its "
+            + "session is told he saw it, and it leaves his list",
+            saidPlacePressed(saidPlace, "went"),
+            { opened: true, walk: null, asked: ["footprint"], opens: [], told: [], tells: [],
+                sent: [["STOODP", "place-1", "seen"]], read: 0 });
+        root.same("a place that isn't here opens nothing and tells its session nothing seen: "
+            + "his foot says what isn't here, its session is told so as the machine's own "
+            + "line, at its own address, and it stays his to read",
+            saidPlacePressed(saidPlaced({}), "unlisted"),
+            { opened: false, walk: null, asked: ["footprint"], opens: [],
+                told: ["Agents \u203a Footprint isn't here to show \u00b7 its session is told "
+                    + "\u00b7 \u21b5 tries again"],
+                tells: [["STOODP", "machine", true]], sent: [], read: 1 });
+        root.same("a walk from outside is shown no place and told why; nothing goes, is "
+            + "sent or told, and it stays his to read",
+            saidPlacePressed(saidPlaced({}), "went", true),
+            { opened: false, walk: ["a look's place is shown only by Return on its row in "
+                + "the launcher \u00b7 nothing asked from outside shows one"], asked: [],
+                opens: [], told: [], tells: [], sent: [], read: 1 });
+        // One that waits on a pick is shown its place and told nothing seen: only his
+        // pick answers it, so it stays.
+        const saidPlacePicks = saidPlaced({ asks: true, choices: [
+            { value: "Keep", label: "Keep" }, { value: "Drop", label: "Drop" }] });
+        const saidPlacePicked = saidPlacePressed(saidPlacePicks, "went");
+        root.same("one with choices is stepped into at Return, Show in Agents after them; "
+            + "shown from there its session is sent nothing, and it stays on his list",
+            [saidPlacePicks === null ? null : now.lookRow(saidPlacePicks, Date.now()).verb,
+                saidPlacePicked?.opened ?? null, saidPlacePicked?.asked ?? null,
+                saidPlacePicked?.sent ?? null,
+                now.looks.waiting.filter(saidPlaceIs).length],
+            ["pick", true, ["footprint"], [], 1]);
+        theLauncher.sources = saidPlaceStood[0];
+        theLauncher.toldShut = saidPlaceStood[1];
+        theLauncher.walkTold = saidPlaceStood[2];
+        theLauncher.hereTold = saidPlaceStood[3];
+        theLauncher.stayAsked = saidPlaceStood[4];
+        agents.answered = saidPlaceStood[5];
+        theLauncher.heard = [];
+        now.wholeTold = {};
         now.givenLeaves(readStood[0]);
         Sessions.wentTo = readStood[1];
         now.lookAnswers = readStood[2];
@@ -7403,6 +7504,7 @@ ShellRoot {
         clearedAskStaysOut();
         standingSessionShows(forYou);
         answerThatReachedNobodyIsRead(toDo);
+        keptAnswerUsedIsInHistory(toDo);
         trayLightsForWhatNeedsHim(toDo, lookAt);
         forYouIsFiveMenus(toDo, lookAt);
         forYouHoldsFourKinds(toDo, lookAt);
@@ -9991,6 +10093,160 @@ ShellRoot {
         theLauncher.saidLoose = foot[1];
         now.clearedLeaves({});
         WaitingOnYou.now = [];
+    }
+
+    // An answer of his that the agents daemon kept, and gave to the same ask once
+    // its session raised it again, is a row of its own in History, made of the
+    // daemon's record alone (kind `answer-passed`, stood in here as its names
+    // were agreed with the daemon's cell): whose ask, what he answered, when he
+    // answered and when it was used, and, where the record says an earlier giving
+    // was taken with no word that its session read it, that the act may have run
+    // twice, said first. Its side says the minute, its drawer both moments to
+    // the second, since an answer and its use can stand in one minute. It needs
+    // him for nothing: the tray, every count, home's row, what needs him and the
+    // letters stand as they did, no menu before History gains a row, and it holds
+    // no act that marks or clears it. History counts it among what it keeps, on
+    // a line of its own in its drawer. Go To is offered only while its session
+    // still has a window or is parked, with the door to its cell.
+    function keptAnswerUsedIsInHistory(toDo) {
+        // Moments of another year, which read the same whenever this runs.
+        const at = Date.parse("2025-11-13T19:12:07.000Z");
+        const hour = 3600000;
+        const clock = when => now.forYouSaid(Date.now()).clock(when);
+        const ask = (address, title) => ({ key: `want:agents:${address}`, kind: "want",
+            address: address, title: title, asked: "Merge it?", said: "Merge it?",
+            whole: "Merge it?\n\nIts checks passed.", wants: "approval",
+            since: "2025-11-13T19:00:00.000Z", answers: ["Yes, Merge It", "No"] });
+        const record = (address, title, used, fields) => Object.assign({ kind: "answer-passed",
+            key: `answer-passed:agents:${address}:approval@2025-11-13T19:00:00.000Z:${used}`,
+            address: address, ask: ask(address, title), answeredAt: at, passedAt: used,
+            answerLabel: "Yes, Merge It", shownSince: at - 12 * 60000,
+            shownRaised: at - 12 * 60000, handedAgain: false }, fields);
+        const late = record("KEPTA", "Merge Cell", at + 5 * hour + 40000, {});
+        const twice = record("KEPTB", "Deploy Cell", at + hour, { handedAgain: true });
+        const bare = record("KEPTC", "", at + 33000, { answerLabel: "" });
+        const keyOf = one => `on:passed:${one.key}`;
+        const rowOf = one => now.historyRows().find(row => row.key === keyOf(one)) ?? null;
+        // History's rows of them and of the to-do done between them, whatever
+        // else an earlier case left it.
+        const listed = () => now.historyRows().map(one => one.key).filter(key =>
+            key.startsWith("on:passed:") || key === "on:waiting:done:Signed In");
+        // The tray's number, whether it's lit and wants the margin, how many For You
+        // holds, how many need him and wait on his answer, its row's side, home's
+        // row, what needs him now, the letters of the pile, and what each menu
+        // before History holds.
+        const stands = () => [inTray.value, inTray.active, inTray.wants, ForYouHolds.count,
+            ForYouHolds.needs, ForYouHolds.asks, now.waiting.side, now.homeSays(),
+            now.forYouBands.all.map(item => item.is),
+            now.letters.things().map(thing => thing.is),
+            now.waitingRows().filter(menu => menu.key !== "on:waiting:history")
+                .map(menu => menu.verbs().map(row => row.key))];
+        WaitingOnYou.now = [toDo("Sign In")];
+        WaitingOnYou.asked = [toDo("Signed In")];
+        WaitingOnYou.settled = { done: { "Signed In": at + 3 * hour } };
+        Sessions.wanting = [];
+        Sessions.running = [];
+        Sessions.parked = [];
+        const before = stands();
+        const keptBefore = now.resolvedCount;
+        agents.answersPassed = [late, twice, bare];
+        const row = rowOf(late);
+        expect("a kept answer that was used is a row of its own in History: whose ask, what"
+            + " was asked, when it was used and what he answered when, a notice in the mark"
+            + " History gives it",
+            row !== null && row.name === "Merge Cell" && row.note === "Merge it?"
+                && row.side === `used ${clock(late.passedAt)} \u00b7 you answered Yes, Merge It`
+                    + ` ${clock(at)}`
+                && row.forYou.kind === "notice" && row.hue === "muted"
+                && row.glyph === Words.glyph("on:waiting:passed")
+                && row.glyph !== Words.glyph("for-you:menu:needs"),
+            JSON.stringify([row?.name, row?.note, row?.side, row?.forYou, row?.hue, row?.glyph]));
+        expect("it rings nothing and needs him for nothing: the tray, the counts, home's row,"
+            + " what needs him, the letters and every menu before History stand as they did",
+            JSON.stringify(stands()) === JSON.stringify(before) && before[8].length === 1,
+            JSON.stringify([before, stands()]));
+        same("History lists each by when it was used among its other rows, the newest first",
+            listed(), [keyOf(late), "on:waiting:done:Signed In", keyOf(twice), keyOf(bare)]);
+        same("one whose record says an earlier giving was taken unread says first that the act"
+            + " may have run twice, and that it was used again",
+            rowOf(twice)?.side, `may have run twice \u00b7 used again ${clock(twice.passedAt)}`
+                + ` \u00b7 you answered Yes, Merge It ${clock(at)}`);
+        same("one whose record bears no label is named by its address and says when he"
+            + " answered", [rowOf(bare)?.name, rowOf(bare)?.side],
+            ["KEPTC", `used ${clock(bare.passedAt)} \u00b7 you answered ${clock(at)}`]);
+        const facts = one => (rowOf(one)?.drawer().facts ?? [])
+            .map(fact => [fact.label, fact.value]);
+        const why = "the agents daemon kept your answer and gave it to the same ask once its"
+            + " session raised it again";
+        const drawer = row.drawer();
+        same("its drawer says whose ask it was, the ask whole, his answer, when he answered"
+            + " and when it was used, each to its second, and why it was used",
+            [drawer.eyebrow, drawer.title, drawer.body, facts(late)],
+            ["from Merge Cell \u00b7 an answer kept and used", "Merge it?",
+                "Merge it?\n\nIts checks passed.", [["Your Answer", "Yes, Merge It"],
+                    ["Answered", `${clock(at)}:07`], ["Used", `${clock(late.passedAt)}:47`],
+                    ["Why It Was Used", why]]]);
+        same("one that may have run twice says why it may, last, and one with no label says"
+            + " no answer; one used in the minute he answered reads apart by its seconds",
+            [facts(twice).slice(4), facts(bare)],
+            [[["May Have Run Twice", "the agents daemon gave this answer once before, and no"
+                + " word of its session says it read it"]],
+                [["Answered", `${clock(at)}:07`], ["Used", `${clock(at)}:40`],
+                    ["Why It Was Used", why]]]);
+        expect("asked again as its record reads the same, its row is the one kept",
+            rowOf(late) === row, rowOf(late)?.key);
+        // History counts them among what it keeps, and its drawer on a line of
+        // their own; nothing else counts them (stands, above).
+        const kept = (now.historyRow?.drawer()?.facts ?? []).map(one => [one.label, one.value])
+            .filter(one => one[0] === "Answers Kept and Used");
+        same("History counts each among what it keeps, on a line of its own in its drawer",
+            [now.resolvedCount - keptBefore, now.historyRow?.side, kept],
+            [3, `${keptBefore + 3} kept`, [["Answers Kept and Used", "3"]]]);
+        // Inside is nothing that marks or clears it. With its session gone and no
+        // doors it holds nothing; its session here with a window, Go To goes
+        // there; parked, Go To wakes it; and the door to its cell where the
+        // launcher holds the doors into Agents.
+        const actsOf = one => rowOf(one).verbs().map(act => act.key ?? act.name);
+        const goes = `verb:on:waiting:go:${keyOf(late)}`;
+        same("with its session gone it offers no act, and Return only steps in",
+            [actsOf(late), row.verb, row.stays, row.refusesWalks === true], [[], "more", true,
+                false]);
+        const windowed = { address: "KEPTA", title: "Merge Cell", window: { id: 7 },
+            presence: { session: "s-a", addresses: ["KEPTA"] } };
+        Sessions.running = [windowed];
+        rowOf(late).verbs()[0]?.run();
+        same("while its session runs with a window, Go To stands inside and goes there",
+            [actsOf(late), rowOf(late).verbs()[0]?.side, Sessions.wentTo === windowed],
+            [[goes], "Merge Cell", true]);
+        Sessions.running = [Object.assign({}, windowed, { window: null })];
+        const windowless = actsOf(late);
+        Sessions.running = [];
+        Sessions.parked = [Object.assign({}, windowed, { window: null })];
+        rowOf(late).verbs()[0]?.run();
+        same("one with no window offers none, and one parked is woken to go to",
+            [windowless, actsOf(late), Sessions.woke === Sessions.parked[0]],
+            [[], [goes], true]);
+        const sourcesWere = theLauncher.sources;
+        theLauncher.sources = sourcesWere.concat([{ settings: { name: "doors" },
+            withCell: (acts, address, name) =>
+                acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
+        const doored = actsOf(late);
+        theLauncher.sources = sourcesWere;
+        same("and the door to its cell stands after Go To where the launcher holds the doors",
+            doored, [goes, "Its Cell KEPTA Merge Cell"]);
+        Sessions.parked = [];
+        Sessions.wentTo = null;
+        Sessions.woke = null;
+        expect("through all of it nothing rang and nothing was counted as needing him",
+            JSON.stringify(stands()) === JSON.stringify(before),
+            JSON.stringify([before, stands()]));
+        // The daemon serving them no more, History holds none and counts none.
+        agents.answersPassed = [];
+        same("served no more, they are listed and counted no more",
+            [listed(), now.resolvedCount - keptBefore], [["on:waiting:done:Signed In"], 0]);
+        WaitingOnYou.now = [];
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
     }
 
     function trayLightsForWhatNeedsHim(toDo, lookAt) {

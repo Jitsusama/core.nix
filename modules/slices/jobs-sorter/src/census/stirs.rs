@@ -38,17 +38,17 @@ unsafe extern "C" {
 
 const NONBLOCK: c_int = 0o4000;
 const CLOEXEC: c_int = 0o2_000_000;
-const MOVED_FROM: u32 = 0x40;
-const MOVED_TO: u32 = 0x80;
-const CREATE: u32 = 0x100;
-const DELETE: u32 = 0x200;
-const DELETE_SELF: u32 = 0x400;
+pub(crate) const MOVED_FROM: u32 = 0x40;
+pub(crate) const MOVED_TO: u32 = 0x80;
+pub(crate) const CREATE: u32 = 0x100;
+pub(crate) const DELETE: u32 = 0x200;
+pub(crate) const DELETE_SELF: u32 = 0x400;
 /// The kernel dropped events for want of room.
-const OVERFLOW: u32 = 0x4000;
+pub(crate) const OVERFLOW: u32 = 0x4000;
 /// The watch has ended, its directory removed.
-const IGNORED: u32 = 0x8000;
+pub(crate) const IGNORED: u32 = 0x8000;
 /// Refuse to watch what is no directory.
-const ONLYDIR: u32 = 0x0100_0000;
+pub(crate) const ONLYDIR: u32 = 0x0100_0000;
 /// What the event names is a directory.
 const ISDIR: u32 = 0x4000_0000;
 
@@ -59,6 +59,62 @@ const HEADER: usize = 16;
 /// How many drains after a directory is removed what was said of it is
 /// forgotten: ten minutes of a walk a second.
 pub const FORGET: u64 = 600;
+
+/// What the kernel says through of the directories watched by it, read
+/// without waiting, or none on a kernel that gives no watch, as with too
+/// many open.
+pub(crate) fn told() -> Option<File> {
+    // SAFETY: no pointers are passed.
+    let fd = unsafe { inotify_init1(NONBLOCK | CLOEXEC) };
+    // SAFETY: `fd` was just opened and nothing else holds it.
+    (fd >= 0).then(|| unsafe { File::from_raw_fd(fd) })
+}
+
+/// Has `events` say what `mask` names of `dir`, and says what the kernel
+/// names it by there, or none when it can't be watched. One watched
+/// already is named the same.
+pub(crate) fn watched(events: &File, dir: &Path, mask: u32) -> Option<c_int> {
+    let path = CString::new(dir.as_os_str().as_bytes()).ok()?;
+    // SAFETY: `path` is a C string that outlives the call.
+    let watched = unsafe { inotify_add_watch(events.as_raw_fd(), path.as_ptr(), mask) };
+    (watched >= 0).then_some(watched)
+}
+
+/// Reads all that waits in `events` and hands each event to `note`: what
+/// it watches, its mask and the name it carries, which is empty where it
+/// names nothing in the directory.
+pub(crate) fn drained(mut events: &File, mut note: impl FnMut(c_int, u32, &[u8])) {
+    let mut buffer = [0u8; 4096];
+    // The descriptor doesn't block, so this ends once nothing waits,
+    // and whole events alone are handed over.
+    while let Ok(read) = events.read(&mut buffer) {
+        if read == 0 {
+            break;
+        }
+        each(&buffer[..read], &mut note);
+    }
+}
+
+/// Hands `note` each of `events`, as the kernel wrote them.
+pub(crate) fn each(mut events: &[u8], mut note: impl FnMut(c_int, u32, &[u8])) {
+    let word =
+        |event: &[u8], at: usize| -> Option<[u8; 4]> { event.get(at..at + 4)?.try_into().ok() };
+    while let (Some(watched), Some(mask), Some(name)) =
+        (word(events, 0), word(events, 4), word(events, 12))
+    {
+        let name = usize::try_from(u32::from_ne_bytes(name)).unwrap_or(usize::MAX);
+        let end = HEADER.saturating_add(name);
+        // The kernel pads a name with nulls to a whole word.
+        let named = events.get(HEADER..end).unwrap_or_default();
+        let named = named.split(|byte| *byte == 0).next().unwrap_or_default();
+        note(
+            c_int::from_ne_bytes(watched),
+            u32::from_ne_bytes(mask),
+            named,
+        );
+        events = events.get(end..).unwrap_or_default();
+    }
+}
 
 /// When a watched directory last stirred.
 struct Stirred {
@@ -82,14 +138,8 @@ impl Stirs {
     /// Stirs watching nothing yet, or none on a kernel that gives no
     /// watch, as with too many open.
     pub fn new() -> Option<Self> {
-        // SAFETY: no pointers are passed.
-        let fd = unsafe { inotify_init1(NONBLOCK | CLOEXEC) };
-        if fd < 0 {
-            return None;
-        }
         Some(Self {
-            // SAFETY: `fd` was just opened and nothing else holds it.
-            events: unsafe { File::from_raw_fd(fd) },
+            events: told()?,
             drains: 0,
             stirred: HashMap::new(),
             dropped: 0,
@@ -100,25 +150,18 @@ impl Stirs {
     /// own removal, and says what to ask of it by, or none when it can't
     /// be watched. One watched already is said by the same.
     pub fn watch(&self, dir: &Path) -> Option<c_int> {
-        let path = CString::new(dir.as_os_str().as_bytes()).ok()?;
         let mask = CREATE | DELETE | MOVED_FROM | MOVED_TO | DELETE_SELF | ONLYDIR;
-        // SAFETY: `path` is a C string that outlives the call.
-        let watched = unsafe { inotify_add_watch(self.events.as_raw_fd(), path.as_ptr(), mask) };
-        (watched >= 0).then_some(watched)
+        watched(&self.events, dir, mask)
     }
 
     /// Reads what the kernel has said since the last drain, and says this
     /// drain's count, which a directory listed now keeps to ask by.
     pub fn drain(&mut self) -> u64 {
         self.drains += 1;
-        let mut buffer = [0u8; 4096];
-        // The descriptor doesn't block, so this ends once nothing waits,
-        // and whole events alone are handed over.
-        while let Ok(read) = (&self.events).read(&mut buffer) {
-            if read == 0 {
-                break;
-            }
-            self.note(&buffer[..read]);
+        let mut said = Vec::new();
+        drained(&self.events, |watched, mask, _| said.push((watched, mask)));
+        for (watched, mask) in said {
+            self.note(watched, mask);
         }
         if self.drains.is_multiple_of(FORGET) {
             let now = self.drains;
@@ -128,37 +171,25 @@ impl Stirs {
         self.drains
     }
 
-    /// Keeps what `events`, as the kernel wrote them, say stirred at this
-    /// drain.
-    fn note(&mut self, mut events: &[u8]) {
-        let word =
-            |event: &[u8], at: usize| -> Option<[u8; 4]> { event.get(at..at + 4)?.try_into().ok() };
-        while let (Some(watched), Some(mask), Some(name)) =
-            (word(events, 0), word(events, 4), word(events, 12))
-        {
-            let watched = c_int::from_ne_bytes(watched);
-            let mask = u32::from_ne_bytes(mask);
-            let name = usize::try_from(u32::from_ne_bytes(name)).unwrap_or(usize::MAX);
-            events = events
-                .get(HEADER.saturating_add(name)..)
-                .unwrap_or_default();
-            if mask & OVERFLOW != 0 {
-                self.dropped = self.drains;
-                continue;
-            }
-            let gone = mask & IGNORED != 0;
-            // A file made or removed in a directory is no cgroup's.
-            if !gone && mask & (ISDIR | DELETE_SELF) == 0 {
-                continue;
-            }
-            match self.stirred.get_mut(&watched) {
-                // The watch ending says nothing new stirred.
-                Some(stirred) if gone => stirred.gone = true,
-                Some(stirred) => stirred.at = self.drains,
-                None => {
-                    let at = self.drains;
-                    self.stirred.insert(watched, Stirred { at, gone });
-                }
+    /// Keeps what one event, of what the kernel names `watched` and with
+    /// its `mask`, says stirred at this drain.
+    fn note(&mut self, watched: c_int, mask: u32) {
+        if mask & OVERFLOW != 0 {
+            self.dropped = self.drains;
+            return;
+        }
+        let gone = mask & IGNORED != 0;
+        // A file made or removed in a directory is no cgroup's.
+        if !gone && mask & (ISDIR | DELETE_SELF) == 0 {
+            return;
+        }
+        match self.stirred.get_mut(&watched) {
+            // The watch ending says nothing new stirred.
+            Some(stirred) if gone => stirred.gone = true,
+            Some(stirred) => stirred.at = self.drains,
+            None => {
+                let at = self.drains;
+                self.stirred.insert(watched, Stirred { at, gone });
             }
         }
     }
@@ -266,7 +297,7 @@ mod tests {
         event.extend(OVERFLOW.to_ne_bytes());
         event.extend([0u8; 8]);
         stirs.drains += 1;
-        stirs.note(&event);
+        each(&event, |watched, mask, _| stirs.note(watched, mask));
         assert!(stirs.since(watched, listed), "nothing was said to stir");
         assert!(!stirs.since(watched, stirs.drains), "it stirred for good");
     }

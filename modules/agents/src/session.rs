@@ -9,6 +9,7 @@ use std::borrow::Cow;
 use serde_json::Value;
 
 use crate::address::{entries, kept, listed};
+use crate::joels::rehearsed::row_says;
 use crate::joels::{JoelCan, asks_joel, only_shows};
 use crate::standing::{self, Stands};
 
@@ -305,11 +306,9 @@ impl<'a> Session<'a> {
     /// at the instant `joel_can` was given, so a want keeps its row's
     /// standing, rank and count through its machine's redial (`rides`).
     pub fn asks(self, joel_can: &JoelCan) -> bool {
-        let shows = self
-            .presence()
-            .and_then(|presence| presence.get("wants"))
-            .is_some_and(only_shows);
-        self.actionable(joel_can) && !shows && asks_joel(self.presence(), joel_can)
+        let wants = self.presence().and_then(|presence| presence.get("wants"));
+        let his = asks_joel(self.presence(), row_says(self.0), joel_can);
+        self.actionable(joel_can) && !wants.is_some_and(only_shows) && his
     }
 
     /// The kind of want it has, whoever the want is put to, such as

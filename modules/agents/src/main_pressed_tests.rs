@@ -37,6 +37,11 @@ mod relayed;
 #[path = "main_ungiven_tests.rs"]
 mod ungiven;
 
+/// Cases of an answer to what a rehearsal asks, in a file of their
+/// own for the same reason.
+#[path = "main_rehearsed_tests.rs"]
+mod rehearsed;
+
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
 /// each says back the surface the node laid.
@@ -170,6 +175,8 @@ struct Stood {
     /// The asks kept, whose answers that reached nobody its socket
     /// clears: none until a case lays one.
     kept_wants: wants::kept::Kept,
+    /// What rehearsals ask, which a hand's answer is held to.
+    rehearsals: Wants,
 }
 
 /// The daemon's socket stood up under `name`, with `shell` saying whose
@@ -218,18 +225,14 @@ fn stood_by(name: &str, by: (Option<Proof>, Proof, Proof), wants: Wants) -> Stoo
         ungiven: kept_wants.ungiven(),
         shell: shell.unwrap_or(agents::asker::the_shell),
     };
-    let presses = match shell {
-        Some(shell) => Presses {
-            answers,
-            shell,
-            sites,
-            portal,
-        },
-        None => Presses {
-            sites,
-            portal,
-            ..Presses::by_the_shell(answers)
-        },
+    let by_the_shell = Presses::by_the_shell(answers);
+    let rehearsals = Wants::default();
+    let presses = Presses {
+        shell: shell.unwrap_or(by_the_shell.shell),
+        sites,
+        portal,
+        rehearsals: rehearsals.clone(),
+        ..by_the_shell
     };
     sprouts_for_the_shell(
         &shared,
@@ -251,6 +254,7 @@ fn stood_by(name: &str, by: (Option<Proof>, Proof, Proof), wants: Wants) -> Stoo
         heard,
         landings,
         kept_wants,
+        rehearsals,
     }
 }
 
@@ -741,6 +745,7 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
         ask,
         record: Value::Null,
         surface: None,
+        kept: Value::Null,
     };
     let words = give(json!({"ask": "talk", "address": "SKIFF", "text": "they said yes"}));
     assert_eq!(

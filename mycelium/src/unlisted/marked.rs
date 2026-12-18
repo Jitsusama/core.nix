@@ -7,8 +7,10 @@
 //! it keeps no count of its own that a start by another hand, or
 //! its own beginning again, would leave wrong. What the mark is and
 //! who may lay it is its provider's to hold: a program says here
-//! only places it would start for the asker it is told, and fails,
-//! saying none, where a machine bears the mark that it wouldn't.
+//! only places it would start for the asker it is told. A machine
+//! that bears the mark and that it wouldn't start it passes over,
+//! saying no line of it and naming it on its error output, which
+//! is answered here beside its places for whoever asked to show.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
@@ -55,7 +57,14 @@ struct Said {
     stopped_since: Option<String>,
 }
 
-/// Asks `program` which places bear `mark`, for `asker`.
+/// Asks `program` which places bear `mark`, for `asker`: answers
+/// its places, and what it wrote on its error output beside them,
+/// its ends trimmed, where it names each machine it passed over.
+/// By the page of the socket a program writes there, beside an
+/// answer that ended well, those machines and nothing else, so
+/// whoever shows it says it as the machines passed over; it is
+/// whatever the program wrote, no more of it than is kept of why
+/// one failed, and is to be said escaped.
 ///
 /// # Errors
 ///
@@ -64,10 +73,14 @@ struct Said {
 /// something that isn't a list of such places, saying which: none
 /// is taken from an answer that failed, since one cut short would
 /// count fewer machines standing started than there are.
-pub async fn marked(program: &str, mark: &str, asker: &str) -> Result<Vec<Marked>, String> {
+pub async fn marked(
+    program: &str,
+    mark: &str,
+    asker: &str,
+) -> Result<(Vec<Marked>, String), String> {
     let more = ["--mark", mark];
     let answer = written(program, &more, Some(asker));
-    let listed = tokio::time::timeout(MARKED_WITHIN, answer)
+    let (listed, beside) = tokio::time::timeout(MARKED_WITHIN, answer)
         .await
         .map_err(|_| {
             format!(
@@ -75,7 +88,8 @@ pub async fn marked(program: &str, mark: &str, asker: &str) -> Result<Vec<Marked
                 MARKED_WITHIN.as_secs()
             )
         })??;
-    read(program, &String::from_utf8_lossy(&listed))
+    let passed = String::from_utf8_lossy(&beside).trim().to_owned();
+    read(program, &String::from_utf8_lossy(&listed)).map(|places| (places, passed))
 }
 
 /// The places `program` wrote as `text`, a JSON line each, in the

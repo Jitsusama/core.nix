@@ -17,6 +17,16 @@
 //! those are ([`LeftUnwhole::leave`]); nothing here reads a
 //! settling.
 //!
+//! A carry whose session came back and ended where it left can't
+//! leave so: nothing settles it, and at any one count it reads as
+//! one that left, ended here and running nowhere. What tells them
+//! apart is that it was seen running here after its carry. So a
+//! carry seen back is marked, `back_at` and when in its line, and a
+//! marked carry isn't counted; one seen running on another machine
+//! after has its mark taken off and is counted again
+//! ([`LeftUnwhole::sight`]). Its line stays, so a sighting that
+//! was wrong costs nothing.
+//!
 //! The file is read once, as its node first counts, and held in
 //! memory from then on: the node is its one writer. A carry is
 //! added as one line appended, which nothing waits on a disk for,
@@ -26,9 +36,12 @@
 //! fails, what is held stands for this run of the node, the log
 //! says so once, and the next write makes the whole file.
 //!
-//! It keeps [`KEPT_MOST`] carries and no more. A carry found past
-//! those is not written down, which the log says once, and whoever
-//! counts it does so only while it reads it.
+//! It keeps [`KEPT_MOST`] carries and no more. Where it holds
+//! them all, a carry marked back gives way to one found left, the
+//! one marked longest first, which the log says once. A carry
+//! found past those with none marked is not written down, which
+//! the log says once, and whoever counts it does so only while it
+//! reads it.
 
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
@@ -58,24 +71,46 @@ struct Left {
     session: String,
     /// When it was first counted, as its line says it.
     at: String,
+    /// When its session was seen back here, where it was and isn't
+    /// seen elsewhere since.
+    back: Option<String>,
+}
+
+/// What a line names the time its carry's session was seen back by.
+const BACK_AT: &str = "back_at";
+
+/// Where a count sees the session of a carry written down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sighted {
+    /// Back on the machine it left.
+    Back,
+    /// Running on another machine.
+    Away,
+    /// Neither, which changes nothing of its carry.
+    Nowhere,
 }
 
 impl Left {
     /// The carry `line` keeps, by its id; none where it names no
-    /// carry, no session or no time.
+    /// carry, no session or no time. A mark that doesn't read as
+    /// when it was laid is no mark, and the carry is counted.
     fn read(line: &str) -> Option<(String, Self)> {
         let line: Value = serde_json::from_str(line).ok()?;
         let said = |name: &str| line[name].as_str().filter(|said| !said.is_empty());
         let left = Self {
             session: said("session")?.to_owned(),
             at: said("at")?.to_owned(),
+            back: said(BACK_AT).map(str::to_owned),
         };
         Some((said("carry")?.to_owned(), left))
     }
 
     /// The line that keeps it as `carry`'s, ended.
     fn line(&self, carry: &str) -> String {
-        let line = json!({"carry": carry, "session": self.session, "at": self.at});
+        let mut line = json!({"carry": carry, "session": self.session, "at": self.at});
+        if let Some(back) = &self.back {
+            line[BACK_AT] = Value::from(back.as_str());
+        }
         format!("{line}\n")
     }
 }
@@ -90,6 +125,8 @@ pub struct LeftUnwhole {
     carries: BTreeMap<String, Left>,
     /// Whether the log was told that no more are kept.
     full: bool,
+    /// Whether the log was told that a carry marked back gave way.
+    gave_way: bool,
     /// Whether the file lacks something held here, a write of it
     /// having failed.
     behind: bool,
@@ -104,6 +141,7 @@ impl LeftUnwhole {
             file,
             carries: BTreeMap::new(),
             full: false,
+            gave_way: false,
             behind: false,
         };
         let mut text = Vec::new();
@@ -171,11 +209,13 @@ impl LeftUnwhole {
 
     /// Holds `carry` as first counted at `now` and writes it down,
     /// where it isn't held already; false where [`KEPT_MOST`] are
-    /// held and it is not among them.
+    /// held, it is not among them and none of them is marked back
+    /// to give way to it.
     pub fn add(&mut self, carry: &Kept, now: jiff::Timestamp) -> bool {
         if self.holds(&carry.id) {
             return true;
         }
+        let gave_way = !self.takes(&carry.id) && self.gives_way();
         if !self.takes(&carry.id) {
             self.says_full();
             return false;
@@ -183,16 +223,66 @@ impl LeftUnwhole {
         let left = Left {
             session: carry.said("session").to_owned(),
             at: now.to_string(),
+            back: None,
         };
         let line = left.line(&carry.id);
         self.carries.insert(carry.id.clone(), left);
-        let written = if self.behind {
+        let written = if self.behind || gave_way {
             self.put()
         } else {
             self.append(&line)
         };
         self.wrote(&written);
         true
+    }
+
+    /// Lets go the carry marked back the longest, where one is, for
+    /// a carry found left to be held in its place, and says in the
+    /// log, once, that it did: the carry let go is known nowhere
+    /// after.
+    fn gives_way(&mut self) -> bool {
+        let marked = |(carry, left): (&String, &Left)| Some((left.back.clone()?, carry.clone()));
+        let Some((_, longest)) = self.carries.iter().filter_map(marked).min() else {
+            return false;
+        };
+        self.carries.remove(&longest);
+        if !self.gave_way {
+            said!(
+                "{KEPT_MOST} carries that left unwhole are kept, the most, so one whose \
+                 session came back here gives way to one found left unwhole, and nothing \
+                 knows of it after"
+            );
+        }
+        self.gave_way = true;
+        true
+    }
+
+    /// Marks each carry held whose session `seen` says is back here,
+    /// as of `now`, takes the mark off each it says is away, and
+    /// writes the file anew where any mark moved. `seen` is asked of
+    /// each carry by its id and its session.
+    pub fn sight(&mut self, mut seen: impl FnMut(&str, &str) -> Sighted, now: jiff::Timestamp) {
+        let mut moved = false;
+        for (carry, left) in &mut self.carries {
+            let back = match (seen(carry, &left.session), &left.back) {
+                (Sighted::Back, None) => Some(now.to_string()),
+                (Sighted::Away, Some(_)) => None,
+                _ => continue,
+            };
+            left.back = back;
+            moved = true;
+        }
+        if moved {
+            let written = self.put();
+            self.wrote(&written);
+        }
+    }
+
+    /// How many carries held are counted: those not marked back.
+    #[must_use]
+    pub fn counted(&self) -> usize {
+        let unmarked = |left: &&Left| left.back.is_none();
+        self.carries.values().filter(unmarked).count()
     }
 
     /// Lets go each carry held that `gone` says has left, by its id
@@ -432,6 +522,104 @@ mod tests {
             written,
             [json!("s-harbour"), json!("s-quay")],
             "and its write keeps the one the failed write lost too"
+        );
+    }
+
+    // A carry seen back is marked in its line and counted no more,
+    // which a node started afresh reads; seen away after, its mark
+    // is taken off; and a sighting that moves no mark writes nothing.
+    #[test]
+    fn a_carry_seen_back_is_marked_and_one_seen_away_after_is_not() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let (harbour, quay) = (carry_of("s-harbour", 2), carry_of("s-quay", 1));
+        let now = jiff::Timestamp::now();
+        let line = |carry: &Kept| {
+            let session = carry.said("session");
+            json!({"carry": carry.id, "session": session, "at": now.to_string()})
+        };
+        let mut left = LeftUnwhole::read(file.clone());
+        assert!(left.add(&harbour, now) && left.add(&quay, now), "both held");
+        assert_eq!(left.counted(), 2, "and both counted");
+        let harbours = |_: &str, session: &str| match session {
+            "s-harbour" => Sighted::Back,
+            _ => Sighted::Nowhere,
+        };
+        left.sight(harbours, now);
+        assert_eq!(left.counted(), 1, "the one seen back isn't counted");
+        let mut marked = line(&harbour);
+        marked[BACK_AT] = json!(now.to_string());
+        assert_eq!(
+            lines(&file),
+            vec![marked, line(&quay)],
+            "and its line says when it was seen back"
+        );
+        let afresh = LeftUnwhole::read(file.clone());
+        assert_eq!(afresh.counted(), 1, "a node started afresh reads the mark");
+        fs::remove_file(&file).expect("the file goes");
+        left.sight(harbours, now);
+        left.sight(|_, _| Sighted::Nowhere, now);
+        assert!(
+            !file.exists(),
+            "a sighting that moves no mark writes nothing"
+        );
+        left.sight(|_, _| Sighted::Away, now);
+        assert_eq!(left.counted(), 2, "seen away, it is counted again");
+        assert_eq!(
+            lines(&file),
+            vec![line(&harbour), line(&quay)],
+            "its mark taken off its line"
+        );
+    }
+
+    // Where the file holds all it keeps, the carry marked back the
+    // longest gives way to one found left, then the next; with none
+    // marked, one found left is refused as it was.
+    #[test]
+    fn where_all_are_kept_the_carry_marked_back_longest_gives_way() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let now = jiff::Timestamp::now();
+        let earlier = now - jiff::SignedDuration::from_hours(1);
+        let mut left = LeftUnwhole::read(file.clone());
+        let carries: Vec<Kept> = (0..KEPT_MOST + 3)
+            .map(|one| carry_of(&format!("s-{one}"), 1))
+            .collect();
+        let (kept, found) = carries.split_at(KEPT_MOST);
+        for carry in kept {
+            assert!(left.add(carry, now), "{} is within the most kept", carry.id);
+        }
+        let only = |back: &'static str| {
+            move |_: &str, session: &str| match session {
+                seen if seen == back => Sighted::Back,
+                _ => Sighted::Nowhere,
+            }
+        };
+        left.sight(only("s-5"), now);
+        left.sight(only("s-3"), earlier);
+        assert!(left.add(&found[0], now), "one found left is held");
+        assert!(
+            !left.holds(&kept[3].id) && left.holds(&kept[5].id),
+            "in the place of the one marked back the longest"
+        );
+        assert!(left.add(&found[1], now), "and the next found left is held");
+        assert!(!left.holds(&kept[5].id), "in the place of the other");
+        assert!(
+            !left.add(&found[2], now),
+            "with none marked, one is refused"
+        );
+        assert_eq!(
+            crate::lines::said_holding("gives way").len(),
+            1,
+            "and the log says once that one gave way"
+        );
+        let written = lines(&file);
+        assert_eq!(written.len(), KEPT_MOST, "the file keeps as many");
+        assert!(
+            written.contains(
+                &json!({"carry": found[1].id, "session": "s-257", "at": now.to_string()})
+            ),
+            "those held in their place among them"
         );
     }
 }

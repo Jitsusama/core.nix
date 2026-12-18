@@ -33,12 +33,14 @@ pub struct Shown<'a> {
     pub quests: HashSet<&'a str>,
     /// The ids of the sessions to reopen.
     pub reopening: HashSet<String>,
+    /// What a machine is said as, by its whole name (called.rs).
+    pub called: &'a dyn Fn(&str) -> String,
 }
 
 /// One closed session as Recent lists it: pi's id, the address it went by,
 /// its name and folder, its quest, the folder it ran in, when it closed,
 /// in milliseconds, and its note.
-fn listed(one: Session) -> Option<Value> {
+fn listed(one: Session, called: &dyn Fn(&str) -> String) -> Option<Value> {
     let id = one.id();
     let id = if id.is_empty() {
         one.0["key"].as_str()?.strip_prefix("session:")?
@@ -65,7 +67,7 @@ fn listed(one: Session) -> Option<Value> {
         "quest": quest,
         "cwd": said("cwd"),
         "ended": clock::ms_of(&one.0["at"]),
-        "note": note(one, &title, &folder),
+        "note": note(one, &title, &folder, called),
     }))
 }
 
@@ -73,8 +75,14 @@ fn listed(one: Session) -> Option<Value> {
 /// title where that differs from its name, else the machine and repository
 /// it ran in, as a session's drawer names them (VKCF3Z, 2026-11-08). The
 /// title is the one its name is read from (`quest_title`), so one on a
-/// quest kept home, named by its README, notes no bare id under it.
-pub(crate) fn note(one: Session, title: &str, folder: &str) -> String {
+/// quest kept home, named by its README, notes no bare id under it. Its
+/// machine is said as `called` says it, as every row says one.
+pub(crate) fn note(
+    one: Session,
+    title: &str,
+    folder: &str,
+    called: &dyn Fn(&str) -> String,
+) -> String {
     let presence = one.presence();
     let said = |path: &str| {
         presence
@@ -87,7 +95,8 @@ pub(crate) fn note(one: Session, title: &str, folder: &str) -> String {
         return quest.into_owned();
     }
     let repo = Some(said("/repo")).filter(|repo| !repo.is_empty());
-    [one.machine(), repo.unwrap_or(folder)]
+    let machine = called(one.machine());
+    [machine.as_str(), repo.unwrap_or(folder)]
         .into_iter()
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
@@ -100,7 +109,7 @@ pub fn recent<'a>(sessions: impl IntoIterator<Item = Session<'a>>, shown: &Shown
     let mut closed: Vec<Value> = sessions
         .into_iter()
         .filter(|one| one.lives() == Lives::Closed)
-        .filter_map(listed)
+        .filter_map(|one| listed(one, shown.called))
         .filter(|one| {
             let said = |field: &str| one[field].as_str().unwrap_or("");
             !shown.addresses.contains(said("address"))
@@ -190,6 +199,7 @@ mod tests {
             addresses: HashSet::new(),
             quests: HashSet::new(),
             reopening: HashSet::new(),
+            called: &str::to_owned,
         }
     }
 
@@ -240,6 +250,7 @@ mod tests {
             addresses: HashSet::from(["AGAIN"]),
             quests: HashSet::from(["QEST-1"]),
             reopening: HashSet::from(["s-reopen".to_owned()]),
+            called: &str::to_owned,
         };
         assert_eq!(
             ids(&recent(records.iter().map(Session), &shown)),
@@ -271,7 +282,12 @@ mod tests {
                 &json!({"cwd": "/home/x/buoy"}),
             ),
         ];
-        let served = recent(records.iter().map(Session), &nothing_shown());
+        // Its machine as its node calls it, as every row says one.
+        let shown = Shown {
+            called: &|name| name.replace("skiff", "dinghy"),
+            ..nothing_shown()
+        };
+        let served = recent(records.iter().map(Session), &shown);
         let said: Vec<_> = served
             .iter()
             .map(|one| {
@@ -288,15 +304,15 @@ mod tests {
             [
                 (
                     json!("Reef Survey"),
-                    json!("skiff \u{b7} kelp"),
+                    json!("dinghy \u{b7} kelp"),
                     json!("kelp")
                 ),
                 (
                     json!("B"),
-                    json!("skiff \u{b7} harbour/kelp"),
+                    json!("dinghy \u{b7} harbour/kelp"),
                     json!("kelp")
                 ),
-                (json!("C"), json!("skiff \u{b7} buoy"), json!("buoy")),
+                (json!("C"), json!("dinghy \u{b7} buoy"), json!("buoy")),
             ],
             "a quest named as the row is, so where it ran; else its repo or folder"
         );

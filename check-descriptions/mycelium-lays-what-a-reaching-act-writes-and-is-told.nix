@@ -1,6 +1,7 @@
 ''
   an act that reaches hosts and names folders of the account's home it writes has its
-  program make each and bind it within the fence to be written, after what the act sees; one
+  program end first, saying so, where a link stands at one or on the way to it, make each
+  and bind it within the fence to be written, after what the act sees; one
   that is told something has its program run each command first with no environment and
   nothing on its input, ended at the act's seconds, and lay what it wrote read-only under
   /run/mycelium-act, its path named in the command's environment, the act ending where a

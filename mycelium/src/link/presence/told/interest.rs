@@ -47,11 +47,12 @@
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use serde_json::Value;
 
 use crate::hyphae::begins_id;
+use crate::link::presence::told::made_once::MadeOnce;
 use crate::link::usable::group_written;
 use crate::store::Reading;
 
@@ -525,6 +526,22 @@ pub fn cut(body: &Value, reads: Reads) -> Value {
     Value::Object(cut)
 }
 
+/// What was cut of each body, read as far as a [`Reads`] says and
+/// with its [`FOOTER`] or without, kept once for the links that read
+/// it so ([`MadeOnce`]).
+static CUT_ONCE: LazyLock<MadeOnce<(Reads, bool)>> = LazyLock::new(MadeOnce::default);
+
+/// `body` as a worker reads it, as far as `reads` says ([`cut`]),
+/// with its [`FOOTER`] where `shown` says the worker's viewers show
+/// its session.
+fn cut_as(body: &Value, (reads, shown): (Reads, bool)) -> Value {
+    let mut now = cut(body, reads);
+    if shown && let (Some(footer), Some(fields)) = (body.get(FOOTER), now.as_object_mut()) {
+        fields.insert(FOOTER.to_owned(), footer.clone());
+    }
+    now
+}
+
 /// What was last cut of each session's body for a worker, so a body
 /// unchanged gives the same cut, known by pointer as the link's pacing
 /// knows a body, and a body changed only in what is cut away gives the
@@ -542,7 +559,10 @@ impl Cuts {
     /// What a worker reads of `session`'s `body`, as far as `reads`
     /// says, with its [`FOOTER`] where the worker's viewers show it
     /// and it is read whole: the status line opens nothing to a
-    /// worker that reads the session as who it is alone.
+    /// worker that reads the session as who it is alone. The cut is
+    /// the one another link made of this body read so, where one
+    /// holds it ([`CUT_ONCE`]), unless it says what the cut before
+    /// said, which is then kept.
     pub fn of(&mut self, session: &str, body: &Arc<Value>, reads: Reads) -> Arc<Value> {
         if let Some((last, was, kept)) = self.cut.get(session)
             && Arc::ptr_eq(last, body)
@@ -550,17 +570,19 @@ impl Cuts {
         {
             return Arc::clone(kept);
         }
-        let mut now = cut(body, reads);
-        if matches!(reads, Reads::Whole | Reads::Beside)
-            && self.watched.contains(session)
-            && let (Some(footer), Some(fields)) = (body.get(FOOTER), now.as_object_mut())
-        {
-            fields.insert(FOOTER.to_owned(), footer.clone());
-        }
+        let whole = matches!(reads, Reads::Whole | Reads::Beside);
+        let how = (reads, whole && self.watched.contains(session));
+        let made = CUT_ONCE.of(body, how);
+        let now = made.clone().unwrap_or_else(|| Arc::new(cut_as(body, how)));
         let kept = match self.cut.get(session) {
-            Some((_, _, before)) if **before == now => Arc::clone(before),
-            _ => Arc::new(now),
+            Some((_, _, before)) if Arc::ptr_eq(before, &now) || **before == *now => {
+                Arc::clone(before)
+            }
+            _ => now,
         };
+        if made.is_none() {
+            CUT_ONCE.keep(body, how, &kept);
+        }
         self.cut.insert(
             session.to_owned(),
             (Arc::clone(body), reads, Arc::clone(&kept)),

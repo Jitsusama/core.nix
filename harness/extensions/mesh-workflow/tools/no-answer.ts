@@ -3,9 +3,9 @@
  * realm, and a question signed with a name no cell goes by, as a
  * machine's node's. Nobody who said either reads what is said back, so
  * an answer is refused with why and what to do in its place, never
- * written where nobody reads it. And the one line under a node's name
- * that is answered: one the node said for a program, which reads what
- * answers it.
+ * written where nobody reads it. One the node said for a program is
+ * answered, by naming the cell that keeps the program. And no answer
+ * goes to its own sender's address alone, where no other cell reads it.
  */
 
 import { namesNoCell } from "../../../lib/mesh/address.ts";
@@ -47,8 +47,13 @@ export function crossedAnswerRefused(
  * said of a question the node vouched for, and of one only signed so
  * just that its name is no address.
  *
- * A question the node said for a program is not refused: its answer
- * is read by the id it answers ({@link answerHome}).
+ * A question the node said for a program is refused so too, with its
+ * own way on: its node carries to the program any answer that names
+ * the line in `re`, wherever it goes, so the answer goes to the cell
+ * that keeps the program, as the program's line says. Sent with `to`
+ * left out, on 18 December such answers went to their senders' own
+ * addresses, and the person's machine's node kept each an hour as
+ * reaching nobody.
  */
 export function nodeAnswerRefused(
 	asked: Message | undefined,
@@ -57,7 +62,13 @@ export function nodeAnswerRefused(
 	if (!nowhere || asked?.intent !== "question" || !namesNoCell(asked.from)) {
 		return undefined;
 	}
-	if (programOf(asked) !== undefined) return undefined;
+	const program = programOf(asked);
+	if (program !== undefined) {
+		return answer(
+			`Not sent: ${program.machine}'s node said [${shortId(asked)}] for its program ${program.label}, which no address reaches, so an answer that names nobody reaches no cell. Name in to the cell that keeps the program, as its line says, and its node carries the answer to the program by that id too; where its line names none, or names you, send nothing.`,
+			{ sent: false } satisfies SendDetails,
+		);
+	}
 	// One only signed so may have asked nothing at all, so its refusal
 	// ends on both ways on: a peer named, or nothing said (KP0L6A,
 	// 16 December 2026).
@@ -70,25 +81,22 @@ export function nodeAnswerRefused(
 }
 
 /**
- * Where an answer to `asked` that names nowhere goes: back to whoever
- * asked, by its address. A line a machine's node said for a program
- * has no address to go back to, and its program reads what answers it
- * by the id it answers, wherever that is sent: mycelium carries such
- * an answer to the machine whose node said the line, whatever peer it
- * names. A message names somebody, so this one names its own sender,
- * at `own`, the address it signs with, where no other cell reads it;
- * `notes` is told so, for the sender to read where it went and why.
+ * Why a send may not answer `asked` where it goes to `wanted`, when
+ * each of those is a home of `own`, the addresses its sender answers
+ * to: no other cell reads it there, and a node that holds no session
+ * by that address keeps it as reaching nobody, as the person's
+ * machine's did seven times on 18 December.
  */
-export function answerHome(
-	asked: Message,
-	own: string,
-	notes: string[],
-): string {
-	const program = programOf(asked);
-	if (program === undefined) return homeOf(asked.from);
-	const { label, machine } = program;
-	notes.push(
-		`It answers a line ${machine}'s node said for its program ${label}, which no address reaches, so it went to your own address alone: it is carried to ${machine} by the id it answers, where the program can read it.`,
+export function ownAnswerRefused(
+	asked: Message | undefined,
+	wanted: readonly string[],
+	own: readonly string[],
+): Answer | undefined {
+	const homes = own.map(homeOf);
+	if (!asked || wanted.length === 0) return undefined;
+	if (!wanted.every((group) => homes.includes(group))) return undefined;
+	return answer(
+		`Not sent: it answers [${shortId(asked)}] and goes to your own address alone, which no other cell reads, so it would reach nobody. Name in to the peer it is for, or send nothing.`,
+		{ sent: false } satisfies SendDetails,
 	);
-	return homeOf(own);
 }

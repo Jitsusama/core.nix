@@ -128,10 +128,11 @@ const TOLD_AFTER: Duration = AFTER_ASKING;
 /// How long after Joel is told a call's summary waits for memory the
 /// daemon says, as its own pain (pain.rs), that it waits still. A
 /// making is turned back under a least memory free and where the idle
-/// cache can't be counted on to make its room (ask.rs), each a figure
-/// fitted to a few makings on the XPS 14; a summary those still hold
-/// back this long is the sign they're wrong for the machine, a bound
-/// and no measure. The six hours are by the clock, so they take in
+/// cache can't be counted on to make its room (ask.rs), and its asks
+/// end where what the user touches has waited past a most
+/// (freed.rs), each a figure fitted to a few makings on the XPS 14; a
+/// summary those still hold back this long is the sign they're wrong
+/// for the machine, a bound and no measure. The six hours are by the clock, so they take in
 /// the time a call, the charger or sleep held the summary, and a
 /// first turn-back after such a stretch is as ordinary as any: it's
 /// said only once the rests for memory past them come to `TOLD_AFTER`

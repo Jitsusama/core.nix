@@ -65,7 +65,7 @@ const KEEPS: &str = "SUMMARIZER_KEEPS_CACHE";
 
 /// How many folders deep under a folder a model's files are looked
 /// for: the compiled copy is kept in a folder of its own under the one
-/// `SUMMARIZER_CACHE` names (modules/dictation/src/cache.rs), and what
+/// `SUMMARIZER_CACHE` names (modules/dictation/service/src/cache.rs), and what
 /// compiles it may keep a folder of its own in that.
 const DEEP: usize = 2;
 

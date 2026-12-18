@@ -13,6 +13,7 @@ import {
 } from "../../../lib/core/review/diff.ts";
 import { pushingHome } from "../../../lib/core/review/posting/home/push.ts";
 import type { HeldTree } from "../../../lib/core/work/broker.ts";
+import { fetchesMayBeRuled } from "../../../lib/core/work/fetch-rule-config.ts";
 import type { WorkHistory } from "../../../lib/core/work/history.ts";
 import { cautionsFrom, refusalFrom } from "../../../lib/core/work/objection.ts";
 import { createGitPublisher } from "../../../lib/core/work/publish.ts";
@@ -21,6 +22,7 @@ import {
 	configuredPushRoad,
 	createPushRoad,
 } from "../../../lib/core/work/push-road.ts";
+import { createTrunkBringer } from "../../../lib/core/work/trunk-held.ts";
 import {
 	gitRules,
 	SANDBOX_VARIABLE,
@@ -145,6 +147,11 @@ export async function publish(
 			road: homeRoad(),
 			strict: process.env[SANDBOX_VARIABLE]?.trim() === "strict",
 		}),
+		// Where a hook stops the push on this machine and the tree lacks
+		// the tip of the remote's trunk, the trunk is fetched and
+		// the push tried once more; never in a checkout whose fetches are
+		// ruled or may be, whose trunk is too heavy to fetch for a refusal.
+		trunk: createTrunkBringer({ exec, ruled: fetchesMayBeRuled }),
 	});
 	// The tip this tree keeps for the branch on each remote, read before
 	// the push moves the one it goes to, which only its outcome names.
@@ -218,6 +225,9 @@ export async function publish(
 		outcome.unchecked !== undefined
 			? `its push check not run: ${outcome.unchecked}`
 			: undefined,
+		outcome.trunkBrought !== undefined
+			? `at a second try: the first was stopped on this machine, so ${outcome.remote}'s ${outcome.trunkBrought}, whose tip this tree lacked, was fetched`
+			: undefined,
 	].filter((note) => note !== undefined);
 	return say(
 		[
@@ -240,6 +250,9 @@ export async function publish(
 				: {}),
 			...(outcome.byRoad !== undefined ? { byRoad: outcome.byRoad } : {}),
 			...(outcome.byHome !== undefined ? { byHome: outcome.byHome } : {}),
+			...(outcome.trunkBrought !== undefined
+				? { trunkBrought: outcome.trunkBrought }
+				: {}),
 			...(outcome.roadFailed !== undefined
 				? { roadFailed: outcome.roadFailed }
 				: {}),

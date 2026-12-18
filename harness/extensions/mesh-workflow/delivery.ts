@@ -311,12 +311,15 @@ const PROGRAM_ASKS = "A program's question:";
  * reader, in the place of what a peer's asks: who asked, by the
  * machine and the program's label, why no address reaches it, and how
  * its answer goes. Told to answer its sender, a session would name
- * the node, which no cell goes by; the program reads what answers its
- * line by the line's id, on a watch its node keeps, so the answer
- * names that id and nobody (tools/no-answer.ts).
+ * the node, which no cell goes by. The program reads what answers its
+ * line by the line's id, on a watch its node keeps, whoever an answer
+ * is sent to, so the answer names that id and the cell that keeps the
+ * program, as the program's line says; one that names nobody is
+ * refused (tools/no-answer.ts). A line that names no keeper, or names
+ * its reader as the keeper, wants no answer.
  */
 function programAsks(message: Message, { label, machine }: Program): string {
-	return `${PROGRAM_ASKS} ${machine}'s node said [${shortId(message)}] for its program ${label}, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, briefly, re set to that id, leaving to out; then carry on with what you were doing, or stop there if you were doing nothing.`;
+	return `${PROGRAM_ASKS} ${machine}'s node said [${shortId(message)}] for its program ${label}, which is no session, so no address reaches it, and its node carries to it any answer that names that id, whoever that answer is sent to. Act on it now, before anything else. Where it asks something of you, answer it with mesh_send, briefly, re set to that id and to naming the cell that keeps the program, as its line says; where its line names none, or names you, send no answer. Then carry on with what you were doing, or stop there if you were doing nothing.`;
 }
 
 /**

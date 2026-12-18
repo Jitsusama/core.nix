@@ -118,7 +118,7 @@ function threadOf(talk, events, words, { dayOf, replies } = {}) {
     const key = Said.keyOf(talk);
     const day = typeof dayOf === "function" ? dayOf(talk.since) : "";
     const clock = Said.clockOf(talk.since);
-    const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
+    const own = key === "" ? [] : Held.ownOf(events, key);
     const written = own.filter(event => event.event === "replied");
     const steps = own.map(event => stepOf(event, words))
         .concat(key === "" ? [] : pendingOf(key, replies, written));
@@ -336,7 +336,7 @@ function finishedBy(own) {
 // cell's end, is then said only as one that hasn't ended (onItOf; council 000001 over
 // #8470).
 function finished(key, listed) {
-    return key !== "" && finishedBy((listed ?? []).filter(event => event.line === key));
+    return key !== "" && finishedBy(Held.ownOf(listed, key));
 }
 
 // The cells the void began for any line whose session isn't here any more, running or

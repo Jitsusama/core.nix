@@ -16,7 +16,6 @@
  * fire.
  */
 
-import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QUIET_MS } from "../../../extensions/away-workflow/carry-on.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
@@ -25,17 +24,13 @@ import {
 	forgetLookTeller,
 	raiseLook,
 } from "../../../extensions/mesh-workflow/look-want.ts";
-import { machineAwayPath } from "../../../lib/internal/away/machine.ts";
 import {
 	isAway,
-	resetAway,
 	setProgressSource,
 	stoppingFromOutside,
 } from "../../../lib/internal/away/state.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
-import { keptWantsDir } from "../../../lib/internal/session/kept-wants.ts";
 import {
-	forgetWants,
 	onWants,
 	sessionWants,
 	type WantEvent,
@@ -43,6 +38,12 @@ import {
 import { announceJobHost, type RunningJob } from "../../../lib/jobs/index.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 import { lookAt } from "../mesh-workflow/support/looks.ts";
+import {
+	callsAway,
+	clearDesk,
+	leaveDesk,
+	standing,
+} from "./support/absent-desk.ts";
 
 /**
  * The log entry's name and its kinds, as the count of how often this
@@ -156,11 +157,7 @@ function desk() {
 		talks: () =>
 			pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() }),
 		/** Each want that stands, as its kind and its line. */
-		stands() {
-			const last = new Map<string, string | null>();
-			for (const want of wants) last.set(want.kind, want.said);
-			return [...last].filter(([, said]) => said !== null);
-		},
+		stands: () => standing(wants),
 		/** What the log says each judged stop did. */
 		did: () =>
 			pi.recorded.entries
@@ -170,29 +167,14 @@ function desk() {
 		logged: (name: string) =>
 			pi.recorded.entries.filter((one) => one.customType === name),
 		types: (text: string) => fire("input", { text, source: "interactive" }),
-		async leaves() {
-			const tool = pi.recorded.tools.find((one) => one.name === "away");
-			if (!tool) throw new Error("away tool not registered");
-			await tool.execute(
-				"t1",
-				{ goal: "carry on" },
-				undefined,
-				undefined,
-				ctx as never,
-			);
-		},
+		leaves: () => callsAway(pi, ctx),
 	};
 }
 
 let session: ReturnType<typeof desk>;
 
 beforeEach(async () => {
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	vi.stubEnv("PI_SETTLE_FIRST", "off");
-	forgetWants();
-	resetAway();
-	rmSync(keptWantsDir(), { recursive: true, force: true });
-	rmSync(machineAwayPath(), { force: true });
+	clearDesk();
 	session = desk();
 	await session.fire("session_start");
 });
@@ -204,10 +186,7 @@ afterEach(async () => {
 	setProgressSource(undefined);
 	forgetLookTeller();
 	forgetLookEnder();
-	vi.unstubAllEnvs();
-	resetAway();
-	rmSync(machineAwayPath(), { force: true });
-	rmSync(keptWantsDir(), { recursive: true, force: true });
+	leaveDesk();
 });
 
 describe("a run pi settles as stopped, its last reply whole, its person here", () => {
@@ -282,10 +261,20 @@ describe("a run pi settles as stopped, its last reply whole, its person here", (
 		expect(session.did()).toEqual([{ did: "nothing" }]);
 	});
 
-	it("takes the question back where that reply ends the work", async () => {
+	// No line of theirs was written to it: a Done: is no word on it.
+	it("leaves the question where that reply ends the work with no word of it", async () => {
 		await session.ends(ASK);
 
 		await session.stopped(DONE);
+
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.did()).toEqual([{ did: "nothing" }]);
+	});
+
+	it("takes the question back where that reply's Done: says it is asked no longer", async () => {
+		await session.ends(ASK);
+
+		await session.stopped(`${DONE} That is no longer asked.`);
 
 		expect(session.stands()).toEqual([]);
 		expect(session.did()).toEqual([{ did: "took back" }]);

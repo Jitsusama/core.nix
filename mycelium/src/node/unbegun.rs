@@ -427,6 +427,25 @@ impl<S: Store> Shared<S> {
     /// could run or has run. A no says which reading it was, in a
     /// word the log paces it by and in the words the asker is told.
     fn began_none(&self, session: &str, held: Option<&str>) -> Result<(), (&'static str, String)> {
+        self.stands_or_starts(session, held)?;
+        if self.was_here(session, held) || self.carried_from_here(session, held) {
+            let why = "a session of it was present here, so its arrival began one";
+            return Err(("was present", why.to_owned()));
+        }
+        Ok(())
+    }
+
+    /// Why `session` is read as standing here now or about to, or
+    /// nothing where it isn't: the first four readings of
+    /// [`Self::began_none`], which say nothing of whether it was
+    /// ever here. An ask that holds only of a session yet to arrive
+    /// goes by these alone: one that ran here once and left may
+    /// land here again.
+    pub(super) fn stands_or_starts(
+        &self,
+        session: &str,
+        held: Option<&str>,
+    ) -> Result<(), (&'static str, String)> {
         for one in hold::held(&self.held) {
             let arrives = crate::carry::arrives(&one.command)
                 .is_some_and(|arrives| arrives.session == session);
@@ -446,10 +465,6 @@ impl<S: Store> Shared<S> {
         }
         if self.waits_its_turn(session) {
             return Err(("a turn", "a start of it waits its turn here".to_owned()));
-        }
-        if self.was_here(session, held) || self.carried_from_here(session, held) {
-            let why = "a session of it was present here, so its arrival began one";
-            return Err(("was present", why.to_owned()));
         }
         Ok(())
     }

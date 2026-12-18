@@ -7,8 +7,8 @@
  * tells each file written again by what a look at it says, and
  * writes what changed since the last pass known to have landed as
  * parts under `bulk/<this machine>/`, where a node's road for large
- * files takes them from. Then it writes down what it sent, in this
- * machine's state (scratch-parts-record.ts),
+ * files takes them from. Then it writes down what it sent, in the
+ * scratch beside its arrivals' records (scratch-ahead-record.ts),
  * and only then the ahead file in the handover, which is what lets
  * a node send the pass: a pass the record doesn't know is never on
  * the road. A scratch that packs and lays within two seconds of a
@@ -45,7 +45,7 @@
  * session is moved off.
  */
 
-import { lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { copyFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { errnoOf } from "../files/errno.ts";
@@ -72,7 +72,14 @@ import {
 	signatureOf,
 	worthAhead,
 } from "./scratch-ahead.ts";
-import { HELD_BY_ANOTHER, heldAlone } from "./scratch-ahead-held.ts";
+import { HELD_BY_ANOTHER } from "./scratch-ahead-held.ts";
+import {
+	type AheadRecord,
+	aheadHeld,
+	aheadKeep,
+	aheadRead,
+	aheadRecordOf,
+} from "./scratch-ahead-record.ts";
 import { type Whole, wholeOf } from "./scratch-counted.ts";
 import {
 	packedSaid,
@@ -94,14 +101,15 @@ import {
 	whyNoParts,
 	written,
 } from "./scratch-parts-packed.ts";
-import { recordOf } from "./scratch-parts-record.ts";
 import { handoverMade } from "./stage.ts";
 
-/** The name, in this machine's state, the passes sent are kept under. */
-const KEPT = "carry-ahead";
-
-/** The name, in this machine's state, the hold on a session's passes is kept under. */
-const HELD = "carry-ahead-packs";
+/**
+ * The most bytes of what the passes sent that are read: a line a
+ * file, about a hundred bytes each, so five hundred thousand files
+ * read well within it. One past it reads as none, and the next
+ * pass sends the scratch whole.
+ */
+const SENT_MOST = 256 * 1024 * 1024;
 
 /** Why a file a pass packed is kept as not sent. */
 const WRITTEN_WHILE = "it was written while it was packed";
@@ -203,21 +211,14 @@ interface Walked {
 	readonly now: ReadonlyMap<string, Standing>;
 }
 
-/** The file what `passing`'s passes sent is kept in. */
-function keptIn({ scratch, to, session }: Passing): string {
-	return recordOf(scratch, to, session, KEPT);
+/** The record what `passing`'s passes sent is kept in. */
+function keptIn({ scratch, to, session }: Passing): AheadRecord | undefined {
+	return aheadRecordOf(scratch, to, session, "ahead-sent");
 }
 
 /** What is kept of the passes `passing` sent; nothing where none is. */
 function keptOf(passing: Passing): Sent | undefined {
-	let text: string | undefined;
-	try {
-		text = readFileSync(keptIn(passing), "utf8");
-	} catch {
-		// None was written: no pass is remembered.
-		text = undefined;
-	}
-	return sentRead(text, passing.to);
+	return sentRead(aheadRead(keptIn(passing), SENT_MOST), passing.to);
 }
 
 /**
@@ -231,14 +232,12 @@ export function packsHeld({
 	machine,
 	session,
 }: Pick<Passing, "scratch" | "machine" | "session">): (() => void) | undefined {
-	return heldAlone(recordOf(scratch, machine, session, HELD));
+	return aheadHeld(aheadRecordOf(scratch, machine, session, "ahead-packs"));
 }
 
 /** Keeps `sent` as what `passing`'s passes sent, whole and flushed. */
 function keep(passing: Passing, sent: Sent): void {
-	const file = keptIn(passing);
-	mkdirSync(dirname(file), { recursive: true });
-	writeWhole(file, sentWritten(sent), { durable: true });
+	aheadKeep(keptIn(passing), sentWritten(sent), "this pass");
 }
 
 /**

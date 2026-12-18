@@ -25,9 +25,16 @@
   # shared, each read where the want bell and the copies read it, and
   # answered `dropped` with which; an ask naming no session's address or
   # no count of bytes a copy may hold is answered `unsigned` and shows
-  # nothing; and each ask is one line in the journal, the address it was
-  # handed quoted, with one more for a sign spent with no frame of it
-  # seen (modules/quickshell/tests/copy-sign-said.sh reads the lines in
+  # nothing; a name's marks that draw as nothing or turn the line are left
+  # out of it; a sign that takes another's place is unseen until told a
+  # frame of its own was seen, and of two frames' numbers only the later is
+  # a later frame's, though the window that numbers them is driven by no
+  # check; and each ask is one line in the journal,
+  # the address it was handed quoted, a sign dropped for what may see the
+  # screen saying what does, with one more for a sign that went with no
+  # frame of it seen, by its moment or for another copy's, never for a
+  # copy dropped or refused while it shows
+  # (modules/quickshell/tests/copy-sign-said.sh reads the lines in
   # order), as modules/quickshell/tests/copy-sign.qml drives
   # CopySign.qml through Quickshell itself, with the sessions, a call,
   # niri's casts and the recorder stood in for.
@@ -64,8 +71,10 @@
 
   # The ask an act makes of the shell before it copies reaches it from no
   # environment, with only the account's runtime folder, where its
-  # configuration is and a locale, and the sign is then drawn, seen at niri's frame and gone by its four
-  # seconds rather than its cap
+  # configuration is and a locale, and the sign is then drawn without
+  # taking the keys, seen at niri's frame and gone by its four seconds
+  # rather than its cap, and no sooner; and a copy asked while a sign shows
+  # is seen at a frame of its own and stays its own four seconds from it
   # (modules/quickshell/tests/copy-sign-on-niri-test.py).
   a-copy-asked-from-no-environment-is-signed-on-niri = launcherOnNiri {
     name = "a-copy-asked-from-no-environment-is-signed-on-niri";

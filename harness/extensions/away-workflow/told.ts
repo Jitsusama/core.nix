@@ -16,10 +16,16 @@
  * way each time it changes, and again after a compaction that dropped
  * it. It says the one fact and what follows from it, with no goal and
  * no time, so a leave taken up twice or a goal let go says nothing
- * new.
+ * new. Where a `Blocked:` of the session's stands for them, or a
+ * question it asked them, it says that too, with its line and how a
+ * reply to a peer is held to it (asks-stand.ts): the run that reads
+ * it is the one a peer's message begins, hours after the session
+ * read its rules. Once the ask is over in the absence, the fact is
+ * said again without it.
  *
  * What it costs: one short message a session each time the person
- * leaves or comes back, beside the tool's answer or the return's own
+ * leaves or comes back, or an ask of its own rises or ends in an
+ * absence, beside the tool's answer or the return's own
  * note where the session heard those too, and a ledger line in its
  * log beside each.
  */
@@ -75,11 +81,19 @@ export function sayWithTurn(
 	);
 }
 
-/** Keep the session told of whether the person is away. */
-export function tellOfAway(pi: ExtensionAPI): void {
+/**
+ * Keep the session told of whether the person is away, and of what
+ * `stands` says of the asks of its own that stand for them then.
+ */
+export function tellOfAway(
+	pi: ExtensionAPI,
+	stands: () => string | undefined = () => undefined,
+): void {
 	// Read by the context of the run that starts, never the ambient
 	// conversation: a host keeps an absence for each conversation.
-	registerStandingContext(pi, AWAY_STANDS, (ctx) =>
-		isAway(ctx) ? AWAY : null,
-	);
+	registerStandingContext(pi, AWAY_STANDS, (ctx) => {
+		if (!isAway(ctx)) return null;
+		const standing = stands();
+		return standing === undefined ? AWAY : `${AWAY} ${standing}`;
+	});
 }

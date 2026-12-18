@@ -286,15 +286,18 @@ fn a_bid_that_cant_take_the_files_place_leaves_nothing_beside_it() {
     );
 }
 
-// A folder searched and written in but not read can't be opened to
-// be flushed, though the file in it is still written and renamed.
+// A folder searched and written in but not read can't be opened, as
+// a flush of it would open it. The file in it is written, renamed
+// and flushed under its own name, which opens no folder: a folder
+// flushed would empty each file another writer renamed into it
+// unflushed, where the machine stops before its disk settles.
 #[test]
-fn a_bid_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so() {
+fn a_bid_is_kept_in_a_folder_that_cant_be_read_and_the_log_says_nothing_of_a_flush() {
     use std::os::unix::fs::PermissionsExt;
     if rustix::process::geteuid().is_root() {
         eprintln!(
-            "a_bid_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so judged \
-             nothing: this account is uid 0, which a folder's mode shuts nothing to"
+            "a_bid_is_kept_in_a_folder_that_cant_be_read_and_the_log_says_nothing_of_a_flush \
+             judged nothing: this account is uid 0, which a folder's mode shuts nothing to"
         );
         return;
     }
@@ -305,18 +308,63 @@ fn a_bid_whose_folder_cant_be_flushed_is_kept_and_the_log_says_so() {
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o300)).expect("moded");
     let asked = kept.bid_here(bid(TIDE, Mode::Decline, now), now);
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).expect("its own again");
-    let decline = asked.expect("a bid its file took was refused for the folder's flush");
-    let logged = crate::lines::said_holding("folder can't be flushed to the disk");
+    let decline = asked.expect("a bid its file took was refused in a folder that can't be read");
+    let logged = crate::lines::said_holding("can't be flushed to the disk");
+    assert!(
+        logged.is_empty(),
+        "the folder was opened to be flushed, or the file wasn't flushed: {logged:?}"
+    );
+    assert_eq!(
+        of(&kept, TIDE, now).as_ref(),
+        Some(&decline),
+        "the node holds other than the bid it answered as kept"
+    );
+    drop(kept);
+    assert_eq!(
+        of(&biddings(dir.path()), TIDE, now).as_ref(),
+        Some(&decline),
+        "the next start doesn't read the bid answered as kept"
+    );
+}
+
+// A name left beside the file links to one this account may write
+// and not read: the list is written through it and the link renamed
+// into place, so the file can't be opened under its name to be
+// flushed there, though it holds what was asked.
+#[test]
+fn a_bid_whose_file_cant_be_flushed_under_its_name_is_kept_and_the_log_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    if rustix::process::geteuid().is_root() {
+        eprintln!(
+            "a_bid_whose_file_cant_be_flushed_under_its_name_is_kept_and_the_log_says_so judged \
+             nothing: this account is uid 0, which a file's mode shuts nothing to"
+        );
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a folder");
+    let apart = tempfile::tempdir().expect("a folder apart");
+    let now = at("2026-12-14T15:01:00Z");
+    let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+    let kept = holding(dir.path(), std::slice::from_ref(&post));
+    let unread = apart.path().join("unread");
+    fs::write(&unread, b"").expect("a file apart");
+    fs::set_permissions(&unread, fs::Permissions::from_mode(0o200)).expect("moded");
+    std::os::unix::fs::symlink(&unread, dir.path().join("biddings.json.new"))
+        .expect("a link beside the file");
+    let asked = kept.bid_here(bid(TIDE, Mode::Decline, now), now);
+    fs::set_permissions(&unread, fs::Permissions::from_mode(0o600)).expect("its own again");
+    let decline = asked.expect("a bid its file took was refused for the file's flush");
+    let logged = crate::lines::said_holding("can't be flushed to the disk");
     assert_eq!(
         logged.len(),
         1,
-        "the log doesn't say the folder once: {logged:?}"
+        "the log doesn't say the flush once: {logged:?}"
     );
     assert!(
-        logged
-            .first()
-            .is_some_and(|line| line.contains("biddings.json's folder")),
-        "the log doesn't name the file whose folder it is: {logged:?}"
+        logged.first().is_some_and(
+            |line| line.contains("biddings.json can't be flushed to the disk under its name (")
+        ),
+        "the log doesn't name the file: {logged:?}"
     );
     assert!(
         logged.first().is_some_and(|line| line.ends_with(

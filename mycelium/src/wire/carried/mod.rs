@@ -1,6 +1,11 @@
 //! What a socket and a link say of a carry: the starts it would
-//! ask, its arrival asked after, and its trees asked let go.
+//! ask, its arrival asked after, its trees asked let go, a pass
+//! ahead of it asked laid and the scratch it left asked taken.
 
+mod landed;
+mod lay_ahead;
+pub use landed::SettleLanded;
+pub use lay_ahead::{LaidAhead, LayAhead, LayAheadAsked};
 mod settle;
 pub use settle::{ScratchDid, Settle, SettleAsked, Settled, SettledScratch, SettledTree, TreeDid};
 mod taking;

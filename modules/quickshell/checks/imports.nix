@@ -111,6 +111,10 @@
     "Measures.js"
     "Reading.js"
   ];
+  "Rehearsals.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+  ];
   "Reopening.js" = [ "Places.js" ];
   "Rides.js" = [ "Waiting.js" ];
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
@@ -123,6 +127,7 @@
     "Ostioles.js"
     "PiSource.js"
     "Places.js"
+    "Rehearsals.js"
     "Reopening.js"
     "Rides.js"
     "SessionLines.js"
@@ -242,6 +247,7 @@
     "launcher/Program.js"
     "launcher/Recent.js"
   ];
+  "launcher/AnswersPassed.js" = [ "launcher/AnswersUngiven.js" ];
   "launcher/ApplicationsPlaying.qml" = [ "launcher/Media.js" ];
   "launcher/ApplicationsRecents.qml" = [
     "launcher/Program.js"
@@ -371,6 +377,7 @@
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookStands.js" = [
     "launcher/LookCopies.js"
+    "launcher/LookPlaces.js"
     "launcher/Looks.js"
   ];
   "launcher/LookWants.js" = [
@@ -439,6 +446,7 @@
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
+    "launcher/AnswersPassed.js"
     "launcher/AnswersUngiven.js"
     "launcher/AskChanged.js"
     "launcher/AskLife.js"
@@ -587,8 +595,11 @@
   ];
   "launcher/StartsLeft.qml" = [
     "Kept.js"
+    "When.js"
+    "launcher/ForYou.js"
     "launcher/ForYouKeys.js"
     "launcher/Openings.js"
+    "launcher/Presented.js"
     "launcher/Sprouting.js"
     "launcher/StartSaid.js"
     "launcher/StartsLeft.js"

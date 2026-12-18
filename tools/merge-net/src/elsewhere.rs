@@ -606,6 +606,16 @@ fn came_back(
         Ok(told) => told,
         Err(why) => return uncounted(&why),
     };
+    // A failure the store on that machine made, building nothing, is
+    // none of the test's (`watch/built.rs`), there as here.
+    let carried = plan.carried.join(tag).join("out/log");
+    let kept = || crate::watch::built::kept_by_the_store(|| crate::world::lines_of(&carried));
+    if let Some(why) = (told.exit != 0).then(kept).flatten() {
+        let machine = &told.machine;
+        return uncounted(&format!(
+            "the nix store on {machine} {why}, so it built nothing"
+        ));
+    }
     if told.exit != 0 && laid.second {
         let first = second::failed_on(state, asked.commit, check);
         if first.as_deref() == Some(told.machine.as_str()) {

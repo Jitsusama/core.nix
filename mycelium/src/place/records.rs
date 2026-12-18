@@ -78,9 +78,12 @@ fn machine_record(state: &Path) -> PathBuf {
 
 /// Records in `state` that this machine's node goes by `name`, for every
 /// command on the machine to go by it too. It is written whole, beside
-/// its place, synced and then moved there, so a command never reads half
-/// of it and a reset leaves no realm recorded after it beside an empty
-/// name. Where it can't be, nothing written aside is left, and the
+/// its place, synced, moved there and synced once more under its name
+/// ([`crate::lasting`]), so a command never reads half of it and a reset
+/// leaves no realm recorded after it beside an empty name, or beside
+/// the name that stood before it. A record in place that won't sync
+/// there stands, its name left to the system's own time. Where it can't
+/// be written, nothing written aside is left, and the
 /// error names the name and its record: it is the first thing a
 /// starting node writes, so the first that a full disk or a folder not
 /// its own stops.
@@ -95,6 +98,9 @@ pub fn record_machine(state: &Path, name: &str) -> io::Result<()> {
         file.sync_all()?;
         fs::rename(&staged, &record)
     });
+    if recorded.is_ok() {
+        let _ = crate::lasting::named(&record);
+    }
     recorded.map_err(|error| {
         let _ = fs::remove_file(&staged);
         io::Error::new(
@@ -121,8 +127,9 @@ pub fn recorded_machine(state: &Path) -> io::Result<Option<String>> {
 /// the first time. A machine has one mesh, so it belongs to one realm: a
 /// second realm would carry the first one's messages into it. An empty
 /// record names no realm, as a write cut short by a reset left one
-/// machine's, so it is settled afresh. The record is written aside, synced
-/// and renamed into place under a lock, so no cut leaves it empty again and
+/// machine's, so it is settled afresh. The record is written aside, synced,
+/// renamed into place and synced once more under its name, all under a
+/// lock, so no cut leaves it empty again and
 /// two first settles can't each take a realm of their own. A realm
 /// settled already is only read, so a command that changes nothing writes
 /// nothing, and one run where the state is closed to writing still reads.
@@ -176,9 +183,9 @@ fn settle(state: &Path, realm: &str, first: impl FnOnce() -> io::Result<()>) -> 
                 let _ = fs::remove_file(&staged);
                 return Err(error);
             }
-            // The record is in place; a folder that won't sync only leaves
-            // the rename to the system's own time.
-            let _ = fs::File::open(state).and_then(|folder| folder.sync_all());
+            // The record is in place; a file that won't sync there only
+            // leaves the rename to the system's own time.
+            let _ = crate::lasting::named(&marker);
             Ok(())
         }
         _ => joined_realm(state, realm).and_then(|()| first()),

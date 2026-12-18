@@ -148,6 +148,25 @@ fn his_answers_go_to_the_manager_sealed_once_what_it_held_is_taken_back() {
     );
 }
 
+/// The manager holds one store by one name, his answers', so the
+/// store of a keep apart hands it nothing: not its answers, and not
+/// the taking back that goes first, which would lose every answer of
+/// his the manager held.
+#[test]
+fn a_keep_aparts_store_hands_the_manager_nothing() {
+    let socket = scratch("stored-apart").join("notify");
+    let manager = UnixDatagram::bind(&socket).expect("a manager's socket for the case");
+    let answers = json!([{"address": "SKIFF", "answer": {"value": "yes"}}]);
+    let said = json!({"v": 1, "answers": answers});
+    let mut store = Store::apart();
+    let went = store.keep_at(socket.as_os_str(), &said, 7);
+    assert_eq!(
+        (went.err().map(|why| why.to_string()), received(&manager).0),
+        (None, String::new()),
+        "as (why it wasn't handed, what the manager got)"
+    );
+}
+
 /// What he answered of an answer that reached nobody (ungiven.rs) is
 /// in no file either, and goes to the manager in the one sealed file
 /// with his answers owed, though none is owed: handed the same again

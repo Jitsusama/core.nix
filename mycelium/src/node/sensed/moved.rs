@@ -4,7 +4,10 @@
 //! The tray tells as any record moves or is newly held
 //! ([`Tray::moves`]); what moved of one session's senses since a count
 //! is then read whole ([`Tray::moved_after`]), each record with its
-//! cell's address and the units it was told of since. A sense refused
+//! cell's address and the units it was told of since. A park newly
+//! held is read from below the oldest such move no read showed its
+//! cell ([`Tray::unshown_after`]), so what moved before the park was
+//! held, and was never read, still wakes it. A sense refused
 //! moves nothing here: it tells of no unit. Nor does a record a lane
 //! alone moved since ([`super::found::Sayer::Lanes`]) until the node's
 //! own word finds the lane's move again, though the units read with a
@@ -50,5 +53,20 @@ impl Tray {
                 })
             })
             .collect()
+    }
+
+    /// The count a park of `session` newly held is roused after: one
+    /// below the oldest move of its senses that may wake its cell and
+    /// that no read has shown it, so a move made between its last
+    /// read and the park's hold wakes it; or `seq`, the tray's count
+    /// the park is held at, where none waits.
+    pub(in crate::node) fn unshown_after(&self, session: &str, seq: u64) -> u64 {
+        let first = (session.to_owned(), String::new());
+        let held = self.lock();
+        (held.records.range(first..))
+            .take_while(|((kept_by, _), _)| kept_by == session)
+            .filter_map(|(_, record)| record.roused_unshown())
+            .map(|roused| roused - 1)
+            .fold(seq, u64::min)
     }
 }
