@@ -548,14 +548,16 @@ in
         pause once it's a day old and the machine hasn't switched for a
         day, whoever asked for the switch, or at once when the file
         keeping what's held can't be read, then again each week it stands
-        so, afresh after an update the follower asked for goes through,
-        and as one never told by a follower started again; and once, when
-        for an hour every system built elsewhere was refused for itself
-        and none was taken, a notice opening "this machine has taken no
-        system built elsewhere for". Why is given after its own
-        arguments: the follower's own words name no command to type, and
-        a failure's or a refusal's are the daemon's as it said them.
-        NixOS sends a desktop notice, a Mac its own; none to only log it.
+        so and afresh after an update the follower asked for goes
+        through, the pause told being kept for a follower started again;
+        and once, when for an hour every system built elsewhere was
+        refused for itself and none was taken, a notice opening "this
+        machine has taken no system built elsewhere for". Why is given
+        after its own arguments, naming no command, no file to make and
+        no way to ask: a daemon's why stops where it turns to what its
+        asker does next, and one that names a command is left to the
+        follower's log. NixOS sends a desktop notice, a Mac its own; none
+        to only log it.
       '';
     };
     trustedBuilders = mkOption {

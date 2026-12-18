@@ -38,11 +38,13 @@
 //! asked for it and its holds are gone, and again each week. Each is
 //! told again a week after it was last told, and afresh once an update
 //! the follower asked for has gone through; a person's ask is no sign a
-//! pause ended, so theirs leaves a pause told as it was. What was told is
-//! kept in memory alone, so a follower started again tells a pause that
-//! still stands as one never told: a day after the machine's last
-//! switch, which is at once where that is over a day old, as after a
-//! login or a boot may be.
+//! pause ended, so theirs leaves a pause told as it was. The pause told
+//! is kept beside what the machine runs once its notice was given
+//! (`Told`), so a follower a switch, a login or a boot starts tells no
+//! pause the last one told inside its week, and an unreadable held file
+//! once. A notice that couldn't be given is kept as told by nobody, so
+//! the next follower owes it; so is every pause where there is no home
+//! to keep it in.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
 //! until an ask ends for another reason, which makes it stale, or, for a
@@ -50,10 +52,14 @@
 //! taken stands until an update goes through, and one another notice
 //! stood in for is raised again at the run's next refusal.
 //!
-//! The words this module says itself name no command: each says what
-//! holds the machine back and what ends that, since a desktop notice has
-//! nowhere to type one. A failure's or a refusal's why is the daemon's,
-//! given as it said it to whoever asked.
+//! No notice names a command, a file to make or how to ask, since a
+//! desktop has nowhere to do any of them: each says what holds the
+//! machine back and what ends that. The words this module says itself
+//! name none, and a daemon's why, worded for whoever asked at a
+//! terminal, is given only up to where it turns to what they do next
+//! (`crate::update::THEN_DOES`); one that names a command, which the
+//! daemon puts between backticks, is left to the follower's log, which
+//! keeps each why whole.
 //!
 //! Long because over half of it is the tests of when each notice is told,
 //! each driving a `Follower` through the hours and retries this reads:
@@ -61,8 +67,17 @@
 
 use crate::follows::Followed;
 use crate::held::{self, By};
-use crate::update::NOT_TAKEN;
+use crate::update::{NOT_TAKEN, THEN_DOES};
 use serde::{Deserialize, Serialize};
+
+/// What a daemon's `why` says is so, for a notice: its words up to where
+/// they turn to what whoever asked does next, and none where what's left
+/// names a command.
+fn so(why: &str) -> Option<&str> {
+    let turns = THEN_DOES.iter().filter_map(|then| why.find(then)).min();
+    let so = turns.map_or(why, |at| &why[..at]);
+    (!so.contains('`')).then_some(so)
+}
 
 /// How long a machine takes no system built elsewhere, refused each for
 /// the system itself, before it's told, in seconds: main's newest is meant
@@ -95,7 +110,8 @@ pub const RETELL_FIRST: u64 = 60;
 pub const RETELL_AT_MOST: u64 = PAUSE_TOLD_AFTER;
 
 /// The pause a follower told and when, in seconds since 1970, kept for
-/// the next one.
+/// the next one: what it told otherwise goes with it at each start, and
+/// a switch someone asks for under a pause starts it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Told {
     pub pause: By,
@@ -156,26 +172,55 @@ struct Untaken {
 
 impl Telling {
     /// What a follower tells knowing the pause the last one told.
-    pub fn knowing(_told: Option<Told>) -> Self {
-        Self::default()
+    pub fn knowing(told: Option<Told>) -> Self {
+        Self {
+            pause_told: told.map(|told| (told.pause, told.at)),
+            ..Self::default()
+        }
     }
 
-    /// The pause told, to keep for the next follower.
+    /// The pause told, to keep for the next follower: none while its
+    /// notice is still to give, which the next follower then owes.
     pub fn kept(&self) -> Option<Told> {
-        None
+        let a_pause = |from: &str| held::paused_by(from).is_some();
+        let untold = self.untold.as_ref().map(|(_, from)| from);
+        let retell = self.retell.as_ref().map(|retell| &retell.from);
+        if untold.into_iter().chain(retell).any(|from| a_pause(from)) {
+            return None;
+        }
+        let (pause, at) = self.pause_told.clone()?;
+        Some(Told { pause, at })
     }
 
     /// Counts an update at `heads` that failed for `why`.
     pub fn failed(&mut self, heads: &Followed, why: &str) {
         if self.told.as_ref() != Some(heads) {
             self.told = Some(heads.clone());
-            self.raise(why.to_owned(), why.to_owned());
+            let told = so(why).map_or_else(
+                || "an update failed, and the follower's log says why".to_owned(),
+                str::to_owned,
+            );
+            self.raise(told, why.to_owned());
         }
     }
 
-    /// Counts a refusal for `why` that waits for a person's ask.
+    /// Counts a refusal for `why` that waits for a person's ask, told as
+    /// what switching would change and who it waits for.
     pub fn waits(&mut self, why: &str) {
-        self.raise(why.to_owned(), why.to_owned());
+        let told = so(why).map_or_else(
+            || {
+                "an update is built and waits for this machine's work to be held; the \
+                 follower's log says what switching would change"
+                    .to_owned()
+            },
+            |so| {
+                format!(
+                    "{so}, so the update that's built waits: it goes on once this machine's \
+                     work is held and whoever keeps the machine asks for the update"
+                )
+            },
+        );
+        self.raise(told, why.to_owned());
     }
 
     /// Sets `told` as the notice still to give, raised by an ask that ended
@@ -294,11 +339,11 @@ impl Telling {
         if !unparsed && behind < PAUSE_TOLD_AFTER {
             return;
         }
-        if self
-            .pause_told
-            .as_ref()
-            .is_some_and(|(told, at)| *told == by && now < at.saturating_add(PAUSE_TOLD_AGAIN))
-        {
+        if self.pause_told.as_ref().is_some_and(|(told, at)| {
+            // One told in time the clock says is yet to come, as a
+            // follower before this one may have kept, holds nothing off.
+            *told == by && (*at..at.saturating_add(PAUSE_TOLD_AGAIN)).contains(&now)
+        }) {
             return;
         }
         let days = old / PAUSE_TOLD_AFTER;
@@ -347,12 +392,15 @@ impl Telling {
             return;
         }
         run.told = true;
+        let last = so(why.strip_prefix(NOT_TAKEN).unwrap_or(why)).map_or_else(
+            || "The follower's log says why the last was refused".to_owned(),
+            |so| format!("The last refusal: {so}"),
+        );
         let told = format!(
             "{NOT_TAKEN_OPENING} {minutes} minutes, refused {} times for the system itself, so \
              it hasn't updated itself since; an update asked for at this machine builds main \
-             here in its place. The last refusal: {}",
-            run.times,
-            why.strip_prefix(NOT_TAKEN).unwrap_or(why)
+             here in its place. {last}",
+            run.times
         );
         self.untold = Some((told, why.to_owned()));
     }
@@ -401,12 +449,12 @@ impl Telling {
 mod tests {
     use super::{
         NOT_TAKEN_OPENING, NOT_TAKEN_TOLD_AFTER, PAUSE_OPENINGS, PAUSE_TOLD_AFTER,
-        PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST,
+        PAUSE_TOLD_AGAIN, RETELL_AT_MOST, RETELL_FIRST, Told,
     };
     use crate::follow::tests::{at, refused};
     use crate::follow::{DROPPED_AGAIN, DROPPED_TRIES, FAILED_AGAIN, Follower, wall};
     use crate::follows::Followed;
-    use crate::held::{self, Held};
+    use crate::held::{self, By, Held};
     use crate::line::Line;
     use crate::update::{NEEDS_HOLD, NOT_TAKEN, THEN_DOES};
     use std::time::Instant;
@@ -541,6 +589,19 @@ mod tests {
             answered(&mut f, &unparsed, 5_060),
             None,
             "an unreadable held file was told again by a follower started again"
+        );
+        // One kept as told in time the clock says is yet to come holds nothing off.
+        let ahead = Told {
+            pause: By {
+                uid: 1000,
+                at: 1_000,
+            },
+            at: first + day * 30,
+        };
+        let mut f = Follower::default().having_told(Some(ahead));
+        assert!(
+            answered(&mut f, &paused, first).is_some(),
+            "a pause went untold by one kept as told in time yet to come"
         );
         // A notice that couldn't be given is still owed by the next one.
         let mut f = Follower::default();

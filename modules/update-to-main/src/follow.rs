@@ -420,9 +420,8 @@ impl Follower {
     /// after a switch (`saw_switch`), and in seconds since 1970, for what
     /// it tells of a pause (`crate::tell`), since a switch before this
     /// boot is no instant. A switch someone asked for under a pause
-    /// starts the follower again knowing nothing it told or saw end, so
-    /// the profile is what keeps it from telling of the pause at each
-    /// such switch. A rollback, and the way back from a switch that
+    /// starts the follower again, so the profile is what keeps a pause
+    /// not yet told from being told at each such switch. A rollback, and the way back from a switch that
     /// failed, move the profile too and count the same: someone was at
     /// the machine's updates inside the day.
     pub fn saw_profile(&mut self, profile: &Path, now: Instant) {
