@@ -96,7 +96,8 @@ bash "$empties" --from kestrel --to osprey --state "$WORK/state" \
 	--again 0 --all --within 1 --at-once 1 >"$WORK/out" 2>"$WORK/err" || ended=$?
 ends 0 "$case"
 says "moved bittern to osprey" "$case"
-[[ $(paste -sd, "$WORK/sleeps") == 1,1 ]] || fail "$case: it didn't wait once for each"
+slept=$(paste -sd, "$WORK/sleeps")
+[[ "$slept" == 1,1 ]] || fail "$case: the sleeps were '$slept', not '1,1'"
 
 # Unless said it is four.
 case="four unless said"
