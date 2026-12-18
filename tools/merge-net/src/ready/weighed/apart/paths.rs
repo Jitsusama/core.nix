@@ -230,25 +230,26 @@ fn a_page_both_moved_that_lies_in_a_crate_has_the_head_weighed_again() {
 }
 
 // Council 000054, F4 and F17: main's file would land built from a
-// lock its checks never met, as the head's would the other way.
+// lock its checks never met, as the head's would the other way. A
+// manifest the head moves is asked after apart (`manifests.rs`).
 #[test]
-fn a_head_that_moves_what_a_crate_is_built_from_is_weighed_again_past_that_crates_files() {
+fn a_head_that_moves_a_crates_lock_is_weighed_again_past_that_crates_files() {
     let past = |head: &str, main: &str| stood(&[head], &[main]);
     assert_eq!(
         [
             past("modules/net/Cargo.lock", "modules/net/src/y.rs"),
-            past("modules/net/Cargo.toml", "modules/net/deep/a.rs"),
+            past("modules/net/Cargo.lock", "modules/net/deep/a.rs"),
             past("Cargo.lock", "docs/b.md"),
             // Another crate's file, and one above the head's crate.
-            past("modules/net/Cargo.toml", "modules/network/x.rs"),
-            past("modules/net/deep/Cargo.toml", "modules/net/x.rs"),
+            past("modules/net/Cargo.lock", "modules/network/x.rs"),
+            past("modules/net/deep/Cargo.lock", "modules/net/x.rs"),
         ],
         [false, false, false, true, true],
-        "a head that moves a Cargo.toml or Cargo.lock isn't weighed again past a main \
-         that moved a file under its folder, or is past one that moved another's"
+        "a head that moves a Cargo.lock isn't weighed again past a main that moved a \
+         file under its folder, or is past one that moved another's"
     );
     let got = told("apart-builder", &["docs/b.md"], &["modules/net/Cargo.lock"]);
-    let them = "it, a file under the folder of a Cargo.toml or Cargo.lock the head moves";
+    let them = "it, a file under the folder of a Cargo.lock the head moves";
     assert_eq!(
         got,
         stands(ONE.0, them, ""),
