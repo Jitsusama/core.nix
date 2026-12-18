@@ -43,6 +43,7 @@ mod refused;
 pub mod takes;
 #[cfg(test)]
 mod takes_word;
+pub mod typed_within;
 #[cfg(test)]
 mod typed_within_row;
 pub mod unhanded;
@@ -137,12 +138,19 @@ pub struct Act {
     /// `true`; left out, it answers in what it writes alone.
     #[serde(default)]
     pub hands: bool,
+    /// How many seconds old the person's line to whoever asks it may
+    /// be, where it names any ([`typed_within`]): left out, it runs
+    /// whoever the person last wrote to. A row that says the key in
+    /// any other shape is no act ([`declared`]).
+    #[serde(default, deserialize_with = "typed_within::declared")]
+    pub typed_within_s: Option<NonZeroU32>,
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
-/// "hyphae": [ids], "takes": {"https": [hosts]}, "hands": true}`, the
-/// last five left out where it names none. They are taken only
+/// "hyphae": [ids], "takes": {"https": [hosts]}, "hands": true,
+/// "typed_within_s": seconds}`, the
+/// last six left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is
