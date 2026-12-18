@@ -1,7 +1,7 @@
 // What For You's :filter narrows to, run in Qt's own JavaScript engine, the
 // one the shell runs it in. The `for-you-narrows-by-kind-and-source` check
-// copies modules/quickshell/launcher/ForYouFilter.js and Order.js, which it
-// imports, beside this file and runs `qml -platform offscreen
+// copies modules/quickshell/launcher/ForYouFilter.js and what it imports,
+// ForYouKinds.js and Order.js, beside this file and runs `qml -platform offscreen
 // for-you-filter.qml`. Each case is a promise VKCF3Z ruled (2026-11-08):
 // a kind and a source, by their words, narrow to both; the head joins
 // their names; and Tab offers only what's there, with how many.

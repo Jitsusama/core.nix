@@ -76,6 +76,7 @@ in
     pkgs.runCommandLocal "for-you-narrows-by-kind-and-source" { } ''
       cp ${../tests/for-you-filter.qml} for-you-filter.qml
       cp ${../launcher/ForYouFilter.js} ForYouFilter.js
+      cp ${../launcher/ForYouKinds.js} ForYouKinds.js
       cp ${../launcher/Order.js} Order.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

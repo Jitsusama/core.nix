@@ -299,10 +299,12 @@ QtObject {
         // 2026-12-15); the rest stand in their kind's own row (VKCF3Z,
         // 2026-11-09).
         // The bands an item stands in, `all` aside, which holds what two of
-        // them do.
+        // them do, and `interest`, which holds what three do.
+        const joined = ["all", "interest"];
         const band = (kind, thing) => {
             const bands = ForYou.banded([{ kind, thing, name: "it" }], now);
-            return Object.keys(bands).filter(key => key !== "all" && bands[key].length > 0);
+            return Object.keys(bands).filter(key => !joined.includes(key)
+                && bands[key].length > 0);
         };
         expect("a to-do needs him now", band("do", { kind: "todo" }), ["now"]);
         expect("a look that blocks a session is lifted", band("look",
@@ -371,8 +373,9 @@ QtObject {
             [25, 25, 10, 10, 5]);
         expect("the rest in their own band", [looked.now.map(one => one.name),
             looked.try.length], [["f"], 0]);
-        expect("no items, six empty bands", ForYou.banded(undefined, now),
-            { now: [], agent: [], agentAt: 0, all: [], due: [], look: [], try: [], read: [] });
+        expect("no items, every band empty", ForYou.banded(undefined, now),
+            { now: [], agent: [], agentAt: 0, all: [], due: [], interest: [], look: [], try: [],
+                read: [] });
         // What Might Interest You holds, one run (O3RDTN's design, ruled by
         // VV0WMB, 2026-12-18): what was left to look at, to try and to read
         // together, the heaviest first and those alike the oldest first,
@@ -412,7 +415,8 @@ QtObject {
             now + 48 * hour);
         const bandAt = (item, at) => {
             const bands = ForYou.banded([item], at);
-            return Object.keys(bands).filter(key => key !== "all" && bands[key].length > 0);
+            return Object.keys(bands).filter(key => !joined.includes(key)
+                && bands[key].length > 0);
         };
         expect("banded a moment before, it still waits", bandAt(dueIn(72), now + 48 * hour - 1),
             ["look"]);

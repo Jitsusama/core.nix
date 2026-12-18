@@ -68,8 +68,8 @@ QtObject {
         expect("each kind's mark", Kinds.KINDS.map(kind => Kinds.markOf(kind)),
             ["reply", "waitsOnJoel", "look", "notifications"]);
         expect("a word that is no kind wears no mark",
-            ["agent", "do", "try", "read", "", undefined].map(kind => Kinds.markOf(kind)),
-            ["", "", "", "", "", ""]);
+            ["agent", "do", "try", "read", "", undefined, "constructor", "__proto__"]
+                .map(kind => Kinds.markOf(kind)), ["", "", "", "", "", "", "", ""]);
         expect("every item's kind is one of the four",
             ["agent", "do", "look", "try", "read", "notice", "other"]
                 .map(kind => Kinds.KINDS.includes(Kinds.of({ kind }))),

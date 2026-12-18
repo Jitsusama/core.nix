@@ -66,11 +66,39 @@ function laidOut(groups, rowsOf, headingOf, gather) {
     return rowsIn(loose.slice(0, at)).concat([gather(inside, weight)], rowsIn(loose.slice(at)));
 }
 
-// For You's rows of what needs Joel now laid flat. A stub, so its cases in
-// tests/for-you-cells.qml fail by what they assert: the next commit lays
-// them.
+// A menu's rows laid flat, since nothing in For You holds rows but its
+// menus (O3RDTN's design, ruled by VV0WMB, 2026-12-18; the person the same
+// day: "the sub-resource types were not thought through"): no heading and
+// no row gathering the cells'. His own, `rowsOf([item])` each, stand by
+// their weight, and each cell's rows stand together as one block, before
+// the first of his own that weighs less than the heaviest the block
+// holds, where laidOut stood Agents; one of his own weighing the same
+// stands before it. What a cell asks leads its block whatever it weighs
+// (byCell), and whose a row is, is its note's to say. `groups` come as
+// byCell gives them, the cells by their heaviest, so a block follows the
+// one before it and two never interleave. A group whose rows all went as
+// they were made is left out.
 function flat(groups, rowsOf) {
-    return [];
+    const made = (groups ?? []).map(group => ({ cell: group.cell,
+        items: group.items.map(item => ({ item, rows: rowsOf([item]) }))
+            .filter(one => one.rows.length > 0) }))
+        .filter(group => group.items.length > 0);
+    const rowsIn = items => items.reduce((rows, one) => rows.concat(one.rows), []);
+    const heaviest = items => items.reduce((most, one) =>
+        Math.max(most, one.item.weight ?? 0), 0);
+    const loose = made.filter(group => group.cell === null)
+        .reduce((items, group) => items.concat(group.items), []);
+    let rows = [];
+    let at = 0;
+    for (const block of made.filter(group => group.cell !== null)) {
+        const weight = heaviest(block.items);
+        const lighter = loose.findIndex((one, index) =>
+            index >= at && (one.item.weight ?? 0) < weight);
+        const until = lighter < 0 ? loose.length : lighter;
+        rows = rows.concat(rowsIn(loose.slice(at, until)), rowsIn(block.items));
+        at = until;
+    }
+    return rows.concat(rowsIn(loose.slice(at)));
 }
 
 // What leads For You's rows of what needs Joel now as laidOut lays out

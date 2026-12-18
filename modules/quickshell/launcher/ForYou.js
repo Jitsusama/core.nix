@@ -150,7 +150,10 @@ function bandBy(kind, thing, now, due) {
 // `weight`, in bands { now, agent, due, look, try, read }; `agentAt` is where
 // Agents stands in `now` in :filter's flat order, and `all` what needs
 // Joel now with what agents ask, which For You lays out by whose it is
-// (ForYouCells.js's laidOut). Each band is heaviest first, those alike the
+// (ForYouCells.js's laidOut); `interest` is what Might Interest You holds,
+// what was left to look at, to try and to read as one run, since no row
+// there holds rows (O3RDTN's design, ruled by VV0WMB, 2026-12-18).
+// Each band is heaviest first, those alike the
 // oldest first, then in the order they came (VKCF3Z, 2026-11-09). Times
 // are read once and sorted as numbers: parsing each ISO time for every
 // pair held the shell's thread for seconds on the laptop (2026-11-10).
@@ -170,6 +173,7 @@ function banded(items, now) {
     const lighter = lead.findIndex(item => item.weight < (asked[0]?.weight ?? 0));
     return { now: lead, agent: asked, agentAt: lighter < 0 ? lead.length : lighter,
         all: gathers ? inOrder(bands.now.concat(bands.agent)) : lead, due: inOrder(bands.due),
+        interest: inOrder(bands.look.concat(bands.try, bands.read)),
         look: inOrder(bands.look), try: inOrder(bands.try), read: inOrder(bands.read) };
 }
 
@@ -218,11 +222,25 @@ function bandsRun(counts, said) {
             keep }));
 }
 
-// How many each menu holds, as items for a row's side. A stub, so its
-// cases in tests/for-you.qml fail by what they assert: the next commit
-// says them.
+// How many each menu holds, as items for a row's side, in the menus'
+// order: "3 need you \u00b7 2 important \u00b7 14 of interest", one alone
+// "1 needs you" (O3RDTN's design, ruled by VV0WMB, 2026-12-18). A menu
+// holding none is left out with its break, and Later and History are
+// never said. The first figure is the one number the bar, the tray and
+// the portal say, so it `stays` (Reading.js's keptItems): short of room
+// of interest gives way first, then important. For You's own row says
+// all three; home's Now row says the last two only while nothing needs
+// him now, since then it leads with what he acts on. `counts` holds
+// `needs`, `important` and `interest`, any left out counting none;
+// `said` holds the words.
 function menusRun(counts, said) {
-    return [];
+    const held = menu => Number(counts?.[menu] ?? 0);
+    return [["needs", held("needs") === 1 ? "needsYou" : "needYou", 3],
+        ["important", "important", 2], ["interest", "ofInterest", 1]]
+        .filter(([menu]) => held(menu) > 0)
+        .map(([menu, word, keep]) => Object.assign(
+            { said: filled(said[word], { count: held(menu) }), keep },
+            menu === "needs" ? { stays: true } : {}));
 }
 
 // What For You's drawer names as the heaviest it holds (VKCF3Z,

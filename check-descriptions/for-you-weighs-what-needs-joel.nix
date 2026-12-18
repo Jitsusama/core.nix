@@ -2,8 +2,11 @@
   For You weighs what needs Joel by what it blocks, what's due, what he can do now, its kind
   and how long it has waited, the heaviest first and ties as they came, lifts a look or a
   thing to try among what needs him only where it blocks a session, keeps one whose due alone
-  presses apart from both, never lifting one only to read, says each row's
-  strongest reason at its side, reads the looks folder's files into what waits and what's
+  presses apart from both, never lifting one only to read, holds what's left to look at, to
+  try and to read as one run beside each apart, says each row's
+  strongest reason at its side, counts by menu for a row's side, as 3 need you, 2 important
+  and 14 of interest, one alone as 1 needs you, a menu of none left out and the first figure
+  never giving way, reads the looks folder's files into what waits and what's
   history, newest first, leaving out any it can't read, offers a look's choices, but none
   named as one of the launcher's own acts, even where a line break or a run of spaces hides the
   rest of its name, nor any holding a character outside the closed set it trusts, which holds

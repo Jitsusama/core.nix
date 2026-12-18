@@ -8,5 +8,7 @@
   it whole and a record misshapen passed over, joining only the unread that ask something and
   haven't expired or been withdrawn, a join named for a stall by how many of those it sought
   among how many kept and to how many sessions held,
-  kept as one list till that moves, and sets Agents above every heading
+  kept as one list till that moves, sets Agents above every heading, and lays a menu's rows
+  flat with no heading, each cell's one block before the first of his own lighter than its
+  heaviest, what the cell asks leading it and two cells' never interleaving
 ''

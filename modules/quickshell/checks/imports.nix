@@ -310,7 +310,10 @@
   "launcher/Felt.js" = [ "launcher/Pacing.js" ];
   "launcher/Firmware.qml" = [ "launcher/Seen.js" ];
   "launcher/ForYou.js" = [ "launcher/Order.js" ];
-  "launcher/ForYouFilter.js" = [ "launcher/Order.js" ];
+  "launcher/ForYouFilter.js" = [
+    "launcher/ForYouKinds.js"
+    "launcher/Order.js"
+  ];
   "launcher/ForYouGone.js" = [ "launcher/ForYouAsks.js" ];
   "launcher/Headings.js" = [ "Operators.js" ];
   "launcher/Heat.qml" = [ "launcher/Seen.js" ];
