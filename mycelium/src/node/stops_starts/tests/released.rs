@@ -16,12 +16,12 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use super::armed::{folder, lay, me};
-use crate::node::Processes;
 use crate::node::stops_starts::released::{
     Count, QUIET, READ_EVERY, Word, done, place_as, read_as, word_at,
 };
 use crate::node::stops_starts::stops_itself::{Arms, Ended, arms_as};
 use crate::node::tests::holding_skiff;
+use crate::node::{Processes, Shared};
 use crate::store::memory::Memory;
 
 /// When the asking of [`done`]'s cases is made.
@@ -336,7 +336,7 @@ fn the_log_is_told_once_as_the_place_the_word_and_what_keeps_it_change() {
         told((Ok(None), None), &[]),
         [
             "asks no more for its own machine to be stopped once its keeper releases it: the \
-          file at /etc/mycelium/stops-itself names no place for a keeper's word"
+          file at /etc/mycelium/stops-itself doesn't arm it for that"
         ],
         "no place named any longer"
     );
@@ -471,8 +471,10 @@ fn no_request_is_laid_through_a_link_or_into_no_folder() {
 
 // A node whose root's file names its machine and a place lays its
 // request once its keeper's word has lain there 300 s with nothing
-// on its machine, a second short of that lays none, and it asks
-// again no sooner than twenty minutes after.
+// on its machine, a second short of that lays none, a run in hand
+// begins the 300 s again, and it asks again no sooner than twenty
+// minutes after. What keeps the machine up is the case's to say:
+// a node's own weighing reads the machine the case runs on.
 #[tokio::test(start_paused = true)]
 async fn a_node_asks_at_300_s_of_its_keepers_word_and_again_twenty_minutes_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -491,16 +493,26 @@ async fn a_node_asks_at_300_s_of_its_keepers_word_and_again_twenty_minutes_on() 
         fs::read_to_string(asks.join(format!("{day}.jsonl"))).map_or(0, |kept| kept.lines().count())
     };
     let mut count = Count::default();
-    for (wait, lines, when) in [
-        (0, 0, "as its word is read"),
-        (299, 0, "a second short"),
-        (1, 1, "300 s together"),
-        (1199, 1, "a second short of twenty minutes on"),
-        (1, 2, "twenty minutes on"),
+    for (wait, on_it, lines, when) in [
+        (0, false, 0, "as its word is read"),
+        (200, true, 0, "a run in hand"),
+        (300, true, 0, "a run in hand 300 s on"),
+        (0, false, 0, "the run gone"),
+        (299, false, 0, "a second short of 300 s from then"),
+        (1, false, 1, "300 s together"),
+        (1199, false, 1, "a second short of twenty minutes on"),
+        (1, false, 2, "twenty minutes on"),
     ] {
         tokio::time::advance(Duration::from_secs(wait)).await;
+        let keeps = move |_: &Shared<Memory>| {
+            if on_it {
+                vec!["runs".to_owned()]
+            } else {
+                nothing()
+            }
+        };
         skiff
-            .released_as((&file, me()), &mut count, dir.path())
+            .released_by((&file, me()), keeps, &mut count, dir.path())
             .await;
         assert_eq!(asked(), lines, "{when}");
         assert_eq!(asks.join("request").exists(), lines > 0, "{when}");
@@ -543,4 +555,40 @@ async fn a_node_lays_nothing_where_no_place_is_named_nor_before_300_s() {
         !dir.path().join("stops-itself").exists(),
         "nothing is laid, nor its folder made"
     );
+}
+
+// What the log is told as root's file arms the node for its
+// keeper's word no more is so whichever way that came: a file that
+// names a place and another machine, a file that names no place and
+// no file each read alike, and none is said to name no place.
+#[test]
+fn the_log_says_the_file_arms_it_no_more_whichever_way_that_came() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = arming(dir.path());
+    let now = Instant::now();
+    let mut count = Count::default();
+    let told = |count: &mut Count| {
+        let read = read_as((&file, me()), "skiff", |_, _| Word::None);
+        count.takes(read, nothing, now).1
+    };
+    for unarmed in [
+        Some("stops-itself\nosprey\nreleased /kept-runs/released\n"),
+        Some("stops-itself\nskiff\n"),
+        None,
+    ] {
+        lay(&file, "stops-itself\nskiff\nreleased /kept-runs/released\n");
+        assert_eq!(told(&mut count).len(), 1, "armed before {unarmed:?}");
+        match unarmed {
+            Some(said) => lay(&file, said),
+            None => fs::remove_file(&file).expect("the file gone"),
+        }
+        assert_eq!(
+            told(&mut count),
+            [
+                "asks no more for its own machine to be stopped once its keeper releases it: the \
+                 file at /etc/mycelium/stops-itself doesn't arm it for that"
+            ],
+            "{unarmed:?}"
+        );
+    }
 }

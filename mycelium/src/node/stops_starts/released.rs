@@ -393,4 +393,16 @@ impl<S: Store> Shared<S> {
         count.judged.end(&self.machine, Instant::now());
         said!("{}", said_of(&ended));
     }
+
+    /// One reading as [`Self::released_as`] makes it, what keeps the
+    /// machine up weighed by `keeps`: not yet written.
+    pub(super) async fn released_by(
+        &self,
+        (_file, _owner): (&Path, u32),
+        _keeps: impl FnOnce(&Self) -> Vec<String> + Send,
+        _count: &mut Count,
+        _state: &Path,
+    ) {
+        todo!()
+    }
 }
