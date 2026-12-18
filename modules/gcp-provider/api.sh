@@ -699,7 +699,8 @@ api_posts() {
 # gcloud waits out its own: the cloud is asked to say once it is done,
 # each ask held two minutes at the most and no longer than is left,
 # for the ten minutes a call of gcloud has, or the $within seconds
-# its caller sets. Ends 0 once it is
+# its caller sets, which no ask and no pause between asks runs past.
+# Ends 0 once it is
 # done with no error and 2 once it is done with one, said on the error
 # output. Ends 1, saying why in api_left, where its end isn't read: the
 # API refuses the wait outright, which no later ask would change, or
@@ -733,7 +734,13 @@ api_waits() {
       api_left="the cloud's API answered ${said[1]} to the wait on ${what}"
       return 1
     fi
-    sleep "${ask_every}"
+    # No pause runs past the time this wait has: one whose hold ran
+    # it out ends there, not a pause later.
+    printf -v now '%(%s)T' -1
+    held=$((until - now))
+    ((held > 0)) || continue
+    ((held <= ask_every)) || held=${ask_every}
+    sleep "${held}"
   done
   api_left=
   if jq -e '.error != null' <<<"${api_op}" >/dev/null 2>&1; then

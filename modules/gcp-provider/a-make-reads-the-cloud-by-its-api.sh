@@ -19,16 +19,21 @@
 #   that no VM holds or held, the make clones it, waits the clone out
 #   and has its create attach it, and the clone is checked after as
 #   made of that disk; else the data disk is filled of the snapshot
-#   inside the create as it always was, and the cloud is asked once,
-#   and not waited on, to keep one filled there. A clone the cloud
+#   inside the create as it always was, and once the VM is made the
+#   zone it landed in is asked, and not waited on, to keep one
+#   filled. A clone the cloud
 #   refuses, fails, ends as asked too soon after another or doesn't
 #   end in the seconds a clone has leaves the make to fill, asked for
 #   once; one made and not attached is deleted, in a zone out of
-#   stock too, and where its delete isn't heard that is said and the
-#   zone asked for no create. A disk kept filled that no make here
-#   would clone is deleted in whichever zone it is read, one the
-#   cloud is making still left be, and none whose name isn't a
-#   filled disk's. How a place got its data is kept in its `data`
+#   stock and after a failed make's VM too; where the cloud took the
+#   clone and its delete isn't heard that is said, the zone asked for
+#   no create and the delete asked once more at the make's end; and
+#   one whose ask got no answer is filled over in its zone. Once the
+#   VM is made, a disk kept filled that no make here
+#   would clone is deleted in whichever zone it was read, one the
+#   cloud is making or deleting still left be, and none whose name
+#   isn't a filled disk's; a delete or a fill the cloud refuses is
+#   said in `stops`. How a place got its data is kept in its `data`
 #   file and said in `stops`. A provider not told to clone fills, as
 #   it always did, and deletes each filled disk it reads.
 # - Where the places alone reach the most, the list the make counts by
@@ -201,25 +206,27 @@ reads="token auth$(printf '\ncurl GET%.0s' image snapshot a b c f)"
 afresh
 filled=$(made FILL_RUNS=1) || fail "it made no place with a data snapshot kept"
 [[ "$(kinds)" = "${reads}
-curl POST
 compute instances create
 curl GET
-curl GET" ]] || fail "its make with a data snapshot asked: $(kinds | tr '\n' ',')"
+curl GET
+curl POST" ]] || fail "its make with a data snapshot asked: $(kinds | tr '\n' ',')"
 [[ "$(sed -n 2,3p "${ASKED}")" = "${image_read}
 ${snapshot_read}" ]] || fail "its make with a data snapshot didn't read the image and the snapshot"
 for each in a b c f; do
   grep -qxF -- "curl	GET	${api}/zones/us-central1-${each}/disks?prettyPrint=false&maxResults=500&filter=name%20eq%20made-gcp-machine-data-filled-.*&fields=items(name,id,status,sourceSnapshotId,sizeGb,type,users,lastAttachTimestamp),nextPageToken" \
     <(sed -n 4,7p "${ASKED}") || fail "its make with a data snapshot didn't ask us-central1-${each} for its filled disks"
 done
-[[ "$(tail -n 2 "${ASKED}")" = "curl	GET	${at}/disks/${filled}?prettyPrint=false&fields=sourceImageId,id
+[[ "$(sed -n 9,10p "${ASKED}")" = "curl	GET	${at}/disks/${filled}?prettyPrint=false&fields=sourceImageId,id
 curl	GET	${at}/disks/${filled}-data?prettyPrint=false&fields=sourceSnapshotId,sourceDiskId" ]] ||
   fail "its make with a data snapshot didn't read the two disks it made"
-[[ "$(tr '\n' ' ' <"${ASKED}.calls")" = "6 1 2 " ]] ||
-  fail "its make with a data snapshot asked its reads in more than one curl before the create and one after: $(tr '\n' ' ' <"${ASKED}.calls")"
+# The filled disk is asked for once the VM is made, so no make waits
+# on that ask for its create.
+[[ "$(tr '\n' ' ' <"${ASKED}.calls")" = "6 2 1 " ]] ||
+  fail "its make with a data snapshot asked its reads in more than one curl before the create and one after, or asked for the filled disk before them: $(tr '\n' ' ' <"${ASKED}.calls")"
 created_with "${fills}" "${filled}" || fail "its make with no filled disk kept made no data disk of the snapshot named"
-[[ "$(wrote)" = "${filled} ${owner} make fills its data disk of the snapshot, ${zone} keeps no disk ready that is filled of snapshot ${snapshot_id}, ${kept_filled} asked for
+[[ "$(wrote)" = "${filled} ${owner} make fills its data disk of the snapshot, ${zone} keeps no disk ready that is filled of snapshot ${snapshot_id}
 ${filled} ${owner} make asked its create in ${zone} N s after it was asked
-${filled} ${owner} made in ${zone} N s after it was asked" ]] || fail "its make with no filled disk kept wrote: $(wrote)"
+${filled} ${owner} made in ${zone} N s after it was asked, ${kept_filled} asked for" ]] || fail "its make with no filled disk kept wrote: $(wrote)"
 [[ "$(<"${places}/${filled}/data")" = "fill data-standin ${snapshot_id}" ]] ||
   fail "its place filled of the snapshot keeps $(<"${places}/${filled}/data") for how it got its data"
 jq -e --arg from projects/made-up-project/global/snapshots/data-standin \
@@ -345,8 +352,11 @@ created_at=$(grep -n '^compute	instances	create	' "${ASKED}" | cut -d : -f 1)
 # A clone the cloud doesn't end in the seconds a make gives one, two
 # of this provider's, is given up, deleted and the data disk filled.
 maker=${hasty}
+began=${SECONDS}
 filled_for "the cloud's API said no end of the clone of ${kept_filled} in time" CLONE_RUNS=1
 maker=${provider}
+# In seconds, not the ten minutes a wait with no end of its own has.
+((SECONDS - began < 60)) || fail "it waited $((SECONDS - began)) s on a clone it gives two"
 grep -qxF -- "curl	DELETE	${at}/disks/${left}-data?prettyPrint=false" "${ASKED}" ||
   fail "it asked no delete of a clone the cloud didn't end in time"
 # A clone whose delete the cloud doesn't answer for is said, in
@@ -371,6 +381,32 @@ grep -qF -- "${left}-data may still stand in ${zone}, a clone no VM holds: the c
   "${work}/erred" || fail "its make that may have left a clone said on its error output: $(<"${work}/erred")"
 rm -f "${CLOUD}-beside/clones/${left}-data"
 rm -rf "${CLOUD}-beside/filled/${next}"
+# A clone whose delete the cloud refuses at first, as of a disk it is
+# making still, is asked deleted once more when the VM is made, and
+# its going said.
+afresh
+left=$(made CLONE_FAILS=1 CLONE_DELETE_LATER=1 2>/dev/null) || fail "it made no place past a zone whose clone wasn't ready to delete"
+next=$(<"${places}/${left}/zone")
+[[ "${next}" != "${zone}" ]] || fail "it made a place in the zone whose clone wasn't ready to delete"
+[[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "it left a clone the cloud would have deleted at a second ask"
+[[ "$(wrote | sed -n 1p)" = "${left} ${owner} make may have left ${left}-data in ${zone}, a clone no VM holds: "* ]] ||
+  fail "its make whose clone wasn't ready to delete wrote: $(wrote)"
+wrote | grep -qxF -- "${left} ${owner} make left no ${left}-data in ${zone} after all, deleted at its second ask" ||
+  fail "its make that deleted its clone at a second ask wrote: $(wrote)"
+rm -f "${CLOUD}-beside/delete-refused"
+rm -rf "${CLOUD}-beside/filled/${next}"
+# Where the API answers neither the clone's ask nor its delete, it
+# has most likely made no clone, and gcloud may still make the VM:
+# that is said, and the make fills in the zone, as it did before a
+# make cloned.
+afresh
+left=$(made API_SILENT='^(POST disks|DELETE disks/.*)$' 2>"${work}/erred") ||
+  fail "it made no place where the API answered neither a clone's ask nor its delete: $(<"${work}/erred")"
+[[ "$(<"${places}/${left}/zone")" = "${zone}" ]] || fail "it left the zone where the API answered neither a clone's ask nor its delete"
+created_with "${fills}" "${left}" || fail "it didn't fill a data disk of the snapshot where the API answered nothing to its clone"
+[[ "$(wrote | sed -n 1,2p)" = "${left} ${owner} make may have left ${left}-data in ${zone}, a clone no VM holds: the cloud's API answered 000 to the delete of ${left}'s clone (curl: (28) Operation timed out)
+${left} ${owner} make fills its data disk of the snapshot, the cloud's API answered 000 to the clone of ${kept_filled} (curl: (28) Operation timed out)" ]] ||
+  fail "its make where the API answered nothing to its clone wrote: $(wrote)"
 # A zone whose filled disks the API didn't list is cloned by no make,
 # and asked for nothing.
 filled_for "the zone's filled disks weren't read" "FILLED_UNANSWERED_IN=${zone}"
@@ -388,8 +424,9 @@ for each in '.sourceSnapshotId = "1"' '.type |= sub("pd-balanced$"; "pd-ssd")' '
   afresh
   left=$(made) || fail "it made no place beside a filled disk with ${each}"
   created_with "${fills}" "${left}" || fail "it didn't fill a data disk of the snapshot beside a filled disk with ${each}"
-  [[ "$(wrote | sed -n 1,2p)" = "${left} ${owner} ${deletes}, ${kept_filled} in ${zone}
-${left} ${owner} make fills its data disk of the snapshot, ${zone} keeps no disk ready that is filled of snapshot ${snapshot_id}" ]] ||
+  [[ "$(wrote | sed -n '1p;3,4p')" = "${left} ${owner} make fills its data disk of the snapshot, ${zone} keeps no disk ready that is filled of snapshot ${snapshot_id}
+${left} ${owner} ${deletes}, ${kept_filled} in ${zone}
+${left} ${owner} made in ${zone} N s after it was asked" ]] ||
     fail "its make beside a filled disk with ${each} wrote: $(wrote)"
   ! grep -q '^curl	POST	' "${ASKED}" || fail "it cloned, or asked again for, a filled disk with ${each}"
   [[ ! -e "${CLOUD}-beside/filled/${zone}/${kept_filled}" ]] || fail "it left in the zone a filled disk with ${each}"
@@ -407,17 +444,37 @@ mkdir -p "${CLOUD}-beside/filled/${elsewhere}"
 jq -c --arg name "${older}" '.name = $name | .sourceSnapshotId = "111"' "${work}/right" >"${CLOUD}-beside/filled/${zone}/${older}"
 cp "${CLOUD}-beside/filled/${zone}/${older}" "${CLOUD}-beside/filled/${elsewhere}/${older}"
 jq -c '.name = "made-gcp-machine-data-filled-7x"' "${work}/right" >"${CLOUD}-beside/filled/${zone}/made-gcp-machine-data-filled-7x"
+# One the cloud is deleting already is left to it.
+going=made-gcp-machine-data-filled-222
+jq -c --arg name "${going}" '.name = $name | .sourceSnapshotId = "222" | .status = "DELETING"' "${work}/right" \
+  >"${CLOUD}-beside/filled/${zone}/${going}"
 afresh
 left=$(made) || fail "it made no place where the zone kept a disk filled of an older snapshot"
 created_with "${clones}" "${left}" || fail "it didn't clone the kept snapshot's disk beside an older one"
 [[ ! -e "${CLOUD}-beside/filled/${zone}/${older}" && ! -e "${CLOUD}-beside/filled/${elsewhere}/${older}" ]] ||
   fail "it left a disk filled of an older snapshot in the zone it landed in, or in another it read"
-[[ "$(wrote | sed -n 1p)" = "${left} ${owner} ${deletes}, ${older} in ${zone}, ${older} in ${elsewhere}" ]] ||
+[[ "$(wrote | sed -n 2p)" = "${left} ${owner} ${deletes}, ${older} in ${zone}, ${older} in ${elsewhere}" ]] ||
   fail "its make beside an older filled disk wrote: $(wrote)"
 [[ -e "${CLOUD}-beside/filled/${zone}/made-gcp-machine-data-filled-7x" ]] ||
   fail "it deleted a disk whose name is no filled disk's"
-rm -f "${CLOUD}-beside/filled/${zone}/made-gcp-machine-data-filled-7x"
+[[ -e "${CLOUD}-beside/filled/${zone}/${going}" ]] || fail "it asked the delete of a filled disk the cloud was deleting already"
+rm -f "${CLOUD}-beside/filled/${zone}/made-gcp-machine-data-filled-7x" "${CLOUD}-beside/filled/${zone}/${going}"
 rmdir "${CLOUD}-beside/filled/${elsewhere}"
+# A filled disk the cloud won't delete, and one it won't take the ask
+# for, are said with why, so a zone that keeps filling says what is
+# in its way.
+jq -c --arg name "${older}" '.name = $name | .sourceSnapshotId = "111"' "${work}/right" >"${CLOUD}-beside/filled/${zone}/${older}"
+afresh
+left=$(made API_REFUSES='^DELETE disks/') || fail "it made no place where the cloud wouldn't delete a filled disk"
+[[ "$(wrote | sed -n 2p)" = "${left} ${owner} ${deletes}, ${older} in ${zone} not deleted (the cloud's API answered 400 to the delete of ${older}: stand-in refusal)" ]] ||
+  fail "its make where the cloud wouldn't delete a filled disk wrote: $(wrote)"
+rm -f "${CLOUD}-beside/filled/${zone}/${older}"
+mv "${CLOUD}-beside/filled/${zone}/${kept_filled}" "${work}/right"
+afresh
+left=$(made API_REFUSES='^POST disks$') || fail "it made no place where the cloud wouldn't take the ask for a filled disk"
+[[ "$(wrote | sed -n 3p)" = "${left} ${owner} made in ${zone} N s after it was asked, ${kept_filled} not asked for (the cloud's API answered 400 to the fill of ${kept_filled}: stand-in refusal)" ]] ||
+  fail "its make where the cloud wouldn't take the ask for a filled disk wrote: $(wrote)"
+cp "${work}/right" "${CLOUD}-beside/filled/${zone}/${kept_filled}"
 
 # A zone out of stock leaves no clone behind: the one made there is
 # deleted, and the next zone, keeping no filled disk, fills of the
@@ -451,6 +508,21 @@ deleted_at=$(grep -n "^curl	DELETE	${at}/disks/${left}-data?prettyPrint=false$" 
 [[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "the cloud still holds the clone of a make whose create was refused"
 [[ "$(wrote)" != *"may have left"* && "$(<"${work}/erred")" != *"may still stand"* ]] ||
   fail "a make whose create was refused said its clone may be left: $(wrote)"
+# And where the make can't list its VM after the delete, so ends
+# saying the VM may still run, the clone is asked after all the same.
+afresh
+later
+if REFUSED=${zone} LIST_REFUSED=1 MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600 >/dev/null 2>"${work}/erred"; then
+  fail "it made a place in a zone that refused its create, its VM unlisted"
+fi
+date +%s >"${last_make}"
+left=$(grep '^compute	instances	create	' "${ASKED}" | tail -n 1 | cut -f 4)
+grep -qF -- "can't be listed after its delete" "${work}/erred" ||
+  fail "a make that couldn't list its VM after the delete said: $(<"${work}/erred")"
+grep -qxF -- "curl	DELETE	${at}/disks/${left}-data?prettyPrint=false" "${ASKED}" ||
+  fail "a make that couldn't list its VM after the delete asked no delete of its clone"
+[[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "the cloud still holds the clone of a make that couldn't list its VM"
+rm -rf "${places:?}/${left}"
 
 # The count below is of the first two places made, so each made since
 # is released.
@@ -598,8 +670,8 @@ maker=${provider}
 ! grep -q '^curl	POST	' "${ASKED}" || fail "a provider not told to clone asked for a clone, or a filled disk"
 created_with "${fills}" "${left}" || fail "a provider not told to clone didn't fill its data disk of the snapshot"
 [[ ! -e "${CLOUD}-beside/filled/${zone}/${kept_filled}" ]] || fail "a provider not told to clone left a filled disk it read"
-[[ "$(wrote)" = "${left} ${owner} ${deletes}, ${kept_filled} in ${zone}
-${left} ${owner} make asked its create in ${zone} N s after it was asked
+[[ "$(wrote)" = "${left} ${owner} make asked its create in ${zone} N s after it was asked
+${left} ${owner} ${deletes}, ${kept_filled} in ${zone}
 ${left} ${owner} made in ${zone} N s after it was asked" ]] || fail "a provider not told to clone wrote: $(wrote)"
 rm -f "${state}/data-snapshot"
 

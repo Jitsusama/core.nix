@@ -14,10 +14,13 @@
   holds or held, has its create attach the clone and checks after that the data disk is a clone of
   that disk; where the zone has none ready, wasn't read, or the cloud refuses, fails, rates or
   doesn't end the clone in its seconds, the data disk is filled of the snapshot as it always was,
-  the clone asked once, and the cloud is asked once, unwaited, to keep one filled there; a clone no
-  create took is deleted, in a zone out of stock too, and a zone where its delete isn't heard is
-  asked for no create; a filled disk no make here clones is deleted in whichever zone it is read,
-  each of them by a provider not told to clone, but for one the cloud is making still or of no
-  filled disk's name; how a place got its data is kept in its `data` file; and the token is written
-  in no file
+  the clone asked once, and once the VM is made the zone it landed in is asked, unwaited, to keep
+  one filled; a clone no create took is deleted, in a zone out of stock and after a failed make's
+  VM too, a zone whose clone the cloud took and whose delete isn't heard is asked for no create
+  and that delete asked once more at the make's end, and a clone whose ask got no answer is filled
+  over in its zone; once the VM is made a filled disk no make here clones is deleted in whichever
+  zone it was read, each of them by a provider not told to clone, but for one the cloud is making
+  or deleting still or of no filled disk's name; a delete or a fill the cloud refuses is said in
+  `stops`; how a place got its data is kept in its `data` file; and the token is written in no
+  file
 ''

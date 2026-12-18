@@ -110,7 +110,7 @@
   # `clone_data`). Each zone a make lands in then keeps one disk of
   # the data disk's size and kind, which the realm pays for whether or
   # not a machine is made, so it is off unless said; said no longer,
-  # the next make deletes those disks. It is asked by Compute Engine's
+  # the next make with a token program deletes those disks. It is asked by Compute Engine's
   # API alone, so it needs `apiToken`.
   dataClones ? false,
   # A script every machine made here runs as root at each boot, passed

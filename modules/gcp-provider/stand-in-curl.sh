@@ -48,7 +48,9 @@
 #   the clone made; with a
 #   `sourceSnapshot` it keeps a filled disk in the zone, ready, or
 #   being made still while $FILL_RUNS is set. `DELETE disks/NAME`
-#   deletes a clone or a filled disk, or answers 404. `GET images/NAME` and
+#   deletes a clone or a filled disk, or answers 404; while
+#   $CLONE_DELETE_LATER is set it refuses a clone's first delete as
+#   of a disk not ready, and takes the next. `GET images/NAME` and
 #   `GET snapshots/NAME`, each asked of the project and of no zone, say
 #   the id and the size of its disk, or 404 of one the stand-in cloud
 #   refuses. `GET instances` says the name,
@@ -375,8 +377,13 @@ for nth in "${!urls[@]}"; do
   "DELETE disks/"*)
     name=${rest#disks/}
     if [[ "$(sed -n 1p "${beside}/clones/${name}" 2>/dev/null)" = "${zone}" ]]; then
-      rm -f "${beside}/clones/${name}"
-      operation delete
+      if [[ -n "${CLONE_DELETE_LATER:-}" && ! -e "${beside}/delete-refused" ]]; then
+        : >"${beside}/delete-refused"
+        answer 400 "$(error 400 "The resource 'projects/${project}/zones/${zone}/disks/${name}' is not ready")"
+      else
+        rm -f "${beside}/clones/${name}"
+        operation delete
+      fi
     elif [[ -f "${beside}/filled/${zone}/${name}" ]]; then
       rm -f "${beside}/filled/${zone}/${name}"
       operation delete

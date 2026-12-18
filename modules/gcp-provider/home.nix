@@ -283,12 +283,13 @@ in
         make that finds no filled disk ready fills as it would
         without. Every make deletes, in the zones it reads, the
         filled disks no make here would clone: one of a snapshot
-        kept before, and each of them once this is unset. So the
-        providers of one `project` and `namePrefix` keep one
-        snapshot between them and set this alike, or each deletes
-        the other's. One in a zone taken out of `zones`, or named by
-        a `namePrefix` or `dataDisk` since changed, is seen by no
-        make and is deleted by hand.
+        kept before, and each of them once this is unset while
+        `apiToken` stays. So the providers of one `project` and
+        `namePrefix` keep one snapshot, `dataGib` and `dataType`
+        between them and set this alike, or each deletes the
+        other's. One in a zone taken out of `zones`, or named by a
+        `namePrefix` or `dataDisk` since changed, is seen by no make
+        and is deleted by hand.
       '';
     };
     roomBar = mkOption {
