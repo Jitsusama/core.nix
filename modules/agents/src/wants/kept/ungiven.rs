@@ -785,13 +785,12 @@ impl Kept {
     }
 
     /// What is served of what the sessions ask: the want records
-    /// (`standing`), then each answer that reached nobody, standing
-    /// until he clears it, and each ask he answered (held.rs): no asks.
+    /// (`standing`), and after them each answer that reached nobody,
+    /// which is no ask and stands until he clears it.
     #[must_use]
     pub fn served(&self, made: Vec<Value>) -> Vec<Value> {
         let mut served = self.standing(made);
         served.extend(self.ungiven.records());
-        served.extend(self.held());
         served
     }
 }

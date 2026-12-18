@@ -57,7 +57,7 @@ impl Kept {
     /// its first and each beside it, an answer of his kept for each,
     /// owed or taken (`unanswered`): keyed by its session's address
     /// and the ask's id, so two asks of one session are two records.
-    pub(super) fn held(&self) -> Vec<Value> {
+    fn held(&self) -> Vec<Value> {
         self.asks
             .iter()
             .filter(|one| self.answered_whole(one))
@@ -73,6 +73,15 @@ impl Kept {
                 })
             })
             .collect()
+    }
+
+    /// What a making serves of what the sessions ask (`Kept::served`),
+    /// and after it each ask said held, which is no ask of his now.
+    #[must_use]
+    pub fn served_with_held(&self, made: Vec<Value>) -> Vec<Value> {
+        let mut served = self.served(made);
+        served.extend(self.held());
+        served
     }
 
     /// Whether `one` is an ask he answered every thing of.
@@ -113,7 +122,7 @@ mod tests {
     /// ask said held as (its key, its address, the kind it asks by,
     /// since when, its sum).
     fn said(kept: &Kept, made: &[Value]) -> (usize, Vec<Value>) {
-        let all = kept.served(made.to_vec());
+        let all = kept.served_with_held(made.to_vec());
         let wants = all.iter().filter(|one| one["kind"] == "want").count();
         let held = all
             .iter()
