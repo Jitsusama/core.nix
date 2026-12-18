@@ -40,6 +40,12 @@
  * is told from a word by the cells the mesh knows (window-place.ts),
  * as the count tells it.
  *
+ * A cell told how to state its mission anew on a word is told where
+ * that word's names go. The word is given as it was said, and it
+ * often names a cell by address; told nothing of it, a cell
+ * gave its new end in the word's own terms and was refused, four
+ * times in four sessions on one machine on 18 December.
+ *
  * A session on no quest hears nothing, and so does one whose quest is
  * over or whose README can't be read. One already told keeps what it
  * was told while the README can't be read (a hand's edit half saved),
@@ -61,6 +67,7 @@ import {
 import {
 	coinedByHalf,
 	coinedSaid,
+	NAMES_IN_REASON,
 	SAID_PLAINLY,
 } from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { FROM_PERSON } from "../../../lib/mesh/address.ts";
@@ -164,7 +171,7 @@ function askerSaidIn(extra: Record<string, unknown>): string {
  */
 const TAKEN = {
 	cell: (asker: string) =>
-		`Stated by its cell. Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then ${ANEW}, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`,
+		`Stated by its cell. Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then ${ANEW}, giving \`reason\` that word as it was said; ${NAMES_IN_REASON}. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`,
 	starter: () =>
 		`Stated by a session that was not on the hypha, so weigh it as that session's ask: work to it where it is what this hypha was started for, and where it is not ${ANEW}.`,
 } as const;
