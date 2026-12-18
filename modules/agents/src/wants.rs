@@ -113,11 +113,11 @@ impl Wants {
             let address = steer["address"].as_str().unwrap_or("");
             bid_of(&held.records, address, said, &steer["steer"]["value"])
         });
-        drop(held);
         let steer = match steer {
             Ok(steer) => steer,
-            Err(why) => return Some(json!({"error": {"code": "not-an-ask", "message": why}})),
+            Err(why) => return Some(gave_way::refused(said, &held.records, &why)),
         };
+        drop(held);
         if let Some(unkept) = bid::unkept(bid, node, surface) {
             return Some(unkept);
         }
@@ -147,9 +147,8 @@ impl Wants {
         let (address, answer) = match self.kept_answer(said, now_ms)? {
             Ok(kept) => kept,
             Err(why) => {
-                return Some(Err(
-                    json!({"error": {"code": "not-an-ask", "message": why}}),
-                ));
+                let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+                return Some(Err(gave_way::refused(said, &held.records, &why)));
             }
         };
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
