@@ -548,14 +548,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				]
 			: []),
 	];
-	// Read once, and afresh for an address it may be written to that
-	// no presence names: everything below decides by this one list.
-	const standing = await censusFor(at, [
+	const addressed = [
 		...named,
 		...(ownReplaced?.to ?? []),
 		...(ended.hold?.to ?? []),
 		...(asker && toNowhere ? [homeOf(asker.from)] : []),
-	]);
+	];
+	const census = await censusFor(at, addressed);
+	const standing = await withParks(at, census, addressed);
 	const everyone = standing.present;
 	// A question for the person's hands, put to the steward that takes
 	// it to him, by the word or by its address, counts his acts first
@@ -1049,10 +1049,10 @@ export async function censusFor(
 		"presences" | "heldAsk" | "transport" | "goneElsewhere" | "blinkWait"
 	>,
 	addressed: readonly string[],
-) {
+): Promise<Census> {
 	let standing = await peers(at);
 	const wait = at.blinkWait;
-	if (wait === undefined) return withParks(standing, addressed);
+	if (wait === undefined) return standing;
 	const blinked = (census: Census): boolean => {
 		const nowhere = unheardOf(addressed, census);
 		const lately = knownLately(at, nowhere, Date.now());
@@ -1062,7 +1062,7 @@ export async function censusFor(
 		await wait();
 		standing = await peersAfresh(at);
 	}
-	return withParks(standing, addressed);
+	return standing;
 }
 
 /**

@@ -29,7 +29,8 @@ machine's park markers first. After a carry back to a room a
 session lost its presence as it parked, and the sender found
 only the old carry. A standing marker names the session and its
 addresses, not the groups it joined. Where the session has no
-presence, a send to those addresses counts it as parked here.
+presence, a send to those addresses counts it as parked here
+unless its hypha is sealed or a later end or carry is known.
 A question wakes it as usual unless it parked paused. On a room
 only the node can wake its hold, so check `mesh_read` for receipt.
 

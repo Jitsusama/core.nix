@@ -18,7 +18,13 @@ import { describe, expect, it } from "vitest";
 import { writeParked } from "../../../lib/internal/session/park.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import { cellOn, hypha } from "./support/known-cell.ts";
-import { fixture, goneFrom, send, startSession } from "./support/mesh.ts";
+import {
+	endedFrom,
+	fixture,
+	goneFrom,
+	send,
+	startSession,
+} from "./support/mesh.ts";
 
 const written = () =>
 	folderTransport(join(fixture.paths.mesh, "messages")).ids();
@@ -68,6 +74,49 @@ describe("a session parked here without a presence after a carry", () => {
 			});
 		},
 	);
+
+	it("refuses a sealed cell despite the marker it left", async () => {
+		hypha("QEST-20261218-66PC3J", { status: "concluded" });
+		const { tools } = await startSession();
+		const wake = park();
+
+		expect(await send(tools, "66PC3J", "question", "there?")).toContain(
+			"Not sent",
+		);
+		expect(written()).toHaveLength(0);
+		expect(existsSync(wake), "the cell ended").toBe(false);
+	});
+
+	it("takes an end after the park over its marker", async () => {
+		endedFrom("kestrel", "4DF0679E", Date.now() + 1000);
+		const { tools } = await startSession();
+		const wake = park();
+
+		expect(await send(tools, "4DF0679E", "question", "there?")).toContain(
+			"Not sent",
+		);
+		expect(written()).toHaveLength(0);
+		expect(existsSync(wake), "the session ended").toBe(false);
+	});
+
+	it("keeps a line without waking a park left before a later carry", async () => {
+		const at = Date.now() + 1000;
+		const since = new Date(at).toISOString();
+		goneFrom("kestrel", "66PC3J", at, {
+			state: "carrying",
+			to: "osprey",
+			at: since,
+			since,
+		});
+		const { tools } = await startSession();
+		const wake = park();
+
+		expect(await send(tools, "66PC3J", "question", "there?")).toContain(
+			"osprey",
+		);
+		expect(written()).toHaveLength(1);
+		expect(existsSync(wake), "the session moved on").toBe(false);
+	});
 
 	it("keeps a question but never wakes a session parked paused", async () => {
 		const { tools } = await startSession();
