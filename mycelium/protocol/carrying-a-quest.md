@@ -145,7 +145,9 @@ in order and says each step:
    least `session`; the harness adds its folder and trees, within its
    home, and as `scratch` the archive of its quest's scratch, which
    that key's `file` names as `<session>.scratch.tar` beside the done
-   file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
+   file, or as that name with `.gz` after it where the archive
+   crossed gzipped: at most 64 MiB a file, 448 MiB and 16,384 entries
+   in all,
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
