@@ -40,6 +40,14 @@ mod watching;
 use started::{begun, command, written};
 use watching::{take, told};
 
+/// How long a steer of the daemon's is waited for: past the 35 s it
+/// gives the node to answer one (src/sends.rs) and the 5 s it waits
+/// before it sends one again (src/owed.rs), so a hand slow on a starved
+/// machine is never read as a daemon that doesn't send. A case red at
+/// 30 s on such a machine was green built again (2026-12-18). It only
+/// bounds how long a daemon that never sends is waited on.
+const SENT_WITHIN: Duration = Duration::from_secs(90);
+
 /// A stand-in node at `socket`, taking the three watches the daemon opens
 /// on it, whichever comes first. To the watch of its talks it says none
 /// whole, and then whatever is sent it under `talks`; to the watch of the
@@ -436,9 +444,7 @@ fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
     told(&mut client, &mut held, |held| {
         held["to-do:QEST-F:kept"]["state"] == "done"
     });
-    // The waits only bound how long a daemon that never sends is
-    // waited on.
-    let wait = Duration::from_secs(30);
+    let wait = SENT_WITHIN;
     let sent = |steer: &Value| {
         let steer = &steer["steer"];
         (steer["want"].clone(), steer["value"].clone())
@@ -448,7 +454,9 @@ fn one_whose_session_is_gone_is_told_still_by_a_daemon_started_after() {
     assert_eq!(
         (&first["address"], sent(&first)),
         (&json!("SKIFF1"), its.clone()),
-        "his done is sent to its session, which hasn't ended, as to any: {first}"
+        "his done is sent to its session, which hasn't ended, as to any: {first}; the \
+         journal since: {:?}",
+        journal.try_iter().collect::<Vec<String>>()
     );
     let book = fs::read_to_string(daemon.folder().join("state/far.json")).unwrap_or_default();
     let kept: Value = serde_json::from_str(&book).unwrap_or_default();
@@ -589,11 +597,7 @@ fn his_done_resting_for_a_session_that_ended_goes_to_one_that_says_it_as_its_own
         held["to-do:QEST-F:passed"]["state"], "done",
         "said by another as its own, it is told done from the first, never waiting on him"
     );
-    // The wait only bounds how long a daemon that never sends is waited
-    // on.
-    let first = steers
-        .recv_timeout(Duration::from_secs(30))
-        .unwrap_or_default();
+    let first = steers.recv_timeout(SENT_WITHIN).unwrap_or_default();
     assert_eq!(
         (
             &first["address"],
@@ -654,11 +658,7 @@ fn his_done_resting_for_a_session_that_ended_goes_to_one_that_only_loads_its_hyp
     });
     sessions.as_array_mut().expect("the sessions").push(next);
     says.send(sessions).expect("the stand-in node runs");
-    // The wait only bounds how long a daemon that never sends is waited
-    // on.
-    let first = steers
-        .recv_timeout(Duration::from_secs(30))
-        .unwrap_or_default();
+    let first = steers.recv_timeout(SENT_WITHIN).unwrap_or_default();
     assert_eq!(
         (
             &first["address"],
@@ -958,9 +958,7 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
     let before = before.expect("now, to the millisecond");
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(answer["done"], true, "his done on it: {answer}");
-    // The waits only bound how long a daemon that never sends is
-    // waited on.
-    let wait = Duration::from_secs(30);
+    let wait = SENT_WITHIN;
     let first = steers.recv_timeout(wait).unwrap_or_default();
     let at = first["steer"]["at"].clone();
     let id = first["steer"]["id"].clone();
@@ -1041,9 +1039,8 @@ fn his_done_its_session_turns_back_waits_on_him_again_saying_why_until_it_is_tak
     });
     let state = |held: &BTreeMap<String, Value>| held["to-do:QEST-F:turned"]["state"].clone();
     let mark = |held: &BTreeMap<String, Value>| held["to-do:QEST-F:turned"]["turnedBack"].clone();
-    // The waits only bound how long a daemon that never sends is
-    // waited on. The stand-in node refuses the first steer it is asked.
-    let wait = Duration::from_secs(30);
+    // The stand-in node refuses the first steer it is asked.
+    let wait = SENT_WITHIN;
     let mut asked = 2;
     let mut handed = |client: &mut daemon_client::Client, held: &mut BTreeMap<String, Value>| {
         let done = ask_of(held, "turned", "done", asked);
