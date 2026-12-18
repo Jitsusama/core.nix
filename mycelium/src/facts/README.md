@@ -27,6 +27,9 @@ What `../facts.rs` keeps apart from itself for its length:
   reading of the harness's link is held to a second, as a work
   disk's is. The look a node makes as it starts at a link it was
   told is in the folder beside it (`built_from/README.md`).
+- `carried_unwhole.rs`: how many sessions a machine carried off
+  that no settling says whole elsewhere, as its own node says it,
+  and that a word that is no count is never read as a count of none.
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.

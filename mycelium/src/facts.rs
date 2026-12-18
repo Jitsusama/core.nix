@@ -20,6 +20,7 @@ pub(crate) mod agents_slice;
 mod attended;
 mod booted;
 mod built_from;
+mod carried_unwhole;
 mod declares;
 mod disk_uses;
 mod emptied_by;
@@ -605,8 +606,12 @@ pub struct Machine {
     )]
     pub emptied_by: Option<String>,
     /// How many sessions it carried off that no settling says whole
-    /// elsewhere: its own node's word alone.
-    #[serde(skip)]
+    /// elsewhere ([`carried_unwhole`]): its own node's word alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "carried_unwhole::heard"
+    )]
     pub carried_unwhole: Option<u32>,
     /// How much each of its own cells that holds a subject talked
     /// lately, by the address a session is reached at, in capitals:

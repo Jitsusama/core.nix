@@ -61,8 +61,17 @@ impl Slot {
         count: impl FnOnce() -> Option<u32>,
     ) -> Option<u32> {
         let held = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = (now, count, COUNTED_EVERY, held().unwhole.at);
-        held().unwhole.unwhole
+        let lately = |at: Instant| now.saturating_duration_since(at) < COUNTED_EVERY;
+        let last = held().unwhole.at.is_some_and(lately);
+        if last {
+            return held().unwhole.unwhole;
+        }
+        let unwhole = count();
+        held().unwhole = Counted {
+            at: Some(now),
+            unwhole,
+        };
+        unwhole
     }
 }
 
@@ -70,8 +79,11 @@ impl Slot {
 /// left this machine, which `wrote` its done file here since the
 /// carry was ordered or didn't.
 fn left(standing: &State, wrote: bool) -> bool {
-    let _ = (standing, wrote);
-    false
+    match standing {
+        State::Arrived => true,
+        State::Carrying | State::Failed(_) | State::Stuck(_) => wrote,
+        State::Ordered | State::Refused(_) | State::Back => false,
+    }
 }
 
 impl<S: Store> Shared<S> {
@@ -86,7 +98,19 @@ impl<S: Store> Shared<S> {
     /// kept lines: none where this node settles no carries, or where
     /// its carries or what settling them said can't be read.
     pub(in crate::node) fn counts_carried_unwhole(&self) -> Option<u32> {
-        None
+        let settler = self.settles.as_ref()?;
+        let carries = self.carries_looked_at_read().ok()?;
+        let runs_on = self.runs_on();
+        let left = |carry: &kept::Kept| {
+            let mut seen = self.handed(carry);
+            seen.runs_on = runs_on.get(carry.said("session")).cloned();
+            carry.said("from") == self.machine && left(&kept::standing(carry, &seen), seen.left)
+        };
+        let carries = settle::newest_each(carries);
+        let unwhole = settler.unwhole(carries.into_iter().filter(left).collect());
+        unwhole
+            .ok()
+            .and_then(|unwhole| u32::try_from(unwhole.len()).ok())
     }
 }
 

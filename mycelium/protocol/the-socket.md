@@ -2903,6 +2903,29 @@ nothing. A record put back as ready over a new link names none
 until its node says it again. A word that could be no machine's
 name reads as absent and costs a record only the word.
 
+Its `carried_unwhole` is a count: how many sessions it carried off
+that no settling says whole elsewhere, said by its own node alone.
+The node counts the newest carry of each session that it ordered
+from this machine in the last seven days, where that session left:
+it is seen running on the machine the carry named, or it wrote its
+done file here since the carry was ordered and is seen neither
+here nor refusing. Such a carry is unwhole where the newest line
+the node kept of it (`carried-whole.jsonl`, Carrying a Quest) says
+other than `"whole": true`, and where the node keeps neither such
+a line nor an answer of its settling, so a session counts from
+when it left until a settling says it whole. A carry answered
+before the oldest such line the node holds was kept, with no line
+of its own, was settled by a node from before this word and isn't
+counted. The count is made from those files, never from what a run
+of the node remembers, once in 10 s at the most, so it changes as
+a session leaves and as a carry settles and at no other time. It
+is absent from a machine only measured, from a node from before
+the key, from one that settles no carries and from one that can't
+read its carries or those lines: absent is no count of none, and
+no node writes 0 for it. A word that is no count from 0 to
+4294967295 reads as absent and costs a record only the word.
+Nothing acts on it yet: it stops and holds no machine.
+
 Its `made_by` names the machine that made it, as its node reads that
 for itself: from the record laid as the machine was made, on a
 machine that declares itself a worker. It is a machine's word of its
@@ -4079,7 +4102,8 @@ machines is named in 64 bytes or fewer, the line and its newline are
 so one write of fewer than the 512 bytes a pipe keeps whole on
 every system. The keys are
 `accelerators`, `agents_slice`, `attended`,
-`beside`, `booted`, `built_from`, `declared`, `disk_band`,
+`beside`, `booted`, `built_from`, `carried_unwhole`, `declared`,
+`disk_band`,
 `disk_uses`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
