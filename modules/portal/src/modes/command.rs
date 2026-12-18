@@ -25,6 +25,9 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{Counted, Does, Mode, Modes, Motion, Move, Pressed, Seek, Step, caret, parts};
 
+mod completing;
+pub(super) use completing::{Completing, Offer};
+
 /// What a command does once it's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Runs {
@@ -70,6 +73,9 @@ enum Runs {
     /// Floats the answers to what the cell shown asks him, once the
     /// node has said them: named by a capital, as `:Looks` is.
     Answers,
+    /// Says the words after it to the session he reads, as a line
+    /// he typed in it: named by a capital, as `:Answer` is.
+    Says,
     /// Shows what the row under the bar has told him, the oldest
     /// first, as `:messages` shows what his editor has.
     Messages,
@@ -124,7 +130,7 @@ const fn known(whole: &'static str, short: &'static str, says: &'static str, run
 /// The commands the command line knows, in the order its menu lists
 /// them. Two that do one thing are Vim's two names for it, and the
 /// menu lists the first alone.
-const COMMANDS: [Known; 23] = [
+const COMMANDS: [Known; 24] = [
     known("quit", "q", "closes", Runs::Closes),
     known("nohlsearch", "noh", "unlights", Runs::Unlights),
     known("ls", "ls", "lists", Runs::Lists),
@@ -146,6 +152,7 @@ const COMMANDS: [Known; 23] = [
     known("Sprout", "Sp", "sprouts", Runs::Sprouts),
     known("sprout", "sprout", "sprouts", Runs::Sprouts),
     known("Answer", "An", "answers what it asks", Runs::Answers),
+    known("Say", "Sa", "says it to its session", Runs::Says),
     known("Record", "Rec", "shows history", Runs::Records),
     known("Looks", "Lo", "lists looks", Runs::Looks),
 ];
@@ -279,36 +286,6 @@ fn sprout(after: &str) -> Option<Does> {
         words: words.to_owned(),
         place: place.map(str::to_owned),
     })
-}
-
-/// What the menu's keys are going through on the command line, as his
-/// editor's completion does: each press writes the next on the line.
-#[derive(Debug)]
-pub(super) struct Completing {
-    /// What was typed before the first was written, which Ctrl+E
-    /// puts back and the menu over the line lights in each.
-    pub(super) typed: String,
-    /// How far into each line written the word being finished
-    /// begins: what the menu over the line lists each by.
-    pub(super) from: usize,
-    /// How much of each line written, at its end, stood after the
-    /// caret as the first was written, and stands there still.
-    pub(super) tail: usize,
-    pub(super) offered: Vec<Offer>,
-    pub(super) at: usize,
-}
-
-/// One of what could finish the line.
-#[derive(Debug)]
-pub(super) struct Offer {
-    /// What it writes on the line in its turn.
-    pub(super) writes: String,
-    /// What the line's right says while it's the one written, which
-    /// is nothing for a command's name: the menu over the line has
-    /// it chosen.
-    pub(super) says: Vec<String>,
-    /// What the menu over the line says of it, after its word.
-    pub(super) about: String,
 }
 
 /// The commands a name so far could come to be, each thing the line
@@ -769,7 +746,9 @@ impl Modes {
             // A command of the window's own that loses nothing takes
             // no `!`, as one his editor is given with no `-bang`
             // takes none. Vim's own words for it.
-            Some(Runs::Records | Runs::Messages | Runs::Answers) if rest.starts_with('!') => {
+            Some(Runs::Records | Runs::Messages | Runs::Answers | Runs::Says)
+                if rest.starts_with('!') =>
+            {
                 self.note = Some(parts(&["E477: No ! allowed"]));
                 vec![]
             }
@@ -798,6 +777,16 @@ impl Modes {
                 vec![Does::Record(numbered(after))]
             }
             Some(Runs::Steps { back }) => self.rounds(back, None, after),
+            // His words go as he typed them but for the space round
+            // them, and none are none to say: Vim's own words for it.
+            Some(Runs::Says) if after.is_empty() => {
+                self.note = Some(parts(&["E471: Argument required"]));
+                vec![]
+            }
+            Some(Runs::Says) => {
+                self.mode = Mode::Normal;
+                vec![Does::Say(after.to_owned())]
+            }
             Some(runs) if !after.is_empty() && runs != Runs::Answers => {
                 // Vim's own words for it.
                 self.note = Some(vec![format!("E488: Trailing characters: {after}")]);
@@ -834,6 +823,8 @@ impl Modes {
 
 #[cfg(test)]
 mod floats;
+#[cfg(test)]
+mod says;
 
 #[cfg(test)]
 mod tests {

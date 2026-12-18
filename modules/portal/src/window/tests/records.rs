@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod said;
+
 #[test]
 fn record_shows_the_session_s_record_in_its_cell_s_place_and_goes_back_to_the_cell() {
     let record = "echo all said in $1; sleep 30";

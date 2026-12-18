@@ -42,6 +42,7 @@ mod changing;
 mod command;
 mod counted;
 mod ending;
+mod fold;
 mod history;
 mod jumping;
 mod keyed;
@@ -61,6 +62,7 @@ mod yanking;
 
 use caret::word_back;
 pub use counted::Counted;
+pub use fold::Fold;
 pub use jumping::Jump;
 pub(crate) use keyed::named;
 use moving::moving;
@@ -199,31 +201,6 @@ impl Put {
             'H' => Some(Self::Top),
             'M' => Some(Self::Middle),
             'L' => Some(Self::Bottom),
-            _ => None,
-        }
-    }
-}
-
-/// What's asked of the folds of a cell's screen, each by Vim's own
-/// key for it: of the one the cursor is in, or of every one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fold {
-    Close,
-    Open,
-    Toggle,
-    CloseAll,
-    OpenAll,
-}
-
-impl Fold {
-    /// What the second key of a pair begun by `z` asks, if anything.
-    fn by(letter: char) -> Option<Self> {
-        match letter {
-            'c' => Some(Self::Close),
-            'o' => Some(Self::Open),
-            'a' => Some(Self::Toggle),
-            'M' => Some(Self::CloseAll),
-            'R' => Some(Self::OpenAll),
             _ => None,
         }
     }
@@ -510,6 +487,9 @@ pub enum Does {
     /// The node is asked what the cell shown asks him, whose
     /// answers float once it has said; with what followed it.
     Answers(String),
+    /// His words are said to the session he reads, the one shown or
+    /// the one whose record is, as a line he typed in it.
+    Say(String),
     /// What could finish the name being typed after a command is
     /// offered to the command line, which writes the first of them,
     /// or the last: every cell, or the buffers alone.

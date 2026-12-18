@@ -66,6 +66,7 @@ use crate::modes::{Does, Mode};
 use crate::record::Inks;
 
 mod pouring;
+mod session;
 
 use pouring::{Pouring, Reads};
 
@@ -277,6 +278,7 @@ impl<Out: Write> Window<Out> {
             let ended = self.joins_nothing();
             match does {
                 Does::Record(of) => self.records(of),
+                Does::Say(words) => self.says_his_line(&words),
                 Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),
