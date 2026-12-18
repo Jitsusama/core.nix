@@ -15,12 +15,15 @@
  * by renaming SLOT.warm to SLOT.taken before it writes the slot, and a
  * spare leaves by unlinking SLOT.warm: only one of the two can land, so
  * a spare never leaves a take unanswered, nor is one taken once it has
- * gone. It leaves, exiting 0, when its install moves, when it holds more
- * than SPARE_MOST_BYTES, when a take names nothing within TAKE_WITHIN_MS,
- * when it has waited UNTAKEN_WITHIN_MS untaken, and when its warm fails;
- * its supervisor starts another. The last bounds a spare whose host has
- * gone for good, which nothing else would ever stop, and keeps a spare's
- * environment, its unit's from its start, within an hour of a wake's.
+ * gone. It leaves, exiting 0, when its install moves, when it has grown
+ * more than SPARE_GROWTH_MOST_BYTES past what it held once warm, when a
+ * take names nothing within TAKE_WITHIN_MS, when it has waited
+ * UNTAKEN_WITHIN_MS untaken, and when its warm fails; its supervisor
+ * starts another. The last bounds a spare whose host has gone for good,
+ * which nothing else would ever stop, and keeps a spare's environment,
+ * its unit's from its start, within an hour of a wake's. A spare leaving
+ * writes SLOT.left saying why, whether it had warmed and whether it
+ * grew, so its supervisor tells a warm spare's leave from a cold one's.
  *
  * SLOT.warm holds the version the spare runs, so its supervisor can pass
  * over a spare whose install moved since it last looked, rather than
@@ -28,12 +31,27 @@
  */
 
 import { readFileSync } from "node:fs";
-import { readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import {
+	readFile,
+	rename,
+	rm,
+	stat,
+	unlink,
+	writeFile,
+} from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { isRecord } from "../../lib/internal/record.ts";
 
-/** What a spare may hold, in bytes, once collected, before another replaces it. */
-export const SPARE_MOST_BYTES = 200 * 1024 * 1024;
+/**
+ * How much a spare may grow, in bytes, once collected, past what it held
+ * once warm, before another replaces it. Never a bound on what it holds:
+ * a fresh spare is the smallest any will be, so one refused for its size
+ * only started another as big. On 18 December spares warmed holding 204
+ * to 218 MB, and each left at once as past the 200 MB a spare then might
+ * hold, so every window opened cold. This leaves room as wide as that
+ * cap once gave a spare warmed at 100 MB.
+ */
+export const SPARE_GROWTH_MOST_BYTES = 100 * 1024 * 1024;
 
 /** How long, in ms, a taken spare waits for its slot to name what it starts as. */
 export const TAKE_WITHIN_MS = 60_000;
@@ -61,6 +79,15 @@ const MS_PER_SECOND = 1000;
 /** How a spare's wait ended: taken, so it starts, or left, and why. */
 export type SpareEnd = { readonly taken: true } | { readonly left: string };
 
+/** What a spare that left says of its leave, in its left mark. */
+export interface SpareLeave {
+	readonly why: string;
+	/** Whether its warm had finished, though it may have left before its warm mark. */
+	readonly warmed: boolean;
+	/** Whether it left for growing past what it held once warm. */
+	readonly grew: boolean;
+}
+
 /** The marks beside a spare's slot file that settle a take against a leave. */
 export interface SpareMarks {
 	/**
@@ -69,12 +96,39 @@ export interface SpareMarks {
 	 */
 	readonly warm: string;
 	readonly taken: string;
+	/** Written as it leaves, holding its SpareLeave. */
+	readonly left: string;
 }
 
 /** The marks beside `slotFile`, SLOT.json. */
 export function spareMarks(slotFile: string): SpareMarks {
 	const base = slotFile.replace(/\.json$/, "");
-	return { warm: `${base}.warm`, taken: `${base}.taken` };
+	return { warm: `${base}.warm`, taken: `${base}.taken`, left: `${base}.left` };
+}
+
+/**
+ * What the spare whose marks are `marks` said of its leave: none while it
+ * stays, or from one that ended without saying, as a crash does, or whose
+ * word can't be read.
+ */
+export async function spareLeave(
+	marks: SpareMarks,
+): Promise<SpareLeave | undefined> {
+	let said: unknown;
+	try {
+		said = JSON.parse(await readFile(marks.left, "utf8"));
+	} catch {
+		// Not there, or half written: it said nothing that can be read.
+		return undefined;
+	}
+	if (
+		!isRecord(said) ||
+		typeof said.why !== "string" ||
+		typeof said.warmed !== "boolean" ||
+		typeof said.grew !== "boolean"
+	)
+		return undefined;
+	return { why: said.why, warmed: said.warmed, grew: said.grew };
 }
 
 /**
@@ -158,7 +212,7 @@ export interface SpareWait {
 	readonly slotLookMs?: number;
 	readonly takeWithinMs?: number;
 	readonly untakenWithinMs?: number;
-	readonly mostBytes?: number;
+	readonly growthMostBytes?: number;
 }
 
 /**
@@ -170,32 +224,33 @@ export async function spareUntilTaken(wait: SpareWait): Promise<SpareEnd> {
 	const slotLookMs = wait.slotLookMs ?? SLOT_LOOK_MS;
 	const takeWithinMs = wait.takeWithinMs ?? TAKE_WITHIN_MS;
 	const untakenWithinMs = wait.untakenWithinMs ?? UNTAKEN_WITHIN_MS;
-	const mostBytes = wait.mostBytes ?? SPARE_MOST_BYTES;
+	const growthMostBytes = wait.growthMostBytes ?? SPARE_GROWTH_MOST_BYTES;
 	const marks = spareMarks(wait.slotFile);
 	const began = Date.now();
 	try {
 		await wait.warm();
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
-		return { left: `its warm failed: ${why}` };
+		return await saidLeft(marks, `its warm failed: ${why}`, false);
 	}
 	const warmed = Date.now() - began;
 	// Each read of the size collects first, so the one after the warm
-	// serves both its report and the cap rather than collecting twice.
-	// The figure is always passed: a default would read again whenever
-	// the first read came back unread.
-	const overSize = (held: number | undefined) =>
-		held !== undefined && held > mostBytes
-			? `it holds ${Math.round(held / MB)} MB, past the ${Math.round(mostBytes / MB)} MB a spare may`
-			: undefined;
-	const held = wait.size();
+	// serves its report and the growth's start rather than collecting
+	// twice. An unread one leaves the next figure read to start from.
+	let warmHeld = wait.size();
+	const grown = (held: number | undefined) => {
+		warmHeld ??= held;
+		if (held === undefined || warmHeld === undefined) return undefined;
+		if (held - warmHeld <= growthMostBytes) return undefined;
+		return `it holds ${Math.round(held / MB)} MB, ${Math.round((held - warmHeld) / MB)} MB past the ${Math.round(warmHeld / MB)} MB it held once warm, more than the ${Math.round(growthMostBytes / MB)} MB a spare may grow`;
+	};
 	wait.report(
-		`A warm spare: warmed in ${(warmed / MS_PER_SECOND).toFixed(1)} s, holding ${held === undefined ? "an unread size" : `${Math.round(held / MB)} MB`}`,
+		`A warm spare: warmed in ${(warmed / MS_PER_SECOND).toFixed(1)} s, holding ${warmHeld === undefined ? "an unread size" : `${Math.round(warmHeld / MB)} MB`}`,
 	);
 	// Its install may have moved during a warm on a loaded machine: a spare
 	// marked warm on old code could be taken before its next look.
-	const unfit = (await wait.moved()) ?? overSize(held);
-	if (unfit) return { left: unfit };
+	const unfit = await wait.moved();
+	if (unfit) return await saidLeft(marks, unfit, true);
 	await writeFile(marks.warm, wait.version ?? "");
 	const warmAt = Date.now();
 	const tooLong = () =>
@@ -210,17 +265,27 @@ export async function spareUntilTaken(wait: SpareWait): Promise<SpareEnd> {
 			takenAt = Date.now();
 		if (takenAt !== undefined) {
 			if (Date.now() - takenAt > takeWithinMs)
-				return {
-					left: `it was taken, but its slot named nothing within ${takeWithinMs / MS_PER_SECOND} s`,
-				};
+				return await saidLeft(
+					marks,
+					`it was taken, but its slot named nothing within ${takeWithinMs / MS_PER_SECOND} s`,
+					true,
+				);
 		} else if (Date.now() - lookedAt >= lookMs) {
 			lookedAt = Date.now();
 			// A take renames one mark into the other, so with both gone the
 			// slot was cleared, and nothing will ever take this spare.
 			if (!((await exists(marks.warm)) || (await exists(marks.taken))))
-				return { left: "its slot was cleared" };
-			const why = (await wait.moved()) ?? overSize(wait.size()) ?? tooLong();
-			if (why && (await leave(marks))) return { left: why };
+				return await saidLeft(marks, "its slot was cleared", true);
+			const moved = await wait.moved();
+			const grew = moved ? undefined : grown(wait.size());
+			const why = moved ?? grew ?? tooLong();
+			// Said before its leave lands, so a take that finds the warm mark
+			// gone reads why; taken back where a take landed first.
+			if (why) {
+				const left = await saidLeft(marks, why, true, grew !== undefined);
+				if (await leave(marks)) return left;
+				await rm(marks.left, { force: true });
+			}
 		}
 		await pause(slotLookMs);
 	}
@@ -238,6 +303,25 @@ export async function takeSpare(marks: SpareMarks): Promise<boolean> {
 		if (isMissing(error)) return false;
 		throw error;
 	}
+}
+
+/**
+ * Say why the spare leaves in its left mark, for its supervisor, and end
+ * its wait so. A slot cleared meanwhile has nobody to tell.
+ */
+async function saidLeft(
+	marks: SpareMarks,
+	why: string,
+	warmed: boolean,
+	grew = false,
+): Promise<SpareEnd> {
+	const said: SpareLeave = { why, warmed, grew };
+	try {
+		await writeFile(marks.left, JSON.stringify(said));
+	} catch {
+		// Its slot's folder has gone: no supervisor reads it any more.
+	}
+	return { left: why };
 }
 
 /** Leave, unless a take has landed first: true when the leave landed. */

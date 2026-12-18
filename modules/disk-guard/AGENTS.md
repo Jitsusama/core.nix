@@ -6,7 +6,8 @@ runs twice: `disk-guard system`, a root service that owns what lies outside
 every home, and `disk-guard user` in each account, which owns the home.
 [`nixos.nix`][1] and [`darwin.nix`][3] fill in the machine's config, which
 [`system.nix`][4] declares and renders for both, and run it under systemd
-or launchd, and [`home.nix`][2] the account's.
+or launchd, and [`home.nix`][2] the account's. A machine that runs no
+guard takes [`count.nix`][7] alone, which counts its disks by a timer.
 
 ## How It Decides
 
@@ -146,3 +147,4 @@ else.
 [4]: system.nix
 [5]: ../disk-account/AGENTS.md
 [6]: README.md
+[7]: count.nix

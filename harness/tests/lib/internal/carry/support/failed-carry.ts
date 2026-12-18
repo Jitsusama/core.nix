@@ -1,7 +1,8 @@
 /**
  * What the tests of a failed carry lay on a disk: a session's done
  * file in this machine's handover, the word its node left beside it,
- * what a worker said home, and the record of an arrival here.
+ * this machine's record of its carry, what a worker said home, and
+ * the record of an arrival here.
  */
 
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
@@ -46,6 +47,28 @@ export function done(
 			cwd: "~",
 			trees: [],
 			...(stamp === false ? {} : { at: stamp }),
+		}),
+	);
+}
+
+/**
+ * This machine's record of the session's carry stamped `carry`
+ * (left-record.ts), written two minutes after it, as `over` says it.
+ */
+export function recorded(
+	workspaces: string,
+	carry: number,
+	over: Record<string, unknown>,
+): string {
+	return writtenAt(
+		join(workspaces, QUEST, "handover", HERE, `${SESSION}.left.json`),
+		carry + 120_000,
+		JSON.stringify({
+			session: SESSION,
+			hypha: QUEST,
+			at: stampOf(carry + 120_000),
+			carry: stampOf(carry),
+			...over,
 		}),
 	);
 }

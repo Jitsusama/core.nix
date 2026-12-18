@@ -243,7 +243,7 @@ it("holds in a listing's one reading each tree already naming this session, a tr
 		providers: () => [provider],
 		memory: createTreeMemory(cut),
 	});
-	// The same tree under two keys, as World files one.
+	// The same tree under two keys, as Wharf files one.
 	const one = tree("one");
 	const twin: HeldTree = {
 		...one,

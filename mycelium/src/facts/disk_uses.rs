@@ -116,12 +116,29 @@ impl DiskUses {
     /// past [`KEPT_MOST`] or is in no shape read here, counts no
     /// disk, or declares no class a part.
     pub(super) fn read(kept: Option<&Path>) -> Option<Self> {
-        let kept = kept?;
-        let read = || serde_json::from_slice::<Vec<Counted>>(&bytes(kept)?).ok();
+        Self::of(&Self::kept::<Counted>(kept?)?)
+    }
+
+    /// Each disk's count in the file `kept`, where a guard keeps
+    /// them, as far as `Disk` reads one: for this reading and for
+    /// one of a session's own trees ([`crate::hold::uses::trees`]),
+    /// which reads other words of the same file. None where the
+    /// file isn't there, goes on past [`KEPT_MOST`] or is in no
+    /// shape `Disk` reads.
+    pub(crate) fn kept<Disk: serde::de::DeserializeOwned>(kept: &Path) -> Option<Vec<Disk>> {
+        let read = || serde_json::from_slice(&bytes(kept)?).ok();
         // A guard renames its counts into place whole, so a file
         // that doesn't parse is read once more rather than taken
         // for none.
-        Self::of(&read().or_else(read)?)
+        read().or_else(read)
+    }
+
+    /// The second a count ended, as an RFC 3339 time, of the seconds
+    /// since the epoch its guard says; none where they are no time.
+    pub(crate) fn ended(seconds: f64) -> Option<String> {
+        let since = jiff::SignedDuration::try_from_secs_f64(seconds).ok()?;
+        let at = jiff::Timestamp::from_second(since.as_secs()).ok()?;
+        Some(at.to_string())
     }
 
     /// What `counted`, a guard's counts of each disk, say by part.
@@ -165,19 +182,11 @@ impl DiskUses {
             bytes,
         };
         Some(Self {
-            at: ended(oldest)?,
+            at: Self::ended(oldest)?,
             whole: counted.iter().all(|disk| disk.whole != Some(false)),
             parts: parts.into_iter().map(part).collect(),
         })
     }
-}
-
-/// The second a count ended, as an RFC 3339 time, of the seconds
-/// since the epoch its guard says; none where they are no time.
-fn ended(seconds: f64) -> Option<String> {
-    let since = jiff::SignedDuration::try_from_secs_f64(seconds).ok()?;
-    let at = jiff::Timestamp::from_second(since.as_secs()).ok()?;
-    Some(at.to_string())
 }
 
 /// What the plain file at `path` holds; none where it is no such

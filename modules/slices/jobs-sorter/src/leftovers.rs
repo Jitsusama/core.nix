@@ -319,7 +319,14 @@ fn walk(slice: &Path) -> Vec<Seen> {
             let Some((ended, used)) = state(&path) else {
                 continue;
             };
-            looking.push(path.clone());
+            // A directory of two links holds no directory, its own name
+            // and its `.` being both, so a cgroup with none under it isn't
+            // listed: on 18 December each of 170 scopes of work, none
+            // holding another, was opened and listed every look. A file
+            // system that counts otherwise has every directory listed.
+            if meta.nlink() != 2 {
+                looking.push(path.clone());
+            }
             found.push(Seen {
                 path,
                 inode: meta.ino(),

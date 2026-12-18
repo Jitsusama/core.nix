@@ -128,9 +128,11 @@ pub enum Response {
     },
     /// The held session asked for, ended on `machine`.
     Ended {
-        /// The machine it was held on.
+        /// The machine it ended on: the one that was asked, which is
+        /// another than the one its start landed on where a carry
+        /// moved its session since.
         machine: String,
-        /// Its held id.
+        /// Its held id, as it was asked by.
         held: String,
         /// Whether it went within its grace or was killed.
         ending: crate::hold::end::Ending,
