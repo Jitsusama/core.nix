@@ -20,7 +20,9 @@
 //! ([`crate::wire::MadeKept`]). Only a make this node's book holds
 //! standing is spoken of, by the place its maker gave it, but that
 //! a start said of a machine made beside the node has the way the
-//! node keeps to it dialled ([`Shared::started_beside`]).
+//! node keeps to it dialled ([`Shared::started_beside`]), and a
+//! release said of one has its provider asked whether it is gone
+//! ([`Shared::gone_beside`]).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -35,6 +37,7 @@ use crate::store::{self, Store};
 use crate::wire::{BY_LONGEST, MadeKept, MadeSaid, MadeWord, Reply, Response};
 
 mod beside;
+mod gone;
 mod released;
 
 /// A start said of a make while what keeps it linked ran, by its
@@ -97,6 +100,9 @@ pub(super) struct Marks {
     /// ([`Shared::started_again`]): two makes of a name may stand,
     /// and an asking is of one.
     pub(super) asking: HashMap<String, String>,
+    /// Each place beside the book whose provider this node is
+    /// asking whether its machine is gone ([`Shared::gone_beside`]).
+    pub(super) asking_gone: HashSet<String>,
 }
 
 /// What is run as it is dropped: held by what keeps a make linked,

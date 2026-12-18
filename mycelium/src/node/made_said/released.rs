@@ -15,11 +15,14 @@ impl<S: Store> Shared<S> {
     /// line this realm's book keeps of the place is a release:
     /// unkept, whoever asks, since the book says it already and a
     /// maker whose first answer was lost says it once more. Any
-    /// other word, a place the book never held, one a line cut
-    /// short may hide a make at and a book that can't be read are
-    /// `refused` as they were. The answer names the place its
-    /// asker said and no machine, so all it tells one who guesses
-    /// a place is that a make there was released.
+    /// other word and a book that can't be read are `refused` as
+    /// they were, and so is a release of a place the book never
+    /// held, or one a line cut short may hide a make at, but where
+    /// a link over this node's provider's way named a machine
+    /// there, whose provider is asked ([`Self::gone_beside`]). The
+    /// answer names the place its asker said and no machine, so
+    /// all it tells one who guesses a place is that a make there
+    /// was released.
     pub(super) async fn said_once_more(
         &self,
         asked: &MadeSaid,
@@ -32,8 +35,13 @@ impl<S: Store> Shared<S> {
         }
         let (book, at) = (self.book.clone(), place.to_owned());
         let read = tokio::task::spawn_blocking(move || book.released_at(&at)).await;
-        let Ok(Ok(Some(machine))) = read else {
-            return Err(refused);
+        let machine = match read {
+            Ok(Ok(Some(machine))) => machine,
+            Ok(Ok(None)) => {
+                let again = asked.said.call(place);
+                return self.gone_beside(place, who, (refused, &again)).await;
+            }
+            _ => return Err(refused),
         };
         said!(
             "{} said {machine} is released once more, and the book says so already, so \

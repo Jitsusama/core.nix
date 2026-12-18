@@ -44,7 +44,7 @@ impl<S: Store> Shared<S> {
     /// the machine that keeps copies goes by, the word is `refused`
     /// as it was.
     pub(super) fn started_beside(&self, place: &str, who: &str, refused: String) -> Reply {
-        let Some(machine) = self.reached_at(place) else {
+        let Some((machine, _)) = self.reached_at(place) else {
             return Err(refused);
         };
         let copies = link::copies::says_its_name(&self.store, &machine);
@@ -74,11 +74,12 @@ impl<S: Store> Shared<S> {
 
     /// The machine this node keeps as reached over the way one of
     /// its providers has to `place`, as a link over that way last
-    /// said its name: none where no link over such a way ever did.
-    fn reached_at(&self, place: &str) -> Option<String> {
+    /// said its name, with that way: none where no link over such
+    /// a way ever did.
+    pub(super) fn reached_at(&self, place: &str) -> Option<(String, Program)> {
         self.providers.iter().find_map(|provider| {
             let way = Program::parse(&format!("{provider}:{place}")).ok()?;
-            self.store.named_over(&way.lasting()?)
+            Some((self.store.named_over(&way.lasting()?)?, way))
         })
     }
 }

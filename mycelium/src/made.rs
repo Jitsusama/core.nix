@@ -37,6 +37,7 @@ mod stop;
 pub use agent_machines::EARLIER as AGENTS;
 use agent_machines::machine_of;
 pub use make::make;
+use released::Released;
 pub use stop::{STOPPED_WITHIN, start_again, stop};
 
 /// How long a program has to make a machine: a provider makes one in
@@ -441,9 +442,10 @@ pub struct Standing {
     /// released by a line naming none either, oldest first.
     pub unnamed: Vec<Made>,
     /// The machines a make of this realm's, or one naming no realm, made
-    /// and a release let go since, none made again under its name and
-    /// none a line passed over may have made: gone for good. A machine
-    /// never made, as the person's own, is never among them.
+    /// and a release let go since, and those a release says were made
+    /// beside the book ([`Book::released_beside`]), none made again
+    /// under its name and none a line passed over may have made: gone
+    /// for good. The person's own, never made, is never among them.
     pub let_go: BTreeSet<String>,
 }
 
@@ -635,7 +637,7 @@ impl Book {
                 kept_by.retain(|made| {
                     made.machine != released.machine || made.place != released.place
                 });
-                if kept_by.len() != before {
+                if kept_by.len() != before || released.beside {
                     standing.let_go.insert(released.machine);
                 }
             }
@@ -815,13 +817,6 @@ fn said(left: &str, key: &str) -> Option<String> {
         .into_iter::<String>()
         .next()?
         .ok()
-}
-
-/// Which machine a release let go.
-#[derive(Deserialize)]
-struct Released {
-    machine: String,
-    place: String,
 }
 
 #[cfg(test)]
