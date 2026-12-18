@@ -122,7 +122,10 @@ export const ORDERED_WAIT_MS = 8 * 60_000;
 const NOTHING_FOLLOWS =
 	"nothing follows its install any more to reload it first";
 
-/** How often a waiting ordered carry looks at whether the run has ended. */
+/**
+ * How often a waiting ordered carry looks at whether the run has ended,
+ * where nothing said it settled: a run's settle wakes the wait at once.
+ */
 const ORDERED_LOOK_MS = 500;
 
 /** How long a refusal may take to write before it is given up. */
@@ -318,6 +321,8 @@ export interface OrderedCarrying {
 	started(): void;
 	/** A turn ended, its tools done: the run waited on is ended. */
 	turnEnded(): void;
+	/** A run settled: a carry waiting on it looks now, not at its next look. */
+	settled(): void;
 	/** Its carry said it never left: it takes runs and orders again. */
 	neverLeft(): void;
 }
@@ -331,13 +336,15 @@ export interface DoorsHeld {
 }
 
 /**
- * One order taken: the doors it holds, whether it ended a run, and
- * whether it has said how it went, by a refusal or by carrying, which
- * no later throw then says again.
+ * One order taken: the doors it holds, whether it ended a run, whether
+ * a run was ended since it was taken, and whether it has said how it
+ * went, by a refusal or by carrying, which no later throw then says
+ * again.
  */
 interface Taken {
 	held: DoorsHeld;
 	ended: boolean;
+	ran: boolean;
 	settled: boolean;
 }
 
@@ -411,9 +418,14 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	};
 
 	const end = () => {
-		if (underWay) underWay.ended = true;
+		if (underWay) {
+			underWay.ended = true;
+			underWay.ran = true;
+		}
 		host.abort();
 	};
+	// What ends the wait for a run before its next look is due.
+	let wake: (() => void) | undefined;
 
 	// Keeps a refusal in the session's log and, idle, its conversation.
 	// Not while a carry takes the conversation, which would carry words
@@ -517,7 +529,12 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		const until = now() + waitMs;
 		while (!host.idle()) {
 			if (now() >= until) return false;
-			await sleep(lookMs);
+			// Woken by the run's settle; the look is for one nothing said.
+			const woken = new Promise<void>((done) => {
+				wake = done;
+			});
+			await Promise.race([sleep(lookMs), woken]);
+			wake = undefined;
 		}
 		return true;
 	};
@@ -554,11 +571,16 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		const follows = host.followed?.() === true;
 		const lagged = behind();
 		const doubt = lagged === undefined ? unread() : undefined;
+		// A session at rest is looked at once, as one whose run has ended:
+		// each look reads every tree it holds, and a second finds only what
+		// a run did since the first.
+		const resting = host.idle();
 		const before = allOf([
-			await host.holds(false, ordered),
+			await host.holds(resting, ordered),
 			follows ? undefined : lagged,
 		]);
 		if (before !== undefined) return refuse(taken, ordered, before);
+		const rested = resting && host.idle() && !taken.ran;
 		if (!host.idle()) {
 			say(
 				`${carryOf(ordered).opens}, for ${ordered.why}: letting the turn under way end first.`,
@@ -574,7 +596,7 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 					: `${lagged}; ${unended} for it to reload first`,
 			);
 		}
-		const after = await host.holds(true, ordered);
+		const after = rested ? undefined : await host.holds(true, ordered);
 		if (after !== undefined) return refuse(taken, ordered, after);
 		// A seat its node laid another harness for past the bar starts again
 		// on that one first, where it can, and its start takes the order up.
@@ -711,7 +733,12 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			}
 			// Put back by a seat that ended a run to go, it is that run's too.
 			const ended = ordered.endedRun === true;
-			const taken: Taken = { held: NO_DOORS, ended, settled: false };
+			const taken: Taken = {
+				held: NO_DOORS,
+				ended,
+				ran: false,
+				settled: false,
+			};
 			underWay = taken;
 			standing.stands(ordered, putEnd(ordered), "waiting");
 			try {
@@ -746,6 +773,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		},
 		turnEnded() {
 			if ((underWay || carried) && !host.idle()) stopRun();
+		},
+		settled() {
+			wake?.();
 		},
 		neverLeft() {
 			// Its own carrying alone: never a refusal, nor an order in hand.

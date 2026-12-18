@@ -66,7 +66,35 @@ function session(over: Partial<OrderedCarryHost> & { busy?: boolean } = {}) {
 }
 
 describe("an ordered carry, of the machine it would go to", () => {
-	it("asks what holds the session of that machine, before its run is waited on and once it has ended", async () => {
+	it("asks what holds a running session of that machine, before its run is waited on and once it has ended", async () => {
+		const asked: [boolean, string][] = [];
+		const one = session({
+			busy: true,
+			holds: async (runEnded, going) => {
+				asked.push([runEnded, going.to]);
+				return undefined;
+			},
+		});
+
+		const ordering = one.ordering.order(ORDER);
+		one.ordering.turnEnded();
+		await ordering;
+
+		expect(asked).toEqual([
+			[false, ROOM],
+			[true, ROOM],
+		]);
+		expect(one.did, "and then it carries").toEqual([
+			"abort",
+			`carry to ${ROOM}`,
+			"close",
+		]);
+	});
+
+	// Each look reads every tree the session holds, a git or two apiece,
+	// which a resting session with twenty trees paid twice before it
+	// packed: 0.35 s of a move that is asked to begin within one.
+	it("asks a session at rest once, as one whose run has ended, and then carries", async () => {
 		const asked: [boolean, string][] = [];
 		const one = session({
 			holds: async (runEnded, going) => {
@@ -77,14 +105,45 @@ describe("an ordered carry, of the machine it would go to", () => {
 
 		await one.ordering.order(ORDER);
 
-		expect(asked).toEqual([
-			[false, ROOM],
-			[true, ROOM],
-		]);
-		expect(one.did, "and then it carries").toEqual([
-			`carry to ${ROOM}`,
-			"close",
-		]);
+		expect(asked).toEqual([[true, ROOM]]);
+		expect(one.did).toEqual([`carry to ${ROOM}`, "close"]);
+	});
+
+	it("asks a session at rest again where a run started while it was asked", async () => {
+		const asked: boolean[] = [];
+		const one = session({
+			holds: async (runEnded) => {
+				asked.push(runEnded);
+				// A run starts as the first look reads, and is ended.
+				if (asked.length === 1) one.ordering.started();
+				return undefined;
+			},
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(asked, "what that run took up is looked at").toEqual([true, true]);
+		expect(one.did).toEqual(["abort", `carry to ${ROOM}`, "close"]);
+	});
+
+	it("asks a session at rest again where it is found running once asked", async () => {
+		const asked: boolean[] = [];
+		const one = session({
+			holds: async (runEnded) => {
+				asked.push(runEnded);
+				// Running as the first look ends, by a start nothing told of.
+				if (asked.length === 1) one.at.idle = false;
+				return undefined;
+			},
+		});
+
+		const ordering = one.ordering.order(ORDER);
+		await new Promise((done) => setImmediate(done));
+		one.ordering.turnEnded();
+		await ordering;
+
+		expect(asked).toEqual([true, true]);
+		expect(one.did).toEqual(["abort", `carry to ${ROOM}`, "close"]);
 	});
 
 	// The room's own word on what its pi-carry takes, which its node
@@ -100,9 +159,7 @@ describe("an ordered carry, of the machine it would go to", () => {
 		await session({ holds }).ordering.order(ORDER);
 
 		expect(asked).toEqual([
-			[false, ROOM, "unsaid"],
 			[true, ROOM, "unsaid"],
-			[false, ROOM, undefined],
 			[true, ROOM, undefined],
 		]);
 	});

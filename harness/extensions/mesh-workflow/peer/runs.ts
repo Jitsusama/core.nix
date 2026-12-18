@@ -268,8 +268,10 @@ export function onRuns(
 		m.talks.settled(event.aborted);
 		m.stuck.settled(event.aborted);
 		// pi reads idle from here; a Park asked for mid-run parks it once
-		// this settle has been said, never from within it.
+		// this settle has been said, never from within it, and a carry that
+		// waited on the run goes on then too, not at its next look.
 		setImmediate(() => {
+			m.ordering.settled();
 			try {
 				m.pausing.settled();
 			} catch {
