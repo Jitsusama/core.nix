@@ -5,7 +5,9 @@ use serde::Deserialize as _;
 use serde_json::Value;
 
 use super::{begun, subjects};
-use crate::networks::{Aside, Asking, Cell, Is, Shape, Subjects, Tree, Usage, Window, shares_of};
+use crate::networks::{
+    Aside, Asking, Cell, Doubles, Is, Shape, Subjects, Tree, Usage, Window, shares_of,
+};
 use crate::swarm;
 use crate::wire::Maker;
 
@@ -113,6 +115,8 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
         .map(str::to_owned)
         .collect();
     let title = swarm::title(session).to_owned();
+    // Kept until the doubles are flagged, which lets most go.
+    let doubles = Doubles::working(session, &title);
     let started_by = started_by(session);
     // What its record says its holder counts, where that is a number a
     // holder could count: anything else is not known.
@@ -143,7 +147,7 @@ pub(super) fn session_cell(session: &Value) -> Option<Cell> {
             None => text("since"),
         },
         quest: text("quest"),
-        doubles: None,
+        doubles,
         started_by_from: started_by.as_ref().map(|(_, from)| *from),
         started_by: started_by.map(|(by, _)| by),
         made_by: made_by(session),

@@ -223,6 +223,18 @@ describe("reading a node's answer for a quest", () => {
 		expect(read).toMatchObject({ record: { id: QUEST } });
 	});
 
+	it("takes for a document's id the record of the quest that names it, saying that quest's id", () => {
+		const documents = [{ name: "plans/PLAN-20261204-HB87SW.md", size: 12 }];
+		const named = answered({ record: record({ documents }) });
+
+		expect(hyphaFrom(named, "PLAN-20261204-HB87SW")).toMatchObject({
+			record: { id: QUEST },
+		});
+		expect(hyphaFrom(named, "PLAN-20261204-OTHER1")).toEqual({
+			unanswered: "its node's answer held no record of PLAN-20261204-OTHER1",
+		});
+	});
+
 	it.each([
 		["a quest whose id ends in another tag", PARENT],
 		["the tag alone", "1OGSE7"],

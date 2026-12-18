@@ -59,7 +59,8 @@ folder for each thing asked.
   this one. When a worker's end lets it through to be judged, and
   what holds such a machine to its name.
 - `given.rs`: a lane a worker machine beside this one sprouts here,
-  of a quest its node says it gives this machine on its own word.
+  of a quest its node says it gives this machine on its own word,
+  as a node from before this said and none does now.
   When such a lane starts as any start of a machine beside does,
   when this end first keeps that it holds the quest on that
   machine's word, with no handover marked as taken, and the one

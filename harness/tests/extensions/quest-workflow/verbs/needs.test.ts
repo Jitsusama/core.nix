@@ -534,6 +534,33 @@ describe("the fence a quest's spawns declare", () => {
 		});
 	});
 
+	// 18 December: the default declared the fence by name on a machine
+	// whose pi lays its own fence, where a node refuses a pi started so,
+	// so no cell there could have started another.
+	it("sets no sandbox on a machine that says pi fences itself, as before", async () => {
+		const { id, run } = await quest("Alpha");
+		const config = join(tmpRoot, "config-says");
+		mkdirSync(join(config, "mycelium"), { recursive: true });
+		writeFileSync(
+			join(config, "mycelium", "declared.json"),
+			JSON.stringify({ pi_fences_itself: true }),
+		);
+		const before = process.env.XDG_CONFIG_HOME;
+		process.env.XDG_CONFIG_HOME = config;
+		try {
+			const result = succeeded(await run({ action: "spawn-tab", id }));
+
+			expect(spawnedEnv?.PI_SANDBOX, "no sandbox is named").toBeUndefined();
+			expect(result.details, "it declares what it did").toMatchObject({
+				fence: { kind: "none", from: "default" },
+			});
+			expect(begunAs(id), "nothing is listed of it").toBeUndefined();
+		} finally {
+			if (before === undefined) delete process.env.XDG_CONFIG_HOME;
+			else process.env.XDG_CONFIG_HOME = before;
+		}
+	});
+
 	it("refuses none said with no why, starting nothing", async () => {
 		const { id, run } = await quest("Alpha");
 

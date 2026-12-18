@@ -49,9 +49,30 @@ const STATE_CHANGE_PATTERNS: RegExp[] = [
 const SEPARATOR = /\s*(?:&&|;|\n)\s*/;
 
 /**
+ * Why a heredoc with an unquoted delimiter is refused and the
+ * delimiter that mends it, ending on what the expansion would
+ * corrupt. Said once, here, for a commit's message and for the
+ * body of a gh command.
+ */
+export function unquotedHeredocRefused(corrupted: string): string {
+	return (
+		"Blocked: heredoc uses an unquoted delimiter (e.g. " +
+		"`<<EOF`), which allows shell variable expansion. " +
+		"Use a quoted delimiter (`<<'EOF'`) to prevent " +
+		"`$variable` and backtick expansion from corrupting " +
+		`${corrupted}.`
+	);
+}
+
+/**
  * Block `git commit` with an unquoted heredoc delimiter.
  * Takes the stripped command (for git commit scoping) and
  * the original (for heredoc operator validation).
+ *
+ * Five sessions in a day were refused here for a heredoc left
+ * unquoted so the shell would expand the trailer's variable, and a
+ * quoted one can't. So the refusal says the trailer is the commit
+ * hook's to add, and what the hook does with one written out.
  */
 export function detectUnquotedCommitHeredoc(
 	stripped: string,
@@ -61,11 +82,10 @@ export function detectUnquotedCommitHeredoc(
 	if (!hasUnquotedHeredoc(original)) return null;
 
 	return (
-		"Blocked: heredoc uses an unquoted delimiter (e.g. " +
-		"`<<EOF`), which allows shell variable expansion. " +
-		"Use a quoted delimiter (`<<'EOF'`) to prevent " +
-		"`$variable` and backtick expansion from corrupting " +
-		"the commit message:\n\n" +
+		`${unquotedHeredocRefused("the commit message")} ` +
+		"Leave the Co-Authored-By trailer out: the commit hook adds it, " +
+		"and adds none to a message that holds it. Retry in this form, " +
+		"or commit with `work record`:\n\n" +
 		"git commit -F- <<'EOF'\n" +
 		"type(scope): subject\n\nWhy, not what.\nEOF"
 	);
