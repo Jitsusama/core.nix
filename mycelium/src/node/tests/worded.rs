@@ -1,5 +1,5 @@
 //! The tests of a node asked a take whose word to go onward names its
-//! rooms, says every room, or names none: what it refuses at its
+//! machines, says every machine, or names none: what it refuses at its
 //! socket, what it keeps, and what crosses its link.
 //!
 //! KP0L6A a64e853f, 7 December 2026: one take said to go onward went
