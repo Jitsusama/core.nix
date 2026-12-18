@@ -166,6 +166,7 @@ import {
 	carryWords,
 } from "../lib/internal/carry/help.ts";
 import * as lands from "../lib/internal/carry/lands-here.ts";
+import { lateSaysHome } from "../lib/internal/carry/late-says-home.ts";
 import {
 	keepingLooks,
 	logInUseAmong,
@@ -272,10 +273,14 @@ await aheadAsked(positionals, values, { whole: wholePass, dropped });
 await landedAsked(positionals, told, landed === true, process.pid);
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
-	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
+	const workspaces = questWorkspacesRoot();
 	// Held until this process ends, however it does: another asking for
 	// the session, a pi's turn or the node's, waits for this one.
-	process.on("exit", await layingClaimedFor(at.workspaces, values.session));
+	process.on("exit", await layingClaimedFor(workspaces, values.session));
+	// Read once, under the claim, so each laying of this asking says home
+	// or none does: a node's run names no socket (late-says-home.ts).
+	const room = lateSaysHome(workspaces, values.session, onRoom());
+	const at = { workspaces, room };
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));
 }
 await shedAsked(positionals, values);

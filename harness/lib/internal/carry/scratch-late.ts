@@ -29,14 +29,16 @@
  * laying said, and `scratchLate`, a time, where the archive was laid
  * to its end, or `scratchTried` where it wasn't. The two are told
  * apart because whoever empties a machine ends its hold on `laid`
- * and `scratchLate` together. On a room the same goes home by the
- * node's outbox, as the arrival's own word did (arrival-home.ts);
- * until it has, the record says `scratchOwed`, and the next asking
- * says it home again, so a word home that failed, or a program
- * killed before it, is not lost for good. The same asking then takes
- * away an archive the scratch was laid whole from, once each file it
- * holds is found standing there (scratch-taken.ts); a run is held
- * for a laying or a word home, never for a taking.
+ * and `scratchLate` together. On a room, known to a laying by its
+ * node's socket or by the arrival's word home (late-says-home.ts),
+ * the same goes home by the node's outbox, as that word did
+ * (arrival-home.ts); until it has, the record says `scratchOwed`,
+ * and the next asking says it home again, so a word home that
+ * failed, or a program killed before it, is not lost for good. The
+ * same asking then takes away an archive the scratch was laid whole
+ * from, once each file it holds is found standing there
+ * (scratch-taken.ts); a run is held for a laying or a word home,
+ * never for a taking.
  *
  * The session is told from the record, once for each time it names,
  * by the run that begins once the laying has ended: a pi that died

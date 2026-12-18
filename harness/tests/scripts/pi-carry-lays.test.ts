@@ -10,6 +10,8 @@
 import {
 	appendFileSync,
 	existsSync,
+	lstatSync,
+	mkdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
@@ -133,6 +135,35 @@ describe("pi-carry lays", () => {
 			scratchLate: record.scratchLate,
 			scratchTaken: { file: `${SESSION}.scratch.tar`, bytes },
 		});
+	});
+
+	it("says nothing home where a link stands in that word's place, asked with no worker socket named", async () => {
+		const one = await cameOn();
+		const home = arrivalHomeOf(one.scratch, SESSION);
+		const elsewhere = join(folder(made, "elsewhere"), "word.json");
+		writeFileSync(elsewhere, "{}\n");
+		mkdirSync(dirname(home), { recursive: true });
+		symlinkSync(elsewhere, home);
+		one.lands();
+
+		const laid = await one.lays();
+
+		expect(laid.code, laid.stderr).toBe(0);
+		expect(linesOf(laid.stdout)).toMatchObject([
+			{ kind: "scratch", session: SESSION, laid: true },
+			{ kind: "archive", session: SESSION, taken: true },
+		]);
+		expect(readFileSync(elsewhere, "utf8"), "what the link leads to").toBe(
+			"{}\n",
+		);
+		expect(
+			lstatSync(home).isSymbolicLink(),
+			"the link stands, no word written in its place",
+		).toBe(true);
+		expect(
+			recorded(one.scratch).scratchOwed,
+			"a word owed home where none was said",
+		).toBeUndefined();
 	});
 
 	it("exits 1 where it read the archive and couldn't lay it, its last line aside saying so in under 240 bytes", async () => {

@@ -254,6 +254,10 @@ stopped, placed then whether or not its carry brought an archive,
 `scratch-lay-claim.ts` for the claim one asking of `pi-carry lays`
 holds against another, a pi's turn and the machine's node, so the
 second waits for the first to end,
+`late-says-home.ts` for whether such an asking says home what it
+laid: on a room, and wherever the word the session's arrival put in
+its hypha's outbox stands, since a node's own asking names no worker
+socket,
 `parent-laid.ts` for a rolled log's parent laid beside it in pi's
 store once it landed whole by its bytes and their sum,
 `parent-late.ts` for one that lands after its session started, laid
