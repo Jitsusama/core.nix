@@ -94,3 +94,66 @@ fn a_word_of_how_a_session_stands_with_a_key_from_later_reads_as_one_without_it(
         "a session that runs, said with more, runs"
     );
 }
+
+// A node from before a carry was said beside how a session stands
+// reads each word it knows as it did, whatever is said beside it:
+// what purges by the word keeps its claim as before.
+#[test]
+fn a_parked_or_unknown_session_said_with_a_key_from_later_reads_as_one_without_it() {
+    for (said, known) in [
+        (r#"{"is":"parked","later":{"of":"it"}}"#, Stands::Parked),
+        (r#"{"is":"unknown","later":{"of":"it"}}"#, Stands::Unknown),
+    ] {
+        let read: Stands = serde_json::from_str(said).expect("a later node's word reads");
+        assert_eq!(read, known, "{said} reads as the word it opens with");
+    }
+}
+
+/// What a node's answer that the session `0e51` stands as `said` is
+/// written back as once read, of that session alone.
+fn written_back(said: &str) -> String {
+    let opens = r#"{"Stands":{"0e51":"#;
+    let answer = format!("{opens}{said}}}}}");
+    let read: crate::wire::Response = serde_json::from_str(&answer).expect("the answer reads");
+    let written = serde_json::to_string(&read).expect("it writes");
+    let of_it = written
+        .strip_prefix(opens)
+        .and_then(|rest| rest.strip_suffix("}}"));
+    of_it.expect("it is written as an answer").to_owned()
+}
+
+// What is said beside how a session stands rides an answer others
+// purge by, so one out of shape or past its bound fails no answer:
+// it reads as none said, whole, and the word it rode beside is kept.
+#[test]
+fn a_carry_said_out_of_shape_reads_as_none_said_and_the_word_beside_it_is_kept() {
+    let long = "t".repeat(129);
+    let at = "2026-11-15T20:00:00Z";
+    let said = [
+        r#""tern""#.to_owned(),
+        "null".to_owned(),
+        "[]".to_owned(),
+        "{}".to_owned(),
+        r#"{"to":"tern","failed":"start"}"#.to_owned(),
+        format!(r#"{{"to":"tern","at":"{at}"}}"#),
+        format!(r#"{{"failed":"start","at":"{at}"}}"#),
+        format!(r#"{{"to":7,"failed":"start","at":"{at}"}}"#),
+        format!(r#"{{"to":"tern","failed":["start"],"at":"{at}"}}"#),
+        r#"{"to":"tern","failed":"start","at":1797339027}"#.to_owned(),
+        format!(r#"{{"to":"","failed":"start","at":"{at}"}}"#),
+        format!(r#"{{"to":"tern","failed":"","at":"{at}"}}"#),
+        r#"{"to":"tern","failed":"start","at":""}"#.to_owned(),
+        format!(r#"{{"to":"{long}","failed":"start","at":"{at}"}}"#),
+        format!(r#"{{"to":"tern","failed":"{long}","at":"{at}"}}"#),
+        format!(r#"{{"to":"tern","failed":"start","at":"{long}"}}"#),
+    ];
+    for carry in said {
+        for is in ["runs", "parked", "unknown"] {
+            assert_eq!(
+                written_back(&format!(r#"{{"is":"{is}","carry":{carry}}}"#)),
+                format!(r#"{{"is":"{is}"}}"#),
+                "{is} said with the carry {carry} reads as {is} alone"
+            );
+        }
+    }
+}
