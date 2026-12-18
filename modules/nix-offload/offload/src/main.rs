@@ -2484,13 +2484,16 @@ fn run_there(arguments: &[String], waiting: there::Waiting) -> Result<(), Failur
 
 /// How a changed-checks run that went to no builder ends, for `why`: its
 /// caller runs it here, unless it's kept to the lent builders, which
-/// leaves nothing to run here, or the machine holds sessions, which it
-/// then says with where its runs go ([`told_last`]).
+/// leaves nothing to run here, or the machine holds sessions. Either
+/// way a machine that holds sessions says so last, with where its runs
+/// go ([`told_last`]): one kept to the lent builders is a fenced
+/// session's own, which those words were written for.
 fn unsent(why: &str) -> Failure {
     if there::lent_only() {
+        let last = told_last("; ", "");
         return ended::backs_off(
             left_unbuilt(),
-            format!("{why}, and --lent-only runs nothing here"),
+            format!("{why}, and --lent-only runs nothing here{last}"),
         );
     }
     let last = told_last("and ", "so changed-checks runs here");
