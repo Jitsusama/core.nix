@@ -563,6 +563,80 @@ fn a_room_the_asks_make_is_made_and_one_they_leave_short_is_spent() {
 }
 
 #[test]
+fn a_room_whose_asks_cost_what_a_user_touches_past_the_most_is_left_as_they_left_it() {
+    // Ended before its fourth ask, short of the model: spent, as any
+    // room its asks left short is, which rests the summary longest.
+    let mut memory = Stood::with(2 * GIB, 20 * GIB);
+    memory.most = Ok(2000);
+    memory.waits = 900;
+    assert_eq!(
+        made(16 * GIB, &mut memory),
+        Rooted::Spent(
+            "the summarizer waits for 16384 MiB free to load its model into, and 5120 MiB \
+             is after its room's asks"
+                .to_owned()
+        ),
+        "root's asks went on past the wait they may cost, or a room they left short \
+         was said as made"
+    );
+    assert_eq!(memory.asked, [GIB; 3]);
+    // Ended with the model's own size free and its step to spare
+    // not: made, since the load draws on what is free already.
+    let mut memory = Stood::with(14 * GIB, 20 * GIB);
+    memory.most = Ok(2000);
+    memory.waits = 1100;
+    assert_eq!(made(16 * GIB, &mut memory), Rooted::Made);
+    assert_eq!(memory.asked, [GIB; 2]);
+}
+
+/// Says in `folder` that some task of its group has waited `some`
+/// millionths of a second for memory.
+fn waited_at(folder: &Path, some: u64) {
+    fs::create_dir_all(folder).unwrap();
+    fs::write(
+        folder.join("memory.pressure"),
+        format!(
+            "some avg10=0.00 avg60=0.00 avg300=0.00 total={some}\n\
+             full avg10=0.00 avg60=0.00 avg300=0.00 total=3\n"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_machine_reads_what_every_user_touches_has_waited_and_the_most_it_is_told() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut machine = machine_in(dir.path(), Vec::new());
+    assert_eq!(
+        machine.waited(),
+        Ok(None),
+        "a machine nobody is logged in to said a wait, or couldn't be read"
+    );
+    let users = dir.path().join("user.slice");
+    let first = users.join("user-1000.slice").join("user@1000.service");
+    let second = users.join("user-1001.slice").join("user@1001.service");
+    waited_at(&first.join("app.slice"), 1200);
+    waited_at(&second.join("session.slice"), 300);
+    // Work in the background and the system's services wait too,
+    // and are what the asks are for the cost of.
+    waited_at(&first.join("agents.slice"), 99_999);
+    waited_at(&dir.path().join("system.slice"), 99_999);
+    assert_eq!(
+        machine.waited(),
+        Ok(Some(1500)),
+        "root's asks take from every user, and not every user's programs and desktop \
+         were read, or more than those"
+    );
+    assert_eq!(
+        machine.most_waited(),
+        Ok(0),
+        "a machine told no most held its asks to one"
+    );
+    machine.most = Ok(2000);
+    assert_eq!(machine.most_waited(), Ok(2000));
+}
+
+#[test]
 fn memory_free_that_cant_be_read_makes_no_room() {
     let mut memory = Stood::with(2 * GIB, 20 * GIB);
     memory.unread_free = Some((0, "meminfo is gone".to_owned()));
