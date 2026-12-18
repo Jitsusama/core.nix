@@ -48,10 +48,10 @@ QtObject {
             whole: { home: true, afar: true }, forget: true, owed: {}, first: false,
             farRead: true, wants: true, hushed: {}, at }, more?.over ?? {});
     }
-    // The keys whose notice stands after a weighing, in order.
+    // The keys whose notice the end of the withdrawing moment a weighing
+    // was lets stand, in order.
     function stands(said) {
-        const standing = Rises.standing(said.stood);
-        return Object.keys(standing).filter(one => standing[one]).sort();
+        return Object.keys(said.stood.ends.stands).sort();
     }
     // What a weighing said, as a case reads it: the ids given a notice,
     // the keys remembered, and the journal's lines.
@@ -125,6 +125,14 @@ QtObject {
                 { over: { at: Date.parse("2026-12-18T11:00:05Z") } }))),
             [[], [key(cable), key(sign)],
                 [`no notice was given for ${signName}, its row had its notice 5.0 s before`]]);
+        const shadow = heard([cable, sign], rose.noticed,
+            { later: [folder({ ready: false, raisedAt: "2026-12-18T11:00:00.000Z" })] });
+        const shadowed = Rises.weighed(rose.stood, shadow);
+        expect("one of the key of a row he can do, that another file says he can't yet, takes"
+            + " nothing from that row: it stands, and nothing is said",
+            [rose, shadowed].map(one => Rises.weighed(one.stood, shadow))
+                .map(one => [read(one), stands(one)]),
+            [0, 1].map(() => [[[], [key(cable), key(sign)], []], [key(cable), key(sign)]]));
 
         // Told no longer, it is forgotten at the second end of the
         // withdrawing moment to find it gone, its source heard whole,
@@ -138,14 +146,24 @@ QtObject {
                 { over: { forget: false, at: at + 0.4 * second } })))],
             [[[], [key(cable), key(sign)], []], [[], [key(cable), key(sign)],
                 [`no notice was given for ${cableName}, its row had its notice 0.4 s before`]]]);
+        const backAnew = Rises.weighed(away.stood, heard(
+            [folder({ raisedAt: "2026-12-18T10:00:00.300Z" }), sign], away.noticed,
+            { over: { forget: false, at: at + 0.4 * second } }));
+        expect("back inside the moment saying a later raising, its row stood all the same: it"
+            + " rings nothing, and that raising is remembered as weighed",
+            [read(backAnew), backAnew.noticed[key(cable)]], [[[], [key(cable), key(sign)],
+                [`no notice was given for ${cableName}, its row had its notice 0.4 s before`]],
+                at + 0.3 * second]);
         const marked = Rises.weighed(away.stood, heard([sign], away.noticed));
-        const left = Rises.weighed(marked.stood, heard([sign], marked.noticed));
+        const between = Rises.weighed(marked.stood, heard([sign], marked.noticed,
+            { over: { forget: false } }));
+        const left = Rises.weighed(between.stood, heard([sign], between.noticed));
         expect("the first end of the moment to find it gone keeps it, its notice standing,"
             + " and the second forgets it, whatever is weighed between",
-            [read(marked), stands(marked), read(Rises.weighed(marked.stood, heard([sign],
-                marked.noticed, { over: { forget: false } }))), read(left), stands(left)],
-            [[[], [key(cable), key(sign)], []], [key(cable), key(sign)],
-                [[], [key(cable), key(sign)], []], [[], [key(sign)], []], [key(sign)]]);
+            [read(marked), stands(marked), marked.stood.ends.again, read(between), read(left),
+                stands(left), left.stood.ends.again],
+            [[[], [key(cable), key(sign)], []], [key(cable), key(sign)], true,
+                [[], [key(cable), key(sign)], []], [[], [key(sign)], []], [key(sign)], false]);
         expect("the folder's own is forgotten though the daemon isn't heard whole then: it"
             + " is remembered as the folder's",
             read(Rises.weighed(marked.stood, heard([sign], marked.noticed,
@@ -188,19 +206,43 @@ QtObject {
                 [`no notice was given for ${wireName}, one row renamed: it took the place of`
                     + ` ${cableName} and asks the same`]]);
         const plug = folder({ id: "plug" });
+        const unreadied = Rises.weighed(renamed.stood, heard([sign], renamed.noticed,
+            { later: [wire] }));
         expect("it is remembered as said when the row it was had its notice, and that notice"
-            + " stands for it while he can do it, renamed again too, and no longer",
+            + " stands for it while he can do it, renamed again too, and a moment more",
             [renamed.noticed[key(wire)], stands(renamed),
                 stands(Rises.weighed(renamed.stood, heard([plug, sign], renamed.noticed))),
-                stands(Rises.weighed(renamed.stood, heard([sign], renamed.noticed,
-                    { later: [wire] })))],
+                stands(unreadied), stands(Rises.weighed(unreadied.stood, heard([sign],
+                    unreadied.noticed, { later: [wire] })))],
             [at, [key(cable), key(wire), key(sign)],
-                [key(cable), key(plug), key(wire), key(sign)], [key(sign)]]);
+                [key(cable), key(plug), key(wire), key(sign)],
+                [key(cable), key(wire), key(sign)], [key(sign)]]);
+        const wireGone = Rises.weighed(renamed.stood, heard([sign], renamed.noticed,
+            { over: { forget: false } }));
+        const wireBack = Rises.weighed(wireGone.stood, heard([wire, sign], wireGone.noticed));
+        expect("told gone for an instant and back, the row renamed keeps that notice still",
+            stands(Rises.weighed(wireBack.stood, heard([wire, sign], wireBack.noticed))),
+            [key(cable), key(wire), key(sign)]);
+        const wireLate = folder({ id: "wire", raisedAt: "2026-12-18T10:00:03.000Z" });
+        const renamedLate = Rises.weighed(rose.stood, heard([wireLate, sign], rose.noticed,
+            { over: { at: at + 4 * second } }));
+        const lateOff = Rises.weighed(renamedLate.stood, heard([sign], renamedLate.noticed,
+            { over: { told: { home: { [key(wire)]: true }, afar: { [key(sign)]: true } } } }));
+        expect("one renamed that says a raising later than that notice is remembered as said"
+            + " then, so off his list and back saying it, it rings nothing",
+            [renamedLate.noticed[key(wire)], read(Rises.weighed(lateOff.stood,
+                heard([wireLate, sign], lateOff.noticed)))[0]], [at + 3 * second, []]);
         const farWire = far("wire", { title: cable.title, steps: cable.steps }, cable.quest);
         expect("one said by another than said the one that left is no renaming of it, though"
             + " it asks the same of the same hypha, and rings",
             [Word.asksOf(farWire) === Word.asksOf(cable), read(Rises.weighed(rose.stood,
                 heard([farWire, sign], rose.noticed)))[0]], [true, ["wire"]]);
+        const odd = address => ({ owner: { session: "s-odd", address }, title: "Sign it" });
+        const oddRose = Rises.weighed(null, heard([far("sign", odd("no address"))], {}));
+        expect("nor is one of another far session, though the journal names both alike",
+            [oddRose.lines[0].endsWith("of a session, new on the person's list"),
+                read(Rises.weighed(oddRose.stood, heard([far("mark", odd("none either"))],
+                    oddRose.noticed)))[0]], [true, ["mark"]]);
         const other = [folder({ id: "wire", steps: ["Call first"] }),
             folder({ id: "wire", quest: "QEST-20261101-BBBBBB" })];
         expect("asking otherwise, or of another hypha, what takes its place is new, and rings",
@@ -247,6 +289,12 @@ QtObject {
                 [[], [key(cable), key(sign)],
                     [`no notice was given for ${cableName}, its row had its notice 12.0 s`
                         + " before"]], []]);
+        const putStill = Rises.weighed(put.stood, heard([sign], put.noticed, { later: [cable] }));
+        expect("its notice is withdrawn at the second end of the moment to find it one he"
+            + " can't do now, and stands where it is back by then",
+            [stands(put), put.stood.ends.again, stands(putStill), putStill.stood.ends.again,
+                stands(ready)],
+            [[key(cable), key(sign)], true, [key(sign)], false, [key(cable), key(sign)]]);
         // One told all along whose row was off his list, as one the
         // daemon found done or held back, rises with no notice saying
         // the raising it said, and with one raised anew meanwhile.
@@ -262,6 +310,26 @@ QtObject {
                 [["sign"], [key(cable), key(sign)],
                     [`a notice was given for ${signName}, raised anew while its row was off the`
                         + " person's list"]]]);
+        const waitsAnew = Rises.weighed(held.stood, heard([cable], held.noticed,
+            { later: [signAnew], over: { told: both } }));
+        const waitsOn = Rises.weighed(waitsAnew.stood, heard([cable], waitsAnew.noticed,
+            { later: [signAnew], over: { told: both } }));
+        expect("one raised anew off his list that comes back as one he can't do yet rings as"
+            + " he can, however long it waits",
+            [read(waitsAnew), read(waitsOn), read(Rises.weighed(waitsOn.stood,
+                heard([cable, signAnew], waitsOn.noticed)))],
+            [[[], [key(cable), key(sign)], []], [[], [key(cable), key(sign)], []],
+                [["sign"], [key(cable), key(sign)],
+                    [`a notice was given for ${signName}, raised anew while its row was off the`
+                        + " person's list"]]]);
+        const saidWaiting = Rises.weighed(rose.stood, heard([cable], rose.noticed,
+            { later: [signAnew] }));
+        const thenOff = Rises.weighed(saidWaiting.stood, heard([cable], saidWaiting.noticed,
+            { over: { told: both } }));
+        expect("one said again as its row stands under later is owed none, as it can be done"
+            + " or as it comes back from off his list saying that raising",
+            [saidWaiting, thenOff].map(one => read(Rises.weighed(one.stood,
+                heard([cable, signAnew], one.noticed)))[0]), [[], []]);
         const unseen = Rises.weighed(null, heard([cable], rose.noticed, { over: { told: both } }));
         expect("one never seen drawn in this run rings where it says a raising later than its"
             + " notice, and not where it says the one before it",
@@ -269,10 +337,11 @@ QtObject {
                 heard([cable, one], unseen.noticed)))[0]), [["sign"], []]);
         // An end hold seen held back for an ask of its session's that he
         // has had is remembered as said, and rises with no notice.
-        const hushed = { [key(sign)]: sign.raisedAt };
+        const hushed = { [key(sign)]: signAnew.raisedAt };
         expect("an end hold that rises after its session's ask, which he has had, rings"
-            + " nothing, and the journal is told whose notice it had",
-            read(Rises.weighed(held.stood, heard([cable, sign], held.noticed,
+            + " nothing, raised since its notice though it is, and the journal is told whose"
+            + " notice it had",
+            read(Rises.weighed(held.stood, heard([cable, signAnew], held.noticed,
                 { over: { hushed } }))),
             [[], [key(cable), key(sign)],
                 [`no notice was given for ${signName}: it is that session's ask, and the ask's`

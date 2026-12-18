@@ -58,8 +58,9 @@ let
       "Notices.qml" = singleton "Notices.qml" ''
         property var live: ({})
         property var settled: ({})
+        property int settlings: 0
         function mark(id, read, how) {}
-        function settleWaiting(standing) { settled = standing; }
+        function settleWaiting(standing) { settled = standing; settlings += 1; }
       '';
     };
 in

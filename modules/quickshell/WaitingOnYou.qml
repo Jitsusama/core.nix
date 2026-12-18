@@ -545,8 +545,8 @@ Singleton {
     onItemsChanged: Qt.callLater(backTend)
     // Weighed again as what is told moves or is heard whole, whether or
     // not what he can do now moved, and the withdrawing moment begins
-    // where none runs, after which what went is withdrawn and, a
-    // moment more, forgotten (WaitingRises.js). One running is left to
+    // where none runs, at whose second end to find it so what went is
+    // withdrawn and forgotten (WaitingRises.js). One running is left to
     // end: begun again at each change, steady change from any source
     // would keep it from ever ending.
     function stirred() {
@@ -663,7 +663,7 @@ Singleton {
 
     // When each to-do told was said as a notice, by identity, kept so a
     // restart says none twice, and forgotten once its to-do is told no
-    // longer, a moment after its notice is withdrawn (WaitingRises.js).
+    // longer, as its notice is withdrawn (WaitingRises.js).
     // One said again, or by a machine whose clock runs ahead, is kept
     // as said when it says it was raised, where that is later.
     property var noticed: ({})
@@ -808,18 +808,19 @@ Singleton {
     onHeardAllChanged: stirred()
     onRememberedChanged: stirred()
 
-    // A notice goes, marked read, a moment after its item stops being one
-    // Joel can do now: done, put off or of an ended quest. One told no
-    // longer keeps its notice a moment more, and is forgotten with it
-    // (WaitingRises.js's `standing`): told gone and back at once, as
-    // where the node serves its folder short for one read, its notice
-    // stands and it rings no second. One whose row was renamed keeps
-    // its notice while that row can be done, since the row rings none
-    // of its own. Nothing is withdrawn before the node has answered,
-    // while every item looks gone. The memory so holds only what is
-    // told, and what waits on a source not heard whole yet. The moment
-    // begins again by itself while anything told no longer is yet to
-    // be forgotten.
+    // A notice goes, marked read, at the second end of this moment to
+    // find its item not one Joel can do now: done, put off, told no
+    // longer or of an ended quest (WaitingRises.js's `ending`). So one
+    // off his list for an instant, as where the node serves a folder
+    // or the index short for one read, keeps its notice, and rings no
+    // second. One told no longer is forgotten at that same end. One
+    // whose row was renamed keeps its notice while that row can be
+    // done, since the row rings none of its own. Nothing is withdrawn
+    // before the node has answered, while every item looks gone. The
+    // memory so holds only what is told, and what waits on a source
+    // not heard whole yet. The moment begins again by itself while a
+    // notice waits its second end or anything told no longer is yet
+    // to be forgotten.
     Timer {
         id: withdrawing
         interval: 1000
@@ -827,12 +828,12 @@ Singleton {
             if (!root.remembered || !root.heardAll)
                 return;
             root.notice(true);
-            const stood = root.rises.stood;
-            if (stood === null)
+            const ends = root.rises.stood?.ends ?? null;
+            if (ends === null)
                 return;
-            if (Object.keys(stood.gone).length > 0)
+            if (ends.again)
                 withdrawing.start();
-            const standing = Rises.standing(stood);
+            const standing = ends.stands;
             for (const id in Notices.live) {
                 const notice = Notices.live[id];
                 const said = notice.hints["x-waiting"];

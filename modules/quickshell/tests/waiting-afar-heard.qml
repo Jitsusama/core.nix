@@ -205,10 +205,12 @@ ShellRoot {
         }
     }
 
-    // Each withdrawal, by which notices it lets stand.
+    // Each withdrawal, by which notices it lets stand, and how many
+    // there had been as the renamed run's row was renamed.
+    property int settlings: 0
     Connections {
         target: Notices
-        function onSettledChanged() {
+        function onSettlingsChanged() {
             root.heard();
         }
     }
@@ -575,21 +577,24 @@ ShellRoot {
                 + " the one raised anew after his done rang in the run before",
                 notices, ["Do fresh"]);
             root.waiting = "the new one to leave and be forgotten";
+            WaitingOnYou.settle(item("home"), "done");
             tell(toDoWatch, [], [fresh.key]);
             return true;
         },
-        // What is told no longer is forgotten a moment after its notice
-        // is withdrawn, and at that weighing what is told still is
-        // remembered, drawn or not: the far one from the run before and
-        // the one his done hides stay so, and ring nothing.
+        // What is told no longer is forgotten as its notice is
+        // withdrawn, and at that weighing what is told still is
+        // remembered, drawn or not: the far one from the run before,
+        // the one his done hides and the folder's own, which he says
+        // done here, stay so, and ring nothing.
         "the new one to leave and be forgotten": () => {
             if (WaitingOnYou.noticed[`${quest}:fresh`] !== undefined)
                 return false;
             Expect.same("what the daemon tells still is remembered as the one it tells no"
                 + " longer is forgotten, so nothing more rang",
-                [WaitingOnYou.noticed[`${quest}:last`] !== undefined,
-                    WaitingOnYou.noticed[`${quest}:sign`] !== undefined, ids(WaitingOnYou.now),
-                    notices], [true, true, ["home", "anew", "last"], ["Do fresh"]]);
+                [`${quest}:last`, `${quest}:sign`, "slack:home"]
+                    .map(one => WaitingOnYou.noticed[one] !== undefined)
+                    .concat([ids(WaitingOnYou.now), notices]),
+                [true, true, true, ["anew", "last"], ["Do fresh"]]);
             return held();
         }
     })
@@ -600,8 +605,8 @@ ShellRoot {
     readonly property var risesStages: ({
         // One told gone and back at once, as where the node serves its
         // folder short for one read, is the row it was. One that leaves
-        // his list until it is forgotten, a moment after its notice is
-        // withdrawn, and rises again is a new row.
+        // his list until it is forgotten, as its notice is withdrawn,
+        // and rises again is a new row.
         left: {
             "the node and the daemon to be heard": () => {
                 if (WaitingOnYou.afarHeard === null || notices.length < 1)
@@ -693,15 +698,26 @@ ShellRoot {
                     return false;
                 Expect.same("taken back and said under another key, it is one row",
                     ids(WaitingOnYou.now), ["house"]);
+                root.settlings = Notices.settlings;
                 root.waiting = "a withdrawal to pass over the row renamed";
                 return true;
             },
-            // The one notice it had was sent under the key it had then.
+            // The one notice it had was sent under the key it had then,
+            // which any notice keeps through the first withdrawal to
+            // find its row gone, so a second is stirred.
             "a withdrawal to pass over the row renamed": () => {
-                if (Notices.settled["slack:house"] !== true)
+                if (Notices.settlings < root.settlings + 1)
+                    return false;
+                root.waiting = "a second withdrawal to pass over the row renamed";
+                tell(toDoWatch, [wait]);
+                return true;
+            },
+            "a second withdrawal to pass over the row renamed": () => {
+                if (Notices.settlings < root.settlings + 2)
                     return false;
                 Expect.same("the notice it had under the key it had stands while it does",
-                    Notices.settled["slack:home"], true);
+                    [Notices.settled["slack:house"], Notices.settled["slack:home"]],
+                    [true, true]);
                 root.waiting = "one that takes its place asking otherwise to ring";
                 tell(nodeWatches.waiting, [garden], ["waiting:slack:house"]);
                 return true;
