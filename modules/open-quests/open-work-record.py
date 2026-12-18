@@ -22,13 +22,23 @@ is not nobody's either, so its hypha's lines are counted and listed apart from b
 whose cell is dormant; so are those of a hypha kept as carried by cells every one of which
 is live or dormant, one of them dormant.
 
-A cell that carries a hypha beside its own says so in that hypha's record, by attaching its
-session there (`session-attach`), and the list passes on each session a record calls active.
-So a hypha no cell is on is held, as one kept as carried, while a session its own record
-seats is a cell up to take a turn, whatever hypha that cell is on; where every such cell is
-dormant it is listed with those whose cell is dormant. A seat is the record's word alone,
-which a session that died leaves standing: one whose session no node lists, or lists as
-parked, holds nothing. This needs no file a session lays, so it holds when no cell keeps one.
+A cell that carries a hypha beside its own says so by a tie its own hypha keeps, written
+with the hypha tool: `nourishes` to the hypha it carries. The list passes on each tie a
+record keeps. So a hypha no cell is on is held, as one kept as carried, while a hypha that
+keeps `nourishes` to it has a cell up to take a turn, or while it keeps `draws` or `fuses`
+to a hypha that has one; where the cells on every such hypha are dormant it is listed with
+those whose cell is dormant, and the record names the tie that holds each. A tie is the
+claim of the hypha that keeps it and outlives the carrying, so it holds only while a cell is
+on the carrier: one whose carrier ended, or has no cell, is nobody's again. A tie reaches
+one hypha and no further: a hypha carried by one that is itself only carried is not held.
+
+A session that works in a hypha beside the one its node names is seated in that hypha's
+record (`session-attach`), and the list passes on each session a record calls active. So a
+hypha no cell is on is held the same way while a session its own record seats is a cell up
+to take a turn, whatever hypha that cell is on; where every such cell is dormant it is
+listed with those whose cell is dormant. A seat is the record's word alone, which a session
+that died leaves standing: one whose session no node lists, or lists as parked, holds
+nothing. Neither needs a file a session lays, so both hold when no cell keeps one.
 One `unreachable` is a cell this node can't see now, which says nothing of how it stands
 where it runs: it holds its quest for half an hour from when it went out of reach, so a
 machine a minute off the network names nothing unheld, and holds nothing after that. One
@@ -61,7 +71,8 @@ record is short of it.
 the pass ran, how many items in how many quests no cell holds, live or dormant, how many of
 them are of quests marked apical or vegetative, the same of quests whose cell is dormant, how
 many lines were said to a quest nobody holds, how many quests the list left unread, and what
-is counted apart. It is laid after the record, so one
+is counted apart: `held_by_word` counts every hypha held only by a cell kept as carrying it,
+and `held_by_tie` those of them a tie holds. It is laid after the record, so one
 that is there says a record was written.
 
 `--words` names a file of what was said of a quest by whoever answers for it, which no file
@@ -108,6 +119,7 @@ import sys
 from record_list import (
     MARKS,
     STAMP,
+    TIES,
     Cell,
     Json,
     Listed,
@@ -120,9 +132,10 @@ from record_list import (
     open_lines,
     plain,
     seated,
+    tied,
     words,
 )
-from record_text import MOST_RECORD, MOVING, Record, short_of, tally, text
+from record_text import MOST_RECORD, MOVING, Record, short, short_of, tally, text
 
 # A realm's name as the node takes one. It is handed to the node as a word of its own, so
 # one that opens with a dash, which the node would read as a flag, is none.
@@ -165,11 +178,42 @@ def carried(word: Json, answers: set[str]) -> bool:
     return all(isinstance(one, str) and one.upper() in answers for one in cells)
 
 
-def kept(quest: Json, word: Json, among: list[Cell]) -> bool:
-    """Say whether cells among these carry a hypha, by a word kept of it or a seat in its record."""
+def carriers(quests: list[Json]) -> dict[str, dict[str, str]]:
+    """Give, for each hypha a tie says is carried, the hyphae that carry it, each by its cause.
+
+    A hypha that keeps `nourishes` to another carries that one; one that keeps `draws` or
+    `fuses` to another is carried by it. A tie a hypha keeps to itself says nothing.
+    """
+    found: dict[str, dict[str, str]] = {}
+    for quest in quests:
+        for cause, to in tied(quest):
+            held, by = (to, quest["id"]) if cause == "nourishes" else (quest["id"], to)
+            if held != by:
+                found.setdefault(held, {}).setdefault(by, cause)
+    return found
+
+
+def by_tie(ties: dict[str, str], among: list[Cell]) -> str:
+    """Say the tie by which a cell among these carries a hypha, or nothing where none does."""
+    on = {one.quest for one in among if one.quest}
+    said = [TIES[cause].format(short(by)) for by, cause in sorted(ties.items()) if by in on]
+    return said[0] if said else ""
+
+
+def named_ties(
+    worded: list[Json], carry: dict[str, dict[str, str]], among: list[Cell]
+) -> dict[str, str]:
+    """Give the tie that holds each hypha a tie holds, in words, by the hypha's id."""
+    said = {quest["id"]: by_tie(carry.get(quest["id"], {}), among) for quest in worded}
+    return {quest: tie for quest, tie in said.items() if tie}
+
+
+def kept(quest: Json, word: Json, among: list[Cell], ties: dict[str, str]) -> bool:
+    """Say whether cells among these carry a hypha: by a word kept of it, a seat or a tie."""
     names = {one.name for one in among if one.name}
     sessions = {one.session for one in among if one.session}
-    return carried(word, names) or not sessions.isdisjoint(seated(quest))
+    seat = not sessions.isdisjoint(seated(quest))
+    return carried(word, names) or seat or bool(by_tie(ties, among))
 
 
 def reached(cells: list[Cell]) -> set[str]:
@@ -189,24 +233,27 @@ def judged(
     answers = [one for one in cells if one.up]
     wakes = [one for one in cells if one.up or one.dormant]
     children = under(quests)
+    carry = carriers(quests)
     for quest in quests:
         word = said.get(quest["id"], {})
+        ties = carry.get(quest["id"], {})
         if not open_lines(quest):
             # One with nothing left that a live cell is kept as carrying is that cell's.
             if not live_below(quest["id"], children, live):
-                (found.worded if kept(quest, word, answers) else found.quiet).append(quest)
+                (found.worded if kept(quest, word, answers, ties) else found.quiet).append(quest)
         elif live.get(quest["id"]):
             found.held.append(quest)
-        elif kept(quest, word, answers):
+        elif kept(quest, word, answers, ties):
             found.worded.append(quest)
         elif quest.get("home"):
             found.home.append(quest)
         elif word.get("as") == "rests":
             found.rests.append(quest)
-        elif quest["id"] in asleep or kept(quest, word, wakes):
+        elif quest["id"] in asleep or kept(quest, word, wakes, ties):
             found.dormant.append(quest)
         else:
             found.unheld.append(quest)
+    found.tied = named_ties(found.worded, carry, answers)
     return on
 
 
@@ -285,6 +332,7 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
         "quests_unread": found.unread,
         "held": pair(found.held),
         "held_by_word": pair(found.worded),
+        "held_by_tie": pair([quest for quest in found.worded if quest["id"] in found.tied]),
         "apart": {"put_down": pair(found.rests), "kept_home": pair(found.home)},
         "ended_with_lines_left": {"no_owner": pair(found.left), "settled": pair(found.settled)},
         "marked_open_with_nobody_and_nothing_left": len(found.quiet),
