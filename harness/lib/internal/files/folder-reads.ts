@@ -14,9 +14,22 @@
  *
  * So a kind's readers ask here for their folder's read, made on the
  * first ask and kept for the life of the module, as a host's mirrors
- * are (`folderMirrors`). Each file is still stat'd at each ask, so what
- * a reader is answered is what it would have read for itself; only the
- * parse is shared. The folders are few, one a realm, so none is let go.
+ * are (`folderMirrors`). Each file is still stat'd at each ask, so a
+ * reader is answered what it would have read for itself, but for what
+ * any reader kept past one ask already met, the mesh's own among them,
+ * and one made afresh did not:
+ *
+ * - a file of a kind only ever laid whole, written in place at the size
+ *   it had, reads as it did (stamped-read.ts), so no writer may;
+ * - a file whose read failed reads as nothing until it next moves;
+ * - a folder that can't be read just now answers an ask for all its
+ *   files with what it last listed, each as last read and one asked for
+ *   by name meanwhile as nothing, where a reader made then answered
+ *   that it held nothing.
+ *
+ * What is shared is each file's parsed value itself, as a host's
+ * conversations share a mirror's, so a caller changes none. The
+ * folders are few, one a realm, so none is let go.
  */
 
 import { type FolderMirror, folderRead } from "./folder-mirror.ts";

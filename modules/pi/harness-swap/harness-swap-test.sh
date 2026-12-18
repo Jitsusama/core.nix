@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Proves the four commands a harness's guard asks, each against
 # stand-ins: that a swap restarts the hosts where the version built
-# changes what a host loads and nowhere else; that it waits until the
+# changes what a host loads and nowhere else, and not there either
+# where the hosts wait for their person and the two versions name one
+# host generation; that it waits until the
 # shell's mark has said away for its seconds; that a hold's line holds
 # the versions it names until its cure; and that the reading after
 # turns back a swap whose host fell and no other.
 #
-# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH
+# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH HERE
 #   RESTARTS, AWAY, HELD, READ  the four scripts
 #   REACH                       the harness's scripts/host-reach.ts
+#   HERE                        the command a host asks of the mark
 # with node and git on the PATH, and the scripts' own tools where the
 # scripts are given bare.
 set -euo pipefail
@@ -19,6 +22,7 @@ away=$2
 held=$3
 reading=$4
 reach=$5
+here=$6
 # Each by its path, as the account names them: a script run with its own
 # tools alone finds neither by name.
 node=$(command -v node)
@@ -92,6 +96,44 @@ swap
 rm "${scratch}/to/scripts/pi-host.ts"
 expect 0 "a version built with no host program" asked
 
+# Where the hosts hold their own restart for their person, a swap that
+# changes their code restarts nothing that person meets, unless the
+# version built says its conversations need another host.
+waited() {
+  PI_PACKAGES_FROM=${scratch}/from PI_PACKAGES_TO=${scratch}/to \
+    bash "${restarts}" "${node}" "${1:-hosts-wait}"
+}
+generations() {
+  swap
+  printf 'export const a = 2;\n' > "${scratch}/to/lib/a.ts"
+  mkdir -p "${scratch}/from/host" "${scratch}/to/host"
+  [[ -z $1 ]] || echo "$1" > "${scratch}/from/host/generation"
+  [[ -z $2 ]] || echo "$2" > "${scratch}/to/host/generation"
+}
+generations 3 3
+expect 1 "host code changed within one generation, where the hosts wait" waited
+says "each host restarts once nobody is at the machine"
+expect 0 "the same swap where the hosts don't wait" asked
+generations 3 4
+expect 0 "host code changed across two generations, where the hosts wait" waited
+says "need a host of generation 4, not 3"
+generations "" 1
+expect 0 "a version installed from before generations" waited
+says "generation 1, not unnamed"
+generations 1 ""
+expect 0 "a version built that names no generation" waited
+generations 1 one
+expect 0 "a version built whose generation is no number" waited
+generations "" ""
+expect 0 "two versions that name no generation" waited
+swap
+expect 1 "two versions alike, where the hosts wait" waited
+rm "${scratch}/from/scripts/host-reach.ts"
+expect 2 "a version installed with no walk, where the hosts wait" waited
+swap
+expect 2 "a word that isn't hosts-wait" waited hosts
+says "say hosts-wait or nothing"
+
 ## Whether the person has stepped away.
 
 runtime=${scratch}/runtime
@@ -113,6 +155,14 @@ expect 0 "a mark that turned away just now" marked
 says "of 60"
 touch -d '2 minutes ago' "${runtime}/shell-away"
 expect 1 "a mark that has said away two minutes" marked
+# A host asks the same of the mark by a command of its own name.
+hosted() {
+  XDG_RUNTIME_DIR=${runtime} "${here}" shell-away away 60
+}
+expect 1 "a host's ask of a mark that has said away two minutes" hosted
+echo here > "${runtime}/shell-away"
+expect 0 "a host's ask of a mark that says here" hosted
+says "says here, not away"
 unplaced() {
   env -u XDG_RUNTIME_DIR bash "${away}" shell-away away 60
 }

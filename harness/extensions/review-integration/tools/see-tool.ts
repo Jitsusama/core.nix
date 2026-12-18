@@ -46,11 +46,14 @@ const SEE_PARAMETERS = Type.Object({
 	change: Type.Optional(
 		Type.String({
 			description:
-				"Reference to a hosted change: URL, short form or number. Omit to read the attached change.",
+				"Reference to a hosted change: URL, short form, or a number alone, read in the checkout repo names or the session stands in. Omit to read the attached change.",
 		}),
 	),
 	repo: Type.Optional(
-		Type.String({ description: "Checkout path for a local review." }),
+		Type.String({
+			description:
+				"Checkout path, for a local review or a change named by number alone.",
+		}),
 	),
 	base: Type.Optional(
 		Type.String({ description: "Base ref, with head, for a local range." }),

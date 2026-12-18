@@ -805,6 +805,7 @@ gather {
     ./modules/ssh-tpm-agent/checks.nix
     ./modules/subject-hubs/checks.nix
     ./modules/subvolumes/checks.nix
+    ./modules/slice-tally/checks.nix
     ./modules/sun/checks.nix
     ./modules/swayidle/checks.nix
     ./modules/swayimg/checks.nix

@@ -220,6 +220,9 @@ pub enum Response {
     Arrangement(Box<crate::record::arrangement::Arrangement>),
     /// The bearing the node keeps ([`super::Request::LayBearing`]), summed.
     Bearing(Box<Bearing>),
+    /// The session whose fence was asked lowered, and the lowering
+    /// the node keeps of it ([`super::Request::LowerFence`]).
+    FenceLowered(Box<super::FenceLowered>),
     /// The machines named for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.

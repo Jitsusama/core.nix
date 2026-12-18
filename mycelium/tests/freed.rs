@@ -1,11 +1,19 @@
-//! A node built for `x86_64` Linux with glibc gives the memory it frees back to
+//! A node built for `x86_64` Linux, with glibc or linked whole against
+//! musl, gives the memory it frees back to
 //! its machine while it rests: it runs the thread of its allocator
 //! that does so. Glibc's own allocator has no such thread, and keeps
-//! what each of a node's threads freed for that thread to use again.
+//! what each of a node's threads freed for that thread to use again;
+//! musl's own has none either, and one lock that every thread takes
+//! at every ask, which a node's one thread waits on while its others
+//! allocate.
 //! A node that never rests holds what it freed since that thread last
 //! gave it back, in every arena a thread of it freed in, so the command
 //! is built to keep it a second, in two arenas.
-#![cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+#![cfg(all(
+    target_os = "linux",
+    target_arch = "x86_64",
+    any(target_env = "gnu", target_env = "musl")
+))]
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;

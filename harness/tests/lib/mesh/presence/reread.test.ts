@@ -152,6 +152,23 @@ describe("a presence file replaced", () => {
 		expect(held).toBe(after);
 	});
 
+	it("is scrubbed for a reader made after the process learnt a credential", () => {
+		const token = `z9${randomBytes(19).toString("hex")}`;
+		publish(said({ strip: { now: { text: `sends ${token}`, at } } }), 0);
+		const [before] = createPresences(dir).all();
+		const shown = before?.strip?.now?.text;
+
+		// The file stands untouched: only what the process knows has moved.
+		process.env.KESTREL_TOKEN = token;
+		const [after] = createPresences(dir).all();
+
+		expect(shown).toBe(`sends ${token}`);
+		expect(after?.strip?.now?.text).toBe(
+			`sends ${scrubbedMark("KESTREL_TOKEN")}`,
+		);
+		expect(createPresences(dir).of("s-2")).toBe(after);
+	});
+
 	it("shows a credential learnt between two listings in no answer of the second", async () => {
 		const token = `z9${randomBytes(19).toString("hex")}`;
 		const sends = { now: { text: `sends ${token}`, at } };
