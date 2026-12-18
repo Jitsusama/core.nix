@@ -1297,6 +1297,14 @@
       }
     },
     {
+      "id": "agents:rehearses",
+      "in": "agents",
+      "said": {
+        "question": "rehearsal \u00b7 asks a question",
+        "blocked": "rehearsal \u00b7 ended blocked"
+      }
+    },
+    {
       "id": "agents:budget",
       "in": "agents",
       "name": "Budget",

@@ -2421,7 +2421,21 @@ finds itself doing one of those asks for the row instead.
   Return.
 - **Clocks.** A time served as an instant is worded by the shell as the
   launcher words every clock, and re-worded as it ages; nothing else on a
-  row changes without the daemon saying so.
+  row changes without the daemon saying so, a rehearsal's aside.
+- **A rehearsal's row.** A rehearsal is a session its node started to
+  prove the road an ask takes, and what it asks is never his. Its row
+  stays, and no row served says that it rehearses, so the shell says it.
+  It knows one by what its own lists are judged by (its node's record and
+  its presence's want both say rehearsal, it asks in words or ended
+  blocked, and no `want` of it is served), and leads the side of its row,
+  wherever it is served, and of its page's Standing part with "rehearsal ·
+  asks a question" or "rehearsal · ended blocked". A daemon that tells no
+  rehearsal from a session asking him serves that row as needing him:
+  there the words stand where the row said so, in no alert and under the
+  agent's mark, with its Answer left off, so Return is the next act
+  served. What it asks stays in its note. The counts, the order, the
+  lenses and the drawer's facts are as served, whichever daemon serves
+  them.
 - **A node away is said where he stands.** A place's headline is watched
   beside its rows, and while it has a `side` the launcher's field says it
   in its ask's place, words only: "tide not answering · 12 min". Agents'
