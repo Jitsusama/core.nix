@@ -20,6 +20,7 @@ import {
 	MOVE_UP_ENV,
 	ROLE_ENTRY,
 } from "../../../lib/roles/index.ts";
+import { fakePi } from "../../support/fake-pi.ts";
 
 const compact = vi.fn();
 vi.mock("@earendil-works/pi-coding-agent", async (original) => ({
@@ -31,27 +32,11 @@ const { piSummaryProvider } = await import(
 	"../../../extensions/compaction-workflow/pi-summary.ts"
 );
 
-type Handler = (event: unknown, ctx: unknown) => unknown;
+/** A fake pi whose session thinks at high. */
+const highPi = () =>
+	fakePi({ getThinkingLevel: () => "high" } as Partial<ExtensionAPI>);
 
-/** A fake pi, with what was said on its bus and how to fire its events. */
-function fakePi() {
-	const handlers = new Map<string, Handler[]>();
-	const said: [string, unknown][] = [];
-	const api = {
-		getThinkingLevel: () => "high",
-		events: {
-			emit: (channel: string, data: unknown) => said.push([channel, data]),
-		},
-		on: (name: string, handler: Handler) =>
-			handlers.set(name, [...(handlers.get(name) ?? []), handler]),
-	};
-	const fire = async (name: string, event: unknown, ctx: unknown) => {
-		for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
-	};
-	return { api: api as unknown as ExtensionAPI, said, fire };
-}
-
-const pi = fakePi().api;
+const pi = highPi();
 
 /** A model the harness's own summariser can't ask. */
 const model = {
@@ -388,11 +373,12 @@ describe("pi's summary of a session nothing would move", () => {
 describe("a compaction pi's summariser wrote, once it has landed", () => {
 	/** Land a compaction whose entry holds `details`, and answer the kinds said. */
 	async function saidOf(details: object) {
-		const { api, said, fire } = fakePi();
+		const api = highPi();
 		piSummaryProvider(api);
 		const entry = { type: "compaction", id: "c1", details };
-		await fire("session_compact", { compactionEntry: entry }, {});
-		return said.flatMap(([channel, data]) =>
+		for (const handler of api.recorded.handlers.get("session_compact") ?? [])
+			await handler({ compactionEntry: entry }, {});
+		return api.recorded.emitted.flatMap(([channel, data]) =>
 			channel === KIND_NAMED && isKindNamed(data)
 				? [{ kind: data.kind, role: data.role, compaction: data.compaction }]
 				: [],
