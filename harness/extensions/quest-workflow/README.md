@@ -370,6 +370,14 @@ shipped and tested.
   are refused unforced as before, and so is one another hypha
   holds. The write gate's own adoption does not ask, so a write
   into such a tree the hypha has not adopted goes ahead untracked.
+- **One live session at a tip**: `extend` and `inoculate` refuse to
+  put a second live session on a hypha, and say to germinate a ramus
+  for a piece of its work, or on a room to start it with
+  `mesh_sprout` (`sessions/one-at-the-tip.ts`). A session
+  counts where its record reads live here or a cell present on the
+  mesh, on any machine, says it extends the hypha; a handover, a
+  record nothing can probe and an `inoculate` that only reaches the
+  live session go on. Sessions already sharing a tip are left.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and

@@ -169,6 +169,18 @@ is usually filing a follow-up or a ramus for later or for
 another session: `extend` the new hypha to work on it
 here, or `inoculate` it to give it a session of its own.
 
+A hypha has one live session, its cell, whose purpose is
+the hypha's. `extend` and `inoculate` refuse to put a
+second live session on one, a handover apart: a session
+that takes over once the earlier one has ended. So a
+piece of a hypha's work never goes to a second session on
+it. Germinate a ramus under the hypha, with a title naming
+the piece and a note saying what done is, then `inoculate`
+the ramus. From a cloud machine, where `inoculate` starts
+nothing, start the piece with `mesh_sprout` and name no
+hypha for it to extend: its session makes a hypha of its
+own, named for the piece.
+
 ## When to Colonise a Document
 
 Plans, research, briefs and reports live as documents
@@ -402,7 +414,8 @@ changes anything:
   `force` would use; pass `layout` (window, tab or pane),
   `terminal` or `nesting` to change it for this call, and
   leave them out to follow the person's settings.
-- `inoculate` starts a session on a hypha, in a terminal
+- `inoculate` starts a session on a hypha no live session
+  extends, in a terminal
   in the person's default layout; `layout` names another.
   Pass `dryRun` to see where it would open first.
 

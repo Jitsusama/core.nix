@@ -97,18 +97,24 @@ describe("mesh_sprout", () => {
 	// K205V7, 5 December: a sprout told in prose to load an existing
 	// quest left its seat asking home for a bare share by hand, which gave
 	// it the quest to read only. The node's sprout has no word for a
-	// quest, so the tool says which call does take one.
-	it("says it takes no hypha, and which call starts a session on one that exists", async () => {
+	// quest, so the tool says which call does take one. Since 18 December
+	// that one is a ramus germinated for the piece: seven lanes sent to
+	// their lead's hypha stood at one tip, and the person took a lane for
+	// the lead.
+	it("says it takes no hypha, and that a piece gets a ramus which hypha inoculate starts a session on", async () => {
 		const started = await startSession();
 
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs/,
+			/takes no hypha to work on, and no session is started onto a hypha a live session extends\. For a piece of this hypha's own, germinate a ramus under it first \(kind ramus, a title naming the piece, a note saying what done is\), then use hypha inoculate with the ramus's id and a machine or needs/,
 		);
-		expect(words).toMatch(/shares the hypha with that machine before/);
+		expect(words).toMatch(/shares the ramus with that machine before/);
 		expect(words).toMatch(
-			/makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't\./,
+			/makes its own top-level hypha, which records that it split from this cell; or, where a hypha that stands already holds the work's link, it carries that one on, which doesn't\./,
+		);
+		expect(words, "it offers no hypha to join beside its session").not.toMatch(
+			/beside whoever works there|name the (?:hypha|ramus) in the words/u,
 		);
 		expect(words, "no start asks the map a tie").not.toMatch(
 			/\bt(?:ie|ies|ied)\b/u,
@@ -117,13 +123,16 @@ describe("mesh_sprout", () => {
 
 	// A room's quest spawn starts nothing and its refusal sends the
 	// session here, so these words must not send it back (11 December).
-	it("says a session on a room sprouts all the same, naming its hypha in the words", async () => {
+	// A ramus germinated on a room is not on the machine its lane stands
+	// on, whose extend of it was refused (18 December), so no hypha is
+	// named for the lane to extend.
+	it("says a session on a room sprouts the piece all the same, naming no hypha for it to extend", async () => {
 		const started = await startSession();
 
 		const words = started.tools.get("mesh_sprout")?.description;
 
 		expect(words).toMatch(
-			/From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words\./,
+			/From a cloud room, where hypha inoculate starts nothing, sprout the piece all the same and name no hypha for its session to extend: it makes a hypha of its own, named for the piece\./,
 		);
 	});
 
