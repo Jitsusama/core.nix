@@ -34,10 +34,10 @@ const HELD = "has its branch checked out in a checkout that shares it";
 
 /**
  * Asks the machine the session left what it would refuse of its way
- * back, as `more` shapes the machine, then arrives there the same
- * way; answers what the ask refused and whether the arrival refused.
+ * back, as `more` shapes the machine; answers what it refused. The
+ * ask must have told of the tree and changed nothing in the one left.
  */
-async function askedThenCameBack(trip: Trip, more: Partial<Landing> = {}) {
+async function asked(trip: Trip, more: Partial<Landing> = {}) {
 	const said = readHandover(doneFileOf(trip.back, SESSION))?.trees[0];
 	if (said === undefined) throw new Error("the carry back named no tree");
 	const tree: AskedTree = {
@@ -73,6 +73,15 @@ async function askedThenCameBack(trip: Trip, more: Partial<Landing> = {}) {
 		await git(trip.at.tree, "status", "--porcelain"),
 		"and changed nothing in the tree left",
 	).toBe(before);
+	return refusals;
+}
+
+/**
+ * Asks as {@link asked} does, then arrives there the same way;
+ * answers what the ask refused and whether the arrival refused.
+ */
+async function askedThenCameBack(trip: Trip, more: Partial<Landing> = {}) {
+	const refusals = await asked(trip, more);
 	const { seated, leftFrom } = more;
 	const { tree: line } = await comesBack(made, trip, {
 		...("seated" in more ? { seated } : {}),
@@ -127,5 +136,26 @@ describe("a cloud room asked of a session's way back to the tree it left", () =>
 			HELD,
 		);
 		expect(refused, "and the arrival refuses it too").toBe(true);
+	});
+
+	it("refuses the tree where judging the one left outlasts the ask's time", async () => {
+		const trip = await wentAndCameBack(made);
+		const until = Date.parse("2026-12-18T17:05:10.000Z");
+		// Its time is up once the first git is asked of the tree left.
+		let late = false;
+
+		const refusals = await asked(trip, {
+			until,
+			now: () => new Date(late ? until + 1 : until - 1),
+			exec: (command, args) => {
+				const ran = exec(command, args);
+				late ||= command === "git" && args.includes(trip.at.tree);
+				return ran;
+			},
+		});
+
+		expect(late, "the tree left was asked of").toBe(true);
+		expect(refusals, "the ask refuses the one tree").toHaveLength(1);
+		expect(refusals[0], "for its branch held there").toContain(HELD);
 	});
 });
