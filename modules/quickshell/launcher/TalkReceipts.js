@@ -59,15 +59,15 @@ function receipted(list, receipts, why) {
 }
 
 // The answers of `now` its session took nothing of that `before` didn't say so of: the
-// `want` each was to, the why its session gave (`gave`, "" for none) and whether the node
-// had spoken of it by then (`late`). One the node hasn't spoken of is told to whoever gave
-// it as the node does (TalkAnswers.js's laid); one it had is heard by nobody but this, and
-// its row read answered on (F31DTY's read of 2026-12-17).
+// `want` each was to, when he gave it (`at`), the why its session gave (`gave`, "" for
+// none) and whether the node had spoken of it by then (`late`). One the node hasn't spoken
+// of is told to whoever gave it as the node does (TalkAnswers.js's laid); one it had is
+// heard by nobody but this, and its row read answered on (F31DTY's read of 2026-12-17).
 function turnedBack(before, now) {
     return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
         .filter(each => each.one.untaken === true && each.was?.untaken !== true)
-        .map(each => ({ want: String(each.one.want ?? ""), gave: String(each.one.gave ?? ""),
-            late: (each.was?.stage ?? "sent") !== "sent" }));
+        .map(each => ({ want: String(each.one.want ?? ""), at: String(each.one.at ?? ""),
+            gave: String(each.one.gave ?? ""), late: (each.was?.stage ?? "sent") !== "sent" }));
 }
 
 // The answers receipted turned, `now` against `before`, of the session at `to`: the talk

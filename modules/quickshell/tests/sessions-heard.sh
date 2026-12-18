@@ -170,8 +170,9 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # under one held behind the lock.
 # And the one, raised since the shell began, that For You is told he
 # has had. And one for a second answer of his to one ask, let go in
-# its turn.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 40 more" 44 \
+# its turn. And one for a second answer of his to one ask that its
+# session turned back in its turn.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 41 more" 45 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -281,16 +282,19 @@ heard "no bell rung for two asks of another session he put off, each once" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since he put its ask off"
 heard "a bell not rung, the twenty-six above and no other" 26 "sessions: rang no want bell for "
 # An answer of his that its session took nothing of says what came of
-# it as its ask is weighed: the bell asked once for five, one of them
-# held behind the lock; none for a second answer to one ask, for an ask
-# raised anew that rang by itself, for one the open launcher said at
-# its foot and for one whose window had his keys; and nothing more for
-# one the agents daemon told first as it let that answer go.
+# it as its ask is weighed: the bell asked once for six, one of them
+# held behind the lock and one a second answer to an ask that rang for
+# its first; none for one given before one weighed on its row, told
+# late, for an ask raised anew that rang by itself, for one the open
+# launcher said at its foot and for one whose window had his keys; and
+# nothing more for one the agents daemon told first as it let that
+# answer go.
 turned="sessions: an answer of his to LIVE01 (approval) was turned back by its session: "
-heard "an answer turned back whose ask stands again, the bell asked for it once" 5 \
+heard "an answer turned back whose ask stands again, the bell asked for it once" 6 \
   "${turned}its ask stands again, so the want bell is asked for it once"
-heard "a second answer to one ask turned back, no bell asked" 1 \
-  "${turned}not the first answer to that ask it turned back, so no want bell is asked"
+heard "an answer turned back that he gave before one come back on its row, no bell asked" 1 \
+  "${turned}it is an older answer than one to that ask already come back, \
+so no want bell is asked"
 heard "an answer turned back whose ask, raised anew, rang by itself, no second asked" 1 \
   "${turned}its ask, raised anew, came to the want bell by itself, so no second is asked"
 heard "an answer turned back that the open launcher said at its foot, no bell asked" 1 \
@@ -299,7 +303,7 @@ heard "an answer turned back whose session the window with his keys shows, no be
   "${turned}the window with his keys shows it, so no want bell is asked"
 heard "an answer turned back that the daemon, letting it go, told first, nothing more asked" 1 \
   "${turned}the agents daemon, letting it go, said so before, so nothing more is asked"
-heard "an answer turned back, the ten above and no other" 10 "${turned}"
+heard "an answer turned back, the eleven above and no other" 11 "${turned}"
 # An answer of his the agents daemon kept and then let go says what
 # came of it as its ask is weighed, with the kind of the daemon's why:
 # the bell asked once for seven, four whose yes grew old (one a shell
@@ -321,20 +325,20 @@ heard "an answer let go that the daemon says its session turned back, the bell a
 heard "a second answer to one ask let go, the node refusing it, the bell asked once" 1 \
   "${letgo}node): its ask stands again, so the want bell is asked for it once"
 heard "an answer let go that he gave before one let go on its row already, no bell asked" 1 \
-  "${letgo}aged): it is an older answer than one to that ask already let go, \
+  "${letgo}aged): it is an older answer than one to that ask already come back, \
 so no want bell is asked"
 heard "an answer let go whose session the window with his keys shows, no bell asked" 1 \
   "${letgo}aged): the window with his keys shows it, so no want bell is asked"
 heard "an answer let go that its session's own word told first, nothing more asked" 1 \
   "${letgo}turned): its session's own word of it came before, so nothing more is asked"
 heard "an answer let go, the ten above and no other" 10 "${letgo}"
-# The count of both is said as it changes, twenty-four times, the
-# last with all ten turned back and all nine let go, beside the one
+# The count of both is said as it changes, twenty-five times, the
+# last with all eleven turned back and all nine let go, beside the one
 # that stood let go as the first shell to weigh them began.
-heard "the count of answers turned back and let go, said each time it changed" 24 \
+heard "the count of answers turned back and let go, said each time it changed" 25 \
   "sessions: answers turned back: "
 heard "the count of answers turned back and let go as it last stood" 1 \
-  "sessions: answers turned back: 10; rang: 10; held and spent: 2; turned back twice: 1; \
+  "sessions: answers turned back: 11; rang: 11; held and spent: 2; turned back again: 1; \
 let go: 9; no kind: 1; let go again: 1; let go before the shell began: 1"
 # What the shell asks the daemon by itself says which it is: an ask he
 # put off, asked again as the daemon's hour for it ends, or one under
@@ -384,9 +388,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the sixty bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 61 "sessions: as it rang "
-heard "no window having the keys as it rang" 58 "sessions: as it rang no window had the keys"
+# Under the sixty-one bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 62 "sessions: as it rang "
+heard "no window having the keys as it rang" 59 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
