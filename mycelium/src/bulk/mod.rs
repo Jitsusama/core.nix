@@ -27,9 +27,14 @@
 //! so. One file more crosses the same way: the file an act handed
 //! its asker ([`crate::acts::handed`]), which its machine's node
 //! sends ([`sends::Sends::hand`]) and the landing end takes only
-//! where a session wrote that it awaits it ([`awaited`]).
+//! where a session wrote that it awaits it ([`awaited`]). And a
+//! session's scratch crosses before any carry of it is ordered, a
+//! pass at a time, on the word of its ahead file and the mark that
+//! binds it to a machine where a carry's parts cross on its done
+//! file's and its mark's ([`ahead`]).
 //! `protocol/the-bulk-road.md` says the whole.
 
+pub mod ahead;
 pub mod awaited;
 pub mod dialled;
 pub mod done;

@@ -462,7 +462,8 @@ impl<S: Store> Shared<S> {
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
         let within = hold::launcher::Launched { within, follows };
-        let told = (within, self.tells_its_realm(asked.command));
+        let command = super::super::worker::laid_before(self, asked.command);
+        let told = (within, self.tells_its_realm(command));
         let (held, holder) = (self.holds(starter, folder.clone(), told, how, tree)).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its

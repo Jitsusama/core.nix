@@ -1,0 +1,402 @@
+/**
+ * A commit bound for a public remote, read before it is made against
+ * the list its machine tells for such commits
+ * (`../workplace/public-commits.ts`), and refused for what the list
+ * names: a line of its message, a line it adds, a path it adds or
+ * changes.
+ *
+ * A machine that guards its pushes refuses such a commit there, where
+ * it is mended only by rewording commits already signed. Read here, it
+ * is mended by rewording a line or leaving a path out. Both roads into
+ * a repository ask this: the commit guardian, for a commit typed into
+ * a shell, and `work record`.
+ *
+ * Whether a remote is public is the machine's to declare, so nothing
+ * here asks the network: a commit is bound for a public remote where
+ * any remote its checkout pushes to is one the machine names. A
+ * machine that tells no list has no git asked of it at all.
+ *
+ * What is read is what the commit takes. One made of what is staged
+ * has the index read: each path it adds or changes, and each line it
+ * adds, a new file's every line among them. One that stages as it is
+ * made, as `git commit -a`, a `git add` before it in the same call or
+ * a record, has every change in the tree read beside the index,
+ * untracked files too, since the index doesn't yet hold what it will;
+ * its refusal says so, and that staging first has only the index read.
+ * A file git calls binary, or an untracked one past a mebibyte or
+ * reached by a link, is read by its path alone.
+ *
+ * A commit half read is not made: a read git refuses, a file the
+ * disk refuses or a folder that isn't there refuses the commit,
+ * naming the read that failed. Only a list the machine's config
+ * tried to tell and couldn't be read holds no commit, and the
+ * commit's result says it went unread.
+ *
+ * Git runs what a repository's settings name: a file monitor, a
+ * filter over a file it reads from the tree. No read here starts a
+ * file monitor, and which remotes a folder pushes to and where its
+ * top is are asked plainly, since git runs nothing to say them. What
+ * the commit takes is asked of the reader the caller gives, which a
+ * caller outside a fence holds to where no fenced command could have
+ * written what git runs (`lib/internal/sandbox/tree-git.ts`); where
+ * that reader refuses, the commit is refused as any half read.
+ */
+
+import { lstat, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Exec } from "../../core/exec/index.ts";
+import { NO_FSMONITOR } from "../../core/work/history.ts";
+import {
+	type PublicCommitRule,
+	type PublicCommits,
+	toldPublicCommits,
+	whyNoPublicCommits,
+} from "../workplace/public-commits.ts";
+import type { SettledKey } from "../workplace/workplace.ts";
+
+/** A commit about to be made. */
+export interface CommitToRead {
+	/** The tree it is made in; absent where that can't be told. */
+	readonly dir: string | undefined;
+	readonly message: string;
+	/**
+	 * The pathspecs whose every change it stages as it is made, none
+	 * naming the whole tree. Left out, it takes what is staged.
+	 */
+	readonly stages?: readonly string[];
+}
+
+/** What is said of a commit: its refusal, or that it went unread. */
+export type PublicCommitObjection =
+	| { readonly refusal: string }
+	| { readonly unread: string };
+
+/** One line a commit adds. */
+interface AddedLine {
+	readonly path: string;
+	readonly line: number;
+	readonly text: string;
+}
+
+/** How many matches a refusal lists before the rest are counted. */
+const MATCHES_SHOWN = 10;
+
+/** How much of what a failed read said a refusal repeats. */
+const MOST_WHY = 600;
+
+/** How git ends where the folder it is asked in is no repository. */
+const NO_REPOSITORY = 128;
+
+/** The largest untracked file whose lines are read. */
+const MOST_UNTRACKED_BYTES = 1024 * 1024;
+
+/**
+ * A remote as a machine's list names one: its host in lower case and
+ * its path, whatever scheme, user, port or `.git` its URL is spelt
+ * with. Nothing for a local path, which is no remote to be public.
+ */
+export function remoteName(url: string): string | undefined {
+	const spelt = url
+		.trim()
+		.replace(/\/+$/u, "")
+		.replace(/\.git$/u, "");
+	if (/^file:/iu.test(spelt)) return undefined;
+	// With a scheme, then as `host:path`, which a path of folders alone
+	// never reads as.
+	const parts = spelt.includes("://")
+		? /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/+(.+)$/iu.exec(
+				spelt,
+			)
+		: /^(?:[^@/]+@)?([^/:]+):\/*(.+)$/u.exec(spelt);
+	const [, host, path] = parts ?? [];
+	return host && path ? `${host.toLowerCase()}/${path}` : undefined;
+}
+
+/** Whether `name` is a remote `remotes` say is public. A name's case tells no two apart. */
+function isPublic(name: string, remotes: readonly string[]): boolean {
+	const lower = name.toLowerCase();
+	return remotes.some((remote) => {
+		// A remote the list writes with `.git` names the one without.
+		const told = remote.toLowerCase().replace(/\.git$/u, "");
+		return told.endsWith("/") ? lower.startsWith(told) : lower === told;
+	});
+}
+
+/** A line without the carriage return it ends in, which is no part of its words. */
+const bare = (line: string): string => line.replace(/\r$/u, "");
+
+/**
+ * The lines a diff adds, each with its file and its number there. The
+ * diff is git's with no context and the prefixes `a/` and `b/`.
+ */
+export function addedLines(diff: string): AddedLine[] {
+	const added: AddedLine[] = [];
+	let path: string | undefined;
+	let at = 0;
+	let inHunk = false;
+	for (const line of diff.split("\n")) {
+		if (line.startsWith("diff --git ")) {
+			path = undefined;
+			inHunk = false;
+		} else if (!inHunk && line.startsWith("+++ ")) {
+			// Git ends a path that holds a space with a tab, and quotes one
+			// that holds a quote or a control character.
+			const named = line.slice(4).replace(/\t$/u, "").replace(/^"|"$/gu, "");
+			path = named.startsWith("b/") ? named.slice(2) : undefined;
+		} else if (line.startsWith("@@ ")) {
+			const start = /^@@ -\d+(?:,\d+)? \+(\d+)/u.exec(line);
+			at = start ? Number(start[1]) : 0;
+			inHunk = true;
+		} else if (inHunk && path !== undefined && line.startsWith("+")) {
+			added.push({ path, line: at, text: bare(line.slice(1)) });
+			at++;
+		}
+	}
+	return added;
+}
+
+/** What a commit takes: its paths and the lines it adds. */
+interface Taken {
+	readonly paths: readonly string[];
+	readonly added: readonly AddedLine[];
+}
+
+/** The names git ends with a NUL each. */
+const named = (said: string): string[] => said.split("\0").filter(Boolean);
+
+/** A read git or the disk refused, in words a refusal says whole. */
+class ReadFailed extends Error {}
+
+/** Whether `error` says the file was not there. */
+const gone = (error: unknown): boolean =>
+	error instanceof Error && "code" in error && error.code === "ENOENT";
+
+/**
+ * An untracked file's lines. None where it is no file of its own, as
+ * a link, which a commit takes as the path it names and never what
+ * lies there; none where it is past the size read, judged before any
+ * of it is read; none where it holds a NUL, or is gone since git
+ * named it. Any other read that fails is a read that failed.
+ */
+async function linesOf(dir: string, path: string): Promise<AddedLine[]> {
+	const at = join(dir, path);
+	try {
+		const is = await lstat(at);
+		if (!is.isFile() || is.size > MOST_UNTRACKED_BYTES) return [];
+		const held = await readFile(at);
+		if (held.includes(0)) return [];
+		return held
+			.toString("utf8")
+			.split("\n")
+			.map((text, index) => ({ path, line: index + 1, text: bare(text) }));
+	} catch (error) {
+		if (gone(error)) return [];
+		throw new ReadFailed(
+			`the untracked file ${at} couldn't be read (${error instanceof Error ? error.message : String(error)})`,
+		);
+	}
+}
+
+/** What git says of `args` in `dir`, or the read that failed. */
+async function asked(
+	exec: Exec,
+	dir: string,
+	args: string[],
+	more: string[] = [],
+): Promise<string> {
+	const said = await exec("git", [
+		"-C",
+		dir,
+		...NO_FSMONITOR,
+		...more,
+		...args,
+	]);
+	if (said.code === 0) return said.stdout;
+	const why = said.stderr.trim().replace(/\s+/gu, " ").slice(0, MOST_WHY);
+	throw new ReadFailed(
+		`\`git ${args.join(" ")}\` ended ${said.code} in ${dir}${why ? `, saying: ${why}` : ""}`,
+	);
+}
+
+/**
+ * What the commit takes of the tree whose top is `dir`. A read git
+ * refuses, of what is staged or of what the commit stages as it is
+ * made, is thrown as the read that failed: a commit half read is not
+ * read.
+ */
+async function taken(
+	exec: Exec,
+	dir: string,
+	stages: readonly string[] | undefined,
+): Promise<Taken> {
+	const git = (...args: string[]): Promise<string> =>
+		asked(exec, dir, args, [
+			"--no-optional-locks",
+			"-c",
+			"core.quotepath=false",
+		]);
+	const diff = async (...more: string[]): Promise<Taken> => {
+		const paths = await git(
+			"diff",
+			"--name-only",
+			"-z",
+			"--diff-filter=d",
+			...more,
+		);
+		const lines = await git(
+			"diff",
+			"-U0",
+			"--no-color",
+			"--no-ext-diff",
+			"--no-textconv",
+			"--src-prefix=a/",
+			"--dst-prefix=b/",
+			...more,
+		);
+		return { paths: named(paths), added: addedLines(lines) };
+	};
+	const staged = await diff("--cached");
+	if (stages === undefined) return staged;
+	const spec = stages.length > 0 ? ["--", ...stages] : [];
+	const unstaged = await diff(...spec);
+	const untracked = named(
+		await git("ls-files", "--others", "--exclude-standard", "-z", ...spec),
+	);
+	// One at a time, so a tree of many holds one file in memory at once.
+	const whole: AddedLine[] = [];
+	for (const path of untracked) whole.push(...(await linesOf(dir, path)));
+	return {
+		paths: [...staged.paths, ...unstaged.paths, ...untracked],
+		added: [...staged.added, ...unstaged.added, ...whole],
+	};
+}
+
+/** Where each rule of `refuse` matches the commit, said once each. */
+function matches(
+	refuse: readonly PublicCommitRule[],
+	message: string,
+	{ paths, added }: Taken,
+): string[] {
+	const found = new Set<string>();
+	const lines = message === "" ? [] : message.split("\n").map(bare);
+	for (const { rule, text, path } of refuse) {
+		if (text) {
+			lines.forEach((line, index) => {
+				if (text.test(line)) {
+					found.add(`line ${index + 1} of the message, by the rule ${rule}`);
+				}
+			});
+			for (const line of added) {
+				if (text.test(line.text)) {
+					found.add(`${line.path} line ${line.line}, by the rule ${rule}`);
+				}
+			}
+		}
+		for (const name of path ? paths : []) {
+			if (path?.test(name)) found.add(`the path ${name}, by the rule ${rule}`);
+		}
+	}
+	return [...found];
+}
+
+/** The refusal of a commit in `dir` bound for `remote`, for `found`. */
+function refusal(
+	dir: string,
+	remote: string,
+	found: readonly string[],
+	stages: readonly string[] | undefined,
+): string {
+	const more = found.length - MATCHES_SHOWN;
+	return [
+		`This machine refuses the commit in ${dir}: it is bound for a public remote, ${remote}, and holds what the machine's list for such commits names:`,
+		...found.slice(0, MATCHES_SHOWN).map((match) => `- ${match}`),
+		...(more > 0 ? [`- and ${more} more`] : []),
+		...(stages === undefined
+			? []
+			: [
+					`The commit stages as it is made, so every change in ${stages.length > 0 ? "the paths it names" : "the tree"} was read beside what is staged. A commit of what a call before it staged has only that read.`,
+				]),
+		`Here it is mended by rewording a line or leaving a path out; once pushed, only by rewording commits already signed. Reword each line named, in the message or in its file, and leave each path named out of the commit (git -C ${dir} restore --staged -- PATH unstages one), then commit again.`,
+	].join("\n");
+}
+
+/**
+ * What is said of `commit` before it is made: its refusal where it is
+ * bound for a public remote and holds what the machine's list names,
+ * that it went unread where the machine's config tried to tell a list
+ * and couldn't be read, and nothing otherwise. `told` is the list as
+ * the machine's config settles it, unless the home folder's own.
+ * `reads` runs the git that says what the commit takes, `exec`
+ * itself unless the caller holds those reads to somewhere.
+ */
+export async function publicCommitObjection(
+	exec: Exec,
+	commit: CommitToRead,
+	told: SettledKey<PublicCommits> = toldPublicCommits(),
+	reads: Exec = exec,
+): Promise<PublicCommitObjection | undefined> {
+	if (told.unread !== undefined) {
+		return {
+			unread: `This machine's list for commits bound for a public remote couldn't be read, so this commit was not read against it: ${whyNoPublicCommits(told.unread)}. The config is the person's to mend: tell them, where this commit is bound for a public remote.`,
+		};
+	}
+	const list = told.value;
+	if (list === undefined) return undefined;
+	const { dir } = commit;
+	if (dir === undefined) {
+		return {
+			refusal:
+				"This machine reads a commit bound for a public remote before it is made, and can't tell which folder this one runs in. Name the folder plainly, as `git -C FOLDER commit`, and commit again.",
+		};
+	}
+	// A folder written with a variable, a tilde or a substitution is
+	// read as it is written, and names no folder: the shell would run
+	// the commit somewhere this reading never looked.
+	const stands = await lstat(dir).then(
+		(is) => is.isDirectory() || is.isSymbolicLink(),
+		() => false,
+	);
+	if (!stands) {
+		return {
+			refusal: `This machine reads a commit bound for a public remote before it is made, and finds no folder at ${dir}, where this one is written to run: a folder written with a variable, a tilde or a substitution is read as it is written. Write the folder out whole, as \`git -C /the/whole/folder commit\`, and commit again.`,
+		};
+	}
+	// In no repository git ends 128 and names no remote, and the commit
+	// fails there too. A remote git fetches part of is named with its
+	// filter after.
+	const remotes = await exec("git", [
+		"-C",
+		dir,
+		...NO_FSMONITOR,
+		"remote",
+		"-v",
+	]);
+	if (remotes.code === NO_REPOSITORY) return undefined;
+	if (remotes.code !== 0) {
+		return {
+			refusal: `This machine reads a commit bound for a public remote before it is made, and can't tell whether the one in ${dir} is: \`git remote -v\` ended ${remotes.code} there. Run it there to see what stops it, mend that and commit again.`,
+		};
+	}
+	const bound = remotes.stdout
+		.split("\n")
+		.map((line) => /^\S+\t(.+) \(push\)(?: \[.*\])?$/u.exec(line)?.[1])
+		.map((url) => (url === undefined ? undefined : remoteName(url)))
+		.find((name) => name !== undefined && isPublic(name, list.remotes));
+	if (bound === undefined) return undefined;
+	// Git names a diff's paths from the tree's top, and untracked files
+	// from the folder it runs in, so all of it is asked at the top.
+	let takes: Taken;
+	try {
+		const top = await asked(exec, dir, ["rev-parse", "--show-toplevel"]);
+		takes = await taken(reads, top.trim(), commit.stages);
+	} catch (error) {
+		if (!(error instanceof ReadFailed)) throw error;
+		return {
+			refusal: `This machine refuses the commit in ${dir}: it is bound for a public remote, ${bound}, and can't be read against the machine's list for such commits, since ${error.message}. Run that read there to see what stops it, mend that and commit again; a commit half read is not made.`,
+		};
+	}
+	const found = matches(list.refuse, commit.message, takes);
+	return found.length === 0
+		? undefined
+		: { refusal: refusal(dir, bound, found, commit.stages) };
+}

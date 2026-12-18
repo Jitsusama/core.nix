@@ -12,7 +12,7 @@ import {
 	writesAnywhere,
 } from "../../../../lib/core/review/index.ts";
 
-const repo: RepoLocator = { key: "github:Harbour/world" };
+const repo: RepoLocator = { key: "github:Harbour/wharf" };
 
 const OK: ExecResult = { code: 0, stdout: "{}", stderr: "" };
 
@@ -42,15 +42,15 @@ function machine(
 	return { writes, ran, asked };
 }
 
-const WRITE = ["api", "--method", "POST", "repos/Harbour/world/pulls"];
+const WRITE = ["api", "--method", "POST", "repos/Harbour/wharf/pulls"];
 
 describe("where a write to a host runs", () => {
 	it("runs in the first place named whose origin is the repository", async () => {
 		const { writes, ran, asked } = machine(
 			{
-				"/fork": "https://github.com/wren/world.git",
-				"/tree": "git@github.com:harbour/World.git",
-				"/kept": "https://github.com/Harbour/world",
+				"/fork": "https://github.com/wren/wharf.git",
+				"/tree": "git@github.com:harbour/Wharf.git",
+				"/kept": "https://github.com/Harbour/wharf",
 			},
 			[["/fork"], ["/tree"], ["/kept"]],
 		);
@@ -70,7 +70,7 @@ describe("where a write to a host runs", () => {
 		const { writes, ran } = machine(
 			{
 				"/other": "https://github.com/Harbour/harbour.git",
-				"/kept": "ssh://git@github.com/Harbour/world",
+				"/kept": "ssh://git@github.com/Harbour/wharf",
 			},
 			[["/gone", "/other"], ["/kept"]],
 		);
@@ -109,7 +109,7 @@ describe("where a write to a host runs", () => {
 
 		expect(answered.code).toBe(1);
 		expect(answered.stderr).toBe(
-			"refused: not in a checkout\nThis machine found no checkout of github:Harbour/world to run that in, so it ran where pi does: of the checkout the call named, the one its review settings name, this session's trees and the folders its settings name as homes of repositories, git said of none that its origin is that repository. If its host program refused the write for where it ran, give it a checkout and ask again: name one with `repo`, or cut a tree of it with `work tree`.",
+			"refused: not in a checkout\nThis machine found no checkout of github:Harbour/wharf to run that in, so it ran where pi does: of the checkout the call named, the one its review settings name, this session's trees and the folders its settings name as homes of repositories, git said of none that its origin is that repository. If its host program refused the write for where it ran, give it a checkout and ask again: name one with `repo`, or cut a tree of it with `work tree`.",
 		);
 	});
 
@@ -135,7 +135,7 @@ describe("where a write to a host runs", () => {
 				if (command === "gh") ran.push(cwd);
 				return {
 					code: 0,
-					stdout: "https://github.com/Harbour/world",
+					stdout: "https://github.com/Harbour/wharf",
 					stderr: "",
 				};
 			},
@@ -155,7 +155,7 @@ describe("where a write to a host runs", () => {
 
 	it("walks the places once for a run of writes to one repository", async () => {
 		const { writes, ran, asked } = machine(
-			{ "/kept": "https://github.com/Harbour/world" },
+			{ "/kept": "https://github.com/Harbour/wharf" },
 			[[], ["/kept"]],
 		);
 

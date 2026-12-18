@@ -62,7 +62,8 @@
 //! ([`Shared::own_socket_judged`]).
 
 use super::Shared;
-use crate::carry::{Done, Ordered, easing};
+use crate::carry::ordered::lands;
+use crate::carry::{Done, Ordered, easing, kept};
 use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::store::Store;
@@ -175,7 +176,10 @@ impl<S: Store> Shared<S> {
     /// quest: `to` is a worker machine this node hears beside it,
     /// neither this machine nor the one that made it, and the quest
     /// is shown to be of this node's realm, with its documents sent
-    /// ([`Self::carried_on_its_word`]). Whether `to` takes it so is
+    /// ([`Self::carried_on_its_word`]), and this machine's record of
+    /// carries says it sent `to` fewer hyphae on its own word than a
+    /// machine takes on one machine's, or that one among them
+    /// ([`Self::sends_one_more`]). Whether `to` takes it so is
     /// its own to answer, asked first ([`Self::let_first`]).
     ///
     /// # Errors
@@ -196,7 +200,58 @@ impl<S: Store> Shared<S> {
                  there: ask the same carry to one beside {here}"
             ));
         }
-        self.carried_on_its_word(address, held, to)
+        self.carried_on_its_word(address, held, to)?;
+        self.sends_one_more(to, address, held.1)
+    }
+
+    /// Whether a carry of the session by `address` in `quest` may
+    /// ride this machine's own word to `to` by what this machine
+    /// sent it so already ([`lands::lands_on`], asked of `to`
+    /// alone). A machine takes so many hyphae on one machine's word
+    /// and refuses the arrival of one more, which it is asked once
+    /// the session has ended here; so one more is refused here,
+    /// with the session still running, by this node's own count and
+    /// no word of that machine's. Nothing is kept of a carry refused
+    /// so, so asked again it is refused again.
+    ///
+    /// A record of carries that can't be read holds nothing back
+    /// here: each judging of a carry refuses it for that, as which
+    /// of its carries are on their way can't be told
+    /// ([`Self::none_on_way`]).
+    ///
+    /// # Errors
+    ///
+    /// Where `to` takes no hypha more on this machine's word.
+    fn sends_one_more(&self, to: &str, address: &str, quest: &str) -> Result<(), String> {
+        let Some(mut sent) = self.sent_on_its_word() else {
+            return Ok(());
+        };
+        let here = &self.machine;
+        match lands::lands_on(quest, [to], &mut sent) {
+            Ok(_) => Ok(()),
+            Err(lands::Full(_)) => Err(format!(
+                "{here} has sent {to} {} hyphae on its own word, its most to one machine, \
+                 and {address}'s is none of them, so it isn't carried: ask for another \
+                 machine",
+                sent.to(to)
+            )),
+        }
+    }
+
+    /// The hyphae this machine's record of carries says it sent
+    /// each machine on its own word ([`lands::Sent`]): every carry
+    /// it keeps from here, but one to a machine that the machine
+    /// that made this one said was given that hypha, which rides
+    /// that word. What that machine said of a pair that can't be
+    /// read is read as nothing said, so the carry counts. None
+    /// where the record can't be read.
+    pub(super) fn sent_on_its_word(&self) -> Option<lands::Sent> {
+        let kept = kept::read(&self.carries, jiff::Timestamp::MIN).ok()?;
+        let given = |to: &str, quest: &str| {
+            let places = self.shares.as_ref();
+            places.is_some_and(|places| places.sibling_given(to, quest).unwrap_or(false))
+        };
+        Some(lands::Sent::of(&kept, &self.machine, given))
     }
 
     /// Whether `to` is a worker machine this node hears beside it:

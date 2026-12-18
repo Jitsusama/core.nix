@@ -66,6 +66,11 @@ export function roomLaneFor(
 /** A lane's name: a hypha's short id, ten digits of a time and eight of a name. */
 const LANE_NAME = /^([a-z0-9]+)-\d{10}-[0-9a-f]{8}$/;
 
+/** Whether `name` has a lane's shape, whichever session it was made for. */
+export function laneShaped(name: string): boolean {
+	return LANE_NAME.test(name);
+}
+
 /**
  * Whether `folder` is the one a spawn names for `session`: right in
  * the room's trees, of a lane's shape, and named by that session's

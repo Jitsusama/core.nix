@@ -7,6 +7,8 @@
 
 use super::*;
 
+mod read_again;
+
 /// A quest tern began.
 const BEGAN: &str = "QEST-20261015-TERNQS";
 

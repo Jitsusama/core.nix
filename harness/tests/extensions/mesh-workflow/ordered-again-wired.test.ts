@@ -333,7 +333,7 @@ describe("an ordered carry of a session whose follower can start it again", () =
 		expect(one.waiting(), "the one order, put back again").toHaveLength(1);
 	}, 30_000);
 
-	it("looks at what holds it twice, as ever, where nothing follows its harness", async () => {
+	it("looks at what holds it once, at rest, where nothing follows its harness", async () => {
 		const one = await seated();
 
 		one.steered(ORDER);
@@ -343,7 +343,7 @@ describe("an ordered carry of a session whose follower can start it again", () =
 			() => one.told.some((text) => /Carried to|refused/.test(text)),
 			10_000,
 		);
-		expect(one.looks(), "never a third time, its doors let go").toBe(2);
+		expect(one.looks(), "never again, its doors let go").toBe(1);
 	}, 30_000);
 
 	it("takes the order up again itself once its quit didn't hold", async () => {
