@@ -20,6 +20,17 @@
  * catches, can leave a dead session's folder in `start`, behind every
  * tree the quest has.
  *
+ * An open quest says its mission too, where its README states one
+ * whole: until 18 December the launcher could say what a hypha is for
+ * only while a session was on it, from that session's presence, so a
+ * hypha held by nobody, the one a person most needs told of, said
+ * nothing. It is held as a presence holds one
+ * (`lib/mesh/presence-mission.ts`), since the node carries the list
+ * as it carries a presence. And it says who asked for it, as its
+ * record is read for one (`lib/internal/quest/fields/asker.ts`): the
+ * person, or a cell by its address, so a reader can lay the hyphae
+ * cells started under the one he asked for and say where each stands.
+ *
  * The concluded and retired quests, which the launcher finds as it is
  * typed in, are kept apart in `ended.json`, with less of each: no
  * documents or session to reopen, which an ended quest has no more of.
@@ -55,6 +66,11 @@ import {
 	type TakenUp,
 } from "../../lib/internal/quest/discovery/left-behind.ts";
 import { extractSectionParagraph } from "../../lib/internal/quest/documents/quest-doc.ts";
+import { askerSaid } from "../../lib/internal/quest/fields/asker.ts";
+import {
+	type Mission,
+	missionFrom,
+} from "../../lib/internal/quest/fields/mission.ts";
 import {
 	ancestorTreesOf,
 	resolveSpawnCwd,
@@ -76,6 +92,7 @@ import { isLiveStatus } from "../../lib/internal/quest/status.ts";
 import { rosterHolds } from "../../lib/internal/session/host-holds.ts";
 import { questAddress } from "../../lib/mesh/address.ts";
 import { createPresences } from "../../lib/mesh/presence.ts";
+import { missionKey } from "../../lib/mesh/presence-mission.ts";
 import type { QuestSession } from "../../lib/quest/index.ts";
 import type { TerminalProbe } from "../../lib/terminal/index.ts";
 import { writeWhenChanged } from "./desktop/file.ts";
@@ -105,6 +122,17 @@ export interface QuestIndexEntry {
 	readonly title: string;
 	/** The Summary's first paragraph, as plain text. */
 	readonly summary?: string;
+	/**
+	 * What its cell is for and what ends it, where its README states
+	 * both: left out, never null, where it states none or one not whole.
+	 */
+	readonly mission?: Mission;
+	/**
+	 * Who asked for it, as its record or the nearest above it says: the
+	 * person, or a cell's address. Left out where none says, which a
+	 * reader takes as the person's.
+	 */
+	readonly asker?: string;
 	readonly kind: string;
 	/**
 	 * The kind again, under a name the node leaves alone: it serves every
@@ -325,6 +353,7 @@ export function questsIn(
 						: lastLive;
 				const resume = reopened && { ...reopened, ...(at ? { at } : {}) };
 				const swarm = fm.aliases.find((alias) => alias.type === "swarm")?.value;
+				const asker = askerSaid(index, id);
 				const left = taken
 					? leftBehind(taken, id)
 					: running.length === 0
@@ -337,6 +366,8 @@ export function questsIn(
 					...(swarm ? { swarm } : {}),
 					title: entry.doc.title ?? id,
 					...(summary ? { summary } : {}),
+					...missionKey(missionFrom(fm._extra)),
+					...(asker ? { asker } : {}),
 					kind: fm.kind,
 					"quest.kind": fm.kind,
 					status: fm.status,

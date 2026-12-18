@@ -76,7 +76,6 @@ export {
 	refreshProgress,
 	renameSessionInQuestDir,
 	sealQuestDocuments,
-	setLoadedKind,
 	setLoadedStatus,
 	setQuestPriorityByDir,
 	stampQuestUpdated,

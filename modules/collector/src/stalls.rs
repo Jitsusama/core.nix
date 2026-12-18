@@ -30,7 +30,9 @@
 //! timer's run of three seconds in the slice had ended before the
 //! reading the stall took as it ended, three quiet seconds on. An app a
 //! stalled second saw is named by what it had waited then, and a stall
-//! whose app was gone before even that says so.
+//! whose app was gone before even that says so. A unit started again
+//! inside a stall, as 61 were by an update at 07:40Z that day, is named
+//! by what both its runs waited (`cgroups::Waits`).
 //!
 //! What the kinds' counts rose by in those seconds leading up to it is
 //! kept too, apart from the stalled seconds' own. At 19:35Z that day the
@@ -45,7 +47,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use crate::beside::{Counts, Free};
-use crate::cgroups::{self, Reading};
+use crate::cgroups::{self, Reading, Waits};
 use crate::otlp::Span;
 use crate::pressure::Totals;
 
@@ -87,9 +89,9 @@ pub struct Stall {
     pub rose_before: Counts,
     /// The least the machine had free in any stalled second.
     pub free: Free,
-    /// How long each app had waited in all when a stalled second last
-    /// read it, in microseconds, by its cgroup's path.
-    pub seen: BTreeMap<String, u64>,
+    /// How long each app had waited before the stall and as each of
+    /// its stalled seconds read it.
+    pub seen: Waits,
     /// Every cgroup before the stall, and as it ended.
     pub before: Reading,
     pub after: Reading,
@@ -151,7 +153,10 @@ impl Stalls {
                 counted: Counts::default(),
                 rose_before: self.rising,
                 free: Free::default(),
-                seen: BTreeMap::new(),
+                seen: Waits {
+                    last: self.standing.waited.clone(),
+                    ..Waits::default()
+                },
                 before: self.standing.clone(),
                 after: Reading::default(),
             });
@@ -160,9 +165,7 @@ impl Stalls {
             stall.full_us += totals.full.saturating_sub(before.full);
             stall.counted = stall.counted.with(rose);
             stall.free = stall.free.least(free());
-            // An app's total only rises, so the newest reading of one
-            // is the most it waited, and one gone since keeps its last.
-            stall.seen.extend(apps());
+            stall.seen.read(&apps());
             let lasted = at - stall.start >= LONGEST;
             return if lasted { self.ended(beside) } else { None };
         }
@@ -291,7 +294,7 @@ mod tests {
             counted: Counts::default(),
             rose_before: Counts::default(),
             free: Free::default(),
-            seen: BTreeMap::new(),
+            seen: Waits::default(),
             before: Reading::default(),
             after: Reading::default(),
         };
@@ -301,6 +304,43 @@ mod tests {
         assert_eq!(
             kept.attributes["stalled"],
             json!("one that ended before it was read")
+        );
+    }
+
+    // At 07:40Z on 18 December 2026 an update started 61 of the
+    // account's units again inside a stall of 77,966 µs, which named
+    // 24,070 of it. A unit started again is another cgroup under the
+    // old name, whose total starts from nothing, under what the old one
+    // had waited since boot: 500 µs by the old and 450 by the new here.
+    #[test]
+    fn an_app_started_again_inside_a_stall_is_named_by_what_both_its_runs_waited() {
+        let app = |us| BTreeMap::from([("user@1000.service/app.slice/a.service".to_owned(), us)]);
+        let all = |us| Reading {
+            waited: app(us),
+            ..Reading::default()
+        };
+        let mut stalls = Stalls::default();
+        let seconds = [
+            (0, 9000),
+            (500, 9500),
+            (800, 300),
+            (800, 450),
+            (800, 450),
+            (800, 450),
+        ];
+        let mut ended = None;
+        for (second, (some, us)) in (0..).zip(seconds) {
+            let totals = Totals { some, full: 0 };
+            let at = second * SECOND;
+            ended = stalls.read(at, totals, None, Free::default, || app(us), || all(us));
+        }
+
+        let stall = ended.expect("the third quiet second ended the stall");
+        let kept = span("app.slice", &stall, ("t".into(), "s".into()));
+
+        assert_eq!(
+            kept.attributes["stalled"],
+            json!("app.slice/a.service 950 us")
         );
     }
 
@@ -355,6 +395,13 @@ mod tests {
             frees: frees.get(),
             waits: waits.get(),
             readings: readings.get(),
+        }
+    }
+
+    fn seen(last: BTreeMap<String, u64>) -> Waits {
+        Waits {
+            last,
+            ..Waits::default()
         }
     }
 
@@ -420,7 +467,7 @@ mod tests {
                 counted: reclaims(2),
                 rose_before: reclaims(2),
                 free: free(2),
-                seen: waited(2, 6001),
+                seen: seen(waited(2, 6001)),
                 before: reading(0),
                 after: reading(5),
             })
@@ -437,7 +484,7 @@ mod tests {
 
         let stall = read.ended[7].as_ref().expect("the stall ended");
         assert_eq!(
-            stall.seen.clone().into_iter().collect::<Vec<_>>(),
+            stall.seen.last.clone().into_iter().collect::<Vec<_>>(),
             [
                 ("app.slice/born-1.service".to_owned(), 1),
                 ("app.slice/born-4.service".to_owned(), 4),
@@ -708,7 +755,7 @@ mod tests {
                 kib: Some(660_332),
                 huge_blocks: Some(3),
             },
-            seen: [(login.clone(), 6159)].into(),
+            seen: seen([(login.clone(), 6159)].into()),
             before,
             after,
         };

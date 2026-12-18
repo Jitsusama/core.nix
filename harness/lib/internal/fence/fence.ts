@@ -33,7 +33,8 @@
  * - **No startup files:** the settings and startup files that run code
  *   as the person later (`READ_ONLY`) are read-only, from this command
  *   and from pi's own file tools (`../sandbox/sandbox-files.ts`).
- * - **No repositories of its making:** `~/src` and `~/world`, where the
+ * - **No repositories of its making:** `~/src` and the folder a
+ *   place's trees are reached through from a home, where the
  *   repositories pi runs git in outside the fence live, are read-only
  *   but for the session's own tree and what a commit writes in each git
  *   folder (`GIT_WRITTEN`), so no command plants a repository, a
@@ -104,7 +105,7 @@ import { renderNodeArgs } from "./fence-gpu.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	cachesWithin,
-	REPOSITORY_HOMES,
+	homesKeptFor,
 	readOnlyEntry,
 	readOnlyPaths,
 	repositoryHomes,
@@ -465,7 +466,7 @@ export interface FencePlace extends Worktrees {
 	 */
 	readonly naming?: MachineGrants;
 	/**
-	 * pi's folder, git's and nix's in a config home that lies outside
+	 * pi's folder, git's, nix's and the node's in a config home that lies outside
 	 * what the fence keeps read-only already, at their real paths
 	 * (`fence-config-home.ts`), kept read-only as the home folder's
 	 * `.config` is.
@@ -495,7 +496,7 @@ function workingEntry(place: FencePlace): string | undefined {
 	if (!place.cwd) return undefined;
 	const first = relative(place.home, place.cwd).split(sep)[0] ?? "";
 	if (first === "" || first === ".." || !browsed(first)) return undefined;
-	const kept = REPOSITORY_HOMES.some(
+	const kept = homesKeptFor(place.home).some(
 		({ where, kept }) => kept && where === first,
 	);
 	return kept ? undefined : first;
@@ -810,10 +811,11 @@ function npmrcArgs(place: FencePlace, disk: Disk): string[] {
 }
 
 /**
- * pi's folder, git's and nix's in a config home elsewhere that the
- * fence binds read-only over themselves, after the mounts `before`:
- * pi reads the commands a push runs from the one, git outside the
- * fence its settings from the next and nix its plugins from the last,
+ * pi's folder, git's, nix's and the node's in a config home elsewhere
+ * that the fence binds read-only over themselves, after the mounts
+ * `before`: pi reads the commands a push runs from the one, git outside
+ * the fence its settings from the next, nix its plugins from the third
+ * and the fence's default the machine's declaration from the last,
  * so bound writable, as `/` is, a command could write what runs as the
  * person later (`fence-config-home.ts`). One that can't be bound is
  * said once a process, since a command can still write it.
@@ -1294,7 +1296,8 @@ function inHomeGitCode(path: string, place: FencePlace, disk: Disk): boolean {
 
 /**
  * bubblewrap's arguments for git, since git runs outside the fence in
- * each repository (the person, pi's work tool). `src`, `world` and each
+ * each repository (the person, pi's work tool). `src`, the folder a
+ * place's trees are reached through (`homesKeptFor`) and each
  * repository home the person's settings name are read-only, so no
  * command makes a repository there, not even after it starts, and so is each
  * git folder in them but what a commit writes (`GIT_WRITTEN`). In a
@@ -1595,7 +1598,7 @@ export function nixDoor(
 /**
  * Whether an absolute path lies where the fence keeps pi's own file
  * tools from writing: a read-only path, the runtime folder, another
- * quest's scratch, shared or temporary folder, `src` and `world` but the session's own tree
+ * quest's scratch, shared or temporary folder, a kept repository home but the session's own tree
  * there (its `.git` file aside), the work broker's trees and records
  * but the trees the session may write (their `.git` files aside), a
  * browsed entry of the home folder but the one the session works in, or
@@ -1604,7 +1607,7 @@ export function nixDoor(
  * the home folder's state or data (`homeCloneCode`), and of a
  * repository that is an entry of the home folder, with its `worktrees`
  * (`inHomeGitCode`); and the steer inboxes, and pi's
- * folder, git's and nix's in a config home elsewhere, which the fence
+ * folder, git's, nix's and the node's in a config home elsewhere, which the fence
  * keeps read-only to commands too, wherever they lie. A path through the session's own quest's
  * `TMPDIR` link in the runtime folder is judged where it leads.
  */

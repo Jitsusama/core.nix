@@ -182,18 +182,27 @@ export function isRemainsSaid(text: string): boolean {
  * its record names the person and not every landing it holds is known
  * as reached, and where it names nobody and no cell is live to answer
  * for it. Never for a cell's ask, nor for a session on no quest, whose
- * record holds nothing of the person's.
+ * record holds nothing of the person's. `whose` is whose the work is
+ * as the one judge reads it (whose-work.ts), where the caller asked:
+ * left out, the record's own line stands for it.
  */
-export function hisSayFirst(reading: OwnReading, web: number): boolean {
+export function hisSayFirst(
+	reading: OwnReading,
+	web: number,
+	whose: "person" | "cell" | "nobody" = reading.asker.by === "no-quest"
+		? "cell"
+		: reading.asker.by,
+): boolean {
 	// No record says yet which landing reached a machine of theirs
 	// (own-record.ts counts every one as unknown), so until one does the
 	// person's ask always has their say first.
 	const { reached, mergedOnly, unknown } = reading.landed;
 	const all = reached + mergedOnly + unknown;
 	const delivered = all > 0 && reached === all;
-	if (reading.asker.by === "person") return !delivered;
-	if (reading.asker.by === "nobody") return !delivered && web === 0;
-	return false;
+	if (delivered || whose === "cell" || reading.asker.by === "no-quest") {
+		return false;
+	}
+	return reading.asker.by !== "nobody" || web === 0;
 }
 
 /** What a cell keeps of having put its remains. */
@@ -414,10 +423,101 @@ export function dropRowLaid(dir: string, session: string): void {
 	if (file !== undefined) rmSync(`${file}.row`, { force: true });
 }
 
+/** That a session was told the person has their say before it ends. */
+export interface ToldTheirs {
+	/** When it was told, as a UTC ISO time. */
+	readonly at: string;
+	/** Who its hypha's record named as asker then. */
+	readonly named: "person" | "nobody" | "cell";
+	/** The hypha it was on. */
+	readonly quest: string;
+	/** Whether the hypha's title or summary then named a session it serves. */
+	readonly serves: boolean;
+	/** Whether it has said since that it carries on. */
+	readonly carried: boolean;
+	/**
+	 * What held work a cell asked for as theirs: a `line` they typed
+	 * that has no finished reply, or a `start` its node names no cell
+	 * for. Nothing where the record named the person or nobody.
+	 */
+	readonly held?: "line" | "start";
+}
+
+/**
+ * Keep that `session` was `told` the person has their say first, so a
+ * line it writes into its own record since frees nothing alone
+ * (whose-work.ts). Whether it was kept: unkept, a later call reads the
+ * record as it then stands.
+ */
+export function keepTold(
+	dir: string,
+	session: string,
+	told: ToldTheirs,
+): boolean {
+	const file = remainsFile(dir, session);
+	if (file === undefined) return false;
+	try {
+		writeWhole(`${file}.told`, `${JSON.stringify(told)}\n`);
+		return true;
+	} catch {
+		// Unkept, the session is read as never told.
+		return false;
+	}
+}
+
+/**
+ * What `session` keeps of being told the person has their say first
+ * on the hypha `quest`: nothing where it was never told, was told on
+ * another hypha, or the mark holds what such a mark never does.
+ */
+export function toldTheirs(
+	dir: string,
+	session: string,
+	quest: string | undefined,
+): ToldTheirs | undefined {
+	const file = remainsFile(dir, session);
+	if (file === undefined) return undefined;
+	let kept: unknown;
+	try {
+		kept = JSON.parse(readFileSync(`${file}.told`, "utf8"));
+	} catch {
+		// None kept, or a torn mark.
+		return undefined;
+	}
+	if (!isRecord(kept)) return undefined;
+	const { at, named, quest: on } = kept;
+	if (typeof on !== "string" || on !== quest) return undefined;
+	if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return undefined;
+	if (named !== "person" && named !== "nobody" && named !== "cell") {
+		return undefined;
+	}
+	return {
+		at,
+		named,
+		quest: on,
+		serves: kept.serves === true,
+		carried: kept.carried === true,
+		...(kept.held === "line" || kept.held === "start"
+			? { held: kept.held }
+			: {}),
+	};
+}
+
+/**
+ * Forget that `session` was told the person has their say first: as
+ * it ends, or once what it did not write says a cell asked for its
+ * work.
+ */
+export function dropTold(dir: string, session: string): void {
+	const file = remainsFile(dir, session);
+	if (file !== undefined) rmSync(`${file}.told`, { force: true });
+}
+
 /**
  * Forget that `session` put its remains and laid its row, and the say
  * the person gave on it, as it ends or carries on: one say stands for
- * one end.
+ * one end. That it was told the say is theirs is kept: carrying on
+ * unsays nothing of whose its work is.
  */
 export function dropRemains(dir: string, session: string): void {
 	const file = remainsFile(dir, session);
