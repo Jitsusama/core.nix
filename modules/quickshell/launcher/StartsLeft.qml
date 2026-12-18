@@ -133,8 +133,23 @@ Scope {
 
     // A key of his read the cell at `address`: he went to it from here, said
     // or answered something to it, typed a line in its own window or cleared it.
-    function visited(address) {
-        keep(StartsLeft.without(held, address));
+    // By the `road` its caller names: his Return or his d on its row ("row"),
+    // or a line he typed ("typed"). Told with none, as Agents tells every act
+    // of his on a session (its onVisited), it's the row's own Return while
+    // that goes, and otherwise a key of his elsewhere than the row, which
+    // the journal says (leaves).
+    function visited(address, road) {
+        leaves(StartsLeft.without(held, address), road ?? StartsLeft.roadOf(address, returning));
+    }
+    // The cell left his Return on its row is going to, while it goes
+    // (goToLeft): Go To tells he was at it before it returns.
+    property string returning: ""
+    // `next` is kept in place of what's held, and the journal says of each
+    // cell left that goes by it, by `road`, why its row went from For You,
+    // where no key of his on the row took it (StartsLeft.goneSaid).
+    function leaves(next, road) {
+        StartsLeft.goneSaid(held, next, road).forEach(line => console.info(line));
+        keep(next);
     }
 
     // Those running and parked, as a cell left is judged still to stand.
@@ -216,7 +231,8 @@ Scope {
     // so at its side, in the muted ink a cell out of reach wears. d clears it
     // from what's kept too, so one that can never be told ended goes at his word.
     function leftRow(one, out, there) {
-        const clear = clears(`started:${one.address}`, () => root.visited(one.address), one);
+        const clear = clears(`started:${one.address}`,
+            () => root.visited(one.address, "row"), one);
         const goes = agents.thing({
             key: "verb:agent:switch",
             verb: Words.verb("verb:agent:switch"),
@@ -263,7 +279,14 @@ Scope {
     // since is said gone, as a Go To that finds nobody is (Launcher.qml's
     // toldGone), and held no more: a press must never do nothing.
     function goToLeft(one) {
-        if (agents.goToFor(one.address) !== null)
+        returning = one.address;
+        let went = false;
+        try {
+            went = agents.goToFor(one.address) !== null;
+        } finally {
+            returning = "";
+        }
+        if (went)
             return;
         const end = StartsLeft.unfound(one, sessions(), Sessions.heard);
         if (end !== "gone") {
@@ -272,7 +295,7 @@ Scope {
             return;
         }
         agents.launcher?.toldGone?.();
-        visited(one.address);
+        visited(one.address, "row");
     }
     // Starts `one` again, a start that failed, from its row (failedRow): forgotten as
     // made unless it may have started (StartsLeft.forgets), so his Return there starts
@@ -391,7 +414,7 @@ Scope {
         StartsLeft.held(held).filter(each => those.includes(each.one.address)).forEach(each => {
             console.info("Now: read by a line he typed in its own window: "
                 + `${Presented.quoted(each.key)} typed ${When.clock(spoke(each.one.address))}`);
-            visited(each.one.address);
+            visited(each.one.address, "typed");
         });
     }
     Connections {

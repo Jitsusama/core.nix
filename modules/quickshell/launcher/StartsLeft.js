@@ -178,14 +178,40 @@ function wentTo(kept, addresses, at) {
         ? kept.map(one => (there(one) ? Object.assign({}, one, { there: at }) : one)) : kept;
 }
 
-// Which road a visit told of the cell at `address` came by.
-function roadOf(_address, _returning) {
-    return "reached";
+// The road a visit told of the cell at `address` came by, which the telling
+// doesn't say (Sessions.qml's visited names only whose it was): "row" while
+// his Return on its own row goes to the cell at `returning` (StartsLeft.qml's
+// goToLeft), a key of his on the row; else "reached", a key of his
+// elsewhere than the row, as a Go To from another row or the talk line, a
+// Talk, a Wake or an answer to what it asks.
+function roadOf(address, returning) {
+    const row = capitals(returning);
+    return row !== "" && capitals(address) === row ? "row" : "reached";
 }
 
-// What the journal says of each cell left that `kept` holds and `next` no more.
-function goneSaid(_kept, _next, _road) {
-    return [];
+// What the journal says of a row gone with no key of his on it, by the road
+// it went, of the cell at `address`: the row named as the lines that count
+// For You's rows name it, by its feed and its key (held). The count of
+// what's to look at moved in the journal with no line saying why (the row
+// that left his count unwritten, 18 December).
+const WENT = {
+    reached: address => "launcher: the row of a cell he left goes from For You, since a key "
+        + `of his elsewhere than the row reached its cell: given:on:waiting:started:${address}`
+};
+
+// What the journal says of each cell left that `kept` holds and `next` holds
+// no more, the oldest first, gone by `road`: a sentence each for a road
+// WENT names, and none for any other. "row", his Return or his d on the
+// row, is a key of his on it, which the launcher says as it's pressed, and
+// "typed", a line in the cell's own window, has a line of its own
+// (StartsLeft.qml's typed). One left again at its address is held still.
+function goneSaid(kept, next, road) {
+    if (!Object.keys(WENT).includes(road)) {
+        return [];
+    }
+    const stays = one => next.some(each => whole(each)
+        && capitals(each.address) === capitals(one.address));
+    return kept.filter(one => whole(one) && !stays(one)).map(one => WENT[road](one.address));
 }
 
 // When he last wrote in a session, in milliseconds, as its `presence` says
