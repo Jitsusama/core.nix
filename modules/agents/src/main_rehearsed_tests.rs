@@ -256,3 +256,79 @@ fn a_hands_answer_kept_is_handed_its_session_as_a_rehearsals() {
         "the loop wasn't told how handing it went as a rehearsal's"
     );
 }
+
+/// A want of his, served of an unheard session at SKIFF's address,
+/// the one a rehearsal's ask is held under: sessions of one hypha
+/// share an address.
+fn his_at_skiffs() -> Wants {
+    let his = Wants::default();
+    let want = json!({"kind": wants::KIND, "address": "SKIFF", "unheard": true,
+        "answers": {"want": "which", "choices": [{"value": "ebb"}]}});
+    let _ = his.hold([&want].into_iter(), 0);
+    his
+}
+
+/// His pick on a row of his own is taken as it ever was though a
+/// rehearsal's ask stands under the same address, whether the pick
+/// names his want or none: told apart by the address alone, it was
+/// refused him as a rehearsal's, neither kept nor sent, for as long
+/// as both stood.
+#[test]
+fn his_pick_reaches_his_want_though_a_rehearsal_asks_under_its_address() {
+    let shell: Proof = |_| Ok(());
+    let picks = [
+        ("rehearsed-beside-named", Some("which")),
+        ("rehearsed-beside-unnamed", None),
+    ];
+    for (name, named) in picks {
+        let by = (Some(shell), NO_SITES, NO_PORTAL);
+        let stood = stood_by(name, by, his_at_skiffs());
+        let held = [skiffs(true)];
+        let _ = stood.rehearsals.hold_rehearsed(held.iter(), &[], NOON);
+        let mut pick = answer();
+        if let Some(named) = named {
+            pick["want"] = json!(named);
+        }
+        let answered = asked_alone(&stood.socket, &pick);
+        let _ = std::fs::remove_dir_all(&stood.folder);
+        assert_eq!(answered["kept"], "SKIFF", "naming {named:?}: {answered}");
+        assert_eq!(
+            told_of(&stood.heard),
+            (vec![], true),
+            "naming {named:?}, as (what the loop was told of a rehearsal, whether of his)"
+        );
+    }
+}
+
+/// With both standing under one address, an answer from a program
+/// that is no surface goes by the want it names: the rehearsal's
+/// takes the hand's road, and his own is his as it ever was, so a
+/// rehearsal swallows no program's answer to what he is asked.
+#[test]
+fn a_programs_answer_beside_a_rehearsal_goes_by_the_want_it_names() {
+    let theirs = format!("question@{AT}");
+    let named = [
+        (
+            "rehearsed-by-want-theirs",
+            theirs.as_str(),
+            (vec!["kept-answer"], false),
+        ),
+        ("rehearsed-by-want-his", "which", (vec![], true)),
+    ];
+    for (name, want, told) in named {
+        let by = (Some(NO_SHELL), NO_SITES, NO_PORTAL);
+        let stood = stood_by(name, by, his_at_skiffs());
+        let held = [skiffs(true)];
+        let _ = stood.rehearsals.hold_rehearsed(held.iter(), &[], NOON);
+        let mut hands = answer();
+        hands["want"] = json!(want);
+        let answered = asked_alone(&stood.socket, &hands);
+        let _ = std::fs::remove_dir_all(&stood.folder);
+        assert_eq!(answered["kept"], "SKIFF", "naming {want}: {answered}");
+        assert_eq!(
+            told_of(&stood.heard),
+            told,
+            "naming {want}, as (what the loop was told of a rehearsal, whether of his)"
+        );
+    }
+}

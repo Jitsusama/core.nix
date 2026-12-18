@@ -26,6 +26,12 @@
 //! of those. A choice that bids of a post in his name is refused
 //! too: nothing a rehearsal does is done in his name.
 //!
+//! An answer names a session by its address, and sessions of one
+//! hypha share one, so an ask of his may stand under the address a
+//! rehearsal's is held under. No answer of his is refused or taken
+//! for a rehearsal standing beside it (`Asks::takes`): an answer is a
+//! rehearsal's only where it can be none of his.
+//!
 //! Where the two words of a rehearsal disagree, all its session asks
 //! is his as any want is, and the journal says the disagreement once
 //! while the daemon runs (`Rehearsals::weighs`).
@@ -36,8 +42,10 @@
 //! - A rehearsal's ask can't be put off: Not Now finds only his.
 //! - The node's taking of a hand's answer is read by the keep at the
 //!   next turn that moves something, where his is read at the next.
-//! - Its session's drawer still says what it asks, as it says any
-//!   want that is not his; its row says nothing of it.
+//! - An answer that names no want, from a program that is no surface
+//!   of his, sent while no ask of his stands under its address, is
+//!   taken as the rehearsal's, where it was refused as answering
+//!   nothing: a program that names its want never meets it.
 
 use std::collections::{BTreeSet, HashMap};
 use std::os::unix::net::UnixStream;
@@ -50,7 +58,7 @@ use serde_json::{Value, json};
 
 use super::kept::{Give, Kept, quoted};
 use super::{KIND_AT_MOST, PLACE, PutOff, SAID_FOR_MS, Said, Wants, pressed, whose};
-use crate::address::asked_by;
+use crate::address::{asked_by, capitals};
 use crate::asker;
 use crate::clock;
 use crate::joels::rehearsed::{self as judged, Fault, Rehearsed, WORD};
@@ -276,6 +284,53 @@ fn a_hand(proofs: [Result<(), String>; 3]) -> Result<(), String> {
     Ok(())
 }
 
+/// The asks an answer is told apart by: what rehearsals ask and what
+/// the person is asked, each as the daemon holds it served.
+#[derive(Clone, Default)]
+pub struct Asks {
+    /// What rehearsals ask.
+    pub theirs: Wants,
+    /// What the person is asked.
+    pub his: Wants,
+}
+
+impl Asks {
+    /// What rehearsals ask, `theirs`, beside what he is asked, `his`.
+    #[must_use]
+    pub fn of(theirs: Wants, his: Wants) -> Self {
+        Self { theirs, his }
+    }
+
+    /// Whether the answer `said` to `address`, in capitals, is to what
+    /// a rehearsal asks. One that names a want goes by its id: his
+    /// wherever an ask of his under that address offers it, the same
+    /// id on both being his, and the rehearsal's only where its ask
+    /// alone does. One that names none is his wherever an ask of his
+    /// is held under that address, served or kept, and the
+    /// rehearsal's only where none is. A press of his on a row of his
+    /// own was refused as a rehearsal's while both stood, by the
+    /// address alone (a reading of the head that first kept them
+    /// apart, 2026-12-18).
+    fn takes(&self, said: &Value, address: &str) -> bool {
+        match said["want"].as_str().filter(|named| !named.is_empty()) {
+            Some(named) => {
+                !offers(&self.his, address, named) && offers(&self.theirs, address, named)
+            }
+            None => self.theirs.asks_under(address) && !self.his.asks_under(address),
+        }
+    }
+}
+
+/// Whether an ask `wants` hold under `address`, in capitals, offers
+/// answers to the want `named`: its first, or one beside it.
+fn offers(wants: &Wants, address: &str, named: &str) -> bool {
+    let held = wants.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let named = json!(named);
+    let under = |one: &&Value| one["address"].as_str().map(capitals).as_deref() == Some(address);
+    let mut asks = held.records.iter().filter(under);
+    asks.any(|one| super::offered(one, &named)["want"] == named)
+}
+
 /// What the daemon answers the answer `said`, sent over `stream`,
 /// where it is to what a rehearsal asks, held among the `presses`,
 /// now: refused unless what asked is a hand (`a_hand`, of what the
@@ -286,8 +341,7 @@ fn a_hand(proofs: [Result<(), String>; 3]) -> Result<(), String> {
 /// to keep. The journal says each in one line, bounded as a
 /// rehearsal's lines are: that a hand answered and no key of his,
 /// and what became of it. None for any other ask, and for an answer
-/// to a session no rehearsal's ask is held under, which is his to
-/// answer.
+/// that is his to answer (`Asks::takes`).
 pub fn answer(
     presses: &Presses,
     said: &Value,
@@ -306,7 +360,7 @@ pub fn answer(
 /// What [`answer`] answers at `now`, of what `by` makes of the
 /// connection, with the journal's lines of it.
 fn answered(
-    wants: &Wants,
+    asks: &Asks,
     said: &Value,
     (node, told, now): (Option<&Path>, &mpsc::Sender<Heard>, u128),
     by: impl FnOnce() -> [Result<(), String>; 3],
@@ -315,9 +369,10 @@ fn answered(
         return None;
     }
     let address = asked_by("answer", &said["address"]).ok()?;
-    if !wants.asks_under(&address) {
+    if !asks.takes(said, &address) {
         return None;
     }
+    let wants = &asks.theirs;
     let at = i64::try_from(now).unwrap_or(0);
     let date = clock::text_of(at);
     let (answer, how) = if let Err(why) = a_hand(by()) {

@@ -208,7 +208,7 @@ fn stood_by(name: &str, by: (Option<Proof>, Proof, Proof), wants: Wants) -> Stoo
         told.clone(),
         Some(at_node.clone()),
         Routes::default(),
-        (landings.clone(), wants),
+        (landings.clone(), wants.clone()),
         folder.join("feedback"),
     );
     let kept = folder.join("kept.json");
@@ -231,7 +231,7 @@ fn stood_by(name: &str, by: (Option<Proof>, Proof, Proof), wants: Wants) -> Stoo
         shell: shell.unwrap_or(by_the_shell.shell),
         sites,
         portal,
-        rehearsals: rehearsals.clone(),
+        rehearsals: wants::rehearsed::Asks::of(rehearsals.clone(), wants),
         ..by_the_shell
     };
     sprouts_for_the_shell(

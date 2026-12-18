@@ -2381,7 +2381,13 @@ finds itself doing one of those asks for the row instead.
   the field: where the two words disagree, all its session asks is
   served as wants are. An `answer` to one is taken only from a program
   that is no surface of his, and refused (`refused`) from the shell,
-  the sites' server and a portal. What rehearsals ask is kept in
+  the sites' server and a portal. Sessions of one hypha share an
+  address, so an `answer` is a rehearsal's only where it can be none
+  of his: one that names a `want` goes by that id, his wherever an ask
+  of his under that address bears it and the rehearsal's only where
+  its ask alone does, and one that names none is his wherever an ask
+  of his is served under that address. The drawer of a rehearsal's
+  session says nothing of what it asks. What rehearsals ask is kept in
   `wants-rehearsed.json`, beside the file of his asks and never in it
   (`wants/rehearsed.rs`).
   The older top level, `agents-top`, and its summary, `summary:agents`,
