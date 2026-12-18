@@ -44,6 +44,7 @@ import {
 } from "../../lib/internal/quest/documents/unticked-at-seal.ts";
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
+import { rehearsalApart } from "../../lib/internal/quest/rehearsal-apart.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
@@ -515,6 +516,9 @@ async function dispatch(
 	if (ignored) return ignored;
 	const elsewhere = refuseUndoElsewhere(params, state.questsRoot);
 	if (elsewhere) return elsewhere;
+	// A rehearsal takes up and changes only the hyphae it germinated.
+	const apart = rehearsalApart(params, state, logOf(ctx), ctx.cwd);
+	if (apart) return refuse(apart);
 	switch (params.action) {
 		case "create":
 			return create(state, pi, ctx, params, signal);

@@ -22,6 +22,7 @@ import {
 } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { keepLayoutFaults } from "../../../lib/internal/quest/discovery/layout-faults.ts";
 import { setJournalSession } from "../../../lib/internal/quest/fields/structural-journal.ts";
+import { standsApart } from "../../../lib/internal/quest/rehearsal-apart.ts";
 import {
 	forgetDoing,
 	keepDoingSaid,
@@ -58,6 +59,7 @@ import {
 	resolveStartup,
 	type StartupResolution,
 	sayFirstWords,
+	unloadQuest,
 } from "../lifecycle.ts";
 import { recentSessionHints } from "../lookup.ts";
 import { sayPeersOnStartup } from "../peers.ts";
@@ -88,6 +90,28 @@ import {
 } from "../verbs/shared.ts";
 import { keepQuestWeights } from "../weights.ts";
 import { updateScoreboard } from "./scoreboard.ts";
+
+/**
+ * Put down the quest a start found by the folder it stands in, where
+ * the session is a rehearsal and its log says it germinated neither
+ * that quest nor one above it (lib/internal/quest/rehearsal-apart.ts):
+ * a rehearsal's asks reach no person, so it takes up no work that
+ * stood before it. Answers the quest left down, or nothing where the
+ * start keeps what it found. Nothing is recorded on the quest yet, so
+ * nothing of it changes; the session starts on none, and is told why
+ * by the refusal of whatever it then asks of that quest.
+ */
+export function leftStandingAtStart(
+	state: QuestState,
+	ctx: ExtensionContext,
+	source: StartupResolution["source"],
+): string | undefined {
+	const found = state.questId;
+	if (source !== "cwd" || !found) return undefined;
+	if (!standsApart(state.questsRoot, found, logOf(ctx))) return undefined;
+	unloadQuest(state);
+	return found;
+}
 
 /**
  * Record this session on the quest it loaded, as its start does, so
@@ -237,6 +261,7 @@ export function followSessionLife(
 			// loaded quest and focused document), then the cwd for a
 			// fresh session launched inside a quest or its tree.
 			const { source } = resolveStartup(state, pi, ctx, hints, behind);
+			leftStandingAtStart(state, ctx, source);
 			if (state.questId !== had) {
 				refreshQuests(state.questsRoot, [state.questId]);
 			}

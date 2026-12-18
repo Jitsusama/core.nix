@@ -8,13 +8,13 @@
  * it split from, and the first words say which cell asked.
  *
  * Once only. A start that finds a quest loaded says nothing; one that
- * finds a quest already marked as this sprout's, or already holding its
- * link, loads that one and makes none, so a replayed environment or a
- * known page never makes a second. Only a seed with its own id can be
- * marked. Whatever goes wrong before the quest exists leaves the node's
- * prose words to be said, as before; once it exists, the words say it.
- * And only by a session that has not begun: a start made again on a
- * conversation is handed the same seed, and does none of this
+ * finds a quest marked as this sprout's, or holding its link, loads it
+ * and makes none, so a replay or a known page never makes a second; a
+ * rehearsal reads no link and joins none (quest/rehearsal-apart.ts).
+ * Only a seed with its own id is marked. What fails before the quest
+ * exists leaves the node's prose to be said; once it exists, the words
+ * say it. And only by a session that has not begun: a start made again
+ * on a conversation is handed the same seed, and does none of this
  * (`hushReplayedSprout`), whether or not it restored a quest.
  *
  * A sprout's first words, the node's prose and every word this start
@@ -58,6 +58,7 @@ import {
 	SPLIT_FROM,
 	splitFromOf,
 } from "../../../lib/internal/quest/fields/split-from.ts";
+import { seedRead } from "../../../lib/internal/quest/rehearsal-apart.ts";
 import {
 	begunIn,
 	keepSeed,
@@ -74,7 +75,6 @@ import {
 	seedAskText,
 	sproutAlias,
 	sproutedWords,
-	sproutSeedFrom,
 	titleFromWords,
 	toldSaid,
 	unrecordedSaid,
@@ -156,7 +156,7 @@ export async function startSprouted(
 	// Kept before anything can fail: a start made again on this
 	// conversation may be handed no seed, and is known as a sprout's
 	// by this one.
-	if (sproutSeedFrom(raw)) {
+	if (seedRead(raw)) {
 		keepSeed(
 			seedLog(ctx, (type, data) => pi.appendEntry(type, data)),
 			raw,
@@ -190,7 +190,7 @@ async function sprouted(
 	if (hints.firstWords && startWordsOf(hints.firstWords) === undefined) {
 		hints.firstWords = started(hints.firstWords);
 	}
-	const seed = sproutSeedFrom(hints.sprout);
+	const seed = seedRead(hints.sprout);
 	if (!seed) return;
 	// A told left out would leave a session that lost its zone looking
 	// like one started before seeds told it, so the host's log says so.
@@ -635,7 +635,7 @@ export function hushReplayedSprout(
 ): void {
 	const hints = pendingWords(ctx).hints;
 	const handed = hints?.sprout;
-	const seed = sproutSeedFrom(handed);
+	const seed = seedRead(handed);
 	if (!hints || !handed || !seed) return;
 	const log = seedLog(ctx, write);
 	if (!state.questId && !begunIn(log.entries)) return;

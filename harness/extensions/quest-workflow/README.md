@@ -412,6 +412,29 @@ shipped and tested.
   says how), and its later starts leave the hypha down. A refusal
   over a cell on another machine names that machine and says to
   ask again.
+- **A rehearsal keeps to its own hyphae**: a session its node says
+  was started as a rehearsal asks no person, so work it took up
+  could wait on one who is never asked. The tool's dispatch refuses
+  it every act that is not a read where a hypha the act names in
+  `id`, `leading` or a tie's `ref`, or with no `id` the one it has
+  loaded, is neither one the session germinated nor a ramus under
+  one: `extend`, `germinate` under it, `tie`, `inoculate`,
+  `session-attach`, `rebranch`, `journal`, `autolyse` and the rest,
+  and `mesh_sprout`'s ramus, which is germinated through the same
+  dispatch. An act that changes hyphae it does not name
+  (`budget-sweep`, a rank, `reopen-sessions` with `force`) is
+  refused whole, and an act added later is refused there until it
+  is listed as a read. `retract`, `untie` from its own hypha and
+  any dry run stay free. Each refusal says why and the way on: a
+  hypha of its own, germinated with no `leading`. A session's log
+  keeps what it germinated, a `hypha-germinated` entry a hypha, so
+  a reload and a move keep it; a hypha germinated before the
+  session ran this is read as another's. Its sprout's start reads
+  its seed's link as words alone, so it joins no hypha holding the
+  link and marks its own with none, and a start that finds a hypha
+  by its folder loads it only where the session germinated it
+  (`lib/internal/quest/rehearsal-apart.ts`). Once the session is no
+  rehearsal none of this refuses anything.
 - **Terminal spawn**: `inoculate`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and

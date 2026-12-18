@@ -17,7 +17,9 @@ each in turn, so it reads as the extension's table of contents.
 - `turns.ts`: what's kept current turn by turn: the plan's progress for
   away-workflow, the loaded hypha's slice and the budget.
 - `session.ts`: a session's life on its hypha, from its start's
-  loading, recording and hint to its shutdown's stamps and release.
+  loading, recording and hint to its shutdown's stamps and release;
+  a rehearsal's start puts down a hypha it found by its folder and
+  did not germinate.
 - `scoreboard.ts`: the loaded hypha's line on screen, and the row
   under it for its purpose in a narrow window.
 - `purpose-shown.ts`: what the hypha's cell is for, read from its

@@ -20,7 +20,9 @@ of every session is here.
 - `membership.ts`: which hyphae a session belongs to, checked: the
   audit, the dead sessions and the repair plan.
 - `sprout-start.ts`: a sprout's start, which makes its hypha from the
-  seed the node handed it, waiting on its link's page.
+  seed the node handed it, waiting on its link's page. A rehearsal's
+  reads the link as words alone, so it joins and marks no hypha by it
+  (`lib/internal/quest/rehearsal-apart.ts`).
 - `seeded-hypha-end.ts`: the hypha a sprout's start made goes as
   abandoned when its session quits, where a cell asked the start,
   nobody is behind it and nothing was written under it.

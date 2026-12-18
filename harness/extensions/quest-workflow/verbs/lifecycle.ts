@@ -36,6 +36,7 @@ import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/fro
 import { sweepJourney } from "../../../lib/internal/quest/documents/journey-sweep.ts";
 import { nextRank } from "../../../lib/internal/quest/fields/ranking.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
+import { keepGerminated } from "../../../lib/internal/quest/rehearsal-apart.ts";
 import { GERMINATED } from "../../../lib/internal/quest/sessions/made-aside.ts";
 import { formatRelativeAge } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
@@ -324,6 +325,7 @@ export async function create(
 	}
 	mkdirSync(dir, { recursive: true });
 	atomicWriteFile(path, body);
+	keepGerminated(pi, id);
 	splitWasSaid(pi, said);
 	// The scaffold writes its first entry into the README, as core's
 	// does; move it to the Journey file so the quest is born in shape.

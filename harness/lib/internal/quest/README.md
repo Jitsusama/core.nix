@@ -24,7 +24,7 @@ what changes together:
 - `re-id/`: giving an ended hypha its new long id, `HYPH-` where it
   was `QEST-`, with every mention of it in its own record.
 
-Nine files stay at the top. `io.ts` (atomic writes and the hypha lock),
+Ten files stay at the top. `io.ts` (atomic writes and the hypha lock),
 `dates.ts` and `status.ts` serve most of the folders. `lock-folder.ts`
 names the hypha lock folder in the login's runtime folder and judges
 it, for the lock and for the fence, which binds it through.
@@ -40,3 +40,7 @@ read of what a session's own shell laid under the attachments without
 it, which the record watch calls after each call. `seal-yes.ts` says
 what a yes to a close held for the person's word would be a yes to,
 and what refuses the close in a rehearsal, where nobody is asked.
+`rehearsal-apart.ts` holds a rehearsal to the hyphae its session
+germinated: what refuses an act of the tool on any other, how its
+sprout reads a seed's link, and the log entry that keeps what a
+session germinated.

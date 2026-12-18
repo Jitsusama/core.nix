@@ -32,16 +32,25 @@ export type Asked = Parameters<typeof handle>[3];
  * session, as a new harness laid on its machine does, answering the
  * row and the picks of the process that follows. `takesBack` is the
  * session taking back an act it holds for their word, by its name.
- * Its verbs reach pi through `pi`, which runs nothing unless a test
- * gives one that does.
+ * Its verbs reach pi through `given`, which runs nothing unless a
+ * test gives one that does; the one made where none is given writes
+ * what a verb appends into the session's log, as pi does, so the log
+ * says what the session germinated.
  */
 export function theirSession(
 	root: string,
 	lines: readonly string[],
 	shown: boolean,
-	pi: ExtensionAPI = fakePi(),
+	given?: ExtensionAPI,
 ) {
 	const sessionManager = SessionManager.inMemory(root);
+	const pi =
+		given ??
+		fakePi({
+			appendEntry: (customType: string, data?: unknown) => {
+				sessionManager.appendCustomEntry(customType, data);
+			},
+		});
 	for (const content of lines) {
 		sessionManager.appendMessage({
 			role: "user",
