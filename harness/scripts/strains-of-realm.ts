@@ -28,7 +28,9 @@
  *   node scripts/strains-of-realm.ts [--day YYYY-MM-DD]
  *
  * Without a day it reads the UTC day before today. The daily measure
- * run by a timer ends on the same reading (`measure.ts`).
+ * run by a timer ends on the same reading (`measure.ts`). A machine
+ * no daily measure runs on writes its own day as a session there
+ * closes one (`idle-cells.ts --sums`).
  */
 
 import { readFileSync } from "node:fs";

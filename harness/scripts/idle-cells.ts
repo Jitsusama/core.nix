@@ -19,8 +19,10 @@
  * `--sums` it writes the day as a few sums where the machine keeps
  * them to be taken home (`idle-cells-day.ts`), and prints no report.
  * Having written them it writes the day's waits on one named cell or
- * machine (`waits-on-one.ts`) and the asks that reached the person
- * (`asks-of-realm.ts`) where a run from another machine reads them:
+ * machine (`waits-on-one.ts`), the asks that reached the person
+ * (`asks-of-realm.ts`) and the strains its sessions sensed of
+ * themselves (`strains-of-realm.ts`) where a run from another machine
+ * reads them:
  * a session starts `--sums` for a closed day on a machine no daily
  * measure runs on, and those counts have no other start there. It
  * says beside the sums which of them it offered (`idle-day.ts`).
@@ -74,6 +76,7 @@ import {
 	type WakeBy,
 } from "./idle-cells-log.ts";
 import { type RealmRead, readRealms, realmLine } from "./idle-cells-realm.ts";
+import { strainsOfDay } from "./strains-of-realm.ts";
 import { shareClosedDay } from "./waits-on-one.ts";
 
 const DAY_MS = 86_400_000;
@@ -764,6 +767,7 @@ async function main(): Promise<void> {
 			const shared = shareClosedDay(day, [
 				closedAsks(day, now),
 				askedOfDay(day).counted,
+				strainsOfDay(day).counted,
 			]);
 			sayOffered(idleDayPath(day), shared);
 			console.log(shared.trimEnd());
