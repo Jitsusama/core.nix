@@ -9,6 +9,9 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `posts-for-the-person-behind.test.ts`: a session the person is
   behind, by a line of theirs in its log or its node's word of its
   start, and one nobody is behind.
+- `keeps-who-is-behind-its-start.test.ts`: a start writes its
+  node's yes of who is behind it to the session's log, once, so a
+  session carried to another machine is still theirs there.
 - `posts-by-what-he-bid.test.ts`: what the person bid of a post on
   a change, and arranged with its author, as the session's node
   lists them: a post that goes, one held, and what lifts a hold.

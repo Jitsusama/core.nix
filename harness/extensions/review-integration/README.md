@@ -369,9 +369,15 @@ else they say. A turn the harness began, what pi's command line
 handed it and a subagent's log are no line of theirs. A start
 writes what it was handed to its log, so a pi started again by
 that log reads the same words as nobody's, and a roll says whether
-they spoke in the log it left. A start its node says has no person
-is nobody's ask. Where a node can be asked of the start, a log
-from before starts were kept has its first line left out, and a
+they spoke in the log it left. A start asks its node once who is
+behind it and writes a yes to its log too (`start-behind.ts`), read
+before a node is asked: a node speaks of the hold a session runs
+in, and a session carried to another machine runs in a hold nobody
+asked, so until 18 December 2026 a review they started from their
+launcher was refused as nobody's once its session had moved. A
+roll carries that word to the fresh log. A start its node says has
+no person is nobody's ask, whatever its log keeps. Where a node
+can be asked of the start, a log from before starts were kept has its first line left out, and a
 roll from before says nothing. A session nobody is behind is held
 to the list; its refusal tells it to say what it would post to the cell
 that asked for its work or to the session that started it, and never to have
