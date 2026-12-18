@@ -150,7 +150,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
+| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, or the clearing, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Keyed": {"address", "machine"}}` | `{"Keyed": {"again_s"}}`, from the program the machine declares as `proves_keys`, of a cell the node lists (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles", "joins_back", "carries_starts"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
@@ -10061,9 +10061,11 @@ that is a count; it says `cleared` only as `true`, and no `value` or
 `cleared` beside any other act, or none, is refused as a `want`
 there is. The node writes a cleared answer and wakes a parked
 session for it as it does any answer, bearing who asked as any does.
-It grants nothing. It is no pick of a shown choice, so a node asked
-to pass one on for another machine's session turns it back (The
-Person's Marks, `SteerPassed`). It is no line the person typed,
+It grants nothing. It is no pick of a shown choice, and a node asked
+to pass one on for another machine's session passes it on as it
+does a pick, on terms of a clearing's own (The Person's Marks,
+`SteerPassed`); a node from before this turns it back as no pick.
+It is no line the person typed,
 since `typed` is said only of words. And the command a node runs for
 a secret ask (A Worker's Secret Ask) is neither answered nor ended
 by it. A node from before this word refuses it, at a link's far end

@@ -15,8 +15,8 @@ The parts of `../steer.rs` kept apart from it:
   takes to another machine is handed to it bearing the surface, and
   the link's end takes that off its words to say on its frame. So
   is the machine a steer's session lives on, where the link's far
-  end is to pass the steer on, and whether a steer is a pick, which
-  alone is passed on.
+  end is to pass the steer on, and whether a steer is a pick or a
+  clearing, which alone are passed on, each named by its own word.
 - `marked.rs`: a steer's file written into an inbox in two steps,
   its bytes first and its name after, so whoever writes it can have
   its node mark it between them, a steer's file named and summed
