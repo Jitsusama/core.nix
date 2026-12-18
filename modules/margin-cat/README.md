@@ -369,13 +369,18 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its canter, then its landing. At its
-gallop and its race a gap between tops is under a stride, and it takes
-it in that one (`Follows.strides`; E6N55C, 2026-12-18): off its push,
+its trot, then its landing. From its
+run of four pixels a frame up a gap between tops is taken in its
+stride (`Follows.strides`; E6N55C, 2026-12-18): off its push,
 its flying drawing over the gap four pixels up, down on its forelegs
-three frames, gathered and on, no frame slower than it came. It stood
-seven frames in its landing at each, stopped dead from its race, and a
-long run across his thirds was three runs. Its
+three frames, gathered and on, no frame slower than it came. At its
+run, where the gap nearest her lies on his thirds, that is a bound in
+three, its push as long as its flight and its forelegs down four
+frames, since one drawing held a quarter of a second there would read
+as a slide. It stood seven frames in its landing at each gap, stopped
+dead from its race, and squatted and hopped a second from her, the
+stutter in the one place he looks (a real niri, 2026-12-18). In over
+the screen's edge it comes in that stride too. Its
 pack hangs across its trunk, so nothing stands over its head and the
 three have eleven rows clear over each with a letter in its jaws: on
 his laptop a top window's top is one of its squares under the screen's,
