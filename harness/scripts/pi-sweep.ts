@@ -94,7 +94,11 @@
  * the ones long let go, a bounded pass at a time; and it says, in
  * the journal alone, what that pass took or why it took none, what
  * those folders hold and what each bounded pass last took
- * (extensions/work-integration/sweep-passes.ts). Last, on a cloud
+ * (extensions/work-integration/sweep-passes.ts). Then it takes the
+ * temporary folder, where those lie apart from the scratches, of
+ * each hypha that is sealed and that no session here runs or is
+ * parked on, a day after its last write
+ * (pi-sweep-temps.ts). Last, on a cloud
  * machine, it lists the folders a start made sessions under the
  * trees, takes an ended session's that nobody stands in after its
  * capture, sets one aside whole with a note where it holds more than
@@ -120,6 +124,9 @@
  * lists every folder under the trees (work-integration/sweep-folders.ts).
  * Given `--session-folders` it makes that last pass alone, and given
  * `--session-folders=list` the pass lists and takes none. Given
+ * `--temp-folders` it makes the pass over sealed hyphae's temporary
+ * folders alone, and given `--temp-folders=list` that pass lists
+ * and takes none. Given
  * `--session-folders-back=NAME` it sweeps nothing and gives the
  * folder of that name, set aside by a pass, back to where it stood,
  * for the living session its PI_SESSION_ID names. `--hypha-trees` and
@@ -134,7 +141,6 @@ import { pathToFileURL } from "node:url";
 import {
 	forgetTrees,
 	liveQuestClaims,
-	questStatusesAt,
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
@@ -197,6 +203,7 @@ import {
 } from "../lib/core/work/watched-provider.ts";
 import { unattendedExec } from "../lib/internal/sandbox/unattended-exec.ts";
 import { hyphaTreesAsked, hyphaTreesRun } from "./pi-sweep-hypha-trees.ts";
+import { questStatusesNow, tempsAsked, tempsRun } from "./pi-sweep-temps.ts";
 
 /** The setting that names the modules giving providers other than git. */
 const PROVIDER_MODULES = "PI_SWEEP_PROVIDERS";
@@ -718,22 +725,6 @@ function restsAfterASweep(env: NodeJS.ProcessEnv): boolean {
 	return own !== undefined;
 }
 
-/**
- * Each quest's status for the count of scratch folders, read where
- * the sweep read its claims, or nothing where the quests can't be
- * found or can't all be read: the count then calls no folder a
- * finished quest's or nobody's.
- */
-async function questStatusesNow(): Promise<
-	ReadonlyMap<string, string> | undefined
-> {
-	try {
-		return questStatusesAt(await questsRootNow());
-	} catch {
-		return undefined;
-	}
-}
-
 /** What an error says, whatever was thrown. */
 function said(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -766,6 +757,8 @@ if (import.meta.main) {
 	// Asked for alone, or to give a folder back, its failing is the run's.
 	const alone = lanesAlone(process.argv.slice(2), asking, tell);
 	if (alone !== undefined) process.exit(await alone);
+	const temps = tempsAsked(process.argv.slice(2));
+	if (temps !== undefined) process.exit(await tempsRun(temps.listOnly, tell));
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	/** The pass over the trees of hyphae nobody will come back to. */
@@ -788,6 +781,7 @@ if (import.meta.main) {
 	// folders under a cloud machine's trees.
 	if (swept.end !== "skipped") {
 		await passesAfterSweep(began, process.env, tell, questStatusesNow);
+		await tempsRun(false, tell);
 		await lanesTold(asking(), tell);
 		await hyphaTrees();
 	}

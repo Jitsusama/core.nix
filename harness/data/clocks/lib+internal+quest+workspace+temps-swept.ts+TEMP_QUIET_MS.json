@@ -1,0 +1,7 @@
+{
+	"name": "TEMP_QUIET_MS",
+	"where": "lib/internal/quest/workspace/temps-swept.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long nothing in a sealed hypha's temporary folder, the folder itself among it, may have been written before the sweep's pass takes it. A day, so a command a session left running as its hypha was sealed has written its last, and a sealing undone within the day finds its temporary folder as it left it."
+}

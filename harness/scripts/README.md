@@ -26,7 +26,8 @@ asked for and whether each came up, for each harness laid
 share bounded, in the temporary folder and in the login's runtime
 folder, which a session starts as a run of its ends
 (`age-compiled-code.ts`), the host rollout tools, the work-tree sweep a timer runs
-outside the hosts, with the pass it ends on over the trees of hyphae
+outside the hosts, with its pass over sealed hyphae's temporary
+folders (`pi-sweep-temps.ts`) and the pass it ends on over the trees of hyphae
 nobody will come back to (`pi-sweep-hypha-trees.ts`), the readers a mycelium node runs for an ask it was
 sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line

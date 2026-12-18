@@ -317,8 +317,9 @@ arrival would refuse of that session's trees (`lands.ts`,
 room and fence, and `stands-there.ts` for what an arrival and that
 ask both read of a tree's place before anything is written there),
 an ended hypha's scratch taken away where its node couldn't empty it
-(`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
-owner closed to itself),
+(`shed-ended.ts`, whose taking of a temporary folder that lies
+apart the machine's own sweep of those asks too, and `opened-own.ts`
+for a folder in it that its owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`),

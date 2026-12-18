@@ -48,6 +48,17 @@ export function cacheWorkspacesRoot(): string {
 export function questTempsRoot(): string | undefined {
 	const named = process.env.PI_QUEST_WORKSPACES;
 	if (!named || resolve(named) === resolve(cacheWorkspacesRoot())) return;
+	return questTempsApart();
+}
+
+/**
+ * The folder temporary folders lie apart under on a machine that
+ * keeps them so, named whether or not this process is told the
+ * machine does: the machine's sweep of them (temps-swept.ts) runs in
+ * a unit of its own, which names no store for the scratches, and
+ * reads what stands there.
+ */
+export function questTempsApart(): string {
 	return cacheDir("quest-temp");
 }
 

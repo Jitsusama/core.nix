@@ -31,7 +31,8 @@
  * A folder that stays is not asked after again: nothing on this
  * machine says whether its session has come back since, which the
  * node knows and a settle doesn't. It goes with its scratch when its
- * hypha ends.
+ * hypha ends, or, where it lies apart, at the machine's sweep of such
+ * folders once its hypha is sealed (quest/workspace/temps-swept.ts).
  *
  * What it costs: what a session kept only in its temporary folder,
  * outside any repository, goes with it, a day or more after the
