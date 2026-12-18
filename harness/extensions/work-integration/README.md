@@ -674,6 +674,14 @@ whoever began the session there holds it. A session begun in the
 person's own checkout acts on that one by its path the same, as it
 could by raw git before.
 
+With `only`, `reclaim` intersects both lists of offers with the
+paths the caller names. An empty list takes nothing. The full
+list still decides which claims cover nested trees. A name not
+offered gets a reason, never an exception to a keep. The answer
+names each tree taken and, when any went, lists the paths git
+removed in `reclaimedPaths`. The separate `paths` still names
+heavy trees to ask, never which trees to take.
+
 A launcher can cut a tree without a broker record or a claim.
 So `tidy` and `reclaim` ask about the actual folders git would let
 go, together with those git won't read. A process working there

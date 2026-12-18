@@ -103,7 +103,12 @@ describe("reclaim, asked from a worktree beside the main checkout", () => {
 			`${GLYPH.named} Took back 1 tree beside ${displayPath(stood)}.`,
 		);
 		expect(answer.text).not.toContain(displayPath(checkout()));
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [spare],
+		});
 		expect(existsSync(spare), `${spare} is taken back`).toBe(false);
 		expect(
 			existsSync(join(checkout(), "README.md")),

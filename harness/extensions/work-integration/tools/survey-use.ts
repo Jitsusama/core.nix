@@ -25,6 +25,7 @@ import { count } from "../../../lib/ui/count.ts";
 import { treeDir } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import type { HeavySaid } from "./heavy-trees.ts";
+import { writtenOut } from "./held.ts";
 
 /** The trees left behind beside a checkout, and those nothing can use. */
 export interface LeftBehind extends OrphanPlan {
@@ -72,6 +73,42 @@ export async function keepInUse(
 		reclaimable,
 		stranded: split.free,
 		strandedKept: split.kept,
+	};
+}
+
+/**
+ * Intersect the offers with the exact names tidy prints. Never follow
+ * a link a caller names: the tree it points to may have changed.
+ * Keep the full survey for deciding which claims cover nested trees.
+ */
+export function namedOffers(
+	plan: LeftBehind,
+	only: readonly string[],
+): LeftBehind {
+	const names = new Set(only.map(writtenOut));
+	const named = ({ path }: { path: string }) => names.has(path);
+	const known = new Set(
+		[
+			...plan.reclaimable,
+			...plan.retained,
+			...plan.stranded,
+			...plan.strandedKept,
+		].map((t) => t.path),
+	);
+	const retained = plan.retained.filter(named);
+	for (const path of names) {
+		if (!known.has(path))
+			retained.push({
+				path,
+				why: "the survey did not list this tree, so check the path in work tidy",
+			});
+	}
+	return {
+		...plan,
+		retained,
+		reclaimable: plan.reclaimable.filter(named),
+		stranded: plan.stranded.filter(named),
+		strandedKept: plan.strandedKept.filter(named),
 	};
 }
 

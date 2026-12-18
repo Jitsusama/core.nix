@@ -72,6 +72,7 @@ import { type Answer, refuse, say } from "./shared.ts";
 import {
 	keepInUse,
 	type LeftBehind,
+	namedOffers,
 	setStrandedAside,
 	useSummary,
 } from "./survey-use.ts";
@@ -125,7 +126,12 @@ export async function survey(
 	exec: Exec,
 	broker: TreeBroker,
 	action: "tidy" | "reclaim",
-	asked: { tree?: string; trunk?: string; paths?: readonly string[] },
+	asked: {
+		tree?: string;
+		trunk?: string;
+		paths?: readonly string[];
+		only?: readonly string[];
+	},
 	ctx: ExtensionContext,
 	signal: AbortSignal | undefined,
 ): Promise<Answer> {
@@ -150,6 +156,7 @@ export async function survey(
 		action,
 		asked.trunk ?? "main",
 		asked.paths ?? [],
+		asked.only,
 		ctx,
 		signal,
 	);
@@ -345,6 +352,7 @@ async function surveyRepo(
 	action: "tidy" | "reclaim",
 	trunk: string,
 	paths: readonly string[],
+	only: readonly string[] | undefined,
 	ctx: ExtensionContext,
 	signal: AbortSignal | undefined,
 ): Promise<Answer> {
@@ -354,7 +362,7 @@ async function surveyRepo(
 	// a tilde on a path, so a raw one in the headline above them was
 	// only ever the seam showing.
 	const named = displayPath(target.key);
-	const orphans = await treesLeftBehind(
+	const surveyed = await treesLeftBehind(
 		pi,
 		history,
 		treeBroker(),
@@ -364,6 +372,10 @@ async function surveyRepo(
 		signal,
 	);
 
+	const orphans =
+		action === "reclaim" && only !== undefined
+			? namedOffers(surveyed, only)
+			: surveyed;
 	if (action === "reclaim") {
 		// The one cleanup verb here that acts. Removing a worktree
 		// takes the directory and git's bookkeeping and leaves the
@@ -377,11 +389,15 @@ async function surveyRepo(
 			// what was considered so the answer is not mistaken for
 			// having looked in the wrong place.
 			const kept = orphans.retained.filter(
-				(tree) => tree.path !== resolved(target.path),
+				(tree) => only !== undefined || tree.path !== resolved(target.path),
 			);
 			return say(
 				[
-					`${GLYPH.clean} No tree beside ${named} is going spare, against ${trunk}.`,
+					only === undefined
+						? `${GLYPH.clean} No tree beside ${named} is going spare, against ${trunk}.`
+						: only.length === 0
+							? `${GLYPH.clean} Nothing taken beside ${named}: no trees were named.`
+							: `${GLYPH.clean} No named tree beside ${named} is going spare, against ${trunk}.`,
 					...useSummary([...kept, ...orphans.strandedKept]),
 					...kept.map(keptLine),
 					...orphans.strandedKept.map(keptLine),
@@ -399,7 +415,7 @@ async function surveyRepo(
 			orphans.reclaimable.length === 0 ? [] : await heldNow(pi, treeBroker());
 		const within = heldWithin(
 			held,
-			[...orphans.reclaimable, ...orphans.retained].map((tree) => tree.path),
+			[...surveyed.reclaimable, ...surveyed.retained].map((tree) => tree.path),
 		);
 		const takenUp = (path: string): boolean =>
 			held.includes(path) || within(path);
@@ -466,6 +482,7 @@ async function surveyRepo(
 				...orphans.retained
 					.filter(
 						(t) =>
+							only !== undefined ||
 							t.why === IN_USE ||
 							t.why === USE_UNKNOWN ||
 							orphans.heavy.kept.includes(t),
@@ -506,7 +523,12 @@ async function surveyRepo(
 						]
 					: []),
 			].join("\n"),
-			{ ok: true, reclaimed: took.length, setAside: setAsideCount },
+			{
+				ok: true,
+				reclaimed: took.length,
+				setAside: setAsideCount,
+				...(took.length ? { reclaimedPaths: took.map((t) => t.path) } : {}),
+			},
 		);
 	}
 

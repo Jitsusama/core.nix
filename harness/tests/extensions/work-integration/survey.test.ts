@@ -211,6 +211,60 @@ describe("tidy", () => {
 });
 
 describe("reclaim", () => {
+	it("takes only named offers, including among trees git won't read", async () => {
+		const spare = await spareTree();
+		const left = join(scratchDir(), "left");
+		const dirty = join(scratchDir(), "dirty");
+		for (const path of [left, dirty])
+			await git(checkout(), "worktree", "add", "-q", "--detach", path);
+		writeFileSync(join(dirty, "untracked"), "work");
+		const aside = strandedTree("snapshot-aside", AN_HOUR);
+		const stays = strandedTree("snapshot-stays", AN_HOUR);
+		const unknown = join(left, "sub");
+		const answer = await work({
+			action: "reclaim",
+			tree: checkout(),
+			only: [
+				displayPath(spare),
+				dirty,
+				checkout(),
+				unknown,
+				displayPath(aside),
+			],
+		});
+		expect(answer.details).toMatchObject({
+			reclaimed: 1,
+			setAside: 1,
+			reclaimedPaths: [spare],
+		});
+		expect(answer.text).toContain(
+			`${displayPath(dirty)}: it has uncommitted changes`,
+		);
+		expect(answer.text).toContain(
+			`${displayPath(checkout())}: it is the checkout`,
+		);
+		expect(answer.text).toContain(`${displayPath(unknown)}: the survey`);
+		for (const path of [left, dirty, stays])
+			expect(existsSync(path)).toBe(true);
+		for (const path of [spare, aside]) {
+			expect(existsSync(path)).toBe(false);
+			expect(answer.text).toContain(displayPath(path));
+		}
+	});
+
+	it("takes nothing when only is empty", async () => {
+		const spare = await spareTree();
+		const stranded = strandedTree("snapshot-stays", AN_HOUR);
+		const answer = await work({
+			action: "reclaim",
+			tree: checkout(),
+			only: [],
+		});
+		expect(answer.details).toMatchObject({ reclaimed: 0, setAside: 0 });
+		expect(existsSync(spare) && existsSync(stranded)).toBe(true);
+		expect(answer.text).toContain("no trees were named");
+	});
+
 	it("says no tree is going spare when none is", async () => {
 		const named = displayPath(checkout());
 		const answer = await work({ action: "reclaim", tree: checkout() });
@@ -251,7 +305,12 @@ describe("reclaim", () => {
 
 		expect(ended.length, "the cut recorded its owner").toBe(1);
 		expect(tidy.details).toMatchObject({ reclaimable: 1 });
-		expect(reclaim.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(reclaim.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [path],
+		});
 		expect(existsSync(path), `${path} is taken back`).toBe(false);
 	});
 
@@ -377,6 +436,7 @@ describe("reclaim", () => {
 			ok: true,
 			reclaimed: 1,
 			setAside: 0,
+			reclaimedPaths: [beside],
 		});
 		expect(existsSync(inside), "it stays where it was").toBe(true);
 		expect(existsSync(beside), "a folder named alike holds nothing").toBe(
@@ -416,7 +476,14 @@ describe("reclaim", () => {
 
 		const reclaim = await work({ action: "reclaim", tree: checkout() });
 
-		expect(reclaim.details).toEqual({ ok: true, reclaimed: 2, setAside: 0 });
+		expect(reclaim.details).toEqual({
+			ok: true,
+			reclaimed: 2,
+			setAside: 0,
+			reclaimedPaths: expect.arrayContaining([nested, under]),
+		});
+		for (const path of [nested, under])
+			expect(reclaim.text).toContain(displayPath(path));
 		expect(existsSync(nested), "under the claimed checkout, gone").toBe(false);
 		expect(existsSync(under), "under the folder's checkout, gone").toBe(false);
 	});
@@ -483,7 +550,12 @@ describe("reclaim", () => {
 			`   ${GLYPH.named} ${displayPath(spare)}, spare kept`,
 		);
 		expect(answer.text).toContain("Every branch kept is still where it was.");
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [spare],
+		});
 		expect(existsSync(spare), "the tree is gone").toBe(false);
 		expect(await git(checkout(), "branch", "--list", "spare")).toContain(
 			"spare",

@@ -176,6 +176,20 @@ describe("tidy and reclaim beside a heavy tree", () => {
 	const HOW =
 		"its index is 64 MB, all of which a status reads, so it is asked only by name: work tidy or work reclaim with it among paths asks it";
 
+	it("does not take a heavy tree named only in the limit, or an unlisted light one", async () => {
+		const heavy = await spareTree("heavy");
+		madeHeavy(heavy);
+		const light = await spareTree("light");
+		const answer = await work({
+			action: "reclaim",
+			tree: checkout(),
+			only: [heavy],
+		});
+		expect(answer.text).toContain(HOW);
+		expect(answer.details).toMatchObject({ reclaimed: 0 });
+		expect(existsSync(heavy) && existsSync(light)).toBe(true);
+	});
+
 	it("tidy keeps it unasked and says how to ask it", async () => {
 		const heavy = await spareTree("heavy");
 		madeHeavy(heavy);
@@ -198,7 +212,12 @@ describe("tidy and reclaim beside a heavy tree", () => {
 		expect(answer.text).toContain(
 			`   ${GLYPH.refused} ${displayPath(heavy)}: ${HOW}`,
 		);
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [light],
+		});
 		expect(existsSync(light), "the light tree is taken").toBe(false);
 		expect(existsSync(heavy), "the heavy tree stays").toBe(true);
 	});
@@ -213,7 +232,12 @@ describe("tidy and reclaim beside a heavy tree", () => {
 			paths: [heavy],
 		});
 
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [heavy],
+		});
 		expect(existsSync(heavy), "the heavy tree is taken").toBe(false);
 	});
 
@@ -231,7 +255,12 @@ describe("tidy and reclaim beside a heavy tree", () => {
 
 		expect(answer.text).toContain(`${displayPath(heavy)}: `);
 		expect(answer.text).not.toContain("asked only by name");
-		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
+		expect(answer.details).toEqual({
+			ok: true,
+			reclaimed: 1,
+			setAside: 0,
+			reclaimedPaths: [light],
+		});
 		expect(existsSync(light), "the light tree is taken").toBe(false);
 		expect(existsSync(heavy), "the heavy tree stays").toBe(true);
 	});
