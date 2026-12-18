@@ -214,7 +214,12 @@ whole prompts, at list prices.
   reload writes the same carry to disk beside the kept requests, with
   no header that could hold a credential, and the session's next start
   takes it back once while its entry can still be warm.
-  `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
+  `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk. A session
+  its room's node freezes at a park, in place of its quit, writes
+  the same carry before it is frozen, since frozen it may be ended
+  with no shutdown, and takes it back at the thaw as a start does
+  (`extensions/park-workflow/README.md`, Frozen in Place of the
+  Quit).
 - **While it is parked:** a pi host warms on the carries of the
   conversations it parks. A session no host runs is warmed on by its
   live neighbours: every such session on the machine looks each 45
@@ -635,7 +640,9 @@ The kept request survives a `/reload` in the process, and a restart of
 pi on disk (`kept-request.ts`): a shutdown that is not a reload writes
 it, gzipped and readable only by its owner, under
 `$XDG_STATE_HOME/pi/agentic-harness.pi/compaction-workflow/requests/`,
-and the next start of the same session takes it back once. A file older
+and the next start of the same session takes it back once; a freeze
+at a park writes it as that shutdown does, and its thaw takes it back.
+A file older
 than an hour, which no cache could still answer for, is swept when a
 session starts. `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
 

@@ -84,6 +84,7 @@ import {
 	writeWarmingCarryOff,
 } from "../../lib/internal/cache/warming-carry.ts";
 import { isStaleContext } from "../../lib/internal/errors/stale.ts";
+import { acrossFreeze } from "../../lib/internal/session/freeze.ts";
 import { isParked } from "../../lib/internal/session/park.ts";
 import { keepingRequests } from "./kept-request.ts";
 import { IDLE_MODES, warmingSwitchedOn } from "./warm.ts";
@@ -383,15 +384,19 @@ export function registerNeighbourWarming(pi: ExtensionAPI): void {
 		}
 	};
 
-	pi.on("session_start", async (_event, ctx) => {
+	const starts = (ctx: ExtensionContext) => {
 		stop(false);
 		if (hosted() || !IDLE_MODES.has(ctx.mode)) return;
 		timer = setInterval(() => void look(ctx), NEIGHBOUR_LOOK_MS);
 		timer.unref?.();
 		void look(ctx);
-	});
+	};
+	pi.on("session_start", async (_event, ctx) => starts(ctx));
 	pi.on("session_shutdown", async (event) => {
 		// A reload starts looking again within the second, so its word stays.
 		stop(event.reason !== "reload");
 	});
+	// Frozen at a park, it looks at nothing: its word that it warms is
+	// unsaid as its quit unsays it, and it looks again from the thaw.
+	acrossFreeze(pi, { end: () => stop(true), start: starts });
 }

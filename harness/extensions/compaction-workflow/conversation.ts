@@ -42,6 +42,7 @@ import { completeSimple } from "@earendil-works/pi-ai/compat";
 import {
 	convertToLlm,
 	type ExtensionAPI,
+	type ExtensionContext,
 	type SessionEntry,
 	sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
@@ -63,6 +64,7 @@ import {
 } from "../../lib/core/session/index.ts";
 import { cachePrices } from "../../lib/internal/cache/cache-prices.ts";
 import { isTransientFailure } from "../../lib/internal/errors/model-failure.ts";
+import { acrossFreeze } from "../../lib/internal/session/freeze.ts";
 import { summaryCeiling } from "./ceiling.ts";
 import {
 	keepingRequests,
@@ -161,12 +163,12 @@ export function conversationProvider(
 	const keptDir = options.keptDir ?? keptRequestDir();
 	const keep = options.keep ?? keepingRequests();
 
-	pi.on("session_start", async (event, ctx) => {
+	const starts = (reload: boolean, ctx: ExtensionContext) => {
 		const sessionId = ctx.sessionManager.getSessionId();
 		const handoff = reloadHandoff(ctx);
 		const held = handoff.get()?.held;
 		handoff.clear();
-		if (event.reason === "reload") {
+		if (reload) {
 			sent = held?.sessionId === sessionId ? held.sent : null;
 			return;
 		}
@@ -175,15 +177,27 @@ export function conversationProvider(
 		sent = takeKeptRequest(keptDir, sessionId);
 		if (sent) options.taken?.(sessionId, sent);
 		sweepKeptRequests(keptDir);
-	});
-	pi.on("session_shutdown", async (event, ctx) => {
+	};
+	const ends = async (reload: boolean, ctx: ExtensionContext) => {
 		if (!sent) return;
 		const sessionId = ctx.sessionManager.getSessionId();
-		if (event.reason === "reload") {
+		if (reload) {
 			reloadHandoff(ctx).set({ held: { sessionId, sent } });
 		} else if (keep) {
 			await saveKeptRequest(keptDir, sessionId, sent);
 		}
+	};
+	pi.on("session_start", async (event, ctx) =>
+		starts(event.reason === "reload", ctx),
+	);
+	pi.on("session_shutdown", async (event, ctx) =>
+		ends(event.reason === "reload", ctx),
+	);
+	// Frozen at a park, its node may end it: its last request is kept
+	// as its quit keeps it, and taken back at the thaw as a start does.
+	acrossFreeze(pi, {
+		end: (ctx) => ends(false, ctx),
+		start: (ctx) => starts(false, ctx),
 	});
 	pi.on("session_compact", async (event, ctx) => {
 		sent = null;

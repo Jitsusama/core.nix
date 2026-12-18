@@ -114,6 +114,7 @@ import { sayAttended } from "../../lib/internal/priority/attended.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
+import { acrossFreeze } from "../../lib/internal/session/freeze.ts";
 import { keepingRequests, sweepKeptRequests } from "./kept-request.ts";
 
 /** A warm, with its usage and cost, for the spend ledger to count. */
@@ -441,41 +442,55 @@ export function registerIdleWarming(
 		stop("the thinking level changed"),
 	);
 	pi.on("session_tree", async () => stop("the session moved in its tree"));
-	pi.on("session_start", async (event, ctx) => {
+	const starts = (reload: boolean, ctx: ExtensionContext) => {
 		abandon("the session started");
 		const id = sessionIdOf(ctx);
 		if (id === undefined) return;
 		const kept = carried().get(id);
 		carried().delete(id);
-		if (event.reason === "reload") {
+		if (reload) {
 			inherited = kept;
 			return;
 		}
 		inherited = restarted(ctx, id);
 		if (inherited) options.taken?.(id, inherited.held);
 		recordParkedWarms(pi, id);
-	});
-	pi.on("session_shutdown", async (event, ctx) => {
+	};
+	const ends = async (reload: boolean, ctx: ExtensionContext) => {
 		const going = carry();
 		abandon("the session shut down");
 		const id = sessionIdOf(ctx);
 		if (id === undefined) return;
 		carried().delete(id);
 		if (!going) return;
-		if (event.reason === "reload") carried().set(id, going);
+		if (reload) carried().set(id, going);
 		else if (keepingRequests()) await keep(onDisk(id, going));
+	};
+	const resume = (ctx: ExtensionContext) => {
+		const from = inherited;
+		inherited = undefined;
+		if (!from) return;
+		held = from.held;
+		begin(ctx, from);
+	};
+	pi.on("session_start", async (event, ctx) =>
+		starts(event.reason === "reload", ctx),
+	);
+	pi.on("session_shutdown", async (event, ctx) =>
+		ends(event.reason === "reload", ctx),
+	);
+	// Frozen at a park, it warms nothing: its carry is written as its
+	// quit writes it, for a neighbour to warm, and taken back at the
+	// thaw as a start takes it, with the warms sent for it meanwhile.
+	acrossFreeze(pi, {
+		end: (ctx) => ends(false, ctx),
+		start: (ctx) => {
+			starts(false, ctx);
+			resume(ctx);
+		},
 	});
 
-	return {
-		describe: () => last,
-		resume: (ctx) => {
-			const from = inherited;
-			inherited = undefined;
-			if (!from) return;
-			held = from.held;
-			begin(ctx, from);
-		},
-	};
+	return { describe: () => last, resume };
 }
 
 type Planned =
