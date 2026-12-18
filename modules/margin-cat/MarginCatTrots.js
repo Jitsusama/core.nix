@@ -42,11 +42,13 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // SLOWS to its trot. Nothing moves over two pixels a frame within FAR of the pile.
 // His laptop's top is 1,280 of her pixels, where no way is over five seconds at
 // that; his monitor's is 3,840 of them, finer ones, and a window across it would
-// keep him eleven. So past FURTHER it bolts, quickening over QUICKENS: six pixels a
-// frame, 360 a second, its fastest over the ground (E6N55C, 2026-12-18; at ten its
-// drawings turned too slowly for the ground under them, Joel, 2026-12-17: "way less
-// care and attention than the kitty in so many ways, timing, sizing, animation
-// quality"). A bound flies at its own pace, FLIES, pushed off into and eased out
+// keep him eleven. So past FURTHER it bolts, six pixels a frame over QUICKENS, and
+// on a long way races past that at eight, 480 a second and 24 pixels a drawing, its
+// fastest over the ground (E6N55C, 2026-12-18; at ten its drawings turned too slowly
+// for the ground under them, Joel, 2026-12-17: "way less care and attention than the
+// kitty in so many ways, timing, sizing, animation quality"; and at six all the way
+// it was no dog that races, Joel, 2026-12-16: "the puppy is not racing across the
+// screen"). A bound flies at its own pace, FLIES, pushed off into and eased out
 // of. At those paces it gallops (galloped()), in the four drawings the
 // theme has of it with its bag on, or with a letter in its jaws too.
 const NEAR = 12;
@@ -57,6 +59,7 @@ const FURTHER = 480;
 const QUICKENS = 42;
 const RUNS = Math.round((Runs.PACE * MarginCat.FINE * TICK) / Runs.MS);
 const BOLTS = 6;
+const RACES = 8;
 const FLIES = 10;
 // Her walk's pace in its pixels a frame, each `pixel` that many of the screen's: two
 // on his laptop's own screen and three on his desk's, where a pixel of its is two
@@ -176,8 +179,8 @@ function far(from, to, how) {
         { frame: fast, drawing: gait.stride * MarginCat.FINE },
         clocked(Math.round((run + STEP * (how.glass ?? 1)) / 2)),
         clocked(run),
-        clocked(Math.round((run + bolt) / 2)),
-        clocked(bolt)
+        clocked(bolt),
+        clocked(Math.round(RACES * (how.glass ?? 1)))
     ].slice(0, 1 + (hurries?.most ?? reach.length)).map((pace, at, all) =>
         Object.assign({ to: at < all.length - 1 ? reach[at] : span }, pace));
     // The ground covered frame by frame from the near end out, each with how many
