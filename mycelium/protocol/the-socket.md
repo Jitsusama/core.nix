@@ -216,8 +216,9 @@ node keeps in its memory alone, for the newest 4,096 lines, which
 it marked at a send and which a link of its own took marked from
 the node at its other end, where this machine held no line of that
 id. Each is kept by the id its file is read by, whatever id the
-file says, and in the words the node kept it in: its id, sender,
-addressees and text, and what it answers and means by it. The
+file says, and in the words the node kept it in: every key of
+it but those a machine writes on its way, which are this key,
+where a link heard the line and that one filed it. The
 node says the key in an answer, on a watch and over a link only
 for those, in those words. Any other line that carries the key is
 handed on without it, and so is every line marked before the node

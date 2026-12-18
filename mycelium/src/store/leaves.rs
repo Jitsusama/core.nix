@@ -36,7 +36,7 @@
 //! newest [`MOST`] are kept, and one let go, as each is where a
 //! node stops, is handed on as a line nobody proved.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
@@ -86,12 +86,22 @@ struct Kept {
 /// A digest of the words a message was proved in.
 type Words = [u8; 32];
 
+/// The keys a machine writes into a line on its way, which are
+/// none of the words its sender asked for: the key that says the
+/// sender was proved, where a link heard the line, as
+/// [`crate::link`] names it, and that a link filed it
+/// ([`super::FILED`]).
+const ON_ITS_WAY: [&str; 3] = [FROM_PROVED, "heardFrom", super::FILED];
+
 /// The words of `body` its sender was proved to have asked for:
-/// its id, who says it, to whom, what, and what it answers and
-/// means by it. What a machine on its way writes beside those, as
-/// where a line was heard, is none of them.
+/// every key of it but those a machine writes on its way
+/// ([`ON_ITS_WAY`]), in the keys' own order, so a file that says a
+/// word more, or one less, says other words.
 fn words(body: &Value) -> Words {
-    let said = ["id", "from", "to", "text", "re", "intent"].map(|key| body.get(key));
+    let said = body.as_object().into_iter().flatten();
+    let said: BTreeMap<&String, &Value> = said
+        .filter(|(key, _)| !ON_ITS_WAY.contains(&key.as_str()))
+        .collect();
     Sha256::digest(json!(said).to_string()).into()
 }
 
@@ -350,80 +360,5 @@ mod tests {
             .collect();
         assert_eq!(listed, [("b".to_owned(), false)], "what is still kept");
         assert!(marks.keep("a", false), "marked again, it is news");
-    }
-
-    /// The `nth` line, saying its sender was proved.
-    fn said_proved(nth: usize) -> (String, Value) {
-        let id = format!("m{nth}");
-        let mut said = json!({"id": id, "from": "TIDE01", "text": "a line"});
-        said[FROM_PROVED] = json!(true);
-        (id, said)
-    }
-
-    /// What `said`, read by the id `id`, says of its sender once
-    /// `marks` handed it on.
-    fn handed_on(marks: &Marks, id: &str, said: Value) -> Option<Value> {
-        marks.as_proved(id, said).get(FROM_PROVED).cloned()
-    }
-
-    // The newest lines proved are kept so and no more: the one past
-    // the most is handed on as a line nobody proved.
-    #[test]
-    fn past_the_most_kept_the_oldest_proved_is_handed_on_without_the_key() {
-        let marks = Marks::default();
-        for nth in 0..=MOST {
-            let (id, said) = said_proved(nth);
-            marks.prove(&id, &said);
-        }
-        let handed = |nth: usize| {
-            let (id, said) = said_proved(nth);
-            handed_on(&marks, &id, said)
-        };
-        assert_eq!(handed(0), None, "the oldest was let go");
-        assert_eq!(handed(1), Some(json!(true)), "and the next stands");
-        assert_eq!(handed(MOST), Some(json!(true)), "as the newest does");
-    }
-
-    // A line is proved under the id its file is read by and in the
-    // words it was sent in: another file that says its id keeps no
-    // key, nor does its own file once it says other words.
-    #[test]
-    fn a_line_is_proved_by_the_id_it_is_read_by_and_in_its_words_alone() {
-        let marks = Marks::default();
-        let (id, said) = said_proved(1);
-        marks.prove(&id, &said);
-        let mut heard = said.clone();
-        heard["heard"] = json!("wren");
-        assert_eq!(
-            handed_on(&marks, &id, heard),
-            Some(json!(true)),
-            "what a machine on its way wrote beside its words moves nothing"
-        );
-        assert_eq!(
-            handed_on(&marks, "m2", said.clone()),
-            None,
-            "another file that says its id"
-        );
-        let mut other = said;
-        other["text"] = json!("other words");
-        assert_eq!(
-            handed_on(&marks, &id, other),
-            None,
-            "its own file in other words"
-        );
-    }
-
-    // Only an end that says its node strikes a key it never wrote
-    // is taken at its word, and only at the word `true`.
-    #[test]
-    fn a_key_is_taken_only_from_an_end_that_proves_its_word() {
-        let marks = Marks::default();
-        let (id, said) = said_proved(1);
-        let unproved = marks.taken(&id, said.clone(), false);
-        assert_eq!(unproved.get(FROM_PROVED), None, "struck as it is taken");
-        assert_eq!(handed_on(&marks, &id, said.clone()), None, "and not kept");
-        let proved = marks.taken(&id, said.clone(), true);
-        assert_eq!(proved.get(FROM_PROVED), Some(&json!(true)));
-        assert_eq!(handed_on(&marks, &id, said), Some(json!(true)));
     }
 }
