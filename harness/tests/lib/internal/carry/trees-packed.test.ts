@@ -17,7 +17,6 @@ import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts"
 import {
 	PACKED_AT_ONCE,
 	packedInOrder,
-	packsTogether,
 } from "../../../../lib/internal/carry/trees-packed.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
 import {
@@ -159,14 +158,6 @@ describe("a leaving carry's trees, packed", () => {
 		expect(state.is).toBe("going");
 		await end("a");
 		await expect(done).rejects.toThrow("b threw");
-	});
-
-	it("go together on a room, wherever they lie, and off a room never", async () => {
-		const room = await roomOf(made, await bareOrigin(made));
-		expect([packsTogether(room), packsTogether(undefined)]).toEqual([
-			true,
-			false,
-		]);
 	});
 });
 

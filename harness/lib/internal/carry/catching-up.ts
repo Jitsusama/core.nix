@@ -6,10 +6,13 @@
  *
  * A tree cut beside others from one checkout
  * ([`cut-beside.ts`](cut-beside.ts)) shares that checkout's objects
- * with them, so each commit it lacks is asked for in the checkout's
- * turn, and only where it still isn't there by then: git refuses two
- * fetches of one name into one repository, and the tree before it may
- * have brought the commit.
+ * with them, so each commit it needs is looked for and asked for in
+ * the checkout's turn: git refuses two fetches of one name into one
+ * repository, the tree before it may have brought the commit, and a
+ * look made while that tree's fetch still wrote could find the commit
+ * before the files it names. The time a tree has runs while it waits
+ * that turn, as a tree's in a room's shared trees does at the room's
+ * store: it bounds a fetch that never ends, and a turn is seconds.
  */
 
 import type { HandedTree } from "./handover.ts";
@@ -45,9 +48,8 @@ export function turnAt(inTurn: InTurn | undefined, name: string): Turn {
  * remote branch each was on, or failing that from that remote by the
  * commit itself, within the `left` seconds its tree has, then the
  * bundle's own. Answers why not, as the first asking that failed
- * went, or nothing once its head is here. Each commit is asked for in
- * the turn `fetching` gives, and only where it still isn't here by
- * then.
+ * went, or nothing once its head is here. Each commit is looked for
+ * and, where it isn't here, asked for in the turn `fetching` gives.
  */
 export async function takeCommits(
 	git: ViewGit,
@@ -59,7 +61,6 @@ export async function takeCommits(
 	const has = (commit: string) =>
 		git.ok("cat-file", "-e", `${commit}^{commit}`);
 	for (const need of tree.needs) {
-		if (await has(need.commit)) continue;
 		const why = await fetching(() => needTaken(git, need, has, left));
 		if (why !== undefined) return why;
 	}

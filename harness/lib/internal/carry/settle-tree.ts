@@ -196,11 +196,12 @@ const HANDS = 8;
  * shared trees, so it writes the files with several hands:
  * {@link HANDS}, or its share of half the machine's `cores` where
  * that is fewer, and nothing where that leaves one. Its share is all
- * of them for a tree made alone, and one part in `beside` for one of
- * `beside` trees cut from a checkout together (cut-beside.ts), so an
- * arrival's trees never write with more hands than half the cores
- * between them: four trees of 22,000 files cut together on a machine
- * of 48 cores took 1.9 to 2.1 seconds with one hand each, 0.95 to 1.0
+ * of them for a tree made alone, and one part in `sharing` for one
+ * of `sharing` trees cut from a checkout together (cut-beside.ts),
+ * which are never more than half the cores, so one arrival's trees
+ * never write with more hands than half the cores between them, and
+ * with one each where that is all there are: four trees of 22,000
+ * files cut together on a machine of 48 cores took 1.9 to 2.1 seconds with one hand each, 0.95 to 1.0
  * with six, their share there, and 0.94 to 1.02 with eight (18
  * December). Nothing either where the tree's own settings, the
  * person's among them, say how many, which is theirs to say. A git
@@ -214,12 +215,12 @@ const HANDS = 8;
 export async function manyHands(
 	git: ViewGit,
 	cores: number = availableParallelism(),
-	beside = 1,
+	sharing = 1,
 ): Promise<readonly string[]> {
 	if ((await git.said("config", "--get", "checkout.workers")) !== undefined) {
 		return [];
 	}
-	const hands = Math.min(HANDS, Math.floor(cores / 2 / Math.max(1, beside)));
+	const hands = Math.min(HANDS, Math.floor(cores / 2 / Math.max(1, sharing)));
 	return hands > 1 ? ["-c", `checkout.workers=${hands}`] : [];
 }
 

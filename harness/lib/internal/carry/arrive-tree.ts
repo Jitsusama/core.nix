@@ -165,11 +165,11 @@ interface Here {
 	 */
 	readonly gate?: AloneOrBeside;
 	/**
-	 * How many trees are cut beside one another at the most, this one
-	 * among them, so git writes each one's files with fewer hands
+	 * How many trees cut beside one another share git's hands, this
+	 * one among them, so git writes each one's files with fewer
 	 * (settle-tree.ts); one, left out.
 	 */
-	readonly beside?: number;
+	readonly sharing?: number;
 	/**
 	 * The arriving session's runs inside its fence, standing in a
 	 * folder, where its arrival names a fence; left out, a tree's git
@@ -416,7 +416,7 @@ async function stoodAsCarried(
 		readied.kind === "cut"
 			? {
 					fetching: turnAt(here.inTurn, `${readied.checkout} fetched into`),
-					beside: here.beside ?? 1,
+					sharing: here.sharing ?? 1,
 				}
 			: ALONE;
 	const why =
@@ -696,11 +696,11 @@ interface Shared {
 	/** The turn a fetch into that repository takes. */
 	readonly fetching: Turn;
 	/** How many trees are given their files at once, this one among them. */
-	readonly beside: number;
+	readonly sharing: number;
 }
 
 /** How a tree settles that shares its repository with none made beside it. */
-const ALONE: Shared = { fetching: AT_ONCE, beside: 1 };
+const ALONE: Shared = { fetching: AT_ONCE, sharing: 1 };
 
 /**
  * Gives the tree its commits, its branch at its head and its changes;
@@ -719,7 +719,7 @@ async function settleTree(
 			git,
 			tree,
 			from,
-			await manyHands(git, undefined, shared.beside),
+			await manyHands(git, undefined, shared.sharing),
 		))
 	);
 }

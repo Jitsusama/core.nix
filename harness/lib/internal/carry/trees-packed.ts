@@ -37,10 +37,12 @@ export const PACKED_AT_ONCE = 8;
  * Whether a carry's trees are packed while one another are: each one
  * a carry leaving `room` takes, wherever it lies, in the room's shared
  * trees or where the work tool cuts them. Packing a tree reads its
- * repository and writes two things: its files, under the tree's own
- * name, and, into the repository's objects, the files its changes
- * hold, each under the name of what it holds, which git writes whole
- * or not at all. So trees that are worktrees of one checkout pack
+ * repository and writes two things where another tree's packing
+ * could meet them: its files, under the tree's own name, and, into
+ * the repository's objects, the files its changes hold, each under
+ * the name of what it holds, which git writes whole or not at all.
+ * The copy of its index it works on lies in a temporary folder of
+ * its own. So trees that are worktrees of one checkout pack
  * together unharmed, as
  * tests/lib/internal/carry/trees-packed-one-checkout.test.ts runs it.
  * Off a room each goes alone, as it always did: a person's machine is

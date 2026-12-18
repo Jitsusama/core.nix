@@ -41,7 +41,7 @@ import {
 } from "./arrive-tree.ts";
 import { CATCHING_UP } from "./catching-up.ts";
 import { comesWithout, lackingIn, owedFor, waitsUntil } from "./crossing.ts";
-import { cutBeside, madeBeside } from "./cut-beside.ts";
+import { cutTogether, madeBeside } from "./cut-beside.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -333,8 +333,8 @@ async function arriveTimed(
 	const here = { home, trees, inTurn: inTurnByName(), ...made };
 	// Those cut as worktrees of a checkout go together too, each cut
 	// alone and given its commits and files beside the others.
-	const cut = await cutBeside(arriving.exec, handover.trees, here, from);
-	const gated = madeBeside(cut, TREES_AT_ONCE);
+	const cut = await cutTogether(arriving.exec, handover.trees, here, from);
+	const gated = madeBeside(cut);
 	// Every arrival on the machine makes its trees among the same few.
 	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {

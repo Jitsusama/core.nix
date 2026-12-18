@@ -8,13 +8,14 @@
  * still waits for it.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { basename, join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
-import { cutBeside } from "../../../../lib/internal/carry/cut-beside.ts";
+import { cutTogether } from "../../../../lib/internal/carry/cut-beside.ts";
 import type { HandedTree } from "../../../../lib/internal/carry/handover.ts";
 import { TREES_AT_ONCE } from "../../../../lib/internal/carry/tree-turns.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -26,6 +27,7 @@ import {
 	exec,
 	folder,
 	removeAll,
+	treeNamed,
 	worktreesOf,
 } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
@@ -121,6 +123,7 @@ async function arriveAt(home: string, from: string, through: Exec = exec) {
 function watched(enough: number, held = HELD_MS) {
 	const going = new Set<readonly string[]>();
 	const seen = { cutsAtOnce: 0, settlingAtACut: 0, checkedOutTogether: 0 };
+	const hands = new Map<string, string>();
 	let reached = 0;
 	let open: () => void = () => {};
 	const opened = new Promise<void>((resolve) => {
@@ -141,6 +144,10 @@ function watched(enough: number, held = HELD_MS) {
 		going.add(args);
 		try {
 			if (args.includes("checkout")) {
+				hands.set(
+					basename(treeNamed(args) ?? ""),
+					args.find((word) => word.startsWith("checkout.workers=")) ?? "",
+				);
 				reached += 1;
 				if (reached === 1) {
 					const until = Date.now() + held;
@@ -156,7 +163,19 @@ function watched(enough: number, held = HELD_MS) {
 			going.delete(args);
 		}
 	};
-	return { through, seen };
+	return { through, seen, hands };
+}
+
+/** How many trees this machine cuts beside one another: one where it has too few cores. */
+const BESIDE = Math.max(
+	1,
+	Math.min(TREES_AT_ONCE, Math.floor(availableParallelism() / 2)),
+);
+
+/** What git is told of hands for one of `beside` trees, as settle-tree.ts shares them. */
+function handsOf(beside: number): string {
+	const share = Math.min(8, Math.floor(availableParallelism() / 2 / beside));
+	return share < 2 ? "" : `checkout.workers=${share}`;
 }
 
 /** How the tree `name` under `home` stands: its checkout, branch, head and the file it changed. */
@@ -176,20 +195,27 @@ async function standing(home: string, name: string) {
 }
 
 describe("a session's trees that arrive as worktrees of one checkout", () => {
-	it("are cut one at a time and given their commits and files eight at a time, none cut meanwhile", async () => {
+	it("are cut one at a time and given their commits and files eight at a time, sharing git's hands, none cut meanwhile", async () => {
 		const origin = await bareOrigin(made);
 		const count = TREES_AT_ONCE + 2;
 		const { from, heads } = await carriedWorktrees(origin, count);
 		const { home, checkout } = await arrivingHome(origin);
-		const { through, seen } = watched(TREES_AT_ONCE);
+		const { through, seen, hands } = watched(BESIDE);
 
 		const arrived = await arriveAt(home, from, through);
 
 		expect(seen, "what went beside what").toEqual({
 			cutsAtOnce: 1,
 			settlingAtACut: 0,
-			checkedOutTogether: TREES_AT_ONCE,
+			checkedOutTogether: BESIDE,
 		});
+		// Those past the eight are made alone, with every hand a tree gets.
+		expect(
+			heads.map((_, at) => hands.get(`app-${at}`)),
+			"the hands git was told of for each",
+		).toEqual(
+			heads.map((_, at) => handsOf(BESIDE > 1 && at < BESIDE ? BESIDE : 1)),
+		);
 		expect(arrived.whole, "everything came").toBe(true);
 		expect(
 			arrived.trees.map((line) => `${line.did} ${line.path}`),
@@ -205,6 +231,9 @@ describe("a session's trees that arrive as worktrees of one checkout", () => {
 		}
 	}, 120_000);
 
+	// What git does with eight trees writing one repository at once can
+	// only go wrong by chance, so the same arrival is made six times
+	// over: each is a chance the case above doesn't take.
 	it("stand whole each of six times eight arrive together", async () => {
 		const origin = await bareOrigin(made);
 		const { from, heads } = await carriedWorktrees(origin, TREES_AT_ONCE);
@@ -259,6 +288,38 @@ describe("a session's trees that arrive as worktrees of one checkout", () => {
 		).toEqual({ whole: true, fetches: 1 });
 	}, 60_000);
 
+	it("are made one after another, as a clone is, where the checkout no longer holds their origin once the first is cut", async () => {
+		const origin = await bareOrigin(made);
+		const { from, heads } = await carriedWorktrees(origin, 3);
+		const { home, checkout } = await arrivingHome(origin);
+		// Each clone is given long enough to reach its checkout beside the
+		// first tree's, were it made beside it.
+		const { through, seen } = watched(2, 1500);
+		let moved = false;
+		const stale: Exec = async (command, args) => {
+			if (isCut(args) && !moved) {
+				moved = true;
+				await git(checkout, "remote", "set-url", "origin", `${origin}-moved`);
+			}
+			return through(command, args);
+		};
+
+		const arrived = await arriveAt(home, from, stale);
+
+		expect(arrived.whole, "everything came").toBe(true);
+		expect(seen.checkedOutTogether, "trees checked out together").toBe(1);
+		const stood = [];
+		for (const at of heads.keys()) {
+			const { common, head } = await standing(home, `app-${at}`);
+			stood.push({ common, head });
+		}
+		expect(stood, "the first cut, the others cloned").toEqual([
+			{ common: join(checkout, ".git"), head: heads[0] },
+			{ common: join(home, TREES, "app-1", ".git"), head: heads[1] },
+			{ common: join(home, TREES, "app-2", ".git"), head: heads[2] },
+		]);
+	}, 60_000);
+
 	it("is refused as it was alone where its changes don't apply, the others standing", async () => {
 		const origin = await bareOrigin(made);
 		const { from, heads, handed } = await carriedWorktrees(origin, 3);
@@ -266,8 +327,33 @@ describe("a session's trees that arrive as worktrees of one checkout", () => {
 		const patch = handed[1]?.patch ?? "none";
 		expect(existsSync(join(from, patch)), "the second tree's patch").toBe(true);
 		writeFileSync(join(from, patch), "no patch at all\n");
+		// The first tree lists every head in the checkout only once the
+		// second is being taken out of it, so the two go beside one another.
+		let removing = false;
+		let overlapped = false;
+		const through: Exec = async (command, args) => {
+			if (args.includes("worktree") && args.includes("remove")) {
+				removing = true;
+			} else if (
+				args.includes("rev-list") &&
+				basename(treeNamed(args) ?? "") === "app-0"
+			) {
+				const until = Date.now() + HELD_MS;
+				while (!removing && Date.now() < until) await later(5);
+				overlapped = removing;
+			}
+			return exec(command, args);
+		};
 
-		const arrived = await arriveAt(home, from);
+		const arrived = await arriveAt(home, from, through);
+
+		expect(overlapped, "the first listed heads as the second went").toBe(true);
+		expect(await standing(home, "app-0"), "and stands whole").toEqual({
+			common: join(checkout, ".git"),
+			branch: "topic-0",
+			head: heads[0],
+			changed: "changed in 0\n",
+		});
 
 		expect(arrived.whole, "a refused tree isn't whole").toBe(false);
 		expect(arrived.trees.map((line) => line.did)).toEqual([
@@ -311,17 +397,22 @@ function handed(
 }
 
 /** The names of those of `trees` an arrival in `home` cuts beside one another, and how many gits it asked. */
-async function besideIn(home: string, trees: readonly HandedTree[]) {
+async function besideIn(
+	home: string,
+	trees: readonly HandedTree[],
+	cores = 16,
+) {
 	let asked = 0;
 	const counting: Exec = (command, args) => {
 		asked += 1;
 		return exec(command, args);
 	};
-	const cut = await cutBeside(
+	const cut = await cutTogether(
 		counting,
 		trees,
 		{ home, trees: join(home, TREES) },
 		join(folder(made, "scratch"), QUEST, "handover", "kestrel"),
+		cores,
 	);
 	return {
 		names: trees
@@ -364,7 +455,18 @@ describe("which of an arrival's trees are cut beside one another", () => {
 		expect((await besideIn(home, trees)).names).toEqual([]);
 	});
 
-	it("leaves out a tree whose branch another names, as a disk that folds case reads it, or lies under", async () => {
+	it("are the first of them only, half the machine's cores at the most, and none on a machine of two or three", async () => {
+		const origin = await bareOrigin(made);
+		const { home } = await arrivingHome(origin);
+		const trees = ["a", "b", "c"].map((name) =>
+			handed(origin, name, `topic-${name}`),
+		);
+
+		expect((await besideIn(home, trees, 4)).names).toEqual(["a", "b"]);
+		expect(await besideIn(home, trees, 3)).toEqual({ names: [], asked: 0 });
+	});
+
+	it("leaves out a tree whose branch another names, as a disk that folds case and a letter's forms reads it, or lies under", async () => {
 		const origin = await bareOrigin(made);
 		const { home } = await arrivingHome(origin);
 		const trees = [
@@ -372,6 +474,8 @@ describe("which of an arrival's trees are cut beside one another", () => {
 			handed(origin, "b", "Topic"),
 			handed(origin, "c", "fix"),
 			handed(origin, "d", "fix/deeper"),
+			handed(origin, "g", "caf\u00e9"),
+			handed(origin, "h", "cafe\u0301"),
 			handed(origin, "e", "topic-e"),
 			handed(origin, "f", "topic-f"),
 		];
@@ -379,18 +483,11 @@ describe("which of an arrival's trees are cut beside one another", () => {
 		expect((await besideIn(home, trees)).names).toEqual(["e", "f"]);
 	});
 
-	it("leaves out a tree that brings other branches, stands in a sparse checkout, already stands or has its branch checked out", async () => {
+	it("leaves out a tree that brings other branches, stands in a sparse checkout, already stands, has its branch checked out or shares its place", async () => {
 		const origin = await bareOrigin(made);
 		const { home, checkout } = await arrivingHome(origin);
-		await git(
-			checkout,
-			"worktree",
-			"add",
-			"-q",
-			"-b",
-			"topic-stands",
-			join(home, TREES, "stands"),
-		);
+		// A folder that is no tree, so only what stands there keeps it out.
+		mkdirSync(join(home, TREES, "stands"), { recursive: true });
 		await git(checkout, "branch", "topic-held");
 		await git(checkout, "checkout", "-q", "topic-held");
 		const trees = [
@@ -400,6 +497,8 @@ describe("which of an arrival's trees are cut beside one another", () => {
 			}),
 			handed(origin, "stands", "topic-stands"),
 			handed(origin, "held", "topic-held"),
+			handed(origin, "twice", "topic-first"),
+			handed(origin, "twice", "topic-second"),
 			handed(origin, "a", "topic-a"),
 			handed(origin, "b", "topic-b"),
 		];

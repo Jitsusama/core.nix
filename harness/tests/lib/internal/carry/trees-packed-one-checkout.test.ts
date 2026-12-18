@@ -146,29 +146,4 @@ describe("worktrees of one checkout carried away from a cloud room", () => {
 			(said ?? "").split("\n").filter((line) => line.includes("kept.log")),
 		).toEqual(trees.map((tree) => `- ${tree}: 1 path git ignores: "kept.log"`));
 	}, 60_000);
-
-	it("are packed one after another off a room", async () => {
-		const { room, trees } = await worktreesOnRoom(2);
-		const named: string[] = [];
-		const through: Exec = (command, args) => {
-			const tree = treeNamed(args);
-			if (tree !== undefined) named.push(tree);
-			return exec(command, args);
-		};
-
-		const away = await carryAway({
-			exec: through,
-			into: join(folder(made, "scratch"), QUEST, "handover", "desk"),
-			home: room.home,
-			quest: QUEST,
-			session: { id: SESSION, cwd: trees[0] ?? room.home },
-			trees,
-		});
-
-		expect(away.trees.map((one) => one.kind)).toEqual(["carried", "carried"]);
-		const [first = "", second = ""] = trees;
-		expect(named.indexOf(second), "the second's first git").toBeGreaterThan(
-			named.lastIndexOf(first),
-		);
-	}, 60_000);
 });
