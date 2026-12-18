@@ -120,6 +120,32 @@ describe("asking the node whether it laid a steer", () => {
 		]);
 	});
 
+	it("names the approval an answer was for, taken on the vouch or left by the node, and never what it answered", async () => {
+		const approval = "approval@2026-12-17T06:00:00.000Z";
+		const vouch = { surface: "launcher", at: 5, typed: false };
+		const taken = session({ kind: "vouched", vouch });
+		const left = session({ kind: "nothing" });
+
+		await taken.vouches(ASKED, { talk: "answer-7-1", approval });
+		await left.vouches(ASKED, { talk: "answer-7-1", approval });
+
+		expect(taken.entries).toMatchObject([{ type: ANSWER_VOUCHED, approval }]);
+		expect(left.entries).toMatchObject([
+			{ type: STEER_UNVOUCHED, read: "unvouched", approval },
+		]);
+	});
+
+	it("names no approval of a steer that answers none", async () => {
+		const one = session({ kind: "nothing" });
+
+		await one.vouches(ASKED);
+		await one.vouches({ ...ASKED, name: "2-b.json" }, { talk: "answer-7-2" });
+
+		expect(one.entries).toHaveLength(2);
+		for (const entry of one.entries)
+			expect(entry, "no approval").not.toHaveProperty("approval");
+	});
+
 	it("says each steer no node vouched for, once a file", async () => {
 		const one = session({ kind: "nothing" });
 		await one.vouches(ASKED);
@@ -349,6 +375,24 @@ describe("asking a worker's node whether it laid a steer", () => {
 			{ ...said, name: "1-a.json", at: 5, talk: "answer-1-1" },
 			{ ...said, name: "2-b.json", at: 5 },
 		]);
+	});
+
+	it("says which approval an answer its node vouched for was given to", async () => {
+		const one = onAWorker({ kind: "vouched", vouch: VOUCH });
+		const approval = "approval@2026-12-17T06:00:00.000Z";
+
+		await takenWith(one.vouches, {
+			"1-a.json": {
+				act: "answer",
+				from: "joel",
+				want: approval,
+				value: "approve",
+				id: "answer-1-1",
+			},
+		});
+
+		expect(one.entries).toMatchObject([{ type: ANSWER_VOUCHED, approval }]);
+		expect(JSON.stringify(one.entries)).not.toContain("approve\"");
 	});
 
 	it("reads an answer that names no talk by its name, logged under a read of its own", async () => {
