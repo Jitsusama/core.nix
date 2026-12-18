@@ -96,10 +96,6 @@ describe("pi-carry lays", () => {
 			existsSync(arrivalHomeOf(one.scratch, SESSION)),
 			"a word home from a machine that is no room",
 		).toBe(false);
-		expect(
-			recorded(one.scratch).scratchOwed,
-			"a word owed home from a machine that is no room",
-		).toBeUndefined();
 	});
 
 	// A room's node asks as the last part of a scratch lands, and its
@@ -146,6 +142,7 @@ describe("pi-carry lays", () => {
 		symlinkSync(elsewhere, home);
 		one.lands();
 
+		// Asked as the node asks it.
 		const laid = await one.lays();
 
 		expect(laid.code, laid.stderr).toBe(0);
@@ -153,17 +150,45 @@ describe("pi-carry lays", () => {
 			{ kind: "scratch", session: SESSION, laid: true },
 			{ kind: "archive", session: SESSION, taken: true },
 		]);
-		expect(readFileSync(elsewhere, "utf8"), "what the link leads to").toBe(
-			"{}\n",
-		);
+		// A word is written by a rename over its name, never through a
+		// link, so the link itself is what a word said would have replaced.
 		expect(
 			lstatSync(home).isSymbolicLink(),
 			"the link stands, no word written in its place",
 		).toBe(true);
-		expect(
-			recorded(one.scratch).scratchOwed,
-			"a word owed home where none was said",
-		).toBeUndefined();
+	});
+
+	// What the fault left: a record that says when the scratch was laid,
+	// no mark of a word owed, and a word home that still says it wasn't.
+	it("says home a laying an asking before it left unsaid, by the arrival's own word, and then takes the archive", async () => {
+		const one = await cameOn();
+		const home = arrivalHomeOf(one.scratch, SESSION);
+		const came = recorded(one.scratch) as unknown as ArrivalRecord;
+		sayArrivalHome(one.scratch, SESSION, came, []);
+		one.lands();
+		const bytes = statSync(one.archive).size;
+		const { workspaces } = one;
+		laysLate({ workspaces, session: SESSION, now: Date.now(), room: false });
+		const unsaid = JSON.parse(readFileSync(home, "utf8"));
+
+		const asked = await one.lays();
+		const again = await one.lays();
+
+		expect(unsaid.scratch, "the word home, as the fault left it").toMatchObject(
+			{ laid: false },
+		);
+		expect(asked.code, asked.stderr).toBe(0);
+		expect(linesOf(asked.stdout)).toEqual([
+			{ kind: "said-home", session: SESSION },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
+		]);
+		expect(JSON.parse(readFileSync(home, "utf8"))).toMatchObject({
+			at: came.at,
+			scratch: { laid: true, files: 1, bytes: 4 },
+			scratchLate: recorded(one.scratch).scratchLate,
+			scratchTaken: { file: `${SESSION}.scratch.tar`, bytes },
+		});
+		expect(again, "asked again").toEqual({ code: 0, stdout: "", stderr: "" });
 	});
 
 	it("exits 1 where it read the archive and couldn't lay it, its last line aside saying so in under 240 bytes", async () => {

@@ -277,8 +277,8 @@ if (positionals[0] === "lays") {
 	// Held until this process ends, however it does: another asking for
 	// the session, a pi's turn or the node's, waits for this one.
 	process.on("exit", await layingClaimedFor(workspaces, values.session));
-	// Read once, under the claim, so each laying of this asking says home
-	// or none does: a node's run names no socket (late-says-home.ts).
+	// One answer for the asking, so its layings all say home or none
+	// does: a node's run may name no socket (late-says-home.ts).
 	const room = lateSaysHome(workspaces, values.session, onRoom());
 	const at = { workspaces, room };
 	laysAsked(positionals, values, at, await parentLaysAsked(values, at));

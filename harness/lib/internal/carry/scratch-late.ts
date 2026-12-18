@@ -110,6 +110,7 @@ import {
 } from "./arrival-record.ts";
 import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY, LAYS_AWAITS } from "./help.ts";
+import { owesHome } from "./late-says-home.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
 import { layCarried } from "./scratch-ahead-placed.ts";
@@ -416,10 +417,10 @@ export type Lays =
 /**
  * What `pi-carry lays` does for `session`, by its newest arrival
  * under `workspaces` as its record reads now: says home a late
- * reading whose word is still owed, on a room; or lays the archive
- * that record says wasn't laid, whatever its why, once it has landed
- * ({@link layLanded}), and says it awaits it until then. Nothing
- * where there is neither.
+ * reading whose word is still owed ({@link owesHome}), on a room; or
+ * lays the archive that record says wasn't laid, whatever its why,
+ * once it has landed ({@link layLanded}), and says it awaits it until
+ * then. Nothing where there is neither.
  */
 export function laysLate(at: {
 	readonly workspaces: string;
@@ -432,7 +433,7 @@ export function laysLate(at: {
 	const { workspaces, session, now, room } = at;
 	const newest = newestArrival(session, workspaces, now);
 	if (newest === undefined) return undefined;
-	if (newest.record.scratchOwed === true) {
+	if (owesHome(newest, workspaces, session)) {
 		if (!room) return undefined;
 		const anew = without(newest.record, [OWED]);
 		const scratch = join(workspaces, newest.under);
@@ -659,7 +660,7 @@ function watchedOf(
 		scratch: join(workspaces, newest.under),
 		from: newest.from,
 		awaited: awaitedBy(newest, workspaces, session, false),
-		owed: newest.record.scratchOwed === true,
+		owed: owesHome(newest, workspaces, session),
 		stands: standsLaid(newest, workspaces, session, false) !== undefined,
 		laying: undefined,
 		untold: undefined,

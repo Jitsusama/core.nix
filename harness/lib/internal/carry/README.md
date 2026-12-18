@@ -256,8 +256,9 @@ holds against another, a pi's turn and the machine's node, so the
 second waits for the first to end,
 `late-says-home.ts` for whether such an asking says home what it
 laid: on a room, and wherever the word the session's arrival put in
-its hypha's outbox stands, since a node's own asking names no worker
-socket,
+its hypha's outbox stands, since a node's own asking may name no
+worker socket; and for whether a word home is still owed, by the
+record's mark or by a late laying that word doesn't name yet,
 `parent-laid.ts` for a rolled log's parent laid beside it in pi's
 store once it landed whole by its bytes and their sum,
 `parent-late.ts` for one that lands after its session started, laid
