@@ -294,6 +294,95 @@ fn one_of_the_folders_raised_anew_after_his_done_waits_again() {
 }
 
 #[test]
+fn his_done_on_one_of_the_folders_holds_to_what_it_asked_and_its_raising() {
+    let done = 1_794_000_000_000_u64;
+    let raised = "2026-10-01T00:00:00.000Z";
+    let was = |title: &str| said(&json!({"title": title, "ready": true, "why": "Then."}));
+    let on = |title: &str, at: u64| json!({"at": at, "said": was(title), "raised": raised});
+    let mut unsaid = on("Never says when", done);
+    unsaid["raised"] = Value::Null;
+    let kept = [
+        ("Q:a", on("Same ask", done)),
+        ("Q:b", on("Asked less", done)),
+        ("Q:c", on("Raised again", done)),
+        ("Q:d", on("Asked otherwise before", done - 1)),
+        ("Q:e", json!({"at": done, "said": "{", "raised": raised})),
+        ("Q:f", unsaid),
+    ];
+    let said_done: Value = kept.iter().map(|(key, _)| (*key, done)).collect();
+    let kept: Value = kept.into_iter().collect();
+    let items = json!([
+        {"id": "a", "title": "Same ask", "ready": true, "why": "Now.", "raisedAt": raised},
+        {"id": "b", "title": "Asks more", "ready": true, "raisedAt": raised},
+        {"id": "c", "title": "Raised again", "ready": true,
+            "raisedAt": "2026-12-01T00:00:00.000Z"},
+        {"id": "d", "title": "Kept for an older done", "ready": true, "raisedAt": raised},
+        {"id": "e", "title": "Kept unread", "ready": true, "raisedAt": raised},
+        {"id": "f", "title": "Never says when", "ready": true},
+    ]);
+    let word = json!({"done": said_done, "doneOn": kept});
+    let told = told_with(&items.to_string(), &word);
+    let stands = ("done".to_owned(), json!({"said": "done", "at": done}));
+    assert_eq!(
+        told,
+        [
+            stands.clone(),
+            (
+                "now".to_owned(),
+                json!({"said": "done", "at": done, "current": false, "changed": ["title"]})
+            ),
+            (
+                "now".to_owned(),
+                json!({"said": "done", "at": done, "anew": true})
+            ),
+            stands.clone(),
+            stands.clone(),
+            stands,
+        ],
+        "his done stands while its to-do asks the same under the raising it was given \
+         on, in whatever words it says the rest; it waits again, saying what changed, \
+         once it asks otherwise, and saying it was raised anew once it is; what was \
+         kept for an older done of his, or can't be read, leaves his done standing"
+    );
+}
+
+#[test]
+fn his_put_off_on_one_of_the_folders_raised_anew_waits_again() {
+    let at = 1_794_000_000_001_u64;
+    let before = "2026-10-01T00:00:00.000Z";
+    let since = "2026-12-01T00:00:00.000Z";
+    let was = said(&json!({"title": "Put off", "ready": true}));
+    let items = json!([
+        {"id": "a", "title": "Put off", "ready": true, "raisedAt": since},
+        {"id": "b", "title": "Put off", "ready": true, "raisedAt": before},
+        {"id": "c", "title": "Put off", "ready": true, "raisedAt": since},
+        {"id": "d", "title": "Put off", "ready": true, "raisedAt": since},
+    ]);
+    let word = json!({"notNow": {
+        "Q:a": {"said": was, "at": at, "raised": before},
+        "Q:b": {"said": was, "at": at, "raised": before},
+        "Q:c": {"said": was, "at": at},
+        "Q:d": {"said": was, "at": at, "raised": null},
+    }});
+    let told = told_with(&items.to_string(), &word);
+    let anew = (
+        "now".to_owned(),
+        json!({"said": "not now", "at": at, "anew": true}),
+    );
+    let holds = (
+        "later".to_owned(),
+        json!({"said": "not now", "at": at, "current": true}),
+    );
+    assert_eq!(
+        told,
+        [anew.clone(), holds.clone(), holds, anew],
+        "his put-off stands under the raising it was given on; raised anew, its to-do \
+         waits again saying so, as does one that said no raising then and says one \
+         now; a put-off kept before its raising was kept holds as it held"
+    );
+}
+
+#[test]
 fn his_done_on_one_said_elsewhere_stands_whenever_its_machine_says_it_was_raised() {
     let todos = in_file(
         r#"{"quest":"Q","items":[
