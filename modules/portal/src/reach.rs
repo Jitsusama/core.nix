@@ -39,6 +39,7 @@ use crate::sprout::{self, Sprout, Started};
 use crate::wrote::{Logs, Written};
 
 mod asking;
+pub mod kept;
 
 use asking::asked_in;
 
@@ -195,6 +196,9 @@ pub enum Answered {
     /// nothing where the node didn't say, and the looks among
     /// their wants that ask nothing of him.
     Waited(Wants, Option<Waits>, Vec<Look>),
+    /// What the agents daemon's watch says of the asks he answered
+    /// whole, or that it is away (kept.rs).
+    Kept(kept::Kept),
     /// The node's sessions, each with the lines it keeps above its
     /// prompt, or nothing where the node didn't say.
     Lines(Option<Vec<Value>>),
@@ -697,6 +701,7 @@ mod tests {
                 Answered::Held(..) => "held".to_owned(),
                 Answered::Places(..) => "places".to_owned(),
                 Answered::Fit(..) => "fit".to_owned(),
+                Answered::Kept(_) => "kept".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });

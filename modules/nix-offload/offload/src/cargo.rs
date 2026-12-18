@@ -546,6 +546,7 @@ fn committed(folder: &Path, scratch: &Path) -> bool {
 
 mod handed;
 mod typed;
+mod waited;
 
 #[cfg(test)]
 mod tests;

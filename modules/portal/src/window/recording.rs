@@ -610,7 +610,7 @@ impl<Out: Write> Window<Out> {
     pub(super) fn shown_stands(&self) -> Standing {
         match self.recorded.shown {
             Some(_) => Standing::Unsaid,
-            None => self.cell.standing,
+            None => self.shown_standing(),
         }
     }
 
@@ -621,7 +621,7 @@ impl<Out: Write> Window<Out> {
     pub(super) fn counts(&self) -> Option<(usize, usize)> {
         let (needs, stuck) = cells::wanting(&self.held);
         self.answering
-            .then(|| (needs.saturating_sub(self.shown_only()), stuck))
+            .then(|| (needs.saturating_sub(self.counted_out()), stuck))
     }
 }
 

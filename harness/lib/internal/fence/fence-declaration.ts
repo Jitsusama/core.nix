@@ -64,11 +64,11 @@ export function undeclaredRuns(start: UndeclaredStart): FenceKind {
 /**
  * ISXEG8's two tests, which a spawn passes before it may declare
  * fence; a refusal to declare one repeats them. The words are ISXEG8's
- * but for one: where theirs named the machine, this says its role, "the
- * person's own machine", since the package holds no machine's name.
+ * but for two: where theirs named the machine and a place of work's
+ * repository, this says each one's role, since the package names neither.
  */
 export const FENCE_TESTS =
-	"Declare fence only when both hold: (1) it needs none of the credentials of the person's own machine: its TPM keys, the agents' proxy, or Joel's gcloud or World push; (2) its work reads no stranger's text: other people's PRs and issues, Slack, email, or web pages beyond docs. Strict when unsure.";
+	"Declare fence only when both hold: (1) it needs none of the credentials of the person's own machine: its TPM keys, the agents' proxy, or Joel's gcloud or his push to a place of work's repository; (2) its work reads no stranger's text: other people's PRs and issues, Slack, email, or web pages beyond docs. Strict when unsure.";
 
 /** The word a starter says for no fence, on the person's own machine. */
 export const NONE = "none";

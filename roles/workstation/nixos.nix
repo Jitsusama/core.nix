@@ -15,7 +15,9 @@
 # can be flashed, and its keys and the laptop's are counted, never what's
 # typed, to weigh the layout against what he presses. Each account keeps a watch on what its AI use costs, runs its
 # heavy upkeep at night only while memory is to spare (night-shift), and its
-# administrators, agents included, switch it without a password.
+# administrators, agents included, switch it without a password. The doors
+# its relays lay into pi's agent fence are written as one file
+# (pi-fence-doors).
 { nixosModules, homeModules }:
 {
   imports = [
@@ -36,6 +38,7 @@
     nixosModules.nix-daemon
     nixosModules.perf
     nixosModules.pi
+    nixosModules.pi-fence-doors
     nixosModules.podman
     nixosModules.switch-system
     nixosModules.tpm
