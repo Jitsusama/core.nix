@@ -24,18 +24,9 @@ let
           hosts.one = {
             pi = "${pkgs.emptyDirectory}/pi";
             node = "${pkgs.emptyDirectory}/node";
-            # A runtime's proof as the harness's host-prove writes it.
-            proof = builtins.toFile "pi-host-proof.json" (
-              builtins.toJSON {
-                kind = "pi-host-runtime-proof";
-                version = 1;
-                harness = "0000000000000000000000000000000000000000";
-                files = 14;
-                cases = 71;
-                provenAt = "2026-11-10T11:00:00.000Z";
-                runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
-              }
-            );
+            proof = import ../host-proof.nix {
+              runtime = builtins.unsafeDiscardStringContext "${pkgs.emptyDirectory}";
+            };
           };
           harnessSwap = said;
         };
@@ -60,12 +51,12 @@ onLinux {
   # An account with pi hosts guards its harness: whether a swap restarts
   # them is asked of the node pi runs on, a hold's line is read from the
   # one file under the account's state whatever the swap, with the ref
-  # the machine says stops a commit, the shell's
-  # mark and a call are asked only of a swap that restarts and only
-  # where the machine names the mark, and the reading after is given every host's unit
-  # and its own seconds, with room past them before it is stopped. An
-  # account with no hosts has nothing a swap restarts, so guards none.
-  an-account-with-pi-hosts-guards-its-harness =
+  # the machine says stops a commit, the shell's mark and a call are
+  # asked only of a swap that restarts and only where the machine names
+  # the mark, and the reading after is given every host's unit and its
+  # own seconds, with room past them before it is stopped. An account
+  # with no hosts has nothing a swap restarts, so guards none.
+  where-pi-is-hosted-the-harness-is-guarded =
     let
       unsat = hosted { };
       held = waitsFor sat "a hold stands";
@@ -73,7 +64,7 @@ onLinux {
       call = waitsFor sat "a call on";
       plain = account workstation;
     in
-    holds "an-account-with-pi-hosts-guards-its-harness"
+    holds "where-pi-is-hosted-the-harness-is-guarded"
       "An account with pi hosts doesn't ask whether a swap of its harness restarts them, doesn't read the holds under its state for every swap, with the ref the machine says stops a commit and no other, asks the shell's mark or a call of a swap that restarts nothing or where the machine names no mark, doesn't read each host's unit after, or stops that reading before its seconds are up; or an account with no hosts guards its harness."
       (
         lib.length guard.restarts == 2
