@@ -190,7 +190,7 @@ QtObject {
                     .every(on => on.came / on.held <= 2),
                 gone.some(on => on.ends > closed && on.ends < sat),
                 gone[gone.length - 1].ends - sat],
-            [true, true, true, true, true, 127]);
+            [true, true, true, true, true, 130]);
         // Her mind changes as he trots, and as he gallops: cut where he is.
         const drawn = Ledge.drawn(run).map(on => on.stands);
         const trots = drawn.find(on => /Posting[A-D]/.test(on.puppy.pose) && on.puppy.x < 400);
@@ -273,21 +273,24 @@ QtObject {
             [low.length, Math.max(...low.map(high)), Follows.LEAPS.clear,
                 low.filter(on => /Tucked/.test(on.pose)).map(high)],
             [19, 10, 11, [10, 10, 10]]);
-        // She has sat by the time he's packed, and he gallops over the gap.
+        // She has sat by the time he's packed, and he meets the gap at his run: a hop
+        // with a squat a second from her was the stutter in the one place Joel looks
+        // (a real niri, 2026-12-18), so it's a bound in three, no stand either side.
         const fast = went(ran(packed(1, false), 0, 0));
         const flat = fast.filter(on => on.y > 0);
         const from = fast.indexOf(flat[0]);
         const gallop = Mail.DRAWN.gallops;
-        expect("at his gallop he jumps flatter and sooner, never slower than he ran",
+        expect("at his run he's over the gap flatter and sooner, never slower than he ran",
             [flat.length, Math.max(...flat.map(high)),
                 Math.min(...flat.map(on => on.came)) >= fast[from - 1].came - 1],
-            [16, 7, true]);
-        expect("no drawing is skipped: he takes off from his push or gather, down into his gather",
-            [[gallop[0], gallop[3]].indexOf(fast[from - 1].pose) >= 0,
-                fast[from + flat.length].pose,
-                [gallop[0], gallop[3]].indexOf(fast[from + flat.length + 1].pose) >= 0
-                || !/Bolting/.test(fast[from + flat.length + 1].pose)],
-            [true, "puppyPostingLanding", true]);
+            [11, 4, true]);
+        expect("no drawing is skipped: his push as long as his flight, down on his forelegs "
+            + "four frames, gathered and on, with no squat, jump or landing drawing",
+            [fast.slice(from - 2, from + flat.length + 9).map(on => on.pose.slice(-1)).join(""),
+                fast.slice(from - 2, from + flat.length + 9)
+                    .every(on => gallop.indexOf(on.pose) >= 0),
+                fast.some(on => /Landing|Leaping|Squatting/.test(on.pose))],
+            ["AAAAAAABBBBBBCCCCDDDDA", true, false]);
         // A gap is under a stride of his gallop: he stood seven frames in his landing
         // at each, stopped dead from his race (a real niri, 2026-12-18).
         const strode = at => {
@@ -305,9 +308,11 @@ QtObject {
         };
         expect("at his race and his gallop he takes a gap in his stride: off his push, his "
             + "flying drawing over it, down on his forelegs, gathered and on, no frame "
-            + "slower and no landing stood; at his canter he hops it yet",
-            [strode(700), strode(330), strode(300).slice(1)],
-            [["ABBBBBCCCDDDD", 4, 8, false], ["ABBBBCCCDDDA", 4, 6, false], [8, 0, true]]);
+            + "slower and no landing stood; at his run a bound in three; at his trot he "
+            + "hops it yet",
+            [strode(700), strode(330), strode(300), strode(90).slice(1)],
+            [["ABBBBBCCCDDDD", 4, 8, false], ["ABBBBCCCDDDA", 4, 6, false],
+                ["DAAAAAABBBBBBCCCCDDD", 4, 4, false], [10, 0, true]]);
         const bears = ran(packed(1, true), 544, 4533);
         const lifted = Ledge.drawn(bears).filter(on => (on.stands.puppy.lifted ?? 0) > 0);
         const top = lifted.find(on => on.stands.puppy.pose === "puppyBearingTucked");

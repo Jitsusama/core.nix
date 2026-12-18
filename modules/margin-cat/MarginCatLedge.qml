@@ -498,7 +498,8 @@ Item {
             up ? drawnAt : null, column, heard.bound), up && perch === null ? drawnAt : null)];
         // The row's fall waits on no blink: she falls at once as a row
         // closes under her, and the row is one piece with her.
-        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));
+        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing))
+            || (up && Grounds.lingers(home, laidAt, doing)));
         if ((!read && grounds(now, held)) || held)
             return;
         // Caught as she walked off, she rides the scroll that caught her,

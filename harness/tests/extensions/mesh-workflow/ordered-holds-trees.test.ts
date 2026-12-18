@@ -188,14 +188,14 @@ describe("a session holding a tree a room doesn't take", () => {
 	// where that word says its pi-carry makes one.
 	it("is held for a tree bound for the room's shared trees where the order holds the room's word and it says nothing, and goes where it says so or no word came", async () => {
 		const home = mkdtempSync(join(tmpdir(), "ordered-trees-home-"));
-		const tree = join(home, "world", "trees", "app", "src");
+		const tree = join(home, "wharf", "trees", "app", "src");
 		mkdirSync(tree, { recursive: true });
 		execFileSync("git", ["init", "-q", tree]);
 		vi.stubEnv("HOME", home);
 		reading.trees = [tree];
 		try {
 			expect(await holds(ROOM, "unsaid"), "a room that says nothing").toBe(
-				`it holds ~/world/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare`,
+				`it holds ~/wharf/trees/app/src, which ${ROOM} makes in the trees its sessions share only with a pi-carry that says so, and the room declared nothing of its pi-carry: \`pi-carry takes\`, run there, prints what to declare`,
 			);
 			expect(
 				await holds(ROOM, '{"takes":1,"roomTrees":true}'),

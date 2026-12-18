@@ -81,11 +81,12 @@ const RECORDING: TreeProvider = {
 		execFileSync("git", ["init", "-q", path]);
 		return { path };
 	},
-	release: async (_held, options) => {
+	release: async (held, options) => {
 		handed.push({
 			call: "release",
 			...(options?.signal ? { signal: options.signal } : {}),
 		});
+		rmSync(held.path, { recursive: true, force: true });
 	},
 };
 

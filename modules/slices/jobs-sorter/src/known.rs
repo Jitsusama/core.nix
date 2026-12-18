@@ -21,23 +21,40 @@
 //! millions of other starts, far more than any machine makes between two
 //! looks, even looks slowed to several seconds apart.
 //!
+//! Whether a command is heavy is weighed once, when it's read, and kept
+//! beside it: on 18 December each of about 1,000 commands kept as last
+//! read was split into its words three times a look and weighed twice,
+//! to be found light again.
+//!
 //! A walk that races a move between cgroups can list a pid twice; the first
 //! is taken and the second left out, and the next look finds it where it
 //! went.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::Path;
+use std::rc::Rc;
 
 use crate::door::{self, Evaluator, heavy};
 
-/// One process as the door weighs it: its pid, its start in ticks since
-/// boot, its command line's words joined by spaces, and its cgroup.
-pub type Seen = (u32, u64, String, PathBuf);
+/// One process as the door weighs it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seen {
+    pub pid: u32,
+    /// When it started, in clock ticks since boot.
+    pub start: u64,
+    /// Its command line's words joined by spaces, as last read.
+    pub words: Rc<str>,
+    /// The cgroup the walk found it in.
+    pub scope: Rc<Path>,
+    /// Whether those words are heavy work, as weighed when they were read.
+    pub heavy: bool,
+}
 
-/// What was read of each process at the last look, by pid.
+/// What was read of each process at the last look, by pid: its start, its
+/// command line and whether that is heavy work.
 #[derive(Default)]
 pub struct Known {
-    last: HashMap<u32, (u64, String)>,
+    last: HashMap<u32, (u64, Rc<str>, bool)>,
 }
 
 impl Known {
@@ -49,38 +66,46 @@ impl Known {
     /// forgotten.
     pub fn look(
         &mut self,
-        found: Vec<(u32, PathBuf)>,
+        found: impl IntoIterator<Item = (u32, Rc<Path>)>,
         uptime: u64,
         evaluators: &[Evaluator],
         mut start: impl FnMut(u32) -> Option<u64>,
         mut words: impl FnMut(u32) -> Option<String>,
     ) -> Vec<Seen> {
-        let mut now = HashMap::with_capacity(found.len());
-        let mut seen = Vec::with_capacity(found.len());
+        let found = found.into_iter();
+        let most = found.size_hint().0;
+        let mut now = HashMap::with_capacity(most);
+        let mut seen = Vec::with_capacity(most);
         for (pid, scope) in found {
             if now.contains_key(&pid) {
                 continue;
             }
-            let began = match self.last.get(&pid) {
-                Some((began, _)) => Some(*began),
+            let last = self.last.remove(&pid);
+            let began = match &last {
+                Some((began, _, _)) => Some(*began),
                 None => start(pid),
             };
             let Some(began) = began else {
                 continue;
             };
-            let read = match self.last.remove(&pid) {
-                Some((_, said))
-                    if !door::young(uptime, began) && !weighs_heavy(&said, evaluators) =>
-                {
-                    Some(said)
-                }
-                _ => words(pid),
+            let read = match last {
+                Some((_, said, false)) if !door::young(uptime, began) => Some((said, false)),
+                _ => words(pid).map(|said| {
+                    let heavy = weighs_heavy(&said, evaluators);
+                    (Rc::from(said), heavy)
+                }),
             };
-            let Some(read) = read else {
+            let Some((words, heavy)) = read else {
                 continue;
             };
-            now.insert(pid, (began, read.clone()));
-            seen.push((pid, began, read, scope));
+            now.insert(pid, (began, Rc::clone(&words), heavy));
+            seen.push(Seen {
+                pid,
+                start: began,
+                words,
+                scope,
+                heavy,
+            });
         }
         self.last = now;
         seen
@@ -97,10 +122,20 @@ fn weighs_heavy(said: &str, evaluators: &[Evaluator]) -> bool {
 mod tests {
     use super::*;
     use std::cell::RefCell;
-    use std::path::Path;
 
-    fn scope(name: &str) -> PathBuf {
-        Path::new("/c").join(name)
+    fn scope(name: &str) -> Rc<Path> {
+        Rc::from(Path::new("/c").join(name))
+    }
+
+    /// A light process as a look gives it.
+    fn light(pid: u32, start: u64, words: &str, scope: Rc<Path>) -> Seen {
+        Seen {
+            pid,
+            start,
+            words: words.into(),
+            scope,
+            heavy: false,
+        }
     }
 
     /// Looks at `found` at `uptime` with every process started at `began`
@@ -115,10 +150,7 @@ mod tests {
         let starts = RefCell::new(Vec::new());
         let lines = RefCell::new(Vec::new());
         let seen = known.look(
-            found
-                .iter()
-                .map(|pid| (*pid, scope("work-1.scope")))
-                .collect(),
+            found.iter().map(|pid| (*pid, scope("work-1.scope"))),
             uptime,
             &[],
             |pid| {
@@ -139,7 +171,10 @@ mod tests {
         let (seen, starts, lines) = look(&mut known, &[7], 10_000, 100, "nix build");
         assert_eq!(
             seen,
-            vec![(7, 100, "nix build".to_owned(), scope("work-1.scope"))]
+            vec![Seen {
+                heavy: true,
+                ..light(7, 100, "nix build", scope("work-1.scope"))
+            }]
         );
         assert_eq!((starts, lines), (vec![7], vec![7]));
     }
@@ -149,10 +184,7 @@ mod tests {
         let mut known = Known::default();
         look(&mut known, &[7], 10_000, 100, "sleep 9");
         let (seen, starts, lines) = look(&mut known, &[7], 10_100, 100, "changed");
-        assert_eq!(
-            seen,
-            vec![(7, 100, "sleep 9".to_owned(), scope("work-1.scope"))]
-        );
+        assert_eq!(seen, vec![light(7, 100, "sleep 9", scope("work-1.scope"))]);
         assert_eq!((starts, lines), (vec![], vec![]));
     }
 
@@ -162,7 +194,8 @@ mod tests {
         let young = 100 + door::YOUNG;
         look(&mut known, &[7], young, 100, "bash");
         let (seen, starts, lines) = look(&mut known, &[7], young, 100, "nix eval .#x");
-        assert_eq!(seen[0].2, "nix eval .#x");
+        assert_eq!(&*seen[0].words, "nix eval .#x");
+        assert!(seen[0].heavy, "what it execed is weighed as it's read");
         assert_eq!((starts, lines), (vec![], vec![7]));
     }
 
@@ -172,7 +205,7 @@ mod tests {
         look(&mut known, &[7], 100 + door::YOUNG, 100, "bash");
         look(&mut known, &[7], 100 + door::YOUNG, 100, "sleep 600");
         let (seen, starts, lines) = look(&mut known, &[7], 101 + door::YOUNG, 100, "later");
-        assert_eq!(seen[0].2, "sleep 600");
+        assert_eq!(&*seen[0].words, "sleep 600");
         assert_eq!((starts, lines), (vec![], vec![]));
     }
 
@@ -181,10 +214,10 @@ mod tests {
         let mut known = Known::default();
         look(&mut known, &[7], 10_000, 100, "nix develop");
         let (seen, _, lines) = look(&mut known, &[7], 10_100, 100, "bash");
-        assert_eq!(seen[0].2, "bash");
+        assert_eq!(seen[0], light(7, 100, "bash", scope("work-1.scope")));
         assert_eq!(lines, vec![7]);
         let (seen, _, lines) = look(&mut known, &[7], 10_200, 100, "nix build");
-        assert_eq!(seen[0].2, "bash");
+        assert_eq!(seen[0], light(7, 100, "bash", scope("work-1.scope")));
         assert_eq!(lines, Vec::<u32>::new());
     }
 
@@ -203,7 +236,7 @@ mod tests {
                     Some(said.to_owned())
                 },
             );
-            (seen[0].2.clone(), read)
+            (seen[0].words.to_string(), read)
         };
         let mut known = Known::default();
         look(&mut known, &told, "dex eval //banks/x");
@@ -241,15 +274,15 @@ mod tests {
         assert_eq!(
             first,
             vec![
-                (7, 70, "sleep 7".to_owned(), scope("a.scope")),
-                (8, 80, "sleep 8".to_owned(), scope("b.scope")),
+                light(7, 70, "sleep 7", scope("a.scope")),
+                light(8, 80, "sleep 8", scope("b.scope")),
             ]
         );
         assert_eq!(
             again,
             vec![
-                (8, 80, "sleep 8".to_owned(), scope("b.scope")),
-                (7, 70, "sleep 7".to_owned(), scope("a.scope")),
+                light(8, 80, "sleep 8", scope("b.scope")),
+                light(7, 70, "sleep 7", scope("a.scope")),
             ]
         );
     }
@@ -264,7 +297,7 @@ mod tests {
             |_| Some(100),
             |_| Some("sleep 9".to_owned()),
         );
-        assert_eq!(seen, vec![(7, 100, "sleep 9".to_owned(), scope("a.scope"))]);
+        assert_eq!(seen, vec![light(7, 100, "sleep 9", scope("a.scope"))]);
     }
 
     #[test]
@@ -278,10 +311,7 @@ mod tests {
             |_| None,
             |_| None,
         );
-        assert_eq!(
-            seen,
-            vec![(7, 100, "sleep 9".to_owned(), scope("work-2.scope"))]
-        );
+        assert_eq!(seen, vec![light(7, 100, "sleep 9", scope("work-2.scope"))]);
     }
 
     #[test]
@@ -311,8 +341,8 @@ mod tests {
         look(&mut known, &[7], 10_000, 100, "sleep 9");
         look(&mut known, &[8], 10_000, 100, "sleep 9");
         let (seen, starts, lines) = look(&mut known, &[7], 10_000, 200, "nix build");
-        assert_eq!(seen[0].1, 200);
-        assert_eq!(seen[0].2, "nix build");
+        assert_eq!(seen[0].start, 200);
+        assert_eq!(&*seen[0].words, "nix build");
         assert_eq!((starts, lines), (vec![7], vec![7]));
     }
 }

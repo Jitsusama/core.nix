@@ -25,10 +25,35 @@ What `../acts.rs` keeps apart from itself:
   act runs for: read as an act where each is a hypha's id, and run
   for no one, its asker told what mends it, where it names none or
   what is no id.
+- `takes.rs`: the one word an act takes of whoever asks it where its
+  machine says it takes one (`takes`). The shape any word has, the
+  hosts a row may name, whether a word is an https address on one of
+  them, and what refuses a word for an act that takes none, none for
+  one that takes one, any other word, and every asker of a row that
+  names no host. Its cases are in `takes_word.rs` and with the
+  node's.
+- `takes_word.rs`: the cases of a row that says its act takes a
+  word: read as an act where it names hosts, and run for no ask, its
+  asker told what mends it, where it names none or what is no host's
+  name.
+
+- `typed_within.rs`: how lately the person must have written to an
+  act's asker where its machine declares that (`typed_within_s`).
+  The seconds a row may name and what one in no shape held, for the
+  node's log, and what refuses a strictly fenced asker, an ask that
+  names no session, and a session the node saw no line to or none
+  new enough. What the node saw is the node's to keep
+  (`../node/marks/written.rs`). Its cases are in
+  `typed_within_row.rs` and with the node's.
+- `typed_within_row.rs`: the cases of a row that names the seconds
+  since the person's line: read as an act where they are a whole
+  number above none, and left out, its cause said, in any other
+  shape.
 - `unread.rs`: the rows of a declaration as the node reads them, the
-  acts and each row left out for its seconds apart or for a key no
-  row holds: the cause, the line the log keeps of it once for what
-  the row holds, and what refuses its asker.
+  acts and each row left out for its seconds apart, for its seconds
+  since the person's line or for a key no row holds: the cause, the
+  line the log keeps of it once for what the row holds, and what
+  refuses its asker.
 - `refused.rs`: what refuses an act for what its machine's declaration
   is, one that isn't taken and one that names no act of the name
   asked, with the rows of it the node leaves out. Its cases are among

@@ -31,6 +31,12 @@
 //! node holds, whose every change is told on each watch and over
 //! each link: a figure that moves at each reading would make every
 //! session's record change each time it was read.
+//!
+//! Beside the scope's counts a reading says the bytes its session's
+//! own log holds on the machine's disk ([`log`]), read with the
+//! scope and kept as long.
+
+mod log;
 
 use std::collections::HashMap;
 use std::io::Read as _;
@@ -86,6 +92,21 @@ pub struct Uses {
     /// How many processes run in the scope itself.
     #[serde(default)]
     pub processes: Option<u64>,
+    /// The bytes its session's own log file holds, or none where
+    /// the node finds no one log of that session.
+    #[serde(default)]
+    pub log_bytes: Option<u64>,
+}
+
+/// Where a laying looks for a session's log.
+#[derive(Debug, Clone, Copy)]
+pub struct Logged<'a> {
+    /// The folder pi keeps each session's log in, as the account
+    /// this machine's sessions run as has it.
+    pub logs: &'a Path,
+    /// That account's home, which a session saying it began in a
+    /// folder `~/` names began under; none where it isn't known.
+    pub home: Option<&'a Path>,
 }
 
 impl Uses {
@@ -111,6 +132,9 @@ struct Kept {
     /// What it said, or none where the hold was found in no scope of
     /// its own.
     uses: Option<Box<Uses>>,
+    /// The log found to be its session's, looked at again at each
+    /// reading and looked for only where it is that log no more.
+    log: Option<PathBuf>,
 }
 
 /// What is kept of each hold read, by its folder of holds and its id.
@@ -127,13 +151,23 @@ static KEPT: LazyLock<Mutex<HashMap<PathBuf, HashMap<String, Kept>>>> =
 /// counting the joining program and not the session's; and so is one
 /// whose hold is found in no scope of its own. What is kept of a
 /// hold that is held no more goes with it.
-pub fn lay(sessions: &mut [Session], machine: &str, dir: &Path, held: &[Held], procs: &Path) {
+///
+/// Each reading made says the bytes of its session's log, found as
+/// `logged` says where ([`log`]).
+pub fn lay(
+    sessions: &mut [Session],
+    machine: &str,
+    (dir, held): (&Path, &[Held]),
+    procs: &Path,
+    logged: Logged<'_>,
+) {
     let mut folders = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
     let kept = folders.entry(dir.to_owned()).or_default();
     kept.retain(|id, _| held.iter().any(|one| one.id == *id));
     let now = Instant::now();
     // Read once a laying, and only where a hold is read.
     let mut mounted_at = None;
+    let mut logs = log::Logs::of(logged);
     for session in sessions {
         if session.machine != machine || session.host.is_some() {
             continue;
@@ -150,14 +184,25 @@ pub fn lay(sessions: &mut [Session], machine: &str, dir: &Path, held: &[Held], p
             continue;
         }
         let root = mounted_at.get_or_insert_with(|| mounted(procs));
-        let uses = (root.as_deref())
+        let mut uses = (root.as_deref())
             .and_then(|root| read(root, procs, holding))
             .map(Box::new);
+        // The log found for this hold before is its session's still
+        // while it is a file; only a hold in a scope is looked for.
+        let before = (kept.get(&holding.id))
+            .filter(|kept| kept.since == holding.since)
+            .and_then(|kept| kept.log.clone());
+        let mut log = None;
+        if let Some(uses) = &mut uses {
+            log = (before.filter(|log| log::bytes(log).is_some())).or_else(|| logs.found(session));
+            uses.log_bytes = log.as_deref().and_then(log::bytes);
+        }
         session.uses.clone_from(&uses);
         let reading = Kept {
             since: holding.since.clone(),
             read: now,
             uses,
+            log,
         };
         kept.insert(holding.id.clone(), reading);
     }
@@ -188,6 +233,7 @@ fn read(root: &Path, procs: &Path, held: &Held) -> Option<Uses> {
         read_bytes: io.as_deref().and_then(|io| summed(io, "rbytes=")),
         written_bytes: io.as_deref().and_then(|io| summed(io, "wbytes=")),
         processes,
+        log_bytes: None,
     })
 }
 

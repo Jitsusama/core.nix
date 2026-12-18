@@ -38,7 +38,8 @@ sandbox its hour-long tokens.
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the
   grants can hold credentials, with the rules git uses them under,
-  and that its commands reach no network where the grants close it.
+  and that its commands reach no network but a loopback of their own
+  where the grants close it.
 - **`machine-grants.ts`**: what a machine's owner adds to the strict
   profile, from `/etc/pi-sandbox/strict-grants.json`, honoured only
   where nothing but root could have written it: how a World cloud
@@ -50,10 +51,13 @@ sandbox its hour-long tokens.
   file that isn't there or can't be taken, grants nothing, never
   the machine's own file, and closes the network, which the file
   its launcher meant may have closed. A file that says `"network": false` closes the network to
-  every strict command under it: landrun is told of no network, so
-  Landlock refuses TCP, and the command runs in a network namespace
-  of its own, bubblewrap's, since a datagram leaves under Landlock
-  alone; with no bubblewrap no command runs. pi-fence's strict run
+  every strict command under it: the command runs in a network
+  namespace of its own, bubblewrap's, which holds a loopback and
+  nothing else, so it serves and dials itself, as a build's tests do,
+  and reaches nothing outside; with no bubblewrap no command runs,
+  since a datagram leaves under Landlock alone. Landlock lets TCP
+  through inside the namespace, and no such command is let through to
+  name lookups' socket, which leads out of it. pi-fence's strict run
   under such a file isn't let through to the node's worker socket
   either, which leads to the mesh and every machine on it; a strict
   session's own command never is, whatever the file says.

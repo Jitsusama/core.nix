@@ -144,10 +144,10 @@ QtObject {
     function closes(expect) {
         const came = coming("east", 800, 1100, false);
         const poses = told(came.all.filter(stands => stands.puppy !== null));
-        expect("far behind her he gallops out of his landing to close, and trots at her "
-            + "pace from 240 pixels behind her",
+        expect("far behind her he's in over the edge in his stride and gallops to close, and "
+            + "trots at her pace from 240 pixels behind her",
             [poses.slice(0, 5), came.least >= Trots.FAR, came.showing.done.puppy.x],
-            [["Leaping", "Tucked", "Reaching", "Landing", "BoltingD"], true, Mail.OVER]);
+            [["BoltingA", "BoltingB", "BoltingC", "BoltingD", "BoltingA"], true, Mail.OVER]);
     }
 
     // Her seat on a `tile`'s top with those of `glass` in sight, the
@@ -429,15 +429,15 @@ QtObject {
                 came.to.every(on => on.stands.puppy.past === 1)],
             [["follows", "hails", "unloads", "unpacks"],
                 ["puppyBoltingB", "puppyBoltingC", "puppyBoltingD", "puppyBoltingA"], 915, true,
-                20, 7, true]);
+                11, 4, true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [199, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [191, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [199, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+            [191, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
         const long = brought("under", ["west", "east", "under"], {});
         const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "

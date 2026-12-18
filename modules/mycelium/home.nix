@@ -412,6 +412,12 @@ let
     inherit (readers) roundsIn host;
     inherit (refs) readsNames;
   };
+  # What the account's AI use has cost, in whole dollars, and the reader
+  # that reads it from what spend-watch keeps (readers/spend.nix).
+  spend = import ./readers/spend.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./links/reaches.nix { inherit lib; };
@@ -927,7 +933,7 @@ in
               default = false;
               description = ''
                 Whether the node starts a cell for the desk where it
-                holds changes and none of its quest's cells runs, one
+                holds changes and none of its hypha's cells runs, one
                 ask in ten minutes at the most. A node from before
                 starts refuses a table naming it and says nothing at
                 all, so set it only once every node of this machine
@@ -939,8 +945,8 @@ in
       );
       default = [ ];
       description = ''
-        The person's desks: quests fed the reviews asked of the person on
-        changes no quest here claims, each on those a receptor says are
+        The person's desks: hyphae fed the reviews asked of the person on
+        changes no hypha here claims, each on those a receptor says are
         by an author it names and on no other. A receptor's word of an
         author proves none, as `by` says. The desks are the person's
         word alone, in the same store file as `stimuli`, so a desk is
@@ -1263,6 +1269,7 @@ in
     typed.options
     runs.options
     saidReaders.options
+    spend.options
   ]
   // eases.options
   // agentsSocket.options
@@ -1303,6 +1310,8 @@ in
     { jitsusama.mycelium.stays = typed.stays; }
     { inherit (runs) assertions warnings; }
     { jitsusama.mycelium.senses.sources = runs.source; }
+    { inherit (spend) warnings; }
+    { jitsusama.mycelium.senses.sources = spend.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1323,6 +1332,9 @@ in
     { inherit (saidReaders) assertions warnings; }
     (lib.mkIf (isLinux && serving) {
       systemd.user = saidReaders.units;
+    })
+    (lib.mkIf (isLinux && serving && spend.sensed) {
+      systemd.user = spend.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such

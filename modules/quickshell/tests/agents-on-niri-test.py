@@ -178,6 +178,8 @@ LANDINGS = [
         "ref": "core.nix#2138",
         "what": CLOSING,
         "person": TRY,
+        # Said as one to try: a landing that says no kind asks nothing.
+        "noticeKind": "interest",
     },
 ]
 # The three lines the paused session pins above its input, as the harness says them into its
@@ -5280,6 +5282,11 @@ def unreached_answers_laid() -> None:
     UNREACHED.write_text(json.dumps({"answers": entries}))
 
 
+def unreached_kept() -> list[Json]:
+    """Give the answers that reached nobody as the daemon's file keeps them now."""
+    return cast("list[Json]", json.loads(UNREACHED.read_text())["answers"])
+
+
 def in_to_read_holding(shell: Shell, title: str) -> None:
     """Open the launcher in To Read, under Might Interest You, once it holds the row `title`."""
     in_interest(shell)
@@ -8263,6 +8270,8 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         "ref": "core.nix#6051",
         "what": "A Step Keeps Its Landing",
         "person": f"{trying} It stays.",
+        # Said as one to try: said after the daemon started, one of no kind asks nothing.
+        "noticeKind": "interest",
     }
     lay("TRYSTP", "Trying Quest", {"state": "listening", "busy": False, "landings": [landing]})
     try:
@@ -8816,6 +8825,243 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
         left_the_node("s-choose")
 
 
+def daemon_asks(address: str, since: str) -> None:
+    """Wait until the agents daemon serves this session's want raised at this second.
+
+    A watch of its own, told at once what stands and then each change, so a case that must
+    press only once the daemon holds a session's next ask waits on the daemon itself, whatever
+    the shell has drawn of it.
+    """
+    key = f"want:agents:{address}"
+    with socket.socket(socket.AF_UNIX) as rows:
+        rows.settimeout(10)
+        rows.connect(str(ROWS))
+        rows.sendall(b'{"id": 1, "ask": "watch", "kind": "want", "place": "agents"}\n')
+        lines = rows.makefile()
+        while True:
+            told = lines.readline()
+            assert told, f"the agents daemon hung up before serving {key} raised at {since}"
+            if key in told and since[:19] in told:
+                return
+
+
+def own_words_line(shell: Shell, name: str) -> None:
+    """Open the line For You's row of a session's ask takes his own words on, and hold it."""
+    in_needs(shell)
+    shell.launcher_until(lambda shown: "Agents" in shown["rows"])
+    shell.normal()
+    shell.down_to("Agents")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == ["now", "For You", NEEDS, "Agents"])
+    shell.down_to(name)
+    shell.step_in()
+    shell.launcher_until(lambda shown: "In Your Own Words" in shown["rows"])
+    shell.down_to("In Your Own Words")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["asking"])
+
+
+# What a Talk's entry of his words never sent says last while its Return sends them on.
+SENDS_ON = "Return here sends it on as a line"
+
+
+def asking_at(question: str, since: datetime) -> Json:
+    """Give a session's presence asking a question with two choices, or his own words."""
+    choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
+    ask = {"question": question, "choices": choices, "allowOther": True}
+    raised = since.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    wants = {"kind": "question", "since": raised, "said": question, "ask": ask}
+    return {"state": "listening", "busy": False, "wants": wants}
+
+
+def stands_of(shown: Json, words: str) -> str:
+    """Give how the first exchange under a Talk's field that says these words stands."""
+    talks = cast("list[Json]", shown["talks"] or [])
+    mine = next((one for one in talks if one.get("line") == words), {})
+    return str(mine.get("stands", "")).replace("\xa0", " ")
+
+
+def nothing_went(inbox: Path, held: set[Path], why: str) -> None:
+    """Hold that, a round trip on, a session's inbox holds only what it held."""
+    time.sleep(PAST_A_ROUND_TRIP)
+    assert set(inbox.glob("*.json")) == held, f"{why}: {sorted(inbox.iterdir())}"
+
+
+def refused_for_a_want_replaced(shell: Shell, to: Json, next_ask: Json, refused: str) -> None:
+    """Have his words to a session refused for naming a want it asks no more.
+
+    His line on For You's row of its ask stands open as its next ask comes under a want of
+    its own, so the words he types there name the want the line was opened for, and the foot
+    says the refusal as ever.
+    """
+    inbox = cast("Path", to["inbox"])
+    held = set(inbox.glob("*.json"))
+    own_words_line(shell, str(to["title"]))
+    lay(str(to["address"]), str(to["title"]), next_ask)
+    daemon_asks(str(to["address"]), str(next_ask["wants"]["since"]))
+    assert shell.showing()["asking"], "the line he typed on went as its ask was replaced"
+    shell.send_chars(str(to["words"]))
+    shell.launcher_until(lambda shown: shown["typed"] == to["words"])
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: refused in foot(shown))
+    nothing_went(inbox, held, "refused words reached its inbox")
+    shell.close_launcher()
+
+
+def picked_in_its_talk(shell: Shell, to: Json, stands: str) -> int:
+    """Open a session's Talk and pick the entry of his words refused, giving its place.
+
+    Nothing is picked for him, so a Return he didn't aim there sends nothing; picked, the
+    foot says Return sends it and its drawer is named for that.
+    """
+    inbox, words = cast("Path", to["inbox"]), str(to["words"])
+    held = set(inbox.glob("*.json"))
+    did = followed(shell, "talkTo", str(to["address"]))
+    assert did["done"], did
+    shell.launcher_until(lambda shown: shown["asking"] and stands_of(shown, words) == stands)
+    assert shell.showing()["talkPicked"] == -1, shell.showing()["talkPicked"]
+    shell.send_key("ret")
+    nothing_went(inbox, held, "a Return with no entry picked sent his words")
+    shell.normal()
+    lines = [one.get("line") for one in cast("list[Json]", shell.showing()["talks"])]
+    at = lines.index(words)
+    shell.send_chars("j" * (at + 1))
+    shell.launcher_until(
+        lambda shown: (
+            shown["talkPicked"] == at
+            and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 send"]
+            and (shown["drawer"] or {}).get("title") == "Send It On As a Line"
+        )
+    )
+    return at
+
+
+def sent_on_at_return(shell: Shell, to: Json) -> None:
+    """Press Return on the entry picked and hold what reaches its session's inbox and Talk.
+
+    His words whole, as a talk of his and no answer: the steer names no want, raising or
+    choice. The entry then says they were sent on as a line and when, and the journal says
+    so once, in the line the hour counts.
+    """
+    inbox, words = cast("Path", to["inbox"]), str(to["words"])
+    held = set(inbox.glob("*.json"))
+    pressed = shell.mark()
+    shell.send_key("ret")
+    deadline = time.monotonic() + 10
+    while not (told := sorted(set(inbox.glob("*.json")) - held)):
+        assert time.monotonic() < deadline, (
+            f"his words never reached its inbox, the entry {stands_of(shell.showing(), words)!r},"
+            f" the foot {foot(shell.showing())!r}"
+        )
+        time.sleep(0.1)
+    said = json.loads(told[0].read_text())
+    assert (said.get("text"), said.get("from")) == (words, "joel"), said
+    assert str(said.get("id", "")).startswith("talk-"), said
+    assert said.get("act") != "answer", said
+    assert not {"want", "raised", "value", "other"} & set(said), said
+    shell.launcher_until(
+        lambda shown: re.fullmatch(r"sent on as a line \d\d:\d\d", stands_of(shown, words))
+    )
+    journal_says(shell, pressed, "report[pressed talk keyed]")
+    journal_says(
+        shell,
+        pressed,
+        f"launcher: his words to {to['address']}, not sent for another want,"
+        " went on as a line at his Return",
+    )
+
+
+def goes_on_once(shell: Shell, to: Json, next_question: str, refused: str, why: str) -> None:
+    """Hold that his words to a session, refused for a want replaced, go on at one Return.
+
+    Its ask is laid, then replaced as `next_question` while his line stands open; the foot
+    says `refused`; its Talk's entry says `why` and that Return there sends it on, and his
+    Return on it, picked, sends his words once as a line and never again.
+    """
+    address, title = str(to["address"]), str(to["title"])
+    inbox = cast("Path", to["inbox"])
+    first = datetime.now(UTC) - timedelta(seconds=5)
+    lay(address, title, asking_at("Which berth first?", first))
+    inbox.mkdir(parents=True, exist_ok=True)
+    steered = set(inbox.glob("*.json"))
+    try:
+        refused_for_a_want_replaced(shell, to, asking_at(next_question, datetime.now(UTC)), refused)
+        at = picked_in_its_talk(shell, to, f"not delivered \u00b7 {why} \u00b7 {SENDS_ON}")
+        sent_on_at_return(shell, to)
+        # The key left at the handing: a Return doubling the first sends nothing, and the
+        # entry picked again offers none.
+        sent = set(inbox.glob("*.json"))
+        shell.send_key("ret")
+        nothing_went(inbox, sent, "a second Return sent his words again")
+        shell.launcher_until(lambda shown: shown["talkPicked"] == -1)
+        shell.send_chars("j" * (at + 1))
+        shell.launcher_until(lambda shown: shown["talkPicked"] == at)
+        assert shell.showing()["selected"] is None, shell.showing()["selected"]
+        shell.send_key("ret")
+        nothing_went(inbox, sent, "a Return on the entry handed on sent his words again")
+    finally:
+        (PRESENCE / f"{address.lower()}.json").unlink(missing_ok=True)
+        for one in set(inbox.glob("*.json")) - steered:
+            one.unlink()
+        shell.close_launcher()
+        left_the_node(f"s-{address.lower()}")
+
+
+def test_his_words_the_daemon_refused_for_a_want_replaced_go_on_as_a_line_at_one_return(
+    shell: Shell,
+) -> None:
+    """His words the daemon refused for naming a want replaced go on as a line at one Return.
+
+    Typed as his answer to what a session asked, on a line opened before the session asked
+    the same again under a want of its own, his words were refused by the agents daemon,
+    naming a want it asks no more, and stood in its Talk not delivered: he typed them again
+    (DM2UB0's ruling, 2026-12-18). Asked in the same words, the shell can't tell the two asks
+    apart and sends them, so the refusal is the daemon's, which now says its kind, and the
+    Talk's entry offers one Return while he has picked it himself: the words reach the
+    session's inbox whole as a talk of his, naming no want, so they answer nothing; the entry
+    says they were sent on as a line and when; and no second Return sends them again. What
+    marks an entry, and each end a handing can have, are talk-answers.qml's.
+    """
+    to = {
+        "address": "SENDON",
+        "title": "Sending Quest",
+        "inbox": STEER / "SENDON",
+        "words": "hold the berth",
+    }
+    goes_on_once(
+        shell,
+        to,
+        "Which berth first?",
+        "asks something else now",
+        "SENDON asks something else now",
+    )
+
+
+def test_his_words_the_shell_refused_for_an_ask_replaced_go_on_as_a_line_at_one_return(
+    shell: Shell,
+) -> None:
+    """His words the shell itself refused, their ask replaced, go on as a line the same way.
+
+    Where the session's next ask says other words, the shell sees it isn't what he was shown
+    and refuses his words before the daemon hears them, keeping them in its Talk not
+    delivered: the one refusal of its own that keeps an answer, and for the daemon's reason,
+    so it gets the same Return (DM2UB0, 2026-12-18).
+    """
+    to = {
+        "address": "SENTBY",
+        "title": "Mooring Quest",
+        "inbox": STEER / "SENTBY",
+        "words": "take the far one",
+    }
+    goes_on_once(
+        shell,
+        to,
+        "Which berth now?",
+        "asks something else now",
+        "it asked something else by then",
+    )
+
+
 def test_answer_pressed_on_an_asking_cells_row_opens_its_talk_and_a_choice_answers_it(
     shell: Shell,
 ) -> None:
@@ -8920,6 +9166,37 @@ def turned_back(inbox: Path, steer: Json, why: str) -> None:
     said.write_text(json.dumps({"stage": "failed", "why": why, "at": at}) + "\n")
 
 
+def turned_back_is_read_and_cleared(shell: Shell, address: str, title: str, chose: str) -> None:
+    """Read the answer `address` turned back, its ask gone, as a row to read, and clear it.
+
+    The daemon keeps it as an answer that reached nobody, by the sentence a turning back is
+    said in and no word of its kind. Its row, by the ask's `title`, says what he `chose`,
+    which the daemon was told as the node took the answer, and his Return clears it there.
+    """
+    ours = [one for one in unreached_kept() if one["address"] == address]
+    whys = [(one.get("answerRefused"), one.get("answerRefusedBy")) for one in ours]
+    assert whys == [("its session turned the answer back", None)], (
+        f"the daemon keeps his answer turned back as {ours}"
+    )
+    in_to_read_holding(shell, title)
+    row = rested_on_unreached(shell, title, "it reached nobody", "Why It Reached Nobody")
+    side = str(row["side"]).replace("\xa0", " ")
+    assert side == f"you answered {chose} \u00b7 it reached nobody", (
+        f"his answer turned back says {side!r} at its side"
+    )
+    assert row["verb"] == "clear", f"Return on his answer turned back says {row['verb']!r}"
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: all(
+            one["gone"]
+            for name, one in zip(shown["rows"], shown["things"], strict=False)
+            if name == title
+        )
+    )
+    kept = [one["address"] for one in unreached_kept()]
+    assert address not in kept, f"the daemon still keeps {kept} once his was cleared"
+
+
 def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_be(
     shell: Shell,
 ) -> None:
@@ -8936,7 +9213,8 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
     order, a session reading his answer after it stopped asking, and the daemon said
     nothing of it unless the node's word of the talk and of the session reached it in one
     waking, which no case can arrange: it keeps the talk of an ask that left and reads
-    it after (modules/agents/src/wants/kept/turned/parted.rs).
+    it after (modules/agents/src/wants/kept/turned/parted.rs). No ask is left to bear that
+    one, so it is a row to read that says what he chose, and his Return clears it.
     """
     since = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     choices = [{"value": "left", "label": "Left"}, {"value": "right", "label": "Right"}]
@@ -8991,6 +9269,9 @@ def test_an_answer_its_session_turns_back_is_said_by_the_daemon_each_way_it_can_
             "agents: TURNER turned back an answer of the person's to an ask it asks no more: "
             "20 letters of why"
         )
+        # No ask is left to bear that, so it stands to read as one that reached nobody.
+        shell.close_launcher()
+        turned_back_is_read_and_cleared(shell, "TURNER", "Turning Quest", "Right")
     finally:
         (PRESENCE / "turner.json").unlink(missing_ok=True)
         # Each steer and receipt too, as the cases above take theirs back.
@@ -9043,6 +9324,11 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
 
     Said in place is the rows where they stood and the cursor on its row. The seam's pace is
     a second and a round trip; the case gives it five, on a builder shared with other checks.
+
+    What's found is waited for as it was laid, roomy: a cell laid anew under a name the case
+    before filled is found as that case left it until its new record is heard. On a builder
+    at load it was found reading the 84% of the case before, and the case failed on what it
+    had not yet done (core#15027's road, 18 December).
     """
     today = datetime.now().astimezone().date().isoformat()
     roomy = {**FULL, "day": today, "context": {"used": 100000, "limit": 1000000}}
@@ -9061,6 +9347,7 @@ def found_cell_fills_with_no_key(shell: Shell, quiet: Json) -> None:
             lambda shown: (
                 shown["typed"] == "ebbing"
                 and sorted(shown["rows"]) == ["Ebbing Quest", "Ebbing Tide"]
+                and not fills(shown)
             )
         )
         shell.down_to("Ebbing Tide")

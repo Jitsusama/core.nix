@@ -15,7 +15,9 @@ log says of each, never a word asked.
 digits its id ends in: what a tag is and which id one names, for
 every reader of a quest's ask, and how this end asks its node which
 id a tag names before it judges who reaches the quest, since each
-mark it judges by is kept under the whole id.
+mark it judges by is kept under the whole id. The id of a document
+a hypha's record names is asked, judged and refused there as a tag
+is.
 
 `tests.rs` holds the tests of `../hyphae.rs`, its `tests` module, kept
 beside it so the file that says which quests an end reaches stays

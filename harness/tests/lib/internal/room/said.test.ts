@@ -35,7 +35,7 @@ describe("a cloud machine's layout, said on a machine laid out as one", () => {
 	it("says nothing more of a config that tells the layout the machine has", () => {
 		const { layout } = machine();
 		expect(roomSaid(layout, undefined, layout)).toBe(
-			`Where a cloud machine keeps what its sessions share: under ${layout.root}, marked by reef.git there, with no further folder of repositories, and no cloud machine known by its name`,
+			`Where a cloud machine keeps what its sessions share: under ${layout.root}, marked by reef.git there, with no further folder of repositories, its trees reached from no home, and no cloud machine known by its name`,
 		);
 	});
 

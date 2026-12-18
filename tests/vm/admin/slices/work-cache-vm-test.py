@@ -29,6 +29,7 @@ JOBS = f"{ACCOUNT}/jobs.slice"
 WORK = f"{JOBS}/jobs-work.slice"
 FIRST = f"{WORK}/jobs-work-first.slice"
 UNRANKED = f"{WORK}/jobs-work-unranked.slice"
+BACKGROUND = f"{ACCOUNT}/background.slice"
 # The quest work-cache.nix's one tier is headed by.
 QUEST = "QEST-20261218-FIRST0"
 MIB = 2**20
@@ -37,6 +38,8 @@ FILES = "/var/lib/work-cache"
 # Where the sorter lists the ceilings it gave, and where a hand's file lifts them.
 KEPT = "/run/user/1000/jobs-sorter"
 OFF = f"{KEPT}/cache-ceilings-off"
+# The list for agents' work: each cgroup held has one, named for its slice.
+LISTED = f"{KEPT}/cache-ceilings.jobs-work.slice"
 # How long a unit, a scope or a ceiling may take to appear, or to go.
 APPEARING = dt.timedelta(seconds=30)
 # A ceiling a unit declares for itself, under any the sorter would give it.
@@ -84,14 +87,14 @@ class Work:
             f" {does}; :'"
         )
 
-    def service(self, unit: str, seconds: int, *properties: str) -> str:
-        """Start a service straight in jobs-work.slice, as a session does, and give its cgroup."""
+    def service(self, unit: str, seconds: int, *properties: str, under: str = WORK) -> str:
+        """Start a service straight in a slice, as a session does, and give its cgroup."""
         self.units.append(unit)
         self.machine.succeed(
-            f"systemd-run -M alice@ --user --slice=jobs-work.slice --unit={unit}"
+            f"systemd-run -M alice@ --user --slice={under.rsplit('/', 1)[1]} --unit={unit}"
             f" {' '.join(properties)} {self.bin}/sleep {seconds}"
         )
-        return f"{WORK}/{unit}.service"
+        return f"{under}/{unit}.service"
 
     def scope_of(self, seconds: int) -> str:
         """Give the cgroup of the sleep that waits that many seconds, once it runs."""
@@ -187,7 +190,7 @@ def test_each_piece_of_work_is_given_a_ceiling_and_nothing_over_it_is(work: Work
     # slices that hold pieces are none themselves.
     for path in [in_quest, FIRST, UNRANKED, WORK]:
         assert work.read(f"{path}/memory.high") == "max", path
-    listed = work.read(f"{KEPT}/cache-ceilings").splitlines()
+    listed = work.read(LISTED).splitlines()
     for piece in [quest, bare, service]:
         assert piece in listed, f"{piece} isn't among {listed}"
     # systemd knows nothing of them, and lays each unit's own settings again as it reloads:
@@ -248,10 +251,10 @@ def test_a_ceiling_follows_what_a_pieces_programs_hold_and_goes_with_its_scope(w
     held = work.own(piece) + int(work.read(f"{piece}/memory.swap.current"))
     assert held >= grows, f"its shell holds {held} of the {grows} it took"
     # The ceiling was the cgroup's alone, so it goes with the scope, and from the list.
-    work.machine.succeed(f"grep -qx {piece} {KEPT}/cache-ceilings")
+    work.machine.succeed(f"grep -qx {piece} {LISTED}")
     work.machine.succeed(f"pkill -xf '{work.bin}/sleep 1321'")
     work.machine.wait_until_fails(f"test -e {piece}", timeout=APPEARING)
-    work.machine.wait_until_fails(f"grep -qx {piece} {KEPT}/cache-ceilings", timeout=APPEARING)
+    work.machine.wait_until_fails(f"grep -qx {piece} {LISTED}", timeout=APPEARING)
 
 
 def test_a_unit_that_declares_its_own_ceiling_keeps_it(work: Work) -> None:
@@ -260,7 +263,20 @@ def test_a_unit_that_declares_its_own_ceiling_keeps_it(work: Work) -> None:
     given = work.service("cache-1332", 1332)
     work.until_held(given)
     assert work.read(f"{own}/memory.high") == str(OWN)
-    assert own not in work.read(f"{KEPT}/cache-ceilings").splitlines()
+    assert own not in work.read(LISTED).splitlines()
+
+
+def test_a_unit_of_the_background_slice_is_held_as_a_piece_of_work_is(work: Work) -> None:
+    """A background unit is given a ceiling in a list of its own, and a stop lifts it."""
+    own = work.service("cache-1361", 1361, f"-p MemoryHigh={OWN}", under=BACKGROUND)
+    given = work.service("cache-1362", 1362, under=BACKGROUND)
+    work.until_held(given)
+    listed = work.read(f"{KEPT}/cache-ceilings.background.slice").splitlines()
+    assert given in listed, listed
+    assert given not in work.read(LISTED).splitlines()
+    work.sorter("stop")
+    assert work.read(f"{given}/memory.high") == "max"
+    assert work.read(f"{own}/memory.high") == str(OWN)
 
 
 def test_a_hands_file_lifts_every_ceiling_the_sorter_gave_and_no_other(work: Work) -> None:
@@ -296,7 +312,7 @@ def test_a_stop_and_a_kill_each_lift_the_ceilings_and_a_start_holds_them_again(w
         work.until_held(piece)
     # The list lies where any program of the account can write: a line added to it for all of
     # agents' work takes no ceiling off that, which the stop has only just laid back.
-    work.machine.succeed(f"echo {JOBS} >> {KEPT}/cache-ceilings")
+    work.machine.succeed(f"echo {JOBS} >> {LISTED}")
     work.sorter("stop")
     for piece in pieces:
         assert work.read(f"{piece}/memory.high") == "max", piece

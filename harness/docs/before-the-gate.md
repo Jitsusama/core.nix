@@ -166,7 +166,9 @@ holds both programs. The writer does what the program's end says:
 
 - **It ends 0**, its last lines opening `GREEN`: the writer merges
   its own change, `review_offer merge` with `expectedHead` the whole
-  sha and its line for the person. The yes stands an hour, and for as
+  sha, its line for the person and what is known wrong with it,
+  which the mesh's note of the landing says to the repository's
+  network in place of a line by hand. The yes stands an hour, and for as
   long as main lands no path the change moves. A merge refused since
   the yes stands no longer needs another run: the same words and a
   fourth, `2`.

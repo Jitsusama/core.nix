@@ -40,10 +40,10 @@ in
 {
   options.jitsusama.slices.tiers = lib.mkOption {
     description = ''
-      Agents' work by tier, first to last, each with the quests that head
-      it: a quest's work goes in the tier of the nearest of itself and its
-      ancestors named here, and every other quest's in a last, unranked
-      one. Empty, every quest's work sits in jobs-work.slice side by side.
+      Agents' work by tier, first to last, each with the hyphae that head
+      it: a hypha's work goes in the tier of the nearest of itself and its
+      ancestors named here, and every other hypha's in a last, unranked
+      one. Empty, every hypha's work sits in jobs-work.slice side by side.
     '';
     default = [ ];
     example = [

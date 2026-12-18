@@ -1,0 +1,220 @@
+From: Joel Gerber <Jitsusama@users.noreply.github.com>
+Subject: [PATCH] Keep large items in chunks of their own
+
+An item too large for a bin of its own size, 2016 bytes or more, takes
+a run from the last bin, and a new chunk when none there is long
+enough. What was left of that chunk filled with small items, a few of
+them lived, and a chunk is freed only once it's empty, so it stayed
+for good after the large item had gone: a list read anew from a
+daemon's line cost a chunk whenever the free runs were too short for
+it. Such items are now made by a block allocator of their own, marked,
+swept, counted and freed as the other two are, so its chunks hold
+nothing smaller and empty as the large items go. A lab making what
+Joel's shell hears, with 16 MB of room while shut and 32 MB kept free,
+held 185 MB around 136 live with the room counted in what's made, and
+167 with this besides; one making longer lists held 186 and 153 around
+138. Items larger than a chunk are held as they were.
+
+---
+diff --git a/src/qml/memory/qv4mm.cpp b/src/qml/memory/qv4mm.cpp
+index 0732fba..5f5308c 100644
+--- a/src/qml/memory/qv4mm.cpp
++++ b/src/qml/memory/qv4mm.cpp
+@@ -875,6 +875,10 @@ GCState crossValidateIncrementalMarkPhase(GCStateMachine *that, ExtraData &)
+     blockBitmap.reserve(Chunk::EntriesInBitmap * that->mm->blockAllocator.chunks.size());
+     takeBlackBitmap(that->mm->blockAllocator, blockBitmap);
+ 
++    std::vector<quintptr> largeRunBitmap{};
++    largeRunBitmap.reserve(Chunk::EntriesInBitmap * that->mm->largeRunAllocator.chunks.size());
++    takeBlackBitmap(that->mm->largeRunAllocator, largeRunBitmap);
++
+     std::vector<quintptr> hugeItemBitmap{};
+     hugeItemBitmap.reserve(Chunk::EntriesInBitmap * that->mm->hugeItemAllocator.chunks.size());
+     takeBlackBitmap(that->mm->hugeItemAllocator, hugeItemBitmap);
+@@ -886,6 +890,7 @@ GCState crossValidateIncrementalMarkPhase(GCStateMachine *that, ExtraData &)
+     runMarkPhase(that);
+ 
+     checkBlackBitmap(that->mm->blockAllocator, blockBitmap);
++    checkBlackBitmap(that->mm->largeRunAllocator, largeRunBitmap);
+     checkBlackBitmap(that->mm->hugeItemAllocator, hugeItemBitmap);
+     checkBlackBitmap(that->mm->icAllocator, internalClassBitmap);
+ 
+@@ -981,15 +986,17 @@ GCState doSweep(GCStateMachine *that, ExtraData &)
+ 
+     mm->engine->identifierTable->sweep();
+     mm->blockAllocator.sweep();
++    mm->largeRunAllocator.sweep();
+     mm->hugeItemAllocator.sweep();
+     mm->icAllocator.sweep();
+ 
+     // reset all black bits
+     mm->blockAllocator.resetBlackBits();
++    mm->largeRunAllocator.resetBlackBits();
+     mm->hugeItemAllocator.resetBlackBits();
+     mm->icAllocator.resetBlackBits();
+ 
+-    mm->usedSlotsAfterLastFullSweep = mm->blockAllocator.usedSlotsAfterLastSweep + mm->icAllocator.usedSlotsAfterLastSweep;
++    mm->usedSlotsAfterLastFullSweep = mm->sweptSlots();
+     mm->gcBlocked = MemoryManager::Unblocked;
+     mm->m_markStack.reset();
+     mm->engine->isGCOngoing = false;
+@@ -1010,6 +1017,7 @@ MemoryManager::MemoryManager(ExecutionEngine *engine)
+     : engine(engine)
+     , chunkAllocator(new ChunkAllocator)
+     , blockAllocator(chunkAllocator, engine)
++    , largeRunAllocator(chunkAllocator, engine)
+     , icAllocator(chunkAllocator, engine)
+     , hugeItemAllocator(chunkAllocator, engine)
+     , m_persistentValues(new PersistentValueStorage(engine))
+@@ -1028,6 +1036,7 @@ MemoryManager::MemoryManager(ExecutionEngine *engine)
+     if (statistics) {
+         memset(statistics->allocations, 0, sizeof(statistics->allocations));
+         blockAllocator.allocationStats = statistics->allocations;
++        largeRunAllocator.allocationStats = statistics->allocations;
+     }
+ 
+     gcStateMachine = std::make_unique<GCStateMachine>();
+@@ -1259,16 +1268,18 @@ void MemoryManager::sweep(bool lastSweep)
+     if (!lastSweep) {
+         engine->identifierTable->sweep();
+         blockAllocator.sweep(/*classCountPtr*/);
++        largeRunAllocator.sweep();
+         hugeItemAllocator.sweep();
+         icAllocator.sweep(/*classCountPtr*/);
+     }
+ 
+     // reset all black bits
+     blockAllocator.resetBlackBits();
++    largeRunAllocator.resetBlackBits();
+     hugeItemAllocator.resetBlackBits();
+     icAllocator.resetBlackBits();
+ 
+-    usedSlotsAfterLastFullSweep = blockAllocator.usedSlotsAfterLastSweep + icAllocator.usedSlotsAfterLastSweep;
++    usedSlotsAfterLastFullSweep = sweptSlots();
+     updateUnmanagedHeapSizeGCLimit();
+     gcBlocked = MemoryManager::Unblocked;
+ }
+@@ -1447,12 +1458,13 @@ void MemoryManager::runGC()
+ 
+ size_t MemoryManager::getRegularItemsMem() const
+ {
+-    return blockAllocator.usedMem() + icAllocator.usedMem();
++    return blockAllocator.usedMem() + largeRunAllocator.usedMem() + icAllocator.usedMem();
+ }
+ 
+ size_t MemoryManager::getAllocatedMem() const
+ {
+-    return blockAllocator.allocatedMem() + icAllocator.allocatedMem() + hugeItemAllocator.usedMem();
++    return blockAllocator.allocatedMem() + largeRunAllocator.allocatedMem()
++            + icAllocator.allocatedMem() + hugeItemAllocator.usedMem();
+ }
+ 
+ size_t MemoryManager::getLargeItemsMem() const
+@@ -1478,6 +1490,8 @@ void MemoryManager::updateUnmanagedHeapSizeGCLimit()
+         // and use freeAll instead
+         Q_ASSERT(blockAllocator.allocatedMem()
+                  == blockAllocator.usedMem() + dumpBins(&blockAllocator, nullptr));
++        Q_ASSERT(largeRunAllocator.allocatedMem()
++                 == largeRunAllocator.usedMem() + dumpBins(&largeRunAllocator, nullptr));
+         Q_ASSERT(icAllocator.allocatedMem()
+                  == icAllocator.usedMem() + dumpBins(&icAllocator, nullptr));
+     }
+@@ -1520,12 +1534,13 @@ void MemoryManager::keepRoom()
+ 
+ std::size_t MemoryManager::heldSlots() const
+ {
+-    return blockAllocator.totalSlots() + icAllocator.totalSlots();
++    return blockAllocator.totalSlots() + largeRunAllocator.totalSlots() + icAllocator.totalSlots();
+ }
+ 
+ std::size_t MemoryManager::sweptSlots() const
+ {
+-    return blockAllocator.usedSlotsAfterLastSweep + icAllocator.usedSlotsAfterLastSweep;
++    return blockAllocator.usedSlotsAfterLastSweep + largeRunAllocator.usedSlotsAfterLastSweep
++            + icAllocator.usedSlotsAfterLastSweep;
+ }
+ 
+ std::size_t MemoryManager::limitSlots() const
+@@ -1576,6 +1591,7 @@ MemoryManager::~MemoryManager()
+         m_markStack.reset();
+         gcStateMachine->state = GCState::Invalid;
+         blockAllocator.resetBlackBits();
++        largeRunAllocator.resetBlackBits();
+         hugeItemAllocator.resetBlackBits();
+         icAllocator.resetBlackBits();
+     }
+@@ -1583,6 +1599,7 @@ MemoryManager::~MemoryManager()
+     sweep(/*lastSweep*/true);
+ 
+     blockAllocator.freeAll();
++    largeRunAllocator.freeAll();
+     hugeItemAllocator.freeAll();
+     icAllocator.freeAll();
+ 
+@@ -1773,7 +1790,7 @@ void MemoryManager::CollectorStatistics::start(MemoryManager *mm)
+     oldUnmanagedSize = mm->unmanagedHeapSize;
+     regularItemsBefore = mm->getRegularItemsMem();
+     largeItemsBefore = mm->getLargeItemsMem();
+-    oldChunks = mm->blockAllocator.chunks.size();
++    oldChunks = mm->blockAllocator.chunks.size() + mm->largeRunAllocator.chunks.size();
+     triggeredByUnmanagedHeap = (mm->unmanagedHeapSize > mm->unmanagedHeapSizeGCLimit);
+ 
+     qDebug(stats) << "========== GC ==========";
+@@ -1786,6 +1803,7 @@ void MemoryManager::CollectorStatistics::start(MemoryManager *mm)
+     qDebug(stats) << "Allocated" << allocatedMem << "bytes in" << oldChunks << "chunks";
+     qDebug(stats) << "Fragmented memory before GC" << (allocatedMem - regularItemsBefore);
+     dumpBins(&mm->blockAllocator, "Block");
++    dumpBins(&mm->largeRunAllocator, "LargeRun");
+     dumpBins(&mm->icAllocator, "InternalClass");
+ }
+ 
+@@ -1811,14 +1829,18 @@ void MemoryManager::CollectorStatistics::end(MemoryManager *mm)
+         qDebug(stats) << "   unmanaged heap limit:" << mm->unmanagedHeapSizeGCLimit;
+     }
+     const size_t memInBins = dumpBins(&mm->blockAllocator, "Block")
++            + dumpBins(&mm->largeRunAllocator, "LargeRun")
+             + dumpBins(&mm->icAllocator, "InternalClasss");
+     qDebug(stats) << "Garbage collection took" << (gcTime / 1000) << "us.";
+ 
+     qDebug(stats) << "Regular item memory before GC:" << regularItemsBefore;
+     qDebug(stats) << "Regular item memory after GC:" << regularItemsAfter;
+     qDebug(stats) << "Freed up bytes      :" << (regularItemsBefore - regularItemsAfter);
+-    qDebug(stats) << "Freed up chunks     :" << (oldChunks - mm->blockAllocator.chunks.size());
+-    const size_t lost = mm->blockAllocator.allocatedMem() + mm->icAllocator.allocatedMem()
++    qDebug(stats) << "Freed up chunks     :"
++                  << (oldChunks - mm->blockAllocator.chunks.size()
++                      - mm->largeRunAllocator.chunks.size());
++    const size_t lost = mm->blockAllocator.allocatedMem() + mm->largeRunAllocator.allocatedMem()
++            + mm->icAllocator.allocatedMem()
+             - memInBins - regularItemsAfter;
+     if (lost)
+         qDebug(stats) << "!!!!!!!!!!!!!!!!!!!!! LOST MEM:" << lost << "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
+diff --git a/src/qml/memory/qv4mm_p.h b/src/qml/memory/qv4mm_p.h
+index 0d5a3ba..94028d6 100644
+--- a/src/qml/memory/qv4mm_p.h
++++ b/src/qml/memory/qv4mm_p.h
+@@ -532,6 +532,12 @@ private:
+             didGCRun = true;
+         }
+ 
++        // What's too large for a bin of its own size is made in chunks apart. Among the small
++        // items a new chunk taken for one was filled up with them, and the few of those that
++        // lived held it for good, long after the large item it was taken for had gone.
++        if (allocator == &blockAllocator && size >= LargeRunSize)
++            allocator = &largeRunAllocator;
++
+         if (HeapItem *m = allocator->allocate(size))
+             return m;
+ 
+@@ -553,6 +559,11 @@ public:
+     QV4::ExecutionEngine *engine;
+     ChunkAllocator *chunkAllocator;
+     BlockAllocator blockAllocator;
++    // Holds the items of LargeRunSize or more that aren't huge, so a chunk of it holds nothing
++    // smaller and is freed once the last of them goes.
++    BlockAllocator largeRunAllocator;
++    static constexpr std::size_t LargeRunSize =
++            std::size_t(BlockAllocator::NumExactBins) * std::size_t(Chunk::SlotSize);
+     BlockAllocator icAllocator;
+     HugeItemAllocator hugeItemAllocator;
+     PersistentValueStorage *m_persistentValues;

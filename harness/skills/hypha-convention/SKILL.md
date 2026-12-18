@@ -51,8 +51,11 @@ words here: they are what the tool answers in.
 When in doubt, start as an anastomosis and change it
 later. One that grows a north star becomes a hypha with
 `reclassify`, which flips the kind in place. Reclassifying
-to a ramus needs a leading hypha to rank within, so
-`rebranch` it under one first if it has none.
+to a ramus needs a leading hypha to rank within, so name
+one as `leading` in the same call if it has none: the one
+call takes the leading hypha and sets the kind, and one
+`undo` puts both back. `rebranch` alone moves a hypha
+under a leading one and leaves its kind as it was.
 
 ## Growth
 

@@ -61,6 +61,7 @@ import {
 	heardOf,
 	heldByAnotherQuest,
 	keptForAnother,
+	leftStanding,
 	noForce,
 	type PruneSaid,
 	prunesSaid,
@@ -656,6 +657,8 @@ export async function treeRelease(
 		end?.settled();
 		heard?.settled();
 	}
+	const left = leftStanding(state, target, provider.id, told());
+	if (left) return left;
 	if (moved) {
 		return releasedFromHere(state, target, listing.trees, told(), said);
 	}
@@ -670,10 +673,7 @@ export async function treeRelease(
 		: "";
 	return ok(
 		`Tree at ${displayPath(target.path)} released.${cleared}${told()}`,
-		{
-			path: target.path,
-			prunesSaid: said,
-		},
+		{ path: target.path, prunesSaid: said },
 	);
 }
 

@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ROOM_TREES_LINK } from "../../../../lib/internal/carry/arrival-place.ts";
+import { roomTreesLink } from "../../../../lib/internal/carry/arrival-place.ts";
 import { nameFor } from "../../../../lib/internal/carry/handed-name.ts";
 import { withinHome } from "../../../../lib/internal/carry/handover.ts";
 import {
@@ -44,6 +44,9 @@ function machine(): AlongPlaces & {
 } {
 	return { ...alongMachine(made), added: folder(made, "added") };
 }
+
+/** The link a home reaches a room's shared trees by, as the suite's layout tells it. */
+const ROOM_TREES_LINK = roomTreesLink() ?? [];
 
 /** Where a room's sessions share their trees, as a home reaches it. */
 const SHARED = ROOM_TREES_LINK.join("/");
