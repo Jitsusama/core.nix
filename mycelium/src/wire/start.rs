@@ -163,7 +163,9 @@ pub struct Start {
     /// a hold its book keeps so. Left out where false. A node from
     /// before it passes over the word, so a start that says it
     /// crosses a link only to an end whose hello says `rehearsal`,
-    /// and is refused of any other.
+    /// and is refused of any other; one said at the socket of such
+    /// a node itself begins real work, which is why a command says
+    /// the word by a sprout alone, which that node refuses.
     #[serde(default, skip_serializing_if = "Rehearsal::unsaid")]
     pub rehearsal: Rehearsal,
     /// Asked of a node at its own socket by a cell's session: that

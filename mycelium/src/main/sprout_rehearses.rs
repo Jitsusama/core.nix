@@ -24,9 +24,9 @@ pub(crate) struct Rehearses {
     /// Says its session is a rehearsal.
     ///
     /// Its session is a rehearsal: a run of the true road that is no
-    /// real work. What it asks of the person is kept and answered as
-    /// any ask is, and no list, bell or count of theirs shows it. The
-    /// node that keeps its session keeps the word and says it of the
+    /// real work. What it asks of the person is kept as any ask is,
+    /// and no list, bell or count of the person's shows it. The node
+    /// that keeps its session keeps the word and says it of the
     /// session. A lane sprouted from a rehearsal is kept so without
     /// this. A node older than the option starts nothing for it, and
     /// this command says so.

@@ -140,6 +140,9 @@ What `../wire.rs` keeps apart from itself for its length:
   socket is asked for one and answers it, and the regrow another
   machine's node asks, as the end of the link with that machine
   hands it on.
+- `rehearsal.rs`: what a start says of whether the session it
+  starts is a rehearsal, read as `true` or `false` and nothing
+  else.
 - `relayed_ended.rs`: how the holds one machine's relayed starts
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
@@ -211,7 +214,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
-  starts, and how that word and the one beside it are read.
+  starts, and how that word is read, by the reader a start's
+  `rehearsal` shares.
 - `watch.rs`: what a watch asks for, as a socket is asked for one:
   which groups' messages, how many first, and whether sessions too.
 - `words.rs`: a word another program said, read by the crate's one

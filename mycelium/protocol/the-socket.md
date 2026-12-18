@@ -7863,8 +7863,12 @@ that end on who is told. A start that says both words is judged by
 `unattended` first. KNOWN: no need places a rehearsal by which
 machines keep the word, as `keeps_unattended` places a start
 nobody attends, so one placed on a machine whose end is older is
-refused by the link once that machine is chosen. A session a
-program hosts and one started by no node are never rehearsals.
+refused by the link once that machine is chosen. KNOWN: a node
+from before the word reads a start said at its own socket without
+it and begins real work, so a command says the word by a sprout
+alone (`mycelium sprout --rehearsal`), which such a node refuses.
+A session a program hosts and one started by no node are never
+rehearsals.
 
 A node placing a start that says the word passes over each machine
 whose record doesn't say `keeps_unattended`, so the start goes to a
