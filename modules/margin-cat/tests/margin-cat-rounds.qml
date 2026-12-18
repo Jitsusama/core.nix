@@ -323,20 +323,20 @@ QtObject {
             [Ledge.beats(walked(354, -1)), straight.every(on => Mail.DRAWN.posts.concat(
                 [Rounds.ALOFT.bag.gathers]).includes(on.stands.puppy.pose)
                 && on.stands.puppy.faces < 0 && on.stands.bag === null
-                && on.stands.puppy.x >= 46 && on.stands.puppy.x <= 355),
+                && on.stands.puppy.x >= 46 && on.stands.puppy.x <= 356),
                 walked(354, -1).done.lie, walked(354, -1).done.puppy.set],
             [["follows", "hails", "unloads", "unpacks", "crouches", "nudges", "sits", "wags",
                 "looks"], true, [14, 19, 24], "sat"]);
         // As she does (Joel, 2026-12-17: "way less care and attention than the kitty
-        // in so many ways, timing"): a crouch a pixel back, 110 ms, before his first
-        // stride, and stood 180 ms after his last, before his hail.
+        // in so many ways, timing"): a crouch two pixels back, 110 ms, his first
+        // stride drawn where he stood, and stood 180 ms after his last, before his hail.
         expect("his trot there sets off from a crouch and stops over shorter steps into a stand, "
             + "and no step is over two pixels",
             [strides(354, -1).slice(0, 3), strides(354, -1).slice(-2),
                 Math.max(...strides(354, -1)), Math.max(...strides(-246, -1)),
                 [straight[0], straight[straight.length - 1]].map(on =>
                     [on.stands.puppy.pose, Math.round(on.ms / Trots.TICK)])],
-            [[1, 2, 1], [1, 0], 2, 2,
+            [[2, 2, 2], [1, 0], 2, 2,
                 [[Rounds.ALOFT.bag.gathers, 7], [Mail.DRAWN.posts[Trots.STOOD], 11]]]);
         const turned = (x, faces) => Ledge.posed(trotted(x, faces))
             .filter(pose => pose.startsWith(Mail.DRAWN.abouts)).length;

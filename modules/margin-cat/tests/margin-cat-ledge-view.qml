@@ -478,7 +478,7 @@ ShellRoot {
     function chases(): void {
         const way = ledge.showing.steps.find(step => step.way);
         expect("packed, the ledge is drawn at her seat to be and he's to run to her over the gap",
-            [ledge.drawnAt, ledge.side, way.past, went(way)[0].x <= 235, went(way)[0].x > 226,
+            [ledge.drawnAt, ledge.side, way.past, went(way)[0].x <= 236, went(way)[0].x > 226,
                 went(way).some(on => on.y > 0), went(way)[went(way).length - 1].x],
             [{ x: 98, y: 336 }, 1, 1, true, true, true, 46]);
         seen = [];

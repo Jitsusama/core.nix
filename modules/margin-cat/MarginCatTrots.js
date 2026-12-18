@@ -320,8 +320,9 @@ function between(from, to, hurries, how) {
 // As she crouches back before her first stride and stands a moment after her last
 // (MarginCat.CROUCHES, SETTLES; Joel, 2026-12-17: "way less care and attention than
 // the kitty in so many ways, timing"), so does it on a way longer than a trot beside
-// the pile: so many frames in its crouch, that far back, and so many stood.
-const SETS = { crouches: 7, back: 1, settles: 11 };
+// the pile: so many frames in its crouch, that far back, as she's drawn back (E6N55C,
+// 2026-12-18: one pixel isn't seen), and so many stood.
+const SETS = { crouches: 7, back: 2, settles: 11 };
 
 // His way along the ledge from `from` to `to` as the ledge reads it: each step's time
 // in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far up
@@ -349,6 +350,11 @@ function way(from, to, at) {
     const long = Math.abs(to - from) > 2 * NEAR;
     const sets = long && Boolean(at.sets) && !at.turned;
     const halts = long && Boolean(at.settles) && !at.rounds;
+    // Its first stride is drawn where it stood, the push out of its crouch, so
+    // nothing moves over two pixels between that drawing and the crouch's.
+    if (sets && strides.length > 0) {
+        strides[0].x = from;
+    }
     return (sets ? [held(SETS.crouches, at.sets, from - facing * SETS.back)] : []).concat(
         strides, halts ? [held(SETS.settles, at.gait[STOOD], to)] : []);
 }
