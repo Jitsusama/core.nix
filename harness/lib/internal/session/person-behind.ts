@@ -16,7 +16,9 @@
  *   (driven.ts, lib/mesh/own-window.ts): typed in its window or said
  *   to it from their launcher. Every turn the harness starts opens
  *   with its header, a spawn's and a sprout's first words too, so
- *   none of those is a line of theirs. What pi's command line handed
+ *   none of those is a line of theirs. Nor is the opening a cell's
+ *   sprout left bare as a log's first line, before those words took
+ *   the header ({@link ownLines}). What pi's command line handed
  *   it is whoever started pi's: a start writes what it was handed to
  *   the log ({@link START_HANDED}), so a pi started again by that log
  *   alone leaves the same words out. A roll says whether the person
@@ -39,6 +41,11 @@
  *   that session starts is not. Asked of a pi of its own alone: a
  *   host's node speaks of the host's start and of no
  *   conversation's.
+ *
+ * A node speaks of the hold a process runs in, which a session
+ * carried to another machine leaves. So a start keeps its node's
+ * yes in its log, and a log that keeps one is read before a node is
+ * asked, but in the strict sandbox (start-behind.ts).
  *
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
@@ -103,8 +110,10 @@ import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { openedTheirs, openedWith } from "./first-prompt-slot.ts";
 import { noPersonHere } from "./no-person.ts";
+import { cellSproutOpens } from "./own-lines.ts";
 import { rolledFrom } from "./rollover.ts";
 import { personLastWroteAt } from "./said-line.ts";
+import { behindBy, keepsNoStart, startBehindIn } from "./start-behind.ts";
 
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";
@@ -140,6 +149,8 @@ export type Behind =
 			readonly cell?: string;
 			/** Which of their own programs asked, where a node proved one. */
 			readonly surface?: string;
+			/** Read from the session's log, which kept a node's word of its start. */
+			readonly kept?: true;
 	  };
 
 /** Why a reading names nobody behind a session. */
@@ -434,6 +445,16 @@ export interface OwnLine {
  * (said-line.ts): it stands under no header, and any process of the
  * account can lay a pause and a resume in a session's inbox, so a
  * session they never typed in would read as theirs by it.
+ *
+ * Nor is the opening a cell's sprout left bare as the log's first
+ * line under no header (own-lines.ts), whatever start the log keeps:
+ * it is the node's prose of a cell's ask, which nobody typed. On 18
+ * December a cell sprouted three days before, carried since into a pi
+ * host where no node is asked, was twice refused its own end as a
+ * session the person wrote in, by that line alone. Only the first
+ * such line is the sprout's: the same words after it are somebody's.
+ * One that says the person sprouted the session is read as before,
+ * and one its node vouched is theirs, as any start's is.
  */
 export function ownLines(
 	branch: readonly unknown[],
@@ -447,18 +468,23 @@ export function ownLines(
 		...kept.filter((start) => !(unsure && start.open)),
 	];
 	const vouched = new Set(vouchedIn(branch).map((start) => start.sha));
-	const handed = (text: string): boolean =>
-		starts.some((start) =>
-			takeStartWords({ ...start, later: [...start.later] }, text),
-		) && !vouched.has(lineSha(text));
-	let unread = doubted && kept.length === 0;
+	const handed = (text: string, opens: boolean): boolean =>
+		((opens && cellSproutOpens(text)) ||
+			starts.some((start) =>
+				takeStartWords({ ...start, later: [...start.later] }, text),
+			)) &&
+		!vouched.has(lineSha(text));
+	const unread = doubted && kept.length === 0;
+	let opens = true;
 	return branch.flatMap((entry) => {
 		const text = userTextOf(entry);
 		if (text === undefined || !isPersonsOwnText(text)) return [];
 		if (text === RESUMED_TEXT) return [];
-		const first = unread;
-		unread = false;
-		return first || (!unsure && isPageLine(text)) || handed(text)
+		const first = opens;
+		opens = false;
+		return (first && unread) ||
+			(!unsure && isPageLine(text)) ||
+			handed(text, first)
 			? []
 			: [{ entry, text }];
 	});
@@ -516,7 +542,9 @@ export function personLastSpoke(
  * it opens, and none `args`, pi's command line, handed this start,
  * nor, in a pi host, the first words its open handed `session`, until
  * its node vouches those. A line typed later in a start's very words
- * is left out too, as it is when the log is read.
+ * is left out too, as it is when the log is read. A cell's sprout's
+ * opening is left out there by its place as well, which a line read
+ * now has none of: here it is a start's only by what handed it.
  */
 export function personSpeaksNow(
 	text: string,
@@ -681,6 +709,11 @@ export async function personBehind(
 	}
 	const state = kept(session);
 	if (state.start === undefined) {
+		// What an earlier start kept of its node's word, before the node
+		// here is asked: carried, the session runs in a hold nobody asked.
+		// A strict session's log may hold a stranger's doing, so it reads none.
+		const logged = keepsNoStart(env) ? undefined : startBehindIn(reads.branch);
+		if (logged !== undefined) return { behind: logged };
 		if (socket === undefined) {
 			const why = hosted() ? "hosted" : "no-socket";
 			return { none: { node: "not-asked", why } };
@@ -704,17 +737,7 @@ export async function personBehind(
 		}
 		state.start = said.who;
 	}
-	const start = state.start;
-	const cell = "cell" in start ? start.cell : undefined;
-	const surface = "surface" in start ? start.surface : undefined;
-	return {
-		behind: {
-			by: "start",
-			from: start.from,
-			...(cell === undefined ? {} : { cell }),
-			...(surface === undefined ? {} : { surface }),
-		},
-	};
+	return { behind: behindBy(state.start) };
 }
 
 /** A session's log as a kept seed is read from it: its entries, and whose it is. */

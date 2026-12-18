@@ -135,7 +135,13 @@ import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
 import { questsRootNow } from "../config.ts";
 import { elseStoodIn, machineHere } from "../verbs/tree-stood-in.ts";
-import { ASKED_BACK, keptHere } from "./lanes-kept-go.ts";
+import {
+	ASIDE,
+	ASKED_BACK,
+	KEPT,
+	keptHere,
+	OVER_ASIDE,
+} from "./lanes-kept-go.ts";
 import { type NodeSight, nodeSays, sayTo } from "./lanes-node.ts";
 
 /** The argument that asks the sweeper for this pass alone, in place of a sweep. */
@@ -144,17 +150,8 @@ const LANES_FLAG = "--session-folders";
 /** The same, asking it only to list. */
 const LIST_ONLY = `${LANES_FLAG}=list`;
 
-/** The folder, in the room's work folder, that a folder is moved into before it is taken. */
-const ASIDE = ".lanes-ended";
-
 /** The argument that asks the sweeper to give a folder set aside back, its name after it. */
 const BACK_FLAG = `${LANES_FLAG}-back=`;
-
-/** The folder, beside that one, that a folder holding more than a capture keeps is set aside in. */
-const OVER_ASIDE = ".lanes-aside";
-
-/** The folder, beside those two, that the git work of a folder set aside is kept in. */
-const KEPT = ".lanes-kept";
 
 /** The list's file, beside the sweep's log. */
 const LIST = "sweep-lanes.txt";
@@ -501,7 +498,7 @@ function askHere(
 			keeps: (row) => asideKept(keeping, row),
 			goes: (row) =>
 				asideGoes({ ...keeping, standsIn: stoodIn, remove: removeMarked }, row),
-			kept: keptHere(room.trees, [over, aside], join(work, KEPT)),
+			kept: keptHere(room.trees, work),
 		},
 		take: async (lane) => {
 			const unread = heldUnread();

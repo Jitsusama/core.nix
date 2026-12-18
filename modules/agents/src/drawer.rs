@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use crate::cell_spend;
 use crate::clock;
 use crate::figures;
+use crate::joels::rehearsed::{self, Rehearsed};
 use crate::row::Words;
 use crate::session::{Session, is_set};
 use crate::wants;
@@ -156,6 +157,9 @@ pub struct Known<'a> {
     /// trusted to have left out for having spent nothing
     /// (`cell_spend.rs`'s `quiet`).
     pub quiet: &'a dyn Fn(&str) -> bool,
+    /// What a machine is said as, by its whole name: the name its node
+    /// says a person can say, where that names it alone (called.rs).
+    pub called: &'a dyn Fn(&str) -> String,
 }
 
 /// What a step is, from the record's `stepDetail`: "thinking", or a tool
@@ -574,7 +578,24 @@ pub(crate) fn last_landed(presence: Option<&Value>) -> Option<(String, Option<i6
 /// mission, but for one at the top, whose sentence of what it stands
 /// for keeps its place and has no fold to go to: its row alone says
 /// what that one is for.
+///
+/// What a rehearsal asks is no ask of his (joels/rehearsed.rs), so its
+/// drawer is drawn as that of the same session asking nothing: the
+/// words over that fact say what a session needs him for, and its
+/// drawer said a rehearsal's ask under them.
 pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known) -> Value {
+    if matches!(rehearsed::of(session.0), Rehearsed::Marked) {
+        let mut quiet = session.0.clone();
+        if let Some(presence) = quiet.get_mut("presence").and_then(Value::as_object_mut) {
+            presence.remove("wants");
+        }
+        return drawn(Session(&quiet), orchestrates, words, known);
+    }
+    drawn(session, orchestrates, words, known)
+}
+
+/// [`drawer`], of the session as its row says it.
+fn drawn(session: Session, orchestrates: bool, words: &Words, known: &Known) -> Value {
     let presence = session.presence();
     let (title, folder) = session.named();
     let usage = presence.and_then(|presence| presence.get("usage"));
@@ -1124,11 +1145,14 @@ fn last(session: Session, title: &str, words: &Words, known: &Known) -> Vec<Told
         _ => "",
     };
     let machine = if session.here() { "machine" } else { "host" };
+    // Its machine as every row says it, a cloud machine by the short
+    // name its node calls it.
+    let runs_on = (known.called)(session.machine());
     let mut facts: Vec<Told> = [
         ("rebuilt", rebuilt),
         ("session", said("/session")),
         ("task", task.as_str()),
-        (machine, session.machine()),
+        (machine, runs_on.as_str()),
     ]
     .into_iter()
     .filter(|(_, value)| !value.is_empty())
@@ -1193,7 +1217,14 @@ mod tests {
             today: "2026-11-10",
             now_ms: 0,
             quiet: &loud,
+            called: &called,
         }
+    }
+
+    /// A machine a provider made is called by what follows its maker's
+    /// mark, and any other by its own name.
+    fn called(name: &str) -> String {
+        name.strip_prefix("provider-").unwrap_or(name).to_owned()
     }
 
     /// No session is trusted to have spent nothing.

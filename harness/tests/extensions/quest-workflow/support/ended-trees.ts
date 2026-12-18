@@ -11,10 +11,10 @@ import { join } from "node:path";
 import {
 	type EndedTreesAsking,
 	endedTreesPass,
-	LISTED_FIRST_MS,
-} from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+} from "../../../../extensions/quest-workflow/sessions/trees/ended-trees-swept.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
+import { LISTED_FIRST_MS } from "../../../../lib/core/work/listed-first.ts";
 import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import { listTreesOnQuest } from "../../../../lib/internal/quest/workspace/trees.ts";

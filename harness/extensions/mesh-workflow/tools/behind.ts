@@ -8,7 +8,8 @@
  * of a review to post in their name, says there is one. This says
  * the harness's own answer (lib/internal/session/person-behind.ts)
  * and what it rests on: a line of theirs in the session's log, or
- * its node's word of who asked its start; and where it reads nobody,
+ * its node's word of who asked its start, said now or kept in its
+ * log from an earlier start; and where it reads nobody,
  * which way: its node said so, was not asked, or has not said. It
  * opens a line of its own
  * with its own heading, as each part of the listing does, since what
@@ -56,11 +57,13 @@ function behindText(read: BehindRead): string {
 	if (behind.by === "line") {
 		return `\nPerson behind: yes. This session's log, or the one it rolled from, holds a line of theirs.${WORTH}`;
 	}
-	const node = `The node of ${behind.from}`;
+	const node = behind.kept
+		? `This session's log keeps the word of the node of ${behind.from}, which said`
+		: `The node of ${behind.from} says`;
 	if (behind.cell !== undefined) {
-		return `\nPerson behind: yes, by one start alone. ${node} says the cell ${behind.cell} said they were behind it as it asked this session's start. That word goes no further: a session this one starts is not theirs by it.${WORTH}`;
+		return `\nPerson behind: yes, by one start alone. ${node} the cell ${behind.cell} said they were behind it as it asked this session's start. That word goes no further: a session this one starts is not theirs by it.${WORTH}`;
 	}
-	return `\nPerson behind: yes. ${node} says they asked this session's start${askedBy(behind.surface)}.${WORTH}`;
+	return `\nPerson behind: yes. ${node} they asked this session's start${askedBy(behind.surface)}.${WORTH}`;
 }
 
 /**

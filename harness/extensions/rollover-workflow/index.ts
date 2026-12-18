@@ -92,6 +92,7 @@ import {
 	writeRolled,
 } from "../../lib/internal/session/rollover.ts";
 import { stopRunAs } from "../../lib/internal/session/run-stopper.ts";
+import { behindCarry } from "../../lib/internal/session/start-behind.ts";
 import {
 	isStillMoment,
 	STILL_MOMENT,
@@ -225,6 +226,10 @@ function freshLogOf(
 	// Whether the person spoke in this log, since the fresh one holds
 	// none of their words (lib/internal/session/person-behind.ts).
 	Object.assign(carry.carried, spokeCarry(sessions.getEntries()));
+	// And who its node said is behind its start, which the fresh log
+	// would otherwise keep no word of once it runs in another hold
+	// (lib/internal/session/start-behind.ts).
+	Object.assign(carry.carried, behindCarry(sessions.getEntries()));
 	// And which approvals taken back they have spoken since: the fresh
 	// log keeps each take-back and not the line after it.
 	const freed = freedIn(sessions.getEntries());

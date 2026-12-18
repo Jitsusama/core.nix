@@ -204,10 +204,11 @@ fn a_quest_the_book_by_quest_leaves_out_is_read_by_its_sessions_id() {
                 contract::by_quest(realm, &[("QEST-20261203-TIDE01", json!({}))]);
             }),
         ],
-        [json!(["\u{2026}"]), json!(["about $6.42+"])],
+        [json!(["\u{2026}"]), json!(["$7.88+"])],
         "a quest named from another session's log says nothing of a session no book \
          by session names, whose log the watch may never be brought; and a quest \
-         named with no figure says its harness's floor, never the day's book's figure"
+         named with no figure says what its session spent, a floor, never that as \
+         the quest's whole"
     );
 }
 
@@ -287,4 +288,89 @@ fn sessions_of_one_quest_read_by_it_are_summed_and_listed_once() {
         "the quest's figure once in each sum, and once among the costliest, so the \
          next cell stands where the list's second row does"
     );
+}
+
+// A cell read by its quest said the quest's spans beside its own
+// session's Its Own: Today none over Its Own $3.98, where its session
+// had spent the week off its quest (a live machine, 2026-12-18).
+#[test]
+fn a_cell_read_by_its_quest_says_no_span_below_what_its_session_spent() {
+    let over =
+        |dollars: f64, said: &str| json!({"dollars": dollars, "estimated": false, "said": said});
+    let none = || over(0.0, "");
+    let inputs_of = |month: Value, today: Value| {
+        contract::inputs_but(|realm| {
+            let spans = json!({"hour": none(), "today": today, "week": none(), "month": month});
+            contract::by_quest(realm, &[(reefs_quest().0, spans)]);
+            let own =
+                json!({"dollars": 12.4, "estimated": false, "floor": false, "said": "$12.40"});
+            let runs = json!({"dollars": 0.0, "estimated": false, "said": "", "kinds": {}});
+            realm["spend"]["sessionsToday"]["s-reef02"] = json!({"own": own, "runs": runs});
+        })
+    };
+    let inputs = inputs_of(over(31.0, "$31"), none());
+    let row = page(&inputs, "REEF02");
+    let why = |id: &str| why_of(&row, id);
+    let cause = |span: &str| {
+        json!(format!(
+            "this is what its session spent {span}; the spend watch counts less on its own \
+             hypha, so part was spent on another or on none"
+        ))
+    };
+    assert_eq!(
+        (
+            spend(&inputs, "REEF02"),
+            row("spend:hour")["side"][0]["said"].clone(),
+            [why("spend:today"), why("spend:month"), why("spend")]
+        ),
+        (
+            vec![
+                json!(["$12+ today"]),
+                json!(["$12+"]),
+                json!(["$96+"]),
+                json!(["$310+"]),
+                json!(["$12.40"]),
+                json!(["\u{2026}"])
+            ],
+            json!("$2.05+"),
+            [cause("today"), cause("this month"), cause("today")]
+        ),
+        "each span says what its session spent over it, a floor, where that is more than \
+         its quest's book holds, and why; its own is no longer over a Today that says \
+         none, and its runs, a far cell's, are recorded on its own machine alone"
+    );
+    let said = || Some("$12+".to_owned());
+    assert_eq!(
+        amounts(&inputs, "lens/costliest", "REEF02"),
+        [said(), said(), said()],
+        "its row and its drawer's Spent Today say the floor its page's Today does"
+    );
+    let whole = inputs_of(over(310.004, "$310"), over(20.0, "$20"));
+    let row = page(&whole, "REEF02");
+    assert_eq!(
+        (
+            spend(&whole, "REEF02")[1..4].to_vec(),
+            [why_of(&row, "spend:today"), why_of(&row, "spend:month")]
+        ),
+        (
+            vec![json!(["$20"]), json!(["$96+"]), json!(["$310"])],
+            [Value::Null, Value::Null]
+        ),
+        "a span its quest's book holds as much of, or more, is the quest's, whole: more \
+         than its session spent today, and its session's month to the cent"
+    );
+    let made = contract::made_of(&inputs, "machine/heron", &[]);
+    let side = |id: &str| made[&format!("row:machine/heron:{id}")]["row"]["side"].clone();
+    let last = |side: Value| side.as_array().and_then(|side| side.last()).cloned();
+    assert_eq!(
+        last(side("spend")).map(|item| item["said"].clone()),
+        Some(json!("its cells $19")),
+        "a sum over it still counts its quest's figure, since what its session spent off \
+         its quest may be another cell's quest's, which the sum counts there"
+    );
+}
+
+/// Why the figure `id` of a page's `row` says less than a whole one.
+fn why_of(row: &impl Fn(&str) -> Value, id: &str) -> Value {
+    row(id)["drawer"]["facts"][0]["said"].clone()
 }

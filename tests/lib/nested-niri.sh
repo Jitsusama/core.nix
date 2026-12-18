@@ -6,6 +6,10 @@
 # DBUS_SESSION_BUS_ADDRESS. wtype's keys reach the surface holding niri's
 # keyboard, as the launcher, but on either display they never reached
 # niri's binds, so a check runs what a bind runs rather than pressing it.
+# A key typed on niri's own display is a program's to niri, which wakes no
+# idle seat for it (programs-wake-no-idle-seat.patch); one typed on sway's,
+# which NESTED_UNDER names, reaches niri as its own keyboard's, so that is
+# how a check presses a key that must count as Joel's.
 # Each compositor's log goes in the folder given, which is printed when the
 # command fails, and both end when it does; what the command starts, it
 # ends itself.
@@ -54,7 +58,7 @@ for _ in $(seq "$starting"); do
   [ -S "${sockets[0]}" ] && break
   sleep 0.1
 done
-export WAYLAND_DISPLAY=wayland-2 NIRI_SOCKET=${sockets[0]}
+export WAYLAND_DISPLAY=wayland-2 NIRI_SOCKET=${sockets[0]} NESTED_UNDER=wayland-1
 
 # The session bus's own configuration, as dbus ships it, since a build has
 # no /etc.

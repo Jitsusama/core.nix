@@ -7,7 +7,8 @@
  * harness began, for a peer's message, a job's report or a context
  * made smaller, is no ask of theirs, however many lines they typed
  * to the session before it. A hypha says who asked for it by this as
- * it is made (extensions/quest-workflow/sessions/asker-at-birth.ts).
+ * it is made (extensions/quest-workflow/sessions/asker-at-birth.ts),
+ * but for a ramus, which is its leading hypha's on any line.
  *
  * Read from the log, as their lines are read wherever they hold
  * something back for their word (person-behind.ts): a page's line

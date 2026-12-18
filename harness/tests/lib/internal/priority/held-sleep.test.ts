@@ -70,3 +70,38 @@ describe("a command that is told nothing", () => {
 		).toBeUndefined();
 	});
 });
+
+describe("a command that sleeps, then asks its session's own carry", () => {
+	it("is told the carry it asks for goes, and never to stop it", () => {
+		const said = heldSleepSaid(
+			'sleep 75; mycelium carry QEST-20261218-KM50BQ --to tern --itself --why "packing"',
+		);
+
+		expect(said).toContain("a carry this session's node chooses is refused");
+		expect(said).toContain(
+			"The carry it asks of this session itself is not: that one goes once it is asked",
+		);
+		expect(said).not.toContain("stop it and start it again");
+	});
+
+	// A session's loop of 18 December, refused three times for itself.
+	it("is told how to ask so that its own asking goes, where it is not read as one", () => {
+		const said = heldSleepSaid(
+			`for i in 1 2 3 4 5 6; do out=$(mycelium --realm work carry QEST-20261218-L0UBDO --to tern --itself --why "off a record-keeper machine" 2>&1 | cut -c1-300); echo "try $i: $out"; case "$out" in *Carrying*) sleep 240; break;; esac; sleep 70; done`,
+		);
+
+		expect(said).toContain("it is not read as only waiting");
+		expect(said).toContain(
+			"It asks this session's own carry, and that carry is refused for it too.",
+		);
+		expect(said).toContain(
+			"`sleep SECONDS; mycelium carry HYPHA --to MACHINE --itself --why WORDS`",
+		);
+	});
+
+	it("is told nothing of an asking where it names none", () => {
+		expect(heldSleepSaid("perl -e 'sleep 600'")).not.toContain(
+			"this session's own carry",
+		);
+	});
+});

@@ -9,6 +9,9 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `posts-for-the-person-behind.test.ts`: a session the person is
   behind, by a line of theirs in its log or its node's word of its
   start, and one nobody is behind.
+- `keeps-who-is-behind-its-start.test.ts`: a start writes its
+  node's yes of who is behind it to the session's log, once, so a
+  session carried to another machine is still theirs there.
 - `posts-by-what-he-bid.test.ts`: what the person bid of a post on
   a change, and arranged with its author, as the session's node
   lists them: a post that goes, one held, and what lifts a hold.
@@ -37,3 +40,8 @@ of the acts `typed.ts` beside it hears a typed line for.
   and so a comment said as an issue's, a close's or a reopening's
   comment and any edit, while a comment on an issue that is no
   pull request runs.
+- `a-typed-yes-takes-the-row-that-stands.test.ts`: one plain yes
+  typed in a session's window does the first act that session
+  holds for their word, however its row came to stand, or the
+  reply to it says what still holds the act; what a refusal says
+  of a typed yes, and the entry each such yes leaves in the log.

@@ -728,7 +728,10 @@ impl Guard {
     /// routine takes and, apart, those only a filling disk takes, in garbage's
     /// group ahead of it and measured as commands, though what they free
     /// shows only as garbage. The system profile's are judged against
-    /// the boot partition's entries; no other profile boots.
+    /// the boot partition's entries; no other profile boots. The young
+    /// are offered by the band this guard's own last step judged them
+    /// in (`decide::judged`), whatever band a pass is aimed in or an
+    /// account asks for.
     pub(super) fn generation_offers(&self, tick: &Tick) -> Vec<Offer> {
         let nix = &self.config.nix;
         let Some(dir) = &nix.profiles else {
@@ -742,25 +745,25 @@ impl Guard {
             .iter()
             .filter_map(|link| fs::read_link(link).ok())
             .collect();
+        let judged = (self.watched.get(&device)).map_or(Band::Healthy, |disk| disk.judged);
         let mut offers = Vec::new();
         for profile in profiles {
             let boot = match &self.config.system {
                 Some(system) if profile.path == dir.join("system") => {
-                    match generations::entries(&system.boot) {
-                        Ok(numbers) => Boot::Entries(numbers),
-                        Err(_) => Boot::Unreadable,
-                    }
+                    generations::entries(&system.boot).map_or(Boot::Unreadable, Boot::Entries)
                 }
                 _ => Boot::NotBooted,
             };
-            let (routine, young) = generations::expired(
+            let expired = generations::expired(
                 &profile,
                 &in_use,
                 &boot,
                 usize::try_from(nix.generations.keep).unwrap_or(usize::MAX),
                 nix.generations.young.0.as_secs_f64(),
                 tick.wall,
+                crate::clock::day,
             );
+            let (young, routine) = (expired.young(judged), expired.routine);
             let Some(root) = profile.path.parent() else {
                 continue;
             };

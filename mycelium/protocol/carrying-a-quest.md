@@ -575,6 +575,15 @@ in order and says each step:
    each that doesn't, with the words that join its start to see why,
    and one whose record there reads `unreachable` as out of reach,
    whether it runs unknown, not ended; what started stays started.
+   The carry looks at what its machine's node lists of those
+   sessions: soon at first, each look twice as late as the one
+   before, two seconds apart at the most. For as long as it waits
+   it keeps a watch on that node's socket (The Socket), and the
+   wait for the next look ends as the watch says a session it
+   started runs, or is parked, on the machine it was started on;
+   the look judges by what the node lists, as every look does.
+   Where the socket serves no watch, or the watch ends, a session
+   that comes up is found by the next look.
    Ahead of that wait, the carry asks this machine's node to send
    the parts of the scratch of each session started whose done file
    here names any (The Bulk Road), once the machine says it holds
@@ -1606,6 +1615,83 @@ of it took, left out where no line says, `end` is `ok`,
 `failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
 step that didn't happen is left out.
 
+### A Worker Machine Asks for the Hour's Moves
+
+`mycelium timings --moves` reads the folders of the account that runs
+it, and a session on a worker machine runs as an account of its own,
+whose folders hold none of them. So there, wherever it names no folder
+with `--state`, the command asks the machine's node at the worker
+socket it is told (The Worker Socket): `{"Moves": {"hours"}}`, the
+one line of a connection of its own. That node asks the machine that
+made it, over the link that reaches it (A Link, `Moves`), and
+that machine's node reads its own folders as the command does there
+and writes the lines itself, so a worker machine prints what the same
+command prints on the machine that made it. The answer is `{"Ok":
+{"Moves": {"by", "line"?, "moves", "left_out"?, "alone"?, "why"?}}}`:
+`by` the machine whose node read them, `line` the one line, left out
+where there were no moves, and `moves` a line a move, the oldest
+first. It says 256 moves at most, the newest, and `left_out` how many
+older ones it leaves out, which the one line counts too. The command
+prints `line` and after it each of `moves` as its output and nothing
+else there; of moves left out it says on its error stream `mycelium:
+BY left the N oldest moves of these hours out of the lines above,
+which its one line counts; ask for fewer hours to read each`.
+
+Each node reads as it is asked and keeps, counts and reads nothing
+for it between asks, and a worker machine's node asks only when a
+session does. `hours` is from 1 to 336, the fourteen days timings
+are kept, and any other is refused whole, never cut to fit: `HERE
+says the moves of 1 to 336 hours, and was asked for N: ask for hours
+within that`. An ask that says a word beside `hours` is refused,
+since a later word would narrow what is read and a node that dropped
+it would answer more than was asked.
+
+The machine asked answers by what it reads itself. The asker is a
+link's end. Where no person works on the machine, that is the end of
+its link with `from`, proved as an asker that relays a start is, on
+a machine whose sessions run as an account apart from its node's.
+Where one does, sessions run as the node's own account and no claim
+tells a link's end from them, so it is an asker the node judges the
+person's, as a link's end is there and no agent's process is: what
+hands up a worker machine's ask of a machine's starts is judged so
+too. Any other is refused, ``HERE's node says the moves it holds only
+to the end of its link with a machine it made, which this asker isn't
+proved to be: run `mycelium timings --moves` on HERE``; a client, which
+says no `from`, is refused in the same words. And its book
+(`made.jsonl`) holds `from` standing, made by its realm's node or by
+a make that names no realm, else ``HERE's book of the machines it
+made holds none standing as "FROM", so it says its moves to none by
+that name: run `mycelium timings --moves` on HERE``. The log says
+nothing of a refusal, since whoever reaches the socket chooses how
+often it asks; it says each ask it answers, `FROM's node asks of the
+moves HERE holds over N hours: N said`.
+
+Where the machine that made it can't be asked, the worker machine's
+node answers the moves it holds itself, read as the command reads
+them, with `"alone": true` and in `why` one sentence saying why.
+The command prints those lines the same and says the sentence on its
+error stream, `mycelium: WHY`, so such an hour never reads as one in
+which nothing moved; and it ends well. The sentence opens `MAKER,
+which made HERE,` and goes on `runs a node from before this ask`,
+where that machine's node or a link to it doesn't know the ask;
+`wasn't reached`, where no link reaches it or the link dropped before
+it answered, the link's own word of which following; or `was asked
+and answered nothing in 30 s`; after that `so these are the moves HERE's
+own node holds and no other machine's`. Where the node can't tell
+which machine made it, the sentence opens `HERE reads no machine as
+the one that made it`. The machine that made a worker machine is the
+one machine it asks, so while that machine is out of reach a worker
+machine reads no other machine's moves.
+
+Any other refusal fails the command, which prints no line: the worker
+machine's node's own, as of a strict hold; one the machine that made
+it said, passed on in its words; and an answer the node passes on to
+no session (The Worker Socket). Of a node from before the ask the
+command says `this machine's node is from before this ask of the
+hour's moves, so none are printed; ask again once it runs a build
+that takes the ask`, and of one that answers nothing in sixty seconds
+that it didn't, and to ask again.
+
 ### A Node Tells a Session to Carry Itself
 
 No session orders another's carry. A steer `{"act": "ordered-carry",
@@ -2464,18 +2550,25 @@ lines it says in its machine's record (The Socket,
 
 The node writes down each carry it counts as left unwhole, a line
 of `left-unwhole.jsonl` beside `carried-whole.jsonl`: `carry` and
-`session` as `settles.jsonl` says them, and `at`, when it was first
-counted. A line leaves by no age: it goes where a settling of its
-carry says whole and where a newer carry of its session is kept.
-The node reads the file once, as it first counts, and holds it
-from there on; it adds a line at the file's end as a carry is first
-counted, and makes the file aside and moves it into place as a
-line leaves, and waits for neither to reach the disk, since a line
-a stop loses is a carry counted again at the next count that finds
-it. The file keeps 256 lines at the most. A line that reads as no
-carry is passed over, and where the file can't be read or written
-the node goes by what this run of it read and wrote: the log says
-each once.
+`session` as `settles.jsonl` says them, `at`, when it was first
+counted, and `back_at`, when its session was seen back on this
+machine, where it was. A line leaves by no age: it goes where a
+settling of its carry says whole and where a newer carry of its
+session is kept. A line marked `back_at` stays, its carry out of
+the count, and loses the mark where its session is seen running
+on another machine; a `back_at` that is no time written as `at`
+is makes no mark. A build from before the mark makes the file
+anew without it, and counts those carries. The node reads the
+file once, as it first counts, and holds it from there on; it adds
+a line at the file's end as a carry is first counted, and makes
+the file aside and moves it into place as a line leaves or a mark
+moves, and waits for neither to reach the disk, since a line a
+stop loses is a carry counted again at the next count that finds
+it. The file keeps 256 lines at the most, and where it holds as
+many a line marked `back_at` gives way to a carry found left. A
+line that reads as no carry is passed over, and where the file
+can't be read or written the node goes by what this run of it read
+and wrote: the log says each once.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held

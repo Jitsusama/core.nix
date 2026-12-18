@@ -75,7 +75,8 @@ read a cell's records. Each module beside it keeps one part apart:
 - `unsensed.rs`: a unit nothing sensed, as narrowly as what comes
   to sense it, since a receptor last said it, told to no new asker
   until a receptor says it again, and then only to those that
-  waited on it.
+  waited on it; a unit the machine that made this one newly shuts
+  to cells here is held so too.
 - `whole.rs`: a unit that holds a name lies beneath no unit but
   itself, for each road that weighs what is held against a sense
   or a worker machine's ask above it.

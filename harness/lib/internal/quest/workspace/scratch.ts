@@ -58,7 +58,7 @@ function writeScratchDir(
  * stale, hand-edited or symlinked frontmatter value that fails this
  * is left untouched, so the reap can never rm -rf an arbitrary path.
  */
-function isReapableScratch(dir: string): boolean {
+export function isReapableScratch(dir: string): boolean {
 	return isWithin(dir, tmpdir()) && basename(dir).startsWith(SCRATCH_PREFIX);
 }
 

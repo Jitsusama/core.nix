@@ -16,7 +16,7 @@
 
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
-import type { RosterEntry } from "../../lib/core/session/roster.ts";
+import { type RosterEntry, rosterPath } from "../../lib/core/session/roster.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	type Standing,
@@ -29,6 +29,7 @@ import {
 	type HostChanges,
 	SessionHost,
 } from "../engine/index.ts";
+import { sessionFileGone } from "../engine/pi-session.ts";
 import { type HostKind, hostKey, hostSocketPath } from "./address.ts";
 import {
 	type ConversationEngine,
@@ -56,12 +57,14 @@ import {
 	type ViewerBridge,
 	type WatchBridge,
 } from "./server.ts";
+import { quoted } from "./status.ts";
 import { leftForPlain, tenders } from "./tended.ts";
 import {
 	settleHandOffs,
 	WAKE_TO_HOLD_SWITCH,
 	wakeHandOff,
 } from "./wake-hand-off.ts";
+import { restartStep, wayBack } from "./way-back.ts";
 import { windowsComeBack } from "./window-back.ts";
 
 /**
@@ -104,8 +107,16 @@ export interface ServingHost {
 	 * tells every attached viewer the host is restarting before it closes
 	 * the socket, so a viewer hears it only once systemd has the restart
 	 * and just before the close it would otherwise take for the end.
+	 * A restart that is not coming after all drops what `wayBack` kept.
 	 */
 	restartComing(coming: boolean): void;
+	/**
+	 * Say, as a restart is about to be asked for, how what the host holds
+	 * comes back (way-back.ts): answers the journal's lines, and keeps the
+	 * sentence a restart's stop draws on each attached viewer's window
+	 * before it sends it to join again.
+	 */
+	wayBack?(): readonly string[];
 	/**
 	 * Have stopping tell every attached viewer `notice` and then that the
 	 * host restarts, as a restart's stop does, so each joins its
@@ -416,20 +427,25 @@ export async function serveHost(options: {
 		let restarting = false;
 		// What viewers are told as they are sent to join again, a roll's notice.
 		let rejoin: string | undefined;
+		// What a restart's stop tells them of the way back, once it was said.
+		let back: string | undefined;
+		// Those the start couldn't resume that are still held and not running.
+		const unresumedStill = (): Unresumed[] => {
+			const live = new Map(running.list().map((c) => [c.id, c.state]));
+			const held = new Set(roster.entries().map((e) => e.sessionId));
+			return unresumed.filter(({ sessionId }) => {
+				if (children?.routes.routeOf(sessionId)) return false;
+				const state = live.get(sessionId);
+				return held.has(sessionId) && (state ?? "parked") === "parked";
+			});
+		};
+		const rosterFile = rosterPath(key, options.rosterDir);
 		return {
 			identity,
 			path,
 			unresumed,
 			dropped,
-			stillUnresumed: () => {
-				const live = new Map(running.list().map((c) => [c.id, c.state]));
-				const held = new Set(roster.entries().map((e) => e.sessionId));
-				return unresumed.filter(({ sessionId }) => {
-					if (children?.routes.routeOf(sessionId)) return false;
-					const state = live.get(sessionId);
-					return held.has(sessionId) && (state ?? "parked") === "parked";
-				}).length;
-			},
+			stillUnresumed: () => unresumedStill().length,
 			inChildren: () => children?.routes.listed().length ?? 0,
 			resting: () => {
 				const live = new Set(running.list().map(({ id }) => id));
@@ -446,6 +462,19 @@ export async function serveHost(options: {
 			held: () => running.list(),
 			restartComing: (coming) => {
 				restarting = coming;
+				if (!coming) back = undefined;
+			},
+			wayBack: () => {
+				const said = wayBack({
+					held: running.list(),
+					holds: roster.entries(),
+					inChild: (id) => children?.routes.routeOf(id) !== undefined,
+					failed: unresumedStill(),
+					gone: sessionFileGone,
+					roster: rosterFile,
+				});
+				back = said.notice;
+				return said.journal;
 			},
 			viewersRejoin: (notice) => {
 				rejoin = notice;
@@ -459,8 +488,11 @@ export async function serveHost(options: {
 								"the host is stopping, and takes the conversation up again as it starts",
 							),
 						);
+					// Each step of a restart's stop, said as it begins (way-back.ts).
+					const step = restarting ? restartStep(options.say) : () => undefined;
+					step("telling each window to join again, and closing the socket");
 					if (restarting || rejoin !== undefined)
-						await control.restarting(rejoin);
+						await control.restarting(rejoin ?? back);
 					await control.close();
 					// Each child runs on through the stop, for the next host to adopt,
 					// and one still starting is let go at once rather than waited on;
@@ -475,10 +507,19 @@ export async function serveHost(options: {
 					// on 17 November an outside stop ended four suites whose
 					// commands could have run on.
 					const carrying = restarting || (engine.carries?.() ?? false);
+					const parking = running.list().length;
+					step(
+						`parking ${parking} conversation${parking === 1 ? ", its" : "s, their"} bash calls carried`,
+					);
 					await park(running, restarting, carrying);
 					if (carrying) await engine.keepCarried?.();
 					running.dispose();
+					const kept = roster.entries().length;
+					step(
+						`letting go of the roster, which keeps ${kept} hold${kept === 1 ? "" : "s"} in ${quoted(rosterFile)} for the next host`,
+					);
 					await roster.close();
+					step("stopped, with every hold kept");
 				})();
 				return stopping;
 			},

@@ -466,14 +466,15 @@ export function keepTold(
 }
 
 /**
- * What `session` keeps of being told the person has their say first
- * on the hypha `quest`: nothing where it was never told, was told on
- * another hypha, or the mark holds what such a mark never does.
+ * What `session` keeps of being told the person has their say first,
+ * on whatever hypha it was told: nothing where it was never told, or
+ * the mark holds what such a mark never does. The mark is the
+ * session's and not its hypha's, so it stands through a hypha put
+ * down (told-put-down.ts).
  */
-export function toldTheirs(
+export function toldOnAny(
 	dir: string,
 	session: string,
-	quest: string | undefined,
 ): ToldTheirs | undefined {
 	const file = remainsFile(dir, session);
 	if (file === undefined) return undefined;
@@ -486,7 +487,7 @@ export function toldTheirs(
 	}
 	if (!isRecord(kept)) return undefined;
 	const { at, named, quest: on } = kept;
-	if (typeof on !== "string" || on !== quest) return undefined;
+	if (typeof on !== "string") return undefined;
 	if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return undefined;
 	if (named !== "person" && named !== "nobody" && named !== "cell") {
 		return undefined;
@@ -501,6 +502,20 @@ export function toldTheirs(
 			? { held: kept.held }
 			: {}),
 	};
+}
+
+/**
+ * What `session` keeps of being told the person has their say first
+ * on the hypha `quest`: nothing where it was never told, was told on
+ * another hypha, or the mark holds what such a mark never does.
+ */
+export function toldTheirs(
+	dir: string,
+	session: string,
+	quest: string | undefined,
+): ToldTheirs | undefined {
+	const told = toldOnAny(dir, session);
+	return told?.quest === quest ? told : undefined;
 }
 
 /**

@@ -456,9 +456,14 @@ Two things a nested niri can't do, so they stay in a machine. Nested, niri has o
 output that never goes, so screens coming and going need a VM. And keys
 typed there with wtype never reached niri's binds, so a check runs what a
 bind runs rather than pressing it. A case needing the machine's battery,
-lights, services or other programs needs a VM too. Nor does anything there end Joel being
+lights, services or other programs needs a VM too. Little there ends Joel being
 away: sway's cursor moved and a virtual pointer through `wlrctl` both left
-niri idle, so coming back needs a VM.
+niri idle, and a key typed with wtype on niri's own display is a program's to
+niri, which wakes no idle seat for it (`programs-wake-no-idle-seat.patch`).
+A key typed on sway's display reaches niri as its own keyboard's and does
+wake it, which is how a case presses a key that must count as his
+(`Shell.press_as_him`, as the margin cat's cases wake the cat); what else
+coming back takes still needs a VM.
 
 ### Timing the Launcher
 

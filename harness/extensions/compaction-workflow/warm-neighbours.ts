@@ -80,10 +80,10 @@ import {
 	readWarmingCarryOff,
 	type WarmingCarry,
 	warmingCarryDir,
+	warmingClaimsDir,
 	writeWarmingCarryOff,
 } from "../../lib/internal/cache/warming-carry.ts";
 import { isStaleContext } from "../../lib/internal/errors/stale.ts";
-import { stateDir } from "../../lib/internal/paths.ts";
 import { isParked } from "../../lib/internal/session/park.ts";
 import { keepingRequests } from "./kept-request.ts";
 import { IDLE_MODES, warmingSwitchedOn } from "./warm.ts";
@@ -120,11 +120,6 @@ export interface NeighbourLook {
 	/** A warm it sent wrote the prompt again: it found no entry to read. */
 	readonly missed?: () => void;
 	readonly now?: () => number;
-}
-
-/** Where the claims on carries' warms are kept. */
-export function claimsDir(): string {
-	return join(stateDir("compaction-workflow"), "warming-claims");
 }
 
 /** When a file was last written, or nothing where it is gone. */
@@ -250,7 +245,7 @@ async function warmOne(
 
 /** Remove claims on warms long since due, whoever made them. */
 export async function sweepClaims(
-	dir: string = claimsDir(),
+	dir: string = warmingClaimsDir(),
 	now: number = Date.now(),
 ): Promise<void> {
 	let names: string[];
@@ -369,7 +364,7 @@ export function registerNeighbourWarming(pi: ExtensionAPI): void {
 				drawsOn,
 				carries: warmingCarryDir(),
 				pending: pendingWarmsDir(),
-				claims: claimsDir(),
+				claims: warmingClaimsDir(),
 				parked: (other) => isParked(other),
 				send: (carry) => sendThrough(ctx, carry),
 				enabled,

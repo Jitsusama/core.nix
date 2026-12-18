@@ -2,7 +2,8 @@
  * A session that asks its person, for the tests of what a line of
  * theirs does to its asks: its kept wants over a folder of the
  * test's, what its wants said, each ask it was told a line came for,
- * and what its log was given.
+ * and what its log was given: each ask asked again, each mark a line
+ * of theirs laid, and each run that ended with no reply to one.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -14,6 +15,10 @@ import {
 	type AskedAgain,
 	keptWants,
 } from "../../../../extensions/away-workflow/kept-wants.ts";
+import type {
+	NoReply,
+	WrittenStamp,
+} from "../../../../extensions/away-workflow/written-to.ts";
 import {
 	readKept,
 	readTaken,
@@ -35,12 +40,16 @@ export function askingIn(dir: string, session = "sess-asking") {
 	const said: WantEvent[] = [];
 	const told: string[] = [];
 	const logged: AskedAgain[] = [];
+	const stamps: WrittenStamp[] = [];
+	const unreplied: NoReply[] = [];
 	const bus = createEventBus();
 	onWants(bus, (want) => said.push(want));
 	all.bind(bus);
 	const wants = keptWants(createOwnWants(all), {
 		written: (ask) => told.push(ask),
 		askedAgain: (again) => logged.push(again),
+		stamped: (stamp) => stamps.push(stamp),
+		unreplied: (ended) => unreplied.push(ended),
 		save: (name, kept, taken) => writeKept(name, kept, dir, taken),
 		taken: (name) => readTaken(name, dir),
 		load: (name) => readKept(name, dir) ?? [],
@@ -62,5 +71,17 @@ export function askingIn(dir: string, session = "sess-asking") {
 	const ctx = { sessionManager: { getSessionId: () => session } };
 	/** The run that replies ends on `ran`, its words alone or all it did. */
 	const ends = (ran: Ran | string) => here.settled(ctx as never, ran);
-	return { wants, here, said, told, logged, ended, question, marked, ends };
+	return {
+		wants,
+		here,
+		said,
+		told,
+		logged,
+		stamps,
+		unreplied,
+		ended,
+		question,
+		marked,
+		ends,
+	};
 }

@@ -275,7 +275,7 @@ export function onOneLine(text: string): string {
  * escaped, so a backslash the words end on can't close the quote. Past
  * MOST_KEPT characters, the rest is left out and the line says so.
  */
-function quoted(text: string): string {
+export function quoted(text: string): string {
 	const { kept, cut } = bounded(text);
 	return `"${onOneLine(kept).replaceAll('"', '\\"')}"${cut}`;
 }

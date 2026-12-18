@@ -1,0 +1,748 @@
+Says what woke the seat, and what a program did on an idle one
+
+A shell was told the seat had resumed with nobody at the machine for
+nine hours, and no line of any unit's said what had come (15:13:30Z on
+18 December 2026). niri is the one that knows: every waking goes through
+Niri::notify_activity, from a device's event, and what a program does on
+the seat through Niri::keep_awake.
+
+So the first input after a minute with none of the person's is said at
+info, which the session logs, with how long the seat was idle and what
+made it: what kind of event, a key pressed or released, a pointer moved,
+a switch turned, and the device's name and its place under /sys, which
+tells a device a program made, under /sys/devices/virtual, from one
+plugged in. It never says which key, since the first after a pause may
+be a password's. What a program does wakes nothing
+(programs-wake-no-idle-seat.patch), so the first on a seat idle that
+long is said too, whether or not a screen is lit: a virtual keyboard's
+key or a virtual pointer's event with the program's name and pid, the
+lock let go by the program that held it, or the session made active
+again. The line of the waking after it counts how many turns of the
+loop such things came in. Two lines, both opening "seat: ":
+
+  seat: woken after 9 h 2 min idle by a key pressed on "AT Translated
+  Set 2 keyboard" (/sys/devices/platform/i8042/serio0/input/input3/
+  event3); programs' input came 3 times meanwhile
+  seat: left idle, 12 min 5 s in, by a virtual keyboard's key from
+  "wtype" (pid 4242), a program's
+
+A minute is under every wait the desktop keeps on the seat, so each
+waking one of them hears is named, and a pause that long comes a few
+dozen times a day. Names are the device's or the program's own, so they
+are quoted and escaped. The spell is counted by the monotonic clock the
+idle notifier's timers run on, so a sleep isn't in it. It adds no
+setting.
+
+What is said and when is the seat's own to decide (utils/seat_wake.rs),
+proven as niri builds, as is a virtual pointer's line reaching the
+journal with its program named, and the lock's (src/tests/idle.rs). A
+device's line and a virtual keyboard's are shown on a machine, in
+vm-screens-keep-places; the session's return says its line through the
+same call and no test reads it.
+Ours, made on the rest.
+
+diff --git a/src/backend/tty.rs b/src/backend/tty.rs
+index 314a7c0..f8139de 100644
+--- a/src/backend/tty.rs
++++ b/src/backend/tty.rs
+@@ -767,7 +767,11 @@ impl Tty {
+                 niri.monitors_active = true;
+                 // The session comes back at a timer's or the network's waking as at the person's,
+                 // whose lid, power key or key come as events of their own.
+-                niri.keep_awake();
++                niri.keep_awake(|| {
++                    String::from(
++                        "the session made active again, as after a sleep or a switch of terminals",
++                    )
++                });
+                 self.set_monitors_active(true);
+                 niri.queue_redraw_all();
+             }
+diff --git a/src/handlers/mod.rs b/src/handlers/mod.rs
+index 51c6b94..a7faad3 100644
+--- a/src/handlers/mod.rs
++++ b/src/handlers/mod.rs
+@@ -105,7 +105,7 @@ use crate::protocols::virtual_pointer::{
+     VirtualPointerInputBackend, VirtualPointerManagerState, VirtualPointerMotionAbsoluteEvent,
+     VirtualPointerMotionEvent,
+ };
+-use crate::utils::{output_size, send_scale_transform};
++use crate::utils::{get_credentials_for_client, output_size, seat_wake, send_scale_transform};
+ use crate::{
+     delegate_ext_workspace, delegate_foreign_toplevel, delegate_gamma_control,
+     delegate_mutter_x11_interop, delegate_output_management, delegate_screencopy,
+@@ -396,7 +396,10 @@ impl Dispatch<ZwpVirtualKeyboardV1, VirtualKeyboardUserData<State>> for State {
+         data_init: &mut DataInit<'_, Self>,
+     ) {
+         if matches!(request, zwp_virtual_keyboard_v1::Request::Key { .. }) {
+-            state.niri.keep_awake();
++            state.niri.keep_awake(|| {
++                let pid = get_credentials_for_client(dh, client).map(|credentials| credentials.pid);
++                format!("a virtual keyboard's key from {}", seat_wake::program(pid))
++            });
+         }
+ 
+         <VirtualKeyboardManagerState as Dispatch<
+@@ -619,7 +622,8 @@ impl SessionLockHandler for State {
+         self.niri.activate_monitors(&mut self.backend);
+         // The program holding the lock let it go, which shows nobody there: an unlock the person
+         // typed came as his keys already, and a lock client that ends or is replaced is none.
+-        self.niri.keep_awake();
++        self.niri
++            .keep_awake(|| String::from("the lock let go by the program that held it"));
+     }
+ 
+     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index 8245c09..d9895b6 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -50,11 +50,11 @@ use crate::dbus::freedesktop_a11y::KbMonBlock;
+ use crate::layout::scrolling::ScrollDirection;
+ use crate::layout::{ActivateWindow, LayoutElement as _};
+ use crate::niri::{CastTarget, PointerVisibility, State, WindowOpening};
+-use crate::protocols::virtual_pointer::VirtualPointerInputBackend;
++use crate::protocols::virtual_pointer::{VirtualPointer, VirtualPointerInputBackend};
+ use crate::ui::mru::{WindowMru, WindowMruUi};
+ use crate::ui::screenshot_ui::ScreenshotUi;
+ use crate::utils::spawning::{spawn, spawn_sh};
+-use crate::utils::{center, get_monotonic_time, CastSessionId, ResizeEdge};
++use crate::utils::{center, get_monotonic_time, seat_wake, CastSessionId, ResizeEdge};
+ 
+ pub mod backend_ext;
+ pub mod move_grab;
+@@ -130,11 +130,11 @@ impl State {
+         // nothing, as a virtual keyboard's keys do: no screen that's off, and no listener
+         // told the seat went idle.
+         if TypeId::of::<I>() == TypeId::of::<VirtualPointerInputBackend>() {
+-            self.niri.keep_awake();
++            self.niri.keep_awake(|| input_said(&event));
+         } else if self.niri.is_any_output_lit() {
+             // Notify the idle-notifier of activity.
+             if should_notify_activity(&event) {
+-                self.niri.notify_activity();
++                self.niri.notify_activity(|| input_said(&event));
+             }
+         } else {
+             // Power on monitors if they were off.
+@@ -143,7 +143,7 @@ impl State {
+ 
+                 // Notify the idle-notifier of activity only if we're also powering on the
+                 // monitors.
+-                self.niri.notify_activity();
++                self.niri.notify_activity(|| input_said(&event));
+             }
+         }
+ 
+@@ -4847,6 +4847,87 @@ fn should_hide_exit_confirm_dialog<I: InputBackend>(event: &InputEvent<I>) -> bo
+     }
+ }
+ 
++/// What an input event was and which device made it, for the journal's line on what woke the
++/// seat (utils/seat_wake.rs): never which key, since the first after a pause may be a
++/// password's.
++fn input_said<I: InputBackend>(event: &InputEvent<I>) -> String
++where
++    I::Device: 'static,
++{
++    macro_rules! by {
++        ($what:expr, $event:expr) => {
++            (String::from($what), $event.device())
++        };
++    }
++
++    let (what, device) = match event {
++        InputEvent::DeviceAdded { device } => {
++            return seat_wake::on_device(
++                "a device added",
++                &device.name(),
++                device.syspath().as_deref(),
++            );
++        }
++        InputEvent::DeviceRemoved { device } => {
++            return seat_wake::on_device(
++                "a device removed",
++                &device.name(),
++                device.syspath().as_deref(),
++            );
++        }
++        InputEvent::Keyboard { event } => match event.state() {
++            KeyState::Pressed => by!("a key pressed", event),
++            KeyState::Released => by!("a key released", event),
++        },
++        InputEvent::PointerMotion { event } => by!("a pointer moved", event),
++        InputEvent::PointerMotionAbsolute { event } => by!("a pointer moved", event),
++        InputEvent::PointerButton { event } => match event.state() {
++            ButtonState::Pressed => by!("a button pressed", event),
++            ButtonState::Released => by!("a button released", event),
++        },
++        InputEvent::PointerAxis { event } => by!("a scroll", event),
++        InputEvent::GestureSwipeBegin { event } => by!("a gesture", event),
++        InputEvent::GestureSwipeUpdate { event } => by!("a gesture", event),
++        InputEvent::GestureSwipeEnd { event } => by!("a gesture", event),
++        InputEvent::GesturePinchBegin { event } => by!("a gesture", event),
++        InputEvent::GesturePinchUpdate { event } => by!("a gesture", event),
++        InputEvent::GesturePinchEnd { event } => by!("a gesture", event),
++        InputEvent::GestureHoldBegin { event } => by!("a gesture", event),
++        InputEvent::GestureHoldEnd { event } => by!("a gesture", event),
++        InputEvent::TouchDown { event } => by!("a touch", event),
++        InputEvent::TouchMotion { event } => by!("a touch", event),
++        InputEvent::TouchUp { event } => by!("a touch", event),
++        InputEvent::TouchCancel { event } => by!("a touch", event),
++        InputEvent::TouchFrame { event } => by!("a touch", event),
++        InputEvent::TabletToolAxis { event } => by!("a pen", event),
++        InputEvent::TabletToolProximity { event } => by!("a pen", event),
++        InputEvent::TabletToolTip { event } => by!("a pen", event),
++        InputEvent::TabletToolButton { event } => by!("a pen", event),
++        InputEvent::SwitchToggle { event } => {
++            let switch = match event.switch() {
++                Some(Switch::Lid) => "the lid's switch",
++                Some(Switch::TabletMode) => "the tablet mode's switch",
++                _ => "a switch",
++            };
++            let turned = match event.state() {
++                SwitchState::On => "on",
++                SwitchState::Off => "off",
++            };
++            (format!("{switch} turned {turned}"), event.device())
++        }
++        InputEvent::Special(_) => return String::from("an event of the backend's own"),
++    };
++
++    // A virtual pointer has neither a name of its own nor a place in the kernel's devices, so
++    // the program that made it is named.
++    if let Some(pointer) = (&device as &dyn Any).downcast_ref::<VirtualPointer>() {
++        let program = seat_wake::program(pointer.pid());
++        return format!("{what} by a virtual pointer from {program}");
++    }
++
++    seat_wake::on_device(&what, &device.name(), device.syspath().as_deref())
++}
++
+ fn should_notify_activity<I: InputBackend>(event: &InputEvent<I>) -> bool {
+     !matches!(
+         event,
+diff --git a/src/niri.rs b/src/niri.rs
+index aa487d4..57e03f6 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -178,6 +178,7 @@ use crate::utils::frame_tally::FrameTally;
+ use crate::utils::layer_wake::LayerWake;
+ use crate::utils::refresh_pacer::RefreshPacer;
+ use crate::utils::scale::{closest_representable_scale, guess_monitor_scale};
++use crate::utils::seat_wake::SeatWake;
+ use crate::utils::spawning::{CHILD_DISPLAY, CHILD_ENV};
+ use crate::utils::vblank_throttle::VBlankThrottle;
+ use crate::utils::watcher::Watcher;
+@@ -432,6 +433,9 @@ pub struct Niri {
+     /// Whether a program's input kept the seat's listeners awake this event loop iteration, so
+     /// a burst of it restarts their timers once.
+     pub kept_awake_this_iteration: bool,
++    /// The seat's last input of the person's, for saying what ends a spell with none
++    /// (utils/seat_wake.rs).
++    pub seat_wake: SeatWake,
+     pub pointer_inside_hot_corner: bool,
+     pub tablet_cursor_location: Option<Point<f64, Logical>>,
+     pub gesture_swipe_3f_cumulative: Option<(f64, f64)>,
+@@ -2874,6 +2878,7 @@ impl Niri {
+             pointer_inactivity_timer_got_reset: false,
+             notified_activity_this_iteration: false,
+             kept_awake_this_iteration: false,
++            seat_wake: SeatWake::new(get_monotonic_time()),
+             pointer_inside_hot_corner: false,
+             tablet_cursor_location: None,
+             gesture_swipe_3f_cumulative: None,
+@@ -7049,13 +7054,19 @@ impl Niri {
+         self.pointer_inactivity_timer_got_reset = true;
+     }
+ 
+-    pub fn notify_activity(&mut self) {
++    /// Takes input of the person's. `cause` says what it was, and is asked only when it ends a
++    /// spell with none, which the journal is told.
++    pub fn notify_activity(&mut self, cause: impl FnOnce() -> String) {
+         if self.notified_activity_this_iteration {
+             return;
+         }
+ 
+         let _span = tracy_client::span!("Niri::notify_activity");
+ 
++        if let Some(said) = self.seat_wake.woken(get_monotonic_time(), cause) {
++            info!("{said}");
++        }
++
+         self.idle_notifier_state.notify_activity(&self.seat);
+ 
+         self.notified_activity_this_iteration = true;
+@@ -7064,8 +7075,10 @@ impl Niri {
+     /// Takes input a program made, as a virtual keyboard's key or a virtual pointer's move, and
+     /// what a program does that the person might have, as letting the lock go: it keeps each
+     /// idle listener that hasn't been told the seat went idle from being told so, and tells none
+-    /// the person came back, since nothing a program does shows he's there.
+-    pub fn keep_awake(&mut self) {
++    /// the person came back, since nothing a program does shows he's there. `cause` says what it
++    /// was, and is asked only for the first on an idle seat, which the journal is told, whether
++    /// or not a screen is lit.
++    pub fn keep_awake(&mut self, cause: impl FnOnce() -> String) {
+         // Activity this iteration restarted every timer already.
+         if self.kept_awake_this_iteration || self.notified_activity_this_iteration {
+             return;
+@@ -7073,6 +7086,10 @@ impl Niri {
+ 
+         let _span = tracy_client::span!("Niri::keep_awake");
+ 
++        if let Some(said) = self.seat_wake.left(get_monotonic_time(), cause) {
++            info!("{said}");
++        }
++
+         // With every screen off it keeps nobody awake, as the person's input doesn't then; his
+         // lights a screen instead, which a program's never does.
+         if self.is_any_output_lit() {
+diff --git a/src/protocols/virtual_pointer.rs b/src/protocols/virtual_pointer.rs
+index 4ecc85a..2145c32 100644
+--- a/src/protocols/virtual_pointer.rs
++++ b/src/protocols/virtual_pointer.rs
+@@ -21,6 +21,8 @@ use wayland_protocols_wlr::virtual_pointer::v1::server::{
+ use zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1;
+ use zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1;
+ 
++use crate::utils::get_credentials_for_client;
++
+ const VERSION: u32 = 2;
+ 
+ pub struct VirtualPointerManagerState {
+@@ -59,6 +61,14 @@ impl VirtualPointer {
+         self.data().output.as_ref()
+     }
+ 
++    /// The process of the program that made it, when niri may know it.
++    pub fn pid(&self) -> Option<i32> {
++        let client = self.pointer.client()?;
++        let handle = self.pointer.handle().upgrade()?;
++        let credentials = get_credentials_for_client(&DisplayHandle::from(handle), &client)?;
++        Some(credentials.pid)
++    }
++
+     fn finish_axis_frame(&self) -> Option<AxisFrame> {
+         self.data().axis_frame.lock().unwrap().take()
+     }
+diff --git a/src/tests/idle.rs b/src/tests/idle.rs
+index 1a04fa8..08920f2 100644
+--- a/src/tests/idle.rs
++++ b/src/tests/idle.rs
+@@ -9,7 +9,9 @@
+ //! can't type as one: the virtual keyboard's client half isn't built here, so what its keys are
+ //! taken as (Niri::keep_awake) is asked of niri itself.
+ 
++use std::io;
+ use std::os::unix::net::UnixStream;
++use std::sync::{Arc, Mutex};
+ use std::thread::sleep;
+ use std::time::{Duration, Instant};
+ 
+@@ -31,6 +33,7 @@ use wayland_client::{delegate_noop, Connection, Dispatch, Proxy as _, QueueHandl
+ 
+ use super::*;
+ use crate::niri::NewClient;
++use crate::utils::seat_wake::SeatWake;
+ 
+ /// A client that listens for the seat going idle and points as a program does.
+ struct Watcher {
+@@ -204,7 +207,7 @@ fn told_idle() -> (Fixture, Watcher) {
+ fn what_a_programs_key_is_taken_as_tells_nobody_the_seat_resumed() {
+     let (mut f, mut watcher) = told_idle();
+ 
+-    f.niri().keep_awake();
++    f.niri().keep_awake(String::new);
+     watcher.roundtrip(&mut f);
+ 
+     assert_eq!(watcher.heard.told, ["idle"]);
+@@ -234,12 +237,98 @@ fn the_lock_let_go_tells_nobody_the_seat_resumed() {
+ fn the_persons_input_tells_the_seat_resumed() {
+     let (mut f, mut watcher) = told_idle();
+ 
+-    f.niri().notify_activity();
++    f.niri().notify_activity(String::new);
+     watcher.roundtrip(&mut f);
+ 
+     assert_eq!(watcher.heard.told[..2], ["idle", "resumed"]);
+ }
+ 
++/// What niri writes to its journal, kept for a test to read.
++#[derive(Clone, Default)]
++struct Journal(Arc<Mutex<Vec<u8>>>);
++
++impl io::Write for Journal {
++    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
++        self.0.lock().unwrap().extend_from_slice(bytes);
++        Ok(bytes.len())
++    }
++
++    fn flush(&mut self) -> io::Result<()> {
++        Ok(())
++    }
++}
++
++impl Journal {
++    /// What niri says on this thread while `act` runs.
++    fn kept_while(act: impl FnOnce()) -> String {
++        let journal = Self::default();
++        let subscriber = tracing_subscriber::fmt()
++            .with_ansi(false)
++            .with_writer({
++                let journal = journal.clone();
++                move || journal.clone()
++            })
++            .finish();
++        tracing::subscriber::with_default(subscriber, act);
++        let said = journal.0.lock().unwrap().clone();
++        String::from_utf8(said).unwrap()
++    }
++}
++
++#[test]
++fn the_journal_names_the_program_an_idle_seat_was_left_by_and_what_woke_it() {
++    let (mut f, mut watcher) = watched();
++    // The person's last input came as the machine started, well over a minute ago by the
++    // time this was built and run.
++    f.niri().seat_wake = SeatWake::new(Duration::ZERO);
++
++    let said = Journal::kept_while(|| {
++        watcher.points(&mut f);
++        watcher.points(&mut f);
++        f.niri().notify_activity(|| String::from("a key of his"));
++    });
++
++    // The watcher is this process's own, so the program niri names is this one.
++    let lines: Vec<_> = said
++        .lines()
++        .filter(|line| line.contains("seat: "))
++        .collect();
++    let [left, woken] = lines[..] else {
++        panic!("niri said other than one line for each: {said}");
++    };
++    let by_us = format!(
++        "by a pointer moved by a virtual pointer from {:?} (pid {}), a program's",
++        std::fs::read_to_string("/proc/self/comm")
++            .unwrap()
++            .trim_end(),
++        std::process::id()
++    );
++    assert!(
++        left.contains("seat: left idle, ") && left.ends_with(&by_us),
++        "{left}"
++    );
++    assert!(woken.contains("seat: woken after "), "{woken}");
++    assert!(
++        woken.ends_with(" idle by a key of his; programs' input came 2 times meanwhile"),
++        "{woken}"
++    );
++}
++
++#[test]
++fn the_journal_names_the_lock_let_go_on_an_idle_seat() {
++    let (mut f, _watcher) = watched();
++    f.niri().seat_wake = SeatWake::new(Duration::ZERO);
++
++    let said = Journal::kept_while(|| SessionLockHandler::unlock(f.niri_state()));
++
++    let left = said.lines().find(|line| line.contains("seat: "));
++    let left = left.unwrap_or_else(|| panic!("niri said nothing of the seat: {said}"));
++    assert!(
++        left.ends_with(" in, by the lock let go by the program that held it, a program's"),
++        "{left}"
++    );
++}
++
+ /// Whether a listener waiting `AFTER` was still awake once that long had passed since it
+ /// began, a program's input having come halfway through. None when the machine stalled so
+ /// long that the listener's time came again after that input, which shows nothing either way.
+@@ -265,7 +354,7 @@ fn kept_awake_by(input: fn(&mut Watcher, &mut Fixture)) -> Option<bool> {
+ 
+ #[test]
+ fn a_programs_input_keeps_awake_who_wasnt_told_the_seat_is_idle() {
+-    let typed: fn(&mut Watcher, &mut Fixture) = |_, f| f.niri().keep_awake();
++    let typed: fn(&mut Watcher, &mut Fixture) = |_, f| f.niri().keep_awake(String::new);
+     let unlocked: fn(&mut Watcher, &mut Fixture) =
+         |_, f| SessionLockHandler::unlock(f.niri_state());
+     for input in [typed, unlocked, Watcher::points] {
+@@ -285,7 +374,7 @@ fn with_every_screen_off_a_programs_input_keeps_nobody_awake() {
+     let awake = (0..5).find_map(|_| {
+         kept_awake_by(|_, f| {
+             f.niri().monitors_active = false;
+-            f.niri().keep_awake();
++            f.niri().keep_awake(String::new);
+         })
+     });
+     assert_eq!(awake, Some(false));
+diff --git a/src/utils/mod.rs b/src/utils/mod.rs
+index d716269..4f57d13 100644
+--- a/src/utils/mod.rs
++++ b/src/utils/mod.rs
+@@ -43,6 +43,7 @@ pub mod layer_wake;
+ pub mod refresh_pacer;
+ pub mod region;
+ pub mod scale;
++pub mod seat_wake;
+ pub mod signals;
+ pub mod spawning;
+ pub mod transaction;
+diff --git a/src/utils/seat_wake.rs b/src/utils/seat_wake.rs
+new file mode 100644
+index 0000000..5616824
+--- /dev/null
++++ b/src/utils/seat_wake.rs
+@@ -0,0 +1,254 @@
++//! What woke the seat after a spell with no input of the person's, and what a program did
++//! meanwhile.
++//!
++//! A shell was told the seat resumed with nobody at the machine for nine hours, and wrote that
++//! the person was back; no line of any unit's said what had come (15:13:30Z on 18 December
++//! 2026). So the first input after such a spell is said here, with what made it: which device's
++//! key, move or switch. What a program does, a virtual keyboard's key, a virtual pointer's
++//! event, the lock let go or the session made active again, wakes nothing (Niri::keep_awake),
++//! and the first in a spell is said with what it was, so a program typing with nobody there is
++//! named too. The spell is counted by the monotonic clock the idle notifier's own timers run
++//! on.
++
++use std::path::Path;
++use std::time::Duration;
++
++/// How long the seat must have had no input of the person's for the next to be said.
++///
++/// It's under every wait the desktop keeps on the seat, the lock's five minutes and the
++/// shell's ten, so each waking one of them hears is said, and long enough that a pause in
++/// typing says nothing: a line for each pause past a minute is a few dozen a day.
++pub const IDLE: Duration = Duration::from_secs(60);
++
++/// The seat's last input of the person's, and the programs' since it went idle.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct SeatWake {
++    /// When the person's input last came, by the monotonic clock.
++    last: Duration,
++    /// How many times a program's input came since the seat went idle, counted once a turn
++    /// of the event loop.
++    programs: u32,
++}
++
++impl SeatWake {
++    /// A seat whose last input is taken to be now, as niri starts.
++    pub fn new(now: Duration) -> Self {
++        Self {
++            last: now,
++            programs: 0,
++        }
++    }
++
++    /// Takes input of the person's at `now`, and gives what to say of it when it ended an idle
++    /// spell. `cause` is asked only then.
++    pub fn woken(&mut self, now: Duration, cause: impl FnOnce() -> String) -> Option<String> {
++        let idle = now.saturating_sub(self.last);
++        let programs = std::mem::take(&mut self.programs);
++        self.last = now;
++        if idle < IDLE {
++            return None;
++        }
++
++        let mut said = format!("seat: woken after {} idle by {}", span(idle), cause());
++        if programs > 0 {
++            let plural = if programs == 1 { "" } else { "s" };
++            said += &format!("; programs' input came {programs} time{plural} meanwhile");
++        }
++        Some(said)
++    }
++
++    /// Takes what a program did at `now`, and gives what to say of it when it's the first since
++    /// the seat went idle. `cause` is asked only then.
++    pub fn left(&mut self, now: Duration, cause: impl FnOnce() -> String) -> Option<String> {
++        let idle = now.saturating_sub(self.last);
++        if idle < IDLE {
++            return None;
++        }
++
++        self.programs = self.programs.saturating_add(1);
++        (self.programs == 1).then(|| {
++            format!(
++                "seat: left idle, {} in, by {}, a program's",
++                span(idle),
++                cause()
++            )
++        })
++    }
++}
++
++/// A span of time in its two largest units, as "9 h 2 min", "12 min 5 s" or "42 s".
++fn span(time: Duration) -> String {
++    let seconds = time.as_secs();
++    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
++    if hours > 0 {
++        format!("{hours} h {minutes} min")
++    } else if minutes > 0 {
++        format!("{minutes} min {seconds} s")
++    } else {
++        format!("{seconds} s")
++    }
++}
++
++/// What a device did, with its name and where the kernel keeps it, which tells a device a
++/// program made, under /sys/devices/virtual, from one plugged in. The name is the device's own,
++/// so it's quoted and escaped rather than trusted.
++pub fn on_device(what: &str, name: &str, syspath: Option<&Path>) -> String {
++    match syspath {
++        Some(path) => format!(
++            "{what} on {name:?} ({})",
++            path.display().to_string().escape_debug()
++        ),
++        None => format!("{what} on {name:?}"),
++    }
++}
++
++/// A program by the name the kernel keeps for its process, which the program can set itself,
++/// so it's quoted and escaped.
++pub fn program(pid: Option<i32>) -> String {
++    let Some(pid) = pid else {
++        return String::from("a program niri can't name");
++    };
++    match std::fs::read_to_string(format!("/proc/{pid}/comm")) {
++        Ok(name) => format!("{:?} (pid {pid})", name.trim_end()),
++        Err(_) => format!("a program that has gone (pid {pid})"),
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn at(seconds: u64) -> Duration {
++        Duration::from_secs(seconds)
++    }
++
++    fn key() -> String {
++        on_device(
++            "a key pressed",
++            "AT Translated Set 2 keyboard",
++            Some(Path::new(
++                "/sys/devices/platform/i8042/serio0/input/input3/event3",
++            )),
++        )
++    }
++
++    fn typist() -> String {
++        String::from("a virtual keyboard's key from \"wtype\" (pid 4242)")
++    }
++
++    #[test]
++    fn input_after_a_pause_under_a_minute_says_nothing() {
++        let mut seat = SeatWake::new(at(100));
++        assert_eq!(seat.woken(at(159), || unreachable!()), None);
++        assert_eq!(seat.woken(at(218), || unreachable!()), None);
++    }
++
++    #[test]
++    fn the_first_input_after_an_idle_spell_names_what_made_it() {
++        let mut seat = SeatWake::new(at(100));
++        assert_eq!(
++            seat.woken(at(100 + 9 * 3600 + 130), key).as_deref(),
++            Some(
++                "seat: woken after 9 h 2 min idle by a key pressed on \"AT Translated Set 2 \
++                 keyboard\" (/sys/devices/platform/i8042/serio0/input/input3/event3)"
++            )
++        );
++        // The input after it comes to a seat awake.
++        assert_eq!(
++            seat.woken(at(100 + 9 * 3600 + 131), || unreachable!()),
++            None
++        );
++    }
++
++    #[test]
++    fn a_programs_input_on_an_idle_seat_is_named_once_and_counted() {
++        let mut seat = SeatWake::new(at(0));
++        assert_eq!(
++            seat.left(at(725), typist).as_deref(),
++            Some(
++                "seat: left idle, 12 min 5 s in, by a virtual keyboard's key from \"wtype\" \
++                 (pid 4242), a program's"
++            )
++        );
++        assert_eq!(seat.left(at(726), || unreachable!()), None);
++        assert_eq!(seat.left(at(4000), || unreachable!()), None);
++
++        let said = seat.woken(at(4042), key).unwrap();
++        assert!(
++            said.starts_with("seat: woken after 1 h 7 min idle by a key pressed"),
++            "{said}"
++        );
++        assert!(
++            said.ends_with("; programs' input came 3 times meanwhile"),
++            "{said}"
++        );
++
++        // The next spell names its first again, and counts from none.
++        assert!(seat.left(at(4200), typist).is_some());
++        let said = seat.woken(at(4300), key).unwrap();
++        assert!(
++            said.ends_with("; programs' input came 1 time meanwhile"),
++            "{said}"
++        );
++    }
++
++    #[test]
++    fn a_programs_input_never_ends_the_spell() {
++        let mut seat = SeatWake::new(at(0));
++        // Dictation types for ten minutes from the person's last key, and none of it is his.
++        for second in 1..600 {
++            seat.left(at(second), typist);
++        }
++        let said = seat.woken(at(600), key).unwrap();
++        assert!(
++            said.starts_with("seat: woken after 10 min 0 s idle by"),
++            "{said}"
++        );
++    }
++
++    #[test]
++    fn a_programs_input_on_a_seat_awake_says_and_counts_nothing() {
++        let mut seat = SeatWake::new(at(0));
++        assert_eq!(seat.left(at(59), || unreachable!()), None);
++        assert_eq!(
++            seat.woken(at(200), key)
++                .map(|said| said.contains("meanwhile")),
++            Some(false)
++        );
++    }
++
++    #[test]
++    fn a_span_is_said_in_its_two_largest_units() {
++        assert_eq!(span(at(42)), "42 s");
++        assert_eq!(span(at(60)), "1 min 0 s");
++        assert_eq!(span(at(3599)), "59 min 59 s");
++        assert_eq!(span(at(3600)), "1 h 0 min");
++        assert_eq!(span(at(32_577)), "9 h 2 min");
++    }
++
++    #[test]
++    fn a_device_cannot_write_a_line_of_its_own() {
++        let said = on_device(
++            "a key pressed",
++            "a\nniri: forged",
++            Some(Path::new("/sys/a\nb")),
++        );
++        assert_eq!(said, "a key pressed on \"a\\nniri: forged\" (/sys/a\\nb)");
++        assert_eq!(
++            on_device("a pointer moved", "virtual", None),
++            "a pointer moved on \"virtual\""
++        );
++    }
++
++    #[test]
++    fn a_program_is_named_by_its_process() {
++        let me = i32::try_from(std::process::id()).unwrap();
++        let said = program(Some(me));
++        assert!(
++            said.starts_with('"') && said.ends_with(&format!("\" (pid {me})")),
++            "{said}"
++        );
++        assert_eq!(program(None), "a program niri can't name");
++        assert_eq!(program(Some(-1)), "a program that has gone (pid -1)");
++    }
++}

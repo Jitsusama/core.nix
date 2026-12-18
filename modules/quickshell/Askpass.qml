@@ -35,6 +35,16 @@ Scope {
         ? Asked.read(asking.kind, asking.asker, asking.prompt, Quickshell.env("HOME")) : null
     // Whether it takes the keys, which a touch doesn't.
     readonly property bool holds: read !== null && read.keys.length > 0
+    // The sessions are told as the question takes the keys and as it
+    // gives them back: while it holds them no window shows a session to
+    // him (Sessions.focusShows), and a guard on where his keys are
+    // counts it (Sessions.keysWent). A touch takes none and tells none.
+    onHoldsChanged: {
+        if (holds)
+            Sessions.layerTook("the askpass's question");
+        else
+            Sessions.layerLeft("the askpass's question");
+    }
 
     function escaped(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

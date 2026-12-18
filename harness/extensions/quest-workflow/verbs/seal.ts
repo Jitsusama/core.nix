@@ -15,6 +15,7 @@ import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
+import { abortedPlanSaid } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanDriftIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import {
@@ -22,11 +23,12 @@ import {
 	recordStructuralOp,
 } from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
+import { gitToGiveBack } from "../../../lib/internal/quest/workspace/carried-git.ts";
 import {
 	carriedTo,
 	type GiveBackGit,
-	gitToGiveBack,
 	givenBack,
+	wouldStand,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
 import { standsHereUnrecorded } from "../../../lib/internal/quest/workspace/tree-place.ts";
@@ -62,7 +64,7 @@ import { recordBreakage } from "../record-watch.ts";
 import {
 	sessionsOnRecord as readSessionsFromQuest,
 	releaseTreesAtEnd,
-} from "../sessions/trees-at-end.ts";
+} from "../sessions/trees/trees-at-end.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { sproutedLanesAtEnd } from "./lanes.ts";
@@ -87,8 +89,9 @@ import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
  * Returns the plan id and its checkbox tallies when items remain
  * open, so conclude can warn rather than silently sealing a quest
  * with work still on its plan. Returns undefined when there is no
- * primary plan, it is unreadable, has no checkboxes, or is fully
- * checked.
+ * primary plan, it is unreadable, is sporulated, has no checkboxes,
+ * or is fully checked. An aborted plan's is said as what it is
+ * (lib/internal/quest/documents/plan-at-close.ts).
  */
 function primaryPlanDrift(
 	state: QuestState,
@@ -97,7 +100,7 @@ function primaryPlanDrift(
 }
 
 /** A tree left standing as the hypha ended, and why. */
-interface Left {
+export interface Left {
 	path: string;
 	why: string;
 }
@@ -175,12 +178,17 @@ async function releasedPlainly(
  * drop. A carried tree's git runs where the commands of the session
  * at `place`, which ends the hypha, run: inside its fence where one
  * is laid.
+ *
+ * With `listOnly` each tree is judged the same and none is touched:
+ * no folder goes, no record is dropped, no provider is asked and the
+ * Journey is told nothing, so `back` holds the trees that would go.
  */
-async function carriedGivenBack(
+export async function carriedGivenBack(
 	state: QuestState,
 	judged: ReadonlySet<string>,
 	signal?: AbortSignal,
 	place?: SessionPlace,
+	listOnly = false,
 ): Promise<{ back: string[]; left: Left[] }> {
 	const back: string[] = [];
 	const left: Left[] = [];
@@ -190,14 +198,17 @@ async function carriedGivenBack(
 	const settle = (path: string, why: string | undefined, said: string) => {
 		seen.add(path);
 		if (why !== undefined) return left.push({ path, why });
-		appendJourneyEntry(state, said);
+		if (!listOnly) appendJourneyEntry(state, said);
 		return back.push(path);
 	};
 	// Asked for once, and only where a tree is to be read.
 	let git: GiveBackGit | string | undefined;
 	const read = async (path: string) => {
 		git ??= await gitToGiveBack(place, signal, state.fenceOf);
-		return typeof git === "string" ? git : givenBack(path, git);
+		if (typeof git === "string") return git;
+		return listOnly
+			? wouldStand(path, git, undefined, true)
+			: givenBack(path, git);
 	};
 	const sessions = readSessionsFromQuest(state).map((one) => one.id);
 	const listing = listTreesOnQuest(questDir);
@@ -210,7 +221,7 @@ async function carriedGivenBack(
 		if (seen.has(path)) continue;
 		const why = others ?? (await whyKept(state, path)) ?? (await read(path));
 		settle(path, why, `Gave back the carried tree at ${path}.`);
-		if (why !== undefined) continue;
+		if (why !== undefined || listOnly) continue;
 		// The hypha names a checkout in a `src` by the folder above it.
 		removeTreeFromQuest(questDir, path);
 		if (basename(path) === "src") removeTreeFromQuest(questDir, dirname(path));
@@ -221,14 +232,14 @@ async function carriedGivenBack(
 		if (!standsHereUnrecorded(tree, listed)) continue;
 		const why =
 			(await whyKept(state, tree.path)) ??
-			(await releasedPlainly(tree, signal));
+			(listOnly ? undefined : await releasedPlainly(tree, signal));
 		settle(
 			tree.path,
 			why,
 			`Gave back the tree at ${tree.path}, which stood here under the record of ${tree.host}; that record stays, for ${tree.host} alone to drop.`,
 		);
 	}
-	if (left.length > 0) {
+	if (left.length > 0 && !listOnly) {
 		appendJourneyEntry(state, `${leftSaid(left)} Each stays as it was.`);
 	}
 	return { back, left };
@@ -411,6 +422,41 @@ export async function ownDraftsToClose(
 }
 
 /**
+ * What a conclude or a retire of the loaded quest is refused with
+ * before anything of it is touched, and the conclude's reading of its
+ * record: a regress that gives no reason, or a conclude of a record
+ * that is not whole. No refusal where neither holds, and no reading
+ * of a quest closed that way already, which changes nothing. A seal
+ * judges by this, and a dry run of one says it.
+ */
+export function sealRefused(
+	state: QuestState,
+	action: "conclude" | "retire",
+	params: Pick<QuestToolParams, "reason">,
+): { refusal?: string; audit?: ReturnType<typeof auditQuestRecord> } {
+	if (action === "retire" && !params.reason?.trim()) {
+		return {
+			refusal: "Regress needs a `reason`: why is the hypha being abandoned?",
+		};
+	}
+	if (action === "retire" || !state.questDir) return {};
+	if (state.questStatus === "concluded") return {};
+	// A concluded quest's record is what the backup keeps and what a
+	// later reader trusts, so it must be whole before the quest seals:
+	// nothing outside the record, no attachment over the limits, no link
+	// into attachments/ that leads nowhere. A retired quest is abandoned
+	// as it stands, so it is not held to this.
+	const audit = auditQuestRecord(state.questDir);
+	if (isRecordSound(audit)) return { audit };
+	const workspace = workspaceDirOf(defaultWorkspaceRoot(), state.questId) ?? "";
+	const lines = recordBreakage(audit, workspace).map((b) => `- ${b.line}`);
+	return {
+		refusal: `${state.questId}'s record is not whole yet, so it cannot autolyse. Put these right first:\n${lines.join("\n")}`,
+		audit,
+	};
+}
+
+/**
  * Conclude or retire the loaded quest, once it has been named. Its
  * Journey line and its answer say how many items of its plan were
  * `reworded`, not ticked, since a conclude of it was refused. `place`
@@ -427,11 +473,8 @@ export async function sealLoadedQuest(
 	if (!state.questDir) {
 		return refuse("Extend a hypha before ending anything.");
 	}
-	if (action === "retire" && !params.reason?.trim()) {
-		return refuse(
-			"Regress needs a `reason`: why is the hypha being abandoned?",
-		);
-	}
+	const { refusal, audit } = sealRefused(state, action, params);
+	if (refusal !== undefined) return refuse(refusal);
 	const target = action === "conclude" ? "concluded" : "retired";
 	if (state.questStatus === target) {
 		// A tree a carry brought that the seal left is asked after afresh.
@@ -439,21 +482,6 @@ export async function sealLoadedQuest(
 		return ok(
 			`Hypha already ${saidStatus(target)}.${carriedSaid(again, action)}`,
 			{ carriedBack: again.back, carriedLeft: again.left },
-		);
-	}
-	// A concluded quest's record is what the backup keeps and what a
-	// later reader trusts, so it must be whole before the quest seals:
-	// nothing outside the record, no attachment over the limits, no link
-	// into attachments/ that leads nowhere. A retired quest is abandoned
-	// as it stands, so it is not held to this.
-	const audit =
-		action === "conclude" ? auditQuestRecord(state.questDir) : undefined;
-	if (audit && !isRecordSound(audit)) {
-		const workspace =
-			workspaceDirOf(defaultWorkspaceRoot(), state.questId) ?? "";
-		const lines = recordBreakage(audit, workspace).map((b) => `- ${b.line}`);
-		return refuse(
-			`${state.questId}'s record is not whole yet, so it cannot autolyse. Put these right first:\n${lines.join("\n")}`,
 		);
 	}
 	// Prune before flipping status so a prune that cannot complete
@@ -538,10 +566,20 @@ export async function sealLoadedQuest(
 	// workspace itself goes at the end, once what it records is read.
 	const reapedScratch = reapQuestScratchDir(state.questDir, state.scratchDir);
 	state.scratchDir = null;
+	// A close over a plan given up says so, why and what came in its
+	// place, in its Journey line and in what the session is answered.
+	const aborted =
+		action === "conclude" && questId
+			? abortedPlanSaid(
+					state.questDir,
+					questId,
+					ownChangesBeside(stateDir("looks")),
+				)
+			: undefined;
 	appendJourneyEntry(
 		state,
 		action === "conclude"
-			? `Autolysed the hypha${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
+			? `Autolysed the hypha${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.${aborted ? ` ${aborted}` : ""}`
 			: `Regressed the hypha: ${params.reason?.trim()}.`,
 	);
 	for (const path of pruned) {
@@ -598,7 +636,9 @@ export async function sealLoadedQuest(
 		}
 	}
 	const drift = action === "conclude" ? primaryPlanDrift(state) : undefined;
-	if (drift) {
+	if (aborted) {
+		message += ` ${aborted} Say that in the reply that tells the person of this close.`;
+	} else if (drift) {
 		const open = drift.total - drift.done;
 		message += ` Warning: primary plan ${drift.planId} still has ${count(open, "unchecked item")} (${drift.done}/${drift.total} done); autolysed anyway.`;
 	}

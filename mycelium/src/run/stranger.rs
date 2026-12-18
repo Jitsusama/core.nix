@@ -77,13 +77,26 @@ impl From<Whose> for bool {
 /// run in that scratch through the words its machine declares for
 /// such a run, so as the account and in the fence the run wrote
 /// in: it makes what is there its owner's to write and enter, then
-/// deletes all under the folder it begins in. It follows no link
-/// and names nothing the stranger's run wrote.
+/// deletes all under the folder it begins in. It is told that
+/// scratch's whole path after these words ([`clears_in`]), and
+/// where the words it goes through began it anywhere else, as a
+/// launcher that can't enter a folder starts in another, it ends
+/// 64 saying where and deletes nothing. It follows no link and
+/// names nothing the stranger's run wrote.
 pub const CLEARS: [&str; 3] = [
     "sh",
     "-c",
-    "chmod -R u+rwX . 2>/dev/null; find . -mindepth 1 -delete",
+    "[ \"$(pwd -P)\" = \"$1\" ] || { echo \"it began in $(pwd -P), which is not the scratch it \
+     clears\" >&2; exit 64; }; chmod -R u+rwX . 2>/dev/null; find . -mindepth 1 -delete",
 ];
+
+/// What follows [`CLEARS`] to clear the scratch at `whole`, its
+/// path with every link in it read: the name the command goes by
+/// and the one folder it may begin in.
+#[must_use]
+pub fn clears_in(whole: &std::path::Path) -> [String; 2] {
+    ["clears".to_owned(), whole.display().to_string()]
+}
 
 /// How long the command that clears a stranger's scratch has, which
 /// may hold a whole build, before it is stopped.

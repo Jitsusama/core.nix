@@ -8,10 +8,14 @@
 import * as disk from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { EndedLine } from "../../../../lib/internal/carry/shed-ended.ts";
+import {
+	type EndedLine,
+	shedEndedTemp,
+} from "../../../../lib/internal/carry/shed-ended.ts";
 import { removeNamedIn } from "../../../../lib/internal/files/remove-tree.ts";
 import {
 	endedScratch,
+	HYPHA,
 	machine,
 	machineThatListed,
 	made,
@@ -205,6 +209,65 @@ describe("an ended hypha's temporary folder that lies apart from its scratch", (
 
 		expect(none.lines.map((line) => line.kind)).toEqual(["scratch"]);
 		expect(empty.lines.map((line) => line.kind)).toEqual(["scratch"]);
+	});
+
+	it("goes alone at the machine's own sweep, which leaves the scratch and says no line of it", async () => {
+		const at = machineThatListed();
+		endedScratch(at);
+		const { temps, temp } = tempApart(at);
+		const lines: EndedLine[] = [];
+
+		const why = await shedEndedTemp(
+			{
+				hypha: HYPHA,
+				root: at.root,
+				temps,
+				records: at.records,
+				state: at.state,
+				seated: () => undefined,
+				working: () => [],
+				say: (line) => lines.push(line),
+			},
+			true,
+		);
+
+		expect(why).toBeUndefined();
+		expect(lines).toEqual([
+			{ kind: "temp", path: temp, did: "let go", bytes: 4 },
+		]);
+		expect(disk.existsSync(temp), "it is gone").toBe(false);
+		expect(disk.existsSync(join(at.scratch, "notes")), "it stands").toBe(true);
+	});
+
+	it("is listed by the sweep's first pass on a machine, which takes none and spends no ask's first listing", async () => {
+		const at = machine();
+		endedScratch(at);
+		const { temps, temp } = tempApart(at);
+		const lines: EndedLine[] = [];
+
+		const why = await shedEndedTemp(
+			{
+				hypha: HYPHA,
+				root: at.root,
+				temps,
+				records: at.records,
+				state: at.state,
+				seated: () => undefined,
+				working: () => [],
+				say: (line) => lines.push(line),
+			},
+			false,
+		);
+
+		expect(why).toMatch(/^No ask on this machine had named/);
+		expect(lines).toEqual([
+			{ kind: "temp", path: temp, did: "listed", bytes: 4 },
+		]);
+		expect(disk.existsSync(join(temp, "lab", "core")), "it stands").toBe(true);
+		expect(
+			disk.existsSync(join(at.state, ".listed")),
+			"an ask's first listing is still to come",
+		).toBe(false);
 	});
 
 	it("stays where the hypha's record doesn't say it ended, as its scratch does", async () => {

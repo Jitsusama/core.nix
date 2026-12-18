@@ -369,6 +369,19 @@ function halts(to, beat, sets) {
         Object.assign({ puppy: Mail.posed(still, x, set, faces) }, sets));
 }
 
+// The fewest steps, one or more and `most` at the most, at which `passes`
+// holds, taken to hold at `most` and at every step after the first it
+// holds at: found by halving, so a long wait costs a few askings and not
+// one a step.
+function fewest(passes, most) {
+    let [fails, holds] = [0, most];
+    while (holds - fails > 1) {
+        const half = Math.floor((fails + holds) / 2);
+        [fails, holds] = passes(half) ? [fails, half] : [half, holds];
+    }
+    return holds;
+}
+
 // It stands with its bag on and watches her go, `frames` long, its tail
 // wagging now and then so it's never a dead hold (halts()), LOOKS frames
 // stood between the wags of a long wait.

@@ -7033,7 +7033,10 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             tie::spans::KIND => return Some(self.talked_records()),
             ended::KIND => Some(self.ended_records()),
             ended::every::KIND => Some(self.end_records()),
-            ended::gone::KIND => Some(self.let_gone.records(&self.lock().state.sessions())),
+            ended::gone::KIND => {
+                let standing = self.lock().state.sessions();
+                Some(self.let_gone.records(&standing))
+            }
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
             woven::KIND => return Some(self.woven_records()),
@@ -11078,7 +11081,7 @@ impl<S: Store> Shared<S> {
         self.lost.stood_on(sessions, &self.machine, now);
         let let_go = self.store.gone_when();
         let gone: Vec<Session> = (let_go.iter())
-            .filter_map(|one| mesh::session(&one.presence, &self.machine))
+            .filter_map(|one| mesh::session(&one.presence(), &self.machine))
             .collect();
         self.let_gone.look(let_go, sessions);
         let Ok(away) = self.carried_away() else {
@@ -13578,34 +13581,6 @@ impl<S: Store> Shared<S> {
     /// When one couldn't be said whole or in a line, naming it.
     fn keeps(&self) -> Result<crate::wire::Keeps, String> {
         (*self.keeps).clone()
-    }
-
-    /// The line that answers `request`, one [`read_apart`] names, made
-    /// apart from the node's one thread: what such an ask reads and
-    /// the writing of it as JSON took two fifths of that thread where
-    /// some seventy machines link, with every link's hearing and
-    /// sending waiting behind them. It is [`Self::answer`]'s answer,
-    /// each thing read under the lock it is always read under; only
-    /// the thread it is made on differs, so it may be made while the
-    /// node's thread is part way through a step, where it was made
-    /// between two.
-    ///
-    /// # Errors
-    ///
-    /// When the answer can't be written as JSON, or its making ended
-    /// in a panic.
-    async fn line_apart(&self, request: Request) -> io::Result<Vec<u8>> {
-        let shared = self.clone();
-        let made = tokio::task::spawn_blocking(move || shared.line(request));
-        made.await.map_err(io::Error::other)?
-    }
-
-    /// The line that answers `request`: [`Self::answer`]'s answer,
-    /// written once it is whole, so nothing the answer was read under
-    /// is held while it is written.
-    fn line(&self, request: Request) -> io::Result<Vec<u8>> {
-        let answer = Answer::from(self.answer(request));
-        as_line(&answer)
     }
 
     /// Each session to list beside those this node holds: one a
@@ -18792,12 +18767,10 @@ impl<S: Store> Shared<S> {
         let all = self.lock().state.sessions();
         let gone = || {
             self.store
-                .gone()
+                .gone_when()
                 .iter()
-                .filter(|one| {
-                    one.session == *session && one.elsewhere.as_deref() == Some(machine.as_str())
-                })
-                .find_map(|one| mesh::session(one, &self.machine))
+                .filter(|one| one.session == *session && one.machine == *machine)
+                .find_map(|one| mesh::session(&one.presence(), &self.machine))
         };
         let reopened = all
             .iter()
@@ -22738,7 +22711,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of) if joins::back::is_one(&of) => shared.joined_or_used(of).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(of) if asked_carry::is_one(&of) => shared.carry_said(of).await.into(),
-        Ok(of) if secret::is_an_ends(&of) => shared.of_an_end(of).await.into(),
+        Ok(of) if elsewhere::is_an_ends(&of) => shared.of_an_end(of).await.into(),
         Ok(of) if marks::is_one(&of) => shared.of_a_mark(of).await.into(),
         Ok(take @ Request::Take(_)) => shared.take_said(take).await.into(),
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
@@ -24002,10 +23975,17 @@ async fn take_turn<S: Store>(
     let _ = write(&mut writing, &Reply::Ok(Response::Turn)).await;
 }
 
+/// Tells the case that asked that this thread begins to write a line
+/// a client reads ([`AS_A_LINE_BEGINS`]).
+#[cfg(test)]
+fn line_begins() {
+    AS_A_LINE_BEGINS.with_borrow(|begins| begins.iter().for_each(|begins| begins()));
+}
+
 /// `value` as the line a client reads of it.
 fn as_line(value: &impl serde::Serialize) -> io::Result<Vec<u8>> {
     #[cfg(test)]
-    AS_A_LINE_BEGINS.with_borrow(|begins| begins.iter().for_each(|begins| begins()));
+    line_begins();
     let mut line = serde_json::to_vec(value).map_err(io::Error::other)?;
     line.push(b'\n');
     Ok(line)
@@ -35115,12 +35095,11 @@ esac
             "01a1eca0-0000-7132-83ff-19b26eac3da6",
             "7fffffff-0000-7132-83ff-19b26eac3da6",
         );
-        let gone = |session: &str, machine: Option<&str>| store::Presence {
+        let gone = |session: &str, machine: &str| store::LetGo {
             session: session.to_owned(),
-            body: Arc::new(json!({"session": session})),
-            elsewhere: machine.map(str::to_owned),
-            lives: false,
-            unreachable_since: None,
+            machine: machine.to_owned(),
+            at: 0,
+            written: store::Written::of(&json!({"session": session})),
         };
         let sightings = sightings_of(
             vec![
@@ -35133,11 +35112,11 @@ esac
                 session(ahead, "harbour", "busy", json!({})),
             ],
             &[
-                gone("s-ended-there", Some("osprey")),
+                gone("s-ended-there", "osprey"),
                 // Ended here and there, and neither end masks the other.
-                gone(old, Some("tern")),
+                gone(old, "tern"),
                 // Let go there, but running again: it runs, so isn't ended.
-                gone(busy, Some("wren")),
+                gone(busy, "wren"),
             ],
             0x01a1_ecab_0001,
         );
@@ -67573,9 +67552,9 @@ esac
         );
     }
 
-    /// Waits, no longer than ten seconds, until `done`.
+    /// Waits, no longer than [`PATIENCE`], until `done`.
     async fn eventually(what: &str, done: impl Fn() -> bool) {
-        let waited = tokio::time::timeout(Duration::from_secs(10), async {
+        let waited = tokio::time::timeout(PATIENCE, async {
             while !done() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }

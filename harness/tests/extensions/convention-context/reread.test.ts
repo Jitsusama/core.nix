@@ -31,6 +31,7 @@ import {
 	REREAD_WRITES_ONLY,
 	rereadNote,
 } from "../../../lib/prose/reread.ts";
+import { installTestHost } from "../../support/session-host.ts";
 
 const ORIGINAL = process.env.XDG_STATE_HOME;
 let state: string;
@@ -214,6 +215,19 @@ class Session {
 		});
 	}
 
+	/**
+	 * A script the session started earlier calls a tool: pi names the
+	 * call that made it, and keeps neither in the log.
+	 */
+	scriptCalls(): unknown {
+		return this.#fire("tool_call", {
+			toolName: "read",
+			toolCallId: "t0/1",
+			parentToolCallId: "t0",
+			input: {},
+		});
+	}
+
 	/** A tool's result, or what it was refused with, enters the log. */
 	results(): void {
 		this.#append({ type: "message", message: { role: "toolResult" } });
@@ -365,6 +379,15 @@ describe("while a reply is written again", () => {
 		expect(session.calls()).toEqual(REFUSED);
 	});
 
+	it("a script under way since before the ask calls its tools", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+
+		expect(session.scriptCalls()).toBeUndefined();
+		expect(session.calls()).toEqual(REFUSED);
+	});
+
 	it("a tool runs again once the second reply is written", () => {
 		const session = underWay();
 		session.answers(LONG);
@@ -454,6 +477,19 @@ describe("a draft held back that nothing took the place of", () => {
 		session.settle();
 
 		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+	});
+
+	it("is shown after all when the next reply answers a peer's message that came since", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+		session.hearsPeer();
+		session.answers(SECOND);
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		expect(session.kept(REPLACED_ENTRY)).toEqual([]);
+		session.settle();
+		expect(session.kept(KEPT_ENTRY)).toHaveLength(1);
 	});
 
 	it("is shown after all when the run goes on for another reason", () => {
@@ -673,6 +709,23 @@ describe("a reply left as it was", () => {
 		session.answers(LONG);
 
 		expect(session.ends()).toEqual({});
+	});
+
+	it("is one in a hosted conversation, whose agent writes no second reply", () => {
+		switchSays("all Ada\n");
+		const session = new Session();
+		// Installed once the session stands: a host hands an extension
+		// its session as it registers, which this stand-in does not.
+		const host = installTestHost();
+		try {
+			session.line();
+			session.answers(LONG);
+
+			expect(session.ends()).toEqual({});
+			expect(session.draws(LONG)).toBe(LONG);
+		} finally {
+			host.dispose();
+		}
 	});
 
 	it("is one in the first run of a pi not yet seen to settle a run", () => {

@@ -143,6 +143,14 @@ interface ExtensionPi {
 			| "before_agent_start",
 		handler: (event: Record<string, unknown>) => void | Promise<void>,
 	): void;
+	on(
+		event: "agent_before_settle",
+		handler: (event: {
+			readonly entries: readonly unknown[];
+		}) =>
+			| { readonly entries: readonly unknown[]; readonly continue: true }
+			| undefined,
+	): void;
 }
 
 /** What the fixture uses of pi's model runtime. */
@@ -230,6 +238,11 @@ interface Scenario {
 	 * handler waiting on a slow service would be, noting when it begins.
 	 */
 	stalls?: boolean;
+	/**
+	 * Load an extension that asks the run to go on once as it settles,
+	 * with a word of its own, as convention-context's reread asks.
+	 */
+	goesOn?: boolean;
 	/**
 	 * Load an extension that kills the host as pi begins settling a run,
 	 * writing first what the scenario typed, since the run never prints.
@@ -363,6 +376,9 @@ function alsoThis(): unknown {
 		timestamp: Date.now(),
 	};
 }
+
+/** The word the going-on extension asks the run to go on with. */
+const GO_ON_WORD = "read your reply again";
 
 /** Continue the session's agent, saying what it threw, or "none". */
 function continuedWith(session: Session): Promise<string> {
@@ -872,6 +888,29 @@ const scenarios: Record<string, Scenario> = {
 		},
 		listens: true,
 	},
+	/** Answer a prompt, then answer again on the word an extension asked the run to go on with as it settled. */
+	"settle-continue": {
+		responses: () => [say("hello"), say("read again")],
+		drive: (session) => session.prompt("hi"),
+		goesOn: true,
+	},
+	/**
+	 * pi's continue on an answer durable never committed and a word after
+	 * it: the word can't be given to durable without the answer, so durable
+	 * has nothing to answer, and the host must say so rather than end quiet.
+	 */
+	"continue-unheard-answer": {
+		responses: () => [say("one"), say("never asked for")],
+		drive: async (session) => {
+			await session.prompt("hi");
+			session.agent.state.messages.push(
+				compat.fauxAssistantMessage("an answer durable never heard"),
+				alsoThis(),
+			);
+			const error = await continuedWith(session);
+			note({ type: "continued", error });
+		},
+	},
 	"two-prompts": {
 		responses: () => [call("call-1", "ping"), say("first"), say("second")],
 		tools: echo(),
@@ -1244,6 +1283,7 @@ try {
 		...(scenario.sections ? [sectioningExtension] : []),
 		...(scenario.stalls ? [stallingExtension] : []),
 		...(scenario.diesAtSettle ? [settleKillingExtension] : []),
+		...(scenario.goesOn ? [goingOnExtension] : []),
 	];
 	const resourceLoader =
 		extensionFactories.length > 0
@@ -1423,6 +1463,31 @@ function settleKillingExtension(pi: ExtensionPi): void {
 			JSON.stringify({ ...typedAsItEnds, queuedAtSettle: queued() }),
 		);
 		process.kill(process.pid, "SIGKILL");
+	});
+}
+
+/**
+ * An extension that asks the first run settling to go on, with a word
+ * pi commits after the run's answer, as convention-context's reread and
+ * quest-workflow's record read-back ask.
+ */
+function goingOnExtension(pi: ExtensionPi): void {
+	let asked = false;
+	pi.on("agent_before_settle", (event) => {
+		if (asked) return undefined;
+		asked = true;
+		return {
+			entries: [
+				...event.entries,
+				{
+					type: "custom_message",
+					customType: "reread",
+					content: GO_ON_WORD,
+					display: false,
+				},
+			],
+			continue: true,
+		};
 	});
 }
 

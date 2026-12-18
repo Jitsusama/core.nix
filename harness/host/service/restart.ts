@@ -139,6 +139,7 @@ import {
 } from "./quiet.ts";
 import { hostRoot } from "./rollout.ts";
 import type { ServingHost } from "./serve.ts";
+import { restartSaid } from "./way-back.ts";
 import {
 	definitionMoves,
 	installMovesFrom,
@@ -744,6 +745,7 @@ type Next = "restarting" | "look" | "gap";
 
 /** What a running host gives the restart loop, and where to look. */
 export interface Following {
+	/** The serving host; one that gives its `wayBack` has it said before a restart (way-back.ts). */
 	readonly serving: Pick<ServingHost, "restartComing" | "stopping"> & {
 		/** Each conversation the host runs, by its state and when that last changed. */
 		held(): readonly Held[];
@@ -921,10 +923,8 @@ export async function followWhatStarts(
 								.filter((said) => said !== undefined)
 								.join(", and ")
 						: why;
-				options.report(
-					`Restarting ${restartedUnder(under, settledMs)}, as ${as}`,
-				);
-				await supervisor.restart();
+				const said = `Restarting ${restartedUnder(under, settledMs)}, as ${as}`;
+				await restartSaid(options, supervisor, said);
 				// A host that exits to restart has parked by now, so it follows
 				// nothing more and arms no wait for systemd's start.
 				if (supervisor.exits) unfollow();

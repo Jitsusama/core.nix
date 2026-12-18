@@ -4168,6 +4168,39 @@ hold's own, so it asks no machine to let its trees go; ask from
 the session's own hold`. One on a connection holding a presence is
 refused, `an ask to settle a carry opens a connection of its own`.
 
+A connection may open with `{"Moves": {"hours"}}`, the hour's moves
+a worker machine's session asks for ([A Worker Machine Asks for the
+Hour's Moves](../carrying-a-quest.md#a-worker-machine-asks-for-the-hours-moves)),
+answered `{"Ok": {"Moves": {"by", "line"?, "moves", "left_out"?,
+"alone"?, "why"?}}}` or `{"Err": "why"}`, one line. `mycelium
+timings --moves` asks it where it names no folder with `--state` and
+`MYCELIUM_WORKER_SOCKET` is told for the realm asked. It is a read
+of the realm, so the hold the asking process runs in is judged first,
+as for each read above, before anything is asked or read: a strict
+hold and a process in no hold are refused it in the lines those reads
+are refused by, with no machine asked. One that says `from` is
+refused, ``HERE's worker socket takes an ask of the hour's moves from
+a session, and this one says the machine it comes from, which only a
+link's end says; ask again leaving `from` out``; so is one whose
+`hours` are none from 1 to 336, and one that says any other word.
+The node asks the machine that made it, and answers what that
+machine said, with `by` as that machine's name, only where it holds
+no more than 256 moves, no line past 8,192 bytes and no control
+character; anything else it answered reaches no session, `MAKER,
+which made HERE, answered an ask of the moves it holds with
+something else, or with more than an answer holds, so none of it is
+printed; ask again`. A refusal of that machine's is passed on as it
+said it, but for one that says only that its node or the link to it
+is from before the ask: for that, and where no link reaches that
+machine, the link dropped, thirty seconds passed with no answer or
+the node reads no machine as the one that made it, the node answers
+the moves it holds itself, with `"alone": true` and `why`. The
+node's log says `HOLD asks MAKER, which made HERE, of the moves it
+holds over N hours`, and what came of it. It asks only as a session
+asks, and keeps nothing between asks. One on a connection holding a
+presence is refused, `the hour's moves are asked on a connection of
+their own`.
+
 A connection may open with `{"ShareOwn": {"quest"}}`, the share of a
 quest made on a worker machine that a session there asks of its own
 node. A quest a session makes on a worker machine is a folder nobody

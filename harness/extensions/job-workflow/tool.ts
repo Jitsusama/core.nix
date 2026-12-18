@@ -1,7 +1,7 @@
 /**
  * The `jobs` tool: the agent's way to list its session's background jobs,
- * read what a running one has shown so far and stop one, as `/jobs` is
- * the person's.
+ * read what a running one has shown so far or an ended one said last,
+ * and stop one, as `/jobs` is the person's.
  *
  * A job says its output only as it ends, so a seat with a long gate or
  * build in the background could not tell a run going well from one
@@ -10,6 +10,13 @@
  * among what sat behind its count of waits. A command handed to the
  * background keeps what it last showed (`lib/jobs/hand-off.ts`), and
  * `read` says it, scrubbed as the hand-off's own quote of it is.
+ *
+ * A job is let go once its result is in the session, and a read of it
+ * then answered that the session held nothing by that id. On 18
+ * December 2026 one machine counted five sessions in a day that asked
+ * so, each a moment after an end message that had been cut short of its
+ * output's end and of the file's name. The registry keeps how its last
+ * few jobs ended and the end of what each said, and `read` says that.
  *
  * Without it an agent that wanted a job gone killed its shell by hand.
  * On 23 October one killed a job's shell and its direct children; the
@@ -26,7 +33,8 @@
  * session that started before this tool holds an older registry for the
  * rest of its life. That one has no `stopForAgent`; it is stopped through
  * the person's `stop`, which every registry has, and which still aborts
- * the work, killing the process group the same way.
+ * the work, killing the process group the same way. One from before
+ * `endOf` keeps no ended job, and a read of one is refused as it was.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -35,14 +43,19 @@ import { spoken } from "../../lib/jobs/hand-off.ts";
 import { asText, renderToolCall } from "../../lib/ui/tool-call.ts";
 import {
 	type AgentStop,
+	ENDED_KEPT,
+	type JobEnd,
 	type JobEntry,
 	type Jobs,
 	runningState,
 } from "./jobs.ts";
 
-/** A registry as any version built it: older ones lack `stopForAgent`. */
-export type CarriedJobs = Omit<Jobs, "stopForAgent"> &
-	Partial<Pick<Jobs, "stopForAgent">>;
+/**
+ * A registry as any version built it: older ones lack `stopForAgent`,
+ * and those from before a read of an ended job lack `endOf`.
+ */
+export type CarriedJobs = Omit<Jobs, "stopForAgent" | "endOf"> &
+	Partial<Pick<Jobs, "stopForAgent" | "endOf">>;
 
 /** How a stop went: an older registry's stop is the person's, said as one. */
 type Stop = AgentStop | "stopped-as-person";
@@ -122,6 +135,35 @@ function readOf(entry: JobEntry, lines: number): string {
 }
 
 /**
+ * What `read` says of a job that has ended: how, and the end of what
+ * its work said, with the file all of it is kept in where there is one.
+ */
+function readOfEnded(id: string, end: JobEnd, lines: number): string {
+	const head = `${id} ${end.kind} (${end.stopped ? "stopped here" : "ended"}): ${end.label}`;
+	const told = end.stopped
+		? "It was stopped here, so no message said its end."
+		: "Its end was said in a message of its own.";
+	const said = end.said;
+	if (said === undefined) {
+		return `${head}\n${told} What it said isn't kept for reading here: only a call handed to the background keeps it, and a stopped one only once its work is down.`;
+	}
+	const how = `It ${said.how}. ${told}`;
+	const kept =
+		said.kept === undefined
+			? []
+			: [`All of its output is kept in ${said.kept}`];
+	if (said.output.trim() === "") {
+		return [head, `${how} It said nothing.`, ...kept].join("\n");
+	}
+	return [
+		head,
+		`${how} Its last output:`,
+		lastOf(said.output, lines),
+		...kept,
+	].join("\n");
+}
+
+/**
  * Said at the end of every read of a running job, since a read is the
  * first way to wait that costs no sleep (round 000006 on #2855, F3).
  */
@@ -140,7 +182,8 @@ export function registerJobsTool(
 		label: "Background work",
 		description:
 			"List this session's background work, read what a running " +
-			"background command has shown so far, or stop one piece of it. A " +
+			"background command has shown so far or what one that has ended " +
+			"said last, or stop one piece of it. A " +
 			"background command (a command handed off to the background), a " +
 			"background fleet and a watched review round are each named by the " +
 			"id the hand-off gave (j1, j2 ...). Stop a background command here " +
@@ -151,13 +194,13 @@ export function registerJobsTool(
 		// What the index of tools that load on demand says of it, so a job
 		// that has to go is stopped here and not by killing its shell.
 		promptSnippet:
-			"List this session's background commands, fleets and review rounds, read what a running command has shown so far, or stop one by id; stop a background command here, never by killing its shell.",
+			"List this session's background commands, fleets and review rounds, read what a running command has shown so far or what an ended one said last, or stop one by id; stop a background command here, never by killing its shell.",
 		parameters: Type.Object({
 			action: Type.Union(
 				[Type.Literal("list"), Type.Literal("read"), Type.Literal("stop")],
 				{
 					description:
-						"list: everything held in the background. read: the last lines the running command named by id has shown so far, changing nothing; not a way to wait, since its result arrives by itself. stop: stop the one named by id.",
+						"list: everything held in the background. read: the last lines the running command named by id has shown so far, or those one that has ended said, with the file all of its output is kept in, changing nothing; not a way to wait, since its result arrives by itself. stop: stop the one named by id.",
 				},
 			),
 			id: Type.Optional(
@@ -199,17 +242,18 @@ export function registerJobsTool(
 			const id = params.id.trim();
 			const entry = jobs?.list().find((job) => job.id === id);
 			if (params.action === "read") {
-				if (!entry) {
-					return answer(
-						`Nothing was read: this session holds nothing in the background as ${id}. Call jobs list to see what it does hold; what has ended has said its result in a message of its own, unless it was stopped here.`,
-						true,
-					);
-				}
 				const lines = Math.min(
 					MOST_READ_LINES,
 					Math.max(1, Math.floor(params.lines ?? READ_LINES)),
 				);
-				return answer(readOf(entry, lines));
+				if (entry) return answer(readOf(entry, lines));
+				const end =
+					typeof jobs?.endOf === "function" ? jobs.endOf(id) : undefined;
+				if (end) return answer(readOfEnded(id, end, lines));
+				return answer(
+					`Nothing was read: this session holds nothing in the background as ${id}, and it is not among the last ${ENDED_KEPT} to end in this process. Call jobs list to see what it does hold; what has ended has said its result in a message of its own, unless it was stopped here, and that message names the file all of its output is kept in where it left some out.`,
+					true,
+				);
 			}
 			const outcome = stopIn(jobs, id);
 			if (outcome === "unknown") {
@@ -231,7 +275,9 @@ export function registerJobsTool(
 					`${stopped} This session's background work came over a reload from older code, so a message saying the person stopped it follows; that message is this stop, not another.`,
 				);
 			}
-			return answer(`${stopped} Nothing more will be said about it.`);
+			return answer(
+				`${stopped} Nothing more will be said about it; a read of ${id} says what a stopped command had said, once its work is down.`,
+			);
 		},
 	});
 }
