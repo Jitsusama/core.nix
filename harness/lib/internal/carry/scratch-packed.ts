@@ -36,8 +36,12 @@
  * again only where its bytes changed, so a scratch that didn't
  * change before its session next left that machine for the same one
  * would pack to the bytes the share already sent, and its archive
- * would never cross. An archive that holds no entry has none, and is
- * the same two blocks of nothing each time.
+ * would never cross. The price is that such a scratch crosses whole
+ * each time, and is laid again against files that already stand.
+ * An archive that holds no entry has no header to carry one, and is
+ * the same two blocks of nothing each time: a scratch of which
+ * nothing goes and something stays still waits, where it lands a
+ * second time, for an archive that doesn't come (crossing.ts).
  *
  * A session is told its scratch is under the cache, and on a machine
  * whose scratches lie under another root what it wrote under the
@@ -669,6 +673,7 @@ async function written(
 				continue;
 			}
 			await archive.write(header);
+			stamp = "";
 			stamp = "";
 			if (one.folder) {
 				size += takes;
