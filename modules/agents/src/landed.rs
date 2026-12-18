@@ -498,6 +498,23 @@ fn first_sentence(line: &str) -> (String, &str) {
 /// the day of one ends (`Inputs::landed_due`).
 pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// The times after `now`, in ms, at which a landing as said reads
+/// otherwise though nothing moved: as it leaves the day it asks for,
+/// and, a post dated further ahead than a clock runs, as the clock
+/// nears its date ([`stood`]). Nothing else Landed is made from reads
+/// the clock, so its records stand until the first of these comes.
+pub(crate) fn turns(one: &Value, now: i64) -> impl Iterator<Item = i64> + use<> {
+    let at = clock::ms_of(&one["at"]);
+    let leaves = at.map(|at| at.saturating_add(TRY_FOR_MS));
+    let nears = at
+        .filter(|_| post_of(one).is_some())
+        .map(|at| at.saturating_sub(AHEAD_MS));
+    [leaves, nears]
+        .into_iter()
+        .flatten()
+        .filter(move |turn| *turn > now)
+}
+
 /// What stands where its time would in what a post's sayings fold by.
 const POSTS: &str = "posts";
 
