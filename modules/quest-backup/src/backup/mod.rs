@@ -1,19 +1,22 @@
 //! A backup run: commit the records, then publish them.
 
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::chain::{CARRIER, Plugins};
-use crate::error::Result;
+use crate::error::{Doing, Result};
 use crate::held::Held;
-use crate::memory::dump_memory;
+use crate::memory::{dump_of, memory_statements};
 use crate::presence::{Waited, Waiting};
 use crate::publish::{Remote, carry_on, publish};
-use crate::records::{FACTS, Problem, Record, Sources, select_records};
+use crate::records::{AsRead, FACTS, Problem, Record, Sources, made_for, select_records_since};
 use crate::repository::Repository;
 use crate::run::Tools;
-use crate::secrets::{find_secrets, read_cleared};
+use crate::scanned::{Dump, Scanned};
+use crate::scratch::Scratch;
+use crate::secrets::{find_secrets, read_cleared, scanner};
 
 /// Losing more than half of a backup this size in one hour isn't editing:
 /// it is a quest tree that is missing, unmounted or being wiped, and
@@ -110,11 +113,14 @@ pub fn back_up(
 ) -> Result<Outcome> {
     let repository = Repository::new(repo, tools);
     repository.ensure()?;
+    let mut carried_on = false;
     if let Some(remote) = remote
         && repository.rev(CARRIER)?.is_none()
-        && let Some(refusal) = carry_on(&repository, remote, plugins)?
     {
-        return Ok(Outcome::refused(refusal));
+        if let Some(refusal) = carry_on(&repository, remote, plugins)? {
+            return Ok(Outcome::refused(refusal));
+        }
+        carried_on = true;
     }
     let mut outcome = record(&repository, sources)?;
     if let Some(remote) = remote
@@ -122,7 +128,7 @@ pub fn back_up(
     {
         outcome = publish(&repository, remote, outcome)?;
     }
-    repository.maintain()?;
+    repository.maintain(carried_on || outcome.commit.is_some() || outcome.sealed.is_some())?;
     Ok(outcome)
 }
 
@@ -131,6 +137,13 @@ pub fn back_up(
 /// Git history is the audit trail: a version in the last commit has passed,
 /// so only new and changed records are scanned, and a held record keeps
 /// whatever version last passed.
+///
+/// A run costs what moved since the last, not what the stores hold: a
+/// hypha whose files are as the last run read them is taken as that run
+/// took it (records/unmoved.rs), a record a scan flagged is not scanned
+/// again while it is the same, and the memory dump has only the facts no
+/// scan has read scanned (scanned.rs). What is committed, and what is held
+/// back, is what a run that read and scanned everything would.
 fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
     let missing = sources.missing();
     if !missing.is_empty() {
@@ -138,35 +151,77 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
     }
     let head = repository.head()?;
     let previous = repository.blobs(head.as_deref())?;
+    let cleared = read_cleared(sources.cleared.as_deref())?;
+    let passed = Passed {
+        previous: &previous,
+        cleared: &cleared,
+    };
+    let scanned_by = scanner(repository.tools());
+    let kept = Scanned::kept_in(repository, scanned_by.as_deref());
+    let mut scanned = kept.clone();
+    let made_for = made_for(&sources.places);
+    let before = made_for.as_deref().map_or_else(AsRead::none, |made_for| {
+        AsRead::kept_in(repository, made_for)
+    });
 
-    let selection = select_records(sources)?;
-    let mut audited = selection.audited;
-    audited.insert(
-        FACTS.to_owned(),
-        Record::Bytes(dump_memory(&sources.memory)?),
-    );
+    // A record taken as an earlier run stored it needs its blob in the
+    // repository, which the last commit vouches for, unless it is held
+    // back whatever it holds: found flagged, and cleared by nobody since.
+    let stands = |path: &str, blob: &str| {
+        passed.committed(path, blob) || (scanned.flagged(blob, path) && !passed.cleared(path, blob))
+    };
+    let selection = select_records_since(sources, &before, &stands)?;
     let records: BTreeMap<&str, &Record> = selection
         .documents
         .iter()
-        .chain(&audited)
+        .chain(&selection.audited)
         .map(|(path, record)| (path.as_str(), record))
         .collect();
     let mut blobs = store(repository, &records)?;
+    if let Some(made_for) = &made_for {
+        let read = AsRead::of(&selection, &blobs);
+        if read != before {
+            read.keep(repository, made_for)?;
+        }
+    }
 
-    let cleared = read_cleared(sources.cleared.as_deref())?;
-    let fresh: BTreeMap<&str, &Record> = records
-        .iter()
-        .filter(|(path, _)| {
-            let blob = &blobs[**path];
-            previous.get(**path) != Some(blob)
-                && !cleared.contains(&((*blob).clone(), (**path).to_owned()))
-        })
-        .map(|(path, record)| (*path, *record))
-        .collect();
-    let flagged = find_secrets(repository.tools(), &fresh)?;
+    // The memory dump is hashed and not yet stored: a dump held back is
+    // never committed, and its every copy would be left loose.
+    let statements = memory_statements(&sources.memory)?;
+    let dump = dump_of(&statements);
+    let dump_blob = repository.hash_bytes(&dump)?;
+    let unscanned = (!passed.vouches_for(FACTS, &dump_blob)).then(|| scanned.dump(&statements));
+    let (flagged, dump_held) = scan(
+        repository,
+        &passed,
+        &records,
+        &blobs,
+        unscanned.as_ref(),
+        &mut scanned,
+    )?;
+
     let mut held_back = selection.held;
-    for path in flagged.iter().filter(|path| audited.contains_key(*path)) {
-        held_back.insert(path.clone(), Problem::Secret);
+    for path in &flagged {
+        if selection.audited.contains_key(path) {
+            held_back.insert(path.clone(), Problem::Secret);
+        }
+    }
+    scanned.flag(
+        flagged
+            .iter()
+            .filter(|path| selection.audited.contains_key(*path))
+            .map(|path| (blobs[path].clone(), path.clone()))
+            .collect(),
+    );
+    if scanned != kept {
+        scanned.keep(repository, scanned_by.as_deref())?;
+    }
+    if dump_held {
+        held_back.insert(FACTS.to_owned(), Problem::Secret);
+    } else if passed.committed(FACTS, &dump_blob) {
+        blobs.insert(FACTS.to_owned(), dump_blob);
+    } else {
+        blobs.insert(FACTS.to_owned(), repository.store_bytes(&dump)?);
     }
     for path in held_back.keys() {
         match previous.get(path) {
@@ -182,7 +237,7 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
         )));
     }
 
-    let mut outcome = Outcome {
+    let outcome = Outcome {
         flagged: flagged
             .into_iter()
             .filter(|path| selection.documents.contains_key(path))
@@ -190,41 +245,144 @@ fn record(repository: &Repository, sources: &Sources) -> Result<Outcome> {
         held: held_back.into_iter().collect(),
         ..Outcome::default()
     };
-    let tree = repository.write_tree(&blobs)?;
-    if let Some(head) = &head
+    commit_what_moved(repository, head.as_deref(), &previous, &blobs, outcome)
+}
+
+/// What needs no scan: a version the last commit holds, which a scan
+/// passed, and one Joel cleared.
+struct Passed<'a> {
+    previous: &'a BTreeMap<String, String>,
+    cleared: &'a HashSet<(String, String)>,
+}
+
+impl Passed<'_> {
+    /// Whether the last commit holds this blob at this path.
+    fn committed(&self, path: &str, blob: &str) -> bool {
+        self.previous.get(path).is_some_and(|held| held == blob)
+    }
+
+    /// Whether Joel cleared this blob at this path.
+    fn cleared(&self, path: &str, blob: &str) -> bool {
+        self.cleared.contains(&(blob.to_owned(), path.to_owned()))
+    }
+
+    fn vouches_for(&self, path: &str, blob: &str) -> bool {
+        self.committed(path, blob) || self.cleared(path, blob)
+    }
+}
+
+/// Scan what nothing vouches for, returning the records holding a secret
+/// and whether the memory dump does.
+///
+/// A record an earlier scan flagged is said again without a scan, and the
+/// dump gives the scan only the facts none has read: the scanner costs by
+/// the byte, and both are bytes it has judged.
+fn scan(
+    repository: &Repository,
+    passed: &Passed,
+    records: &BTreeMap<&str, &Record>,
+    blobs: &BTreeMap<String, String>,
+    dump: Option<&Dump>,
+    scanned: &mut Scanned,
+) -> Result<(BTreeSet<String>, bool)> {
+    let unscanned_facts = dump
+        .filter(|dump| !dump.unscanned.is_empty())
+        .map(|dump| Record::Bytes(dump.unscanned.clone()));
+    let mut flagged = BTreeSet::new();
+    let mut fresh: BTreeMap<&str, &Record> = BTreeMap::new();
+    for (path, record) in records {
+        let blob = &blobs[*path];
+        if passed.vouches_for(path, blob) {
+            continue;
+        }
+        if scanned.flagged(blob, path) {
+            flagged.insert((*path).to_owned());
+        } else {
+            fresh.insert(*path, *record);
+        }
+    }
+    if let Some(facts) = &unscanned_facts {
+        fresh.insert(FACTS, facts);
+    }
+    let found = find_secrets(repository.tools(), &fresh)?;
+    let dump_held = dump.is_some_and(|dump| {
+        let lines: Vec<(u64, u64)> = found
+            .iter()
+            .filter(|finding| finding.path == FACTS)
+            .map(|finding| (finding.first_line, finding.last_line))
+            .collect();
+        scanned.judge(dump, &lines)
+    });
+    flagged.extend(
+        found
+            .into_iter()
+            .map(|finding| finding.path)
+            .filter(|path| path != FACTS),
+    );
+    Ok((flagged, dump_held))
+}
+
+/// Commit the blobs where they differ from the last commit's.
+fn commit_what_moved(
+    repository: &Repository,
+    head: Option<&str>,
+    previous: &BTreeMap<String, String>,
+    blobs: &BTreeMap<String, String>,
+    mut outcome: Outcome,
+) -> Result<Outcome> {
+    // The same blobs at the same paths are the same tree, which git
+    // needn't be asked to write to say.
+    if head.is_some() && blobs == previous {
+        return Ok(outcome);
+    }
+    let tree = repository.write_tree(blobs)?;
+    if let Some(head) = head
         && tree == repository.tree_of(head)?
     {
         return Ok(outcome);
     }
-    outcome.commit =
-        Some(repository.commit(&tree, head.as_deref(), &summarize(&previous, &blobs))?);
+    outcome.commit = Some(repository.commit(&tree, head, &summarize(previous, blobs))?);
     Ok(outcome)
 }
 
 /// Store the records as blobs, returning each one's blob by backup path.
+///
+/// Every record read goes to one git, a file by its path and bytes by the
+/// path of a scratch file they are written to: a git for each document
+/// whose frontmatter names a path, as it once was, is a git for nearly
+/// every README. A record taken as an earlier run stored it has its blob
+/// already.
 fn store(
     repository: &Repository,
     records: &BTreeMap<&str, &Record>,
 ) -> Result<BTreeMap<String, String>> {
-    let files: Vec<(&str, &Path)> = records
-        .iter()
-        .filter_map(|(path, record)| match record {
-            Record::File(file) => Some((*path, file.as_path())),
-            Record::Bytes(_) => None,
-        })
-        .collect();
-    let stored =
-        repository.store_files(&files.iter().map(|(_, file)| *file).collect::<Vec<_>>())?;
-    let mut blobs: BTreeMap<String, String> = files
-        .iter()
-        .map(|(path, _)| (*path).to_owned())
-        .zip(stored)
-        .collect();
+    let mut blobs = BTreeMap::new();
+    let mut files: Vec<(&str, PathBuf)> = Vec::new();
+    let mut scratch = None;
     for (path, record) in records {
-        if let Record::Bytes(bytes) = record {
-            blobs.insert((*path).to_owned(), repository.store_bytes(bytes)?);
+        match record {
+            Record::File(file) => files.push((path, file.clone())),
+            Record::Bytes(bytes) => {
+                let scratch = match &scratch {
+                    Some(scratch) => scratch,
+                    None => scratch.insert(Scratch::new()?),
+                };
+                let file = scratch.join(files.len().to_string());
+                fs::write(&file, bytes).doing(|| format!("writing {}", file.display()))?;
+                files.push((path, file));
+            }
+            Record::Stored(blob) => {
+                blobs.insert((*path).to_owned(), blob.clone());
+            }
         }
     }
+    let stored = repository.store_files(
+        &files
+            .iter()
+            .map(|(_, file)| file.as_path())
+            .collect::<Vec<_>>(),
+    )?;
+    blobs.extend(files.iter().map(|(path, _)| (*path).to_owned()).zip(stored));
     Ok(blobs)
 }
 
@@ -413,5 +571,7 @@ fn span(time: Duration) -> String {
     }
 }
 
+#[cfg(test)]
+mod moved_tests;
 #[cfg(test)]
 mod tests;

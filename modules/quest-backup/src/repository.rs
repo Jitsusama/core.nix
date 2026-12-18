@@ -174,6 +174,17 @@ impl Repository {
         Ok(ids)
     }
 
+    /// The id bytes would have as a blob, storing nothing: for what may
+    /// never be committed, as a memory dump held back is each hour, whose
+    /// every copy would otherwise be written out and left loose.
+    pub fn hash_bytes(&self, data: &[u8]) -> Result<String> {
+        let hashed = self
+            .command(["hash-object", "--stdin"])
+            .input(data)
+            .text()?;
+        Ok(hashed.trim().to_owned())
+    }
+
     /// Store bytes as a blob, returning its id.
     pub fn store_bytes(&self, data: &[u8]) -> Result<String> {
         let stored = self
@@ -234,16 +245,22 @@ impl Repository {
         Ok(self.git(args)?.trim().to_owned())
     }
 
-    /// Pack what this run wrote, and let git fold the packs together now
-    /// and then. Plumbing never does it, and the memory dump alone would
-    /// otherwise leave a whole new copy of itself loose every hour.
+    /// Pack what this run wrote, where it wrote history (`wrote`), and let
+    /// git fold the packs together now and then. Plumbing never does
+    /// either, and an hour's commit would otherwise leave every record it
+    /// changed loose. A run that wrote no history has nothing a pack would
+    /// take, since a pack takes only what a ref reaches, so it is spared
+    /// the walk; git is still asked whether a fold is due, which costs it
+    /// a look at one folder.
     ///
     /// A fold drops at once what no commit reaches, as an old chain's pieces
     /// after a checkpoint, rather than keeping it two weeks beside the
     /// chain, since every run holds the repository's lock and nothing else
     /// writes to it.
-    pub fn maintain(&self) -> Result<()> {
-        self.git(["-c", DELTA_LIMIT, "repack", "-d", "-q"])?;
+    pub fn maintain(&self, wrote: bool) -> Result<()> {
+        if wrote {
+            self.git(["-c", DELTA_LIMIT, "repack", "-d", "-q"])?;
+        }
         self.git([
             "-c",
             DELTA_LIMIT,
@@ -404,7 +421,7 @@ mod tests {
         }
         let lost = repository.store_bytes(b"an old chain's piece\n").unwrap();
 
-        repository.maintain().unwrap();
+        repository.maintain(true).unwrap();
 
         assert_eq!(repository.read(&kept).unwrap(), b"kept\n");
         assert!(
@@ -426,7 +443,7 @@ mod tests {
             .unwrap();
         commit_blobs(&repository, &[&first, &second]);
 
-        repository.maintain().unwrap();
+        repository.maintain(true).unwrap();
 
         let pack = std::fs::read_dir(scene.repo.join("objects/pack"))
             .unwrap()

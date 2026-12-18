@@ -15,6 +15,12 @@
 //! documents: whatever the secret scan says, and whether or not anything
 //! cites them. Taken as attachments, a day's file the scan flagged would be
 //! held back, and the quest's history from that day lost with it.
+//!
+//! A run reads again only the hyphae whose files moved since the last one
+//! (unmoved.rs): the stores hold tens of thousands of records, of which an
+//! hour moves a few hundred.
+
+mod unmoved;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -24,6 +30,10 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
+
+#[cfg(test)]
+pub(crate) use unmoved::a_run_begins_later_by;
+pub use unmoved::{AsRead, made_for};
 
 use crate::citations::cited_attachments;
 use crate::error::{Doing, Error, Result};
@@ -127,20 +137,27 @@ impl Sources {
     }
 }
 
-/// A record as a run takes it: a file, stored as it is, or bytes made from
-/// one.
+/// A record as a run takes it: a file, stored as it is, bytes made from
+/// one, or the blob an earlier run stored for a file that hasn't moved
+/// since, which this run never opened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Record {
     File(PathBuf),
     Bytes(Vec<u8>),
+    Stored(String),
 }
 
 impl Record {
-    /// What the record holds.
+    /// What the record holds. A record taken as it was stored was never
+    /// read, and is only ever one that needs no reading (unmoved.rs), so
+    /// asking for it is a fault here rather than a file to open.
     pub fn contents(&self) -> Result<Vec<u8>> {
         match self {
             Record::File(path) => fs::read(path).doing(|| format!("reading {}", path.display())),
             Record::Bytes(bytes) => Ok(bytes.clone()),
+            Record::Stored(blob) => Err(Error::Unexpected(format!(
+                "a record taken as an earlier run stored it, {blob}, was asked for"
+            ))),
         }
     }
 }
@@ -156,16 +173,40 @@ pub enum Problem {
     Secret,
 }
 
-impl fmt::Display for Problem {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(match self {
+impl Problem {
+    /// Every problem, so one can be read back from its words.
+    const ALL: [Problem; 6] = [
+        Problem::InACheckout,
+        Problem::RawData,
+        Problem::NotAFile,
+        Problem::TooLarge,
+        Problem::Binary,
+        Problem::Secret,
+    ];
+
+    /// The problem in a run's own words.
+    fn words(self) -> &'static str {
+        match self {
             Problem::InACheckout => "in a checkout",
             Problem::RawData => "raw data",
             Problem::NotAFile => "not a file",
             Problem::TooLarge => "too large",
             Problem::Binary => "binary",
             Problem::Secret => "secret",
-        })
+        }
+    }
+
+    /// The problem these words say, or None when they say none.
+    fn said_as(words: &str) -> Option<Problem> {
+        Problem::ALL
+            .into_iter()
+            .find(|problem| problem.words() == words)
+    }
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.words())
     }
 }
 
@@ -182,10 +223,31 @@ pub struct Selection {
     pub documents: BTreeMap<String, Record>,
     pub audited: BTreeMap<String, Record>,
     pub held: BTreeMap<String, Problem>,
+    /// Each hypha's files as the run found them, by the hypha's name, for
+    /// the next run to know one that hasn't moved by (unmoved.rs), but
+    /// for a hypha a file of which changed as the run began.
+    pub signatures: BTreeMap<String, String>,
+}
+
+/// What a run takes from the stores, holding back what breaks the limits,
+/// reading every hypha.
+pub fn select_records(sources: &Sources) -> Result<Selection> {
+    select_records_since(sources, &AsRead::none(), &|_, _| false)
 }
 
 /// What a run takes from the stores, holding back what breaks the limits.
-pub fn select_records(sources: &Sources) -> Result<Selection> {
+///
+/// A hypha whose files are as a run before read them is taken as that run
+/// took it, none of its files opened, where `stands` says of each record
+/// it took, by backup path and blob, that the blob still serves: the
+/// repository holds it for that path, or it is held back whatever it
+/// holds.
+pub fn select_records_since(
+    sources: &Sources,
+    before: &AsRead,
+    stands: &dyn Fn(&str, &str) -> bool,
+) -> Result<Selection> {
+    let began = unmoved::now();
     let mut selection = Selection::default();
     selection
         .audited
@@ -196,6 +258,20 @@ pub fn select_records(sources: &Sources) -> Result<Selection> {
             .file_name()
             .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
         if !quest.is_dir() || quest.is_symlink() || hidden {
+            continue;
+        }
+        let surveyed = unmoved::survey(&quest, began)?;
+        let known = quest.file_name().and_then(|name| name.to_str());
+        if let Some(name) = known
+            && let Some(took) = before.took(name, &surveyed.signature)
+            && took.stands(name, stands)
+        {
+            took.take_into(&mut selection, name);
+            if surveyed.settled {
+                selection
+                    .signatures
+                    .insert(name.to_owned(), surveyed.signature);
+            }
             continue;
         }
         let documents = documents_in(&quest)?;
@@ -249,6 +325,11 @@ pub fn select_records(sources: &Sources) -> Result<Selection> {
                     .entry(format!("quests/{name}/{within}"))
                     .or_insert(Problem::NotAFile);
             }
+        }
+        if surveyed.settled {
+            selection
+                .signatures
+                .insert(name.to_owned(), surveyed.signature);
         }
     }
     Ok(selection)

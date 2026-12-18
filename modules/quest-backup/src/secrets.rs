@@ -1,9 +1,12 @@
 //! The secret scan: gitleaks over the records new or changed since the last
-//! backup, and the versions a person read and cleared by hand.
+//! backup, and the versions a person read and cleared by hand. What a scan
+//! said is kept, so no run scans the same thing twice (scanned.rs).
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
 
 use crate::error::{Doing, Error, Result};
 use crate::records::Record;
@@ -14,11 +17,43 @@ use crate::text;
 /// gitleaks' own rules, less the false positives quest records carry.
 const SCAN_RULES: &[u8] = include_bytes!("../gitleaks.toml");
 
-/// The records gitleaks flags, by backup path. They're laid out under their
-/// backup paths so a finding names the record it came from.
-pub fn find_secrets(tools: &Tools, records: &BTreeMap<&str, &Record>) -> Result<BTreeSet<String>> {
+/// How many threads gitleaks is given, where the environment names no
+/// count. It takes one for every core otherwise, and the threads it has
+/// no work for cost processor all the same: over 22 MB of records on a
+/// machine of 48 cores a scan took 15.9 s of it with all of them and 10.8
+/// with one, two or four, finding the same. Four rather than one, since a
+/// machine's first run scans every record it has.
+const SCAN_THREADS: &str = "4";
+
+/// The variable gitleaks, a Go program, reads its count of threads from.
+const THREADS: &str = "GOMAXPROCS";
+
+/// Something gitleaks found: the record it is in, by backup path, and the
+/// lines of it the finding runs over, the first of a record being 1.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Finding {
+    pub path: String,
+    pub first_line: u64,
+    pub last_line: u64,
+}
+
+/// Which gitleaks and which rules a scan is made by, or None where
+/// gitleaks can't be asked: what one scan said holds for another only
+/// where both are the same.
+pub fn scanner(tools: &Tools) -> Option<String> {
+    let version = tools.tool("gitleaks").arg("version").text().ok()?;
+    Some(format!(
+        "gitleaks {} with rules {:x}",
+        text::strip(&version),
+        Sha256::digest(SCAN_RULES)
+    ))
+}
+
+/// What gitleaks finds in the records. They're laid out under their backup
+/// paths so a finding names the record it came from.
+pub fn find_secrets(tools: &Tools, records: &BTreeMap<&str, &Record>) -> Result<Vec<Finding>> {
     if records.is_empty() {
-        return Ok(BTreeSet::new());
+        return Ok(Vec::new());
     }
     let scratch = Scratch::new()?;
     let root = fs::canonicalize(scratch.path())
@@ -34,8 +69,13 @@ pub fn find_secrets(tools: &Tools, records: &BTreeMap<&str, &Record>) -> Result<
     let rules = root.join("gitleaks.toml");
     fs::write(&rules, SCAN_RULES).doing(|| format!("writing {}", rules.display()))?;
     let report = root.join("report.json");
-    tools
-        .tool("gitleaks")
+    let gitleaks = tools.tool("gitleaks");
+    let gitleaks = if std::env::var_os(THREADS).is_some() {
+        gitleaks
+    } else {
+        gitleaks.env(THREADS, SCAN_THREADS)
+    };
+    gitleaks
         .arg("dir")
         .arg(&staged)
         .arg("--config")
@@ -55,9 +95,10 @@ pub fn find_secrets(tools: &Tools, records: &BTreeMap<&str, &Record>) -> Result<
     findings(&report, &staged)
 }
 
-/// The records a gitleaks report names, by their paths under the staged
-/// folder.
-fn findings(report: &Path, staged: &Path) -> Result<BTreeSet<String>> {
+/// What a gitleaks report names, each by its record's path under the
+/// staged folder. A finding that names no line is taken to run over every
+/// line of its record.
+fn findings(report: &Path, staged: &Path) -> Result<Vec<Finding>> {
     let written = fs::read_to_string(report).doing(|| format!("reading {}", report.display()))?;
     let written = if written.is_empty() { "[]" } else { &written };
     let findings: Vec<serde_json::Value> =
@@ -65,8 +106,9 @@ fn findings(report: &Path, staged: &Path) -> Result<BTreeSet<String>> {
             reading: "gitleaks' report".to_owned(),
             source,
         })?;
-    let mut flagged = BTreeSet::new();
+    let mut named = Vec::new();
     for finding in findings {
+        let line = |key: &str| finding.get(key).and_then(serde_json::Value::as_u64);
         let file = finding
             .get("File")
             .and_then(serde_json::Value::as_str)
@@ -75,9 +117,13 @@ fn findings(report: &Path, staged: &Path) -> Result<BTreeSet<String>> {
         let within = found.strip_prefix(staged).map_err(|_| {
             Error::Unexpected(format!("gitleaks found {file}, which it wasn't given"))
         })?;
-        flagged.insert(within.to_string_lossy().into_owned());
+        named.push(Finding {
+            path: within.to_string_lossy().into_owned(),
+            first_line: line("StartLine").unwrap_or(0),
+            last_line: line("EndLine").unwrap_or(u64::MAX),
+        });
     }
-    Ok(flagged)
+    Ok(named)
 }
 
 /// The record versions a person read and judged safe, as blob and backup
