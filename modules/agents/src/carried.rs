@@ -1413,6 +1413,58 @@ mod tests {
         );
     }
 
+    // DM2UB0, d62f0b4b: no landing rises where what would hold it is
+    // unread. A switch may follow a core the clone hasn't fetched yet,
+    // and letting all of core's through then raised what it didn't bring.
+    #[test]
+    fn a_followed_core_its_clone_cant_read_holds_cores_landings_as_untold() {
+        let folder = std::env::temp_dir().join(format!("agents-unread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let repo = folder.join("core");
+        begun(&repo, "init");
+        let nine = merged_here(&repo, 9, &["modules/nine"]);
+        let elsewhere = begun(&folder.join("apart"), "Merge pull request #9 from y/z");
+        let answer = folder.join("last.json");
+        let read = |core: &str, clone: &Path| {
+            fs::write(
+                &answer,
+                json!({"step": "done", "followed": {"core": core}}).to_string(),
+            )
+            .expect("an answer");
+            Carried::read(Said {
+                switched: Some(&answer),
+                kept: &folder.join("kept.json"),
+                clone: Some(clone),
+                harness: None,
+                switches: None,
+            })
+        };
+        let clone = repo.join(".git");
+        let read_whole = read(&nine, &clone);
+        let unfetched = read(&elsewhere, &clone);
+        let no_clone = read(&nine, &folder.join("none.git"));
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+
+        let stands = |machine: &Carried| (machine.carries(&cores(9)), machine.untold(&cores(9)));
+        assert_eq!(
+            stands(&read_whole),
+            (true, false),
+            "a core the clone holds doesn't carry the merge it holds"
+        );
+        assert_eq!(
+            stands(&unfetched),
+            (false, true),
+            "a core followed that its clone doesn't hold yet let core's landing through \
+             unread, where it is to be held back as untold until the clone is fetched"
+        );
+        assert_eq!(
+            stands(&no_clone),
+            (true, false),
+            "a machine that keeps no clone of core's can tell nothing of it, and holds \
+             nothing back, as before"
+        );
+    }
+
     // Git ran in core's clone with `-C` and the daemon's surroundings,
     // so what another program left in that folder was the daemon's to obey.
     #[test]
