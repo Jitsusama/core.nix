@@ -161,7 +161,9 @@ pub struct Sprout {
     /// the word only of an asker it proves to be the program its
     /// machine declares as proving its surfaces
     /// ([`crate::declared::ProvesSurfaces`]), and the one word
-    /// [`Self::COMMAND`] of any asker it proves the person's own;
+    /// [`Self::COMMAND`] of any asker it proves the person's own,
+    /// and [`Self::PORTAL`] of the program its machine declares as
+    /// saying where the person's keys go;
     /// any other's is dropped, its log saying why, and the sprout
     /// goes on as one that named none. Left out where it names none. A node from before it
     /// refuses a sprout that says it, as any field it doesn't know,
@@ -280,6 +282,13 @@ impl Sprout {
     /// person asks it and no session does, typed or run by a unit of
     /// theirs.
     pub const COMMAND: &str = "command";
+
+    /// The surface a portal says asks, where the person asks from
+    /// one in a terminal they opened: kept, where the node doesn't
+    /// prove it as any surface's word, of the program its machine
+    /// declares as saying where the person's keys go
+    /// ([`crate::declared::ProvesKeys`]).
+    pub const PORTAL: &str = "portal";
 
     /// The longest word a surface is named by.
     pub const SURFACE_LONGEST: usize = 32;
