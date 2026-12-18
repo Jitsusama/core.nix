@@ -319,6 +319,22 @@ read is said after the yes, with whom to ask
 nothing holds the list to the packages but the head that changes one,
 and a writer who merges past the line is stopped by nothing.
 
+A yes for a head that raises a held count is followed by one more
+line too, said before that one: a raise is read by the reader of what
+the gates let by before it merges, so its writer sends that reader
+the head whole by a question and merges at its yes. The check of held
+counts passes for a head that raises the figure itself, so nothing a
+gate builds refuses the raise. A head raises a count where it moves
+`tests/rules/held-counts.nix`, holds the count there at a figure
+higher than origin's main does, and at another than the commit they
+parted at did, so a figure main lowered after the head was cut is not
+read as the head's raise; the file is read by git at each of the
+three and never from a tree. A figure lowered, a count main holds at
+no figure and a head that doesn't move the file say nothing, and a
+file git can't read is said after the yes, with whom to ask
+(`tools/merge-net/src/ready/pull/raised.rs`). The line refuses
+nothing, and a writer who merges past it is stopped by nothing.
+
 A later ask of a head whose status is a yes that names its main reads
 that main back, and keeps the yes with nothing built or weighed where
 main has since moved no path the head moves, or only pages among them

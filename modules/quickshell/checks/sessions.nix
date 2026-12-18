@@ -296,7 +296,8 @@ in
   # that keep outside words in them, SessionReturns.js to who brings
   # back each session a boot ended, WantRaisings.js to which raising of
   # its want an ask is, WantMoves.js to what a start moved of one, and
-  # WantTurns.js to the one bell of an ask whose answer was turned back.
+  # WantTurns.js to the one bell of an ask whose answer was turned back
+  # and to the line of a refused watch of the asks he answered.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -400,10 +401,23 @@ in
           wants: "bell.oga", answered: "answer.oga", player: "ring", calls: "on-a-call"
         })
       '';
+      # For You's holding (ForYouHolds.qml) is the shell's own here, so a case reads the
+      # count it makes of the sessions (tests/sessions.qml's anAnsweredAskStaysGone):
+      # beside them it reads the notices kept and what he can do now, none of either.
+      # What he can do now is the case's to say anew, which makes again every list of
+      # the sessions that ask.
+      notices = singleton "Notices.qml" ''
+        property var live: ({})
+        property var resting: ({})
+        property var history: []
+        function mark(id, read) {}
+      '';
+      waiting = singleton "WaitingOnYou.qml" ''
+        property var standing: ({})
+        readonly property var now: []
+      '';
       inherit (reopenStandIns)
         quiet
-        notices
-        waiting
         report
         ;
     in
@@ -413,6 +427,7 @@ in
       export PATH=$XDG_STATE_HOME/bin:$PATH
       ${copied [
         "Daemon.qml"
+        "ForYouHolds.qml"
         "PiSource.qml"
         "Sessions.qml"
       ]}

@@ -96,6 +96,13 @@ export interface ReloadSlot {
 	 * room.ts), and a reload must not forget that they were there.
 	 */
 	presentAt?: number;
+	/**
+	 * Left by a room's seat: whether a start its session asked for with
+	 * the reload tool waits, for its run's end, on its node or on its
+	 * quit (start-asked.ts). Away mode holds its send-back while one
+	 * does, since the run it starts would keep the seat.
+	 */
+	startAsked?: () => boolean;
 	/** Left by the newest runtime: say that a reload landed. */
 	landed?: (landed: ReloadLanded) => void;
 	/**
