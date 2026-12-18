@@ -395,6 +395,9 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                 if let Some(at) = follow::profile_changed(&config.profile, Instant::now()) {
                     follower.saw_switch(at);
                 }
+                if let Some(wall) = follow::switched_at(&config.profile) {
+                    follower.saw_switched_at(wall);
+                }
                 follower.saw(follow::someone_here(), Instant::now());
                 let elsewhere = config.built_elsewhere.is_some();
                 let asking = match follower.look(&heads, &ended, Instant::now(), every, elsewhere) {

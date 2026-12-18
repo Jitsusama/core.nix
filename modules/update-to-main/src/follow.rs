@@ -285,14 +285,15 @@ impl Follower {
     }
 
     /// Counts the machine's last ending as its file holds it at a look at
-    /// `heads`. One that changed since the last read was written by an
-    /// update someone else asked for, and when it ended done or unchanged
-    /// the machine runs what it names, so a refusal there isn't asked
-    /// again each minute, and the machine is current, so a run of systems
-    /// not taken starts its hour again. A pause told stays told, since a
-    /// person's ask runs through a pause and doesn't end it. The first
-    /// read may be from before a rollback, which writes no ending, so it's
-    /// only kept to compare with.
+    /// `heads`, made at `wall`, in seconds since 1970. One that changed
+    /// since the last read was written by an update someone else asked
+    /// for, and when it ended done or unchanged the machine runs what it
+    /// names, so a refusal there isn't asked again each minute, and the
+    /// machine is current, so a run of systems not taken starts its hour
+    /// again and a pause isn't told for a day. A pause told stays told,
+    /// since a person's ask runs through a pause and doesn't end it. The
+    /// first read may be from before a rollback, which writes no ending,
+    /// so it's only kept to compare with.
     pub fn saw_ended(&mut self, heads: &Followed, ended: &str, wall: u64) {
         if self.ended.as_deref() == Some(ended) {
             return;
@@ -379,7 +380,12 @@ impl Follower {
     }
 
     /// Counts when the machine last switched, in seconds since 1970, as
-    /// its system profile says (`switched_at`).
+    /// its system profile says (`switched_at`), whoever asked for it. A
+    /// switch is an update that went through, and one someone asked for
+    /// under a pause starts the follower again knowing nothing it told
+    /// or saw end, so the profile is what keeps it from telling of the
+    /// pause at each such switch (`crate::tell`). A rollback moves the
+    /// profile too, and counts the same: someone was at the machine.
     pub fn saw_switched_at(&mut self, wall: u64) {
         self.telling.updated(wall);
     }
@@ -622,8 +628,10 @@ impl Follower {
         wall: u64,
     ) -> Option<String> {
         let waits = self.asked_at(heads, at, ending, ended, system, now);
-        if let Line::Refused { why, .. } = ending {
-            self.telling.refused(why, wall);
+        match ending {
+            Line::Refused { why, .. } => self.telling.refused(why, wall),
+            Line::Done { .. } | Line::Unchanged { .. } => self.telling.updated(wall),
+            _ => {}
         }
         waits
     }
@@ -719,6 +727,17 @@ impl Follower {
 pub fn profile_changed(profile: &Path, now: Instant) -> Option<Instant> {
     let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
     now.checked_sub(SystemTime::now().duration_since(made).ok()?)
+}
+
+/// When the system profile last changed, which every switch does, in
+/// seconds since 1970, so a follower knows it across a boot and a start
+/// of its own: none when it can't be read, or changed in what the clock
+/// says is the future.
+pub fn switched_at(profile: &Path) -> Option<u64> {
+    let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
+    SystemTime::now().duration_since(made).ok()?;
+    let since = made.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_secs())
 }
 
 /// The update-to-main a follower started as `started` should start in its
@@ -2850,7 +2869,14 @@ pub(crate) mod tests {
         let profile = dir.path().join("system");
         let now = Instant::now();
         assert_eq!(profile_changed(&profile, now), None);
+        assert_eq!(switched_at(&profile), None);
         std::os::unix::fs::symlink("system-1-link", &profile).unwrap();
+        let switched = switched_at(&profile).expect("a profile just made");
+        assert!(
+            wall().abs_diff(switched) < 5,
+            "a profile made now switched at {switched}, and now is {}",
+            wall()
+        );
         let changed = profile_changed(&profile, now).expect("a profile just made");
         assert!(
             now.duration_since(changed) < Duration::from_secs(5),

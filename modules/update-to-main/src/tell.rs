@@ -15,29 +15,41 @@
 //! between, since each new main brings a new system the same cause
 //! refuses; it's told once until an update goes through.
 //!
-//! A pause is told once it's a day old, and again each week it stands. On
-//! 18 November a laptop's follower was paused and its asks were refused
-//! once a minute for twelve days, untold, while the machine sat on a
-//! generation sixteen days old: a pause is a person's ask, so its refusal
-//! never passes by itself, but one kept a minute or an hour on purpose
-//! shouldn't be told either. A held file that couldn't be parsed pauses
-//! too, as by uid 0 at 0 (`crate::held`), and is told at once, since
-//! nobody asked for it, and again each week. Each is told again a week
-//! after it was last told, and afresh once an update the follower asked
-//! for has gone through; a person's ask runs through a pause, so theirs
-//! leaves a pause told as it was.
+//! A pause is told once it's a day old and no update has gone through
+//! for a day, and again each week it stands so. On 18 November a laptop's
+//! follower was paused and its asks were refused once a minute for twelve
+//! days, untold, while the machine sat on a generation sixteen days old:
+//! a pause is a person's ask, so its refusal never passes by itself, but
+//! one kept a minute or an hour on purpose shouldn't be told either. Nor
+//! is one an asker updates the machine under, since a person's ask runs
+//! through a pause: the notice is that the machine falls behind, and one
+//! updated inside the day hasn't. The day runs from the last update that
+//! went through, whoever asked for it, as the follower saw it end or as
+//! the system profile says the machine last switched, which a follower a
+//! switch started again reads though it knows nothing else it told. A
+//! held file that couldn't be parsed pauses too, as by uid 0 at 0
+//! (`crate::held`), and is told at once, whatever updated the machine,
+//! since nobody asked for it and its holds are gone, and again each
+//! week. Each is told again a week after it was last told, and afresh
+//! once an update the follower asked for has gone through; a person's
+//! ask is no sign a pause ended, so theirs leaves a pause told as it was.
 //! A notice that couldn't be given is tried again a minute on, and twice
 //! as long each time after, up to a day, whether or not anything asks,
-//! until an ask ends for another reason, which makes it stale; one for
-//! systems not taken stands until an update goes through, and one another
-//! notice stood in for is raised again at the run's next refusal.
+//! until an ask ends for another reason, which makes it stale, or an
+//! update someone else asked for goes through; one for systems not taken
+//! stands until an update goes through, and one another notice stood in
+//! for is raised again at the run's next refusal.
+//!
+//! No notice names a command: it says what holds the machine back and
+//! what ends that, in words a person reads on a desktop, where there is
+//! nowhere to type one.
 //!
 //! Long because over half of it is the tests of when each notice is told,
 //! each driving a `Follower` through the hours and retries this reads:
 //! split, the timing rules and the cases that pin them would sit apart.
 
 use crate::follows::Followed;
-use crate::held::{self, By, HOLD, RESUME};
+use crate::held::{self, By};
 use crate::update::NOT_TAKEN;
 
 /// How long a machine takes no system built elsewhere, refused each for
@@ -106,7 +118,8 @@ pub struct Telling {
     /// went through.
     untaken: Option<Untaken>,
     /// When an update last went through, whoever asked for it, in seconds
-    /// since 1970.
+    /// since 1970, as far as the follower knows: a pause isn't told
+    /// inside a day of it.
     updated: Option<u64>,
 }
 
@@ -189,36 +202,39 @@ impl Telling {
         self.untaken = None;
     }
 
-    /// Counts an update another asker made that went through, as a
-    /// person's, as `went_through` does, except for a pause: a person's
-    /// ask runs through a pause and is no sign it ended, so a pause told
-    /// stays told, and a pause's notice still to give stands.
+    /// Counts an update another asker made that went through at `at`, in
+    /// seconds since 1970, as a person's, as `went_through` does, except
+    /// for a pause told: a person's ask runs through a pause and is no
+    /// sign it ended, so a pause told stays told. A notice still to give
+    /// is dropped, a pause's too, since the machine was updated a moment
+    /// ago; a pause's is counted as never told, so it's raised again once
+    /// a day passes with no update, or at once where the held file
+    /// couldn't be read.
     pub fn someone_updated(&mut self, at: u64) {
         self.updated(at);
         self.told = None;
         self.untaken = None;
-        let a_pause = |from: &str| held::paused_by(from).is_some();
-        if !self.untold.as_ref().is_some_and(|(_, from)| a_pause(from)) {
-            self.untold = None;
-        }
-        if !self
-            .retell
-            .as_ref()
-            .is_some_and(|retell| a_pause(&retell.from))
+        let untold = self.untold.take().map(|(_, from)| from);
+        let retell = self.retell.take().map(|retell| retell.from);
+        if untold
+            .iter()
+            .chain(&retell)
+            .any(|from| held::paused_by(from).is_some())
         {
-            self.retell = None;
+            self.pause_told = None;
         }
     }
 
     /// Counts an update that went through at `at`, in seconds since 1970,
-    /// whoever asked for it.
+    /// whoever asked for it, or a switch the system profile names.
     pub fn updated(&mut self, at: u64) {
         self.updated = self.updated.max(Some(at));
     }
 
     /// Counts an ask refused for `why` at `now`, in seconds since 1970,
-    /// telling a pause once it's a day old and again each week, and
-    /// systems built elsewhere not taken once that has gone on an hour.
+    /// telling a pause once it's a day old with no update gone through
+    /// for a day, and again each week, and systems built elsewhere not
+    /// taken once that has gone on an hour.
     pub fn refused(&mut self, why: &str, now: u64) {
         if why.starts_with(NOT_TAKEN) {
             self.not_taken(why, now);
@@ -229,7 +245,9 @@ impl Telling {
         };
         let unparsed = by == held::UNPARSED;
         let old = now.saturating_sub(by.at);
-        if !unparsed && old < PAUSE_TOLD_AFTER {
+        // How long nothing has updated the machine under the pause.
+        let behind = now.saturating_sub(self.updated.map_or(by.at, |at| at.max(by.at)));
+        if !unparsed && behind < PAUSE_TOLD_AFTER {
             return;
         }
         if self
@@ -243,14 +261,13 @@ impl Telling {
         let [paused_for, unreadable] = PAUSE_OPENINGS;
         let told = if unparsed {
             format!(
-                "{unreadable}, so any commit it held is no longer held; hold any again with \
-                 `update-to-main {HOLD} COMMIT` before `update-to-main {RESUME}` lets this \
-                 machine update itself"
+                "{unreadable}, so any commit it held is no longer held; hold any again before \
+                 updates are resumed, which lets this machine update itself"
             )
         } else {
             format!(
-                "{paused_for} for {days} day{}, since uid {} asked, so this machine hasn't \
-                 updated itself since; `update-to-main {RESUME}` lets it",
+                "{paused_for} for {days} day{}, since uid {} asked, and nothing has updated \
+                 this machine for a day; it updates itself again once they're resumed",
                 if days == 1 { "" } else { "s" },
                 by.uid
             )
@@ -278,8 +295,8 @@ impl Telling {
         run.told = true;
         let told = format!(
             "{NOT_TAKEN_OPENING} {minutes} minutes, refused {} times for the system itself, so \
-             it hasn't updated itself since; `update-to-main ask` builds main here in its \
-             place. The last refusal: {}",
+             it hasn't updated itself since; an update asked for at this machine builds main \
+             here in its place. The last refusal: {}",
             run.times,
             why.strip_prefix(NOT_TAKEN).unwrap_or(why)
         );
