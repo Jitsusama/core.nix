@@ -3233,6 +3233,20 @@ ShellRoot {
         expect("and the drawer kept, opened, lists who waits now",
             JSON.stringify(drawnOf) === JSON.stringify([{ label: "Signal", value: "1" }]),
             JSON.stringify(drawnOf));
+        // Show Them is a key of his named for what it does, so it ends what waits
+        // itself, where the step into Desktop's list it leads to ends nothing: its
+        // foot says so before he presses, "show, seen", it asks the notices once
+        // to count those waiting as shown, and it reads none of them (VV0WMB's
+        // ruling of 2026-12-18). Pressed with none waiting it still shows the list.
+        Notices.waiting = missedOne().concat(missedOne("Signal"));
+        const showThem = now.all.find(row => row.key === "on:notices");
+        const [shownBefore, markedBefore] = [Notices.shows, Notices.marked];
+        theLauncher.intoAsked = "";
+        showThem?.run();
+        same("Show Them says on the foot that it ends what waits, shows the list and ends "
+            + "them once, reading none",
+            [showThem?.verbSaid, theLauncher.intoAsked, Notices.shows - shownBefore,
+                Notices.marked - markedBefore], ["show, seen", "notices", 1, 0]);
         Notices.waiting = [];
         expect("and none waiting, it has none", noticesWaiting.drawer === null,
             typeof noticesWaiting.drawer);
