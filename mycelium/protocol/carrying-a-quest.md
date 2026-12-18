@@ -569,7 +569,9 @@ in order and says each step:
    those done files, waited for on the step's own wait: that machine
    takes a part only under a done file it holds. The carry waits for
    no part, since the node sends by itself and the session's harness
-   lays them once all have come. Once the sessions run it asks once
+   lays them once all have come, asked by the node of the machine
+   they landed on as the last lands, or at the session's next turn
+   (The Bulk Road). Once the sessions run it asks once
    how the parts fare and says so after how many run, each clause
    led by `; `: `the 2 parts of ADDRESS's scratch landed on TO`; `1
    of the 2 parts of ADDRESS's scratch landed on TO, and HERE's node
