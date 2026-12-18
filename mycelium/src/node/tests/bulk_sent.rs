@@ -577,3 +577,28 @@ async fn a_pass_that_is_over_takes_the_place_of_its_sessions_pass_before_it() {
     );
     given_up(&socket, &ask("BulkFared", "tern"), &carrys).await;
 }
+
+// The longest names an ask holds: a session's and a machine's of 64
+// bytes each.
+#[tokio::test]
+async fn a_pass_is_refused_under_the_bound_with_the_longest_names() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_node, socket) = skiff(dir.path(), true);
+    let session = format!("0193-{}", "b".repeat(59));
+    let to = format!("tern-{}", "n".repeat(59));
+    let asked = json!({"BulkSend": {"quest": QUEST, "session": session, "to": to, "pass": 9999}});
+
+    let answered = answers(&socket, asked).await;
+
+    let why = answered["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("skiff sends no pass ahead of 0193-"),
+        "it is refused otherwise than as a pass no ahead file is bound for: {answered}"
+    );
+    let many = why.chars().count();
+    assert!(
+        many < crate::bulk::refusals::MOST,
+        "{many} characters: {why}"
+    );
+    assert!(!why.contains('\n'), "one line: {why}");
+}

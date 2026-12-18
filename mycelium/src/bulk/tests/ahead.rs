@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use super::super::LEFT_FOR;
 use super::super::lines::{Answered, Part, names_a_part, sum_of};
+use super::super::refusals::MOST;
 use super::{QUEST, SESSION, Tern, bytes, refused, stream};
 
 /// Lays the ahead file of the cases' session as `from` shared it,
@@ -301,4 +302,31 @@ async fn a_part_of_a_pass_nothing_wrote_to_for_a_day_is_taken_away_as_a_stream_o
     for kept in a_sessions_own {
         assert!(kept.exists(), "{} is no part, and is gone", kept.display());
     }
+}
+
+// The longest names a stream's line holds: a machine's and a
+// session's of 64 bytes, and a pass and a number of four digits.
+#[tokio::test]
+async fn a_part_of_a_pass_is_refused_under_the_bound_with_the_longest_names() {
+    let tern = Tern::new();
+    let session = format!("0193-{}", "b".repeat(59));
+    let from = format!("skiff-{}", "f".repeat(58));
+    let part = Part {
+        quest: QUEST.to_owned(),
+        file: format!("{session}.ahead.9999.9999.tar"),
+        session,
+        bytes: 10,
+        sha256: sum_of(b"a part"),
+        sum: 10,
+    };
+
+    let why = stream(&tern, &from, async |mut end| refused(end.part(&part).await)).await;
+
+    assert!(
+        why.starts_with("tern holds no ahead file from skiff-"),
+        "it is refused otherwise than as a pass's part: {why}"
+    );
+    let many = why.chars().count();
+    assert!(many < MOST, "{many} characters: {why}");
+    assert!(!why.contains('\n'), "one line: {why}");
 }
