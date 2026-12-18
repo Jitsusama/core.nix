@@ -410,6 +410,13 @@ pub(super) fn unheld(
 /// those a carry waiting to see that start run reads it by.
 pub(crate) const HOLD_RUNS: &str = "running, is its arrival's or names it";
 
+/// How that no ends where the hold's holder is parked: the words that
+/// node says it in. A carry reads nothing by them: a no that ends so
+/// says its session neither still arrives nor began none, so it ends
+/// no arrival and starts none again ([`asked_after`]). Kept beside
+/// [`HOLD_RUNS`], so the two ends of one no are worded in one place.
+pub(crate) const HOLD_PARKED: &str = "parked, is its arrival's or names it";
+
 /// Asks ended ([`Hands::end_arrival`]) each of `arriving`, whose
 /// arrival `to`'s node says still runs, that has nothing whole to
 /// begin from: `to`, asked each start first, hasn't said it holds its

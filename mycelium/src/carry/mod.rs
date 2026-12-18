@@ -63,7 +63,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
-pub(crate) use self::answer::{BEGAN_NONE, HOLD_RUNS};
+pub(crate) use self::answer::{BEGAN_NONE, HOLD_PARKED, HOLD_RUNS};
 #[cfg(test)]
 pub(crate) use self::arrival::parked_arriving;
 pub(crate) use self::arrival::{arrives_ordered, arriving, parked_arrival};
