@@ -12,6 +12,12 @@
 
 use super::*;
 
+// And by the line a worker at a place of its name swore to, which
+// no make booked.
+mod placed;
+// And that a line is judged under one key alone.
+mod one_key;
+
 /// Skiff's secret, by which each worker it made is said a key.
 const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
@@ -367,11 +373,12 @@ async fn a_line_sworn_by_an_earlier_make_of_a_name_gives_nothing() {
     }
 }
 
-// A key is said only to a worker a make of skiff's booked, so a
-// line that names as left a machine skiff's book keeps no make of
-// was sworn under no key skiff said, whatever its hash.
+// A key of a name and a way is said only to a worker a make of
+// skiff's booked, so a line under such a key that names as left a
+// machine skiff's book keeps no make of was sworn under no key
+// skiff said that machine.
 #[tokio::test]
-async fn a_line_sworn_for_a_machine_the_book_keeps_no_make_of_gives_nothing() {
+async fn a_line_under_a_makes_key_for_a_machine_the_book_keeps_no_make_of_gives_nothing() {
     const GULLS: &str = "QEST-20261115-MOORED";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, store, shares) = skiff_whose_tern_is_gone(dir.path());
