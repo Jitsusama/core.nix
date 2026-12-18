@@ -6,7 +6,13 @@
  * refusal of from afar.
  */
 
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -369,6 +375,18 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 		expect(carryPlaces([hidden], from, [realpathSync(hidden)], QUEST)).toEqual(
 			[],
 		);
+	});
+
+	// A machine keeps thousands of records and each look walks the
+	// disk, at every judging of a presence: only one whose last name
+	// is the tree's is followed to its folder, as a carry follows them.
+	it("follows a record of the work tool's to its folder only where its last name is the tree's", () => {
+		const { from, hidden } = home();
+		holdAddedTree(hidden, "s-adder", from.added);
+		const link = join(from.home, "src", "another-name");
+		symlinkSync(hidden, link);
+
+		expect(carryPlaces([hidden], from, [link], QUEST)).toEqual([hidden]);
 	});
 
 	it("leaves out one in the trees a room's sessions share, which a room takes by its name", () => {
