@@ -179,8 +179,9 @@ would miss what another binds over it.
 - **`fence-let-through.ts`**: what the fence lays itself: in the
   runtime folder, its doors and pi's folder, and outside it, the
   folders it covers after the grants (`COVERED_AFTER_GRANTS`: the
-  system bus's and X's sockets'). The fence and a machine's grants
-  both read it, and the grants may bind over none of them.
+  system bus's and X's sockets'). The fence, a machine's grants and
+  the names it lets through (`fence-machine-through.ts`) all read it:
+  the grants may bind over none of them, and no name may be one.
 - **`fence-nix-door.ts`**: which door a fenced or strict command
   reaches Nix through: nix-offload's door for agents' builds where
   the machine lends builders, so they build on a lent builder; a
@@ -435,13 +436,47 @@ would miss what another binds over it.
   read-only at a name in the emptied runtime folder, before the
   fence's own doors, and told to Landlock whole; only the ordinary
   fence takes one, never a language server's, the strict fence or the
-  nest. What a relay behind one answers is the machine's to say.
+  nest. What a relay behind one answers is the machine's to say. It
+  lays the names of the runtime folder a machine lets through too,
+  each read-only over itself, first of all, so a machine's door and
+  then the fence's own win.
 - **`fence-machine-doors.ts`**: those doors read from
   `/etc/pi-sandbox/fence-doors.json` under the grants' own check of
   who wrote it, and weighed: a name of one path part that meets no
   door the fence lays or keeps out, and a folder under `/run` that is
   root's alone, in no runtime folder or home; one wrong entry refuses
   the file, and a folder that isn't there is skipped unsaid.
+- **`fence-machine-through.ts`**: the names of a session's own runtime
+  folder a machine's owner lets through the agent fence, for a daemon
+  of the person's account the harness knows no name of, read from
+  `/etc/pi-sandbox/fence-through.json` under the same check, a file of
+  its own so a harness older than it reads none of it and no machine
+  waits to name one:
+
+  ```json
+  { "through": ["daemons/tideline.sock", "tideline"] }
+  ```
+
+  Each is a name within that folder, its parts joined by single
+  slashes and begun by a letter or a digit, of a socket or a folder:
+  never one that is, holds or lies in a door the fence lays or keeps
+  out, the GitHub door's sessions or anything of pi's own there, never
+  a link or past one, and never a plain file. One the fence can't take
+  refuses the file whole, naming it, as does a key that isn't
+  `through`. One that isn't there as a fence is laid is passed over
+  and said once a process, and the next command's fence reads the
+  file again. The fence binds each read-only over itself and tells
+  Landlock of it, so a command connects to a socket and reads a
+  folder, and writes neither. A socket named alone is the one that
+  stood as the command began: where its daemon makes it anew, name
+  the folder it lies in, if that holds nothing else. Only a session's
+  own commands in the ordinary fence are laid one: never a language
+  server's fence, a strict session or a strict run, for which the
+  file isn't read. The fence lets a name through whole, and what its
+  daemon answers a fenced command is the daemon's to judge: text that
+  steers a fenced session reaches all that daemon lets a caller do,
+  which is what the machine's owner chooses by naming it. On Linux
+  only.
 - **`fence-machine-keeps.ts`**: what a machine keeps read-only to
   every fenced command though it lies where commands write, read from
   `/etc/pi-sandbox/fence-keeps.json` under the same check: git folders
