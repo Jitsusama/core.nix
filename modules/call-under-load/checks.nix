@@ -112,6 +112,8 @@ onLinux {
   # a run says the memory free as it begins and one held to a least is
   # passed over under it, after the battery and the tick, and the call's
   # display and two Chromiums each start once the one before is up,
+  # saying as it begins how far into the run it began, a run says the
+  # stall on memory of the unit it's in, or why it can't be read,
   # the hour is written in cadence's shape, and Joel's own calls' sending
   # waits are summed into a line the hour reads and no test run is taken for,
   # and the camera is checked once, 18 to 22 minutes before each meeting and

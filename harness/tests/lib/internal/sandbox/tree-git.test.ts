@@ -535,7 +535,7 @@ describe("git that pi runs outside the sandbox", () => {
 		).toMatchObject({ refused: expect.stringContaining("doesn't keep") });
 	});
 
-	// A cloud room starts a session in /world/src/REPO, which the fence
+	// A cloud room starts a session in /wharf/src/REPO, which the fence
 	// doesn't guard, while ~/src/REPO is its door (WCJQSG, 2 December).
 	it("opens a refusal with the checkout of the same name under ~/src", async () => {
 		const door = repository("src/mycelium");

@@ -5,7 +5,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { withFolderBreakpoint } from "../../../lib/compaction/folder-breakpoint.ts";
+import {
+	BORN_CUT_ENTRY,
+	bornCut,
+	withBornCut,
+	withFolderBreakpoint,
+} from "../../../lib/compaction/folder-breakpoint.ts";
 
 const HOUR = { type: "ephemeral", ttl: "1h" };
 
@@ -138,6 +143,139 @@ describe("the standing text of two sessions in two folders", () => {
 		const cut = systemOf(withFolderBreakpoint(quoting));
 
 		expect(cut[0]?.text).toBe(`${said}\n\n${BEFORE}`);
+	});
+});
+
+/** A session's second request from `folder`, as pi sends it: four markers. */
+function secondRequest(folder: string) {
+	const first = firstRequest(folder);
+	return {
+		...first,
+		messages: [
+			...first.messages,
+			{
+				role: "assistant",
+				content: [
+					{ type: "thinking", thinking: "how to begin", signature: "s" },
+					{ type: "text", text: "begun" },
+				],
+			},
+			{
+				role: "user",
+				content: [{ type: "text", text: "go on", cache_control: HOUR }],
+			},
+		],
+	};
+}
+
+const markers = (request: unknown) =>
+	JSON.stringify(request).split('"ttl"').length - 1;
+
+describe("a request of a session whose first went cut", () => {
+	const later = secondRequest("/work/kestrel-one");
+
+	it("goes cut at the same place though it holds an answer, so the answer's thinking binds", () => {
+		const cut = systemOf(withBornCut(later));
+		const first = systemOf(
+			withFolderBreakpoint(firstRequest("/work/kestrel-one")),
+		);
+
+		expect(cut.map((one) => one.text)).toEqual(first.map((one) => one.text));
+	});
+
+	it("marks the second part alone, so it carries the four markers it came with", () => {
+		const cut = withBornCut(later);
+
+		expect(markers(later), "as pi and the last end mark it").toBe(4);
+		expect(systemOf(cut).map((one) => one.cache_control)).toEqual([
+			undefined,
+			HOUR,
+		]);
+		expect(Object.keys(systemOf(cut)[0] ?? {})).toEqual(["type", "text"]);
+		expect(markers(cut)).toBe(4);
+	});
+
+	it("leaves the first part unmarked on a later request with room, which reads what its own first wrote", () => {
+		const roomy = { ...later, tools: [{ name: "bash" }] };
+
+		const cut = withBornCut(roomy);
+
+		expect(markers(roomy)).toBe(3);
+		expect(markers(cut)).toBe(3);
+	});
+
+	it("marks both parts of one that holds no answer where it has room, and the second alone where it has none", () => {
+		const first = firstRequest("/work/kestrel-one");
+		const full = {
+			...first,
+			messages: [
+				{
+					role: "user",
+					content: [{ type: "text", text: "a", cache_control: HOUR }],
+				},
+				...first.messages,
+			],
+		};
+
+		expect(withBornCut(first)).toEqual(withFolderBreakpoint(first));
+		expect(systemOf(withBornCut(full)).map((one) => one.cache_control)).toEqual(
+			[undefined, HOUR],
+		);
+		expect(markers(withBornCut(full))).toBe(4);
+	});
+
+	it("passes unchanged once cut, so a kept request sent again goes as it went", () => {
+		const cut = withBornCut(later);
+
+		expect(withBornCut(cut)).toBeUndefined();
+		expect(withFolderBreakpoint(cut)).toBeUndefined();
+	});
+});
+
+describe("the mark that a session's first request went cut", () => {
+	type Held = { type: string; customType?: string };
+	const mark: Held = { type: "custom", customType: BORN_CUT_ENTRY };
+	const said: Held = { type: "message" };
+
+	/** A session whose log holds `entries`, each led by the one before it. */
+	function sessionOf(entries: Held[]) {
+		const log = entries.map((entry, at) => ({
+			...entry,
+			id: `entry-${at}`,
+			parentId: at === 0 ? null : `entry-${at - 1}`,
+		}));
+		return {
+			log,
+			getLeafId: () => log.at(-1)?.id,
+			getEntry: (id: string) => log.find((entry) => entry.id === id),
+		};
+	}
+
+	it("is read from the session's branch, wherever in it the mark lies", () => {
+		const marked = [[said, mark, said], [mark], [mark, said]].map(sessionOf);
+
+		expect(marked.filter(bornCut)).toHaveLength(3);
+	});
+
+	it("is not read from a branch without one, or from another extension's entry", () => {
+		const unmarked = [
+			[],
+			[said, { type: "custom", customType: "other" }],
+			[{ type: "message", customType: BORN_CUT_ENTRY }],
+		].map(sessionOf);
+
+		expect(unmarked.filter(bornCut)).toEqual([]);
+	});
+
+	it("is read anew as the branch grows, and not from a branch that leads away from the mark", () => {
+		const session = sessionOf([said]);
+		const grown = [bornCut(session)];
+		session.log.push({ ...mark, id: "marked", parentId: "entry-0" });
+		grown.push(bornCut(session));
+		session.log.push({ ...said, id: "aside", parentId: "entry-0" });
+		grown.push(bornCut(session));
+
+		expect(grown).toEqual([false, true, false]);
 	});
 });
 

@@ -242,10 +242,12 @@ asks_given() {
 	asks_carry "$quest" "$those"
 	# A turn the node keeps for another quest while carries of this
 	# run are out is one of theirs: once one came in the carry is
-	# asked again, and no second row is kept for it.
+	# asked again, and no second row is kept for it. The node names
+	# the quest whose carry holds the turn first, and the command
+	# opens the line with its own name before it.
 	while ((carried != 0 && ${#out[@]} > 0 && stopped == 0)); do
 		said=$(last_of "$answer")
-		if [[ "$said" != *" holds the turn of "* || "$said" == "$quest holds the turn of "* ]]; then
+		if [[ "$said" != *" holds the turn of "* || " $said" == *" $quest holds the turn of "* ]]; then
 			break
 		fi
 		comes_one
@@ -274,7 +276,7 @@ asks_given() {
 			each later "$quest" "its carry was refused, and nothing moved: $said"
 			short="a turn the node keeps: ask again once the node lets it go,"
 			short+=" an hour at most after it was taken"
-			if [[ "$said" != "$quest holds the turn of "* ]]; then
+			if [[ " $said" != *" $quest holds the turn of "* ]]; then
 				turn_kept=1
 				say "stops asking: the node keeps the turn of $from and $to for another carry," \
 					"so no other is asked between them"

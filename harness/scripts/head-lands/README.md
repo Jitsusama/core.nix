@@ -17,7 +17,8 @@ them and what to do with each answer.
   While it waits it says so in the road's folder, `waits/` and the
   run's name, holding the pid of a live program named for the run: a
   road that reads that file says nothing on the mesh of an end a
-  writer's own program is about to read. Where the head moves a file
+  writer's own program is about to read. A waiter that dies under
+  the lay is started again and said anew. Where the head moves a file
   `tools/merge-net/his-side.txt` lists, it says as it lays that a
   his-side reader must read the head, so the writer asks for that
   read while the run goes and not at its end.

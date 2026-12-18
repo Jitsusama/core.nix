@@ -268,7 +268,7 @@ fn sends() -> Value {
 
 /// Runs a call of `seconds` with `chrome`, on the page at `page`; `runtime`
 /// is Joel's runtime folder, `cache` the folder both profiles go in and
-/// `state` where an enrolment is kept.
+/// `state` where an enrolment is kept. Its starts are said through `says`.
 pub fn run(
     chrome: &Path,
     page: &Path,
@@ -276,6 +276,7 @@ pub fn run(
     runtime: &Path,
     cache: &Path,
     state: &Path,
+    says: &Says,
 ) -> Result<Ended, Fault> {
     let watch = Watch::start();
     let folders = Folders {
@@ -283,7 +284,7 @@ pub fn run(
         cache,
         state,
     };
-    let ended = settled(steps(chrome, page, seconds, &folders, &watch), &watch);
+    let ended = settled(steps(chrome, page, seconds, &folders, &watch, says), &watch);
     // An enrolment that couldn't be kept was left in its profile by the
     // call's clean-up; looking again keeps it if it now can.
     let id = std::process::id();
@@ -402,6 +403,25 @@ fn sweep(folder: &Path, prefix: &str, state: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// How a call says, in the run's journal, how far into the run each of
+/// its starts began. The run of 02:35 UTC on 18 December said nothing
+/// between its first line and its result, so its journal couldn't tell
+/// which of its three starts ran as Joel's apps' slice stalled on memory.
+pub struct Says<'a> {
+    /// How long the run has gone on, as it's asked.
+    pub gone: &'a dyn Fn() -> Duration,
+    /// Says a line of the run's.
+    pub line: &'a dyn Fn(String),
+}
+
+impl Says<'_> {
+    /// Says `what`, and how far into the run it's said.
+    fn when(&self, what: &str) {
+        let gone = (self.gone)().as_millis();
+        (self.line)(format!("{what} {gone} ms into the run"));
+    }
+}
+
 /// Which end of the call a Chrome is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum End {
@@ -417,16 +437,24 @@ enum End {
 /// back, and Joel's apps stalled on memory (src/memory.rs); parted, each
 /// asks only for its own. Each is told from its readiness, never from a
 /// time gone by, and a start that never comes up starts nothing after it.
+/// Each says through `says`, as it begins, how far into the run it
+/// began, and the last how far in all three were up, so a stall on
+/// memory in the run's minutes can be laid against the start it fell in.
 fn parted<B>(
+    says: &Says,
     display: impl FnOnce() -> Result<(), Step>,
     mut start: impl FnMut(End) -> Result<B, Step>,
     mut up: impl FnMut(&mut B) -> Result<(), Step>,
 ) -> Result<(B, B), Step> {
+    says.when("the call's display starts");
     display()?;
+    says.when("the call's near Chromium starts");
     let mut near = start(End::Near)?;
     up(&mut near)?;
+    says.when("the call's far Chromium starts");
     let mut far = start(End::Far)?;
     up(&mut far)?;
+    says.when("the call's three starts are up");
     Ok((near, far))
 }
 
@@ -474,6 +502,7 @@ fn steps(
     seconds: u64,
     folders: &Folders,
     watch: &Watch,
+    says: &Says,
 ) -> Result<Ended, Step> {
     let id = std::process::id();
     // A Wayland socket's path must fit in 108 bytes, so it's kept short.
@@ -524,7 +553,7 @@ fn steps(
         watch.stop()?;
         Ok(())
     };
-    let (mut near, mut far) = parted(|| display(&memory, &mut started, watch), start, up)?;
+    let (mut near, mut far) = parted(says, || display(&memory, &mut started, watch), start, up)?;
     // Held from the offer, which opens the fake camera and microphone, as
     // a call of Joel's is from his microphone going on.
     let _held = Held::on(folders.runtime);

@@ -486,7 +486,7 @@ describe("parking", () => {
 			);
 			left.push(async () => rmSync(record, { force: true }));
 		};
-		const ROOM = "v2s-gcp-provider-lane-1";
+		const ROOM = "skiff-cloud-room-lane-1";
 
 		it("refuses an ordered carry to a room that takes no such tree while its run goes on", async () => {
 			holdingUntaken();

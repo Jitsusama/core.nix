@@ -27,6 +27,10 @@
 //! the same. What bounds the asking is said beside each bound here
 //! and in RETRIES.md.
 //!
+//! A carry that failed at its start step, its start asked and never
+//! answered, is asked after the same way once that start's wait is
+//! over, and the asking is woken between two looks ([`at_start`]).
+//!
 //! A carry kept as failed at its answer step has had no word that it
 //! failed: its wait was cut short, or ran out with nobody to ask.
 //! So while the machine it went to answers that the hold its arrival
@@ -43,6 +47,8 @@ use crate::carry::{HOLD_RUNS, kept, ordered, settle, through};
 use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
+
+mod at_start;
 
 /// How long after it was ordered a carry that failed at its answer
 /// step is asked after: a day, past which its session rests closed
@@ -72,7 +78,7 @@ const SAID_EVERY: Duration = Duration::from_secs(10 * 60);
 /// Past them, those said longer ago than [`SAID_EVERY`] are let go,
 /// and what still finds no place is paced by its answer alone, in
 /// one place more for each answer a node gives: so it remembers
-/// this many and, at the most, one beside them for each of its six
+/// this many and, at the most, one beside them for each of its seven
 /// answers.
 const SAID_KEPT_MOST: usize = 64;
 
@@ -113,6 +119,8 @@ pub(super) struct Asking {
     /// still runs there ([`HOLD_RUNS`]): such a carry may land yet,
     /// and nothing has said that it failed.
     arriving: Mutex<HashSet<String>>,
+    /// What wakes the asking between two looks.
+    woken: at_start::Woken,
 }
 
 impl Asking {
@@ -219,6 +227,7 @@ impl Asking {
         arriving.retain(|id| standing.contains(id.as_str()));
         let mut began = self.began.lock().unwrap_or_else(PoisonError::into_inner);
         began.retain(|id| standing.contains(id.as_str()));
+        self.keep_only_linked(standing);
     }
 }
 
@@ -387,6 +396,8 @@ impl<S: Store> Shared<S> {
     ///   hold `held` the arrival started in, or names the session by
     ///   its arrival or by pi's resume of it: one that does may run
     ///   it yet, whichever ask of its start began it;
+    /// - no start that reopens it is in hand here, handed to this
+    ///   node and not yet answered ([`Self::start_in_hand`]);
     /// - the node's record holds it neither running nor parked to
     ///   wake, nor does a presence here, nor has a pi host here
     ///   woken it ([`Self::stands_here_as`]);
@@ -413,6 +424,10 @@ impl<S: Store> Shared<S> {
                 let why = format!("the hold {} here, {how}", one.id.escape_debug());
                 return Err(("a hold", why));
             }
+        }
+        if self.start_in_hand(session) {
+            let why = "a start of it is in hand here";
+            return Err(("in hand", why.to_owned()));
         }
         if let Some(how) = self.stands_here_as(session) {
             return Err(("it stands", format!("it stands here, {how}")));
@@ -502,12 +517,21 @@ impl<S: Store> Shared<S> {
     }
 
     /// Asks after each carry this node carried on that stands failed
-    /// at its answer step ([`Self::unbegun_due`]), off the node's
-    /// loop, and brings back the session of each whose machine
-    /// answers that its arrival began none ([`Self::asked_unbegun`]).
-    /// A look whose asks are out still asks none beside them.
+    /// at its answer step, or at its start step ([`Self::unbegun_due`]),
+    /// off the node's loop, and brings back the session of each whose
+    /// machine answers that its arrival began none
+    /// ([`Self::asked_unbegun`]). A look whose asks are out still
+    /// asks none beside them. It is asked at each look, and between
+    /// two by what wakes it ([`Self::unbegun_woken`]).
     pub(super) fn ask_unbegun(&self) {
-        let due = self.unbegun_due();
+        self.unbegun_woken();
+        self.ask_unbegun_of(None);
+    }
+
+    /// As [`Self::ask_unbegun`], after the carries `only` names
+    /// alone where it names any.
+    fn ask_unbegun_of(&self, only: Option<&HashSet<String>>) {
+        let due = self.unbegun_due(only);
         if due.is_empty() || self.unbegun.out.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -519,27 +543,31 @@ impl<S: Store> Shared<S> {
         drop(runtime.spawn_blocking(move || {
             within.block_on(node.asked_unbegun(due));
             node.unbegun.out.store(false, Ordering::SeqCst);
+            node.ask_unbegun_woken();
         }));
     }
 
     /// The carries to ask after at this look: of those this node's
     /// record keeps as ordered from here within [`ASKED_FOR`], the
     /// newest of each session where it stands failed at its answer
-    /// step, its session neither standing nor held here, nor said
+    /// step or its start step ([`at_start::asked_after`]), its
+    /// session neither standing nor held here, nor said
     /// by another machine to live, now or at a look before
     /// ([`Asking::began`]), and its wait since it was last asked
-    /// after over; one of each machine, and [`ASKED_EACH`] at most.
-    fn unbegun_due(&self) -> Vec<kept::Kept> {
+    /// after over, as is the wait of the start it failed at
+    /// ([`Self::start_waited_on`]); one of each machine, and
+    /// [`ASKED_EACH`] at most. Where `only` names carries, those
+    /// among them alone.
+    fn unbegun_due(&self, only: Option<&HashSet<String>>) -> Vec<kept::Kept> {
         let now = jiff::Timestamp::now();
         let since = now.checked_sub(ASKED_FOR).unwrap_or(now);
-        let Ok(carries) = kept::read(&self.carries, since) else {
+        let Ok((carries, said)) = kept::read_failed(&self.carries, since) else {
             return Vec::new();
         };
-        let answer = crate::carry::Step::Answer.name();
         let failed: Vec<kept::Kept> = settle::newest_each(carries)
             .into_iter()
             .filter(|carry| carry.said("from") == self.machine)
-            .filter(|carry| kept::failed_at(carry) == Some(answer))
+            .filter(|carry| at_start::asked_after(kept::failed_at(carry)))
             .collect();
         self.unbegun
             .keep_only(&failed.iter().map(|carry| carry.id.as_str()).collect());
@@ -555,10 +583,12 @@ impl<S: Store> Shared<S> {
             let (runs, held) = self.stands_here(session);
             let lives = (sessions.iter())
                 .any(|one| one.id == session && stands(one) && one.machine != self.machine);
-            if runs || held.is_some() || self.unbegun.began(&carry.id, lives) {
+            let other = only.is_some_and(|ids| !ids.contains(&carry.id));
+            if other || runs || held.is_some() || self.unbegun.began(&carry.id, lives) {
                 continue;
             }
-            if !self.unbegun.due(&carry.id, at) || !machines.insert(to.to_owned()) {
+            let waits = !self.unbegun.due(&carry.id, at) || self.start_waited_on(&carry, &said);
+            if waits || !machines.insert(to.to_owned()) {
                 continue;
             }
             due.push(carry);
@@ -575,7 +605,8 @@ impl<S: Store> Shared<S> {
     /// ([`crate::carry::START_UNSENT`]) and does of it what a node
     /// does as a carry fails so ([`Self::back_unbegun`]). Anything
     /// else it says once in the log, and the carry waits to be asked
-    /// after again.
+    /// after again: until a link takes its machine's asks, where none
+    /// reached that machine ([`Asking::unlinked`]).
     async fn asked_unbegun(&self, due: Vec<kept::Kept>) {
         for carry in due {
             let (session, to) = (carry.said("session"), carry.said("to"));
@@ -591,20 +622,26 @@ impl<S: Store> Shared<S> {
                 }
                 Ok(Ok(other)) => format!("it answered {other:?}, which is no yes"),
                 Ok(Err(why)) => why,
-                Err(unsent) => unsent.why,
+                Err(unsent) => {
+                    if !unsent.sent {
+                        self.unbegun.unlinked(&carry.id, to);
+                    }
+                    unsent.why
+                }
             };
             self.unbegun.waits(&carry.id, tokio::time::Instant::now());
             said!(
-                "{shown}, whose carry to {} failed at its answer step, rests closed here: \
+                "{shown}, whose carry to {} failed at its {} step, rests closed here: \
                  its node didn't answer that the arrival began no session: {}",
                 to.escape_debug(),
+                kept::failed_at(&carry).unwrap_or("answer"),
                 why.escape_debug()
             );
         }
     }
 
     /// Brings back the session of `carry`, which stood failed at its
-    /// answer step, now that the node of the machine it went to
+    /// answer or its start step, now that the node of the machine it went to
     /// answered that its arrival began no session there. It keeps a
     /// second failure beside the carry's line, at the step that says
     /// nothing started ([`crate::carry::START_UNSENT`]), which every
@@ -616,16 +653,17 @@ impl<S: Store> Shared<S> {
     /// brought back by ([`Self::back_failed`]), and tells whoever
     /// answers for it what came of that. Before any of it, it marks
     /// beside the session's done file that the start marked there
-    /// began nothing ([`through::mark_unbegun`]), since a done file
+    /// began nothing ([`at_start::mark_unbegun`]), since a done file
     /// read as started from brings no session back. Where the mark
     /// or the failure can't be kept, nothing is started: the log
     /// says so, and the carry is asked after again.
     async fn back_unbegun(&self, carry: &kept::Kept) {
         let to = carry.said("to");
+        let step = kept::failed_at(carry).unwrap_or("answer");
         let marked = (self.scratch.as_ref())
             .ok_or_else(|| "this node shares no scratch a handover is in".to_owned())
             .map(|scratch| through::handover(scratch, carry.said("quest"), &self.machine))
-            .and_then(|handover| through::mark_unbegun(&handover, carry.said("session"), to));
+            .and_then(|at| at_start::mark_unbegun(&at, (carry.said("session"), to), step));
         if let Err(why) = marked {
             self.unbegun.waits(&carry.id, tokio::time::Instant::now());
             said!(
@@ -660,7 +698,7 @@ impl<S: Store> Shared<S> {
         }
         self.said.sessions_said();
         // Read again, so it says the step just kept: one that can't
-        // be read stands failed at its answer step, and starts none.
+        // be read stands failed at the step it did, and starts none.
         let kept_now = kept::read(&self.carries, carry.at).ok();
         let kept_now = kept_now.and_then(|all| all.into_iter().find(|one| one.id == carry.id));
         let one = kept::Untold {
@@ -673,7 +711,7 @@ impl<S: Store> Shared<S> {
         };
         let before = format!(
             "{to}'s node answered that the arrival of {} began no session there, after its \
-             carry was kept as failed at its answer step. ",
+             carry was kept as failed at its {step} step. ",
             carry.said("address").escape_debug()
         );
         let here = match self.stopped_here(&one) {

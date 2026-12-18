@@ -217,14 +217,14 @@ describe("a program a room repository's own settings name", () => {
 			program("for-one"),
 		);
 		await plant(
-			"credential.https://example.invalid/quay/world.helper",
+			"credential.https://example.invalid/quay/wharf.helper",
 			program("for-a-path"),
 		);
 
 		pis(
 			repo,
 			["-c", "credential.useHttpPath=true", "credential", "fill"],
-			"protocol=https\nhost=example.invalid\npath=quay/world\n\n",
+			"protocol=https\nhost=example.invalid\npath=quay/wharf\n\n",
 		);
 
 		expect(["helper", "for-one", "for-a-path"].filter(ran)).toEqual([]);

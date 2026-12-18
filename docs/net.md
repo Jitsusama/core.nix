@@ -641,8 +641,14 @@ file there holds, is in a line main added under `mycelium/` since, and where one
 is, the name or the string, the file it left and main's first line with
 it; (4) clippy over every target in `mycelium/` of the merge's tree,
 as main's check asks it, which `ready` runs itself
-where a run is named, main moved a file of the head's since and the
-three before it passed.
+where the ask's environment holds `MERGED_TREE_LINTS_HERE`, main moved
+a file of the head's since and the three before it passed, a run named
+or not. `ready` can't tell a machine lent for builds from one that
+isn't, and the lint is minutes of every core, so that word is what says
+this machine lints a merged tree: the run road lays a ready with it, an
+ask made on a machine lent for builds sets it, and an ask without it is
+told the fourth term isn't run here, why, and that it is its writer's
+to run.
 Each of the three is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
@@ -669,9 +675,9 @@ at that commit, whatever it comes to ask. Clippy stands where
 `cargo check --all-targets --locked` did until 17 December 2026, when
 main's check stood red for forty minutes on a future that passed
 clippy's bound at its head and not joined with main; a tree clippy
-passes compiles, so nothing is run beside it. It is run only for a head
-that names a run, so a join of two heads that share no file, or of one
-that names none, is still linted first on main. The seconds below are
+passes compiles, so nothing is run beside it. It is run only where main
+moved a file of the head's, so a join of two heads that share no file
+is still linted first on main. The seconds below are
 the compile's, clippy's own being said by its first runs.
 The merge's `mycelium/` is laid afresh each ask under the net's state,
 as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside

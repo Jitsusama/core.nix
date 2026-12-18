@@ -114,7 +114,7 @@ describe("the broker's trees in the fence's arguments", () => {
 });
 
 describe("a cloud room's shared work folder in the fence", () => {
-	const WORK = "/world/trees/.pi-work";
+	const WORK = "/wharf/trees/.pi-work";
 	const LANE = `${WORK}/lane-a/trees`;
 	const OWN = `${LANE}/worktree-own`;
 	const OTHER = `${WORK}/lane-b/trees/worktree-other`;
@@ -382,7 +382,7 @@ describe("the trees a session holds, from the broker's records", () => {
 		vi.spyOn(process, "getuid").mockReturnValue(0);
 
 		expect(brokerTrees("s1", join(scratch, "trees"), records).kept).toBe(
-			"/world/trees/.pi-work",
+			"/wharf/trees/.pi-work",
 		);
 	});
 
