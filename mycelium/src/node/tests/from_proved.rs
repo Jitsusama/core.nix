@@ -223,3 +223,78 @@ async fn a_line_a_node_marked_is_read_without_the_key_by_a_node_started_after() 
         "a node that proved nothing read the line as proved"
     );
 }
+
+// What a node proved is every word its sender asked for. A proved
+// line's file written again with words more, as that it ends a
+// hold, says what nobody asked the node to send, and a node that
+// holds no line of that id reads it without the key.
+#[tokio::test]
+async fn a_proved_lines_file_that_says_a_word_more_is_read_without_the_key() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    asks_below(&socket, P7003);
+    let own = says(&socket, "HARBOR").await;
+
+    let mut again = store.message(&own.id).expect("the line is in the store");
+    again["endsHold"] = json!(true);
+    again["aside"] = json!("more");
+    again[KEY] = json!(true);
+    store.miss(&own.id, again);
+    let started = tempfile::tempdir().expect("a temporary folder");
+    let node = started_over(started.path(), &store);
+    node.read_messages();
+    let held = held_from(&node, "HARBOR");
+    assert_eq!(
+        held.rest.get("aside"),
+        Some(&json!("more")),
+        "the file is read as it was written again"
+    );
+    assert_eq!(
+        held.rest.get(KEY),
+        None,
+        "a word its sender never said was read as proved"
+    );
+}
+
+// A node keeps what it proved of its newest lines and no more, so
+// its memory of them is bounded. The line one past the most it
+// keeps is read by a node over the same store as a line nobody
+// proved, and the newest as proved.
+#[tokio::test]
+async fn a_proved_line_past_the_most_a_node_keeps_is_read_without_the_key() {
+    /// The most lines a node keeps as proved.
+    const MOST: usize = 4_096;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    asks_below(&socket, P7003);
+    let oldest = says(&socket, "HARBOR").await.id;
+    let mut newest = oldest.clone();
+    for _ in 0..MOST {
+        newest = says(&socket, "HARBOR").await.id;
+    }
+
+    let started = tempfile::tempdir().expect("a temporary folder");
+    let node = started_over(started.path(), &store);
+    node.read_messages();
+    let key_of = |id: &str| {
+        let inner = node.lock();
+        let mut held = inner.state.messages();
+        let line = held.find(|one| one.id == id);
+        let line = line.expect("the node holds the line");
+        line.rest.get(KEY).cloned()
+    };
+    assert_eq!(
+        key_of(&oldest),
+        None,
+        "the line past the most kept was read as proved"
+    );
+    assert_eq!(
+        key_of(&newest),
+        Some(json!(true)),
+        "the newest line proved was read as nobody's"
+    );
+}
