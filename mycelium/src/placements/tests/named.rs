@@ -16,7 +16,7 @@ use crate::replay::replay;
 const AT: &str = "2026-10-29T06:00:30Z";
 
 /// Skiff, tern and wren, each with memory free, tern the least.
-fn realm() -> Vec<Machine> {
+pub(super) fn realm() -> Vec<Machine> {
     vec![
         machine("skiff", "linux", 48, &[]),
         machine("tern", "linux", 8, &[]),
@@ -32,7 +32,7 @@ fn naming_tern() -> Work {
 /// The placement of `work` at [`AT`] among `machines`, each carrying a
 /// session and measured half a minute before, as the starting weights
 /// decide it: a start where `start`.
-fn weighed(work: Work, start: bool, mut machines: Vec<Machine>) -> Record {
+pub(super) fn weighed(work: Work, start: bool, mut machines: Vec<Machine>) -> Record {
     for machine in &mut machines {
         "2026-10-29T06:00:00Z".clone_into(&mut machine.measured_at);
     }

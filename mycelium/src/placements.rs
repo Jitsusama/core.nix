@@ -210,6 +210,7 @@ fn let_go_past(folder: &Path, day: jiff::civil::Date, days: i64) {
 #[cfg(test)]
 mod tests {
     mod named;
+    mod once;
     use super::*;
     use crate::placement::{Judgement, Placement};
 
