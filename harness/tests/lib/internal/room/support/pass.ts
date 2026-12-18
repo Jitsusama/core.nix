@@ -1,7 +1,8 @@
 /**
  * What the tests of the sweep's pass over a room's session folders
  * share: a room with a session folder of each kind and a hypha's
- * record, a pass over it as its records stand with what it said, and
+ * record, a pass over it as its records stand with what it said, the
+ * reading a pass sets aside a folder no record speaks for by, and
  * the list a pass wrote.
  */
 
@@ -118,6 +119,75 @@ export function pass(at: Room, over: Partial<LanesPassAsk> = {}) {
 	};
 	return { ask, said, journey };
 }
+
+/** A week and a day: longer than a folder no record speaks for lies unwritten before it is set aside. */
+export const LONG_UNWRITTEN_MS = 8 * 24 * 60 * 60 * 1000;
+
+/**
+ * What a pass at `now` sets aside a folder no record speaks for by,
+ * over the room: every folder last written eight days before,
+ * nothing standing in any and the node answering, unless `over`
+ * says otherwise; with the Journey lines it wrote and the folders
+ * it walked.
+ */
+export function unrecording(
+	at: Room,
+	now: number,
+	over: Partial<NonNullable<LanesPassAsk["unrecorded"]>> = {},
+) {
+	const journey: string[] = [];
+	const walked: string[] = [];
+	const unrecorded: NonNullable<LanesPassAsk["unrecorded"]> = {
+		knownAt: join(at.state, "sweep-lanes-unrecorded.json"),
+		nodeAnswers: async () => undefined,
+		trees: at.trees,
+		place: join(at.trees, ".pi-work", ".lanes-aside"),
+		machine: "kestrel",
+		record: () => at.record,
+		standsIn: async () => undefined,
+		held: async () => [],
+		spokenUnder: () => undefined,
+		nodeSpeaks: async () => undefined,
+		newest: async (folder) => {
+			walked.push(folder);
+			return { at: now - LONG_UNWRITTEN_MS, whole: true };
+		},
+		journal: (_record, line) => {
+			journey.push(line);
+			return true;
+		},
+		goes: "once seven quiet days have passed",
+		back: (name) => `A living session asks for ${name}.`,
+		now: () => now,
+		...over,
+	};
+	return { unrecorded, journey, walked };
+}
+
+/**
+ * A pass at `now` that takes no ended session's folder and reads the
+ * folders no record speaks for as `over` says, each last written
+ * eight days before unless it says otherwise.
+ */
+export function passOver(
+	at: Room,
+	now: number,
+	over: Parameters<typeof unrecording>[2] = {},
+	ask: Partial<LanesPassAsk> = {},
+) {
+	const reading = unrecording(at, now, over);
+	const made = pass(at, {
+		now: () => now,
+		take: async () => ({ kind: "stays", why: "not asked here", said: false }),
+		unrecorded: reading.unrecorded,
+		...ask,
+	});
+	return { ...reading, ask: made.ask, said: made.said };
+}
+
+/** What a pass says came of the folder at `path`, in its list. */
+export const came = (at: Room, path: string) =>
+	listed(at).get(basename(path))?.at(-1);
 
 /** The list a pass wrote, a folder's name against the rest of its line. */
 export function listed(at: Room): Map<string, string[]> {

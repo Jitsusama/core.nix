@@ -5,13 +5,16 @@
  * id; read whole, or said why not. Which arguments ask the sweeper
  * for that pass alone, and which runs keep apart from the room's
  * folders for keeping their state apart from their account's. What
- * keeps a folder from a take whoever's it is: a mount lying in it,
- * and tree records that can't be read. What keeps the git work of a
- * folder set aside from being kept: a disk without the room. And a
+ * keeps the git work of a folder set aside from being kept: a disk
+ * without the room. And a
  * pass that may take, made
  * alone under the room's lock. And a folder set aside given back to
  * a living session that asks: under that lock, who asked kept and
- * read from then on as a session of the folder.
+ * read from then on as a session of the folder. And a folder no
+ * record speaks for: the line a pass says it would be set aside in,
+ * after the pass's own, the line every pass says of one a session
+ * asked back; what a pass reads of this machine for one is in
+ * `lanes-swept-unrecorded.test.ts`.
  */
 
 import {
@@ -25,12 +28,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	heldUnread,
 	laneBack,
 	laneBackAsked,
 	lanesAsked,
-	mountedUnder,
 	passAlone,
+	passListing,
 	sessionsNamed,
 	stateApart,
 } from "../../../../extensions/quest-workflow/sessions/lanes-swept.ts";
@@ -39,6 +41,7 @@ import type { RecordSeen } from "../../../../lib/internal/quest/sessions/last-li
 import type { SessionRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import { setAside } from "../../../../lib/internal/room/lane-aside.ts";
 import { askedBackAt } from "../../../../lib/internal/room/lane-asked-back.ts";
+import { missedLines } from "../../../../lib/internal/room/lane-missed.ts";
 import type { LanesPassAsk } from "../../../../lib/internal/room/lanes-pass.ts";
 import { lies } from "../../../lib/internal/carry/support/machines.ts";
 import { writeHypha } from "../support/listed-hypha.ts";
@@ -171,6 +174,87 @@ describe("the sessions a machine's records name for a folder under its trees", (
 		expect(typeof named === "string" ? named : named.beganIn.size).toBe(0);
 	});
 
+	it.each([
+		["was never closed", {}, "has a record here that was never closed"],
+		[
+			"says it is parked",
+			{ closedAt: STARTED, endReason: "parked" },
+			"has a record here that says it is parked",
+		],
+	] as const)(
+		"says a record speaks for a session that began in a folder under it, whose own record %s, and names it no session of the folder's",
+		async (_, over, speaks) => {
+			const within = `${FOLDER}/src`;
+
+			const named = await read([FOLDER], [record(RECORDED, within, over)]);
+
+			expect(typeof named === "string" ? named : named.beganIn.size).toBe(0);
+			expect(typeof named === "string" ? named : named.under.get(FOLDER)).toBe(
+				`session ${RECORDED}, which began in ${within} under it, ${speaks}`,
+			);
+		},
+	);
+
+	it("says a record speaks for a session that ran in a folder under it and that a hypha not sealed names", async () => {
+		const within = `${FOLDER}/src`;
+		writeHypha(root, LIVE, [{ id: LISTED, started: STARTED, cwd: within }], []);
+
+		const named = await read(
+			[FOLDER],
+			[record(LISTED, "/elsewhere", { closedAt: STARTED, ranIn: within })],
+		);
+
+		expect(typeof named === "string" ? named : named.under.get(FOLDER)).toBe(
+			`session ${LISTED}, which began in ${within} under it, is named by ${LIVE}, a hypha that is not sealed`,
+		);
+	});
+
+	it("says no record speaks for a session under it whose own record is closed and whose hyphae are sealed, nor for one in a folder beside it", async () => {
+		writeHypha(
+			root,
+			SEALED,
+			[{ id: LISTED, started: STARTED, cwd: `${FOLDER}/src` }],
+			[],
+			"concluded",
+		);
+
+		const named = await read(
+			[FOLDER],
+			[
+				record(LISTED, `${FOLDER}/src`, { closedAt: STARTED }),
+				record(RECORDED, `${FOLDER}-beside/src`),
+			],
+		);
+
+		expect(typeof named === "string" ? named : named.under.size).toBe(0);
+	});
+
+	it("names every session a record has with a folder under it, whether or not a record still speaks for it, for the node to be asked of", async () => {
+		writeHypha(
+			root,
+			SEALED,
+			[{ id: LISTED, started: STARTED, cwd: `${FOLDER}/src` }],
+			[],
+			"concluded",
+		);
+
+		const named = await read(
+			[FOLDER],
+			[
+				record(RECORDED, "/elsewhere", {
+					closedAt: STARTED,
+					ranIn: `${FOLDER}/a/b`,
+				}),
+				record("01a25d87-c885-7bb6-b577-000000000001", `${FOLDER}-beside`),
+			],
+		);
+
+		expect(typeof named === "string" ? named : [...named.below]).toEqual([
+			[FOLDER, [LISTED, RECORDED]],
+		]);
+		expect(typeof named === "string" ? named : named.beganIn.size).toBe(0);
+	});
+
 	it("says why, naming no session, where a session's record wouldn't read", async () => {
 		expect(await read([FOLDER], [], 0)).toContain(
 			"a session's record on this machine couldn't be read",
@@ -202,61 +286,6 @@ describe("a run that keeps its state apart from its account's own home", () => {
 				ACCOUNT,
 			),
 		).toBe("/tmp/a-test/state");
-	});
-});
-
-describe("a mount lying in a folder, which a take would empty", () => {
-	const table = (...points: string[]) =>
-		points
-			.map((point) => `36 25 0:32 / ${point} rw,relatime - tmpfs tmpfs rw`)
-			.join("\n");
-
-	it("keeps the folder it lies under, and the folder it is", () => {
-		const mounts = () => table("/", `${FOLDER}/repo/mnt`, NAMED);
-
-		expect(mountedUnder(FOLDER, mounts)).toBe(
-			`a mount lies in it at ${FOLDER}/repo/mnt, which a take would empty`,
-		);
-		expect(mountedUnder(NAMED, mounts)).toContain(`at ${NAMED},`);
-	});
-
-	it("reads a mount point as the table writes a space in one", () => {
-		expect(
-			mountedUnder(FOLDER, () => table(`${FOLDER}/my\\040disk`)),
-		).toContain(`at ${FOLDER}/my disk,`);
-	});
-
-	it("keeps no folder for a mount beside it or over it", () => {
-		expect(
-			mountedUnder(FOLDER, () => table("/", "/room", `${FOLDER}-more`)),
-		).toBeUndefined();
-	});
-
-	it("keeps the folder where the mounts can't be read", () => {
-		expect(
-			mountedUnder(FOLDER, () => {
-				throw new Error("EACCES: permission denied");
-			}),
-		).toContain("this machine's mounts couldn't be read (EACCES");
-	});
-});
-
-describe("the records of who holds which tree, before a take", () => {
-	it("keep no folder where none was ever written", () => {
-		expect(heldUnread(join(root, "never"))).toBeUndefined();
-	});
-
-	it("keep no folder where they can be listed", () => {
-		expect(heldUnread(root)).toBeUndefined();
-	});
-
-	it("keep every folder where they can't be listed", () => {
-		const file = join(root, "records");
-		writeFileSync(file, "");
-
-		expect(heldUnread(file)).toContain(
-			`the tree records in ${file} couldn't be read (ENOTDIR`,
-		);
 	});
 });
 
@@ -327,6 +356,68 @@ describe("a pass that may take, made alone under the room's lock", () => {
 
 		expect(lines).toHaveLength(1);
 		expect(lies(at.left)).toBe("there");
+	});
+
+	const NOW = Date.parse("2026-12-18T17:24:40Z");
+
+	/** The pass of `at` reading the folders no record speaks for, each last written when `newest` says. */
+	const unrecording = (
+		at: ReturnType<typeof cutShort>,
+		newest = Date.parse("2026-12-03T18:55:57Z"),
+	): LanesPassAsk & { unrecorded: { knownAt: string } } => ({
+		...at.ask,
+		now: () => NOW,
+		measured: async () => ({ bytes: 1_470_505_071, more: false }),
+		unrecorded: {
+			knownAt: join(root, "sweep-lanes-unrecorded.json"),
+			nodeAnswers: async () => undefined,
+			trees: at.ask.trees,
+			place: join(at.work, ".lanes-aside"),
+			machine: "kestrel",
+			record: () => undefined,
+			standsIn: async () => undefined,
+			held: async () => [],
+			spokenUnder: () => undefined,
+			nodeSpeaks: async () => undefined,
+			newest: async () => ({ at: newest, whole: true }),
+			journal: () => true,
+			goes: "once its quiet days have passed",
+			back: (name) => `Ask for ${name}.`,
+			now: () => NOW,
+		},
+	});
+
+	it("writes nothing of what it read of the folders no record speaks for where it only lists, under no lock", async () => {
+		const at = cutShort();
+		const said = unrecording(at);
+		await passAlone(at.work, at.aside, said);
+		const kept = readFileSync(said.unrecorded.knownAt, "utf8");
+		const listing = {
+			...unrecording(at, NOW),
+			standsDown: async () => "it was asked only to list",
+		};
+
+		const lines = await passListing(listing);
+
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toContain("1 kept where they stand");
+		expect(kept).toContain('"said"');
+		expect(readFileSync(said.unrecorded.knownAt, "utf8")).toBe(kept);
+	});
+
+	it("says after its own line, in a line of its own, each folder no record speaks for that it would set aside", async () => {
+		const at = cutShort();
+		const quiet = join(at.ask.trees, "aaaaaa-1203185557-69af73e7");
+		mkdirSync(quiet);
+		const ask = unrecording(at);
+
+		const lines = await passAlone(at.work, at.aside, ask);
+
+		const would = (folder: string) =>
+			`session folders: would set aside ${folder}, holding 1470505071 bytes: no record on this machine speaks for it (no record on this machine names a session that began in it), nothing was written in it since 2026-12-03T18:55:57.000Z, over 7 days, and nothing stands in it; this pass is the first to find it so and only says it, and a pass on a later day (UTC) sets it aside where every pass until then still reads it so`;
+		expect(lines[1]).toContain("session folders: 2 listed in ");
+		expect(lines.slice(2)).toEqual([would(quiet), would(at.back)]);
+		expect(lies(quiet)).toBe("there");
 	});
 });
 
@@ -463,6 +554,59 @@ describe("a folder set aside, asked back by a session", () => {
 			/^the file of who asked for a folder back, \S+, doesn't read/,
 		);
 		expect(askedBackAt(join(root, "none.json"))).toEqual(new Map());
+	});
+
+	it("is kept, where it was set aside as a folder no record spoke for, as the sign of a living session's record missed, and said by every pass while it stands again", async () => {
+		const trees = join(root, "trees");
+		const stood = join(trees, NAME);
+		mkdirSync(stood, { recursive: true });
+		const at = "2026-12-18T12:00:00.000Z";
+		const set = setAside(stood, join(trees, ".pi-work", ".lanes-aside"), NAME, {
+			stood,
+			machine: "kestrel",
+			session: "",
+			whose: "no record on this machine names a session that began in it",
+			why: "nothing was written in it for over 7 days",
+			movedAt: at,
+			quietSince: at,
+			back: "Ask for it by its name.",
+			unrecorded: true,
+		});
+		if ("why" in set) throw new Error(set.why);
+		const missed = join(root, "sweep-lanes-missed.json");
+
+		const back = await laneBack({
+			work: join(trees, ".pi-work"),
+			trees,
+			backAt: join(root, "sweep-lanes-back.json"),
+			missedAt: missed,
+			name: NAME,
+			asker: RECORDED,
+			node: async () => new Map([[RECORDED, "runs" as const]]),
+			now: () => Date.parse("2026-12-19T09:00:00Z"),
+		});
+
+		expect(back.given).toBe(true);
+		expect(back.line).toContain(
+			"It was set aside as a folder no record spoke for, so a record of a living session was missed, which this machine's sweep says at each pass while the folder stands",
+		);
+		expect(missedLines(missed)).toEqual([
+			`session folders: ${stood} was set aside on ${at} as a folder no record spoke for, and session ${RECORDED} asked for it back on 2026-12-19T09:00:00.000Z: a living session's folder was set aside, which whoever keeps the rule that set it aside is owed word of`,
+		]);
+		rmSync(stood, { recursive: true });
+		expect(missedLines(missed)).toEqual([]);
+	});
+
+	it("keeps no such sign of a folder set aside as an ended session's", async () => {
+		const at = setAsideRoom("runs");
+		const missed = join(root, "sweep-lanes-missed.json");
+
+		const back = await laneBack({ ...at.asking, missedAt: missed });
+
+		expect(back.given).toBe(true);
+		expect(back.line).not.toContain("no record spoke for");
+		expect(lies(missed)).toBe("gone");
+		expect(missedLines(missed)).toEqual([]);
 	});
 
 	it("is asked for by its name after the sweeper's argument", () => {

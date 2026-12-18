@@ -102,7 +102,7 @@ export async function countEngineFolders(
 	const now = options.now ?? Date.now();
 	const before = now - QUIET_MS;
 	const until = options.until ?? Number.POSITIVE_INFINITY;
-	const logs = await logIdsUnder(logFolders(options));
+	const logs = await loggedSessionIds(options);
 	const count = {
 		held: { folders: 0, bytes: 0 },
 		unknown: { folders: 0, bytes: 0 },
@@ -228,7 +228,9 @@ const LOGS_DEEP = 2;
  * The sweeper's variables may name another folder than its hosts'
  * do, and a log standing in either stands.
  */
-function logFolders(options: EngineFoldersOptions): string[] {
+function logFolders(
+	options: Pick<EngineFoldersOptions, "sessions" | "env">,
+): string[] {
 	if (options.sessions !== undefined) return [options.sessions];
 	const env = options.env ?? process.env;
 	const told = sessionsFolder(env);
@@ -237,13 +239,16 @@ function logFolders(options: EngineFoldersOptions): string[] {
 }
 
 /**
- * The id of every conversation with a session log under any of
- * `roots`, in lower case. Undefined where none of them stands, or one
- * that stands wasn't read whole: a log not seen is not a log gone.
+ * The id of every conversation this machine keeps a session log of,
+ * in lower case: under the one folder `options` names, else the one
+ * pi is told to keep them in and the account's own. Undefined where
+ * none of them stands, or one that stands wasn't read whole: a log
+ * not seen is not a log gone.
  */
-async function logIdsUnder(
-	roots: readonly string[],
+export async function loggedSessionIds(
+	options: Pick<EngineFoldersOptions, "sessions" | "env"> = {},
 ): Promise<Set<string> | undefined> {
+	const roots = logFolders(options);
 	const ids = new Set<string>();
 	let stood = 0;
 	for (const root of roots) {

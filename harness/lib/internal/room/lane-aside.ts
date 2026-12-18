@@ -15,6 +15,12 @@
  * why its capture was refused, when it was moved and since when it is
  * quiet.
  *
+ * A folder no record speaks for is set aside here the same way,
+ * for lying unwritten seven days (`lane-unrecorded.ts`): its note
+ * says so in place of a capture's refusal, names the session its
+ * records name or none, and bears `unrecorded`. From there it is
+ * kept, counted and taken by this file as any other.
+ *
  * It goes whole only by that note: once {@link QUIET_FOR_MS} have
  * passed since the later of its move and the last time a pass found
  * something standing in it, and the note counts as many days in
@@ -149,6 +155,25 @@ export interface LaneNote {
 	readonly kept?: NoteKept;
 	/** How a living session asks for it back. */
 	readonly back: string;
+	/**
+	 * That it was set aside as a folder no record spoke for, unwritten
+	 * seven days, and not as an ended session's: `session` is then the
+	 * one its records named, or empty where they named none.
+	 */
+	readonly unrecorded?: true;
+	/**
+	 * Why such a folder is still to be put back where it stood: the
+	 * readings made once it is moved weren't finished, or one of them
+	 * said so and it couldn't be. It never goes while its note says so.
+	 */
+	readonly owed?: string;
+}
+
+/** Whose the folder with `note` was, as a line says it after the folder's name. */
+export function whoseSaid(note: Pick<LaneNote, "session">): string {
+	return note.session === ""
+		? "which no record on its machine names a session for"
+		: `which a spawn made for session ${note.session}`;
 }
 
 /** A folder in the place folders are set aside in, as a pass reads it. */
@@ -234,6 +259,8 @@ export function noteRead(path: string): LaneNote | undefined {
 			? { countedOn: kept.countedOn }
 			: {}),
 		...(keptRead(kept.kept) === undefined ? {} : { kept: keptRead(kept.kept) }),
+		...(kept.unrecorded === true ? { unrecorded: true } : {}),
+		...(text(kept.owed) ? { owed: kept.owed } : {}),
 	};
 }
 
@@ -250,7 +277,7 @@ const noteText = (note: LaneNote): string =>
 	`${JSON.stringify(note, null, 2)}\n`;
 
 /** Writes `note` as the note of the folder `name` set aside in `place`, durably. */
-const noteKept = (place: string, name: string, note: LaneNote): void =>
+export const noteKept = (place: string, name: string, note: LaneNote): void =>
 	writeWhole(noteAt(place, name), noteText(note), { durable: true });
 
 /** The folder `name` set aside in `place` as its note has it at `now`, where it lies there. */
@@ -525,7 +552,7 @@ export async function asideKept(
 		noteKept(keeping.place, row.name, { ...note, kept });
 		const now = { ...row, note: { ...note, kept } };
 		if (keep === undefined) return { row: now, work };
-		const line = `The git work in the folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep set aside whole at ${row.at}, is kept whole at ${keep.at} and read back: ${keep.held} of its ${work.repositories} repositories held work no remote has, each one's commits no remote's branch it views holds, of every ref of its own and its stash, as a bundle whose pack git read whole, its uncommitted changes, files never added included, as a patch git read back, and the files a history guard moved aside in it as files, ${keep.bytes} bytes in all. ${join(keep.at, KEEP_NOTE)} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`;
+		const line = `The git work in the folder ${note.stood} on ${note.machine}, ${whoseSaid(note)} and this machine's sweep set aside whole at ${row.at}, is kept whole at ${keep.at} and read back: ${keep.held} of its ${work.repositories} repositories held work no remote has, each one's commits no remote's branch it views holds, of every ref of its own and its stash, as a bundle whose pack git read whole, its uncommitted changes, files never added included, as a patch git read back, and the files a history guard moved aside in it as files, ${keep.bytes} bytes in all. ${join(keep.at, KEEP_NOTE)} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`;
 		const said = recordHere(note.record) && keeping.journal(note.record, line);
 		return {
 			row: {
@@ -615,7 +642,7 @@ export async function asideGoes(
 		const keep =
 			work.keep === undefined ? undefined : { ...work.keep, noneBefore };
 		const told = { ...work, ...(keep === undefined ? {} : { keep }) };
-		const line = `The folder ${note.stood} on ${note.machine}, which a spawn made for session ${note.session} and this machine's sweep moved aside whole to ${fresh.at} on ${note.movedAt} since ${note.why}, is taken whole now: ${fresh.says}, and nobody asked for it back. ${looseSaid(told)} Nothing else of it is kept.`;
+		const line = `The folder ${note.stood} on ${note.machine}, ${whoseSaid(note)} and this machine's sweep moved aside whole to ${fresh.at} on ${note.movedAt} since ${note.why}, is taken whole now: ${fresh.says}, and nobody asked for it back. ${looseSaid(told)} Nothing else of it is kept.`;
 		if (recordHere(note.record) && !going.journal(note.record, line)) {
 			return kept("its hypha's Journey didn't take the line that it goes");
 		}

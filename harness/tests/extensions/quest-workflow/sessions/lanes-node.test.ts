@@ -3,7 +3,10 @@
  * over session folders: a word that lets a folder go is said by the
  * system's own reader, at sockets the runner's check passes, and
  * counts an end only by the rules its node noted it by; anything less
- * is said why, and no node is asked.
+ * is said why, and no node is asked. And whether the nodes answer
+ * at all, asked where a pass names no session to ask them of; and
+ * which sessions they know, asked the same way, for the folder no
+ * record names a session for.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +15,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type NodeSight,
+	nodeAnswers,
+	nodeKnows,
 	nodeSays,
 	sayTo,
 	standingSaid,
@@ -225,6 +230,187 @@ describe("the node asked how sessions stand, for a word that lets a folder go", 
 		expect(await nodeSays(seen, [ENDED])).toContain(
 			"no node's socket stands on this machine",
 		);
+	});
+});
+
+describe("whether this machine's nodes answer, asked of no session of theirs", () => {
+	const NOBODY = "00000000-0000-7000-8000-000000000000";
+
+	it("they do where each says how a session nobody bears stands, asked as any word that lets a folder go", async () => {
+		const { seen, calls } = sight({ [NOBODY]: { is: "unknown" } });
+
+		expect(await nodeAnswers(seen)).toBeUndefined();
+		expect(calls).toEqual([
+			[
+				READER,
+				"stands",
+				"--socket",
+				join(root, "workers", "work-worker.sock"),
+				"-o",
+				"json",
+				"--",
+				NOBODY,
+			],
+		]);
+	});
+
+	it("they don't where no node's socket stands on the machine", async () => {
+		rmSync(join(root, "workers"), { recursive: true });
+		rmSync(join(root, "mycelium"), { recursive: true });
+		const { seen, calls } = sight({});
+
+		expect(await nodeAnswers(seen)).toContain(
+			"no node's socket stands on this machine",
+		);
+		expect(calls).toEqual([]);
+	});
+
+	it("they don't where the reader fails at a socket", async () => {
+		const { seen } = sight(
+			{},
+			{
+				exec: async () => ({ code: 64, stdout: "", stderr: "say which realm" }),
+			},
+		);
+
+		expect(await nodeAnswers(seen)).toContain(
+			"didn't say how sessions stand (exit 64): say which realm",
+		);
+	});
+
+	it("they don't where the answer says nothing of the session asked of", async () => {
+		const { seen } = sight({});
+
+		expect(await nodeAnswers(seen)).toContain("stands by no word known here");
+	});
+
+	it("they don't where the runner's check says the word lets nothing go", async () => {
+		const { seen, calls } = sight(
+			{ [NOBODY]: { is: "unknown" } },
+			{ frees: () => "a socket asked is no worker socket the machine laid" },
+		);
+
+		expect(await nodeAnswers(seen)).toContain("no worker socket the machine");
+		expect(calls).toEqual([]);
+	});
+});
+
+describe("the sessions this machine's nodes know, for a folder no record names one for", () => {
+	const listing = (...ids: unknown[]) => ({
+		Ok: { Sessions: ids.map((id) => ({ id, state: "parked" })) },
+	});
+
+	it("are those of a session's shape each node lists, as ended only where it lists them so, asked by the system's reader at the worker socket", async () => {
+		const { seen, calls } = sight({
+			Ok: {
+				Sessions: [
+					{ id: ENDED, state: "ended" },
+					{ id: "steward", state: "idle" },
+					{ id: LIVING, state: "unreachable" },
+					{ id: ENDED, state: "ended" },
+				],
+			},
+		});
+
+		expect(await nodeKnows(seen)).toEqual([
+			{ id: ENDED, ended: true },
+			{ id: LIVING, ended: false },
+		]);
+		expect(calls).toEqual([
+			[
+				READER,
+				"sessions",
+				"--socket",
+				join(root, "workers", "work-worker.sock"),
+				"-o",
+				"json",
+			],
+		]);
+	});
+
+	it("are no ended ones where a listing of the same session says anything else, or says no state at all", async () => {
+		const NOBODY = "00000000-0000-7000-8000-000000000000";
+		const { seen } = sight({
+			Ok: {
+				Sessions: [
+					{ id: ENDED, state: "ended" },
+					{ id: ENDED, state: "idle" },
+					{ id: LIVING, state: "idle" },
+					{ id: LIVING, state: "ended" },
+					{ id: NOBODY },
+				],
+			},
+		});
+
+		expect(await nodeKnows(seen)).toEqual([
+			{ id: ENDED, ended: false },
+			{ id: LIVING, ended: false },
+			{ id: NOBODY, ended: false },
+		]);
+	});
+
+	it.each([
+		["lists a session by no id", listing(ENDED, 7)],
+		["lists no sessions", { Ok: {} }],
+		["says it failed", { Err: "no such realm" }],
+	])("aren't read where a node's answer %s", async (_, said) => {
+		const { seen } = sight(said);
+
+		expect(await nodeKnows(seen)).toContain(
+			"answered what isn't read here of which sessions it knows",
+		);
+	});
+
+	it("aren't read where the reader fails at a socket", async () => {
+		const { seen } = sight(
+			{},
+			{
+				exec: async () => ({ code: 64, stdout: "", stderr: "say which realm" }),
+			},
+		);
+
+		expect(await nodeKnows(seen)).toContain(
+			"didn't say which sessions it knows (exit 64): say which realm",
+		);
+	});
+
+	it("aren't asked for where the system's profile holds no reader", async () => {
+		const { seen, calls } = sight(listing(ENDED), { reader: () => undefined });
+
+		expect(await nodeKnows(seen)).toContain("holds no node's reader");
+		expect(calls).toEqual([]);
+	});
+
+	it("aren't asked for where no node's socket stands on the machine", async () => {
+		rmSync(join(root, "workers"), { recursive: true });
+		rmSync(join(root, "mycelium"), { recursive: true });
+		const { seen, calls } = sight(listing(ENDED));
+
+		expect(await nodeKnows(seen)).toContain(
+			"no node's socket stands on this machine",
+		);
+		expect(calls).toEqual([]);
+	});
+
+	it("aren't asked for where the runner's check says the word lets nothing go", async () => {
+		const { seen, calls } = sight(listing(ENDED), {
+			frees: () => "a socket asked is no worker socket the machine laid",
+		});
+
+		expect(await nodeKnows(seen)).toContain(
+			"no worker socket the machine laid",
+		);
+		expect(calls).toEqual([]);
+	});
+
+	it("aren't asked for where the runner handed in no check", async () => {
+		const { seen, calls } = sight(listing(ENDED));
+		const { frees: _, ...unchecked } = seen;
+
+		expect(await nodeKnows(unchecked)).toContain(
+			"its runner handed in no check of how the node is asked",
+		);
+		expect(calls).toEqual([]);
 	});
 });
 

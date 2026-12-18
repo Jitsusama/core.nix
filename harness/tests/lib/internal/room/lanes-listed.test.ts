@@ -2,7 +2,8 @@
  * How a session folder under a room's trees is judged from what the
  * node and the harness's records say of its sessions: ended only
  * where a record says every one of them ended, living where one
- * lives, and not known otherwise, with a line for each in the list.
+ * lives, and not known otherwise, with a line for each in the list;
+ * and which of the folders not known no record speaks for.
  */
 
 import { describe, expect, it } from "vitest";
@@ -76,6 +77,104 @@ describe("a session of a folder under a room's trees", () => {
 			expect(sessionJudged(read(ONE, { harness })).is).toBe("unknown");
 		},
 	);
+});
+
+describe("a session no record speaks for", () => {
+	it.each([
+		["this machine keeps no record of its own for it", undefined],
+		["its own record here is closed", "closed"],
+	] as const)(
+		"is one the node says nothing of, no hypha's record names, and %s",
+		(_why, record) => {
+			const harness = { hyphae: [], ...(record ? { record } : {}) };
+
+			expect(sessionJudged(read(ONE, { node: "unknown", harness }))).toEqual({
+				id: ONE,
+				is: "unknown",
+				by: "the node says nothing of it, and no hypha's record here names it",
+				unrecorded: true,
+			});
+		},
+	);
+
+	it.each([
+		["its own record here was never closed", "open", []],
+		["its own record here says it is parked", "parked", []],
+		["a hypha that is not sealed names it", "closed", [false]],
+		["one hypha of two that name it is not sealed", undefined, [true, false]],
+	] as const)("is none where %s", (_why, record, seals) => {
+		const harness = {
+			...(record ? { record } : {}),
+			hyphae: seals.map((sealed, at) => ({ id: `QEST-1-HYPH${at}`, sealed })),
+		};
+
+		const judged = sessionJudged(read(ONE, { node: "unknown", harness }));
+
+		expect(judged.is).toBe("unknown");
+		expect(judged.unrecorded).toBeUndefined();
+	});
+
+	it.each(["runs", "parked", "carried", "ended"] as const)(
+		"is none the node says %s",
+		(node) => {
+			expect(sessionJudged(read(ONE, { node })).unrecorded).toBeUndefined();
+		},
+	);
+});
+
+describe("a folder no record speaks for", () => {
+	it("is one no record names a session for", () => {
+		expect(laneJudged(FOLDER, [])).toMatchObject({
+			is: "not known",
+			unrecorded: true,
+		});
+	});
+
+	it("is one every session of which ended or is a session no record speaks for", () => {
+		const judged = laneJudged(FOLDER, [
+			read(ONE, { node: "ended" }),
+			read(TWO, { node: "unknown" }),
+		]);
+
+		expect(judged).toMatchObject({ is: "not known", unrecorded: true });
+	});
+
+	it.each([
+		["lives", { node: "parked" }],
+		[
+			"a hypha not sealed names",
+			{ harness: { hyphae: [{ id: "QEST-1-AAAAAA", sealed: false }] } },
+		],
+		[
+			"has a record here never closed",
+			{ harness: { hyphae: [], record: "open" } },
+		],
+	] as const)(
+		"is none where one of its sessions %s, though no record speaks for another",
+		(_why, over) => {
+			const judged = laneJudged(FOLDER, [
+				read(ONE, { node: "unknown" }),
+				read(TWO, over),
+			]);
+
+			expect(judged.unrecorded).toBeUndefined();
+		},
+	);
+
+	it("is none where every session of it ended", () => {
+		const judged = laneJudged(FOLDER, [read(ONE, { node: "ended" })]);
+
+		expect(judged.unrecorded).toBeUndefined();
+	});
+
+	it("is none where the records or the node weren't read whole, whatever was read", () => {
+		const unread = "the node couldn't be asked";
+
+		expect(laneJudged(FOLDER, [], unread).unrecorded).toBeUndefined();
+		expect(
+			laneJudged(FOLDER, [read(ONE, { node: "unknown" })], unread).unrecorded,
+		).toBeUndefined();
+	});
 });
 
 describe("a folder under a room's trees", () => {

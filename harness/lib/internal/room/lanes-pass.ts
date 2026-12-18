@@ -34,13 +34,21 @@
  * - a living session's folder is left, and that session is told so
  *   by its address, once, kept in a file beside the list: of several
  *   living sessions that began in one, the one the folder is named
- *   for, else the oldest;
+ *   for, else the oldest (`lanes-pass-told.ts`);
  * - a folder whose sessions can't be told, or whose records or node
- *   couldn't be read whole, is left and listed as not known.
+ *   couldn't be read whole, is left and listed as not known;
+ * - one of those that no record speaks for, which no record ever
+ *   will, is set aside whole with a note once nothing was written
+ *   in it for seven days and nothing stands in it, on a pass whose
+ *   node answered (`lane-unrecorded.ts`), a few a pass, and only
+ *   once a pass on an earlier day said that it would be
+ *   (`lanes-pass-unrecorded.ts`). One so set aside doesn't go
+ *   while a folder lies at its name again.
  *
- * Nothing goes by its age or its size but a folder set aside and
- * noted, by the days its note counts, and every reading that fails
- * keeps: processes that couldn't be read stand in every folder, a
+ * No ended or living session's folder goes by its age or its size.
+ * A folder no record speaks for is set aside by the age of its
+ * newest write, and a folder set aside and noted goes by the days
+ * its note counts. Every reading that fails keeps: processes that couldn't be read stand in every folder, a
  * list that couldn't be written takes nothing and is said in the
  * pass's line whatever else it says, and a line a session didn't get
  * is said at the next pass. A pass whose records or node couldn't be
@@ -55,22 +63,14 @@
  * lives or is held for its restore.
  */
 
-import {
-	lstatSync,
-	readdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-} from "node:fs";
-import { basename, join } from "node:path";
+import { lstatSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { Standing } from "../../core/work/node-stands.ts";
-import { sessionAddress } from "../../mesh/address.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { messageOf } from "../carry/message.ts";
 import { removeNamedIn } from "../files/remove-tree.ts";
-import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
-import { laneShaped } from "./lane.ts";
+import { laneShaped, liesAt } from "./lane.ts";
 import {
 	type AsideKept,
 	type AsideRow,
@@ -87,6 +87,7 @@ import { LINKED_WITHIN } from "./lane-aside-door.ts";
 import { type KeepsWent, keepsSaid } from "./lane-aside-keep-goes.ts";
 import { type RowsDropped, rowsSaid } from "./lane-asked-back.ts";
 import type { LaneWent } from "./lane-goes.ts";
+import { owedAllBack } from "./lane-unrecorded.ts";
 import {
 	type LaneJudged,
 	type LaneRow,
@@ -94,6 +95,15 @@ import {
 	laneLine,
 	type SessionRead,
 } from "./lanes-listed.ts";
+import { tellLiving } from "./lanes-pass-told.ts";
+import {
+	type UnrecordedCounted,
+	type UnrecordedPassing,
+	unrecordedBegun,
+	unrecordedCounted,
+	unrecordedPassed,
+	unrecordedSaid,
+} from "./lanes-pass-unrecorded.ts";
 
 /**
  * How many folders one pass takes unless told. One a take left where
@@ -165,6 +175,11 @@ export interface LanesPassAsk {
 		) => Promise<KeptPassed>;
 		readonly quietMs?: number;
 	};
+	/**
+	 * What setting aside a folder no record speaks for reads of the
+	 * machine; none is read, said or set aside where left out.
+	 */
+	readonly unrecorded?: UnrecordedPassing;
 	/** Says `text` to the session at `address`; answers why it wasn't said, or nothing. */
 	readonly say: (address: string, text: string) => Promise<string | undefined>;
 	/** Why no folder is taken now, or nothing where one may be. */
@@ -174,8 +189,8 @@ export interface LanesPassAsk {
 	readonly now?: () => number;
 }
 
-/** What one pass counted. */
-export interface LanesPassed {
+/** What one pass counted, those of the folders not known that no record speaks for among it. */
+export interface LanesPassed extends UnrecordedCounted {
 	readonly listAt: string;
 	readonly listed: number;
 	/** The folders of ended sessions, those something stands in among them. */
@@ -259,7 +274,12 @@ async function whole<T>(read: () => Promise<T | string>): Promise<T | string> {
 async function judgedAll(
 	ask: LanesPassAsk,
 	folders: readonly string[],
-): Promise<{ readonly lanes: LaneJudged[]; readonly unread?: string }> {
+): Promise<{
+	readonly lanes: LaneJudged[];
+	readonly unread?: string;
+	/** Whether the node was asked of any session. */
+	readonly asked: boolean;
+}> {
 	const named = await whole(() => ask.sessions(folders));
 	const of = (folder: string) =>
 		typeof named === "string" ? [] : (named.get(folder) ?? []);
@@ -288,7 +308,11 @@ async function judgedAll(
 			unread,
 		),
 	);
-	return { lanes, ...(unread === undefined ? {} : { unread }) };
+	return {
+		lanes,
+		asked: ids.length > 0,
+		...(unread === undefined ? {} : { unread }),
+	};
 }
 
 /** What a list says stands in `lane`. */
@@ -322,7 +346,7 @@ function asideLine(row: AsideRow): string {
 		bytes,
 		note === undefined
 			? "whose: not told"
-			: `whose: session ${note.session}'s, stood at ${note.stood}, moved ${note.movedAt} since ${note.why}`,
+			: `whose: ${note.session === "" ? "no session's that a record names" : `session ${note.session}'s`}, stood at ${note.stood}, moved ${note.movedAt} since ${note.why}`,
 		row.says,
 		...(note === undefined ? [] : [keptSaid(note)]),
 		...(row.came === undefined ? [] : [row.came]),
@@ -338,12 +362,12 @@ function listText(
 ): string {
 	return `${[
 		`# ${ask.machine}: the folders a start made sessions under ${ask.trees}, as a sweep's pass read them at ${new Date(at).toISOString()}.`,
-		"# A line a folder, its parts apart by tabs: the folder; ended, lives or not known; its bytes; the sessions its records name and how each stands; what stands in it; why it is so; and what came of it this pass.",
+		"# A line a folder, its parts apart by tabs: the folder; ended, lives or not known; its bytes; the sessions its records name and how each stands; what stands in it; why it is so; and what came of it this pass. A folder not known that no record speaks for is kept with why, would be set aside, or is set aside whole.",
 		...rows.map(laneLine),
 		...(ask.asides === undefined
 			? []
 			: [
-					`# The ended sessions' folders set aside whole in ${ask.asides.place}, each for holding more than a capture keeps: the folder; set aside; its bytes as its note says; whose it was; how its quiet days stand; how its git work is kept; and what came of it this pass.`,
+					`# The folders set aside whole in ${ask.asides.place}, an ended session's for holding more than a capture keeps and one no record speaks for for lying unwritten seven days: the folder; set aside; its bytes as its note says; whose it was; how its quiet days stand; how its git work is kept; and what came of it this pass.`,
 					...asides.map(asideLine),
 				]),
 	].join("\n")}\n`;
@@ -362,75 +386,6 @@ function listWritten(
 	} catch (error) {
 		return `its list couldn't be written to ${ask.listAt} (${oneLine(messageOf(error))})`;
 	}
-}
-
-/** The sessions told of each folder, as the file at `path` keeps them. */
-function toldBefore(path: string): Map<string, string[]> {
-	try {
-		const kept: unknown = JSON.parse(readFileSync(path, "utf8"));
-		if (!isRecord(kept)) return new Map();
-		return new Map(
-			Object.entries(kept).flatMap(([folder, ids]) =>
-				Array.isArray(ids)
-					? [[folder, ids.filter((id) => typeof id === "string")]]
-					: [],
-			),
-		);
-	} catch {
-		// None kept, or none this reads: a session may then be told twice,
-		// which costs it a line.
-		return new Map();
-	}
-}
-
-/** What a living session is told of the folder it began in. */
-function toldText(ask: LanesPassAsk, row: LaneRow, id: string, by: string) {
-	const bytes = row.bytes === undefined ? "" : `, holding ${row.bytes} bytes`;
-	return `${ask.machine}: the folder ${row.folder} is left where it stands${bytes}, since session ${id} began in it and ${by}. This machine's sweep takes such a folder only once every session that began in it has ended and nobody stands in it, after a capture of what is only in it. Where your work in it is done, giving back its trees and ending the session lets it go; where it is still needed, nothing is asked of you. This is said once.`;
-}
-
-/** The living session of `row` that is told of it: the one its folder is named for, else the oldest. */
-function toldOf(row: LaneRow): LaneRow["sessions"][number] | undefined {
-	const living = row.sessions
-		.filter((one) => one.is === "lives")
-		.sort((one, other) => one.id.localeCompare(other.id));
-	const tail = basename(row.folder).slice(-8);
-	return living.find((one) => one.id.toLowerCase().endsWith(tail)) ?? living[0];
-}
-
-/**
- * Tells a living session of each folder one began in, once; answers
- * how many it told now. Who was told of a folder is kept while the
- * folder is listed, however it is judged, so a session isn't told
- * again after a pass that couldn't say whether it lives.
- */
-async function tellLiving(
-	ask: LanesPassAsk,
-	rows: readonly LaneRow[],
-): Promise<number> {
-	const before = toldBefore(ask.toldAt);
-	const told = new Map<string, string[]>();
-	let now = 0;
-	for (const row of rows) {
-		const ids = [...(before.get(row.folder) ?? [])];
-		const one = row.is === "lives" ? toldOf(row) : undefined;
-		if (one !== undefined && !ids.includes(one.id)) {
-			const unsaid = await whole(async () =>
-				ask.say(sessionAddress(one.id), toldText(ask, row, one.id, one.by)),
-			);
-			if (unsaid === undefined) {
-				ids.push(one.id);
-				now += 1;
-			}
-		}
-		if (ids.length > 0) told.set(row.folder, ids);
-	}
-	try {
-		writeWhole(ask.toldAt, `${JSON.stringify(Object.fromEntries(told))}\n`);
-	} catch {
-		// Not kept: a session told now is told again at the next pass.
-	}
-	return now;
 }
 
 /** What a list says came of a folder a take was asked of. */
@@ -460,6 +415,10 @@ function asidesNow(
 /** What a list says of a folder set aside that a process, or a session on the mesh, stands in. */
 const ASIDE_STOOD_IN = "a process, or a session on the mesh, stands in it";
 
+/** What a list says of a folder set aside as one no record spoke for, while a folder lies at its name. */
+const NAME_TAKEN =
+	"a folder lies where it stood, and whoever made that one may ask for this one back";
+
 /**
  * One pass: lists every session folder under the room's trees and
  * every one set aside, takes the ended sessions' that nobody stands
@@ -470,10 +429,24 @@ const ASIDE_STOOD_IN = "a process, or a session on the mesh, stands in it";
 export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	const now = ask.now ?? Date.now;
 	const began = now();
-	const { lanes: judged, unread } = await judgedAll(ask, lanesIn(ask.trees));
-	const read = unread === undefined;
+	const down = await whole(ask.standsDown);
 	const aside = asidesNow(ask, began);
 	const asides = aside.rows;
+	// First of all, before a reading that may fail or take the pass's
+	// minutes: a folder still to be put back goes back, so it is listed
+	// where it stood, and the sayings leave the file.
+	const owed = owedAllBack(
+		{ place: ask.asides?.place, trees: ask.trees, down },
+		asides,
+		began,
+	);
+	const begun = unrecordedBegun(ask.unrecorded, down, owed.back);
+	const {
+		lanes: judged,
+		unread,
+		asked,
+	} = await judgedAll(ask, lanesIn(ask.trees));
+	const read = unread === undefined;
 	const busy = await ask
 		.busy([...judged.map((one) => one.folder), ...asides.map((one) => one.at)])
 		.catch(() => undefined);
@@ -547,6 +520,16 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			firstKept ??= came.slice("kept: ".length);
 		}
 	}
+	// A list not written takes nothing, and says nothing would go either.
+	const unrecorded = await unrecordedPassed(ask, rows, {
+		busy,
+		nodeAsked: asked,
+		began,
+		withinMs: ask.withinMs ?? TAKES_WITHIN_MS,
+		mayNot,
+		unlisted,
+		begun,
+	});
 	let asideGone = 0;
 	let asideGoneBytes = 0;
 	let asideKept = 0;
@@ -562,12 +545,20 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	for (const [at, listed] of asides.entries()) {
 		let row = listed;
 		if (ask.asides === undefined || unlisted !== undefined) break;
-		if (row.is === "unnoted" || busy === undefined) continue;
+		if (row.is === "unnoted" || busy === undefined || owed.rows.has(at)) {
+			continue;
+		}
 		if ((await mayNot(asideGone)) !== undefined) break;
-		if (busy.has(row.at)) {
+		// A folder no record spoke for was set aside on the reading that
+		// nobody's work is in it; a folder at its name again says somebody
+		// began there since, who can't be given it back while that one lies
+		// there. One that can't be looked at counts as lying there.
+		const nameTaken =
+			row.note?.unrecorded === true && liesAt(row.note.stood) !== false;
+		if (busy.has(row.at) || nameTaken) {
 			// Its days begin again from this pass, whether or not they had passed.
 			const unsaid = quietAgain(ask.asides.place, row, began);
-			const came = `kept aside: ${ASIDE_STOOD_IN}, ${unsaid === undefined ? "so its quiet days begin again" : `and its note couldn't be written to begin its quiet days again (${unsaid})`}`;
+			const came = `kept aside: ${busy.has(row.at) ? ASIDE_STOOD_IN : NAME_TAKEN}, ${unsaid === undefined ? "so its quiet days begin again" : `and its note couldn't be written to begin its quiet days again (${unsaid})`}`;
 			asides[at] = { ...row, came };
 			continue;
 		}
@@ -666,6 +657,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 		lives: rows.filter((one) => one.is === "lives").length,
 		told,
 		unknown: rows.filter((one) => one.is === "not known").length,
+		...unrecordedCounted(rows, unrecorded, ask.unrecorded, unwritten),
 		...(unread === undefined ? {} : { unread }),
 		...(unwritten === undefined ? {} : { unwritten }),
 		...(notTaken !== undefined && taken + asided + kept < may.length
@@ -705,7 +697,7 @@ export function lanesLine(passed: LanesPassed): string {
 		`${passed.asideStood} set aside before this pass (${passed.asideKept} with git work kept whole now, in ${passed.asideKeptBytes} bytes; ${passed.asideUnkept} whose git work couldn't be kept, ${passed.asideUnkeptForGood} of them for a tree no git reads until the folder is given back; ${passed.asideGone} gone now after their quiet days, holding ${passed.asideGoneBytes} bytes)${asideUnread}`,
 		...keptLine(passed.keeps),
 		`${passed.lives} of living sessions (${passed.told} told now)`,
-		`${passed.unknown} not known${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
+		`${passed.unknown} not known${unrecordedSaid(passed)}${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
 	].join(", ");
 }
 

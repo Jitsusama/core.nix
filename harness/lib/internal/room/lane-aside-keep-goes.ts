@@ -528,11 +528,15 @@ export function keepsRead(
 	});
 }
 
-/** Whose folder the keep `row` names was kept from, as a line says it. */
+/**
+ * Whose folder the keep `row` names was kept from, as a line says
+ * it: of no session where its note names none, as that of a folder
+ * no record spoke for does (`lane-unrecorded.ts`).
+ */
 const whoseSaid = (row: KeepRow): string =>
 	row.stood === undefined
 		? `a folder named ${row.name}`
-		: `the folder ${row.stood}${row.machine === undefined ? "" : ` on ${row.machine}`}${row.session === undefined ? "" : `, which a spawn made for session ${row.session}`}`;
+		: `the folder ${row.stood}${row.machine === undefined ? "" : ` on ${row.machine}`}${row.session === undefined || row.session === "" ? "" : `, which a spawn made for session ${row.session}`}`;
 
 /** The bytes the keep at `at` holds, as they lie; none where they can't be counted. */
 function bytesOf(at: string): number {

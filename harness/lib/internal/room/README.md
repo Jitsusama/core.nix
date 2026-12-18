@@ -116,16 +116,71 @@ reached are a place's, told in its machines' config.
   passed and that work is kept afresh, never at the pass that first
   asked for it, its days begun again where
   something stands in it, and given back to where it stood for a
-  living session that asks.
+  living session that asks. A folder no record speaks for goes the
+  same road from its note on.
+- **`lane-missed.ts`**: the folders set aside as ones no record
+  spoke for that a living session then asked back, kept in a file
+  and said in a line of every pass while the folder stands again:
+  the sign that a living session's record was missed. A file there
+  that doesn't read is left as it is and said in a line of its own.
+- **`lane-unrecorded.ts`**: a folder not known that no record
+  speaks for, which no record ever will: set aside whole with a
+  note once its newest write, by a walk of the whole folder, is
+  over seven days old, it is a real folder of this account's, no
+  session's tree is held in it, nothing stands in it and the node
+  speaks for no session of it; walked and asked again once it is
+  moved and put back where anything was written or stands, its
+  note saying it is still to be put back until those readings are
+  made, so the pass after one stopped among them puts it back,
+  before it reads anything else and only at its own name under
+  the trees; said as set aside where it can't be put back, tried
+  again at each pass and never gone while its note says so; and
+  what a pass keeps of what it read and said of each.
+- **`lane-unrecorded-node.ts`**: what the node says of the sessions
+  that may be such a folder's own: each a record names with a
+  folder under it, and each whose id ends as the folder's name
+  does, that the node lists or this machine keeps a log of. One
+  that runs, is parked or was carried keeps the folder, as does one
+  the node lists as anything but ended, whatever it says of how
+  that one stands, and one it says nothing of that a handover on
+  this machine marks as carried from it and not come back; a node
+  or a handover that wasn't read is thrown.
+- **`lanes-here.ts`**: what the sweep reads of the machine itself:
+  a folder's bytes, the mounts that lie in one, whether the tree
+  records can be read, who they say holds which tree, thrown where
+  any of them didn't read or the records changed while they were
+  read, the sessions it keeps a log of, thrown where no folder of
+  logs stands or one wasn't read whole, and whether a handover
+  marks a session as carried from it and not come back.
 - **`lanes-listed.ts`**: how a lane's folder is judged from what
   the node and the harness's records say of the sessions that began
   in it (an ended session's, a living one's or not known, never by
-  its age), and its line in a list.
+  its age), which of those not known no record speaks for, and its
+  line in a list.
+- **`lanes-named.ts`**: which sessions a machine's records, once
+  read whole, name for each folder: by a session's own record, a
+  hypha's README, the end of an id and who was given the folder
+  back; and the sessions a record names with a folder under one,
+  with why a record still speaks for one of them.
 - **`lanes-pass.ts`**: one pass of the machine's sweep over every
   lane's folder under a room's trees: the list, the take of an ended
   session's that nobody stands in, the folders set aside, the keep
   of their git work and the take of those whose quiet days have
   passed, the keeps past their days and the rows of who asked a
-  folder back, the one line to a
-  living session of its own, and the settling of what a pass cut
-  short left.
+  folder back, the folders no record speaks for, and the settling
+  of what a pass cut short left.
+- **`lanes-pass-told.ts`**: the one line that pass says to a
+  living session of its own folder, once, and the file of who was
+  told.
+- **`lanes-pass-unrecorded.ts`**: what that pass does with the
+  folders no record speaks for: each said by the first pass that
+  finds it due, in a line of its own, and set aside by a pass on a
+  later day (UTC) where every pass between found it so, on a pass
+  whose node answered; a pass that doesn't find it due forgets the
+  saying, as does one stopped before its end, since each forgets
+  every saying as it begins, before it reads anything else, and
+  keeps again at its end those it holds to, and sets none aside
+  where it couldn't take them out; a folder put back where it
+  stood has no saying; one that stands down neither makes nor
+  forgets one, nor brings back one a whole pass forgot while it
+  ran; and one that holds no lock writes nothing of them.
