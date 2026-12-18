@@ -126,6 +126,12 @@ impl Reading {
         })
     }
 
+    /// What a daemon starting at `now`, in milliseconds, takes up: what
+    /// `path` keeps, else what the launcher kept under `shells`.
+    pub fn starting(path: &Path, shells: &Path, _now: i64) -> Self {
+        Self::read(path).unwrap_or_else(|| Self::from_shell(shells))
+    }
+
     /// What the launcher kept of Joel's reading before the daemon did, in
     /// any of the shell's own folders under `shells`: its landings-read.json,
     /// `{keys, at}`. Read once, when the daemon has kept nothing yet, so
@@ -765,6 +771,23 @@ pub fn kept_quiet(_records: &[Value]) -> usize {
     0
 }
 
+/// How many landings were last journalled as kept from To Try, each
+/// way: none where that way was never said.
+#[derive(Debug, Default)]
+pub struct HeldOff {
+    quiet: Option<usize>,
+    untold: Option<usize>,
+}
+
+impl HeldOff {
+    /// The journal's lines for `quiet` landings kept to Landed by their
+    /// kind and `untold` held off for what couldn't be read.
+    pub fn lines(&mut self, _quiet: usize, _untold: usize) -> Vec<String> {
+        let _ = (self.quiet, self.untold);
+        Vec::new()
+    }
+}
+
 /// Gives each landing in `records` its drawer, the same in Landed and in
 /// For You, as the shell once worked out for itself (Landed.js): who
 /// landed it and that it's a landing as its eyebrow; what landed as its
@@ -1284,6 +1307,77 @@ mod tests {
             ),
             "with no harness told: #1, which moved none of it, waits in To Try; #2, which \
              moved it, is held off and is the one counted untold; #4, no switch brought"
+        );
+    }
+
+    // Rows already risen stay until he clears them (DM2UB0, c98b3c51),
+    // so the turn is a time the daemon keeps, never one built in.
+    #[test]
+    fn the_turn_is_when_the_daemon_first_started_knowing_it_and_no_later_start_moves_it() {
+        let folder = std::env::temp_dir().join(format!("agents-turn-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the test's folder");
+        let (path, shells) = (folder.join("landed.json"), folder.join("shells"));
+        let before = json!({"read": {"s o#1 t": 5, "s o#2 t": null}, "withdrawn": {"s o#3 t": 6}});
+        fs::write(&path, before.to_string()).expect("what was kept before the rule");
+        let first = Reading::starting(&path, &shells, 1_000);
+        assert_eq!(
+            (first.quiet_from, first.at.len(), first.withdrawn.len()),
+            (Some(1_000), 2, 1),
+            "the first start that knows the rule doesn't turn at its own time, with what he \
+             read and what was withdrawn as kept"
+        );
+        assert_eq!(
+            Reading::starting(&path, &shells, 2_000),
+            first,
+            "a later start moved the turn, or lost what was kept"
+        );
+        let mut marked = first.clone();
+        marked.at.insert("s o#4 t".to_owned(), Some(7));
+        marked.write(&path).expect("a read of his kept");
+        assert_eq!(
+            Reading::read(&path).and_then(|kept| kept.quiet_from),
+            Some(1_000),
+            "keeping a read of his lost the turn"
+        );
+        let fresh = folder.join("fresh").join("landed.json");
+        let started = Reading::starting(&fresh, &shells, 3_000);
+        assert_eq!(
+            (started.quiet_from, Reading::read(&fresh)),
+            (Some(3_000), Some(started.clone())),
+            "a daemon that kept nothing yet doesn't turn at its start and keep that"
+        );
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+    }
+
+    #[test]
+    fn the_journal_says_each_count_held_off_once_and_again_only_as_it_changes() {
+        let quiet = |count: usize| {
+            format!("agents: landings said none or unmarked, kept to Landed: {count}")
+        };
+        let untold = |count: usize| {
+            format!("agents: a landing held off To Try, its harness or its files unread: {count}")
+        };
+        let mut said = HeldOff::default();
+        assert_eq!(
+            said.lines(0, 0),
+            [quiet(0), untold(0)],
+            "the first counts, none held off among them, aren't each said once"
+        );
+        assert_eq!(
+            said.lines(0, 0),
+            Vec::<String>::new(),
+            "counts that didn't change are said again"
+        );
+        assert_eq!(
+            said.lines(2, 0),
+            [quiet(2)],
+            "only the count that changed isn't said"
+        );
+        assert_eq!(
+            said.lines(2, 1),
+            [untold(1)],
+            "only the count that changed isn't said"
         );
     }
 
