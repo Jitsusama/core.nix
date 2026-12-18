@@ -402,10 +402,17 @@ QtObject {
                 const want = more => Object.assign({ along: more }, off, { side: head.side });
                 const told = (legs, more) => paced(lies, { chase: Object.assign({ legs,
                     pace: 2 }, more) });
-                const waits = { her: 300, left: 9000, waits: true, faces: 1 };
-                const one = Posts.shows(Waits.raised(Mail.relaid(from.packs.done, head.side,
-                    head.puppy), head.puppy.lifted), want("there waits to drop"),
-                told(head.legs, waits));
+                // Her plan a minute long, he'd be by her before she sits: he waits.
+                const waits = { her: 300, left: 60000, waits: true, faces: 1 };
+                const start = Waits.raised(Mail.relaid(from.packs.done, head.side,
+                    head.puppy), head.puppy.lifted);
+                const one = Posts.shows(start, want("there waits to drop"),
+                    told(head.legs, waits));
+                // From a third's middle she sits 5.67 s after he has packed, and sat
+                // by the corner 2.12 s (her rule, 2026-12-18): he can't beat her.
+                const runs = [5670, 2120].map(left => frames(Posts.shows(start,
+                    want("there waits to drop"), told(head.legs, Object.assign({}, waits,
+                        { left })))));
                 const again = Comes.climbs(lies, laidOn(d, e, {}), one.done.puppy,
                     { tiles: thirds, perch: from.perch, floor: tiles.floor });
                 const two = Posts.shows(one.done, want("there waits"), told(again.legs, waits));
@@ -425,12 +432,30 @@ QtObject {
                 const fell = dropped.filter(on => on.up < dropped[0].up - 12 && on.up > low + 12);
                 return { kinds: [kinds(head).join(), kinds(again).join()], side: head.side,
                     took: [dropped.length, frames(two).length, all.length, went.length],
+                    ran: runs.map(run => {
+                        const air = run.filter(on => [dropped[0].up, low, 0]
+                            .every(level => Math.abs(on.up - level) >= 12));
+                        const lit = run.findIndex(on => Math.abs(on.up - low) < 1);
+                        return [run.length, run.some(on => /Sat|Landing|Wag$/.test(on.pose)
+                            && on.up < -12), air.length > 0, Math.max(...air.map(on => on.x))
+                            - Math.min(...air.map(on => on.x)),
+                        run.slice(lit, lit + 4).map((on, nth, some) => (nth === 0 ? 0
+                            : Math.abs(on.x - some[nth - 1].x))).slice(1).join(),
+                        run[run.length - 1].x, run[run.length - 1].up];
+                    }),
                     held: [Math.max(...dropped.map(on => on.up)) - dropped[0].up,
                         Math.max(...fell.map(on => on.x)) - Math.min(...fell.map(on => on.x)),
                         two.done.puppy.pose.replace("puppyPosting", ""),
                         dropped.concat(all).some(on => /Springing/.test(on.pose)),
                         all[all.length - 1].x, all[all.length - 1].up] };
             });
+        expect("where her plan leaves him no wait, as on his laptop's thirds, he goes it in "
+            + "one run, 8.1 s up the stack and 7.4 to the next top: down from his drop at "
+            + "his race from the first frame, never sat, stood or hailing under her level, "
+            + "and in the air only in that fall, straight down; however soon she sits",
+            chained.map(way => way.ran),
+            [[[484, false, true, 0, "8,8,8", 44, 0], [484, false, true, 0, "8,8,8", 44, 0]],
+                [[442, false, true, 0, "8,8,8", 44, 0], [442, false, true, 0, "8,8,8", 44, 0]]]);
         expect("up a middle column's stack, and from its lower row to the next column's "
             + "top: to his row's end, a drop down the gap to the floor and along it, and "
             + "round from there by the edge with the shorter way, found anew as he waits",
@@ -441,9 +466,9 @@ QtObject {
             + "springs, waits sat on the floor and halts at his bag's place on her top",
             chained.map(way => way.held),
             [[10, 0, "Sat", false, 44, 0], [10, 0, "Sat", false, 44, 0]]);
-        expect("his set-off to sat on the floor is 5.4 s up the stack, under her climb's "
-            + "8.3 less his pack; from her whole on her top to his halt 5.2 s and 4.1, "
-            + "where his spring took 4.6 and 4.2",
+        expect("where he'd be by her before she sits he waits on the floor: 5.2 s from his "
+            + "set-off to sat there up the stack, and from her whole on her top to his "
+            + "halt 5.2 s and 4.1, where his spring took 4.6 and 4.2",
             chained.map(way => way.took), [[311, 14, 312, 278], [361, 14, 247, 252]]);
         const air = /Springing|Dropping|Squatting|Landing/;
         const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),

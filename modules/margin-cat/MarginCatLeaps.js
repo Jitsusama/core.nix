@@ -182,17 +182,23 @@ function quits(to) {
 function outward(to, way, how) {
     const bears = to.now.held !== null;
     const from = to.now.puppy.x;
+    // Landed running off its drop it's at its gallop from the first frame, no stand
+    // and no slow start (E6N55C, 2026-12-18): its way is one begun its run-up back,
+    // seen from where it landed on.
+    const back = how.runs ? Trots.HURRIES + Trots.SLOWS + Trots.QUICKENS : 0;
     const flip = x => from + way.out - x - Letters.SQUARE;
     const flipped = run => run.map(step => Object.assign({}, step, { x: flip(step.x) }));
     const paced = Object.assign(Rounds.gaited(bears, to), { stops: false, slowdown: to.slow,
-        turned: how.turned, trails: { from: Trots.HURRIES, pace: way.pace, within: how.within } });
+        turned: how.turned, trails: { from: Trots.HURRIES, pace: way.pace,
+            within: how.runs ? back : how.within } });
     const shim = Object.assign({}, to, {
         now: Object.assign({}, to.now,
             { puppy: Object.assign({}, to.now.puppy, { x: flip(from) }) }),
         screen: Object.assign({}, to.screen, { top: to.screen.top - how.up }) });
     const gaps = way.gaps.map(gap => ({ from: flip(gap.to) + Letters.SQUARE,
         to: flip(gap.from) + Letters.SQUARE, falls: gap.falls }));
-    return flipped(Follows.jumps(shim, flipped(Trots.way(from, way.out, paced)), gaps, bears))
+    const seen = Trots.way(from - back, way.out, paced).filter(step => step.x > from || !back);
+    return flipped(Follows.jumps(shim, flipped(seen), gaps, bears))
         .map(step => Object.assign({}, step, { y: step.y + how.up }));
 }
 
@@ -214,7 +220,7 @@ function skirts(to, told, up) {
         Rounds.about(to, Mail.TURNED.away);
     }
     const way = outward(to, { out: out.out, gaps: out.gaps, pace },
-        { turned, within: end.runs - to.now.puppy.x, up });
+        { turned, within: end.runs - to.now.puppy.x, up, runs: told.runs && !turned });
     const past = way.findIndex(step => step.x >= out.edge);
     const seen = past < 0 ? way : way.slice(0, past + 1);
     Rounds.stood(to, out.edge, 1);
@@ -276,7 +282,8 @@ function plays(to, chase, wait) {
         // Dropped to the floor on its way round, it goes round from there.
         if (leg.leaves) {
             flush();
-            skirts(to, Object.assign({}, chase, { legs: chase.legs.slice(-3) }), up);
+            skirts(to, Object.assign({}, chase, { legs: chase.legs.slice(-3),
+                runs: leg !== first }), up);
             return;
         }
         if (leg.hops) {
@@ -318,6 +325,24 @@ function plays(to, chase, wait) {
     }
 }
 
+// Its `chase` as plays() takes it: her as her plan said, by the frame.
+function chased(to, chase) {
+    const tick = Trots.TICK * to.slow;
+    return { legs: chase.legs, tick, her: { tick, out: chase.her,
+        pace: chase.pace ?? Trots.STEP, sits: Math.max(0, chase.left / tick) } };
+}
+
+// Whether its whole way round by the floor, begun now, has it by her no sooner than
+// she sits (lacks()): then it has no wait to spend on the floor and goes it in one
+// run, seen running all the way (E6N55C, 2026-12-18: "from the drop into his gallop
+// along the floor, out over the edge, no stand, no hail on the floor, no slow start").
+function through(to, chase) {
+    const told = chased(to, chase);
+    const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
+    plays(trial, told, 0);
+    return lacks(trial, 0, told.her) === 0;
+}
+
 // As she climbs it drops to the floor, the hop of its `chase`'s way round that
 // follows its run to its top's end (Comes.rounds), and gallops along the floor to
 // its run-up short of the screen's edge, where its way is found anew and it waits
@@ -355,10 +380,7 @@ function drops(to, chase) {
 // never nearer her than the bag's place on her top and never there
 // before her (lacks()).
 function goes(to, chase) {
-    const tick = Trots.TICK * to.slow;
-    const told = { legs: chase.legs, tick,
-        her: { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
-            sits: Math.max(0, chase.left / tick) } };
+    const told = chased(to, chase);
     let wait = 0;
     for (let more = 1; more > 0 && wait <= told.her.sits + Follows.BEAT; wait += more) {
         const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });

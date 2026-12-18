@@ -518,16 +518,19 @@ two dogs. Of two edges it takes the nearer.
 Up from a ground that reaches no edge, as the lower row of a stack in a
 middle column, it sprang a window's height beside the side. It never
 springs so far up: up is always by going round (E6N55C, 2026-12-18).
-As she sets off it hurries to its row's end, drops forward off it down
-the gap there to the floor (`Hops.sinks`, `Leaps.drops`), lands
-running and gallops along the floor to its run-up short of the
-screen's edge, the last place in sight before its round, where it
-sits and looks up at her; its way is found anew from the floor, and
-once she's whole on her top it's out over the edge and in at her
-level as from any ground. On his laptop's thirds that is 5.4 s from
-its set-off to sat on the floor, after 2.5 s of packing, where her
-climb takes 8.3 s; and from her whole on her top to its halt by her
-5.2 s up the stack, where its spring took 4.6. Stopped short of its
+As she sets off it goes to its row's end, drops forward off it down
+the gap there to the floor (`Hops.sinks`), lands at its race with no
+stand and no slow start, and is out over the screen's edge and in at
+her level in one run, seen running all the way but its time off the
+glass (`Leaps.through`): no sit, no stand and no hail under her level.
+On his laptop's thirds that run is 8.1 s after 2.5 s of packing, so
+with her set off from the middle of her column, whole on her top at
+6.1 s, it's by her 4.5 s after, where its spring took 4.6; with her
+sat by the corner, up at 4.2 s, 6.3 s after. Only where it would be
+by her before she sits does it wait: on the floor, at its run-up
+short of the screen's edge, the last place in sight before its round
+(`Leaps.drops`), sat and looking up at her, its way found anew from
+there, and out once she's whole on her top. Stopped short of its
 row's end for her, she on its ground yet, it waits there and goes the
 whole way once she's up. Where her own top reaches no edge either, and
 down a middle column's stack, it hops yet:
