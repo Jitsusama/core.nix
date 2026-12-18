@@ -513,7 +513,11 @@ under 0.3 s nor over 0.8 (`Leaps.HIDES`): 0.8 s between his laptop's
 two rows on his halves and where it bounds from a stack alone, its
 bolt taking longer than that over either height,
 since out at the foot and in at the head a fifth of a second later is
-two dogs. Of two edges it takes the nearer. A stack in a middle column
+two dogs. Of two edges it takes the nearer. Off her ground, or whole
+past her top's end, it's drawn anywhere across the screen
+(`MarginCatLedge.qml`'s `reach`): waiting on the next column's top to
+go round down, it was cut away at her top's end, gone five seconds (a
+real niri, 2026-12-18). A stack in a middle column
 has no way to an edge from its lower row, and there it hops yet:
 
 - Down or up its own column it goes to the column's end that's the
