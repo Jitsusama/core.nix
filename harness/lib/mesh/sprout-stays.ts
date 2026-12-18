@@ -12,16 +12,26 @@
  * of a node from before the word, and of a start that would land on
  * a machine made to be emptied.
  *
+ * The program is known by its file's name, never by the whole word
+ * it is run by: a sprout runs the build its machine's node runs, by
+ * that build's whole path, and one the search path finds by name
+ * where the node names none. A word put in only for the one spelling
+ * would go unsaid on the other, and the start would begin without it.
+ *
  * In a file of its own because sprout.ts is at its length: the word
  * is put into the arguments as the program is run, and a parser's
  * refusal of it is read from that run.
  */
 
+import { basename } from "node:path";
 import { WHY_MOST, whyOf } from "./presence-stays.ts";
 import { knowsNo, type RunProgram } from "./sprout.ts";
 
 /** The flag mycelium takes a sprout's word that its session stays under. */
 const STAYS_FLAG = "--stays";
+
+/** The file's name of the program a sprout is asked of, however it is run. */
+const MYCELIUM = "mycelium";
 
 /** How many of `mycelium sprout`'s arguments stand before its flags. */
 const BEFORE_FLAGS = ["sprout", "-o", "json"].length;
@@ -73,7 +83,7 @@ export function sayingStays(
 	let unknown = false;
 	return {
 		run: async (program, args, options) => {
-			if (program !== "mycelium" || args[0] !== "sprout") {
+			if (basename(program) !== MYCELIUM || args[0] !== "sprout") {
 				return run(program, args, options);
 			}
 			const ran = await run(

@@ -49,6 +49,57 @@ describe("a sprout that says why its session stays", () => {
 		]);
 	});
 
+	it("says it to the node's own build, run by its whole path", async () => {
+		const { run, asked } = answering({ code: 0, stdout: STARTED, stderr: "" });
+		const stays = sayingStays(run, WHY);
+		const build = "/nix/store/0a1b2c-mycelium-1.2.3/bin/mycelium";
+
+		await stays.run(build, ["sprout", "-o", "json", "--", "tea"], {
+			cwd: "/work",
+			timeoutMs: 1000,
+		});
+
+		expect(asked[0]?.program, "the build it was asked of").toBe(build);
+		expect(asked[0]?.args).toEqual([
+			"sprout",
+			"-o",
+			"json",
+			`--stays=${WHY}`,
+			"--",
+			"tea",
+		]);
+	});
+
+	it("knows that build took no such word", async () => {
+		const { run } = answering({
+			code: 2,
+			stdout: "",
+			stderr: "error: unexpected argument '--stays' found\n",
+		});
+		const stays = sayingStays(run, WHY);
+
+		await stays.run(
+			"/nix/store/0a1b2c-mycelium-1.2.3/bin/mycelium",
+			["sprout", "-o", "json", "--", "tea"],
+			{ cwd: "/work", timeoutMs: 1000 },
+		);
+
+		expect(stays.unknown(), "it knows the word was turned away").toBe(true);
+	});
+
+	it("says nothing to another program of the same build", async () => {
+		const { run, asked } = answering({ code: 0, stdout: "", stderr: "" });
+		const stays = sayingStays(run, WHY);
+
+		await stays.run(
+			"/nix/store/0a1b2c-mycelium-1.2.3/bin/mycelium-node",
+			["sprout", "-o", "json"],
+			{ cwd: "/work", timeoutMs: 1000 },
+		);
+
+		expect(asked[0]?.args).toEqual(["sprout", "-o", "json"]);
+	});
+
 	it("says nothing where the call gives no word", async () => {
 		const { run, asked } = answering({ code: 0, stdout: STARTED, stderr: "" });
 		const stays = sayingStays(run, undefined);
