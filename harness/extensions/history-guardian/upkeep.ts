@@ -23,7 +23,14 @@
  * another program, or with the git folder named some other way. Such
  * a command is held as one in a shared store, in any repository,
  * since letting it by on a guess is the loss the guard is there for.
- * Its way on is the plain form, `git -C PATH gc`, which is read.
+ * Its way on is the plain form, `git -C` with the path written out.
+ *
+ * Two variables are read, since a session keeps its scratch under
+ * one and is told to: `$TMPDIR` and `$HOME`, opening a path, for the
+ * value a command of the session starts with. Only where that value
+ * is the one the shell will hand git: the line itself names the
+ * variable nowhere else, and no sandbox is asked, which hands its
+ * commands folders of its own.
  *
  * Not read, as with every command the history guards hold: the words
  * as quoted data (`bash -c 'git gc'`), in a script's file, or behind
@@ -32,16 +39,20 @@
  */
 
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import {
 	type SimpleCommand,
 	tokenize,
 	type Word,
 } from "../../lib/command/index.ts";
 import { detectStoreUpkeep } from "../../lib/core/internal/guardian/history-gate.ts";
+import { type SessionRef, sessionEnv } from "../../lib/core/session/index.ts";
 import { gitFolderAbove } from "../../lib/core/work/git-folder-above.ts";
 import type { KeptRefusal } from "../../lib/guardian/apply.ts";
+import { askedSandbox } from "../../lib/internal/fence/fence-stage.ts";
 import { errnoOf } from "../../lib/internal/files/errno.ts";
+import { SANDBOX_NAMES } from "../../lib/internal/sandbox/sandbox.ts";
+import { offeredShellEnvironment } from "../../lib/internal/shell/environment.ts";
 import { movedTo } from "../../lib/mesh/rewrite.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 import { joinedBy } from "./aside.ts";
@@ -86,6 +97,18 @@ const TAKES_A_WORD = new Set([
 	"--work-tree",
 ]);
 
+/** The variables read where one opens a path: where a session's scratch and home lie. */
+const READ_FOR_A_FOLDER = ["TMPDIR", "HOME"] as const;
+
+/** A variable opening a word, plain or in braces, with a path after it or nothing. */
+const OPENS_WITH_A_VARIABLE = /^\$(?:(\w+)|\{(\w+)\})(?=\/|$)/;
+
+/** What the shell would split or work out in a value handed on unquoted. */
+const SPLIT_BY_THE_SHELL = /[\s*?[\]{}~$`\\'"]/;
+
+/** The variables a line's paths may open with, each with its folder. */
+type Folders = ReadonlyMap<string, string>;
+
 /** Said as a list: one, two joined by and, more with commas before it. */
 const SAID_TOGETHER = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
@@ -112,18 +135,37 @@ export function upkeepNamed(skeleton: string): string[] {
 }
 
 /**
+ * What a command of the session starts with: the session's own
+ * environment with what the extensions offer its shell laid over it,
+ * as the shell lays it. Nothing where no session is to be read.
+ */
+export function startsWith(session?: SessionRef): NodeJS.ProcessEnv {
+	try {
+		return {
+			...sessionEnv(session).snapshot(),
+			...offeredShellEnvironment(),
+		};
+	} catch {
+		return {};
+	}
+}
+
+/**
  * The upkeep on `command` that would act on a shared store when the
- * line runs in `cwd`, or null where it holds none or each would run
- * in a clone that keeps no linked trees.
+ * line runs in `cwd`, started with `env`, or null where it holds none
+ * or each would run in a clone that keeps no linked trees.
  */
 export function storeUpkeep(
 	command: string,
 	cwd: string | undefined,
+	env: NodeJS.ProcessEnv = {},
 ): StoreUpkeep | null {
 	const skeleton = stripShellData(stripHeredocBodies(command));
 	const named = upkeepNamed(skeleton);
 	if (named.length === 0) return null;
-	const read = NAMES_ITS_STORE.test(skeleton) ? [] : placed(command, cwd);
+	const read = NAMES_ITS_STORE.test(skeleton)
+		? []
+		: placed(command, cwd, foldersRead(command, env));
 	// A word the skeleton names and no command read holds is written
 	// where the folder can't be followed, so every one is held.
 	if (!named.every((words) => read.some((one) => one.words === words))) {
@@ -150,7 +192,11 @@ export function storeUpkeep(
  * since a `cd` that failed left it where it was and what follows a
  * `;` runs all the same.
  */
-function placed(command: string, cwd: string | undefined): Placed[] {
+function placed(
+	command: string,
+	cwd: string | undefined,
+	folders: Folders,
+): Placed[] {
 	const line = tokenize(command);
 	if (!line.supported) return [];
 	const found: Placed[] = [];
@@ -166,7 +212,7 @@ function placed(command: string, cwd: string | undefined): Placed[] {
 		if (first === undefined || last === undefined) continue;
 		if (MOVES.has(first.text)) {
 			const moved = run.map((dir) =>
-				first.text === "cd" ? goneTo(dir, rest) : undefined,
+				first.text === "cd" ? goneTo(dir, rest, folders) : undefined,
 			);
 			const after = line.connectors.find(
 				({ span }) => span.start >= one.span.end,
@@ -183,7 +229,9 @@ function placed(command: string, cwd: string | undefined): Placed[] {
 		if (words === null) continue;
 		found.push({
 			words,
-			places: isPlainGit(one, first) ? pointedBy(rest, run) : [undefined],
+			places: isPlainGit(one, first)
+				? pointedBy(rest, run, folders)
+				: [undefined],
 		});
 	}
 	return found;
@@ -203,7 +251,11 @@ function isPlainGit(one: SimpleCommand, first: Word): boolean {
  * Where git's own `-C` options send it from each of `run`: the words
  * between `git` and its verb, each `-C` moving on from the last.
  */
-function pointedBy(args: readonly Word[], run: readonly Place[]): Place[] {
+function pointedBy(
+	args: readonly Word[],
+	run: readonly Place[],
+	folders: Folders,
+): Place[] {
 	let places = [...run];
 	for (let at = 0; at < args.length; at += 1) {
 		const option = args[at]?.text ?? "";
@@ -212,7 +264,7 @@ function pointedBy(args: readonly Word[], run: readonly Place[]): Place[] {
 		if (option !== "-C") continue;
 		at += 1;
 		const to = args.slice(at, at + 1);
-		places = places.map((dir) => goneTo(dir, to));
+		places = places.map((dir) => goneTo(dir, to, folders));
 	}
 	return places;
 }
@@ -222,8 +274,8 @@ function pointedBy(args: readonly Word[], run: readonly Place[]): Place[] {
  * or undefined where the shell works it out or `dir` is not known
  * and the path leans on it.
  */
-function goneTo(dir: Place, words: readonly Word[]): Place {
-	const paths = words.map(asWritten);
+function goneTo(dir: Place, words: readonly Word[], folders: Folders): Place {
+	const paths = words.map((word) => asWritten(word, folders));
 	return paths.every((path) => path !== undefined)
 		? movedTo(dir, paths)
 		: undefined;
@@ -233,14 +285,51 @@ function goneTo(dir: Place, words: readonly Word[]): Place {
  * A word as the shell hands it on where that is what is written, its
  * quotes taken off, or undefined where the shell works it out. A
  * tilde in quotes is left as it is by the shell and read as home
- * once they are off, so that word is not read.
+ * once they are off, so that word is not read. A variable of
+ * `folders` opening the word is written out as its folder, bare or
+ * in double quotes; what follows it is read as the rest is.
  */
-function asWritten(word: Word): string | undefined {
-	if (word.quoting === "none") return word.text;
+function asWritten(word: Word, folders: Folders): string | undefined {
+	if (word.quoting === "none") return opened(word.text, folders);
 	if (word.quoting === "mixed") return undefined;
 	const inner = word.text.slice(1, -1);
 	if (inner.startsWith("~")) return undefined;
-	return word.quoting === "double" && /[$`\\]/.test(inner) ? undefined : inner;
+	if (word.quoting === "single") return inner;
+	const path = opened(inner, folders);
+	const rest =
+		path === inner ? inner : inner.replace(OPENS_WITH_A_VARIABLE, "");
+	return /[$`\\]/.test(rest) ? undefined : path;
+}
+
+/** `text` with a variable of `folders` that opens it written out as its folder. */
+function opened(text: string, folders: Folders): string {
+	const [whole, plain, braced] = OPENS_WITH_A_VARIABLE.exec(text) ?? [];
+	const folder = folders.get(plain ?? braced ?? "");
+	return whole === undefined || folder === undefined
+		? text
+		: `${folder}${text.slice(whole.length)}`;
+}
+
+/**
+ * The variables a path on `command` may open with, each with the
+ * folder the shell will write it out as. None in a sandbox, whose
+ * commands are handed a temporary folder of its own and only the
+ * variables it keeps. Not one the line names anywhere but to read it,
+ * since a line that sets, exports or unsets it hands git another. Not
+ * one whose value the shell would split or work out, or that is no
+ * whole path.
+ */
+function foldersRead(command: string, env: NodeJS.ProcessEnv): Folders {
+	const folders = new Map<string, string>();
+	if (askedSandbox(env, SANDBOX_NAMES).name !== undefined) return folders;
+	for (const name of READ_FOR_A_FOLDER) {
+		const folder = env[name];
+		if (!folder || !isAbsolute(folder) || SPLIT_BY_THE_SHELL.test(folder))
+			continue;
+		if (new RegExp(`(?<!\\$|\\$\\{)\\b${name}\\b`).test(command)) continue;
+		folders.set(name, folder);
+	}
+	return folders;
 }
 
 /**
@@ -267,11 +356,15 @@ function sharesStore(dir: string): boolean {
  */
 export function upkeepRefused({ words, unread }: StoreUpkeep): KeptRefusal {
 	const said = SAID_TOGETHER.format(words.map((one) => `\`${one}\``));
-	const plain = (words[0] ?? "git gc").replace(/^git /, "git -C PATH ");
+	const plain = (to: string) =>
+		(words[0] ?? "git gc").replace(/^git /, `git -C ${to} `);
 	const where = unread
 		? "where this would run can't be read from the line, so it is held as one"
 		: "the repository this would run in keeps linked trees or is one";
-	const way = `It waits on nobody's yes, the person's included. For a clone that keeps no linked trees, name the folder to git on a step of its own (\`${plain}\`) and it runs. Otherwise carry on without it: upkeep the machine's own does not meet goes to the network as a need about git upkeep (mesh_send to: need).`;
+	const named = unread
+		? `write its folder out to git on a step of its own, with no variable or substitution in the path (\`${plain("/its/folder")}\`), and it runs`
+		: `name the folder to git on a step of its own (\`${plain("PATH")}\`) and it runs`;
+	const way = `It waits on nobody's yes, the person's included. For a clone that keeps no linked trees, ${named}. Otherwise carry on without it: upkeep the machine's own does not meet goes to the network as a need about git upkeep (mesh_send to: need).`;
 	return {
 		title: "Upkeep of a Shared Store",
 		reason: `History guard: nothing on this line ran, for its ${said}. The machine does the upkeep of a git store that several trees share, and ${where}: there it can drop objects another tree or a clone still reads, and nothing brings them back.`,
