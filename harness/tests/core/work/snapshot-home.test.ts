@@ -11,15 +11,13 @@
 
 import { execFile } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
-	symlinkSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -34,20 +32,20 @@ import {
 	type FromHome,
 	snapshotFromHome,
 } from "../../../lib/core/work/snapshot-home.ts";
+import { withoutGitSettings } from "../../support/git-fixture.ts";
 
 const REMOTE = "https://github.com/harbour/quay.git";
 const ROW = ["--host", "github.com"];
 
-/** Git with no settings of the machine's, as one writer. */
+/** Git with none of the machine's settings. */
 const ENV = {
-	...process.env,
+	...withoutGitSettings(process.env),
 	GIT_CONFIG_GLOBAL: "/dev/null",
 	GIT_CONFIG_SYSTEM: "/dev/null",
-	GIT_AUTHOR_NAME: "Ada",
-	GIT_AUTHOR_EMAIL: "ada@example.test",
-	GIT_COMMITTER_NAME: "Ada",
-	GIT_COMMITTER_EMAIL: "ada@example.test",
 };
+
+/** Who writes the stand-in host's commits. */
+const AS_ADA = ["-c", "user.name=Ada", "-c", "user.email=ada@example.test"];
 
 /** A command run for real, answered as an exec answers. */
 const real: Exec = (command, args) =>
@@ -60,6 +58,10 @@ const real: Exec = (command, args) =>
 			});
 		});
 	});
+
+/** Whether anything lies at `path`. */
+const lies = (path: string) =>
+	statSync(path, { throwIfNoEntry: false }) !== undefined;
 
 let root: string;
 let host: string;
@@ -76,7 +78,7 @@ async function git(folder: string, ...args: string[]): Promise<string> {
 }
 
 beforeEach(async () => {
-	root = mkdtempSync(join(tmpdir(), "snapshot-home-"));
+	root = await mkdtemp(join(tmpdir(), "snapshot-home-"));
 	host = join(root, "host.git");
 	scratch = join(root, "scratch");
 	stores = join(root, "stores");
@@ -86,7 +88,7 @@ beforeEach(async () => {
 	const commit = async (text: string) => {
 		writeFileSync(join(made, "fix.txt"), text);
 		await git(made, "add", "fix.txt");
-		await git(made, "commit", "-q", "-m", `say ${text.trim()}`);
+		await git(made, ...AS_ADA, "commit", "-q", "-m", `say ${text.trim()}`);
 		return git(made, "rev-parse", "HEAD");
 	};
 	first = await commit("one\n");
@@ -96,7 +98,7 @@ beforeEach(async () => {
 	await git(host, "config", "uploadpack.allowAnySHA1InWant", "true");
 });
 
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => rm(root, { recursive: true, force: true }));
 
 /** What the node does with the file the act's program left. */
 type Lands = "whole" | "never" | "spoiled";
@@ -113,12 +115,15 @@ function road(more: { row?: string[]; lands?: Lands } = {}) {
 		},
 		acts: async (words): Promise<Ran> => {
 			asked.push(words);
-			const hands = mkdtempSync(join(root, "hands-"));
+			const hands = join(root, `hands-${asked.length}`);
+			const folder = join(root, `act-${asked.length}`);
+			mkdirSync(hands);
+			mkdirSync(folder);
 			const ended = await carryAtHome(
 				{
 					exec: real,
 					record: (line) => record.push(line),
-					folder: mkdtempSync(join(root, "act-")),
+					folder,
 					hands,
 					address: () => host,
 					settings: [],
@@ -130,7 +135,7 @@ function road(more: { row?: string[]; lands?: Lands } = {}) {
 				return { code: ended.code, stdout: "", stderr };
 			}
 			const file = handedFrom(ended.out)?.file ?? "";
-			const awaits = existsSync(join(scratch, "awaited", "kestrel", file));
+			const awaits = lies(join(scratch, "awaited", "kestrel", file));
 			if (awaits && more.lands !== "never") {
 				const bytes = readFileSync(join(hands, file));
 				if (more.lands === "spoiled") {
@@ -167,7 +172,7 @@ const why = (went: Awaited<ReturnType<ReturnType<typeof asking>>>) =>
 const left = () =>
 	["awaited", "bulk"]
 		.map((folder) => join(scratch, folder, "kestrel"))
-		.flatMap((folder) => (existsSync(folder) ? readdirSync(folder) : []));
+		.flatMap((folder) => (lies(folder) ? readdirSync(folder) : []));
 
 describe("a snapshot's commit fetched by the machine that made this one", () => {
 	it("is laid in a store of its own, asked by the commit's page, and leaves nothing in the scratch", async () => {
@@ -224,9 +229,8 @@ describe("a snapshot's commit fetched by the machine that made this one", () => 
 			const { made, asked } = road();
 			const elsewhere = join(root, "elsewhere");
 			mkdirSync(elsewhere);
-			mkdirSync(join(scratch, "bulk"), { recursive: true });
-			if (folder === "bulk") rmSync(join(scratch, "bulk"), { recursive: true });
-			symlinkSync(elsewhere, join(scratch, folder));
+			if (folder !== "bulk") mkdirSync(join(scratch, "bulk"));
+			await symlink(elsewhere, join(scratch, folder));
 
 			const went = await asking(made)(REMOTE, second);
 
@@ -263,7 +267,7 @@ describe("a snapshot's commit fetched by the machine that made this one", () => 
 		);
 		expect(left()).toEqual([]);
 		expect(
-			existsSync(join(stores, "github.com", "harbour", "quay.git")),
+			lies(join(stores, "github.com", "harbour", "quay.git")),
 			"no store is made for a commit that was not laid",
 		).toBe(false);
 	});
