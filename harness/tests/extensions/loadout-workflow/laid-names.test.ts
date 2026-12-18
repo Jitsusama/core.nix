@@ -4,35 +4,22 @@
  * last one did.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	renameSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	formatSkillsForPrompt,
 	loadSkillsFromDir,
 	type Skill,
 } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { laidNames } from "../../../extensions/loadout-workflow/laid-names.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 
-const made: string[] = [];
-afterEach(() => {
-	for (const folder of made.splice(0)) {
-		rmSync(folder, { recursive: true, force: true });
-	}
-});
+const scratch = scratchFolder("laid-names-");
 
 /** A machine's store and the folder its node keeps the link in. */
 function machine() {
-	const root = mkdtempSync(join(tmpdir(), "laid-names-"));
-	made.push(root);
+	const root = scratch();
 	mkdirSync(join(root, "profiles"));
 	const link = join(root, "profiles", "node-harness");
 	return {
@@ -41,11 +28,10 @@ function machine() {
 		/** A build of the harness in the store, holding `skills`. */
 		build: (name: string, skills: readonly string[]) =>
 			harnessAt(join(root, "store", name), skills),
-		/** The node lays `build`: a link made anew and moved into place. */
+		/** The node lays `build`: its link leads there from now on. */
 		lay(build: string) {
-			const next = `${link}.next`;
-			symlinkSync(build, next);
-			renameSync(next, link);
+			rmSync(link, { force: true });
+			symlinkSync(build, link);
 		},
 	};
 }
