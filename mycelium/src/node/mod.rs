@@ -9697,7 +9697,7 @@ impl<S: Store> Shared<S> {
             saturation: Arc::default(),
             health: keep_own_health(health),
             stops_starts: stops_starts::Slot::default(),
-            built: Arc::default(),
+            built: Arc::new(daemon::Built::unrested(&[kinds::LEAVES])),
             receptors: held,
             stimuli,
             sensing,
