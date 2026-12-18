@@ -268,7 +268,7 @@ launcher/ReadyRows.qml words 2 whySaid(why, answer)
 launcher/Session.qml key 1 choice.option
 launcher/Session.qml key 2 picked.option
 launcher/Session.qml words 1 whySaid
-launcher/StartsLeft.js address 1 address
+launcher/StartsLeft.js address 2 address
 launcher/StartsLeft.qml words 1 Kept.failedSaid("the starts kept", FileViewError.toString(error))
 launcher/TalkReceipts.js address 2 to
 launcher/TalkReceipts.js key 2 one.talk

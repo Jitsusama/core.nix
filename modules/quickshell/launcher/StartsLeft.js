@@ -19,7 +19,9 @@
 // his reads it: Return on its row, which goes to it, a Talk he sends it, a
 // line he types in its own window (typedIn), or his d. The keys staying in
 // its window read nothing; it then gains `there`, when he was at it, which
-// its row says (wentTo). Where no card is drawn, as on his laptop, that notice was only
+// its row says (wentTo). A row that goes with no key of his on it, as its
+// cell is reached elsewhere or ends, says why in the journal (goneSaid).
+// Where no card is drawn, as on his laptop, that notice was only
 // counted and then kept in History, which offers no Go To, so the cell
 // opened from Agents alone (a VM set as his machine, 2026-12-16). `far` is
 // true for one on another machine, which a link down hides without ending.
@@ -193,10 +195,13 @@ function roadOf(address, returning) {
 // it went, of the cell at `address`: the row named as the lines that count
 // For You's rows name it, by its feed and its key (held). The count of
 // what's to look at moved in the journal with no line saying why (the row
-// that left his count unwritten, 18 December).
+// that left his count unwritten, 18 December). "ended" is a cell whose
+// session stands no more (standing), which no key of his took at all.
 const WENT = {
     reached: address => "launcher: the row of a cell he left goes from For You, since a key "
-        + `of his elsewhere than the row reached its cell: given:on:waiting:started:${address}`
+        + `of his elsewhere than the row reached its cell: given:on:waiting:started:${address}`,
+    ended: address => "launcher: the row of a cell he left goes from For You, since its "
+        + `session has ended: given:on:waiting:started:${address}`
 };
 
 // What the journal says of each cell left that `kept` holds and `next` holds

@@ -1,10 +1,12 @@
 // The starts Joel gave Start New Work, each kept from his Return until it's
 // seen through (StartsLeft.js says why, and what each is), and what For You
 // holds of them: the cells he left until a key of his reads each, and the
-// starts that failed until he starts one again or clears it. Kept in the shell's
-// state folder so a shell started again, as every update starts it, still
-// holds them: a cell started a minute before an update is as left after it
-// as before, and one still coming up then is watched on.
+// starts that failed until he starts one again or clears it. A cell's row
+// that goes with no key of his on it, since a key of his reached its cell
+// elsewhere or its session ended, says why in the journal (leaves). Kept in
+// the shell's state folder so a shell started again, as every update starts
+// it, still holds them: a cell started a minute before an update is as left
+// after it as before, and one still coming up then is watched on.
 //
 // The file is read as the shell starts and again as another shell writes
 // it, as the one a switch hands over to or from does (followed), and
@@ -126,9 +128,9 @@ Scope {
 
     // The cell `one` is up and he was told so rather than taken to it.
     // Those whose cells have ended since go as it comes, so the file never
-    // grows by what nothing lists.
+    // grows by what nothing lists, and the journal says each row gone so.
     function left(one) {
-        keep(StartsLeft.left(StartsLeft.standing(held, sessions()), one));
+        leaves(StartsLeft.left(StartsLeft.standing(held, sessions()), one), "ended");
     }
 
     // A key of his read the cell at `address`: he went to it from here, said
@@ -158,17 +160,18 @@ Scope {
     }
     // Judged as he opens the launcher, where he'd meet them, and only once
     // the sessions are heard, since before that none is here and each would
-    // go: a cell left that has ended is held no more, and one whose machine
-    // can't be reached stays, said out of reach. One he went to and typed
-    // nothing in is drawn unread, which the journal says each opening, by its
-    // row and when he was there, so an hour counts those he met so.
+    // go: a cell left that has ended is held no more, which the journal says
+    // of its row (leaves), and one whose machine can't be reached stays, said
+    // out of reach. One he went to and typed nothing in is drawn unread,
+    // which the journal says each opening, by its row and when he was there,
+    // so an hour counts those he met so.
     function judged() {
         if (!Sessions.heard)
             return;
         typed();
         if (cells && Date.now() - keysSince >= ForYouKeys.STAYED)
             seen();
-        keep(StartsLeft.standing(held, sessions()));
+        leaves(StartsLeft.standing(held, sessions()), "ended");
         const out = StartsLeft.away(held, sessions());
         if (JSON.stringify(out) !== JSON.stringify(away))
             away = out;
