@@ -157,6 +157,9 @@
   # sign, make and join an image, lay the data snapshot, sign carried
   # objects and read the provider's state, each an act that machine
   # declares (modules/gcp-provider/acts/acts.sh says what each takes).
+  # An image is signed for and made only by hashes one of the keys in
+  # `hashesSigners` signed, read from `hashesBucket`, which a machine
+  # given `gcpImage` names.
   gcpProviderActs = pkgs: settings: pkgs.callPackage ./modules/gcp-provider/acts/package.nix settings;
 
   # How it starts the node on such a machine: `core.lib.nodeStarts pkgs

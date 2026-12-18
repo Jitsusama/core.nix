@@ -11,18 +11,39 @@
 # asker says reaches a shell, and no answer quotes a refused value back,
 # since a model reads the refusal and the value came from one:
 #
-#   image-sign     {name, sha256, md5}            -> {url}
-#   image-make     {name, sha256, md5, landed}    -> {image, id}
+#   image-sign     {name, hashes}                 -> {url}
+#   image-make     {name, hashes, landed}         -> {image, id}
 #   image-join     {image, id, list}              -> {sha256, line}
 #   world-snapshot {name, id, was}                -> {sha256}
 #   carry-urls     {verb, objects}                -> {urls: [{object, url}]}
 #   state          {files, last?}                 -> {FILE: {sha256, bytes, text}}
 #   cloud-list     {kind, name?}                  -> {kind, items}
 #
-# image-sign and image-make are gcp-image's sign and make, on a hashes
-# folder this writes from the asker's sha256 and md5: the tarball is
-# built and sent by the asker, who holds no account, through the one
-# signed PUT. make logs to `made`, a log of its own, never to the list a
+# image-sign and image-make are gcp-image's sign and make, on the
+# hashes a build of the image wrote (modules/gcp-image/image.nix): the
+# tarball is built and sent by the asker, who holds no account, through
+# the one signed PUT, but what it must hash to is never the asker's
+# word. An ask names the hashes by their store path, `hashes`, and the
+# act reads that path's sha256 and md5 only where the machine's own
+# signers vouch for it:
+#
+# - The path's narinfo and nar are read from the one bucket the
+#   machine names, by its own account, into a store of this run's own.
+#   No other store is asked, the machine's own among them, so a path
+#   its asker could lay there is never the one read.
+# - Nix takes the path into that store only where one of the keys the
+#   machine names signed it and its bytes are the ones signed, read
+#   with no setting of the machine's or its asker's: only those keys
+#   count, not the public cache's and not a key the machine signs by.
+# - A path named by its content is refused, since Nix takes one with
+#   no signature and any account can make one.
+# - The path holds the image's own name beside its hashes, and that
+#   name is the ask's, so the hashes of one image make no other.
+#
+# What that leaves is the signers': a signature says the bytes at a
+# path are what its build wrote, so the hashes are an image's own only
+# while nothing but a signer's build of an image is put in that bucket.
+# make logs to `made`, a log of its own, never to the list a
 # make of a machine boots by: only image-join adds a line there, the
 # made log's own line for that image and id, where the make logged it
 # good and the list is still the one its asker read (`list`, its
@@ -58,6 +79,11 @@ gcp_image=${GCP_PROVIDER_ACT_GCP_IMAGE?package.nix names gcp-image, or says ther
 family=${GCP_PROVIDER_ACT_FAMILY?package.nix names the images family}
 labels=${GCP_PROVIDER_ACT_LABELS?package.nix names the images labels}
 checkout=${GCP_PROVIDER_ACT_CHECKOUT?package.nix names the checkout make reads main in}
+# The keys one of which must have signed an image's hashes, each as Nix
+# names a key it trusts, and the bucket the hashes are read from, or
+# none of either, where no image is signed for or made.
+hashes_signers=${GCP_PROVIDER_ACT_HASHES_SIGNERS?package.nix names the keys that sign hashes, or none}
+hashes_bucket=${GCP_PROVIDER_ACT_HASHES_BUCKET?package.nix names the bucket hashes are read from, or none}
 # The machine's git, or the one on the path: never one the asker's
 # surroundings name, since it is what make judges a commit landed by.
 if [[ -n "${GCP_PROVIDER_ACT_GIT?package.nix names the git make runs, or says none}" ]]; then
@@ -90,6 +116,9 @@ input_most=65536
 state_most=200000
 # The most objects one carry ask names.
 objects_most=100
+# The most bytes of a narinfo or a nar of an image's hashes: the folder
+# is three short lines, its nar under a kibibyte.
+hashes_most=65536
 
 refuse() {
   printf 'gcp-provider-act: %s\n' "$1" >&2
@@ -109,8 +138,8 @@ asked as an act, its ask as JSON on standard input
 USAGE
   gcp-provider-act VERB < ASK
 
-  image-sign      {"name","sha256","md5"}
-  image-make      {"name","sha256","md5","landed",
+  image-sign      {"name","hashes"}
+  image-make      {"name","hashes","landed",
                    "walker"}
   image-join      {"image","id","list"}
   world-snapshot  {"name","id","was"}
@@ -121,6 +150,9 @@ USAGE
                    "name"}
 
   Each answers one JSON object on standard output.
+  hashes is the store path of the image's hashes,
+  taken only where this machine's signers signed
+  it.
   state reads images.jsonl, made.jsonl, the data
   snapshot, stops and openings, and no other file
   of the provider's state.
@@ -177,6 +209,8 @@ sha_of() {
 image_name='[a-z][-a-z0-9]{0,61}[a-z0-9]'
 sha256_shape='[0-9a-f]{64}'
 md5_shape='[A-Za-z0-9+/]{22}=='
+# The hash a store path opens with, 32 of Nix's base-32 digits.
+store_hash='[0-9a-df-np-sv-z]{32}'
 
 image_named() {
   local name
@@ -185,15 +219,92 @@ image_named() {
   printf '%s' "${name}"
 }
 
-# The hashes folder gcp-image reads, written from the ask.
+# Reads object $1 of the hashes bucket into file $2, as the account,
+# its first bytes alone: one longer than a hashes folder's is no such
+# folder's. The bucket holding none is the asker's to wait out, a
+# refusal; any other failure is the cloud's.
+fetched() {
+  local object=$1 into=$2 said status
+  said=$(mktemp)
+  status=0
+  # gcloud's status is kept through the cut: head ends it early only
+  # on an object past the bound, which is refused below by its length.
+  gcloud storage cat "gs://${hashes_bucket}/${object}" </dev/null 2>"${said}" |
+    head -c "$((hashes_most + 1))" >"${into}" || status=$?
+  (($(wc -c <"${into}") <= hashes_most)) ||
+    refuse "the signers' bucket holds more under that path than an image's hashes are"
+  ((status == 0)) && return 0
+  [[ "$(<"${said}")" != *'matched no objects'* ]] ||
+    refuse "the signers' bucket holds no such hashes: no signer has put that path"
+  failed "gcloud's read of the signers' bucket failed"
+}
+
+# The folder gcp-image reads an image's hashes from, for the image
+# named $1: the sha256 and md5 of the store path the ask names as
+# `hashes`, read only once Nix has taken that path, from the signers'
+# bucket alone, as signed by one of the machine's signers.
 hashes() {
-  local folder
-  local sha256 md5
-  sha256=$(field sha256 "${sha256_shape}" "a sha256 in small hex")
-  md5=$(field md5 "${md5_shape}" "an md5 in base64")
+  local name=$1 path base hash work cache store narinfo line folder file word
+  local said_path='' url='' by_content=''
+  [[ -n "${hashes_signers}" && -n "${hashes_bucket}" ]] ||
+    refuse "this machine names no signer of an image's hashes, so it makes and signs no image"
+  path=$(field hashes "/nix/store/${store_hash}-[A-Za-z0-9._+?=-]{1,211}" "a store path")
+  base=${path#/nix/store/}
+  [[ "${base#*-}" == "${image_prefix}hashes" ]] ||
+    refuse "hashes is no path of a node image's hashes of this project"
+  hash=${base%%-*}
+  # Nix makes no store under a folder reached through a link, which a
+  # temporary folder may be.
+  work=$(realpath "$(mktemp -d)")
+  cache=${work}/cache store=${work}/store
+  mkdir -p "${cache}/nar" "${work}/none"
+  printf 'StoreDir: /nix/store\n' >"${cache}/nix-cache-info"
+  narinfo=${cache}/${hash}.narinfo
+  fetched "${hash}.narinfo" "${narinfo}"
+  while IFS= read -r line; do
+    case ${line} in
+    'StorePath: '*) said_path=${line#StorePath: } ;;
+    'URL: '*) url=${line#URL: } ;;
+    CA:*) by_content=yes ;;
+    *) ;;
+    esac
+  done <"${narinfo}"
+  [[ "${said_path}" == "${path}" ]] ||
+    refuse "the signers' bucket names another path where the hashes' would lie"
+  # Nix counts a path named by its content as trusted with no
+  # signature, and any account can make one.
+  [[ -z "${by_content}" ]] ||
+    refuse "the hashes are a path named by its content, which no signer vouches for"
+  [[ "${url}" =~ ^nar/[0-9a-z]{52}\.nar(\.[a-z0-9]{1,8})?$ ]] ||
+    refuse "the signers' bucket names no nar of its own for the hashes"
+  fetched "${url}" "${cache}/${url}"
+  # Nix as this run alone tells it: no file of settings, the machine's
+  # or its asker's, no daemon, no other store to take from, and no key
+  # but the signers'. The copy takes the path only as signed by one of
+  # them, and the verify reads its bytes again against that signature.
+  local -a nix_alone=(
+    env "NIX_CONF_DIR=${work}/none" NIX_USER_CONF_FILES= NIX_CONFIG= "NIX_REMOTE=${store}"
+    "XDG_CACHE_HOME=${work}/none" nix --extra-experimental-features nix-command
+    --option trusted-public-keys "${hashes_signers}" --option require-sigs true
+    --option secret-key-files '' --option substituters ''
+  )
+  {
+    "${nix_alone[@]}" copy --from "file://${cache}" --to "${store}" "${path}" &&
+      "${nix_alone[@]}" store verify --store "${store}" --sigs-needed 1 "${path}"
+  } >/dev/null 2>&1 ||
+    refuse "the hashes bear no signature of this machine's signers, or are not the bytes one signed"
   folder=$(mktemp -d)
-  printf '%s\n' "${sha256}" >"${folder}/sha256"
-  printf '%s\n' "${md5}" >"${folder}/md5"
+  for file in sha256 md5 name; do
+    [[ -f "${store}/${path}/${file}" && ! -L "${store}/${path}/${file}" ]] ||
+      refuse "the signed hashes hold no ${file}"
+    word=$(<"${store}/${path}/${file}")
+    case ${file} in
+    sha256) [[ "${word}" =~ ^${sha256_shape}$ ]] || refuse "the signed hashes' sha256 is no sha256" ;;
+    md5) [[ "${word}" =~ ^${md5_shape}$ ]] || refuse "the signed hashes' md5 is no md5" ;;
+    *) [[ "${word}" == "${name}" ]] || refuse "the signed hashes are another image's than the one named" ;;
+    esac
+    printf '%s\n' "${word}" >"${folder}/${file}"
+  done
   printf '%s' "${folder}"
 }
 
@@ -202,11 +313,11 @@ needs_gcp_image() {
 }
 
 image_sign() {
-  read_ask '["name","sha256","md5"]'
+  read_ask '["name","hashes"]'
   needs_gcp_image
   local name folder url
   name=$(image_named)
-  folder=$(hashes)
+  folder=$(hashes "${name}")
   url=$("${gcp_image}" sign --hashes "${folder}" --bucket "${images_bucket}" \
     --account "${acts_as}" "${name}") || failed "gcp-image's sign failed"
   jq -cn --arg url "${url}" '{url: $url}'
@@ -217,7 +328,7 @@ made=${state_folder}/made.jsonl
 images=${state_folder}/images.jsonl
 
 image_make() {
-  read_ask '["name","sha256","md5","landed","walker"]'
+  read_ask '["name","hashes","landed","walker"]'
   needs_gcp_image
   [[ -n "${checkout}" && -n "${family}" && -n "${labels}" ]] ||
     refuse "this machine names no checkout, family or labels, so it makes no image"
@@ -230,7 +341,7 @@ image_make() {
     [[ "${walker}" == "${walker_prefix}"* ]] || refuse "walker is no machine of this project"
     export GCP_PROVIDER_ACT_WALKER=${walker}
   fi
-  folder=$(hashes)
+  folder=$(hashes "${name}")
   mkdir -p "${state_folder}"
   "${gcp_image}" make --hashes "${folder}" --bucket "${images_bucket}" --project "${project}" \
     --family "${family}" --labels "${labels}" --log "${made}" --landed "${landed}" \

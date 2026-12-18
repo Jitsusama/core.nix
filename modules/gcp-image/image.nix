@@ -6,9 +6,13 @@
 # published (provider.sh's logged_image).
 # gcp-image puts it in the project under that name, from a lender that
 # built it, checked against `hashes`: its tarball's sha256 in hex and md5
-# in base64, as Cloud Storage gives an object's. `hashes` holds no path of
+# in base64, as Cloud Storage gives an object's, and the image's `name`
+# beside them. `hashes` holds no path of
 # the image, so the machine that signs can fetch it alone, a few bytes,
-# and sign for and check the object by the build's own hashes. Those are
+# and sign for and check the object by the build's own hashes; and since
+# it names its image, a store key's signature of that one folder vouches
+# for the name and the hashes together, which is what gcp-provider-act
+# makes an image by (modules/gcp-provider/acts/acts.sh). Those are
 # written by the lender that built the image, so they show that the
 # object is what that lender built, sent once and never swapped; that it
 # is what this configuration gives rests on the lender, as every Nix
@@ -27,16 +31,16 @@
 let
   shapes = import ./shapes.nix;
   image = machine.config.system.build.googleComputeImage;
+  name =
+    prefix + builtins.substring 0 12 (builtins.unsafeDiscardStringContext (baseNameOf image.drvPath));
   hashes =
     machine.pkgs.runCommand "${prefix}hashes"
       {
         nativeBuildInputs = [ machine.pkgs.openssl ];
       }
       ''
-        bash ${./image-hashes.sh} ${image} $out
+        bash ${./image-hashes.sh} ${image} $out ${name}
       '';
-  name =
-    prefix + builtins.substring 0 12 (builtins.unsafeDiscardStringContext (baseNameOf image.drvPath));
 in
 # A name gcp-image would refuse is refused before an image is built.
 assert

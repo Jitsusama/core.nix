@@ -9,6 +9,9 @@
   writeShellApplication,
   coreutils,
   jq,
+  # The Nix an image's hashes are taken and verified by, told nothing
+  # of the machine's own settings (acts.sh's hashes).
+  nix,
   util-linux,
   # The project, and the account every call acts as.
   project,
@@ -41,6 +44,17 @@
   family ? null,
   labels ? null,
   checkout ? null,
+  # The keys an image's hashes must be signed by one of, each a key's
+  # public line as Nix names one it trusts (`NAME:BASE64`), and the
+  # bucket a signer puts those hashes in as a Nix cache at its top: an
+  # ask names the hashes by their store path, and the act takes them
+  # from that bucket alone, only as signed by one of these keys. A
+  # machine that gives gcp-image gives both; none of either, with no
+  # gcp-image, signs for and makes no image. The keys are the
+  # machine's to name, never core's, so a key replaced is one line of
+  # the machine's declaration.
+  hashesSigners ? null,
+  hashesBucket ? null,
   # The program make runs as git, by its whole path, as gcp-image's
   # GCP_IMAGE_GIT names it, for a machine that reads main elsewhere
   # than a checkout it fetches; or null, for the git on the path.
@@ -75,6 +89,9 @@ let
     GCP_PROVIDER_ACT_FAMILY = orNone family;
     GCP_PROVIDER_ACT_LABELS = orNone labels;
     GCP_PROVIDER_ACT_CHECKOUT = orNone checkout;
+    GCP_PROVIDER_ACT_HASHES_SIGNERS =
+      if hashesSigners == null then "" else lib.concatStringsSep " " hashesSigners;
+    GCP_PROVIDER_ACT_HASHES_BUCKET = orNone hashesBucket;
     GCP_PROVIDER_ACT_GIT = orNone makesGit;
     GCP_PROVIDER_ACT_WALKER_PREFIX = orNone walkerPrefix;
   };
@@ -120,6 +137,32 @@ assert lib.assertMsg (checkout == null || shaped wholePath checkout) (
 assert lib.assertMsg (carryFolder == null || shaped "([A-Za-z0-9][A-Za-z0-9._=-]*/)+" carryFolder) (
   refused "carryFolder" carryFolder "null or a folder's name ending in a slash"
 );
+# A key of another shape would be one Nix reads as no key, or as two.
+assert lib.assertMsg
+  (
+    hashesSigners == null
+    || (
+      builtins.isList hashesSigners
+      && hashesSigners != [ ]
+      && lib.all (shaped "[A-Za-z0-9._-]+:[A-Za-z0-9+/]{43}=") hashesSigners
+    )
+  )
+  (
+    refused "hashesSigners" hashesSigners
+      "null or a list of keys' public lines, each NAME:BASE64 as Nix names a key it trusts"
+  );
+assert lib.assertMsg (hashesBucket == null || shaped bucket hashesBucket) (
+  refused "hashesBucket" hashesBucket "null or a bucket's name"
+);
+# An asker is handed a URL to put an object by in the images bucket and
+# in the carry bucket, so hashes read from either would be its own word.
+assert lib.assertMsg
+  (hashesBucket == null || (hashesBucket != imagesBucket && hashesBucket != carryBucket))
+  "gcp-provider-act's hashesBucket is its imagesBucket or its carryBucket, where an asker puts objects, so the hashes read there would be the asker's own";
+# An image is made only by hashes a signer vouches for, so a machine
+# that makes images names who signs them and where they lie.
+assert lib.assertMsg (gcpImage == null || (hashesSigners != null && hashesBucket != null))
+  "gcp-provider-act is given gcp-image and no hashesSigners or hashesBucket, so it would make an image by hashes nobody signed";
 assert lib.assertMsg (makesGit == null || shaped wholePath makesGit) (
   refused "makesGit" makesGit "null or a program by its whole path"
 );
@@ -132,6 +175,7 @@ writeShellApplication {
   runtimeInputs = [
     coreutils
     jq
+    nix
     util-linux
   ];
   text = told + builtins.readFile ./acts.sh;

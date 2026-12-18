@@ -12,6 +12,11 @@
   ...
 }:
 let
+  # The public half of the one key the check's act takes hashes by. Its
+  # secret half is made in the check from 32 bytes written there, so it
+  # is nobody's key and signs nothing but the check's own folders
+  # (a-provider-act-does-only-what-its-ask-names.sh).
+  madeSigner = "made-signer-1:xRB5lGbcgU92ovTpqnslrzwsGGbWSdSt+cbD1elvPH0=";
   # The program on made-up settings and any `settings` given, its
   # gcp-image a stand-in found by the check's environment
   # (a-provider-act-does-only-what-its-ask-names.sh).
@@ -34,6 +39,8 @@ let
         family = "made-family";
         labels = "made=up";
         checkout = "/made/checkout";
+        hashesSigners = [ madeSigner ];
+        hashesBucket = "made-signed";
         makesGit = "/made/git";
         walkerPrefix = "made-gcp-machine-";
       }
@@ -49,17 +56,25 @@ onLinux {
   # (modules/gcp-provider/acts/a-provider-act-does-only-what-its-ask-names.sh).
   a-provider-act-does-only-what-its-ask-names =
     pkgs.runCommandLocal "a-provider-act-does-only-what-its-ask-names"
-      { nativeBuildInputs = [ pkgs.jq ]; }
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.nix
+        ];
+      }
       ''
         ${lib.getExe pkgs.bash} ${./a-provider-act-does-only-what-its-ask-names.sh} \
-          ${lib.getExe (actsOn { })}
+          ${lib.getExe (actsOn { })} ${madeSigner}
         touch $out
       '';
 
   # It builds on the settings a machine gives, and refuses as it's
   # evaluated each it would misread: a carry bucket that is the images
   # bucket, a prefix or field gcp-image refuses, a state folder from
-  # the top of the machine, and a project or account of another shape.
+  # the top of the machine, a project or account of another shape, a
+  # signer's key that is no key's public line, a hashes bucket an asker
+  # is handed a URL to put in, and gcp-image with no signer or no
+  # bucket of signed hashes.
   gcp-provider-act-refuses-settings-it-would-misread =
     holds "gcp-provider-act-refuses-settings-it-would-misread"
       "core.lib.gcpProviderActs built on settings it would misread, or refused the ones a machine gives"
@@ -73,8 +88,26 @@ onLinux {
           makesGit = null;
           walkerPrefix = null;
           carryFolder = null;
+          hashesSigners = null;
+          hashesBucket = null;
+        }
+        && !actsRefuse {
+          hashesSigners = [
+            madeSigner
+            "made-signer-2:${lib.removePrefix "made-signer-1:" madeSigner}"
+          ];
         }
         && lib.all actsRefuse [
+          { hashesSigners = null; }
+          { hashesBucket = null; }
+          { hashesSigners = [ ]; }
+          { hashesSigners = madeSigner; }
+          { hashesSigners = [ "made-signer-1" ]; }
+          { hashesSigners = [ "${madeSigner} other-1:${lib.removePrefix "made-signer-1:" madeSigner}" ]; }
+          { hashesSigners = [ "made-signer-1:short=" ]; }
+          { hashesBucket = "made-images"; }
+          { hashesBucket = "made-carry"; }
+          { hashesBucket = "gs://made-signed"; }
           { carryBucket = "made-images"; }
           { imagePrefix = "made-gcp-machine-node"; }
           { landedAs = "id"; }
