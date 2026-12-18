@@ -600,7 +600,7 @@ def test_he_goes_up_and_down_a_stack_on_his_halves(shell: Shell) -> None:
         heard = Heard(shell)
         rows = {one["title"]: one for one in shell.windows()}
         upper, under = rows["the upper row"], rows["the lower row"]
-        shell.opened("the half beside")
+        beside = shell.opened("the half beside")
         time.sleep(2)
         shell.as_account(f"niri msg action focus-window --id {under['id']}")
         say_letters(shell, 1)
@@ -612,6 +612,12 @@ def test_he_goes_up_and_down_a_stack_on_his_halves(shell: Shell) -> None:
         time.sleep(2)
         shell.as_account(f"niri msg action focus-window --id {under['id']}")
         burst(shell, heard, "t2-down-a-stack-on-halves", rests(under, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {beside['id']}")
+        burst(shell, heard, "t3-up-to-the-next-top", rests(beside, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {under['id']}")
+        burst(shell, heard, "t4-down-to-the-next-lower-row", rests(under, 1), 30 + 30 * SLOW)
         say_letters(shell, "held")
 
     scene("a stack on his halves frame-by-frame", play)

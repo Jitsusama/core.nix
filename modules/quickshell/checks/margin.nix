@@ -525,8 +525,8 @@
       "QT_QUICK_BACKEND=rhi"
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
-      "PICTURED_SLOWDOWN=16"
-      "PICTURED_ONLY=bound"
+      "PICTURED_SLOWDOWN=8"
+      "PICTURED_ONLY=lone stack+halves"
     ];
   };
 
