@@ -52,12 +52,12 @@
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
 import { judgedAskingOff } from "../reload/begins-asked.ts";
+import type { HeldAnswer } from "../reload/held-answer.ts";
 import {
 	type AgainAnswer,
 	againCommand,
 	askHeld,
 	BEGINS_CARRIED,
-	type HeldAnswer,
 	KEEPS_SESSIONS,
 	nameAgain,
 	startMisses,

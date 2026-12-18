@@ -110,7 +110,8 @@ no caller reads by.
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
   or end it (`laid.ts`, which imports no pi, since a carry's arrival
-  puts those asks under plain node), the folder such a start reads a
+  puts those asks under plain node), what the node's record says of
+  the hold a process runs in (`held-answer.ts`), the folder such a start reads a
   conversation from, as pi says it (`start-reads.ts`), the mark a
   node's pacing of a lay puts on
   a refusal of that ask (`lay-mark.ts`), when a seat's follower saw
