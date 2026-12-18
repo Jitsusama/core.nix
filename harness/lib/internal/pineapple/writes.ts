@@ -1362,7 +1362,7 @@ function patternWrites(command: string): WriteCall[] {
 			"start",
 		],
 		[
-			/\b(?:node|tsx|bun|deno)\s+(?:\S*\/)?(?:host-(?:cutover|drain|release|take-up|join)|pi-host|pi-carry)\.(?:ts|mjs)\b/,
+			/\b(?:node|tsx|bun|deno)\s+(?:\S*\/)?(?:host-(?:cutover|drain|release|take-up|join)|pi-host|pi-carry(?:-run)?)\.(?:ts|mjs)\b/,
 			"pi host move",
 			"start",
 		],
