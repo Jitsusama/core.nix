@@ -21,30 +21,20 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
-import { arrivals, fakeClock, SESSION, scratchOf } from "./support/arriving.ts";
+import { fakeClock, SESSION, scratchOf } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, wrote } from "./support/scratch-archive.ts";
-import {
-	doneIn,
-	HIDDEN,
-	LAID,
-	leftScratch,
-	toldArriving,
-} from "./support/scratch-left.ts";
+import * as scratchLeft from "./support/scratch-left.ts";
 
-const ARCHIVE = `${SESSION}.scratch.tar`;
+const { ARCHIVE, HIDDEN, LAID, doneIn } = scratchLeft;
 const MIB = 1024 * 1024;
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const { carried, arriveAt } = arrivals(made);
-
-/** The scratch a session leaves: a lab's output, and a hidden file. */
-const left = () => leftScratch(made);
-
-/** Arrives from a handover folder, keeping what it was told of the scratch. */
-const arriving = toldArriving(made, arriveAt);
+// A carry, the scratch a session leaves (a lab's output and a hidden
+// file), and an arrival that keeps what it was told of it.
+const { carried, left, arriving } = scratchLeft.leaving(made);
 
 /** What an arrival is told of {@link left}'s scratch, its archive never come. */
 const NEVER_CAME = {

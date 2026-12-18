@@ -48,7 +48,7 @@ import {
 	keptSaid,
 	takenBefore,
 } from "../../../../lib/internal/carry/scratch-taken.ts";
-import { arrivals, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
+import { QUEST, SESSION, scratchOf } from "./support/arriving.ts";
 import { AFTER, iso, laidFrom, recorded } from "./support/laid-from.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import {
@@ -58,14 +58,13 @@ import {
 	wrote,
 } from "./support/scratch-archive.ts";
 import {
+	ARCHIVE,
 	doneIn,
 	HIDDEN,
 	LAID,
-	leftScratch,
-	toldArriving,
+	leaving,
 } from "./support/scratch-left.ts";
 
-const ARCHIVE = `${SESSION}.scratch.tar`;
 /** The name the archive crosses under gzipped. */
 const CROSSED = `${ARCHIVE}.gz`;
 
@@ -76,13 +75,7 @@ const LANDED = CAME + 5 * 60_000;
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const { carried, arriveAt } = arrivals(made);
-
-/** The scratch a session leaves: a lab's output, and a hidden file. */
-const left = () => leftScratch(made);
-
-/** Arrives from a handover folder, keeping what it was told of the scratch. */
-const arriving = toldArriving(made, arriveAt);
+const { carried, left, arriving } = leaving(made);
 
 /** What an arrival is told of {@link left}'s scratch, not laid for `why`. */
 const notLaid = (why: string) => ({
