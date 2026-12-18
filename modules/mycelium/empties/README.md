@@ -102,12 +102,14 @@ there (`the archive isn't here`): it came on ahead of the archive, which
 its own pi lays as a turn of the session next begins once it has landed,
 so the run says `of ADDRESS's scratch the archive is still to land on
 MACHINE`, keeps the row of it and asks the next. The row is ended by a
-later run on the landing machine's own word that the archive was laid. An
-archive that landed and wasn't laid still stops the run, since no pi reads
-it again by itself, and so does a scratch that went in parts. Four carries are out at once unless said
-(`--at-once`, 1 to 16), each looked at beside the others, and one more is
-asked only once one came in: read back, refused by its session, or
-stopped at its bound.
+later run on the landing machine's own word that the archive was laid, and
+by none where the archive never lands: nothing asks for it again, so the
+machine left stays barred until that row is read. An archive that landed
+and wasn't laid still stops the run, since no pi reads it again by itself,
+and so does a scratch that went in parts. Four carries are out at once
+unless said (`--at-once`, 1 to 16), each looked at beside the others, and
+one more is asked only once one came in: read back, refused by its
+session, or stopped at its bound.
 
 A quest's giving is asked with a second's wait first. One the landing
 machine holds by then has its carry asked at once. One it doesn't hold

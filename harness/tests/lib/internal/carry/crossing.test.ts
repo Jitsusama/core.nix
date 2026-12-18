@@ -266,7 +266,9 @@ describe("what an arrival comes without", () => {
 	it("is nothing where the file it lacks is its log or a tree's too, by the one name", () => {
 		const handover = read({ sessionFile: ARCHIVE });
 
-		expect(comesWithout(handover, [ARCHIVE])).toBe(false);
+		expect(comesWithout(handover, [ARCHIVE]), "its log by that name").toBe(
+			false,
+		);
 	});
 
 	it("is nothing where it lacks nothing, or its log or a tree is among what it lacks", () => {
