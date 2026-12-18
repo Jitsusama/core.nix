@@ -31,9 +31,9 @@
  * (disk-synced.ts), which Linux alone gives; elsewhere each file
  * is flushed as it is laid.
  *
- * Which pass stands is kept in this machine's state, as a laying's
- * record is and for its reason: the scratch is a fenced command's
- * to write. It is written down that a pass is being laid before
+ * Which pass stands is kept in this machine's state: the scratch is
+ * a fenced command's to write, and a run in the agent fence can't
+ * write that state. It is written down that a pass is being laid before
  * the folder is touched and that it stands only once its files are
  * flushed, so a laying cut short leaves a record that says so, and
  * then only a pass that holds the scratch whole is laid. A pass
