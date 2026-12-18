@@ -408,9 +408,9 @@ fn a_machine_started_for_the_lists_is_settled_only_once_a_list_names_it() {
 }
 
 // A machine started for what the lists lack is held against them
-// from the second its asking begins until a list names it or it
-// reads stopped again, and for an hour at the most: one asked for
-// another need, and one its provider didn't start, never are.
+// from the second its asking begins until a list names it, and
+// for an hour at the most: one asked for another need, and one
+// its provider didn't start, never are.
 #[test]
 fn a_start_for_the_lists_is_held_against_them_until_listed_or_an_hour_on() {
     let (asks, began) = (Asks::default(), Instant::now());
@@ -440,7 +440,7 @@ fn a_start_for_the_lists_is_held_against_them_until_listed_or_an_hour_on() {
     assert_eq!(
         asks.unlisted(short, |one| one == "osprey"),
         0,
-        "a list names it, or it reads stopped again"
+        "a list names it"
     );
     assert!(asks.begin("tern", began), "a fourth is asked");
     asks.for_lists("tern");

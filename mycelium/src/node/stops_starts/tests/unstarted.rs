@@ -370,3 +370,33 @@ fn a_start_the_unlisted_hold_back_says_so() {
         "as the look's line words it"
     );
 }
+
+// A machine started for the lists that a look stopped again, no
+// list having named it, is the mark of a listing that takes no
+// machine up. Let go as it stops, it would make way for the next
+// start, and the node would hold a tenth of those listed up idle
+// for as long as the word stayed short: it is held its hour.
+#[test]
+fn a_machine_started_for_the_lists_and_stopped_again_is_held_its_hour() {
+    let mut hands = Hands::default();
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack = Some(Box::new(at_once(6, 4)));
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 6, "two together");
+    let began = Instant::now();
+    let asks = &hands.starting.asks;
+    assert!(asks.begin("kestrel", began), "kestrel is asked");
+    asks.for_lists("kestrel");
+    asks.end("kestrel", began, true);
+    let mut stopped = osprey(Some(0), 0, 0);
+    "kestrel".clone_into(&mut stopped.name);
+    stopped.state = crate::facts::Readiness::Stopped;
+    let held = Held::of(&short, &hands, &[stopped], began + SETTLES_WITHIN);
+    let stops = line(true, Act::Stop, Some("gull"));
+    assert_eq!(
+        held.holds("osprey", &stops, &names(&["osprey"])),
+        (Start::Unlisted, None),
+        "of four listed one may stand unlisted, and kestrel, stopped again, is that one still"
+    );
+}
