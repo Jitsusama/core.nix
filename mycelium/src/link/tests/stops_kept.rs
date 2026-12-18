@@ -36,7 +36,7 @@ fn stopping_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<Value> {
 /// The words of the stop these tests keep, which no log holds.
 const WORDS: &str = "halt every agent at once";
 
-/// What skiff, a room kestrel made, answers `carrier`'s asks that a
+/// What skiff, a machine kestrel made, answers `carrier`'s asks that a
 /// stop's record be kept and then dropped, each as JSON, and what its
 /// node was asked for them.
 async fn stop_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
@@ -236,8 +236,8 @@ async fn a_stop_whose_node_went_once_asked_is_unknown_and_one_never_asked_is_unr
 
 // An end that runs apart from its node is handed the ask by that
 // node as a line, and frames it for the other machine: what crosses
-// is the act as the node's line held it, and what the room answered
-// is handed back to its node as it answered.
+// is the act as the node's line held it, and what the machine answered is
+// handed back to its node as it answered.
 #[tokio::test]
 async fn a_stop_crosses_as_its_node_handed_it_and_its_answer_comes_back_whole() {
     let acts = [
