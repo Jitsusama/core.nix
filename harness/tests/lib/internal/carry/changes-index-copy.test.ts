@@ -11,6 +11,7 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -82,6 +83,49 @@ function answering(
 }
 
 describe("the copy of its index a carry adds to", () => {
+	it.each([0, 0.000001, 0.123456, 0.5, 0.765432, 0.999999])(
+		"keeps the index second's fraction %s without making the copy newer",
+		async (fraction) => {
+			const { tree, into } = await treeAndFolder();
+			const index = join(tree, ".git", "index");
+			const at = 1_700_000_000 + fraction;
+			utimesSync(index, at, at);
+			const written = statSync(index, { bigint: true }).mtimeNs;
+			let copied: bigint | undefined;
+			const watching = answering((args) => {
+				if (args.includes("--really-refresh")) {
+					const prefix = "GIT_INDEX_FILE=";
+					const file = args.find((arg) => arg.startsWith(prefix));
+					if (file) {
+						const path = file.slice(prefix.length);
+						copied = statSync(path, { bigint: true }).mtimeNs;
+					}
+				}
+				return undefined;
+			});
+
+			expect(await patchChanges(watching, tree, into, "app")).toEqual({
+				kind: "clean",
+			});
+			// One microsecond lost in truncation, at most one more in utimes.
+			expect(copied).toBeLessThanOrEqual(written);
+			expect(copied).toBeGreaterThanOrEqual(written - 2_000n);
+			expect(statSync(index, { bigint: true }).mtimeNs).toBe(written);
+		},
+	);
+
+	// Node treats a negative number given to utimes as now, unlike a Date.
+	it("refuses a copy stamped later than the original", async () => {
+		const { tree, into } = await treeAndFolder();
+		const beforeEpoch = new Date(-1000);
+		utimesSync(join(tree, ".git", "index"), beforeEpoch, beforeEpoch);
+
+		expect(await patchChanges(exec, tree, into, "app")).toEqual({
+			kind: "refused",
+			reason: expect.stringContaining("newer than the original"),
+		});
+	});
+
 	// Git tells an edit that keeps a file's size and second only by the
 	// index file's own time: an entry no older than its index is read
 	// again. A copy made a second later made every entry look older, so
@@ -97,6 +141,28 @@ describe("the copy of its index a carry adds to", () => {
 		// Past that second, as a carry comes: a copy made within it would
 		// be as young as the entry and read the file whatever its time.
 		await pause(1100);
+
+		const patched = await patchChanges(exec, tree, into, "app");
+
+		expect(patched).toEqual({ kind: "patched", patch: "app.patch" });
+		expect(readFileSync(join(into, "app.patch"), "utf8")).toMatch(/^\+bbbb$/mu);
+	});
+
+	it("takes a same-size edit in the millisecond the index was written", async () => {
+		const { tree, into } = await treeAndFolder();
+		const index = join(tree, ".git", "index");
+		const contents = readFileSync(index);
+		const file = join(tree, "work.txt");
+		const millisecond = (path: string) =>
+			statSync(path, { bigint: true }).mtimeMs;
+		// Rewrite the real index unchanged, so only two writes need to
+		// share a millisecond, not a whole git command and an edit.
+		for (let tries = 0; tries < 20; tries++) {
+			writeFileSync(index, contents);
+			writeFileSync(file, "bbbb\n");
+			if (millisecond(index) === millisecond(file)) break;
+		}
+		expect(millisecond(file)).toBe(millisecond(index));
 
 		const patched = await patchChanges(exec, tree, into, "app");
 

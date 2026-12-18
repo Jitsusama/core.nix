@@ -271,16 +271,17 @@ async function looksItself(exec: Exec, treePath: string): Promise<boolean> {
  * changed, answering a refusal where it couldn't; a tree with no index
  * yet leaves nothing, which git starts from, hashing every file.
  *
- * The copy is given the index's own time of last change, to the whole
- * second below it and read before the copy is made. Git reads again
+ * The copy is given the index's own time of last change, read before
+ * the copy is made and rounded down, never up. Git reads again
  * each file whose entry is no older than its index, which is all that
  * tells an edit keeping a file's size and second. On a copy stamped
  * when it was made every entry looked older, so an edit of the same
  * length, made in the second its file was last added, went with no
  * carry, and letting the tree go, which copies the same way, deleted
- * it (run on git 2.56.1, 9 December; council 000091 on #3120). Its
- * cost: git reads the files last added in the index's last second,
- * as the tree's own git does.
+ * it (run on git 2.56.1, 9 December; council 000091 on #3120).
+ * Keeping the fraction of the second lets git built to compare
+ * nanoseconds pass over files written earlier in that same second.
+ * A git that compares whole seconds still reads those files.
  *
  * An index that is there and can't be copied, or one git can't name,
  * refuses. What it gives: with no copy git starts from nothing and
@@ -306,9 +307,15 @@ async function copyIndex(
 	try {
 		// Before the copy: an index written between the two is then read
 		// as older than it is, which only has git read more files.
-		const written = Math.floor(statSync(from).mtimeMs / 1000);
+		const written = statSync(from, { bigint: true }).mtimeNs;
 		copyFileSync(from, to);
-		utimesSync(to, written, written);
+		// Give utimes whole microseconds as seconds. Both the conversion
+		// to a number and the scratch disk can round, so check what stuck.
+		const seconds = Number(written / 1_000n) / 1_000_000;
+		utimesSync(to, seconds, seconds);
+		if (statSync(to, { bigint: true }).mtimeNs > written) {
+			return refused("copy its index", "the copy is newer than the original");
+		}
 	} catch (error) {
 		// No index yet: git builds the copy from nothing, hashing every file.
 		if (isGone(error)) return undefined;
