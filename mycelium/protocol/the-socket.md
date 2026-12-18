@@ -8562,7 +8562,7 @@ asks once more under none and says so, and asking again there begins
 a second.
 `surface` is which of the person's surfaces asks, as its asker says
 it: one word of 1 to 32 lowercase letters, such as `"launcher"`. The
-node keeps the word, but for one told below, only of an asker it
+node keeps the word, but for two told below, only of an asker it
 proves to be the program its machine declares as proving its
 surfaces (`proves_surfaces`, above).
 That asker is the person's by every mark the node reads of who asks;
@@ -8667,6 +8667,38 @@ so the command asks once more without it, at once, saying on its
 error stream `mycelium sprout: the node here is from before a
 sprout said which surface asks it, so it is asked once more without
 it: its start is kept as one no surface asked`.
+A second word is proved of another program: `"portal"`, which a
+portal says where the person asks from one in a terminal the person
+opened. A portal runs in no unit and under no label. So where the
+word isn't proved as any surface's is, the node keeps it of an
+asker it proves the portal as `"Keyed"` proves it (The Person's
+Marks): a process of the person's own login, running the program
+its machine declares as `proves_keys`, read where it leads at each
+proof, and the very process that connected. The log's line of it is
+`a sprout is asked by the surface portal: its asker is a process of
+the person's own that runs the program this machine declares as
+saying where the person's keys go`. Where its asker is neither, the
+word is dropped saying both: WHY as above and, after it, `, and its
+asker isn't proved the portal: NOT`, NOT the first of these that
+holds: `this machine declares nothing as saying where the person's
+keys go`; `nothing names the process that asks it`; `it isn't read
+as a process of the person's own login`; `this machine's kernel
+names no program of a process`; `the program this machine declares
+as saying where the person's keys go leads nowhere`; `process PID
+isn't read as running the program this machine declares as saying
+where the person's keys go`; `the process that asked can't be told
+from one that took its number since`. Where NOT is WHY's own words
+it is said once, and an agent's asker is said WHY alone. It is
+proved so of a sprout and a steer, and of that word alone: another
+surface said by the same program is dropped as any process's is. A
+bid or an arrangement that says `portal` is read as one that says
+any surface is, of the program declared as `proves_surfaces` alone,
+and refused of the portal as of any asker no unit proves (Biddings,
+Arrangements): each lets something go out in the person's name. The
+proof vouches for less than a surface's own does. A line the portal
+says the person typed to a cell lays no time of theirs, which its
+`Keyed` of that cell does (The Person's Marks), and a sprout that
+says `typed_here` is not kept as typed by it.
 The node says a proved word in the `asked` of the start that
 sprout makes and keeps it on that start's line (a start's `asked`,
 above), where the session it begins reads it (`StartedOwn`, The
@@ -10197,7 +10229,8 @@ nothing of it is written.
 A steer's `surface`, beside its `address`, is which of the person's
 surfaces asks it, as its asker says it: one word as a sprout's is
 (`"Sprout"`'s `surface`, above), proved as a sprout's is, of the
-same program in the same unit. Where the node proves it and writes
+same program in the same unit, or `"portal"` of the portal. Where
+the node proves it and writes
 the steer into an inbox on this machine, the line bears who asked
 under a key of its own, `"asked": {"by": "person", "surface": WORD,
 "at": MS}`, MS the node's clock in milliseconds as it laid it, and

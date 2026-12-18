@@ -346,7 +346,9 @@ and by no other second name; and it is held to the process that
 connected by the number the kernel gave that process alone.
 The portal runs in no unit of its own, in the scope of whatever
 terminal the person opened it in, so no unit is asked of it, and on
-a Mac no label of launchd's. A
+a Mac no label of launchd's. By the same proof the node keeps the
+surface `portal` of an ask the portal says it asks (`"Sprout"`'s
+`surface`, The Socket). A
 machine that declares none takes the word from nobody, and neither
 does one no person works on, whatever it declares, nor one whose
 kernel names no program of a process, as a Mac's that tells

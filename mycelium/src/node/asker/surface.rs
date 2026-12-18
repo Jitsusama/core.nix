@@ -24,7 +24,20 @@
 //! ([`Tells::runs`]), of the one program a machine declares as
 //! saying where the person's keys go (`../marks/keyed.rs`): that
 //! program runs in no unit and under no label, so its proof is
-//! this part of a surface's and no other.
+//! this part of a surface's and no other ([`portal`]).
+//!
+//! That program is the portal, which asks the node itself from a
+//! terminal the person opened. So one surface's word is kept of a
+//! second program: `portal`, of an asker proved the portal as its
+//! word of the person's keys is, where it isn't proved the program
+//! declared for surfaces. No other word is kept of it, and it is
+//! kept of a sprout and a steer alone: a bid or an arrangement lets
+//! something go out in the person's name, and is refused of it as
+//! of any asker no unit proves (`../bidding.rs`). A line it
+//! says the person typed to a cell lays no time of theirs
+//! (`../marks/written.rs`), which its word of their keys there
+//! does, and a start it says was typed is not kept as typed by it,
+//! since it is proved by less than a surface's own program is.
 //!
 //! One word of a sprout's is proved by less: `command`, which the
 //! `mycelium sprout` command says where the person asks and no
@@ -49,14 +62,31 @@ use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
 
+pub(in crate::node) mod portal;
+
+/// The word the portal says of itself.
+const PORTAL: &str = Sprout::PORTAL;
+
 /// What the node reads of the surface a sprout says asks it.
 #[derive(Debug, PartialEq, Eq)]
 pub(in crate::node) enum Read {
     /// The surface it names asks it: its asker runs in `unit` as the
     /// program this machine declares.
     Proved { surface: String, unit: String },
-    /// The word is dropped, and `why`.
-    Dropped { surface: String, why: String },
+    /// The portal asks it: its asker is the program this machine
+    /// declares as saying where the person's keys go, `but` not
+    /// the one it declares as proving its surfaces, for the cause
+    /// said, which an ask that keeps the portal's word of nobody
+    /// is refused for.
+    Portals { but: String },
+    /// The word is dropped, and `why`; and why its asker isn't
+    /// proved the portal either (`nor`), where the word is the
+    /// portal's and that is another cause.
+    Dropped {
+        surface: String,
+        why: String,
+        nor: Option<String>,
+    },
     /// What it said is no word a surface is named by, which a log
     /// says none of, and is dropped.
     Misnamed,
@@ -73,9 +103,15 @@ impl Read {
                 "a {ask} is asked by the surface {surface}: its asker runs in the unit {unit} \
                  as the program this machine declares as proving its surfaces"
             ),
-            Self::Dropped { surface, why } => format!(
-                "a {ask} says the surface {surface} asks it, and the word is dropped: {why}; \
-                 {GOES_ON}"
+            Self::Portals { .. } => format!(
+                "a {ask} is asked by the surface {PORTAL}: its asker is a process of the \
+                 person's own that runs the program this machine declares as saying where \
+                 the person's keys go"
+            ),
+            Self::Dropped { surface, why, nor } => format!(
+                "a {ask} says the surface {surface} asks it, and the word is dropped: {why}{}; \
+                 {GOES_ON}",
+                nor.as_deref().map(not_the_portal).unwrap_or_default()
             ),
             Self::Misnamed => format!(
                 "a {ask} names the surface that asks it in no word of lowercase letters, \
@@ -92,16 +128,27 @@ impl Read {
         if !Sprout::is_a_surface(&said) {
             return Self::Misnamed;
         }
-        Self::Dropped { surface: said, why }
+        Self::Dropped {
+            surface: said,
+            why,
+            nor: None,
+        }
     }
 
     /// The surface it proved asks, where it proved one.
     pub(in crate::node) fn proved(self) -> Option<String> {
         match self {
             Self::Proved { surface, .. } => Some(surface),
+            Self::Portals { .. } => Some(PORTAL.to_owned()),
             Self::Dropped { .. } | Self::Misnamed => None,
         }
     }
+}
+
+/// What a line says after why a word is dropped, of an asker that
+/// isn't proved the portal either, and why `nor`.
+fn not_the_portal(nor: &str) -> String {
+    format!(", and its asker isn't proved the portal: {nor}")
 }
 
 /// What the node reads of the surface a sprout `said` asks it, none
@@ -109,6 +156,10 @@ impl Read {
 /// marks the person, is the process `client` at its connection, read
 /// again as the one that began when it connected, in the unit and
 /// as the program this machine declares, as far as that is `known`.
+/// The word `portal` of an asker not proved so is proved where its
+/// asker is the portal ([`portal::proved`]), and else dropped
+/// saying why it is neither, once where both are for one cause; an
+/// agent's is weighed no further.
 pub(in crate::node) fn read(
     said: Option<String>,
     by: By,
@@ -120,10 +171,19 @@ pub(in crate::node) fn read(
     if !Sprout::is_a_surface(&surface) {
         return Some(Read::Misnamed);
     }
-    Some(match proved(by, client, processes, known) {
-        Ok(unit) => Read::Proved { surface, unit },
-        Err(why) => Read::Dropped { surface, why },
-    })
+    let why = match proved(by, client, processes, known) {
+        Ok(unit) => return Some(Read::Proved { surface, unit }),
+        Err(why) => why,
+    };
+    let nor = if surface == PORTAL && by == By::Person {
+        match portal::proved(client, true, processes, known) {
+            Ok(()) => return Some(Read::Portals { but: why }),
+            Err(not) => Some(not.dropped()).filter(|nor| *nor != why),
+        }
+    } else {
+        None
+    };
+    Some(Read::Dropped { surface, why, nor })
 }
 
 /// The word the `mycelium sprout` command says of itself.
@@ -189,6 +249,7 @@ pub(in crate::node) fn of_a_sprout(
         Err(why) => OfASprout::Read(Read::Dropped {
             surface: COMMAND.to_owned(),
             why,
+            nor: None,
         }),
     })
 }
