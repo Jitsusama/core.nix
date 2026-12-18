@@ -7,11 +7,14 @@
 // its machine, and an address no session goes by «a session»; a name's
 // line ends and controls are spaces and its marks that draw as nothing or
 // turn the line are left out, so the sign is one line whose own words
-// stand, and a name of such marks alone is no name; a session is found by
-// any address it goes by; a copy while a sign shows takes its place and
-// begins a moment of its own, unseen until a frame of its own is; and a
-// sign that goes with no frame of it seen, by its moment or for another
-// copy's, is said as unseen, once. It is dropped, never held, while his
+// stand, a joiner or a selector beside what it shapes stays, and a name
+// of such marks alone is no name; a session is found by any address it
+// goes by; a copy while a sign shows takes its place and begins a moment
+// of its own, unseen until a frame of its own is, which only a frame
+// begun after it took the line is; a copy dropped or refused while a sign
+// shows leaves that sign as it was; and a sign that goes with no frame of
+// it seen, by its moment or for another copy's, is said as unseen, once.
+// It is dropped, never held, while his
 // desktop marks him away, his screen is locked, a call is heard here or
 // his screen is shared, the first of those that holds said, and shows
 // nothing then; a screen niri hasn't said the casts of drops it as a
@@ -57,13 +60,22 @@ ShellRoot {
         return made;
     }
 
+    // What a copy of nine bytes answers while his screen is locked.
+    function whileLocked() {
+        Sessions.behindTheLock = true;
+        const answered = CopySign.copied("NIGHT1", "9");
+        Sessions.behindTheLock = false;
+        return answered;
+    }
+
     function lined(name, counted) {
         return { name: name, rest: ` copied ${counted} to the clipboard` };
     }
 
     function shows() {
         Sessions.running = [session("NIGHT1", "Night Watch"), session("BARE01", ""),
-            session("VOID77", "\u200b\u2066\u202e")];
+            session("VOID77", "\u200b\u2066\u202e\u061c\u00ad\u034f\udb40\udc01\ud800\u200d\ufe0f"),
+            session("JOIN55", "A\u200dB\ufe0f")];
         Sessions.parked = [session("HULL22", "Me\u200bnd\nthe\u0007 \u202eHull ", ["ALSO33"])];
         Expect.same("a copy is signed by the name his launcher gives its session and the "
             + "bytes it copied, grouped in threes",
@@ -72,9 +84,9 @@ ShellRoot {
             [asked("NIGHT1", "1"), asked("NIGHT1", "65536")],
             [["shown", lined("Night Watch", "1 byte")],
                 ["shown", lined("Night Watch", "65,536 bytes")]]);
-        Expect.same("a session with no name, or one of marks that draw as nothing, is a "
-            + "session with its machine, never its address, and an address no session "
-            + "goes by is a session",
+        Expect.same("a session with no name, or one of nothing but marks of each kind that "
+            + "draws as nothing, is a session with its machine, never its address, and an "
+            + "address no session goes by is a session",
             [asked("BARE01", "12"), asked("VOID77", "12"), asked("GONE99", "12")],
             [["shown", lined("a session on harbour", "12 bytes")],
                 ["shown", lined("a session on harbour", "12 bytes")],
@@ -83,6 +95,8 @@ ShellRoot {
             + "ends and controls are spaces and its marks that draw as nothing or turn "
             + "the line are left out, so the sign is one line whose own words stand",
             asked("ALSO33", "12"), ["shown", lined("Mend the Hull", "12 bytes")]);
+        Expect.same("a joiner and a selector beside what they shape stay in a name",
+            asked("JOIN55", "12"), ["shown", lined("A\u200dB\ufe0f", "12 bytes")]);
     }
 
     function moments() {
@@ -100,12 +114,21 @@ ShellRoot {
         CopySign.copied("NIGHT1", "7");
         Expect.same("a sign that takes a seen one's place is unseen until a frame of its "
             + "own is, and the seen one is not said unseen", CopySign.seen, false);
+        Expect.same("only a frame begun after a sign took the line is a frame of it",
+            [4, 5, 6].map(frame => CopySign.ownFrame(frame, 5)), [false, false, true]);
+        Expect.same("a copy dropped or refused while an unseen sign is up leaves it up, "
+            + "unseen and not yet said so",
+            [whileLocked(), CopySign.copied("night1", "12"), CopySign.line, CopySign.seen],
+            ["dropped locked", "unsigned", lined("Night Watch", "7 bytes"), false]);
         CopySign.spent();
         CopySign.spent();
         Expect.same("a sign spent with no frame of it seen is put down as any is, and "
             + "said unseen once", CopySign.line, null);
         CopySign.frameSeen();
         Expect.same("a frame seen while no sign is up is no sign's", CopySign.seen, false);
+        asked("NIGHT1", "12");
+        Expect.same("a copy dropped while a seen sign is up leaves it seen",
+            [whileLocked(), CopySign.seen], ["dropped locked", true]);
     }
 
     function drops() {

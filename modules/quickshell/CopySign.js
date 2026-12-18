@@ -64,28 +64,47 @@ function dropped(his) {
     return his.shared ? "shared" : "";
 }
 
+// Whether a `frame` niri says it showed is one of the sign that took the
+// line when `after` was the newest frame its window had begun, as
+// FramePresentation numbers them: only one begun later can have drawn it.
+function ownFrame(frame, after) {
+    return frame > after;
+}
+
 // What the shell answers an ask it took, by why its sign was dropped.
 function answer(why) {
     return why === "" ? "shown" : `dropped ${why}`;
 }
 
+// The marks that shape the character they stand beside and draw nothing
+// alone: the two joiners, which a script's letters and an emoji of several
+// parts are written with, and the variation selectors. Each apart, since
+// in one class they'd read as joined to the mark beside them.
+const SHAPES = /\u200c|\u200d|[\ufe00-\ufe0f]/gu;
+
 // A character of a session's record as the sign draws it: a line end or a
-// control is a space, and one that draws as nothing or turns its line's
-// direction (Viewers.drawsNothing) is left out, so no name reverses or
-// hides the words after it, which are the shell's own.
+// control is a space, one that shapes its neighbour stays, and any other
+// that draws as nothing or turns its line's direction
+// (Viewers.drawsNothing) is left out, so no name reverses or hides the
+// words after it, which are the shell's own.
 const SPACE = /^\s$/u;
 function drawn(character) {
     if (Viewers.controlCharacter(character) || SPACE.test(character)) {
         return " ";
     }
+    if (character.search(SHAPES) === 0) {
+        return character;
+    }
     return Viewers.drawsNothing(character) ? "" : character;
 }
 
 // Words from a session's record on one line, each character as drawn:
-// runs of space are one, and none leads or ends them.
+// runs of space are one, and none leads or ends them. Words of nothing but
+// marks that shape a neighbour draw nothing, so they are no words.
 function oneLine(words) {
     const text = typeof words === "string" ? words : "";
-    return Viewers.charactersOf(text).map(drawn).join("").replace(/\s+/gu, " ").trim();
+    const kept = Viewers.charactersOf(text).map(drawn).join("").replace(/\s+/gu, " ").trim();
+    return kept.replace(SHAPES, "").trim() === "" ? "" : kept;
 }
 
 // The session at `address` as the sign names it: what `titleOf` says of
