@@ -228,6 +228,20 @@ QtObject {
             StartsLeft.watched(again, began + 9 * minute, []),
             [{ key: given.key, held: "h-7", machine: "heron", since: began + 9 * minute,
                 asked: began, keys: -1, words: "count the buoys", on: "" }]);
+        // A start watched again, and the cell left of it, said the provider's name of
+        // a machine every row of Agents says as its node calls it.
+        const calledHold = { started: true, machine: "provider-heron-17", held: "h-7",
+            called: "heron" };
+        const calledKept = StartsLeft.answered(askedOne, began, told(calledHold, "started"),
+            began);
+        Expect.same("a start answered with what its machine is called keeps it beside the whole"
+            + " name, and is watched and left saying both",
+            [calledKept.filter(StartsLeft.begun).map(one => [one.machine, one.called]),
+                StartsLeft.watched(calledKept, began, []).map(one => [one.machine, one.called]),
+                StartsLeft.left([], { address: "MN78OP", title: "", machine: "provider-heron-17",
+                    at: began, called: "heron" }).map(one => [one.machine, one.called])],
+            [[["provider-heron-17", "heron"]], [["provider-heron-17", "heron"]],
+                [["provider-heron-17", "heron"]]]);
         Expect.same("a start still asked, one that failed, or one watched by its Return "
             + "already, is none to watch",
             [StartsLeft.watched(askedOne, began, []), StartsLeft.watched(StartsLeft.answered(

@@ -64,10 +64,22 @@ QtObject {
         Expect.same("the queue is the collection named for its jobs", Mycelium.ours("queue"),
             { collection: "jobs" });
         Expect.same("Spec is Agents' own row", Mycelium.ours("spec"), { own: "spec" });
+        Expect.same("a cell's runs lead to the launcher's Runs, a collection",
+            Mycelium.ours("runs"), { collection: "runs" });
+        Expect.same("this machine's page leads to the launcher's Machine, a place and no"
+            + " collection", Mycelium.ours("computer"), { place: "computer" });
+        Expect.same("a landing is one of Landed's rows by its key, as it was written, held by"
+            + " no collection",
+            Mycelium.ours("landing/s-tide01 kelp#41 2026-12-14T11%3A10%3A00Z"),
+            { landing: "s-tide01 kelp#41 2026-12-14T11:10:00Z" });
+        Expect.same("a landing with no key, or with more than a key, is no place",
+            [Mycelium.ours("landing"), Mycelium.ours("landing/"), Mycelium.ours("landing/a/b")],
+            [null, null, null]);
         Expect.same("a collection whole names no one thing, and a quest does",
-            ["spend", "spec", "quest/QEST-20261203-TIDE01", "budget/proxy", "repository/kelp"]
+            ["spend", "spec", "runs", "computer", "quest/QEST-20261203-TIDE01", "budget/proxy",
+                "repository/kelp", "landing/k"]
                 .map(place => Mycelium.oneOf(Mycelium.ours(place))),
-            [false, false, true, true, true]);
+            [false, false, false, false, true, true, true, true]);
         Expect.same("a quest is found in Quests by its id",
             Mycelium.ours("quest/QEST-20261203-TIDE01"),
             { collection: "quests", quest: "QEST-20261203-TIDE01" });
@@ -80,7 +92,7 @@ QtObject {
         Expect.same("nor is a quest with no id", Mycelium.ours("quest/"), null);
         Expect.same("every collection a place of the launcher's is held by, each once",
             Mycelium.lenders().slice().sort(),
-            ["asked", "code", "jobs", "quests", "receptors", "spend"]);
+            ["asked", "code", "jobs", "quests", "receptors", "runs", "spend"]);
         // Rows whose step holds only what the launcher has for them, each kept with
         // whether it was made a line, as one served no act that holds what Agents lists
         // under it and one that stands on the launcher's own row: those whose making no

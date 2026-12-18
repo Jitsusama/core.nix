@@ -1,4 +1,5 @@
 .pragma library
+.import "Openings.js" as Openings
 .import "Presented.js" as Presented
 // Start New Work, Agents' act that begins new work from what Joel says: a
 // link alone, or words in one of the repositories his open quests work in
@@ -264,7 +265,8 @@ function refused(text, folder, said) {
 
 // How it ended, from the daemon's `answer` (modules/agents/src/sprout.rs):
 // `{ started: true, machine, held }` once the node started it, `held` the
-// id its holder keeps it by ("" where the node gave none), else
+// id its holder keeps it by ("" where the node gave none), with what the
+// daemon says the machine is `called` where it says so, else
 // `{ started: false, why }` in the node's or the daemon's words, or
 // `said`'s where no daemon answered (null) or its answer can't be read.
 // A node the daemon heard fall silent (code `unanswered`) is unanswered,
@@ -275,8 +277,8 @@ function ended(answer, said) {
     }
     const begun = answer.sprouted;
     if (typeof begun?.machine === "string" && begun.machine !== "") {
-        return { started: true, machine: begun.machine,
-            held: typeof begun.held === "string" ? begun.held : "" };
+        return Openings.calledAs({ started: true, machine: begun.machine,
+            held: typeof begun.held === "string" ? begun.held : "" }, begun);
     }
     const why = answer.error?.message;
     if (typeof why === "string" && why !== "") {
@@ -439,13 +441,14 @@ function toldWhere(how, said) {
 
 // What the act that ran says of how it ended, in `said`'s words: one
 // refused ends with what gets past it (acted), and one the node started
-// with no holder's id can't be found to open, so it promises none.
+// with no holder's id can't be found to open, so it promises none. Its
+// machine is said as the daemon calls it (Openings.machineSaid).
 function told(how, said) {
     if (!how.started) {
         return how.unanswered === true ? how.why : acted(how.why, said);
     }
     const words = how.held === "" ? said.unheld : said.started;
-    return String(words ?? "").replace("{machine}", how.machine);
+    return String(words ?? "").replace("{machine}", Openings.machineSaid(how));
 }
 
 // Where how a start ended is said beyond its own row, which Joel may have

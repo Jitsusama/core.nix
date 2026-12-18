@@ -37,6 +37,12 @@ const READ: [&str; 12] = [
     "verb:orchestrator",
 ];
 
+/// The launcher's own places these places lead to, read of the
+/// vocabulary's categories by their ids for the name and the mark each
+/// goes by there: Machine, which the page of the machine he is at
+/// steps to.
+const PLACES: [&str; 1] = ["computer"];
+
 /// The keys that count a thing, the one for one of it and the one for
 /// any other number, each a thing's id and a key of its `said`.
 const COUNTS: [(&str, &str, &str); 12] = [
@@ -92,24 +98,29 @@ impl Spoken {
     pub fn from_vocabulary(text: &str) -> serde_json::Result<Self> {
         let vocabulary: Value = serde_json::from_str(text)?;
         let listed = vocabulary["things"].as_array().into_iter().flatten();
-        let things = listed.filter_map(|thing| {
-            let id = thing["id"].as_str()?;
-            let read = |lead: &&str| id == *lead || id.starts_with(&format!("{lead}:"));
+        let read_as = |thing: &Value| {
             let word = |field: &str| thing[field].as_str().unwrap_or_default().to_owned();
             let said = thing["said"].as_object().into_iter().flatten();
             let said =
                 said.filter_map(|(key, word)| Some((key.clone(), word.as_str()?.to_owned())));
-            READ.iter().any(read).then(|| {
-                let thing = Thing {
-                    name: word("name"),
-                    glyph: word("glyph"),
-                    said: said.collect(),
-                };
-                (id.to_owned(), thing)
-            })
+            Thing {
+                name: word("name"),
+                glyph: word("glyph"),
+                said: said.collect(),
+            }
+        };
+        let things = listed.filter_map(|thing| {
+            let id = thing["id"].as_str()?;
+            let read = |lead: &&str| id == *lead || id.starts_with(&format!("{lead}:"));
+            (READ.iter().any(read)).then(|| (id.to_owned(), read_as(thing)))
+        });
+        let places = vocabulary["categories"].as_array().into_iter().flatten();
+        let places = places.filter_map(|place| {
+            let id = place["id"].as_str().filter(|id| PLACES.contains(id))?;
+            Some((id.to_owned(), read_as(place)))
         });
         Ok(Self {
-            things: things.collect(),
+            things: things.chain(places).collect(),
             numbers: Numbers::default(),
         })
     }
@@ -248,6 +259,11 @@ mod tests {
         assert_eq!(spoken.name("machines:pressure:io"), "Disk Pressure");
         assert_eq!(spoken.name("verb:machines:start"), "Start a Session Here");
         assert_eq!(spoken.glyph("agents:footprint:memory"), Some("memory"));
+        assert_eq!(
+            (spoken.name("computer").as_str(), spoken.glyph("computer")),
+            ("Machine", Some("computer")),
+            "a place of the launcher's own goes by its name and mark there"
+        );
         assert_eq!(
             spoken.glyph("agents:name"),
             None,

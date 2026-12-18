@@ -26,7 +26,7 @@ use crate::rent::{self, Rent};
 use crate::session::Session;
 use crate::survey::{Cell, Hold, NO_TREES, NO_USAGE, SpendSeen, Survey};
 use crate::{
-    causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
+    causes, cell_row, footprint, machine_page, machines_place, network_page, networks_place,
     node_cost, signs, spend_spans,
 };
 
@@ -64,20 +64,6 @@ fn acts_of(realm: &Realm, lead: &str) -> Vec<Value> {
     let acts = realm.cell(lead).map(|cell| cell_row::acts_of(realm, cell));
     let acts = acts.unwrap_or_default().into_iter();
     acts.filter(|act| act.get("step").is_none()).collect()
-}
-
-/// How many landings each address made on the day of `now_ms`, by the
-/// address in capitals: counted once a survey, however many cells ask.
-fn landed_today(realm: &Realm) -> HashMap<String, usize> {
-    let today = clock::date_of(realm.now_ms);
-    let mut landed = HashMap::new();
-    for (_, landing) in realm.inputs.landings.records() {
-        let on_the_day = clock::ms_of(&landing["at"]).is_some_and(|at| clock::date_of(at) == today);
-        if let Some(by) = landing["address"].as_str().filter(|_| on_the_day) {
-            *landed.entry(by.to_ascii_uppercase()).or_default() += 1;
-        }
-    }
-    landed
 }
 
 /// What Health reads of Spec and of Asked For now.
@@ -178,13 +164,8 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     // What a spend-watch that has stopped left: no figure of it is one
     // of now, but the rent it held is rent unread, never no rent.
     let left = inputs.spend_watch.left().filter(|_| !inputs.sharing);
-    // Counted when a place first asks, since most ask of no landing.
-    let landings = OnceCell::new();
-    let landed = |address: &str| {
-        let landed = landings.get_or_init(|| landed_today(realm));
-        let made = landed.get(&address.to_ascii_uppercase());
-        made.copied().unwrap_or(0)
-    };
+    // Read when a page first asks, since most places ask of no landing.
+    let landings = || realm.inputs.landed().0;
     let carries: Vec<Value> = inputs
         .carries
         .records()
@@ -246,7 +227,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         rent_listed: rent::listed(spend.or(left)),
         spend_seen: spend_seen(inputs.spend.as_ref(), inputs.sharing),
         spans: spend_spans::Book::of(realm, spend),
-        landed: &landed,
+        landings: &landings,
         acts_of: &|lead| acts_of(realm, lead),
         closed,
         busy_shares: &measured.busy_shares,

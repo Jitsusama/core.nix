@@ -188,6 +188,14 @@ QtObject {
             [CarryBack.sends(ask, says), CarryBack.sends({ ask: "update", quest: ask.quest,
                 to: "skiff" }, says), CarryBack.sends(undefined, says)],
             ["QEST-20261115-HARBOR to skiff", "", ""]);
+        const far = Object.assign({}, ask, { to: "provider-k4t2-1700000001", called: "gull" });
+        Expect.same("a machine the daemon says is called something is said so, and the ask "
+            + "rebuilt to send still names it whole and carries no such word",
+            [CarryBack.sends(far, says), CarryBack.asked(far),
+                CarryBack.sends(Object.assign({}, far, { called: "" }), says)],
+            ["QEST-20261115-HARBOR to gull",
+                { ask: "carry", quest: ask.quest, to: "provider-k4t2-1700000001" },
+                "QEST-20261115-HARBOR to provider-k4t2-1700000001"]);
 
         // Home is this machine as the node names it, and a row naming any
         // other sends nothing, whatever made the row.

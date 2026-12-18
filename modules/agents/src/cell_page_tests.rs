@@ -690,3 +690,78 @@ fn a_cells_heavy_work_leads_to_the_queue_and_none_leads_nowhere() {
         );
     }
 }
+
+// A cell's tree, who started it and its runs were figures that led
+// nowhere, and its Landed led to every cell's landings.
+#[test]
+fn what_a_cells_page_names_leads_to_its_own_place_and_none_leads_nowhere() {
+    let row = |address: &str, id: &str| {
+        let place = format!("cell/{address}");
+        contract::made(&place, &[])[&format!("row:{place}:{id}")]["row"].clone()
+    };
+    // Where its step in leads: its own rows where it names no place.
+    let leads = |address: &str, id: &str| {
+        let row = row(address, id);
+        let acts = row["acts"].as_array().cloned().unwrap_or_default();
+        let step = acts.into_iter().find(|act| act["step"] == "rows");
+        step.map(|step| step["to"].as_str().unwrap_or("its rows").to_owned())
+    };
+    let to = |place: &str| Some(place.to_owned());
+    assert_eq!(
+        (leads("TIDE01", "tree"), leads("REEF02", "tree")),
+        (to("repository/github%3Ajoel%2Fkelp"), None),
+        "a tree leads to its repository in Code, and a cell with none leads nowhere"
+    );
+    assert_eq!(
+        (
+            leads("REEF02", "started-by"),
+            row("REEF02", "started-by")["thing"].clone()
+        ),
+        (to("cell/TIDE01"), json!("cell:TIDE01")),
+        "a cell another started leads to that cell's page, a door as any cell's row is"
+    );
+    assert_eq!(
+        (leads("TIDE01", "started-by"), leads("REEF01", "started-by")),
+        (None, None),
+        "one Joel started, and one whose start isn't read, name no cell to lead to"
+    );
+    assert_eq!(
+        (leads("TIDE01", "spend:runs"), leads("REEF02", "spend:runs")),
+        (to("runs"), None),
+        "runs that cost something lead to Runs, and runs unread lead nowhere"
+    );
+    assert_eq!(
+        (leads("TIDE01", "landed"), leads("NETS01", "landed")),
+        (to("its rows"), None),
+        "Landed leads to this cell's landings under it, never to every cell's, and a \
+         cell that landed nothing leads nowhere"
+    );
+    let page = contract::made("cell/TIDE01", &[]);
+    let mut under: Vec<(i64, &str, &str)> = page
+        .values()
+        .map(|record| &record["row"])
+        .filter(|row| row["parent"] == "row:cell/TIDE01:landed")
+        .filter_map(|row| {
+            let (order, name) = (row["order"].as_i64()?, row["name"].as_str()?);
+            Some((order, name, row["acts"][0]["to"].as_str()?))
+        })
+        .collect();
+    under.sort_unstable();
+    assert_eq!(
+        under
+            .iter()
+            .map(|(_, name, to)| (*name, *to))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "Print the spring tides",
+                "landing/s-tide01 kelp#41 2026-12-14T11%3A10%3A00Z"
+            ),
+            (
+                "Print the neap tides",
+                "landing/s-tide01 kelp#40 2026-12-13T13%3A00%3A00Z"
+            ),
+        ],
+        "each of its landings is a row, the newest first, that leads to its own in Landed"
+    );
+}

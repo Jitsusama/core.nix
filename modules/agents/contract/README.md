@@ -301,6 +301,7 @@ shell to read.
 | `fold`    | the rest of a list, at rest                  | steps in to them                          |
 | `check`   | one of Health's checks                       | steps in to what it judges                |
 | `figure`  | a value                                      | copies it                                 |
+| `landing` | something a cell landed, on a page           | steps in to its own row in Landed         |
 | `heading` | a group's name                               | none                                      |
 | `act`     | something done to the page's thing           | does it                                   |
 
@@ -311,8 +312,10 @@ another place, named as it is watched: `cells`, `cell/TIDE01`,
 thing's own, the step is a door, which the shell follows as Ctrl+] does,
 so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
 serves from elsewhere, which the shell follows to its own: `spend`,
-`landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
-`quest/<id>`, `repository/<key>` and `budget/<name>`. A repository's key
+`landed`, `start`, `queue`, `receptors`, `spec`, `asked`, `runs`,
+`computer` (the launcher's Machine), `quest/<id>`, `repository/<key>`,
+`budget/<name>` and `landing/<key>`, one landing's own row in Landed,
+its key written as a repository's is. A repository's key
 is the harness's, as a cell's tree names it: `github:joel/kelp`, so the
 place reads `repository/github%3Ajoel%2Fkelp`. It is the key Code keys
 that repository's row by, less `row:code:`, only for a remote named
@@ -823,6 +826,22 @@ On a cell's page as the daemon makes it today:
   queue, and Queue, its place in line, each step to the launcher's
   `queue` where they say anything; one that says "none" is a figure
   Return copies, since nothing of its stands there.
+- What a row of the page names leads to that thing's own place, and a
+  row whose far end isn't there stays a figure Return copies: no door
+  is offered that leads nowhere. Tree steps to its repository's row in
+  Code (`repository/<key>`) where it names a tree, landing on the
+  repository and not the branch; with no tree it says "none". Started
+  By steps to the page of the cell that started it (`cell/<ADDRESS>`,
+  its `thing` that cell) where the starter is a cell the realm holds,
+  and is a figure where Joel started it, nobody is said or no cell goes
+  by the address now. Its Runs steps to the launcher's Runs (`runs`),
+  whole, where it says an amount. Landed holds the cell's own landings
+  (A Thing's Landings, below). Delivered holds, after its own acts, one
+  act for each change of the hypha that is live and has a page
+  (`verb:agents:landed:change`, named as its drawer names the change,
+  `open` its link), the newest first and twelve at the most: an act
+  opens and can't step, so a live change opens its page. Where the
+  measure says nothing of the hypha there is none.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
   `started_by` names, the book of its machine's node; else who the record's
@@ -1205,8 +1224,29 @@ A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
 Machines to `<page>/networks` and `<page>/machines`. A part with a few
 figures holds them under it by `parent`. A part with nothing under it has
-no act: Traffic, Landed on a network's and a machine's page, and a
-network's Health.
+no act: Traffic, a Landed under which nothing landed, and a network's
+Health.
+
+### A Thing's Landings
+
+Landed on a cell's, a network's and a machine's page holds that thing's
+own landings under it: a cell's own, and for a network or a machine
+those of the cells it holds now. They are Landed's own records, the
+ones the launcher's Landed lists, so the part's side, how many landed
+today ("1 today", else "none"), counts what stands under it. Each is a
+row of kind `landing`, named as Landed names it and saying when it
+landed, the newest first, twelve at the most; past twelve a fold named
+"{n} More" steps to `landed`, whole. A landing's Return steps to its
+own row in Landed (`landing/<key>`), and where it has a change its
+second act opens it (`verb:agents:landed:change`). The shell holds a
+landing's record for today and for a day he has opened in Landed: a
+row of an older one stands without the step and still opens its
+change.
+
+The page of the machine he is at ends its parts with Machine, named
+and marked as the launcher's own Machine place is (the vocabulary's
+category `computer`), which steps to it (`computer`). No other
+machine's page has it.
 
 A network's page: AI Spend says what its cells spent today, by the
 rule of a sum below, with its five costliest cells under
@@ -2333,8 +2373,24 @@ finds itself doing one of those asks for the row instead.
   network's list, a machine on a cell's page) it is followed as Ctrl+] is,
   so Ctrl+O and Ctrl+T come back to where it was pressed. A `to` the
   launcher serves itself goes to that place of the launcher's: `spend`,
-  `landed`, `start`, `queue`, `receptors`, `spec`, `asked`,
-  `quest/<id>`, `repository/<key>` and `budget/<name>`.
+  `landed`, `start`, `queue`, `receptors`, `spec`, `asked`, `runs`,
+  `computer`, `quest/<id>`, `repository/<key>`, `budget/<name>` and
+  `landing/<key>`. A row that steps to one thing of the launcher's (a
+  hypha, a repository, a budget, a landing) stands as served and steps
+  into what that thing's own row holds; one that steps to a place whole
+  becomes that place's own row, named as served. Where the launcher
+  holds no such thing the row stands without its step.
+- **A machine in a line the shell words.** Where the daemon hands the
+  shell a machine's whole name to word a line from (a session's row,
+  `row:agents:<ADDRESS>`, for "lives on …"; the answer to a start,
+  `sprouted`, and the start kept of it, for "started on …"; the answer
+  to a steer, `steered`; Carry Home's ask, for what it says it sends)
+  it serves `called` beside it, what the machine's node calls it, only
+  where that is another name and names it alone (One Name for a
+  Machine). The shell says `called` where it is served and the whole
+  name otherwise, and what it sends, journals and matches by stays the
+  whole name. A machine made moments before a start may not be among
+  the names the daemon holds yet, and that start's line says it whole.
 - **Return on a cell** is the first act served. That is its ask where it
   asks, drawn and answered by For You's own machinery; else Go To; else,
   for a cell out of reach, Peek. The Void's Return opens the talk line.

@@ -88,9 +88,26 @@ function takesKeys(waits, pressed, one) {
 // `words` and `on`, where it was asked to start, say whether a Return
 // later is the same start given again (StartSaid.underWayAgain).
 function opening(how, key, given, now) {
-    return { key, held: how.held, machine: how.machine, since: now, asked: given.at,
+    return calledAs({ key, held: how.held, machine: how.machine, since: now, asked: given.at,
         keys: given.keys, letters: given.letters, words: String(given.words ?? ""),
-        on: String(given.on ?? "") };
+        on: String(given.on ?? "") }, how);
+}
+
+// What the machine a start, an opening or a cell left, `one`, is on is said
+// as: what the agents daemon's answer to the start says it is called
+// (`called`, modules/agents/src/called.rs) where it said so, else its whole
+// name, `machine`, which every match and every journal line keeps.
+function machineSaid(one) {
+    const called = one?.called;
+    return typeof called === "string" && called !== "" ? called : String(one?.machine ?? "");
+}
+
+// `made` saying what its machine is called where `from` does, and as it
+// came where `from` says none: nothing is kept of a name not given.
+function calledAs(made, from) {
+    const called = from?.called;
+    return typeof called === "string" && called !== ""
+        ? Object.assign(made, { called }) : made;
 }
 
 // `given` (an opening, or Agents.qml's sproutGiven) once the launcher
@@ -120,7 +137,8 @@ function promised(how, given) {
 // once it's up (promised).
 function unpromised(openings) {
     return openings.filter(one => one.keys !== -1 && one.late !== true).map(one => ({ one,
-        how: promised({ started: true, held: one.held, machine: one.machine }, { keys: -1 }) }));
+        how: promised(calledAs({ started: true, held: one.held, machine: one.machine }, one),
+            { keys: -1 }) }));
 }
 
 // The opening watching a start `how` no act waits on (one kept, or answered
@@ -134,8 +152,8 @@ function watching(openings, how, act, now) {
         || openings.some(one => one.held === how.held && one.machine === how.machine)) {
         return null;
     }
-    return { key: act.key, held: how.held, machine: how.machine, since: now, asked: act.asked,
-        keys: -1 };
+    return calledAs({ key: act.key, held: how.held, machine: how.machine, since: now,
+        asked: act.asked, keys: -1 }, how);
 }
 
 // What a pass tells of starts (`told`, each `{ one, text }`, in order), by

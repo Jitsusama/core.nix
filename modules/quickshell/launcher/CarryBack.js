@@ -146,11 +146,15 @@ function landed(answer, said) {
 
 // What a carry's row says beside its name, so what Joel presses is what goes: the quest and
 // the machine the ask rebuilt from `served` names, in `said`'s words; "" for anything but a
-// carry, which is never sent.
+// carry, which is never sent. The machine is said as its node calls it where the daemon
+// served that beside the ask (`called`, row.rs's act), as every row of Agents says it; the
+// ask sent names it whole.
 function sends(served, said) {
     const ask = asked(served);
+    const called = typeof served?.called === "string" && served.called !== ""
+        ? served.called : ask?.to;
     return ask === null ? ""
-        : String(said.sends ?? "").replace("{quest}", ask.quest).replace("{machine}", ask.to);
+        : String(said.sends ?? "").replace("{quest}", ask.quest).replace("{machine}", called);
 }
 
 // The ask a session's row was served with its act `key` (modules/agents/src/row.rs's act), or

@@ -4,7 +4,8 @@
 //! then what names it, then its acts. Its cells are a lens, another
 //! module's place; the networks it bridges to and the machines it runs
 //! on are lists as long as the realm, so each is a place of its own
-//! (`network/<name>/networks`, `network/<name>/machines`).
+//! (`network/<name>/networks`, `network/<name>/machines`). Landed lists
+//! its cells' landings, each a door to its row in Landed.
 //!
 //! What a network spends and holds is its cells' sum, each cell once.
 //! What it holds is said only when every cell has a reading: one
@@ -15,6 +16,7 @@
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
+use crate::its_landings::Its;
 use crate::machines_place;
 use crate::networks_place::{self, Stood};
 use crate::page::{self, Row, figure, hued, kept, part, said};
@@ -41,7 +43,7 @@ pub fn place(survey: &Survey, name: &str) -> Option<Made> {
     rows.extend(page.spenders());
     rows.extend(page.footprint());
     rows.push(page.health());
-    rows.push(page.landed());
+    rows.extend(page.landed());
     rows.extend(page.names());
     rows.extend(page.map());
     let side = page.stood.tally.side(survey.words);
@@ -371,22 +373,14 @@ impl<'s, 'a> Page<'s, 'a> {
         }
     }
 
-    fn landed(&self) -> Row {
-        let landed: usize = self
-            .cells
-            .iter()
-            .map(|cell| (self.survey.landed)(cell.address))
-            .sum();
-        let side = if landed == 0 {
-            self.none()
-        } else {
-            let count = self.spoken.whole(landed);
-            vec![said(
-                self.spoken.say("agents/todayCount", &[("count", &count)]),
-            )]
-        };
-        // Its landings are Landed's to list; nothing stands under this row.
-        self.part("landed").side(side).acts(Vec::new())
+    /// Landed: how many of its cells' landings landed today, and under
+    /// it each of them, a door to its row in Landed (`its_landings.rs`).
+    fn landed(&self) -> Vec<Row> {
+        let records = (self.survey.landings)();
+        let its = Its::of_cells(&records, self.survey.now, &self.cells);
+        let today = its.today_said(self.spoken);
+        let side = today.map_or_else(|| self.none(), |count| vec![said(count)]);
+        its.under(self.spoken, &self.place, self.part("landed").side(side))
     }
 
     /// What names it: its name as the mesh writes it, its shape, the

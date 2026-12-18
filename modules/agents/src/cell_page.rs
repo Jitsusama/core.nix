@@ -12,6 +12,14 @@
 //! places of their own, `cell/<ADDRESS>/started` and
 //! `cell/<ADDRESS>/networks`, which list them as every list is bound.
 //!
+//! What a figure names leads to that thing's own place wherever it has
+//! one: its quest, its repository and its tree to Code's row for that
+//! repository, the cell that started it to that cell's page, what its
+//! runs cost to Runs, and under Landed each of its own landings to its
+//! row in Landed (`its_landings.rs`). A figure whose far end isn't there,
+//! as a cell in no tree or one he started himself, stays a figure: a door
+//! is offered only where it leads.
+//!
 //! A row holds its place whatever it has to say: a figure with nothing
 //! to say says "none", one nothing reads yet says "…", and an amount
 //! says nothing at all while the screen is shared, so the page never
@@ -33,6 +41,7 @@ use serde_json::{Value, json};
 use crate::address::capitals;
 use crate::cell_spend::{self, Span};
 use crate::day_figures::{self, Amount, Figure};
+use crate::its_landings::Its;
 use crate::own_cost::{self, Own};
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
@@ -68,6 +77,11 @@ const NETWORKS: &str = "networks";
 /// The launcher's own place of the machines' heavy work, which a cell's
 /// runs and its place in line lead to.
 const QUEUE: &str = "queue";
+
+/// The launcher's own place of pi's runs, which what a cell's runs cost
+/// leads to: it lists the runs of the last day, by the cell that started
+/// each, and no place lists one cell's alone.
+const RUNS: &str = "runs";
 
 /// The last part of the name of the place listing every cell a cell
 /// started, after the cell's own.
@@ -575,10 +589,15 @@ impl<'a> Page<'_, 'a> {
             let place = ready::named(&["repository", repository]);
             self.door(PART, "repository", "repo", Says::words(short), &place)
         };
+        // Its tree is a checkout of its repository, and Code lists a tree
+        // only under its repository's row, so that row is where a tree
+        // leads; one that names no tree says none and leads nowhere.
         let checked = if short.is_empty() || branch.is_empty() {
-            String::new()
+            figure("tree", "tree", Says::words(""))
         } else {
-            format!("{short}@{branch}")
+            let place = ready::named(&["repository", repository]);
+            let says = Says::words(format!("{short}@{branch}"));
+            self.door(PART, "tree", "tree", says, &place)
         };
         vec![
             self.part(PART, PART, side),
@@ -588,7 +607,7 @@ impl<'a> Page<'_, 'a> {
             figure("item", "item", Says::words(item)),
             figure("working-on", "works", Says::words(about)),
             lives,
-            figure("tree", "tree", Says::words(checked)),
+            checked,
             queued("runs", runs),
             queued("queue", queue),
         ]
@@ -744,12 +763,17 @@ impl<'a> Page<'_, 'a> {
         // is so said as the address the book holds: the node books a
         // starter by what it went by as it asked and follows it no
         // further.
+        // The cell that started it has a page of its own, which the row
+        // leads to; he has none, and neither has an address nobody goes
+        // by, so those stay figures.
+        let mut starter = None;
         let by = match started_by::of(self.session()) {
             Starter::Cell(by) => {
                 let found = self.realm.cell(by);
                 match found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by)) {
                     Some(cell) => {
                         let row = cell_row::row(self.realm, cell, &self.place, None);
+                        starter = Some(cell.session.address());
                         Says::words(row["name"].as_str().unwrap_or(by))
                     }
                     None => Says::words(capitals(by)),
@@ -768,7 +792,15 @@ impl<'a> Page<'_, 'a> {
                 Says::Waits(words.cells.word(why).to_owned())
             }
         };
-        rows.push(self.figure(Some(PART), "started-by", "started-by", by));
+        rows.push(match starter {
+            Some(address) => {
+                let place = ready::named(&[PLACE, address]);
+                let mut row = self.door(PART, "started-by", "started-by", by, &place);
+                row["thing"] = json!(format!("cell:{address}"));
+                row
+            }
+            None => self.figure(Some(PART), "started-by", "started-by", by),
+        });
         rows.extend(self.started(&led, &self.key(PART)));
         rows
     }
@@ -936,6 +968,8 @@ impl<'a> Page<'_, 'a> {
             sharing: inputs.sharing,
         };
         let delivered = delivered::rows(&words.places, &inputs.missions, &asked, under);
+        let ran = matches!(&runs, Says::Words(said) | Says::Floor(said) | Says::Noted(said, _)
+            if !said.is_empty());
         let mut rows = vec![
             part,
             figure("spend:today", "spend:today", today),
@@ -943,7 +977,14 @@ impl<'a> Page<'_, 'a> {
             figure("spend:week", "spend:week", over("week")),
             figure("spend:month", "spend:month", over("month")),
             figure("spend:own", "own", own),
-            figure("spend:runs", "spend:runs", runs),
+            // What its runs cost leads to the runs, where it says they
+            // cost anything: one that says none, a mark or nothing at all
+            // names no run to find there.
+            if ran {
+                self.door(PART, "spend:runs", "spend:runs", runs, RUNS)
+            } else {
+                figure("spend:runs", "spend:runs", runs)
+            },
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
             page::timed(figure("spend:turn", "spend:turn", turn), answered),
@@ -1117,20 +1158,22 @@ impl<'a> Page<'_, 'a> {
         let (records, _) = self.realm.inputs.landed();
         let today = clock::date_of(self.realm.now_ms);
         let address = self.session().address();
-        let count = records
-            .iter()
-            .map(|record| &record["landed"])
-            .filter(|landed| landed["day"] == today.as_str())
-            .filter(|landed| landed["session"]["address"] == address)
-            .count();
+        let its = Its::of(&records, &today, |by| by == address);
+        let count = its.today();
         let said = if count == 0 {
             words.agents.word("noneToday").to_owned()
         } else {
             (words.agents).fill("todayCount", &[("count", &count.to_string())])
         };
+        // Its own landings stand under it, each a door to its row in
+        // Landed; with none under it the part steps nowhere.
         let mut part = self.part("landed", "landed", vec![json!({ "said": said })]);
-        part["acts"] = json!([cells_place::step("landed")]);
-        vec![part]
+        let under = its.rows(&words.places, &self.place, &self.key("landed"));
+        if under.is_empty() {
+            part["acts"] = json!([]);
+        }
+        let under = under.into_iter().map(page::Row::made);
+        std::iter::once(part).chain(under).collect()
     }
 
     /// What names it, each to copy, apart from the parts by a gap.

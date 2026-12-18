@@ -22,7 +22,7 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arranged_from::{ArrangedFrom, Unmoved};
 use crate::arrangement::{self, Arrangement, Desk};
-use crate::called::Called;
+use crate::called::{self, Called};
 use crate::carried::Carried;
 use crate::cell_spend;
 use crate::cells;
@@ -1192,16 +1192,18 @@ impl Inputs {
         }
     }
 
-    /// Has `routes` hold who may hear a line now (tell.rs): the
-    /// sessions, the node's quests and the agent-window records
-    /// `served`. No window's record is among Landed's, so those
-    /// aren't read.
-    pub fn routed(&self, routes: &crate::tell::Routes, served: &Served) {
+    /// Has what answers off the loop read held as it is now: by
+    /// `routes` who may hear a line (tell.rs), from the sessions, the
+    /// node's quests and the agent-window records `served`, and by
+    /// `called` what each machine is called (called.rs). No window's
+    /// record is among Landed's, so those aren't read.
+    pub fn routed(&self, (routes, called): (&crate::tell::Routes, &called::Held), served: &Served) {
         routes.hold(
             self.sessions.records().map(|(_, one)| Session(one)),
             self.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
+        called.hold(self.called());
     }
 
     /// The rows and the records every making makes (served.rs's

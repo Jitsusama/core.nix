@@ -14,10 +14,20 @@
 //! is called is also what another is called, or another's whole name,
 //! each of those says its whole name instead, which the node holds to
 //! one machine: a short name is said only where it names one.
+//!
+//! The shell words some lines of its own from a record of this daemon's
+//! that names a machine: where a session elsewhere lives, where new
+//! work started, where an act went. Each such record says `called`
+//! beside its `machine` where the machine is said as something else, so
+//! the shell says the same name the rows do and still matches by the
+//! whole one. A record with no `called` names a machine said whole.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
-use serde_json::Value;
+use serde_json::{Value, json};
+
+use crate::peered::Answers;
 
 /// The longest a name a person can say is, as the node holds one.
 const LONGEST: usize = 64;
@@ -88,12 +98,59 @@ impl Called {
     pub fn whole<'n>(&self, name: &'n str) -> Option<&'n str> {
         self.0.contains_key(name).then_some(name)
     }
+
+    /// What the machine going by `name` is called, where that is said
+    /// in place of its whole name: what a record says as `called`
+    /// beside its `machine`.
+    #[must_use]
+    pub fn other(&self, name: &str) -> Option<&str> {
+        self.0.get(name).map(String::as_str)
+    }
+}
+
+/// The answers that name the machine something happened on: an act
+/// steered, and new work started.
+const NAMING: [&str; 2] = ["steered", "sprouted"];
+
+/// What each machine is said as, as the daemon's loop last read them:
+/// held for the answers made off that loop, which are given the moment
+/// the node answers and wait on no making.
+#[derive(Clone, Debug, Default)]
+pub struct Held(Arc<Mutex<Called>>);
+
+impl Held {
+    /// Holds `called` as what every answer from now says.
+    pub fn hold(&self, called: Called) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = called;
+    }
+
+    /// `answer` saying what the machine it names is `called`, beside
+    /// its `machine`, where that machine is said as something else. Any
+    /// other answer is given back as it came.
+    #[must_use]
+    pub fn onto(&self, mut answer: Value) -> Value {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        for naming in NAMING {
+            let machine = answer[naming]["machine"].as_str();
+            let called = machine.and_then(|name| held.other(name)).map(str::to_owned);
+            if let Some(called) = called {
+                answer[naming]["called"] = json!(called);
+            }
+        }
+        answer
+    }
+
+    /// `answers` with each answer saying what its machine is called
+    /// ([`Held::onto`]), as held when it is given.
+    #[must_use]
+    pub fn answering(&self, answers: Answers) -> Answers {
+        let held = self.clone();
+        Arc::new(move |said, pressed| answers(said, pressed).map(|answer| held.onto(answer)))
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn machine(name: &str, called: &Value) -> Value {
@@ -158,6 +215,71 @@ mod tests {
             said(&own, "tern"),
             "tern",
             "its own whole name is no other's"
+        );
+    }
+
+    // The shell said «started on» and where an act went by the whole
+    // name of a machine every row says by its short one.
+    #[test]
+    fn an_answer_naming_a_machine_says_what_it_is_called_only_where_that_is_another_name() {
+        let machines = [
+            machine("provider-k4t2-1700000001", &json!("gull")),
+            machine("heron", &Value::Null),
+        ];
+        let held = Held::default();
+        let started = json!({"sprouted": {"machine": "provider-k4t2-1700000001", "held": "h-1"}});
+        assert_eq!(
+            held.onto(started.clone()),
+            started,
+            "before any machine is read an answer is given as it came"
+        );
+        held.hold(Called::among(&machines.iter().collect::<Vec<_>>()));
+        let steered = json!({"steered": {"machine": "provider-k4t2-1700000001"}});
+        assert_eq!(
+            (
+                held.onto(started)["sprouted"].clone(),
+                held.onto(steered)["steered"].clone(),
+            ),
+            (
+                json!({"machine": "provider-k4t2-1700000001", "held": "h-1", "called": "gull"}),
+                json!({"machine": "provider-k4t2-1700000001", "called": "gull"}),
+            ),
+            "work started and an act steered each keep the whole name and say the short \
+             one beside it"
+        );
+        let whole = [
+            json!({"steered": {"machine": "heron"}}),
+            json!({"steered": {"machine": "wren"}}),
+            json!({"error": {"code": "refused", "message": "no"}}),
+            json!({"kept": "TIDE01"}),
+        ];
+        assert_eq!(
+            whole.clone().map(|answer| held.onto(answer)),
+            whole,
+            "a machine said whole, one the node lists no more, and an answer naming none \
+             are given as they came"
+        );
+        // Held as the rows are made, of what the inputs read then.
+        let kept = Held::default();
+        let (routes, served) = Default::default();
+        crate::contract::inputs().routed((&routes, &kept), &served);
+        assert_eq!(
+            kept.onto(json!({"steered": {"machine": "tern"}}))["steered"]["called"],
+            "petrel",
+            "a making of the rows holds what the realm's machines are called"
+        );
+        let answers: Answers =
+            Arc::new(|said, _| said["gives"].as_object().map(|_| said["gives"].clone()));
+        let answering = held.answering(answers);
+        let asked = json!({"gives": {"steered": {"machine": "provider-k4t2-1700000001"}}});
+        assert_eq!(
+            (
+                answering(&asked, None).map(|answer| answer["steered"]["called"].clone()),
+                answering(&json!({}), None),
+            ),
+            (Some(json!("gull")), None),
+            "each answer of the daemon's own says it, and an ask that isn't its own is \
+             still nobody's"
         );
     }
 

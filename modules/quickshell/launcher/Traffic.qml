@@ -5,6 +5,8 @@
 // shaper last measured it, and how full it is), the Round trip (how long
 // the internet takes to answer while the line is quiet, each server a step
 // in), what's Dropped, and each Connection, the tunnels and bridges too.
+// Last, in Network, is the door to what every machine's cells carry, in
+// Agents' Footprint (Doors.qml).
 //
 // The counters are read from one kernel file, /proc/net/dev, and a rate is
 // the difference between two reads, so the last is kept with its time. It's
@@ -41,6 +43,11 @@ Provider {
         const part = parts[question];
         return part ? alone(part) : told();
     }
+
+    // The doors into Agents (Doors.qml), which make Traffic's Footprint;
+    // none in a launcher that holds no doors.
+    readonly property var doors: (provider.launcher?.sources ?? [])
+        .find(one => one.settings?.name === "doors") ?? null
 
     // One part as an answer: its figure as the headline and its own parts a
     // step in.
@@ -601,7 +608,7 @@ Provider {
             graph: spark(series.moved),
             glyph: Theme.glyph.traffic,
             note: when,
-            rows: rows,
+            rows: provider.doors ? provider.doors.withTrafficDoor(rows) : rows,
             thing: true,
             drawer: () => plate(headline, behind),
             live: provider

@@ -1,7 +1,7 @@
 // The doors into Agents from the launcher's other places, and no place of
 // its own (Joel, 2026-12-14: the agents' places are "not well enough
 // integrated with what i am doing in the launcher", he wants "drilling
-// in/out and cross linking"). Four kinds, each named for the place it
+// in/out and cross linking"). Five kinds, each named for the place it
 // opens and saying that place's own line, so it's worth reading unpressed:
 //
 // - Machine holds Cells, saying this machine's row as Agents' Machines
@@ -11,6 +11,9 @@
 //   opens the cells of that network.
 // - A budget in AI Spend holds Cells, saying the line of the place that
 //   lists the cells drawing on it, which it opens.
+// - Traffic in Network holds Footprint, saying what every machine's
+//   cells carry in a day as Agents' Footprint says it, which opens
+//   Footprint on its Traffic.
 // - A row elsewhere that is one cell's, as a landing, a run, a job, a
 //   quest's session, an agent's window or a branch in Code that a tree
 //   with one cell at work in it has out, holds the act Its Cell, which
@@ -27,8 +30,9 @@
 // the foot says Agents is unread.
 //
 // Each reads a place the agents daemon already serves, over a watch of its
-// own held only while its host shows: Machines while he's in Machine, and
-// Networks with its fold of repositories at rest while he's in Code. The
+// own held only while its host shows: Machines while he's in Machine,
+// Networks with its fold of repositories at rest while he's in Code, and
+// Footprint while he's in Network. The
 // daemon makes a place only while something watches it, so in a host
 // these three are made for the doors alone, as the realm moves, and each
 // is a connection more to the daemon for the shell's life; a host draws
@@ -82,12 +86,28 @@ Provider {
         && (provider.launcher.held ?? []).some(step => step.row?.from?.settings?.name === "code"
             || String(step.row?.servedKey ?? "").startsWith("row:code:"))
 
+    // In Network, at its own rows or deeper, as inside its Traffic, and so
+    // whether Footprint is watched. Traffic answered from home by its
+    // question is in no Network, and has no door.
+    readonly property bool inNetwork: provider.launcher !== null && provider.openHere()
+        && (provider.launcher.held ?? []).some(step => step.row?.category?.id === "network")
+
     ReadyRows {
         id: machines
 
         socket: provider.socket
         place: "machines"
         live: provider.inMachine
+        paced: provider.launcher
+        maker: provider
+        drawn: provider.launcherOpen
+    }
+    ReadyRows {
+        id: footprint
+
+        socket: provider.socket
+        place: "footprint"
+        live: provider.inNetwork
         paced: provider.launcher
         maker: provider
         drawn: provider.launcherOpen
@@ -157,8 +177,11 @@ Provider {
     // the wrong place (B3QV1X, 927138b3). It answers whether it went, so
     // Ctrl+], whose way back the launcher keeps, keeps none of a press
     // that stayed either (Held.js's ofLanding).
+    // `spot` is the row of the place it opens that the cursor rests on,
+    // by the key the daemon serves it with, once that row is read; with
+    // none it rests where the place puts it.
     readonly property string unreached: `${Words.name("agents")} ${provider.unread}`
-    function through(walk, tagged) {
+    function through(walk, tagged, spot) {
         const launcher = provider.launcher;
         if (!launcher)
             return false;
@@ -176,6 +199,8 @@ Provider {
             launcher.steadyId(row))), onto: rows[rows.length - 1], spot: "" });
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
+        if (spot)
+            launcher.landingOn(row => launcher.steadyId(row) === spot);
         return true;
     }
 
@@ -219,8 +244,10 @@ Provider {
     // asks none of it inside (Launcher.qml's actless). It changes nothing,
     // which it says, since a row that keeps the launcher and runs is
     // otherwise taken to (Catalogue.js). `more` is what one door has that
-    // another hasn't, as the gap a repository's stands under.
+    // another hasn't, as the gap a repository's stands under and the row
+    // Traffic's rests on (`spot`, through's).
     function door(key, id, items, walk, more) {
+        const spot = more?.spot ?? "";
         const fields = {
             key: key,
             wordsId: id,
@@ -234,11 +261,11 @@ Provider {
         Object.assign(fields, provider.saying(items));
         return provider.thing(Object.assign({}, fields, more, {
             lands: true,
-            run: () => provider.through(walk, false),
+            run: () => provider.through(walk, false, spot),
             returns: provider.thing(Object.assign({}, fields, {
                 key: `${key}:door`,
                 through: true,
-                run: () => provider.through(walk, true)
+                run: () => provider.through(walk, true, spot)
             }))
         }));
     }
@@ -473,6 +500,36 @@ Provider {
     function withRepositoryDoor(rows, key, says) {
         return Doors.withDoor(rows, says === undefined ? provider.repositoryDoor(key)
             : provider.repositoryDoorSaying(key, says));
+    }
+
+    // Traffic's Footprint: what every machine's cells carry in a day, as
+    // Footprint's Traffic says it, which opens Footprint with the cursor
+    // on that row. Null until this watch of Footprint has answered with
+    // the row, so it says no old figure and none of a daemon that serves
+    // no Footprint; made once for what it says, as a repository's is,
+    // since Traffic asks for its rows each second it shows.
+    readonly property string trafficVerb: "traffic:footprint"
+    readonly property string trafficRow: "row:footprint:traffic"
+    readonly property var trafficMade: ({ said: "", door: null })
+    function trafficDoor() {
+        const row = footprint.link?.answeredThisWatch === true
+            ? footprint.served(provider.trafficRow) : null;
+        if (row === null) {
+            provider.trafficMade.door = null;
+            return null;
+        }
+        const items = footprint.itemsOf(row);
+        const said = JSON.stringify(items);
+        if (provider.trafficMade.door === null || provider.trafficMade.said !== said) {
+            provider.trafficMade.said = said;
+            provider.trafficMade.door = provider.door(provider.trafficVerb, provider.trafficVerb,
+                items, agents => agents.footprintWalk(), { gap: true, spot: provider.trafficRow });
+        }
+        return provider.trafficMade.door;
+    }
+    // Traffic's own `rows` with its door after them (Doors.js).
+    function withTrafficDoor(rows) {
+        return Doors.withDoor(rows, provider.trafficDoor());
     }
 
     // Its Cell: the act a row elsewhere that is one cell's holds, which

@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 use crate::acts;
 use crate::asker;
 use crate::by_page;
+use crate::called::Held;
 use crate::clock;
 use crate::named;
 use crate::offers;
@@ -311,7 +312,9 @@ impl Pace {
 /// shell hears it, and its told before that's answered, until the shell
 /// says it told Joel its end (starts.rs), so neither a restart of the
 /// shell nor one of this daemon ends it untold or tells it twice. The
-/// loop is told each change, to serve the starts' records anew. A press
+/// loop is told each change, to serve the starts' records anew. A start's
+/// answer says what the machine it began on is `called` (called.rs), kept
+/// with its end. A press
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
 /// says a key of his made it ([`pressed_on`]), as a page's where the
@@ -329,7 +332,7 @@ pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
     keeping: Keeping,
-    (told, reads): (mpsc::Sender<Heard>, Reads),
+    (told, reads, called): (mpsc::Sender<Heard>, Reads, Held),
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
     line: Option<Vec<String>>,
@@ -434,6 +437,8 @@ pub fn sprouts_for_the_shell(
                 let _ = keep(&|kept: &mut Starts| kept.begun(token, at));
             }
             let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
+            // What is kept says the machine as the answer does.
+            let answer = called.onto(answer);
             if let Some(token) = &token {
                 let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
             }

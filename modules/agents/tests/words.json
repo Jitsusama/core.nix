@@ -1,4 +1,32 @@
 {
+  "categories": [
+    {
+      "commands": ["command:brightness", "command:desk", "command:volume"],
+      "glyph": "computer",
+      "holds": [
+        "waits",
+        "machine:cpu",
+        "machine:memory",
+        "heat",
+        "machine:disk",
+        "energy",
+        "session:awake",
+        "bluetooth",
+        "displays",
+        "sound",
+        "cameras",
+        "light",
+        "firmware",
+        "cells:here",
+        "machines",
+        "receptors"
+      ],
+      "id": "computer",
+      "name": "Machine",
+      "systemPart": "machine",
+      "term": "Machine"
+    }
+  ],
   "things": [
     {
       "ask": "which cell?",

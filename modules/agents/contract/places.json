@@ -3111,6 +3111,11 @@
     "row": {
       "acts": [
         {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "repository/github%3Ajoel%2Fkelp"
+        },
+        {
           "copy": "kelp@tide-tables",
           "key": "verb:copy"
         }
@@ -4014,6 +4019,11 @@
     "row": {
       "acts": [
         {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "runs"
+        },
+        {
           "copy": "$1.86+",
           "key": "verb:copy"
         },
@@ -4173,6 +4183,16 @@
         {
           "key": "verb:details",
           "step": "drawer"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "name": "reef#41 · Chart the North Channel",
+          "open": "https://example.test/reef/pull/41"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "name": "reef#38",
+          "open": "https://example.test/reef/pull/38"
         }
       ],
       "depth": 1,
@@ -4541,8 +4561,7 @@
       "acts": [
         {
           "key": "verb:more",
-          "step": "rows",
-          "to": "landed"
+          "step": "rows"
         }
       ],
       "depth": 0,
@@ -4556,6 +4575,66 @@
       "side": [
         {
           "said": "1 today"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01:landed:s-tide01 kelp#41 2026-12-14T11:10:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-tide01 kelp#41 2026-12-14T11%3A10%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/41"
+        }
+      ],
+      "depth": 1,
+      "key": "row:cell/TIDE01:landed:s-tide01 kelp#41 2026-12-14T11:10:00Z",
+      "kind": "landing",
+      "name": "Print the spring tides",
+      "order": 59392,
+      "parent": "row:cell/TIDE01:landed",
+      "place": "cell/TIDE01",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797246600000
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01:landed:s-tide01 kelp#40 2026-12-13T13:00:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-tide01 kelp#40 2026-12-13T13%3A00%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/40"
+        }
+      ],
+      "depth": 1,
+      "key": "row:cell/TIDE01:landed:s-tide01 kelp#40 2026-12-13T13:00:00Z",
+      "kind": "landing",
+      "name": "Print the neap tides",
+      "order": 60416,
+      "parent": "row:cell/TIDE01:landed",
+      "place": "cell/TIDE01",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797166800000
         }
       ]
     }
@@ -4576,7 +4655,7 @@
       "key": "row:cell/TIDE01:address",
       "kind": "figure",
       "name": "Address",
-      "order": 59392,
+      "order": 61440,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4600,7 +4679,7 @@
       "key": "row:cell/TIDE01:quest-id",
       "kind": "figure",
       "name": "Hypha Id",
-      "order": 60416,
+      "order": 62464,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4624,7 +4703,7 @@
       "key": "row:cell/TIDE01:session",
       "kind": "figure",
       "name": "Session",
-      "order": 61440,
+      "order": 63488,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4648,7 +4727,7 @@
       "key": "row:cell/TIDE01:folder",
       "kind": "figure",
       "name": "Folder",
-      "order": 62464,
+      "order": 64512,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4677,7 +4756,7 @@
       "key": "row:cell/TIDE01:act:switch",
       "kind": "act",
       "name": "Go To",
-      "order": 63488,
+      "order": 65536,
       "place": "cell/TIDE01"
     }
   },
@@ -4700,7 +4779,7 @@
       "key": "row:cell/TIDE01:act:talk",
       "kind": "act",
       "name": "Talk",
-      "order": 64512,
+      "order": 66560,
       "place": "cell/TIDE01"
     }
   },
@@ -4724,7 +4803,7 @@
       "key": "row:cell/TIDE01:act:favourite",
       "kind": "act",
       "name": "Favourite",
-      "order": 65536,
+      "order": 67584,
       "place": "cell/TIDE01"
     }
   },
@@ -4744,7 +4823,7 @@
       "key": "row:cell/TIDE01:act:map",
       "kind": "act",
       "name": "Map",
-      "order": 66560,
+      "order": 68608,
       "place": "cell/TIDE01"
     }
   },
@@ -4767,7 +4846,7 @@
       "key": "row:cell/TIDE01:act:pause",
       "kind": "act",
       "name": "Pause",
-      "order": 67584,
+      "order": 69632,
       "place": "cell/TIDE01"
     }
   },
@@ -4792,7 +4871,7 @@
       "key": "row:cell/TIDE01:act:carry",
       "kind": "act",
       "name": "Carry Home",
-      "order": 68608,
+      "order": 70656,
       "place": "cell/TIDE01"
     }
   },
@@ -4815,7 +4894,7 @@
       "key": "row:cell/TIDE01:act:stop",
       "kind": "act",
       "name": "Stop",
-      "order": 69632,
+      "order": 71680,
       "place": "cell/TIDE01"
     }
   },
@@ -6187,7 +6266,12 @@
     "key": "row:network/ties.reef02:landed",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows"
+        }
+      ],
       "depth": 0,
       "glyph": "done",
       "hue": "program",
@@ -6199,6 +6283,96 @@
       "side": [
         {
           "said": "1 today"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:network/ties.reef02:landed:s-tide01 kelp#41 2026-12-14T11:10:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-tide01 kelp#41 2026-12-14T11%3A10%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/41"
+        }
+      ],
+      "depth": 1,
+      "key": "row:network/ties.reef02:landed:s-tide01 kelp#41 2026-12-14T11:10:00Z",
+      "kind": "landing",
+      "name": "Print the spring tides",
+      "order": 17408,
+      "parent": "row:network/ties.reef02:landed",
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797246600000
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:network/ties.reef02:landed:s-tide01 kelp#40 2026-12-13T13:00:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-tide01 kelp#40 2026-12-13T13%3A00%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/40"
+        }
+      ],
+      "depth": 1,
+      "key": "row:network/ties.reef02:landed:s-tide01 kelp#40 2026-12-13T13:00:00Z",
+      "kind": "landing",
+      "name": "Print the neap tides",
+      "order": 18432,
+      "parent": "row:network/ties.reef02:landed",
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797166800000
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:network/ties.reef02:landed:s-reef02 kelp#39 2026-12-13T11:00:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-reef02 kelp#39 2026-12-13T11%3A00%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/39"
+        }
+      ],
+      "depth": 1,
+      "key": "row:network/ties.reef02:landed:s-reef02 kelp#39 2026-12-13T11:00:00Z",
+      "kind": "landing",
+      "name": "Survey the reef's east face",
+      "order": 19456,
+      "parent": "row:network/ties.reef02:landed",
+      "place": "network/ties.reef02",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797159600000
         }
       ]
     }
@@ -6219,7 +6393,7 @@
       "key": "row:network/ties.reef02:name",
       "kind": "figure",
       "name": "Name",
-      "order": 17408,
+      "order": 20480,
       "place": "network/ties.reef02",
       "side": [
         {
@@ -6242,7 +6416,7 @@
       "key": "row:network/ties.reef02:shape",
       "kind": "figure",
       "name": "Shape",
-      "order": 18432,
+      "order": 21504,
       "place": "network/ties.reef02",
       "side": [
         {
@@ -6268,7 +6442,7 @@
       "key": "row:network/ties.reef02:last-changed",
       "kind": "figure",
       "name": "Last Changed",
-      "order": 19456,
+      "order": 22528,
       "place": "network/ties.reef02",
       "side": [
         {
@@ -6295,7 +6469,7 @@
       "key": "row:network/ties.reef02:act:map",
       "kind": "act",
       "name": "Map",
-      "order": 20480,
+      "order": 23552,
       "place": "network/ties.reef02"
     }
   },
@@ -7623,7 +7797,12 @@
     "key": "row:machine/heron:landed",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows"
+        }
+      ],
       "depth": 0,
       "glyph": "done",
       "hue": "program",
@@ -7635,6 +7814,96 @@
       "side": [
         {
           "said": "1 today"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:landed:s-tide01 kelp#41 2026-12-14T11:10:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-tide01 kelp#41 2026-12-14T11%3A10%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/41"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:landed:s-tide01 kelp#41 2026-12-14T11:10:00Z",
+      "kind": "landing",
+      "name": "Print the spring tides",
+      "order": 34816,
+      "parent": "row:machine/heron:landed",
+      "place": "machine/heron",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797246600000
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:landed:s-tide01 kelp#40 2026-12-13T13:00:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-tide01 kelp#40 2026-12-13T13%3A00%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/40"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:landed:s-tide01 kelp#40 2026-12-13T13:00:00Z",
+      "kind": "landing",
+      "name": "Print the neap tides",
+      "order": 35840,
+      "parent": "row:machine/heron:landed",
+      "place": "machine/heron",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797166800000
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:machine/heron:landed:s-reef02 kelp#39 2026-12-13T11:00:00Z",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "landing/s-reef02 kelp#39 2026-12-13T11%3A00%3A00Z"
+        },
+        {
+          "key": "verb:agents:landed:change",
+          "open": "https://example.org/kelp/39"
+        }
+      ],
+      "depth": 1,
+      "key": "row:machine/heron:landed:s-reef02 kelp#39 2026-12-13T11:00:00Z",
+      "kind": "landing",
+      "name": "Survey the reef's east face",
+      "order": 36864,
+      "parent": "row:machine/heron:landed",
+      "place": "machine/heron",
+      "side": [
+        {
+          "as": "came",
+          "at": 1797159600000
         }
       ]
     }
@@ -7683,7 +7952,7 @@
       "key": "row:machine/heron:name",
       "kind": "figure",
       "name": "Name",
-      "order": 34816,
+      "order": 37888,
       "place": "machine/heron",
       "side": [
         {
@@ -7706,7 +7975,7 @@
       "key": "row:machine/heron:system",
       "kind": "figure",
       "name": "System",
-      "order": 35840,
+      "order": 38912,
       "place": "machine/heron",
       "side": [
         {
@@ -7735,7 +8004,7 @@
       "key": "row:machine/heron:act:start",
       "kind": "act",
       "name": "Start a Session Here",
-      "order": 36864,
+      "order": 39936,
       "place": "machine/heron"
     }
   },
@@ -7758,7 +8027,7 @@
       "key": "row:machine/heron:act:update",
       "kind": "act",
       "name": "Update It",
-      "order": 37888,
+      "order": 40960,
       "place": "machine/heron",
       "sure": true
     }
@@ -7779,7 +8048,7 @@
       "key": "row:machine/heron:act:copy-name",
       "kind": "act",
       "name": "Copy the Name",
-      "order": 38912,
+      "order": 41984,
       "place": "machine/heron"
     }
   },

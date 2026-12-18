@@ -561,6 +561,9 @@ ShellRoot {
         verbs: () => [theAgents.thing({ key: "breach", name: "A Breach" })]
     })
 
+    // What Agents lends for a landing Landed holds: what its own row holds, read as
+    // it's stepped into (Agents.qml's lentTo).
+    property var landing: ({ verbs: () => [theAgents.thing({ key: "read", name: "Read It" })] })
     // Code's row for a repository, made again as the repository moves.
     property var repository: theAgents.member({
         key: "code:kelp",
@@ -621,6 +624,7 @@ ShellRoot {
             return ours.own === "landed" ? root.landed
                 : ours.own === "spec" && root.waits?.lent === true ? root.spec
                 : ours.repository === "github:joel/kelp" ? root.repository
+                : ours.landing === "s-tide01 kelp#41 2026-12-14T11:10:00Z" ? root.landing
                 : ours.budget === "plan" ? root.budget
                 : ours.collection === "spend" && ours.budget === undefined ? root.spend : null;
         }
@@ -1052,8 +1056,21 @@ ShellRoot {
         Expect.same("its machine is a door", named(rows, "Machine").lands, true);
         Expect.same("an act's row does what Agents makes of it",
             named(rows, "Go To").returns?.key, "verb:agent:switch");
-        Expect.same("Landed on a page is Agents' own too", named(rows, "Landed").key,
-            "agents:landed");
+        // Landed on a page led to every cell's landings: it holds this cell's own, each
+        // a row that leads to its own in Landed where the launcher holds it, and one of
+        // a day it holds none of only opens its change.
+        const landed = named(rows, "Landed");
+        Expect.same("Landed on a page stands as served and holds that cell's landings, the"
+            + " newest first", [landed.key, names(landed.verbs())],
+            ["row:cell/TIDE01:landed", ["Print the spring tides", "Print the neap tides"]]);
+        const [spring, neap] = landed.verbs();
+        Expect.same("a landing Landed holds steps into what its own row there holds",
+            [typeof spring.verbs, names(spring.verbs?.() ?? [])], ["function", ["Read It"]]);
+        Expect.same("one Landed holds none of is asked for and holds only the act that opens"
+            + " its change",
+            [lends.includes("{\"landing\":\"s-tide01 kelp#40 2026-12-13T13:00:00Z\"}"),
+                names(neap.verbs?.() ?? []), neap.idle, neap.still],
+            [true, ["Open the Change"], undefined, undefined]);
         // The spend watch says a cell's own spend, so the page serves no figure that
         // nothing reads: Its Own copies as any figure read does, and Return on it is
         // held by nothing. A row left with no act is a line at the top (Start New Work
@@ -1066,6 +1083,13 @@ ShellRoot {
         const quest = named(named(rows, "Work").verbs(), "Hypha");
         Expect.same("a figure whose place the launcher holds none for copies, so it's no line",
             [quest.figure, quest.watches === undefined, quest.idle, quest.still],
+            [true, true, undefined, undefined]);
+        const tree = named(named(rows, "Work").verbs(), "Tree");
+        Expect.same("its tree leads to its repository's row in Code, read as it's asked for",
+            [tree.side, names(tree.verbs())], ["kelp@tide-tables", ["Pull"]]);
+        const runs = named(spend.verbs(), "Its Runs");
+        Expect.same("its runs ask for the launcher's Runs, and copy while it holds none",
+            [lends.includes("{\"collection\":\"runs\"}"), runs.figure, runs.idle, runs.still],
             [true, true, undefined, undefined]);
         const repository = named(named(rows, "Work").verbs(), "Repository");
         Expect.same("one the launcher holds stands as served and steps into its own row's",

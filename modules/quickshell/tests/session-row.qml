@@ -63,6 +63,23 @@ QtObject {
                     + `not "${want}"`);
         }
 
+        // «lives on …» and where a session elsewhere is said a machine by the
+        // provider's name for it, which its row says by what its node calls it.
+        const machinesSaid = [
+            [{ called: "gull" }, "provider-k4t2-1700000001", "gull"],
+            [{}, "heron", "heron"],
+            [{ called: "" }, "heron", "heron"],
+            [{ called: 7 }, "heron", "heron"],
+            [undefined, "heron", "heron"],
+            [null, undefined, ""]
+        ];
+        for (const [row, machine, want] of machinesSaid) {
+            const got = SessionRow.machineSaid(row, machine);
+            if (got !== want)
+                failures.push(`the machine of a row ${JSON.stringify(row)} on ${machine} is said `
+                    + `"${got}", not "${want}"`);
+        }
+
         // A row a session is behind but isn't its own, as a landing's,
         // offers Talk and Go To of its acts, in their order, and none that
         // steers or ends it: Go To only where it has a window, and one

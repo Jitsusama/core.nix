@@ -53,6 +53,7 @@ use terminal_kit::{Exit, Failure, Help};
 use agents::acts;
 use agents::arrangement::{Arrangement, Still};
 use agents::asks;
+use agents::called::Held;
 use agents::clock;
 use agents::feedback::{self, Landings};
 use agents::floor::Floor;
@@ -624,19 +625,21 @@ fn serve(args: Args) -> Result<(), Failure> {
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
-    let routes = Routes::default();
+    // Who may hear a line, and what each machine is called for the
+    // answers that name one: an act steered here, and new work started.
+    let (routes, called) = (Routes::default(), Held::default());
     let landings = Landings::default();
     let wants = Wants::default();
     // Kept beside what Joel has read, never rewritten, for the daily loop
     // that reads on from where it left off (80ECO2, 2026-11-11).
     let kept = args.landed.with_file_name(FEEDBACK);
-    let answers = own(
+    let answers = called.answering(own(
         to.clone(),
         args.node.clone(),
         routes.clone(),
         (landings.clone(), wants.clone()),
         kept,
-    );
+    ));
     let (shared, asks, pressed) = answered_by(answers, (&args.kept, args.node.as_deref()), &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
@@ -645,7 +648,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         &shared,
         args.node.clone(),
         keeps.0.clone(),
-        (to.clone(), reads),
+        (to.clone(), reads, called.clone()),
         (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
         args.void.clone(),
@@ -750,7 +753,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         // decides whom none reaches (tell.rs), so only a window's
         // record it moved has them held again.
         if floor.tier() != Tier::Light || windows {
-            inputs.routed(&routes, &served);
+            inputs.routed((&routes, &called), &served);
         }
         turns.lap(Part::Routes, Instant::now());
         turns.places(mycelium.serve(&shared, &inputs), Instant::now());
