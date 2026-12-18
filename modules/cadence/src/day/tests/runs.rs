@@ -2,6 +2,8 @@
 //! journal of 17 December: at 23:00:03Z that day's read told one session
 //! twenty things, nineteen of them failures, and none was news to it.
 
+use std::fmt::Write as _;
+
 use super::*;
 
 /// The boot the failures are in.
@@ -66,10 +68,10 @@ fn failures() -> String {
     let mut lines = String::new();
     for (unit, nth) in nineteen().into_iter().zip(0_i64..) {
         let at = FIRST + nth * 1_000_000;
-        lines.push_str(&format!(
+        let _ = writeln!(
+            lines,
             r#"{{"USER_UNIT":"{unit}","USER_INVOCATION_ID":"i{nth}","UNIT_RESULT":"timeout","_BOOT_ID":"{BOOT}","__REALTIME_TIMESTAMP":"{at}"}}"#
-        ));
-        lines.push('\n');
+        );
     }
     lines
 }

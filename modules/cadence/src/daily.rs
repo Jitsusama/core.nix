@@ -82,14 +82,8 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         .collect();
     // The days that last found an open failure are read again ahead of
     // the lock too, to close the lines filed for runs the day now leaves
-    // out. A mesh that names no session read as none known would have
-    // every run its name's session holds read as nobody's, so then no
-    // day is read again and nothing closes.
-    let left = if known.is_empty() {
-        BTreeMap::new()
-    } else {
-        read_again(&findings::one_off::days(&peeked, now), &held)
-    };
+    // out.
+    let left = left_out(&peeked, &known, now, &held);
     // What the session logs hold is read ahead of the lock too: a log
     // with no work near its end is read far back, which shouldn't hold
     // back the hour. A typed run tells nobody, so it marks nobody told
@@ -108,15 +102,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let resuming = resuming_here(afresh());
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
-    let closed = findings::one_off::close(&mut ledger, &left);
-    if !closed.is_empty() {
-        eprintln!(
-            "cadence day: closed {} of the ledger's lines, each filed for a run the day \
-             now leaves out, read at its own end by whoever started it: {}",
-            closed.len(),
-            closed.join(" ")
-        );
-    }
+    close_left_out(&mut ledger, &left);
     // The note and the day's record keep every finding found; only the
     // ledger's lines are held to the hours since (#6959's sixth round,
     // F137).
@@ -653,6 +639,37 @@ fn judged(
     runs.extend(runs_among(&day::starts_unread(failed, &runs)));
     let standing = standing(day::runs_to_ask(failed, &runs, held), until);
     day::failed_units(failed, &runs, &standing, held, boots_ended())
+}
+
+/// What each day that last found an open failure of `ledger` reads as
+/// now, by when it ended ([`read_again`]). A mesh that names no session,
+/// `known` empty, read as none known would have every run its name's
+/// session holds read as nobody's, so then no day is read again and
+/// nothing closes.
+fn left_out(
+    ledger: &[findings::Entry],
+    known: &BTreeSet<String>,
+    now: i64,
+    held: &dyn Fn(&str) -> HeldBy,
+) -> BTreeMap<i64, day::Failures> {
+    if known.is_empty() {
+        return BTreeMap::new();
+    }
+    read_again(&findings::one_off::days(ledger, now), held)
+}
+
+/// Closes each line of `ledger` filed for a run the days read again as
+/// `left` now leave out, and says in cadence's journal which closed.
+fn close_left_out(ledger: &mut [findings::Entry], left: &BTreeMap<i64, day::Failures>) {
+    let closed = findings::one_off::close(ledger, left);
+    if !closed.is_empty() {
+        eprintln!(
+            "cadence day: closed {} of the ledger's lines, each filed for a run the day \
+             now leaves out, read at its own end by whoever started it: {}",
+            closed.len(),
+            closed.join(" ")
+        );
+    }
 }
 
 /// What each day that ended at one of `days` reads as by the rule as

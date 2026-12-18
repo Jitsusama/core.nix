@@ -491,7 +491,7 @@ pub struct Failures {
     pub named: BTreeMap<String, u32>,
     /// Each start of systemd-run's that failed and is left out, by the
     /// name it would have been filed under, so a line the ledger opened
-    /// for one before is closed (findings/one_off.rs).
+    /// for one before is closed (`findings/one_off.rs`).
     pub left: BTreeSet<String>,
 }
 
