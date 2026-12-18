@@ -2470,6 +2470,15 @@ A change found while hearing the other end is said at the next look:
   and one that is a link is only unlinked. Linux's `/proc` says what
   works where, and `lsof` does on a Mac; where neither answers, the
   scratch counts as in use.
+  A scratch that holds the done file of a session carried from this
+  machine, in the quest's handover folder for it, is let be the same
+  way, with the quest shared meanwhile, and tried again a minute on,
+  while that carry's settling has no answer kept for good: the trees
+  the session left here are let go by that file alone. It is held no
+  longer than a week from the carry's order, and also where the
+  node's lines of carries or of settlings can't be read, until they
+  read (Carrying a Quest, a carry whose quest has ended).
+  An end from before this word takes such a scratch away as it did.
   An end older than `ended` names none, so a quest stays shared with
   it.
 - `{"Holds": {"quest", "files"}}`: each changed file's state. What a

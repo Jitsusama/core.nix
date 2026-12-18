@@ -18,6 +18,7 @@ mod ahead_unfollowed;
 mod ahead_weighed;
 mod carried_unwhole;
 mod emptier_alone;
+mod ended_hurried;
 // The carry a lane's starter asks, judged by the node's own book.
 mod for_its_starter;
 mod its_words_bound;
