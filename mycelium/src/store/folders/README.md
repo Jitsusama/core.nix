@@ -41,7 +41,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   two: left in memory by a keep, and at each write-out said by what
   moved since the whole this store wrote, or written whole where
   that can't be said, what is older first. Both are written whole
-  as the machine's claim is taken and as it is let go.
+  as the machine's claim is taken and as it is let go. A whole is
+  written only where the record doesn't lie so.
 - `lagged.rs`: what a far session's machine last said of it that its
   file doesn't hold yet. A word that moved only its `at` and what it
   says of its run and of the work it shows is held in memory, read
@@ -145,11 +146,13 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `together.rs`: what moved in the claims folder since each record
   there was written whole, held by the node's own store and written
   out in one file, `moved.together`, once the oldest of it has
-  stood unwritten 60 seconds, as a claim is let go, and never where
-  nothing moved. Every reader lays what the file says of a record
-  over the whole it follows; the node writes a machine's records
-  whole, and says nothing more of them, as its claim is taken and
-  as it is let go. The file is held to 384 KiB: past that, once it
+  stood unwritten 60 seconds, and never where nothing moved. Every
+  reader lays what the file says of a record over the whole it
+  follows; the node writes a machine's records whole, and says
+  nothing more of them, as its claim is taken and as it is let
+  go. `together/` holds what it keeps apart from itself: a claim
+  let go, which leaves the file to its turn. The file is held to
+  384 KiB: past that, once it
   is written, the records of what is held back that it says most
   of are written whole, most first and each alone.
 - `vouched.rs`: a far session's file given a new time by this

@@ -1007,8 +1007,8 @@ the machine's record, `MACHINE.machine`; and what it holds back,
 node's own writes each whole at each keep. A node's own store holds
 what each now says in memory and writes all that moved out together,
 in one file of the claims folder, `moved.together`: at its next call
-once the oldest word it holds unwritten is 60 seconds old, and as
-each link's claim is let go. Where nothing moved it writes nothing,
+once the oldest word it holds unwritten is 60 seconds old. Where
+nothing moved it writes nothing,
 and where no record has moved since its whole the file is not there.
 The file names each record by its file's name and says the record it
 follows, by the hash of that record's bytes, how many of those bytes
@@ -1043,6 +1043,20 @@ and file as they lie. It holds the file to naming the five records of
 machines alone, and reads a file that can't be read, or is longer
 than 64 MiB, as saying nothing, which it says in its log.
 
+A claim let go leaves the file to its turn. What the file holds of a
+record written whole since follows the record that lay there before,
+by its hash, and every reader passes such a word over, so the file
+as it lies says nothing of that machine that is read. The node
+writes the file as the claim is let go in three cases: a word the
+file holds follows the very record that lies there, as of one that
+came back to what it said whole; a record could not be written
+whole; or nothing is said of any machine, where the file is taken
+away, so a node that stops in order leaves none. Known wrong: until
+the file's turn, a record that another store writes whole in the
+very bytes a word of the file follows is read by a process apart
+with that word laid over it. What is older than the hour can come
+back to such bytes; the other four records say a time and don't.
+
 The node's own store writes a machine's record whole where something
 moved in it that hadn't when it was last written whole, with the keys
 that moved written last, and a mark or a tally whole only where none
@@ -1051,7 +1065,10 @@ wrote no whole of it, where the record changes between naming what is
 held and what isn't, and where what moved since passes 16 KiB: what
 is older first, and with the hour's record whenever that is written
 whole and it moved, so a node killed between the two leaves a message
-named in both and never one named in neither.
+named in both and never one named in neither. A record that lies as
+it would be written is left as it lies, there and as a claim is
+taken or let go: what is older than the hour stands through most
+links' ends as it was.
 
 The file is written whole each time, so it costs what it holds. The
 node holds it to 384 KiB. Where what the file says passes that, the

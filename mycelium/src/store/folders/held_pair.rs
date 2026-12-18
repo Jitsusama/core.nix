@@ -13,6 +13,11 @@
 //! never one named in neither, as a keep that writes each whole
 //! does.
 //!
+//! A record is written whole only where it doesn't lie so: a link
+//! that ends and one that begins each settle both, and what is
+//! older than the hour, some 70 KB for a machine of one laptop's
+//! node, stands through most of them as it was.
+//!
 //! Once the file of what moved is written, either may be written
 //! whole alone to bring that file within its bound
 //! ([`Folders::rest_record`]): the file then holds what moved in the
@@ -23,7 +28,7 @@ use std::io;
 use serde::Serialize;
 
 use super::together::{Since, named};
-use super::{Folders, HELD_LONG, write_staged};
+use super::{Folders, HELD_LONG, read_plain, write_staged};
 use crate::store::held_back::{Hour, Pair, since};
 
 /// What the name of a record of what was held back ends with.
@@ -62,6 +67,16 @@ fn word<T: Serialize>(named: &str, moved: &T, nothing: bool) -> Word {
 }
 
 impl Folders {
+    /// Writes the record `file` whole as `text`, where it doesn't
+    /// lie so: one that does is read the same either way, and
+    /// written again would cost its drive a file made anew.
+    fn whole_where_other(&self, file: &str, text: &[u8]) -> io::Result<()> {
+        if read_plain(&self.claims.join(file)).is_ok_and(|lies| lies == text) {
+            return Ok(());
+        }
+        write_staged(&self.claims, file, text, |_| Ok(()))
+    }
+
     /// Holds `hour` and `older` as what a keep made of the record
     /// kept under `name`, to be written out with what else moved.
     pub(super) fn keep_pair(&self, name: &str, hour: Hour, older: Vec<String>) {
@@ -104,11 +119,12 @@ impl Folders {
     }
 
     /// Writes the record kept under `name` and what is older beside
-    /// it whole as they now say, what is older first, and holds
-    /// nothing of either after. Where no keep made them, what the
-    /// file says of each is laid into it. What a keep made that
-    /// can't be written is lost, as a kill loses it: the records
-    /// then say what was last written out.
+    /// it whole as they now say, what is older first and each only
+    /// where it doesn't lie so, and holds nothing of either after.
+    /// Where no keep made them, what the file says of each is laid
+    /// into it. What a keep made that can't be written is lost, as
+    /// a kill loses it: the records then say what was last written
+    /// out.
     pub(super) fn settle_pair(&self, name: &str) -> io::Result<()> {
         let (held, long) = (format!("{name}{HELD}"), format!("{name}{HELD_LONG}"));
         let Some(pair) = self.held_keeps.pair(name) else {
@@ -120,10 +136,10 @@ impl Folders {
             return Ok(());
         }
         let older = since::written(&pair.older).map_err(io::Error::other)?;
-        write_staged(&self.claims, &long, &older, |_| Ok(()))?;
+        self.whole_where_other(&long, &older)?;
         self.together.unsay(&long);
         let hour = since::written(&pair.hour).map_err(io::Error::other)?;
-        write_staged(&self.claims, &held, &hour, |_| Ok(()))?;
+        self.whole_where_other(&held, &hour)?;
         self.together.unsay(&held);
         Ok(())
     }
@@ -182,7 +198,7 @@ impl Folders {
             }
             _ => {
                 let text = since::written(&pair.older).map_err(io::Error::other)?;
-                write_staged(&self.claims, &long, &text, |_| Ok(()))?;
+                self.whole_where_other(&long, &text)?;
                 self.together.unsay(&long);
                 pair.stood_older = Some((named(&text), pair.older.clone()));
             }
@@ -194,7 +210,7 @@ impl Folders {
             }
             Word::Whole => {
                 let text = since::written(&pair.hour).map_err(io::Error::other)?;
-                write_staged(&self.claims, &held, &text, |_| Ok(()))?;
+                self.whole_where_other(&held, &text)?;
                 self.together.unsay(&held);
                 pair.stood = Some((named(&text), pair.hour.clone()));
             }
