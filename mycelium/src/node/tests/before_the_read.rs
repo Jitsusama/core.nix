@@ -313,6 +313,7 @@ async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_s
             json!(socket.with_file_name("state")),
             "the folders the node was started with: {kept}"
         );
+        assert_eq!(kept["Ok"]["Keeps"]["relays"], json!(true), "it relays");
         let mut guards = Asking::of(&socket);
         guards.say(&json!({"Guarded": {}}));
         assert_eq!(
