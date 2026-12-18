@@ -22,7 +22,12 @@
  * arrival asks it ([`left-here.ts`](left-here.ts)), short of keeping
  * its commit under a ref. It reads git and the work tool's
  * records, writes nothing, git's own index included, and asks no
- * origin anything.
+ * origin anything. A branch held by the tree the session left where
+ * its hypha cut it is asked whether that tree would be let go, as
+ * the arrival asks it ([`left-placed.ts`](left-placed.ts)), short
+ * of letting it go: that one tree is judged as a settle judges it,
+ * by the room's own git and not the guard's, which takes its
+ * changes into an index of its own.
  *
  * Another machine names the trees it reads and says whether their
  * session runs in a fence, and it runs as this machine's own account
@@ -93,6 +98,7 @@ import {
 	underHome,
 } from "./handover.ts";
 import { branchStays } from "./left-here.ts";
+import { leftWouldGo } from "./left-placed.ts";
 import { gitIn, type ViewGit } from "./origin-view.ts";
 import { type Room, standingAt } from "./room-tree.ts";
 import { aheadHere, stoodAgainst } from "./settle-tree.ts";
@@ -190,7 +196,8 @@ export function landsAskedOf(text: string): LandsAsked | { why: string } {
 }
 
 /** The machine asked, as its arrival would be handed it. */
-export interface Landing extends Pick<TreesArriving, "session" | "fenceFor"> {
+export interface Landing
+	extends Pick<TreesArriving, "session" | "fenceFor" | "seated"> {
 	readonly exec: Exec;
 	readonly home: string;
 	/** The work broker's trees here. */
@@ -526,8 +533,14 @@ async function causeOf(
 				checkout === undefined
 					? undefined
 					: await holderOf(guarded, checkout, branch);
-			if (holder !== undefined && tree.own !== true) return "held";
-			if (checkout !== undefined && holder === undefined) {
+			const held = holder !== undefined && tree.own !== true;
+			// As the arrival lets the tree its session left there go first.
+			const left = held
+				? await leftWouldGo({ ...landing, memory }, branch, path, holder)
+				: undefined;
+			const freed = left !== undefined && "goes" in left;
+			if (held && !freed) return "held";
+			if (checkout !== undefined && (holder === undefined || freed)) {
 				// No tree stands there, so no branch is one its session left in it.
 				const local = await ahead(gitIn(guarded, checkout));
 				return local === undefined ? undefined : "ahead";
