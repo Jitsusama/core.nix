@@ -1,6 +1,6 @@
 //! Which of the machines a node links itself it says it would let its
 //! link with rest, asked at its socket, and what keeps each other: a
-//! session, a program its node holds, its own word gone old, no room
+//! session, a program its node holds, its own word gone old, no machine
 //! beside it naming it, or its place among the few kept as ground.
 
 use super::shown_alone::{Home, home, runs};
@@ -148,10 +148,10 @@ pub(super) fn others<'a>(names: &[&'a str], but: &str) -> Vec<&'a str> {
     names.iter().copied().filter(|one| *one != but).collect()
 }
 
-// What is on a room keeps its link: a session living there, and a
-// program its own node holds, which may be a fenced session no
-// presence counts. A node that hasn't said what it holds may hold
-// work, so its room is kept too.
+// What is on an agents' machine keeps its link: a session living there, and
+// a program its own node holds, which may be a fenced session no presence
+// counts. A node that hasn't said what it holds may hold work, so its
+// machine is kept too.
 #[tokio::test]
 async fn a_machine_with_a_session_or_a_program_its_node_holds_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -5,10 +5,10 @@
 //! nobody, started by nobody and counted by nobody, where one that
 //! names another machine is listed as its link wrote it. Nor is the
 //! host its body says read, or any other word of its body: the node
-//! lists it with an empty presence, so a look easing the machine, a room's
-//! or home's, chooses no such session. Held by nobody and hosted by
-//! nobody, whether it is on a person's screen can't be told whatever
-//! it says of its screen, and where it says it is parked it reads
+//! lists it with an empty presence, so a look easing the machine, an
+//! agents' machine's or home's, chooses no such session. Held by nobody and
+//! hosted by nobody, whether it is on a person's screen can't be told
+//! whatever it says of its screen, and where it says it is parked it reads
 //! as ended and no more: a look weighs no such session at all.
 
 use super::carries_itself::skiff_worker_machine;
@@ -226,10 +226,9 @@ async fn a_look_at_home_chooses_no_presence_naming_home_that_claims_a_fence() {
     );
 }
 
-// The road the host's mend left (see the room's case above): idle,
-// no host said, its window out of focus since the day before by its
-// own word. Home chose it, and its carry was refused as the other's
-// was.
+// The road the host's mend left (see the machine's case above): idle, no
+// host said, its window out of focus since the day before by its own word.
+// Home chose it, and its carry was refused as the other's was.
 #[tokio::test]
 async fn a_look_at_home_chooses_no_presence_naming_home_by_what_it_says_of_its_screen() {
     let mut says = claiming("idle", "QEST-20261115-HARBOR", "strict");

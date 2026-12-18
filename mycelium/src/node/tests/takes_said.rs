@@ -1,13 +1,13 @@
 //! The tests of what a session told to carry is told the machine it
 //! goes to takes: the line that machine's own record declares, as the
 //! program laying a carried session's work down there printed it, so
-//! its harness refuses a room that would refuse its tree before
+//! its harness refuses an agents' machine that would refuse its tree before
 //! anything leaves. It is only ever that machine's word: "unsaid"
 //! where it declares none, and never what whoever asks the carry said.
 
 use super::*;
 
-/// The line a room's laying program prints of what it takes.
+/// The line an agents' machine's laying program prints of what it takes.
 const TAKES_LINE: &str = r#"{"takes":1,"roomTrees":true}"#;
 
 /// `machine` as it says, in the word that crosses the wire, that the

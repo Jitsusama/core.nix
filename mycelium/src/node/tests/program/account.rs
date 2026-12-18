@@ -132,12 +132,12 @@ fn heard(skiff: &Shared<Memory>, store: &Memory, tail: &str, re: Option<&str>) -
     id
 }
 
-// The programs of a machine that seats no session have no session's
-// name to say under, and as the sessions' account any session could
-// say as them. So the machine declares the account they run as and
-// its labels, and the worker socket says a line for a process of
-// that account as the node's own socket says one for the node's:
-// under the node's name, with the label beside it.
+// The programs of a machine that places no session have no session's name
+// to say under, and as the sessions' account any session could say as them.
+// So the machine declares the account they run as and its labels, and the
+// worker socket says a line for a process of that account as the node's own
+// socket says one for the node's: under the node's name, with the label
+// beside it.
 #[tokio::test]
 async fn a_declared_accounts_program_says_a_line_a_finding_and_a_question_under_its_label() {
     let dir = tempfile::tempdir().expect("a temporary folder");

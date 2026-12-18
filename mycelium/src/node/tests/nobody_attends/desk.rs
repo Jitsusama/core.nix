@@ -2,8 +2,7 @@
 //! person carries it from a machine where a person works, asked by
 //! the person's own login at that machine's node: there each
 //! session runs in a hold of its own, its node launches none and
-//! keeps no record of seats, and the session writes its own
-//! presence.
+//! keeps no record of sessions, and the session writes its own presence.
 
 use super::super::starter_said::above_harbours_pi;
 use super::*;

@@ -284,8 +284,8 @@ async fn a_start_beside_waits_on_once_the_start_the_worker_machine_linked_for_wa
 // Read then, the person's own start was told as one nobody known asks,
 // and refused the person's machine it had waited for. Who asks is read
 // as the start is asked and held through its wait. Osprey here is the
-// person's own, no room for agents to share, and the person asks, as
-// the stand-in for /proc says until it is gone.
+// person's own, no machine for agents to share, and the person asks, as the
+// stand-in for /proc says until it is gone.
 #[tokio::test]
 async fn a_start_that_waited_beside_is_placed_as_whoever_asked_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");

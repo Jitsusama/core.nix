@@ -23,8 +23,8 @@ async fn asked_to_stay(machine: &Shared<Memory>, said: Value) -> Result<Value, S
     }
 }
 
-/// Skiff, a room [`MAKER`] made that no person works on, asked by the
-/// end of a link, keeping its marks in the folder that comes second.
+/// Skiff, an agents' machine [`MAKER`] made that no person works on, asked
+/// by the end of a link, keeping its marks in the folder that comes second.
 fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
     let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     let links = dir.join("links");
@@ -32,7 +32,7 @@ fn skiff_a_machine(dir: &Path) -> (Shared<Memory>, PathBuf) {
     (machine, links)
 }
 
-/// What a room answers once its mark stands in `links`.
+/// What an agents' machine answers once its mark stands in `links`.
 fn stands(links: &Path) -> Value {
     let mark = links.join("mycelium.stays");
     json!({"Stays": {"machine": "skiff", "stands": format!(
@@ -120,7 +120,8 @@ async fn a_machines_mark_is_laid_and_lifted_at_the_word_its_makers_link_hands_on
     );
 }
 
-/// Why a room refuses an asker that hands on no word of its maker's.
+/// Why an agents' machine refuses an asker that hands on no word of its
+/// maker's.
 const NO_MAKERS: &str = "skiff lays and lifts its mark only at the word of the machine that \
                          made it, handed on by the end of its link with that machine, and \
                          this asker isn't believed to hand on that machine's word";
@@ -143,7 +144,7 @@ async fn a_machines_mark_is_laid_and_lifted_for_no_asker_but_the_end_of_its_make
         )),
         "asked at its own socket, it says where to ask, by the command as it is typed there"
     );
-    // A room beside it, which its record doesn't name.
+    // A machine beside it, which its record doesn't name.
     assert_eq!(
         asked_to_stay(&machine, lay(BESIDE)).await,
         Err(NO_MAKERS.to_owned())
@@ -332,10 +333,10 @@ async fn a_lift_asked_at_the_machines_own_socket_is_told_the_command_that_lifts(
     );
 }
 
-// The command a room names is typed at another machine, whose shell
-// and whose `mycelium` read each word of it: a room named as no one
-// plain word, which a command could read as an option, stands in it
-// as `MACHINE`, in what the room refuses and in the mark it lays.
+// The command an agents' machine names is typed at another machine, whose
+// shell and whose `mycelium` read each word of it: a machine named as no
+// one plain word, which a command could read as an option, stands in it as
+// `MACHINE`, in what the machine refuses and in the mark it lays.
 #[tokio::test]
 async fn a_worker_machine_named_as_no_plain_word_stands_as_machine_in_the_command_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -1,14 +1,14 @@
-//! What a room's maker gave the room beside, unread, said in the
-//! log at a pace no asker chooses; and a carry to no worker machine
+//! What an agents' machine's maker gave the machine beside, unread, said in
+//! the log at a pace no asker chooses; and a carry to no worker machine
 //! beside, refused in words that end on what can be asked.
 //!
-//! A seat's own carry and a program's are refused where the room
-//! can't read what the machine that made it said the room beside
-//! was given. The refusal sends its reader to the log, and the log
-//! said a line of it at every ask: a seat chooses how often it asks
-//! its own carry, so one asking again as fast as it was refused
-//! filled its room's log. These tests hold both roads to one line in
-//! a while for a seat, with every asker still answered.
+//! A session's own carry and a program's are refused where the machine
+//! can't read what the machine that made it said the machine beside was
+//! given. The refusal sends its reader to the log, and the log said a line
+//! of it at every ask: a session chooses how often it asks its own carry,
+//! so one asking again as fast as it was refused filled its machine's log.
+//! These tests hold both roads to one line in a while for a session, with
+//! every asker still answered.
 
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::{asks as session_asks, carry_to};
@@ -28,8 +28,8 @@ const ASK_AGAIN: &str = "can't be read now, as this node's log says why, so 7WRK
 const PACED: &str = "; said once in ten minutes for a seat and a cause, 0 more unsaid since the \
                      last";
 
-/// Marks the record of skiff's rooms beside, all it keeps in `dir`,
-/// as last kept with a fault.
+/// Marks the record of skiff's machines beside, all it keeps in `dir`, as
+/// last kept with a fault.
 fn unkept(dir: &Path) {
     let state = dir.join("places").join("state");
     fs::write(state.join("siblings-unkept"), "").expect("the fault's mark");
@@ -42,9 +42,9 @@ fn said_unread() -> Vec<String> {
     said
 }
 
-// A seat that asks its own carry three times while the record can't
-// be read is refused three times in the same words, and its room's
-// log says so once.
+// A session that asks its own carry three times while the record can't be
+// read is refused three times in the same words, and its machine's log says
+// so once.
 #[tokio::test]
 async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -65,7 +65,7 @@ async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_
     );
 }
 
-// A program that asks the seat's carry three times the same way is
+// A program that asks the session's carry three times the same way is
 // answered each time, and the log says so once.
 #[tokio::test]
 async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
