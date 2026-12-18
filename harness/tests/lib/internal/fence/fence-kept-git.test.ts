@@ -210,7 +210,7 @@ describe("a kept git folder, in the whole fence", () => {
 		hidden: [],
 		tempCaches: [],
 		compileRoots: [],
-		keeps: { gitFolders: [STORE], files: [] },
+		keeps: { gitFolders: [STORE], files: [], folders: [] },
 	};
 	const mounts = mountsOf(fenceArgs(place, disk));
 	const at = (option: string, path: string) =>

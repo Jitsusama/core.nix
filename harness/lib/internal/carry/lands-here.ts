@@ -136,6 +136,7 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 		return ASKED_WRONGLY;
 	}
 	const { exec, home, session } = asked;
+	const machine = asked.here?.machine ?? thisMachine();
 	const { refusals, unjudged } = await landsRefusals(
 		{
 			exec,
@@ -143,8 +144,11 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 			session,
 			trees: cutTreeDir(),
 			records: treeRecordDir(),
-			machine: thisMachine(),
+			machine,
 			handover: handoverOf(asked.workspaces, asked.hypha, named.from),
+			// Where this machine writes its own carries of the hypha, as its
+			// arrival is handed it (scripts/pi-carry-run.ts).
+			leftFrom: handoverOf(asked.workspaces, asked.hypha, machine),
 			room: roomShared(),
 			fenceFor: arrivalFence,
 			// As an arrival asks: a record that can't be read counts as running.

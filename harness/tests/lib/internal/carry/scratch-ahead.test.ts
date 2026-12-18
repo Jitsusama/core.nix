@@ -19,6 +19,7 @@ import {
 	GONE_MOST,
 	landedAt,
 	nextPass,
+	PASS_MOST,
 	type Sent,
 	type Standing,
 	sentAfter,
@@ -142,8 +143,19 @@ describe("a pass's file", () => {
 		["numbered none", { pass: 0, after: 0 }],
 		["following itself", { pass: 2, after: 2 }],
 		["following a later one", { pass: 2, after: 3 }],
+		["numbered past any a pass bears", { pass: PASS_MOST + 1 }],
 	])("is no pass %s", (_, numbered) => {
 		expect(read(pass(numbered))).toMatch(/numbers its pass/);
+	});
+
+	it("is no pass where it holds the scratch whole and names no part of it", () => {
+		const emptied = pass({ pass: 9, after: 0, parts: [] });
+
+		expect(read(emptied)).toMatch(/holds the scratch whole and names no part/);
+		expect(read({ ...emptied, bare: true })).toEqual({
+			...emptied,
+			bare: true,
+		});
 	});
 
 	it.each([
@@ -346,6 +358,38 @@ describe("what a pass sends", () => {
 		expect(changedSince(walk({ "a.md": found(3) }), two).gone).toEqual([
 			"b.md",
 		]);
+	});
+
+	it("names gone a new file its packing left out, whose part may hold it, once it goes", () => {
+		const one = first({ "a.md": found(3) });
+		const now = walk({ "a.md": found(3), "out.tmp": found(4) });
+		const to = { to: TO, pass: 2 };
+		const left = new Set(["out.tmp"]);
+		const two = landedAt(
+			sentAfter(one, now, changedSince(now, one), to, left),
+			2,
+		);
+
+		expect([...changedSince(now, two).goes]).toEqual(["out.tmp"]);
+		expect(changedSince(walk({ "a.md": found(3) }), two).gone).toEqual([
+			"out.tmp",
+		]);
+	});
+
+	it("keeps nothing of a new folder its packing left out", () => {
+		const one = first({ "a.md": found(3) });
+		const now = walk({ "a.md": found(3), labs: folder });
+		const to = { to: TO, pass: 2 };
+
+		const two = sentAfter(
+			one,
+			now,
+			changedSince(now, one),
+			to,
+			new Set(["labs"]),
+		);
+
+		expect([...two.files.keys()]).toEqual(["a.md"]);
 	});
 
 	it("goes whole where more is gone than a pass names", () => {

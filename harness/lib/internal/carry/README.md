@@ -78,7 +78,8 @@ first in the archive, and what it took out of a folder left goes
 last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
-else,
+else, a folder named as one passes are laid in among them unless
+this machine's state keeps which pass stands in it,
 `scratch-ahead.ts` for a scratch sent ahead of any carry to the
 machine its session would land on, in passes that each hold what
 changed since the last one that landed, named by a file of their
@@ -89,20 +90,32 @@ the machine it is for and the paths gone since),
 carry's last one, its one archive, which holds only what changed
 since the pass its node's order numbers (`ahead`) and goes only to
 a machine whose word says its arrival places one (`scratchAhead` in
-`arrival-takes.ts`), `scratch-ahead-laid.ts` for the laying of a
+`arrival-takes.ts`), and where a carry whose order named a pass
+packs its scratch whole all the same its done file says why
+(`scratch.aheadNot`), `scratch-ahead-laid.ts` for the laying of a
 pass in a folder of the harness's own beside the scratch
 (`bulk/<the machine left>/<session>.ahead/`),
+`scratch-ahead-folders.ts` for the folders that is done in, held
+open through no link,
 `scratch-ahead-placed.ts` for the arrival that counts that folder
-against its done file and places it as the scratch,
+against its done file and places it as the scratch, goes on with
+a placing a fault stopped, and takes the folder away where its
+carry packed the scratch whole, `scratch-ahead-put.ts` for the
+count and the move of that folder's files into the scratch,
 `scratch-counted.ts` for the sum it is counted by, kept in the
 arrival's record as `scratch.counted` (files, bytes and the
-SHA-256 of each path with its size), where whoever turns the
+SHA-256 of each path with its size, and of no file's bytes) only
+where every file was placed, where whoever turns the
 machine left down reads that every file its carry named stands
-where it landed, `scratch-ahead-held.ts` for the hold that lets one
-process at a time pack or lay a session's passes, and
+where it landed, by name and size,
+`scratch-ahead-held.ts` for the hold that lets one
+process at a time pack or lay a session's passes, kept fresh while
+its process lives, and
 `scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
 pass packed, kept as landed, or laid, and what a landing named
-ahead and not taken holds taken away (`--dropped`); a session's
+ahead and not taken holds taken away (`--dropped`), each refused
+with `held` on its failed line while another process holds the
+passes, to be asked again; a session's
 trees hang on the same asks, named in the ahead file under `trees`
 and cut once the pass is laid, and a session whose scratch is worth
 no pass is sent one that holds nothing of it (`ahead.bare`),
@@ -209,6 +222,8 @@ the node's account may stand in it,
 `tree-turns.ts` for the turns every arrival on a machine takes to
 make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
+`scratch-laid-said.ts` for what an arrival says of it on its own
+streams,
 `scratch-told.ts` for the session told what of its scratch it lacks,
 and what its packing left where a mebibyte or more of it stayed,
 `scratch-late.ts` for the archive that lands after its arrival came
@@ -217,6 +232,10 @@ it begins,
 `scratch-late-parts.ts` for a scratch's parts that land after its
 arrival came on, which says they follow and reads none until every
 one has landed,
+`scratch-late-lacks.ts` for what a record says a scratch lacks that
+asking again mends: an archive that wasn't there, and a scratch
+sent ahead whose folder another process held or whose placing was
+stopped, placed then whether or not its carry brought an archive,
 `scratch-lay-claim.ts` for the claim one asking of `pi-carry lays`
 holds against another, a pi's turn and the machine's node, so the
 second waits for the first to end,
