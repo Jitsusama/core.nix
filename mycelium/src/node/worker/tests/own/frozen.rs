@@ -5,9 +5,10 @@
 //! memory or a harness laid since.
 
 use std::fs;
+use std::io::Write as _;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -249,6 +250,50 @@ async fn a_holder_that_doesnt_freeze_its_program_has_the_session_park() {
         assert_eq!(refused, json!({"Err": why}), "after {answer:?}");
         assert_eq!(heard_by(&holder).len(), 1, "its holder was asked once");
     }
+}
+
+// IXYS5M's finding of 18 December: a session that gives up on the
+// answer hangs up and quits to park, and a node slow to have it
+// frozen would stop it in the middle of that quit, to finish
+// quitting at its wake in a hold whose mark is spent. The node knows
+// by the answer it can't write, and ends the program it froze: the
+// hold is parked, as the quit would have left it.
+#[tokio::test]
+async fn a_program_frozen_after_its_asker_hung_up_is_ended_and_its_hold_left_parked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = machine(dir.path(), true);
+    let _holder = holder(&machine.held, "Frozen");
+    let holdings = Holdings::default();
+    let (_, parked) = asked(client_with(&machine, &holdings), json!({"ParkOwn": {}})).await;
+    assert_eq!(parked, json!({"Ok": "Parked"}), "its hold is marked parked");
+    let ended = Arc::new(Mutex::new(Vec::new()));
+    let ends = {
+        let ended = ended.clone();
+        move |pid| {
+            ended.lock().unwrap_or_else(PoisonError::into_inner).push(pid);
+            true
+        }
+    };
+    ends_by(&machine.held.join(format!("{OWN}.json")), Arc::new(ends));
+
+    let mut client = client_with(&machine, &holdings);
+    client.writing.write_all(b"{\"FreezeOwn\":{}}\n").expect("it asks");
+    drop(client);
+    let by = Instant::now() + Duration::from_secs(10);
+    while ended.lock().unwrap_or_else(PoisonError::into_inner).is_empty() {
+        assert!(Instant::now() < by, "the program frozen for nobody was never ended");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(
+        *ended.lock().unwrap_or_else(PoisonError::into_inner),
+        [4242],
+        "the program its holder froze, once"
+    );
+    let said = crate::lines::said().join("\n");
+    assert!(
+        said.contains("hold 5e551011's frozen program was ended as its asker had hung up"),
+        "and the log says why: {said}"
+    );
 }
 
 // The session closes the connection that holds its presence before

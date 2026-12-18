@@ -53,6 +53,11 @@ fn a_machine_that_says_its_holders_freeze_is_read_so_and_says_it_again() {
 // The odd shape spoils nothing else the machine declares.
 #[test]
 fn a_machine_that_says_nothing_of_it_or_says_it_in_another_shape_freezes_none() {
+    // What these are told from: the one shape that is read.
+    assert!(
+        freezes(Some(&read_saying(Some(&json!(true))))),
+        "wanted a machine that says true read as freezing"
+    );
     assert!(
         !freezes(None),
         "wanted a machine nothing is known of read as freezing none"

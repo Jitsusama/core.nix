@@ -147,8 +147,9 @@ pub(in super::super) fn looked<S: Store>(shared: &Shared<S>) {
     }
 }
 
-/// Has the program of the hold `client` runs in frozen, or says why
-/// it isn't, each refusal ending on what its asker does in its place.
+/// Has the program of the hold `client` runs in frozen and says
+/// which hold that is, or says why it isn't, each refusal ending on
+/// what its asker does in its place.
 /// The hold is the asker's own, proved as a park's is
 /// ([`asker_hold`]). It is frozen only where its machine's built
 /// configuration says its holders freeze
@@ -157,7 +158,10 @@ pub(in super::super) fn looked<S: Store>(shared: &Shared<S>) {
 /// makes any end of the frozen program a park; where its holder's
 /// record says it freezes; and where the machine isn't short of
 /// memory, those frozen longest ended first ([`looked`]).
-async fn freeze<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+async fn freeze<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+) -> Result<String, String> {
     let (held, machine) = (&shared.held, &shared.machine);
     let id = asker_hold(held, client, &shared.processes)?;
     let declared = crate::declared::kept(&shared.declared);
@@ -192,7 +196,7 @@ async fn freeze<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Rep
     asked.map_err(|why| format!("{machine} didn't freeze {id}: {why}"))?;
     let kept = frozen::keeps(held, &id).map_or_else(String::new, |bytes| format!(" ({bytes} bytes)"));
     said!("{id}, held here, is parked with its program frozen where it stands{kept}");
-    Ok(Said::Frozen)
+    Ok(id)
 }
 
 /// Answers `writing`, a connection whose first and only ask is a
@@ -200,17 +204,25 @@ async fn freeze<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Rep
 /// frozen, the presence its session left standing is kept for the
 /// parked hold by a look made here, as a look after any park keeps
 /// one, and the answer is written for the program to read as it
-/// thaws; nothing is held of the connection after.
+/// thaws; nothing is held of the connection after. An asker that
+/// hung up before it was frozen had given up on the answer and was
+/// quitting to park, so a program frozen in the middle of that quit
+/// is ended, which leaves its hold parked as the quit would have.
 pub(in super::super) async fn tell<S: Store>(
     shared: &Shared<S>,
     holdings: &Holdings,
     client: (i32, Option<u64>),
     mut writing: OwnedWriteHalf,
 ) {
-    let reply = freeze(shared, client).await;
-    if reply.is_ok() {
+    let frozen = freeze(shared, client).await;
+    if frozen.is_ok() {
         holdings.let_go_ended(shared);
     }
-    // A client that hung up already hears nothing either way.
-    let _ = write(&mut writing, &reply).await;
+    let reply: Reply = frozen.as_ref().map(|_| Said::Frozen).map_err(Clone::clone);
+    let heard = write(&mut writing, &reply).await;
+    if let (Ok(id), Err(_)) = (frozen, heard)
+        && frozen::end(&shared.held, &id)
+    {
+        said!("hold {id}'s frozen program was ended as its asker had hung up before it froze");
+    }
 }

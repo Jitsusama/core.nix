@@ -863,7 +863,11 @@ ask, refused after a presence. The node has the hold's holder freeze
 the program and answers `{"Ok": "Frozen"}` only once it is frozen:
 the asker is stopped with the rest of its hold, so it reads the
 answer as it runs again, and any end of that read but a refusal says
-it was frozen and has thawed. The node keeps the presence that stood
+it was frozen and has thawed. An asker that gives up on the answer
+hangs up before it does anything else, and then quits to park: the
+node ends a program it had frozen after its asker hung up, which it
+knows by the answer it can't write, so the hold is parked as that
+quit would have left it. The node keeps the presence that stood
 for the hold as it does after any park, by a look made before it
 answers, and holds nothing of the connection after. The hold is
 parked, to every ask and every count, and is woken as any parked hold
