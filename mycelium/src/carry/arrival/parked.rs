@@ -37,19 +37,16 @@ fn rides(by: &str, why: &str) -> bool {
 }
 
 /// The start that lands `one` parked on `to`, carried from `from` by
-/// the order `ordered`: what [`arriving`] says of an ordered
+/// the order `ordered`: what `arriving` says of an ordered
 /// arrival's start, but for its command, which runs `pi-carry
-/// arrive` alone ([`SCRIPT`]) and tells pi nothing first, and the
+/// arrive` alone (`SCRIPT`) and tells pi nothing first, and the
 /// name it is asked under, its own, so it joins no waking arrival
 /// of the same session. None where the shape can't say it: the
 /// hypha's own trees, which no pi starts for either way, or an
-/// order whose who or why wouldn't be read back ([`parked_arrival`]),
-/// the person's among them; its caller asks the waking arrival.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the node a session leaves asks it")
-)]
-pub(crate) fn parked_arriving(
+/// order whose who or why wouldn't be read back (`parked_arrival`),
+/// the person's among them; its caller asks the waking arrival. The
+/// node a session leaves asks it, so it is said to the crate's users.
+pub fn parked_arriving(
     quest: &str,
     from: &str,
     to: &str,
