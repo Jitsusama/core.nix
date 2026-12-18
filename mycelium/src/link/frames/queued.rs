@@ -426,8 +426,53 @@ fn taken_at(queued: &mut VecDeque<io::Result<Frame>>, at: usize) -> Option<io::R
 
 #[cfg(test)]
 mod tests {
-    use super::{HEARD_AHEAD_MOST, HELD_AHEAD_MOST, Held};
+    use super::{FRAMES_LOOKED_THROUGH, HEARD_AHEAD_MOST, HELD_AHEAD_MOST, Held, Waiting, pull};
     use crate::link::KEEP_EVERY;
+    use crate::link::frames::kinds::Frame;
+    use tokio::sync::mpsc;
+
+    // A link's start brings every session of its far end in one
+    // breath, and the frames taken off it wait here to be heard. The
+    // space made for them stayed after the last was heard: a node
+    // with 41 links held 6.4 MiB in queues that stood empty.
+    #[tokio::test]
+    async fn a_queue_heard_out_lets_go_of_the_space_a_burst_took() {
+        let (sender, mut frames) = mpsc::unbounded_channel();
+        let ended = |nth: usize| Frame::Ended {
+            session: format!("kestrel{nth}"),
+        };
+        for nth in 0..FRAMES_LOOKED_THROUGH {
+            sender.send(Ok(ended(nth))).expect("sent");
+        }
+        let mut waiting = Waiting::default();
+        for nth in 0..FRAMES_LOOKED_THROUGH {
+            let pulled = pull(&mut waiting, &mut frames, false).await;
+            assert!(
+                pulled.is_some_and(|frame| frame.is_ok()),
+                "the burst is heard whole: none came at pull {nth}"
+            );
+        }
+        assert!(
+            waiting.frames.is_empty(),
+            "the burst is heard out: {} wait",
+            waiting.frames.len()
+        );
+
+        // One more comes to a queue heard out.
+        sender.send(Ok(ended(FRAMES_LOOKED_THROUGH))).expect("sent");
+        let last = pull(&mut waiting, &mut frames, false).await;
+
+        assert_eq!(
+            last.expect("a frame").expect("read"),
+            ended(FRAMES_LOOKED_THROUGH),
+            "the one that came after is heard"
+        );
+        assert!(
+            waiting.frames.capacity() < FRAMES_LOOKED_THROUGH / 4,
+            "a queue heard out keeps space for {} frames, as many as the burst",
+            waiting.frames.capacity()
+        );
+    }
 
     // No line is said before a link's first, so its first line of the
     // shares and facts held past their turns counts from none.
