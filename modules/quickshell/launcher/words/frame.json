@@ -593,6 +593,14 @@
   },
   "meant": [
     {
+      "word": "later",
+      "things": [
+        "for-you:menu:later",
+        "on:waiting:later"
+      ],
+      "why": "Later is For You's menu of what is kept for later, and the first fact of an entry's drawer there says so too; the fact is never a row."
+    },
+    {
       "word": "attachment",
       "things": [
         "calendar:attachment",

@@ -45,7 +45,10 @@ const TOOLS: LoadableTool[] = [
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-function activate(active: string[]) {
+function activate(
+	active: string[],
+	options: Parameters<typeof loadoutWorkflow>[1] = {},
+) {
 	const handlers = new Map<string, Handler>();
 	let declared = [...active];
 	const told: Array<{ message: unknown; options: unknown }> = [];
@@ -60,7 +63,7 @@ function activate(active: string[]) {
 			declared = [...new Set(names)];
 		},
 	};
-	loadoutWorkflow(pi as unknown as ExtensionAPI);
+	loadoutWorkflow(pi as unknown as ExtensionAPI, options);
 	const fire = (name: string, event: unknown) =>
 		handlers.get(name)?.(event, {});
 	// What pi's own tool_search does: declares what it found.
@@ -242,6 +245,37 @@ describe("the index where the person says a tool applies", () => {
 		const index = await indexIn("/work/browsing/site");
 
 		expect(index).toContain("browser_go");
+	});
+});
+
+describe("the skills a run's prompt lists", () => {
+	it("are named as the machine names its laid harness's", async () => {
+		const { fire } = activate(["bash"], {
+			names: (skills) =>
+				skills.map((skill) => ({
+					...skill,
+					filePath: skill.filePath.replace("/store/build-1", "/laid"),
+				})),
+		});
+		const systemPromptOptions = {
+			sections: {},
+			cwd: "/work",
+			skills: [
+				{
+					name: "planning-guide",
+					filePath: "/store/build-1/skills/planning-guide/SKILL.md",
+				},
+			],
+		};
+
+		await fire("before_agent_start", { systemPromptOptions });
+
+		expect(systemPromptOptions.skills).toEqual([
+			{
+				name: "planning-guide",
+				filePath: "/laid/skills/planning-guide/SKILL.md",
+			},
+		]);
 	});
 });
 

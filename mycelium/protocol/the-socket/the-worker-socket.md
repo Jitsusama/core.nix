@@ -1226,13 +1226,37 @@ more than one such machine is reached, nothing says which was meant,
 so none is asked, and the refusal says so where the machine hung from
 gave no answer. While that machine says nothing with its link
 standing, each view waits its own ten seconds and holds one of the
-node's turns as it does. No other machine beside is asked for a view;
+node's turns as it does. Where a link says the word, no other machine
+beside is asked for a view;
 a record and a document are asked as before, the word changing nothing
 for them; and the ask tells that machine which quest was viewed and by
 which hold, as it tells the machine hung from. Who can bring the word
 about is said with the line that carries it ([A Link](../a-link.md#a-link)): on a
 worker machine that is its root, and whoever writes what its root fills
 its file of keys from.
+
+Where no link here says that word of any machine, a view the machine
+hung from gives no answer to is read from a copy all the same, inside
+the same ninety seconds: where that machine is asked nothing or says
+nothing, as above, or once it has been asked and has said nothing for
+two seconds with its link standing. The copy is this machine's own
+where its node's index holds the quest, and reading it asks no machine
+anything. Else the machines beside are asked the view as they are
+asked a record: those this machine's record says were given the
+quest, where it names any a link here reaches, else each machine a
+link here proves. They are asked eight at once and thirty-two at
+most, and the first to answer a view of the quest is taken. None of
+them is asked for a minute after such a round found none to hold it,
+which the refusal then says. The machine hung from is asked nothing
+more for this, and its word is the one taken where it comes before a
+machine beside answers. A copy so read is said with the same three
+words, `from`, `asked` and `asOf`, `from` being this machine's own
+name where the copy is its own, and is as much a copy: nothing in
+mycelium acts on one. Known wrong: who works on the quest is said
+only as the answering machine's node knows; this machine's own copy
+is read ahead of any newer one a machine beside may hold; and a
+machine beside answers by its own word alone, so it may say a view of
+a quest it was never given, as it may a record.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,

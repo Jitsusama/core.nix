@@ -78,13 +78,14 @@ export async function countFor(
 
 /**
  * `tally` in the strip's words at `now`, times said by `timeOf`: the
- * count, when the last one landed, and where the count isn't fresh,
- * how.
+ * count, when the last one landed, how far those on trunk came where
+ * `reach` says it (`whole.ts`), and where the count isn't fresh, how.
  */
 export function counted(
 	tally: Tally,
 	now: number,
 	timeOf: (at: number) => string,
+	reach?: string,
 ): Counted {
 	const said = [`${tally.onMain} of ${tally.proposed} on main`];
 	if (tally.last !== undefined) {
@@ -92,6 +93,7 @@ export function counted(
 		const how = tally.lastSeen ? "last seen" : "last";
 		said.push(`${how} ${timeOf(tally.last)}`);
 	}
+	if (reach !== undefined && tally.onMain > 0) said.push(reach);
 	if (tally.beneath > 0) said.push(`${tally.beneath} merged beneath another`);
 	if (tally.unread > 0) said.push(`${tally.unread} not yet read`);
 	if (tally.unanswered > 0) said.push(`${tally.unanswered} unanswered`);

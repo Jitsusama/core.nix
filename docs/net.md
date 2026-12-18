@@ -325,11 +325,22 @@ A kept yes is let go, and the head weighed, where main has since moved
 a judge, whatever the head moves: a path
 `harness/scripts/judged-by-main.txt` names, read from main's copy, or
 one of merge-net's own lists, `tools/merge-net/must-run.txt`,
-`tools/merge-net/his-side.txt`, a `.json` in
+a `.json` in
 `tools/merge-net/quarantine/` or a `.pi/merge-gate*.json`
 (`tools/merge-net/src/ready/pull/still/judge.rs`).
 A pass made before such a move met another judge than the one its head
 lands under.
+A move of `tools/merge-net/his-side.txt` lets a kept yes go only where
+main has since added a line that names a path the head moves, told by
+the matching the read itself is asked by: a file by its whole path, or
+a folder, which counts no test and no README under it
+(`tools/merge-net/src/ready/pull/his_side/added.rs`).
+A line main took out, one for a path the head leaves alone and a mark
+put on a line or struck from one let none go, since none makes a read
+owed that the yes was said without.
+The read is asked afresh at main as it is before any yes is kept, so
+a head let go here is one whose read already stands, and it is
+weighed again all the same.
 Where main's list of judges can't say, a head that moves a path under
 `harness/` is let go where the list may hide a judge among main's
 moves, and no other head is.
@@ -1396,6 +1407,15 @@ system's checks, or names no system. One made at an earlier commit of
 the change is brought under that commit's name, never the head's, and
 speaks for a rebased head as one made here does, where this clone
 holds that commit.
+
+A head no run kept here passed at, on which GitHub holds a yes, isn't
+told to make the run again here or to copy a record over by hand: the
+machine that weighed it keeps its run. `ready` refuses, writes no no
+over that yes, and says to ask the keeper of main by a question that
+names the head whole, or to take origin's main in, pass the gate at
+that head and merge at that yes
+(`tools/merge-net/src/ready/unchanged.rs`). A head with no yes read at
+GitHub is told how a run is made or brought, as before.
 
 A test main's quarantine list names
 whole is said and not held; one it names subtests of is held as any

@@ -21,13 +21,13 @@ description = "quest workflow document ids"
 regexTarget = "secret"
 regexes = ['''^(?:QEST|HYPH|PLAN|RHIZ|RSCH|HAUS|BRIF|INOC|RPRT|PRNT)-[0-9]{8}-[0-9A-Z]{6}$''']
 
-# The line a run writes after the part of the memory dump it gives a scan
-# (src/scanned.rs). gitleaks passes over a file whose first bytes read as an
-# archive or an image, and says nothing of it: on 18 December 2026 a fact
-# with DICM 128 bytes into it hid a token on the line below it. A scan that
-# finds this line, at the line the run wrote it on, read the file to its
-# end and counted its lines as the run does.
+# The line a run writes after every record it gives a scan (src/secrets.rs).
+# gitleaks passes over a file whose first bytes read as an archive or an
+# image, or whose name it knows, and says nothing of it: on 18 December 2026
+# a fact with DICM 128 bytes into it hid a token on the line below it. A
+# scan that finds this line, at the line the run wrote it on, read the file
+# to its end and counted its lines as the run does.
 [[rules]]
 id = "quest-backup-read-this-far"
-description = "the line that proves a scan read the memory dump to its end"
+description = "the line that proves a scan read a record to its end"
 regex = '''quest-backup-read-this-far [0-9a-f]{16}'''
