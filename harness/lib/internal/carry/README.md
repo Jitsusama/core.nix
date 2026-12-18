@@ -83,7 +83,7 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else, a folder named as one passes are laid in among them unless
-this machine's state keeps which pass stands in it,
+the scratch keeps which pass stands in it,
 `scratch-ahead.ts` for a scratch sent ahead of any carry to the
 machine its session would land on, in passes that each hold what
 changed since the last one that landed, named by a file of their
@@ -114,7 +114,13 @@ machine left down reads that every file its carry named stands
 where it landed, by name and size,
 `scratch-ahead-held.ts` for the hold that lets one
 process at a time pack or lay a session's passes, kept fresh while
-its process lives, and
+its process lives,
+`scratch-ahead-record.ts` for where that hold and what this
+machine knows of a session's passes are kept (what they sent,
+which stands, what a carry placed): in the scratch beside its
+arrivals' records, as `<session>@<machine>.ahead-<kind>.json`,
+where the run in the agent fence a node packs and lays a pass by
+can write, and
 `scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
 pass packed, kept as landed, or laid, and what a landing named
 ahead and not taken holds taken away (`--dropped`), each refused
