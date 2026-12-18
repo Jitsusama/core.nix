@@ -6,7 +6,8 @@
 //! the link with the machine on its frame, and from the end that
 //! hears it to that end's node, written into no inbox there. What
 //! an end says of one it hands to nobody says a clearing, never a
-//! pick.
+//! pick. On its session's own machine it is marked by the surface
+//! said beside it, as any steer its maker checked is.
 
 use super::passed::{
     ON_WREN, answered_on, asked_to_pass, handed_for_wren, passing_on, told_of_wren, written,
@@ -112,5 +113,44 @@ async fn what_an_end_says_of_a_clearing_it_hands_to_nobody_says_a_clearing() {
         asked_to_pass(&mut asks).len(),
         1,
         "wanted the node asked once, of the clearing skiff told a stub for"
+    );
+}
+
+// The last hop is the one any steer its maker checked takes: the
+// end on the session's machine has its node mark the clearing by
+// the surface said beside it before any of it is written, and the
+// session's harness takes a clearing only on a mark that bears
+// one. The end reads nothing of what the steer says to do so, and
+// a clearing is written as the person made it.
+#[tokio::test]
+async fn a_clearing_passed_on_by_this_machines_maker_is_marked_by_the_surface_said_beside_it() {
+    let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+    let mut asks = node_in(kept.path(), Node::Marks);
+    let (_end, mut lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
+    let frame = crossing(7, &clearing(), true, &json!({"surface": "launcher"}));
+    let answer = answered((&mut lines, &mut writing), 7, &frame).await;
+    assert_eq!(
+        surface_answered(&answer),
+        Some("launcher"),
+        "wanted the answer to name the surface the clearing was marked by"
+    );
+    let named = held(kept.path());
+    let [(name, sum, says)] = named.as_slice() else {
+        panic!("wanted the one clearing named into its inbox: {named:?}");
+    };
+    assert_eq!(
+        says,
+        &clearing(),
+        "wanted the clearing as the person made it"
+    );
+    assert_eq!(
+        asked_to_mark(&mut asks),
+        [(
+            json!({"from": "tern", "address": TO, "name": name, "sha": sum, "typed": false,
+                   "surface": "launcher"}),
+            Vec::new()
+        )],
+        "wanted the node asked once to mark the clearing, by its file's name and sum and \
+         the surface said, while no file of it lay in the inbox"
     );
 }
