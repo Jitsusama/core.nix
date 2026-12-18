@@ -105,6 +105,9 @@ struct Connection {
     /// The wake of the hold its process last presented in; whether it
     /// closed and what it held stands ([`stands`]), and when ([`unsaid`]).
     wake: Option<String>,
+    /// When that hold began, as read while its process presented
+    /// there ([`carried_from`]).
+    began: Option<jiff::Timestamp>,
     stands: bool,
     closed: Option<unsaid::Closed>,
     /// The end its session said, held and not written ([`restarts`]).
