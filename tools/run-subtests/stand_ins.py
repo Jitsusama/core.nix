@@ -156,10 +156,6 @@ class Tool(Protocol):
     def nix_string(self, text: str) -> str:
         """Write text as a Nix string."""
 
-    @property
-    def USAGE(self) -> int:  # noqa: N802 the module's constant, read through the protocol
-        """What a run asked for wrongly is refused with."""
-
 
 def program(path: Path, source: str) -> None:
     """Write a Python program at path, run by this Python wherever it's started."""

@@ -48,6 +48,10 @@ STATE = "run-subtests"
 # left in /var/tmp but passes over a name ending in the person's number
 # (modules/disk-guard/src/temp.rs, leftovers), so it takes no live machines.
 ELSEWHERE = Path("/var/tmp")  # noqa: S108 the folder made there is the person's alone
+# Where a build's run lies when the build's own temporary folder is too
+# long for the driver's sockets, and the tests' stand-ins when theirs is
+# (conftest.py). All may write there, and each makes its folder with mkdtemp.
+SHORT_TEMP = "/tmp"  # noqa: S108 mkdtemp makes there a folder only its owner can enter
 # The mounts as Linux lists them, where a line's words name its mount
 # point, and the filesystems among them that keep their files in memory.
 MOUNTS = Path("/proc/self/mountinfo")
@@ -398,8 +402,7 @@ def runtime_folder(
             raise CantBeginError(message, USAGE)
         # A Nix build has no runtime folder and maybe no /tmp, but a short TMPDIR.
         build = os.environ.get("TMPDIR", "")
-        # mkdtemp makes a new folder only its owner can enter, so /tmp is safe.
-        fallback = build if 0 < len(build) <= LONGEST_RUNTIME_BASE else "/tmp"  # noqa: S108
+        fallback = build if 0 < len(build) <= LONGEST_RUNTIME_BASE else SHORT_TEMP
         folder = Path(tempfile.mkdtemp(prefix="vm.", dir=fallback))
         try:
             yield folder, ()

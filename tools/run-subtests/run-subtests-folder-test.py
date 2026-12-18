@@ -168,7 +168,7 @@ def test_inside_a_nix_build_no_machines_are_kept(
     in_a_build(stand_in, monkeypatch)
 
     kept = ["-K", "--driver", str(stand_in.driver), "--", "vm-desktop-x", "launcher"]
-    assert tool.main(kept) == tool.USAGE
+    assert tool.main(kept) == machines_folder.USAGE
 
     assert stand_in.ran() is None, "a build was run keeping its machines"
     assert "a Nix build keeps no machines" in capsys.readouterr().err

@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import machines_folder
 import pytest
 from stand_ins import StandIn, Tool
 
@@ -41,8 +42,7 @@ SHORT = 7
 @pytest.fixture(name="stand_in")
 def a_stand_in(tool: Tool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[StandIn]:
     """Give a check's driver and nix, as stand-ins, for one test."""
-    # mkdtemp makes a new folder only its owner can enter, so /tmp is safe.
-    within = None if len(tempfile.gettempdir()) <= SHORT else "/tmp"  # noqa: S108
+    within = None if len(tempfile.gettempdir()) <= SHORT else machines_folder.SHORT_TEMP
     short = Path(tempfile.mkdtemp(prefix="r", dir=within))
     yield StandIn(tmp_path, short, tool, monkeypatch)
     shutil.rmtree(short)
