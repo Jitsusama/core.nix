@@ -206,6 +206,28 @@ describe("a hosted conversation's presence", () => {
 			openedAt: OPENED,
 		});
 	});
+
+	// A window that is not pi's reads the word to show the session's
+	// record rather than join it: a join there is a blank hold.
+	it("says it draws nothing only where its host bound it with no screen of pi's", () => {
+		const bound = (noScreen: boolean, env: NodeJS.ProcessEnv = {}) =>
+			hostedPresence("work-attended", "01a1", undefined, OPENED, env, noScreen);
+		const plain = {
+			host: "work-attended",
+			conversation: "01a1",
+			openedAt: OPENED,
+		};
+
+		expect(bound(true), "bound with no screen").toEqual({
+			...plain,
+			drawsNothing: true,
+		});
+		expect(bound(false), "bound with pi's screen").toEqual(plain);
+		expect(
+			bound(false, { PI_SCREEN: "none" }),
+			"a variable its own shell can set says nothing of how it was bound",
+		).toEqual(plain);
+	});
 });
 
 interface Window {

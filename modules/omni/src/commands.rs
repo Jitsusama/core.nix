@@ -11,11 +11,18 @@
 //! a word it went by before, as `cell` for `session`: each is an unlisted
 //! copy of its help, so a line typed before the parts came first keeps
 //! working while the help teaches the one way.
+//!
+//! A leaf's help draws the options of the command it runs, and that
+//! command's words, examples and commands where the route is the command
+//! whole, once main has asked the command what it says of itself
+//! (own.rs). With nothing known of it, the leaf says which command it
+//! runs and how to ask that command's own help.
 
 use std::ffi::OsString;
 
 use terminal_kit::{Context, Exit, Failure, Help};
 
+use crate::own::Own;
 use crate::resolve;
 use crate::table::{Action, Noun, Part, Table};
 
@@ -26,8 +33,9 @@ pub const ABOUT: &str = "one command for your agents, machines, code and network
 /// its own.
 const STATUS: &str = "status";
 
-/// omni's whole help, the tree the kit walks.
-pub fn help(table: &Table) -> Help {
+/// omni's whole help, the tree the kit walks, each leaf that runs the
+/// command `own` is of drawn with what that command says of itself.
+fn help(table: &Table, own: Option<&Own>) -> Help {
     let mut root = Help::new("omni", ABOUT)
         .group()
         .command(STATUS, &table.about)
@@ -47,11 +55,11 @@ pub fn help(table: &Table) -> Help {
         .passes("the command's own code, since omni becomes it")
         .subcommand(status_help(table).unlisted());
     for part in &table.parts {
-        root = root.subcommand(part_help(table, part));
+        root = root.subcommand(part_help(table, part, own));
     }
     for part in &table.parts {
         for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
-            root = with_noun(root, "omni", noun, false);
+            root = with_noun(root, "omni", noun, false, own);
         }
     }
     // Tab is answered from this same help, so what it offers is what
@@ -64,7 +72,13 @@ pub fn help(table: &Table) -> Help {
 /// joined to it, as `-wREASON` is, or a word that isn't text, past which
 /// what the line holds can't be read.
 pub fn help_for(table: &Table, args: &[OsString]) -> Help {
-    let help = help(table);
+    help_knowing(table, args, None)
+}
+
+/// The same, where the command a leaf runs has said `own` of itself:
+/// each leaf running that command draws it.
+pub fn help_knowing(table: &Table, args: &[OsString], own: Option<&Own>) -> Help {
+    let help = help(table, own);
     let texts: Option<Vec<String>> = args
         .iter()
         .map(|arg| arg.clone().into_string().ok())
@@ -79,49 +93,49 @@ pub fn help_for(table: &Table, args: &[OsString]) -> Help {
 /// A part's help: a group listing its nouns and, where it shares a noun's
 /// name, as vita does, that noun's actions beside them, typed as
 /// `omni vita memory`, and each noun it held before, unlisted.
-fn part_help(table: &Table, part: &Part) -> Help {
+fn part_help(table: &Table, part: &Part, own: Option<&Own>) -> Help {
     let way = format!("omni {}", part.name);
     let mut help = Help::new(&part.name, &part.about).group();
-    if let Some(own) = part.noun(&part.name) {
-        for action in &own.actions {
-            help = with_action(help, &way, action);
+    if let Some(named) = part.noun(&part.name) {
+        for action in &named.actions {
+            help = with_action(help, &way, action, own);
         }
         // Reached as `omni vita vita` too, as any noun is through its part.
-        help = with_noun(help, &way, own, false);
+        help = with_noun(help, &way, named, false, own);
     }
     for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
-        help = with_noun(help, &way, noun, true);
+        help = with_noun(help, &way, noun, true, own);
     }
     for noun in part.had.iter().filter_map(|name| table.noun(name)) {
-        help = with_noun(help, &way, noun, false);
+        help = with_noun(help, &way, noun, false, own);
     }
     help
 }
 
 /// `parent` holding a noun's help, listed where `listed`, and an unlisted
 /// copy by each word it went by before.
-fn with_noun(parent: Help, way: &str, noun: &Noun, listed: bool) -> Help {
-    let help = noun_help(noun, way, &noun.name);
+fn with_noun(parent: Help, way: &str, noun: &Noun, listed: bool, own: Option<&Own>) -> Help {
+    let help = noun_help(noun, way, &noun.name, own);
     let mut parent = parent.subcommand(if listed { help } else { help.unlisted() });
     for old in &noun.was {
-        parent = parent.subcommand(noun_help(noun, way, old).unlisted());
+        parent = parent.subcommand(noun_help(noun, way, old, own).unlisted());
     }
     parent
 }
 
 /// `parent` holding an action's help, listed, and an unlisted copy by each
 /// word it went by before.
-fn with_action(parent: Help, way: &str, action: &Action) -> Help {
-    let mut parent = parent.subcommand(action_help(way, action, &action.name));
+fn with_action(parent: Help, way: &str, action: &Action, own: Option<&Own>) -> Help {
+    let mut parent = parent.subcommand(action_help(way, action, &action.name, own));
     for old in &action.was {
-        parent = parent.subcommand(action_help(way, action, old).unlisted());
+        parent = parent.subcommand(action_help(way, action, old, own).unlisted());
     }
     parent
 }
 
 /// A noun's help as `word` names it, `way` the words typed before it: a
 /// group of its actions, or a leaf where it runs a command whole.
-fn noun_help(noun: &Noun, way: &str, word: &str) -> Help {
+fn noun_help(noun: &Noun, way: &str, word: &str, own: Option<&Own>) -> Help {
     let mut help = Help::new(word, &noun.about);
     if word == noun.name
         && let Some(plural) = &noun.plural
@@ -134,16 +148,15 @@ fn noun_help(noun: &Noun, way: &str, word: &str) -> Help {
     let typed = format!("{way} {word}");
     if let Some(whole) = &noun.whole {
         let program = &whole[0];
-        return help
-            .argument(
-                "[words]...",
-                &format!("{program}'s own words, its flags included"),
-            )
-            .example(&typed, &format!("runs {}", whole.join(" ")))
-            .example(
-                &format!("{typed} -- --help"),
-                &format!("{program}'s own help"),
-            )
+        let leaf = Leaf {
+            typed: &typed,
+            runs: whole,
+            words: &format!("{program}'s own words, its flags included"),
+            helps: &format!("{program}'s own help"),
+            hands_commands_on: true,
+        };
+        return leaf
+            .drawn(help, own)
             .exit(
                 Exit::Unavailable,
                 &format!("{program} isn't on this machine"),
@@ -152,30 +165,102 @@ fn noun_help(noun: &Noun, way: &str, word: &str) -> Help {
     }
     help = help.group();
     for action in &noun.actions {
-        help = with_action(help, &typed, action);
+        help = with_action(help, &typed, action, own);
     }
     help
 }
 
 /// An action's help as `word` names it, `way` the words typed before it.
-fn action_help(way: &str, action: &Action, word: &str) -> Help {
+fn action_help(way: &str, action: &Action, word: &str, own: Option<&Own>) -> Help {
     let program = &action.runs[0];
     let runs = action.runs.join(" ");
-    Help::new(word, &action.about)
-        .argument(
-            "[words]...",
-            &format!("given to {runs} as typed, flags included"),
-        )
-        .example(&format!("{way} {word}"), &format!("runs {runs}"))
-        .example(
-            &format!("{way} {word} -- --help"),
-            &format!("{runs}'s own help"),
-        )
+    let leaf = Leaf {
+        typed: &format!("{way} {word}"),
+        runs: &action.runs,
+        words: &format!("given to {runs} as typed, flags included"),
+        helps: &format!("{runs}'s own help"),
+        hands_commands_on: false,
+    };
+    leaf.drawn(Help::new(word, &action.about), own)
         .exit(
             Exit::Unavailable,
             &format!("{program} isn't on this machine"),
         )
         .passes(&format!("{program}'s own code"))
+}
+
+/// A level that becomes a command: an action, or a noun run whole.
+struct Leaf<'a> {
+    /// The line typed for it, as `omni mycelium session list`.
+    typed: &'a str,
+    /// The command it becomes.
+    runs: &'a [String],
+    /// What becomes of the words typed after it, said where nothing more
+    /// is known of them.
+    words: &'a str,
+    /// What `-- --help` after it answers, said there too.
+    helps: &'a str,
+    /// Whether the commands under its command are its own to list, as a
+    /// noun run whole's are, being every word that command takes. An
+    /// action is one thing done, with a sibling for each other, so the
+    /// commands under a command it runs bare, and the examples that
+    /// type them, are left to those.
+    hands_commands_on: bool,
+}
+
+impl Leaf<'_> {
+    /// `help` with the leaf's words, examples and options. Where `own` is
+    /// what its command says of itself, the options are that command's,
+    /// and where the route is that command whole, so are the words it
+    /// takes, its examples, typed omni's way, and, for a noun run whole,
+    /// the commands under it. Else the words are said to be the
+    /// command's, and the last example asks the command's own help, where
+    /// every flag it takes is.
+    fn drawn(&self, mut help: Help, own: Option<&Own>) -> Help {
+        let runs = self.runs.join(" ");
+        let own = own.filter(|own| own.runs == self.runs);
+        let whole = own.filter(|own| own.whole);
+        let first = (self.typed, format!("runs {runs}"));
+        let Some(whole) = whole else {
+            help = help
+                .argument("[words]...", self.words)
+                .example(first.0, &first.1)
+                .example(&format!("{} -- --help", self.typed), self.helps);
+            return with_options(help, own);
+        };
+        for (name, words) in &whole.arguments {
+            help = help.argument(name, words);
+        }
+        help = help.example(first.0, &first.1);
+        if self.hands_commands_on {
+            for (name, words) in &whole.commands {
+                help = help.command(name, words);
+            }
+        } else if !whole.commands.is_empty() {
+            return with_options(help, own);
+        }
+        // The command's own line, bare, is the one just given; any other
+        // is typed here with omni's words in place of the command's.
+        let typed_here = |line: &str| {
+            let rest = line.strip_prefix(whole.name.as_str())?;
+            rest.starts_with(' ')
+                .then(|| format!("{}{rest}", self.typed))
+        };
+        for (line, words) in &whole.examples {
+            if let Some(line) = typed_here(line) {
+                help = help.example(&line, words);
+            }
+        }
+        with_options(help, own)
+    }
+}
+
+/// `help` with each flag the command says is its own.
+fn with_options(mut help: Help, own: Option<&Own>) -> Help {
+    for (name, words) in own.into_iter().flat_map(|own| &own.options) {
+        help = help.option(name, words);
+    }
+    help
 }
 
 fn status_help(table: &Table) -> Help {

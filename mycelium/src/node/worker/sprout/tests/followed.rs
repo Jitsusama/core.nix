@@ -143,3 +143,57 @@ async fn a_lane_that_runs_no_tree_program_is_told_of_none() {
         "and of no word that is a tree's program: {told}"
     );
 }
+
+// The node says that word only where it is the program its machine
+// declares under the key, so no holder is told to read a program
+// into the place of another word. Words that hold another program
+// there, as none the node makes do, have the holder told of no
+// tree, where the same words with the declared one are told it.
+#[test]
+fn a_start_whose_word_is_not_the_program_declared_has_its_holder_told_of_no_tree() {
+    use crate::declared::{Declared, Kind, Trees};
+    use crate::hold::launcher::Follows;
+    use crate::node::cut::of;
+    use crate::wire::CutTree;
+
+    let mut trees = Trees::cut_by("/now/cut");
+    trees.repository = Some(PathBuf::from("/now/of"));
+    trees.own = Some(PathBuf::from("/now/own"));
+    let declared = Declared {
+        trees: Some(trees),
+        ..Declared::default()
+    };
+    let follows = Follows {
+        file: PathBuf::from("/etc/declared.json"),
+        declarers: vec![0],
+        kind: Kind::Fence,
+        words: 2,
+        tree: None,
+    };
+    let zone = CutTree::of_zone("tree-1".to_owned(), PathBuf::from("areas/rows"));
+    let spelled = "example.com:owner/skiff".to_owned();
+    let carried = CutTree::of_repository("tree-1".to_owned(), spelled);
+    let starts = [
+        ("cut", "cut", "/now/cut", (Some(&zone), false)),
+        ("repository", "cut", "/now/of", (Some(&carried), false)),
+        ("own", "own", "/now/own", (None, true)),
+    ];
+    for (key, word, program, made) in starts {
+        let told = |program: &str| {
+            let within = ["launch", "--", "sh", "-c", "WORDS", word, program];
+            let within = within.map(str::to_owned);
+            let said = of::told(follows.clone(), Some(&declared), &within, made);
+            serde_json::to_value(said).expect("what a holder is told is JSON")
+        };
+        assert_eq!(
+            told(program).get("tree"),
+            Some(&json!({"word": 6, "key": key})),
+            "{key}: words that hold the declared program there have the holder told it"
+        );
+        assert_eq!(
+            told("/before/program").get("tree"),
+            None,
+            "{key}: words that hold another program there have the holder told of no tree"
+        );
+    }
+}

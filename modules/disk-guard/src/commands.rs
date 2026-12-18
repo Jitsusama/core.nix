@@ -127,6 +127,40 @@ pub fn stop_waiting() -> bool {
     }
 }
 
+/// Holds SIGTERM from the calling thread, and from every thread it
+/// starts after, so that a command told to end is ended by nothing
+/// before it has kept what it was doing: it asks `end_waiting` whether
+/// it was. What it is not held from ends it as before, as a hand's
+/// interrupt does.
+///
+/// # Errors
+///
+/// Where the signal can't be held.
+pub fn hold_end() -> io::Result<()> {
+    // SAFETY: a set made on the stack, filled, and then only read.
+    unsafe {
+        let mut held = std::mem::zeroed::<libc::sigset_t>();
+        libc::sigemptyset(&raw mut held);
+        libc::sigaddset(&raw mut held, libc::SIGTERM);
+        match libc::pthread_sigmask(libc::SIG_BLOCK, &raw const held, std::ptr::null_mut()) {
+            0 => Ok(()),
+            refused => Err(io::Error::from_raw_os_error(refused)),
+        }
+    }
+}
+
+/// Whether a SIGTERM has come and waits, held by `hold_end`.
+#[must_use]
+pub fn end_waiting() -> bool {
+    // SAFETY: waiting is a valid sigset_t, filled by sigpending before it's
+    // read.
+    unsafe {
+        let mut waiting = std::mem::zeroed::<libc::sigset_t>();
+        libc::sigpending(&raw mut waiting) == 0
+            && libc::sigismember(&raw const waiting, libc::SIGTERM) == 1
+    }
+}
+
 /// Lets the command take every signal. The guard blocks its stop signals in
 /// each of its threads so it stops between steps, and a child keeps the mask
 /// it's forked with, which left what a step waited on deaf to the SIGTERM

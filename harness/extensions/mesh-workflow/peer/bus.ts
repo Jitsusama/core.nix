@@ -460,6 +460,7 @@ export function onBus(m: MeshState, f: Handing) {
 		m.screen.parking(m.peer, data, Date.now());
 		m.peer.park(data.wake);
 		data.addresses = m.peer.addresses;
+		if (m.peer.paused) data.paused = true;
 		// A holder that watches them wakes it as a steer lands there.
 		if (m.steerRoot !== undefined) {
 			data.steers = holderSteers(m.steerRoot, m.peer.addresses);
