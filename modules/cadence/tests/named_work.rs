@@ -91,7 +91,7 @@ fn hour(home: &Path, named: Option<&OsStr>) -> Ran {
     assert!(ran.status.success(), "cadence failed: {journal}");
     let unread = "files of named work the hour was told of and couldn't read";
     let asks = |text: &&String| {
-        text.contains("\"@CGFUHT\"") && text.contains("cadence hour: ") && text.contains(unread)
+        text.contains("\"@CFHSBM\"") && text.contains("cadence hour: ") && text.contains(unread)
     };
     let kept = fs::read_to_string(home.join("state/cadence/hour.json")).unwrap_or_default();
     let kept: serde_json::Value = serde_json::from_str(&kept).unwrap_or_default();
