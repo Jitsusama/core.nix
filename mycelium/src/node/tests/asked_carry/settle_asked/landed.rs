@@ -32,11 +32,11 @@ const NOT_WHOLE: &str = "skiff takes no scratch on an arrival that doesn't say i
 
 /// Why skiff refuses a session its own record says left for another
 /// machine than the one that asks.
-const LEFT_FOR_ANOTHER: &str = "skiff's own record says that session left for another machine \
+pub(super) const LEFT_FOR_ANOTHER: &str = "skiff's own record says that session left for another machine \
                                 than tern, so it takes none of its scratch as tern asks";
 
 /// Why skiff refuses a session it sees running on itself.
-const RUNS_HERE: &str = "skiff sees that session running on skiff, so the scratch its carry \
+pub(super) const RUNS_HERE: &str = "skiff sees that session running on skiff, so the scratch its carry \
                          left there is in use and stays";
 
 /// Why skiff refuses a session it doesn't see running on tern.
@@ -49,11 +49,11 @@ const UNRUN: &str = "skiff couldn't run its pi-carry as its sessions' account, s
                      that scratch was taken; it is asked again. It said: ";
 
 /// What a stand-in answers that takes one entry and keeps another.
-const TAKES_ONE: &str = r#"echo '{"kind":"scratch","path":"runs","did":"let go","bytes":4096}'
+pub(super) const TAKES_ONE: &str = r#"echo '{"kind":"scratch","path":"runs","did":"let go","bytes":4096}'
 echo '{"kind":"scratch","path":"handover","did":"stays","why":"the next carry reads it"}'"#;
 
 /// What skiff answers of the scratch [`TAKES_ONE`] speaks of.
-fn one_taken() -> Value {
+pub(super) fn one_taken() -> Value {
     json!({"Settled": {
         "trees": [],
         "scratch_left": [
@@ -66,7 +66,7 @@ fn one_taken() -> Value {
 
 /// What `machine` answers an ask to take a scratch said as `asked`
 /// says at its socket: what it answers as JSON, or why it refused.
-async fn asked_to_take(machine: &Shared<Memory>, asked: Value) -> Result<Value, String> {
+pub(super) async fn asked_to_take(machine: &Shared<Memory>, asked: Value) -> Result<Value, String> {
     let asked =
         serde_json::from_value(json!({ "SettleLanded": asked })).map_err(|error| error.to_string());
     match answered(machine, asked).await {
@@ -109,14 +109,14 @@ fn runs_in_no_fence(machine: &Shared<Memory>) {
 /// Skiff, having carried HARBOR's session to tern a minute ago and
 /// seeing it run there, declaring how a run in no fence goes, its
 /// `pi-carry` in `dir` running `answer` once it kept what it was fed.
-fn skiff_left_its_scratch(dir: &Path, answer: &str) -> Shared<Memory> {
+pub(super) fn skiff_left_its_scratch(dir: &Path, answer: &str) -> Shared<Memory> {
     let machine = skiff_left_by_harbour(dir, &fed_then(dir, answer));
     runs_in_no_fence(&machine);
     machine
 }
 
 /// What the stand-in in `dir` said of where it ran, a line each time.
-fn ran(dir: &Path) -> Vec<String> {
+pub(super) fn ran(dir: &Path) -> Vec<String> {
     // One that never ran wrote nothing, which reads as no line.
     let ran = fs::read_to_string(dir.join("ran")).unwrap_or_default();
     ran.lines().map(str::to_owned).collect()

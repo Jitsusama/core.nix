@@ -932,7 +932,7 @@ mod tests {
         (program, given)
     }
 
-    fn settler(dir: &Path, program: PathBuf, answers_within: Duration) -> Arc<Settler> {
+    pub(super) fn settler(dir: &Path, program: PathBuf, answers_within: Duration) -> Arc<Settler> {
         Arc::new(Settler::new(Settles {
             kept: dir.join("settles.jsonl"),
             program,

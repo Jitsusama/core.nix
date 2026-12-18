@@ -20,7 +20,11 @@
 //! arrival handed is a claim the node judges nothing of: it is
 //! written to `pi-carry settle --landed` with the machine that
 //! asks, and that program holds it against the done file this
-//! machine's own carry wrote before it takes anything.
+//! machine's own carry wrote before it takes anything. One thing
+//! of it the node does read: where it names the archive it laid by
+//! its sum, the carry's trees are settled first, inside their day,
+//! and the scratch is taken only once an answer of that settling
+//! is kept ([`crate::carry::settle::Settler::settles_first`]).
 //!
 //! The program runs as a session of this machine runs in no fence,
 //! through the launcher the machine declares for one
@@ -34,6 +38,7 @@
 use super::super::Shared;
 use super::fixed_word::{Ended, Unrun, Word};
 use crate::carry::kept;
+use crate::carry::settle::Settler;
 use crate::declared::Kind;
 use crate::store::Store;
 use crate::wire::{Reply, Response, SettleLanded};
@@ -100,6 +105,13 @@ impl<S: Store> Shared<S> {
             from.escape_debug(),
             carry.said("address").escape_debug(),
         );
+        // A landing that hands a sum has its carry's trees settled first.
+        let handed = serde_json::Value::Object(arrival.clone());
+        let (first, held) = (settler.clone(), carry.clone());
+        let settled = tokio::task::spawn_blocking(move || first.settles_first(&held, &handed));
+        settled
+            .await
+            .map_err(|error| Settler::first_stopped(here, &error))??;
         let held = carry.clone();
         let taking = tokio::task::spawn_blocking(move || settler.takes(&held));
         let (taking, words) = match taking.await {
