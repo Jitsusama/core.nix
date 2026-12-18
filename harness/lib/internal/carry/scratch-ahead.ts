@@ -121,7 +121,8 @@ export function aheadWritten(
 	said: AheadSaid,
 ): string {
 	const { parts, ...ahead } = said;
-	return `${JSON.stringify({ session, quest, scratch: { parts }, ahead })}\n`;
+	const file = { session, quest, scratch: { parts }, ahead };
+	return `${JSON.stringify(file)}\n`;
 }
 
 /** Whether `count` is a whole number no less than `least`. */

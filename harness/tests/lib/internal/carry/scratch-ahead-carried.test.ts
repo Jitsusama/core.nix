@@ -665,7 +665,7 @@ describe("a pass said landed that is earlier than one kept as landed", () => {
 		wrote(at.scratch, "notes.md", "read twice\n");
 		await passed(at);
 
-		expect(passLanded(at.passing, 1)).toBe(true);
+		expect(passLanded(at.passing, 1), "pass 1 is kept as landed").toBe(true);
 		wrote(at.scratch, "notes.md", "read thrice\n");
 		const next = await passAhead(at.passing, how);
 
