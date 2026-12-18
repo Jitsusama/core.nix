@@ -327,11 +327,11 @@ The harness mesh's messages and presence, carried between machines:
   Nor do they where the lists said are short of no machine, however
   long a run has waited: it waits on what a machine more won't give.
   `listed` is how many machines the placers' lists name, over the
-  lists of machines a link reaches, there only where one says a
-  list. Where it is there, `stale` isn't and `machines_short` is
+  lists of machines a link reaches, there only where a machine
+  says a list. Where it is there, `stale` isn't and `machines_short` is
   two or more, the verdict is `one_more` at once, however short a
-  time a run has waited and whatever the cores come to: the placer
-  has counted already that its next pass places none of them.
+  time a run has waited and whatever the cores come to: the placers
+  have counted that their next pass places none of those runs.
   `cores_taken` stays what the machines weighed carry. No
   `one_fewer` is said while the longest has waited 900 seconds or
   more, or while a machine said it more than 600 seconds from now,
@@ -597,7 +597,7 @@ The harness mesh's messages and presence, carried between machines:
   under way, a look's or a start at need; `started` where a start of
   it at need ended well inside ten minutes and no reading counts
   it, or, where `one_more` is said at once by what the placers'
-  lists lack, no list names it yet; `just-asked` where an asking
+  lists lack, no list names it; `just-asked` where an asking
   of it ended inside twenty
   minutes, however it ended; `stop-unproved` where the node didn't
   stop it by a look and its provider's word of the stop is under
@@ -613,8 +613,8 @@ The harness mesh's messages and presence, carried between machines:
   more where `one_more` is said at once by what the lists lack;
   `unlisted` where more is wanted at once by what the lists lack
   and the machines the node started for them in the last hour that
-  no list names, and that don't read stopped again, are a tenth
-  of `unplaced.listed` rounded up, one at the least;
+  no list names, stopped again or not, come to a tenth of
+  `unplaced.listed` rounded up, one at the least, or more;
   `another` where more is wanted and
   another machine is asked first, named under `of`; and `due` where
   it is the one a start would ask next. `due` says a start would be
