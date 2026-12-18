@@ -2546,7 +2546,21 @@ def falls_off_a_row_put_out(shell: Shell, upper: Json, lower: Json) -> list[str]
     fell = [at for at in seen if at is not None and at["ledge"]["beat"] == "falls"]
     gone = [f"{at['ledge']}" for at in seen if at is not None and at["ledge"]["puppy"] is None]
     flown = by_the_top([at for at in seen if at is None or at["ledge"]["beat"] != "falls"])
-    return gone + flown + ([] if fell else ["nothing fell with the row put out from under it"])
+    told = [
+        f"{at['ledge']['beat']} {(at['ledge']['puppy'] or {}).get('pose')} "
+        f"{round((at['ledge']['puppy'] or {}).get('x', -1))} lie {len(at['ledge']['at'])}"
+        f" seat {at.get('seat')} her {round(at['x'])},{round(at['y'])}"
+        for at in seen
+        if at is not None
+    ]
+    brief = [
+        line
+        for nth, line in enumerate(told)
+        if nth == 0 or line.split(" seat ")[0] != told[nth - 1].split(" seat ")[0]
+    ]
+    raise AssertionError(
+        f"SCRATCH gone+flown {gone + flown} fell {len(fell)}\n" + "\n".join("TRACE " + b for b in brief)
+    )
 
 
 def laid_on_the_floor(letters: int) -> Callable[[str], bool]:
