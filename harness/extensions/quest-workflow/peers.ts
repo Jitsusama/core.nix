@@ -3,10 +3,10 @@
  *
  * Two tabs on one quest write the same README, the same plan and the
  * same trees, and neither knows about the other: one tab's stage
- * change, Journey line or commit lands under the other's feet. Nothing
- * stops that, and nothing should, since two tabs on one quest can be
- * deliberate. But it should never be a surprise, so loading a quest
- * says who else is on it.
+ * change, Journey line or commit lands under the other's feet. `extend`
+ * and `inoculate` refuse to put a second live session on one
+ * (sessions/one-at-the-tip.ts); a session that comes onto one another way,
+ * as a start that restores its quest does, is told who else is on it.
  *
  * Only a session whose recorded process still runs counts. Recency
  * and terminal panes are left out on purpose: a stale record named as
@@ -106,12 +106,7 @@ export function livePeers(
 	for (const session of sessions) {
 		const proc = session.process;
 		if (session.status === "detached" || !proc) continue;
-		if (
-			proc.pid === self.pid &&
-			proc.hostId === self.hostId &&
-			(!proc.hosted || proc.hosted.session === self.session)
-		)
-			continue;
+		if (isThisTab(session, self)) continue;
 		if (probeProcess(proc, deps) !== "matching") continue;
 		peers.push({
 			id: session.id,
@@ -120,6 +115,23 @@ export function livePeers(
 		});
 	}
 	return peers;
+}
+
+/**
+ * Whether `session`'s record names this very process, and in a host
+ * this conversation of it: this tab, whichever session it runs now.
+ */
+export function isThisTab(
+	session: Pick<QuestSession, "process">,
+	self: { pid: number; hostId: string; session?: string } = selfIdentity(),
+): boolean {
+	const proc = session.process;
+	return (
+		proc !== undefined &&
+		proc.pid === self.pid &&
+		proc.hostId === self.hostId &&
+		(!proc.hosted || proc.hosted.session === self.session)
+	);
 }
 
 function selfIdentity(session = ambientSession()): {

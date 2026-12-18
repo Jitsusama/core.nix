@@ -1474,7 +1474,7 @@ fn hands(relay: &Path, key: &str) -> Hands {
             }},
         }),
         key: Key(key.to_owned()),
-        feeds: Vec::new(),
+        ..Hands::taken_back()
     }
 }
 
@@ -2237,7 +2237,7 @@ fn what_a_hand_does_first_is_done_within_its_turn() {
         Some(folder.path().to_owned()),
     );
     let mut first = None;
-    let heard = handed.heard_after(hands(&relay, "Bearer handed-key"), || {
+    let heard = handed.heard_after(hands(&relay, "Bearer handed-key"), |_| {
         first = Some((
             handed.hearing.try_lock().is_err(),
             handed.handed_at().is_none(),
@@ -2257,7 +2257,7 @@ fn what_a_hand_does_first_is_done_within_its_turn() {
     );
     let mut done = false;
     assert!(matches!(
-        reads_a_file.heard_after(hands(&relay, "Bearer handed-key"), || done = true),
+        reads_a_file.heard_after(hands(&relay, "Bearer handed-key"), |_| done = true),
         Heard::NoLend { stood: false, .. }
     ));
     assert!(

@@ -936,7 +936,7 @@ mod tests {
         let hands = crate::lend::Hands {
             lend: serde_json::json!({}),
             key: crate::lend::Key("a key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let asked = serde_json::json!({"Entries": {"ask": 10, "asked": {"session": "heron"}}});
         vec![

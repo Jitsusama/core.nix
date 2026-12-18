@@ -453,13 +453,13 @@ pub(super) fn joined(
     (number, parted): (Option<u64>, bool),
     mut ledger: Ledger,
 ) -> io::Result<Option<Arc<Ledger>>> {
-    let read = |lines, journal, ledger| Stood {
+    let read = |lines, journal, ledger: Ledger| Stood {
         json: *json,
         number,
         parted,
         lines,
         journal,
-        ledger: Arc::new(ledger),
+        ledger: Arc::new(ledger.held_alike()),
     };
     let beside = text_from(path, 0)?;
     let added = journal::after(path, number, Laid::default())?;

@@ -10,3 +10,7 @@ in each. The branch skill's examples sit under a placeholder, never
 a person's name. Quest, the word hypha replaced, is said to a reader on no
 more lines of a file than `quest-is-said.txt` allows it, a list whose
 counts only fall.
+
+The words a gate enforces (the sanctioned sections, a title's length,
+the spelling pairs, the convention rules, a round's contract) match
+the skill that teaches them.

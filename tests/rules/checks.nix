@@ -418,7 +418,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         chunks-given-back = script "chunks-given-back" ../../modules/disko/chunks-given-back.sh { };
         collect = script "collect" ../../modules/linux-builder/collect.sh { };
         console-setup = script "console-setup" ../../modules/console/setup.sh { };
+        copy-held = script "copy-held" ../../modules/desktop-acts/copy-held.sh { };
+        copy-text = script "copy-text" ../../modules/desktop-acts/copy-text.sh { };
         declared-last = script "declared-last" ../../modules/git/declared-last.sh { };
+        desktop-session = script "desktop-session" ../../modules/desktop-acts/desktop-session.sh { };
         disk-dirtiers-as-root =
           script "disk-dirtiers-as-root" ../../modules/disk-dirtiers/dirtiers-as-root.sh
             { };
@@ -480,6 +483,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
             { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
+        mycelium-runs-ended = script "mycelium-runs-ended" ../../modules/mycelium/readers/runs-ended.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };

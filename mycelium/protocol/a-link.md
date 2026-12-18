@@ -1449,14 +1449,20 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended` and
-   `code`: what mesh and need routing, pivots, hubs from use, the
-   node's hubs, carries, wakes and a start bringing it back read,
-   who it is, whether it ended, and which build of its harness it
-   runs. Of `ended`, a time the node holding a park sets where the
-   park ended, which the link's last word of it says in place of
-   its `state`, a stub says the instant it names, as of `code`'s
-   times below, and nothing where it names none. A sending node
+   `orchestrates`, `joined`, `cwd`, `signsSince`, `ended`, `code`
+   and `ownWindow`: what mesh and need routing, pivots, hubs from
+   use, the node's hubs, carries, wakes and a start bringing it
+   back read, who it is, whether it ended, which build of its
+   harness it runs, and whether it is the person's own window. Of
+   `ownWindow`, only where it is `true`: that the session is the
+   person's own window, by which whoever puts a question to it is
+   told to send it to the person; any other value under the name
+   goes with no stub, and a sending node of an older build cuts
+   it away, so its asker is told nothing. Of `ended`, a time the
+   node holding a park sets where the park ended, which the link's
+   last word of it says in place of its `state`, a stub says the
+   instant it names, as of `code`'s times below, and nothing
+   where it names none. A sending node
    of an older build cuts it away, and the far end then reads that
    word as a session running; a far end of an older build keeps it
    with the rest and reads the word as running all the same. Of
@@ -1491,8 +1497,8 @@ The lines are:
    it is, where a word reaches it and whether it ended, and nothing
    in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
-   says what its quest is called, and no `wants`, `cwd` or
-   `code`. The
+   says what its quest is called, and no `wants`, `cwd`, `code`
+   or `ownWindow`. The
    title of such a quest is said to no worker machine, and a session's
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
@@ -4722,20 +4728,34 @@ The lines are:
     whose link dropped before it answered is not asked again.
 44. `{"SwearBy": {"key"}}`: the key the receiving end's machine
     swears its carries by (frame 45), 64 hex digits. The machine
-    that made a worker says it, over its own dial of a name a make
-    of its node's booked and only to an end whose hello says
-    `swears`, once as the link opens and again where the key
-    changed. The key is that machine's one secret hashed with the
-    worker's name and the way its dial reached the worker over: the
-    file name of the program that made the worker, a space and the
-    place its make said. So it keeps nothing of a worker beside its
-    book of makes and reads the word of one long gone, and a
-    machine made again under a name at another place is said
-    another key. The secret is the file `sworn-secret` of
-    its node's state, its account's alone to read, made as the
-    first key is asked for. A machine that lost its secret makes
-    another, says each worker a new key at its next dial, and takes
-    no line sworn under the old. The end that hears a key keeps it,
+    that made a worker says it, over its own dial of a worker it
+    held to its name before the worker said one, and only to an
+    end whose hello says `swears`, once as the link opens and
+    again where the key changed. It holds a worker so where a make
+    of its node's booked the name, or where its dial by a
+    provider's program is at a place that is the name. A program's
+    way at another place, a line of the SSH file, a key and a
+    hello hold a worker to no name before it says one, and such a
+    worker is said no key. For a name a make booked, the key is
+    that machine's one secret hashed with the worker's name and
+    the way its dial reached the worker over: the file name of the
+    program that made the worker, a space and the place its make
+    said. So it keeps nothing of a worker beside its book of makes
+    and reads the word of one long gone, and a machine made again
+    under a name at another place is said another key. For a name
+    no make booked, at a place that is the name, the key is that
+    secret hashed with the worker's name alone, derived under
+    other words than a make's key is, so no make's key of a name
+    is the key of that name alone. A node books none of the
+    machines a line of its ways names, so once such a worker is
+    gone it keeps no way to read, and that key alone says it held
+    a worker to the name. The secret is the file
+    `sworn-secret` of its node's state, its account's alone to
+    read, drawn from the system's random source as the first key
+    is asked for. A machine that lost its secret makes another,
+    says each worker a new key at its next dial, and takes no line
+    sworn under the old, whichever way the worker that swore it
+    was held to its name. The end that hears a key keeps it,
     as the file `sworn-by` of its node's state, its account's alone
     to read, only from the machine kept as having made its own
     (`made-by`, A Shared Quest), over a link a key a hand pinned
@@ -4768,13 +4788,15 @@ The lines are:
     A made machine tells the end kept as having made it the lines
     it keeps so: as each link opens, even where it keeps none, and
     at the catch-up after they change. That end keeps them under
-    the made machine's name (`sworn-told/<machine>`) where a make
-    of its own node's booked that name and each line names that
+    the made machine's name (`sworn-told/<machine>`) where it held
+    that machine to its name before the machine said one, which is
+    where it says a key (frame 44), and each line names that
     machine as `to`, 64 at the most, in place of what it told
-    before. Any other telling is dropped whole, which its log says
-    once a link, and what a machine told over one link is let go as
-    the next under its name opens. What its node gives by them is
-    in Carrying a Quest. From any other end the frame is let go.
+    before. Any other telling
+    is dropped whole, which its log says once a link, and what a
+    machine told over one link is let go as the next under its
+    name opens. What its node gives by them is in Carrying a
+    Quest. From any other end the frame is let go.
 46. `{"Sessions": {"ask"}}`: say the other end's machine's own
     sessions, answered by `Started` with `{"SessionsOn":
     [session]}`, what that machine's node answers of its own

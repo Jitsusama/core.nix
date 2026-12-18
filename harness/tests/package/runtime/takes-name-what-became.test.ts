@@ -15,7 +15,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const HARNESS = join(import.meta.dirname, "../../../..");
+const HARNESS = join(import.meta.dirname, "../../..");
 const NAMES = "(?:TAKEN|LINE|UNTOLD|GONE|UNREAD|UNVOUCHED)";
 const NAMED = new RegExp(
 	`^return (?:\\w+ \\? )?${NAMES}(?: : ${NAMES})?;$`,

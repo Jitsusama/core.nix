@@ -56,7 +56,14 @@ fn its_help_opens_with_its_name_and_names_its_commands_and_flags() {
         help.starts_with("Usage:  jobs-sorter"),
         "help opened {help:?}"
     );
-    for word in ["probe", "swap-in", "--under", "--busy", "--door"] {
+    for word in [
+        "probe",
+        "swap-in",
+        "lift-cache-ceilings",
+        "--under",
+        "--busy",
+        "--door",
+    ] {
         assert!(help.contains(word), "help never named {word}: {help}");
     }
     assert!(
@@ -68,7 +75,11 @@ fn its_help_opens_with_its_name_and_names_its_commands_and_flags() {
 
 #[test]
 fn each_command_answers_help_of_its_own() {
-    for (command, word) in [("probe", "--every"), ("swap-in", "--owned")] {
+    for (command, word) in [
+        ("probe", "--every"),
+        ("swap-in", "--owned"),
+        ("lift-cache-ceilings", "CGROUP"),
+    ] {
         let output = ran(&[command, "--help"]);
         let help = said(&output.stdout);
         assert_eq!(
@@ -108,4 +119,31 @@ fn a_swap_in_short_of_its_process_is_refused_as_asked_wrongly() {
         "isn't a process",
         "jobs-sorter swap-in --help",
     );
+}
+
+#[test]
+fn a_lift_short_of_its_cgroup_or_its_folder_is_refused_as_asked_wrongly() {
+    for short in [
+        &["lift-cache-ceilings"][..],
+        &["lift-cache-ceilings", "/run/x"],
+    ] {
+        refused(
+            short,
+            "the folder",
+            "jobs-sorter lift-cache-ceilings --help",
+        );
+    }
+}
+
+#[test]
+fn a_lift_in_a_cgroup_that_is_no_slices_is_refused_as_asked_wrongly() {
+    // Whatever the list named would be lifted under it: all of the
+    // machine's cgroups, or a unit that holds no pieces of work.
+    for cgroup in ["/", "/sys/fs/cgroup/jobs.slice", "jobs.slice/jobs.service"] {
+        refused(
+            &["lift-cache-ceilings", cgroup, "/run/x"],
+            "the cgroup --cache-ceiling named",
+            "jobs-sorter lift-cache-ceilings --help",
+        );
+    }
 }

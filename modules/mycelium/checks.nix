@@ -448,6 +448,15 @@ let
       readers.typed.word = "kestrel";
     }
   );
+  # A machine whose cells may sense how a run kept for them ended, by
+  # the name it was laid under, on a road it names with its folder.
+  runsReading = linux (
+    both
+    // {
+      senses.open = [ "runs/hand" ];
+      readers.runs.roads.hand = "/var/lib/kept-runs/ended";
+    }
+  );
   bothLinux = bothOn.systemd.user.services;
   otherNode = toString bothLinux.mycelium-other.Service.ExecStart;
   otherApart = [
@@ -1200,6 +1209,50 @@ onLinux {
         touch "$out"
       '';
 
+  # A run a cell wants that its road has laid a file for is said as
+  # passed, failed or stopped, with its code where it has one and when
+  # it ended, and never a word of the file past those; one with no
+  # file, or anything but a plain file that holds a line, is left
+  # unsaid; a first line of another form is counted and not quoted; and
+  # three hundred runs are read by the same two programs as one
+  # (readers/runs-ended.sh). The script is held to each case in
+  # readers/runs-ended-cases.sh over a folder made there. Then the program a
+  # machine's reader is told for a road's word is held to reading the
+  # folder the machine names, in every round, and to the same cases as
+  # the machine packages it (readers/runs-reads-a-road.sh). And the units
+  # that make its rounds, the path unit that starts one as the folder
+  # moves among them, start at login in an order systemd keeps, read by
+  # systemd's verify beside the manager's own units (readers/ordered.sh).
+  mycelium-runs-reader-says-how-each-run-ended =
+    let
+      unit = name: runsReading.xdg.configFile."systemd/user/${name}".source;
+    in
+    pkgs.runCommandLocal "mycelium-runs-reader-says-how-each-run-ended"
+      {
+        nativeBuildInputs = [
+          pkgs.gawk
+          pkgs.jq
+          pkgs.systemd
+        ];
+        reader = toString runsReading.systemd.user.services.sense-reader-runs.Service.ExecStart;
+      }
+      ''
+        bash ${./readers/runs-ended-cases.sh} ${./readers/runs-ended.sh}
+        bash ${./readers/runs-reads-a-road.sh} "$reader" hand /var/lib/kept-runs/ended \
+          ${./readers/runs-ended-cases.sh}
+        bash ${./readers/ordered.sh} ${
+          lib.escapeShellArgs [
+            "${pkgs.systemd}/example/systemd/user"
+            (unit "sense-reader-runs-stands.service")
+            (unit "sense-reader-runs.service")
+            (unit "sense-reader-runs.timer")
+            "runs"
+            (unit "sense-reader-runs.path")
+          ]
+        }
+        touch "$out"
+      '';
+
   # The table a machine that senses the lines typed gives its node,
   # handed to the node of the mycelium locked here, started on it, with
   # a line as typed-lines hands one, typed and from outside, on a quest
@@ -1336,6 +1389,80 @@ onLinux {
           unit = "refs/archive/heads/a-branch";
           fields = { inherit head; };
         })
+      ];
+    };
+
+  # The runs reader's grammar is runs.nix's own, so it is held to the
+  # node the same way: the node of the mycelium locked here, started on
+  # the table a machine naming a road gives it, takes a line of a run
+  # by its name as runs-ended hands one, passed, failed and stopped,
+  # with a code and with none, at a name's longest and the largest
+  # code. A table that node won't start on fails here and not on a
+  # machine, where it shuts every unit. And no line of the word alone,
+  # of a unit deeper than a name, of another road's word, of a state
+  # the table doesn't list, of words where the code or the time
+  # belongs or of a field beside the three is taken, the node still
+  # taking a sound line after.
+  mycelium-says-the-runs-as-the-locked-node-takes-them =
+    let
+      ended = "2026-12-18T04:03:33Z";
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [
+            "runs"
+            "hand"
+          ];
+          grammar = { };
+          plain = { };
+          longest = { };
+        })
+        said
+        ;
+      passed = {
+        state = "passed";
+        code = 0;
+        inherit ended;
+      };
+      one = said "j181aw-s2-787c45c8";
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-the-runs-as-the-locked-node-takes-them";
+      inherit (runsReading.systemd.user) services;
+      source = "runs";
+      reads = "how the runs ended";
+      sound = [
+        (one passed)
+        (said "hgate-nocellabove16-a" {
+          state = "failed";
+          code = 1;
+          inherit ended;
+        })
+        (said "A_run.2" {
+          state = "stopped";
+          inherit ended;
+        })
+        (said (lib.concatStrings (lib.replicate 100 "n")) {
+          state = "failed";
+          code = 999999999;
+          ended = "9999-12-30T21:59:59Z";
+        })
+      ];
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (builtins.toJSON {
+          unit = "runs/hand";
+          fields = passed;
+        })
+        (said "j181aw-s2-787c45c8/out" passed)
+        (builtins.toJSON {
+          unit = "runs/laid/j181aw-s2-787c45c8";
+          fields = passed;
+        })
+        (one (passed // { state = "ended"; }))
+        (one (passed // { state = "planted words"; }))
+        (one (passed // { code = "planted words"; }))
+        (one (passed // { ended = "planted words"; }))
+        (one (passed // { out = "planted-words"; }))
       ];
     };
 
@@ -7614,6 +7741,149 @@ onLinux {
     in
     holds "mycelium-typed-reader-reads-where-the-machine-says"
       "Of what a machine says of sensing the lines typed: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
+  # A machine naming a road says the `runs` source to its node, a unit
+  # for each run's name beneath the road's word with the three fields an
+  # end is said by, none of a kind that holds a sentence, and reads it
+  # with the changes reader's rounds while a cell may sense it: a round
+  # as soon as the road's folder moves, by a path unit that goes with
+  # the reader's stand as its timer does, and half a minute after the
+  # last ended. One naming none says and reads nothing, so no machine's
+  # units change until it names one, and no other reader gains a path
+  # unit. One whose nodes are built from a mycelium that reads no name
+  # says no source, which that node would shut every unit over, is
+  # warned at its switch, and is refused where it opens a run all the
+  # same. A word no table takes and a folder that is no whole path of
+  # plain parts are refused.
+  mycelium-runs-reader-reads-the-roads-named =
+    let
+      named = settings: linux (both // settings);
+      road.readers.runs.roads.hand = "/var/lib/kept-runs/ended";
+      two = named {
+        senses.open = [ "runs/hand" ];
+        readers.runs.roads = {
+          hand = "/var/lib/kept-runs/ended";
+          laid = "/var/lib/laid/ended";
+        };
+      };
+      onMac = mac (both // road // { senses.open = [ "runs/hand" ]; });
+      older = name: settings: named (road // settings // { nodeFrom = standIn name; });
+      source = at: at.jitsusama.mycelium.senses.sources.runs or null;
+      warned = home: lib.any (lib.hasInfix "so no run is sensed by its name here") home.warnings;
+      hasReader =
+        home:
+        home.systemd.user.services ? sense-reader-runs
+        || home.systemd.user.services ? sense-reader-runs-stands
+        || (home.systemd.user.timers or { }) ? sense-reader-runs
+        || (home.systemd.user.paths or { }) ? sense-reader-runs;
+      refuses =
+        opening: roads:
+        lib.any (check: !check.assertion && lib.hasPrefix opening check.message)
+          (named { readers.runs.roads = roads; }).assertions;
+      refusesWord =
+        word:
+        refuses "jitsusama.mycelium.readers.runs.roads names a word no table takes" {
+          ${word} = "/var/lib/kept-runs/ended";
+        };
+      refusesFolder =
+        folder:
+        refuses "jitsusama.mycelium.readers.runs.roads gives what is no folder by its whole path for hand:"
+          {
+            hand = folder;
+          };
+      inherit (runsReading.systemd.user) services timers paths;
+      round = services.sense-reader-runs;
+      started = lib.splitString " " (toString round.Service.ExecStart);
+      after = flag: lib.elemAt started (lib.lists.findFirstIndex (word: word == flag) null started + 1);
+      said = words: {
+        units = [
+          [
+            words
+            "name"
+          ]
+        ];
+        fields = {
+          code = "count";
+          ended = "time";
+          state = [
+            "passed"
+            "failed"
+            "stopped"
+          ];
+        };
+      };
+      held = {
+        "a machine that names a road doesn't say the runs as the reader hands them" =
+          source runsReading == said [ "hand" ]
+          && source (named road) == said [ "hand" ]
+          &&
+            source two == said [
+              "hand"
+              "laid"
+            ];
+        "one that senses has no reader of the runs with a state folder of its own" =
+          lib.hasInfix "/bin/sense-reader runs --hosts /nix/store/" (toString round.Service.ExecStart)
+          && lib.hasInfix "-sense-reader-runs.json --mycelium /nix/store/" (toString round.Service.ExecStart)
+          && round.Service.StateDirectory == "sense-reader/runs"
+          && round.Service.StateDirectoryMode == "0700";
+        "its reader isn't said the source's receptor, or has no unit to say it off" =
+          after "--every" == "30" && services ? sense-reader-runs-stands;
+        "its rounds don't come half a minute after the last ended" =
+          timers.sense-reader-runs.Timer.OnUnitInactiveSec == "30s"
+          && lib.elem "timers.target" timers.sense-reader-runs.Install.WantedBy;
+        "no round starts as a road's folder moves, or the unit that starts it stays once the reader is said off" =
+          paths.sense-reader-runs.Path == {
+            PathChanged = [ "/var/lib/kept-runs/ended" ];
+            Unit = "sense-reader-runs.service";
+          }
+          &&
+            two.systemd.user.paths.sense-reader-runs.Path.PathChanged == [
+              "/var/lib/kept-runs/ended"
+              "/var/lib/laid/ended"
+            ]
+          && paths.sense-reader-runs.Unit.PartOf == [ "sense-reader-runs-stands.service" ]
+          && !(paths.sense-reader-runs.Unit ? After)
+          && lib.elem "paths.target" paths.sense-reader-runs.Install.WantedBy;
+        "a reader of a source no folder's moving starts has a path unit" =
+          !((refsReading.systemd.user.paths or { }) ? sense-reader-refs)
+          && !((typedReading.systemd.user.paths or { }) ? sense-reader-typed);
+        "a sound machine is refused or warned" =
+          lib.all (check: check.assertion) runsReading.assertions
+          && lib.all (check: check.assertion) two.assertions
+          && !warned runsReading;
+        "one naming no road says the source or has a reader" = source bothOn == null && !hasReader bothOn;
+        "one opening no run, or a Mac, has a reader" =
+          !hasReader (named road) && !(onMac.launchd.agents ? sense-reader-runs);
+        "one whose nodes read no name says the source, has a reader or isn't warned" =
+          lib.all
+            (name: source (older name { }) == null && !hasReader (older name { }) && warned (older name { }))
+            [
+              "without"
+              "reads-no-name"
+            ];
+        "one whose nodes read no name opens a run and isn't refused" = lib.any (
+          check:
+          !check.assertion
+          && lib.hasPrefix "jitsusama.mycelium.senses opens runs/hand, and the mycelium" check.message
+        ) (older "without" { senses.open = [ "runs/hand" ]; }).assertions;
+        "a word no table takes isn't refused, or one a table takes is" =
+          refusesWord "Hand" && refusesWord "ha.nd" && !refusesWord "hand-2";
+        "a folder that is no whole path of plain parts isn't refused, or one that is, is" =
+          lib.all refusesFolder [
+            "ended"
+            "/var/lib/kept runs"
+            "/var/lib/../ended"
+            "/var/lib/ended/"
+            "/var/%i/ended"
+            "/"
+          ]
+          && !refusesFolder "/var/lib/kept-runs/ask_sh/ended.2";
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "mycelium-runs-reader-reads-the-roads-named"
+      "Of what a machine says of sensing how its runs ended: ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
 
   # The owners a machine names for it are read through gh's own sign-in,
@@ -14405,6 +14675,12 @@ onLinux {
   # home realm's node alone.
   mycelium-takes-the-typed-reader-s-words = readersWordsTaken "typed" (
     toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart
+  );
+
+  # The runs reader asks in the same words of its own source, which a
+  # node knows only by the table a machine says, as it does `refs`.
+  mycelium-takes-the-runs-reader-s-words = readersWordsTaken "runs" (
+    toString runsReading.systemd.user.services.sense-reader-runs.Service.ExecStart
   );
 
   # What a link key reaches here is what core names below: each ask a

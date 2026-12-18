@@ -1863,7 +1863,11 @@ def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell
     above not resized yet, and lays the column out again once it has. The cat rode that first
     word to the floor, 856 px in three frames, walked the floor and climbed the column's side
     from its foot (a pictured run, 2026-12-17; Joel, 2026-12-16 06:19Z: "i still see the cat
-    climbing up the side of the screen instead of the window often").
+    climbing up the side of the screen instead of the window often"). Held through that
+    word, it then took it for where its window had been, knew no top under it and fell to
+    what lay below (a real niri, 2026-12-18): it rides its window to its row, as it does
+    put out of a column (the same words: "instead of staying fixed on the window it is
+    perched on").
     """
     since = shell.mark()
     shell.opened("a row its window joins from beside")
@@ -1881,6 +1885,9 @@ def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell
     floored = [at for at in seen if at["y"] + at["size"] >= at["reach"]]
     assert not floored, f"the cat went to the screen's floor: {told}"
     assert any(at.get("walk") for at in seen), f"the cat was put there, never walking: {told}"
+    beats = [at["walk"]["beat"] for at in seen if at.get("walk")]
+    assert beats[0] == "rides", f"the cat set off after its window, never riding it: {told}"
+    assert "falls" not in beats, f"the cat fell on its way to its window's row: {told}"
 
 
 def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:

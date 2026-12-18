@@ -21,9 +21,16 @@
 //! of the way its make booked it over, and the make is the newest
 //! this node's book keeps of the name, released or not: so a
 //! machine made again under a name over another way is told for by
-//! nothing the one before it swore. A line read again gives nothing
-//! more: a gift that stands is left, and one a person took back
-//! stays taken back.
+//! nothing the one before it swore. Where the book keeps no make of
+//! the name, the key is the one this machine says a worker its own
+//! dial reached at a place that is the name, of that name alone
+//! ([`HeldBy::Place`]): a node dials each machine a line of its ways
+//! names so and books none, and the line of such a worker gone was
+//! judged under no key. A line is judged under the one key and
+//! never the other, so a make that books a name ends what a machine
+//! at a place of that name swore before it. A line read again gives
+//! nothing more: a gift that stands is left, and one a person took
+//! back stays taken back.
 
 use std::collections::BTreeSet;
 
@@ -32,6 +39,7 @@ use serde_json::Value;
 use super::super::{Shared, dialled};
 use super::told_beside::Heard;
 use crate::link::dial::Dial as _;
+use crate::share::exchange::carried_beside::sworn::HeldBy;
 use crate::share::ledger::is_quest;
 use crate::store::Store;
 
@@ -40,8 +48,9 @@ impl<S: Store> Shared<S> {
     /// of, that worker a session on the line's quest, where the line
     /// holds ([`Places::sworn_holds`]) under the key of the newest
     /// make the book keeps of the worker the line says the session
-    /// left, the book read once a minute and only where a line is
-    /// judged. The worker that tells is one
+    /// left, or, where it keeps none of that name, under the key of
+    /// that name alone, the book read once a minute and only where
+    /// a line is judged. The worker that tells is one
     /// by its link's way in, as for a carry told
     /// ([`Self::give_told_beside`]), and the one the line says the
     /// session left need be linked no longer: its marks here say
@@ -72,18 +81,24 @@ impl<S: Store> Shared<S> {
                 }
                 // The way the newest make of the worker that left
                 // booked it over, as this node's dial of it said the
-                // way; none where the book keeps no make of it.
+                // way, where the book keeps a make of it.
                 let way = match made.get_or_insert_with(|| self.book.newest_made()) {
-                    Ok(made) => Ok(made.get(from).and_then(|made| dialled(made).lasting())),
+                    Ok(made) => Ok(made.get(from).map(|made| dialled(made).lasting())),
                     Err(error) => Err(format!(
                         "this node's book of machines made can't be read: {error}"
                     )),
                 };
-                let holds = way.and_then(|way| match way {
-                    Some(way) => shares
-                        .sworn_holds(line, &way)
-                        .map_err(|error| format!("this node's secret can't be read: {error}")),
-                    None => Ok(false),
+                // A make's key alone where the book keeps a make of
+                // the name, and the key of the name alone where it
+                // keeps none: a book that can't be read judges none.
+                let holds = way.and_then(|way| {
+                    let held = match way.as_ref() {
+                        Some(Some(way)) => HeldBy::Make(way),
+                        Some(None) => return Ok(false),
+                        None => HeldBy::Place,
+                    };
+                    let unread = |error| format!("this node's secret can't be read: {error}");
+                    shares.sworn_holds(line, held).map_err(unread)
                 });
                 match holds {
                     Ok(true) => {
