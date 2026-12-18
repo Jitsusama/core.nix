@@ -50,6 +50,7 @@ use std::path::Path;
 use rustix::fs::{Mode, OFlags};
 
 use super::super::demand::names_a_machine;
+use super::listed_by::LISTED_BY_AT;
 
 /// Where the file that arms a node lies.
 pub(super) const ARMED_AT: &str = "/etc/mycelium/stops-and-starts";
@@ -134,7 +135,8 @@ impl Arming {
     pub(super) fn take(&mut self, read: Armed) -> (Option<May>, Option<String>) {
         let now = match read {
             Armed::Off => None,
-            Armed::Untaken(why) | Armed::Unlisted(why) => Some(Err(why)),
+            Armed::Untaken(why) => Some(Err(format!("{ARMED_AT} isn't taken: {why}"))),
+            Armed::Unlisted(why) => Some(Err(format!("{LISTED_BY_AT} isn't taken: {why}"))),
             Armed::On(names) => Some(Ok(names)),
         };
         let may = now.as_ref().and_then(|now| now.as_ref().ok().cloned());
@@ -143,9 +145,7 @@ impl Arming {
         }
         let said = match &now {
             None => format!("acts on nothing by its looks any more: no file at {ARMED_AT} arms it"),
-            Some(Err(why)) => {
-                format!("acts on nothing by its looks: the file at {ARMED_AT} isn't taken: {why}")
-            }
+            Some(Err(why)) => format!("acts on nothing by its looks: the file at {why}"),
             Some(Ok(names)) => {
                 let more = names.len().saturating_sub(SAID_MOST);
                 let mut listed: Vec<String> = names.keys().take(SAID_MOST).cloned().collect();
