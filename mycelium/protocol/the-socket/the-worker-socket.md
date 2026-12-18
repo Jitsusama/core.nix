@@ -717,7 +717,11 @@ first is back once a session is present in its hold from a program
 its holder began after the naming, said by another process than the
 one that asked: from then every hold that asks is named. It didn't
 come back where its hold ended, or where the node's judge says its
-session isn't presenting in a program its holder began since. A
+session isn't presenting in a program its holder began since. It
+didn't come back either where its holder has kept, since the
+naming, that a start of its program failed (`<id>.unstarted`): a
+session present in the hold while that file stands comes of the
+command its holder fell back to, and says nothing of the lay. A
 first that takes its naming back (`UnnameOwn`) went nowhere, so the
 next hold to ask goes first; so does the next where the first, a
 quarter of an hour on, runs the same program it ran as it was

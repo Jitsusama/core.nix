@@ -20,6 +20,12 @@
 //! hold is named its start. It didn't come back where its hold
 //! ended, or where the node's one judge says the session isn't
 //! presenting in the program its holder began since ([`settle`]).
+//! Nor did it where its holder has kept, since the naming, that a
+//! start of its program failed ([`didnt_start`]): a holder that
+//! then falls back runs the command it held before, so a session
+//! present in the hold while that file stands says nothing of the
+//! start that was named. Counted as back, every other hold would be
+//! named the same start, to fail the same way.
 //! A first that takes its naming back went nowhere, and the next to
 //! ask goes first; so does the next where a first still runs the
 //! program it ran then a quarter of an hour on, having never quit.
@@ -93,6 +99,31 @@ const NEVER_WENT: Duration = Duration::from_secs(15 * 60);
 
 /// Why a first whose holder began a program since is lost.
 const NOT_PRESENT: &str = "its session wasn't present from its new program";
+
+/// What a first that didn't come back is left as.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Left {
+    /// Its hold ended, so the node asks its session begun again.
+    Ended,
+    /// Its hold runs a program its session isn't presenting in, which
+    /// the node's judge begins again once that stands still.
+    ToItsJudge,
+    /// Its holder couldn't start what was named, and the hold stands
+    /// as the holder left it: on the command it held, or parked.
+    ToItsHolder,
+}
+
+/// Why the hold `id` in `dir` is no hold back on a laid harness
+/// though a session be present in it: its holder has kept, at or
+/// after `named`, when a hold was named its start, that a start of
+/// its program failed ([`crate::hold::outcome::unstarted`]). A
+/// start named for the hold that succeeds takes that file away.
+fn didnt_start(dir: &Path, id: &str, named: &str) -> Option<String> {
+    let tried = crate::hold::outcome::unstarted::read(dir, id)?;
+    let at = |said: &str| said.parse::<jiff::Timestamp>().ok();
+    let since = (at(&tried.at).zip(at(named))).is_some_and(|(failed, named)| failed >= named);
+    since.then(|| format!("its program didn't start: {}", tried.error))
+}
 
 /// The most bytes a refusal for the lay says.
 const MOST: usize = 240;
@@ -371,6 +402,10 @@ fn settle<S: Store>(shared: &Shared<S>, lay: &mut Lay) {
     }
     let holds = crate::hold::held(dir);
     let one = holds.iter().find(|one| one.id == first.hold);
+    if let Some(why) = didnt_start(dir, &first.hold, &first.at) {
+        let left = one.map_or(Left::Ended, |_| Left::ToItsHolder);
+        return loses(shared, lay, left, &why);
+    }
     let runs_the_same = one.is_some_and(|one| !one.parked && one.pid == first.program);
     let long = (first.at.parse::<jiff::Timestamp>().ok())
         .and_then(|at| jiff::Timestamp::now().duration_since(at).try_into().ok())
@@ -386,7 +421,10 @@ fn settle<S: Store>(shared: &Shared<S>, lay: &mut Lay) {
         }
     };
     match why {
-        Some(why) => loses(shared, lay, one.is_none(), &why),
+        Some(why) => {
+            let left = one.map_or(Left::Ended, |_| Left::ToItsJudge);
+            loses(shared, lay, left, &why);
+        }
         None if runs_the_same && long => {
             said!(
                 "{} was named its start on the harness laid as {} and runs on the program it \
@@ -420,11 +458,12 @@ fn ended(dir: &Path, id: &str) -> String {
 }
 
 /// Keeps that the hold that went first on `lay` didn't come back,
-/// for `why`, and asks its session begun again where its hold
-/// `ended`: one that runs still is regrown by the node's judge, once
-/// its program stands still. Either is begun on the harness laid
-/// before ([`laid_before`]).
-fn loses<S: Store>(shared: &Shared<S>, lay: &mut Lay, ended: bool, why: &str) {
+/// for `why`, and asks its session begun again where its hold is
+/// `left` ended: one that runs still is regrown by the node's judge,
+/// once its program stands still. Either is begun on the harness
+/// laid before ([`laid_before`]). One whose holder couldn't start
+/// what was named stands as its holder left it, and the log says so.
+fn loses<S: Store>(shared: &Shared<S>, lay: &mut Lay, left: Left, why: &str) {
     let Some(first) = lay.first.as_mut() else {
         return;
     };
@@ -436,6 +475,10 @@ fn loses<S: Store>(shared: &Shared<S>, lay: &mut Lay, ended: bool, why: &str) {
     awaits(&shared.held, true);
     let (laid, shown_session) = (shown(lay.laid.as_deref()), session.escape_debug());
     match lay::before(&shared.builds.store, lay) {
+        _ if left == Left::ToItsHolder => said!(
+            "{hold} went first on the harness laid as {laid} and didn't come back, so no \
+             other hold is named a start on it, and it stands as its holder left it: {why}"
+        ),
         Some(before) => said!(
             "{hold} went first on the harness laid as {laid} and didn't come back, so no \
              other hold is named a start on it, and its session {shown_session} is begun \
@@ -448,7 +491,7 @@ fn loses<S: Store>(shared: &Shared<S>, lay: &mut Lay, ended: bool, why: &str) {
              which to begin its session {shown_session} again: {why}"
         ),
     }
-    if !ended {
+    if left != Left::Ended {
         return;
     }
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
@@ -482,7 +525,8 @@ pub(in crate::node::worker) fn looked<S: Store>(shared: &Shared<S>) {
 /// lost is back too where that session is present so, in any hold:
 /// the laid harness started it after all. A session begun on a
 /// harness tree, as one begun again on the harness laid before is,
-/// says nothing of the one laid.
+/// says nothing of the one laid, and neither does one in a hold
+/// whose holder couldn't start what was named ([`didnt_start`]).
 pub(in crate::node::worker) fn presented<S: Store>(
     shared: &Shared<S>,
     wake: &str,
@@ -519,6 +563,10 @@ pub(in crate::node::worker) fn presented<S: Store>(
     };
     let since = first.verdict.is_some() || one.pid != first.program;
     if !since || one.command.iter().any(|word| word == HARNESS_TREE) {
+        return;
+    }
+    // The next look, or the next hold to ask, keeps it as lost.
+    if didnt_start(&shared.held, &one.id, &first.at).is_some() {
         return;
     }
     first.verdict = Some(Verdict::Back);
