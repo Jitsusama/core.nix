@@ -210,3 +210,82 @@ async fn the_holds_last_said_stand_until_the_far_end_says_them_anew() {
         "wanted an empty list to take back the one last said"
     );
 }
+
+/// The body `skiff` holds of the session `lane`, as it reads it.
+fn lanes_row(skiff: &store::folders::Folders) -> Option<Value> {
+    (skiff.presences().iter())
+        .find(|presence| presence.session == "lane")
+        .map(|presence| Value::clone(&presence.body))
+}
+
+/// Waits until `holds` is so of `skiff`, woken by each change it
+/// tells of.
+async fn until_folders(
+    skiff: &store::folders::Folders,
+    holds: impl Fn(&store::folders::Folders) -> bool,
+) {
+    let mut changes = skiff.changes().expect("a folder store tells its changes");
+    let waited = tokio::time::timeout(PATIENCE, async {
+        while !holds(skiff) {
+            changes.changes.recv().await;
+        }
+    })
+    .await;
+    assert!(
+        waited.is_ok(),
+        "the folders didn't come to hold it within {PATIENCE:?}"
+    );
+}
+
+// A word judged again has its lane's row put back as the store reads
+// it. A store of folders reads a row as its file holds it, with what
+// the store wrote beside the link's own words, so over one the row
+// put again is the row that stood with the starter named, and no
+// other word of it moved, gone or added.
+#[tokio::test]
+async fn a_starter_kept_later_over_a_store_of_folders_moves_no_other_word_of_its_row() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+        .expect("the folders open");
+    let shows = json!({"session": "far", "addresses": ["OAR001"], "groups": []});
+    skiff
+        .put_presence("far", "kestrel", &shows)
+        .expect("kestrel's presence is kept");
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let store = skiff.clone();
+    let _skiff_end = tokio::spawn(async move {
+        let lent = Connection {
+            worker: true,
+            ..connection(reading, writing)
+        };
+        run(store, &realm("skiff"), lent, None, None).await
+    });
+    let (_far_reading, mut far_writing) = tokio::io::split(far);
+    tern_says(&mut far_writing, &["lane"], &[lane_started()]).await;
+    until_folders(&skiff, |store| lanes_row(store).is_some()).await;
+    let stood = lanes_row(&skiff).expect("the lane's row");
+    assert_eq!(
+        stood.get("startedByAs"),
+        None,
+        "wanted none kept while kestrel shows the address and lists no hold: {stood}"
+    );
+
+    let lists = far_listing(&json!([{"machine": "tern", "held": HELD}]));
+    skiff
+        .put_presence("far", "kestrel", &lists)
+        .expect("kestrel's presence is kept");
+
+    let named = |row: &Value| row.get("startedByAs").is_some();
+    until_folders(&skiff, |store| {
+        lanes_row(store).is_some_and(|row| named(&row))
+    })
+    .await;
+    let mut wanted = stood;
+    wanted["startedByAs"] = json!("OAR001");
+    assert_eq!(
+        lanes_row(&skiff),
+        Some(wanted),
+        "wanted the row that stood, with its starter named and no other word moved"
+    );
+}
