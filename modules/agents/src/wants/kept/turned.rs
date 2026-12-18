@@ -218,6 +218,19 @@ impl Tie {
         }
     }
 
+    /// Whether the session at `address` says among `went` that it
+    /// took a handing of the answer he gave at `gave_at`: any of
+    /// the handings kept, which are that answer's, so one taken is
+    /// known though a later one is all that is owed a word
+    /// (passed.rs).
+    pub(super) fn read_taken(&self, address: &str, went: &[Went], gave_at: Option<i64>) -> bool {
+        let took = |talk: &String| {
+            let its = |one: &Went| one.address == address && one.id == *talk;
+            went.iter().any(|one| its(one) && one.why.is_none())
+        };
+        gave_at.is_some() && self.of == gave_at && self.handed.iter().any(took)
+    }
+
     /// Counts one more answer turned back at `now_ms` for `why`,
     /// the one handed last, and gives how many that makes.
     fn counted(&mut self, why: &str, now_ms: i64) -> u64 {
@@ -331,6 +344,9 @@ impl Kept {
         self.unsaid.1.extend(apart);
         for at in 0..self.asks.len() {
             let one = &mut self.asks[at];
+            // A handing its session says it took marks the answer
+            // read, and spends a yes to a gate (passed.rs).
+            self.unwritten |= self.passed.read(one, &went, now_ms);
             if let Some(line) = one.silent_let_go(now_ms) {
                 self.unsaid.1.push(line);
                 self.unwritten = true;
