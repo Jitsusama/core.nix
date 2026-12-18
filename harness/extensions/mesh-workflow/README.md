@@ -455,6 +455,41 @@ Pieces, so a change to one piece touches that piece's note.
   the lane, its `fence` key, and says of a lane asked strict and
   declared anything else, or nothing, that no stranger's text
   goes to it.
+  A call may say the keys of the taints its work tolerates
+  (`tolerates`, `tools/sprout-tolerates.ts`). A machine declares
+  a taint to keep work off it, and its node refuses a start that
+  names the machine in words ending `ask again with --tolerate
+  KEY`: one machine counted five such refusals in four sessions
+  in a day, while the tool took no such word. Each key goes to mycelium as said and in order
+  (`--tolerate=KEY`, `lib/mesh/sprout-tolerates.ts`), and a call
+  that says none runs the command as before. The node judges a
+  key: the tool holds no list of them and refuses only one that
+  is not one plain word, of letters, digits and hyphens, so no
+  word of a model's reads as a second flag; nothing is asked
+  for such a call and no ramus germinated. A start that says a
+  key is never asked without it. Where this machine's mycelium
+  is from before the flag nothing begins, and where its node is
+  from before the word the command's own sentence, `the node
+  here is older than a sprout's --tolerate, so nothing was
+  started`, is passed on whole: the start is asked neither as
+  plain work nor as a cell of its own in its place, and a ramus
+  named for it stands. A refusal that ends on the keys to ask
+  again with is answered the node's words and then the call
+  that says them, the keys the call said already first, with no
+  name, since it is another ask, and, where the call named a
+  machine, the call that names none; a name the call brought is
+  kept. The parameter and that answer both say what tolerating
+  costs: the work may be stopped or moved while its machine is
+  stepped, so a key is for work that can be begun again. An ask
+  again under a name says the same keys, as it says the same
+  words, folder and machine.
+  A refused `mycelium sprout -o json` ends 1, or 64 where its
+  words asked wrongly, and prints the refusal last on stdout:
+  the node's `{"Err"}`, or `{"Refused": {"code", "why"}}` for
+  what the judging or a flow refused. Either is read as the
+  refusal, the second by its `why`, and as nothing begun; a
+  `Refused` that says no `why` in words is read by what stderr
+  says, as any failed run is.
   A call from a session on a cloud machine may give the piece's
   `title`, for a piece of the hypha that session extends
   (`tools/sprout-ramus.ts`). The tool then asks the hypha
