@@ -105,6 +105,7 @@ mod parked_already;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod proved;
+mod rather_not_told;
 mod regrown;
 mod returning;
 mod tree_again;
@@ -6659,6 +6660,8 @@ struct Shared<S> {
     refused: Arc<Mutex<signals::Refused>>,
     /// The lanes whose owners were told they sat idle (`idle`).
     idle_told: Arc<idle::Told>,
+    /// The taints its made machines' askers were told of (`rather_not_told`).
+    rather_not_told: Arc<rather_not_told::Kept>,
     /// The lanes whose starters and owners were told they were lost
     /// ([`ended::lost`]).
     lost: Arc<ended::lost::Telling>,
@@ -9536,6 +9539,7 @@ impl<S: Store> Shared<S> {
             starts::beside(&runs.journal).with_file_name("starts.stopped.rooms"),
         ));
         let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
+        let rather_not_told = rather_not_told::Kept::beside(&runs.journal, &hello.realm).into();
         let lost_told = lost_told_beside(&runs.journal, &hello.realm);
         let ends = runs
             .journal
@@ -9721,6 +9725,7 @@ impl<S: Store> Shared<S> {
             spoken: Arc::default(),
             refused: Arc::default(),
             idle_told,
+            rather_not_told,
             lost: Arc::new(lost_told),
             ends,
             in_holds,
@@ -10297,6 +10302,7 @@ impl<S: Store> Shared<S> {
         self.note_stuck(&sessions, now);
         self.keep_holds(&sessions, now);
         self.returns_read(true);
+        self.tell_rather_not();
         let waiting = self.waiting_here(now);
         // A lane here ends from here; one elsewhere only where this book
         // names a starter of it there and one session claims it, as an
