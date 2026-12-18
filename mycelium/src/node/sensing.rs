@@ -1777,6 +1777,7 @@ mod tests {
 
     mod asked_by;
     mod left_out;
+    mod let_go;
     mod looked_anew;
     mod looked_once;
     mod marked;

@@ -453,6 +453,8 @@ mod tests {
     use crate::node::tests::holding_skiff;
     use crate::store::memory::Memory;
 
+    // What it asks again of a unit kept as shut and let go.
+    mod kept_shut;
     // What it asks of a source its own receptor reads.
     mod unread;
 
