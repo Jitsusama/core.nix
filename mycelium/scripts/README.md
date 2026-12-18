@@ -712,6 +712,37 @@ Programs run beside the repository rather than built into the command:
   here says only that the count would not turn the head away: the
   check still judges it.
 
+  THE LEAVE. A head that moves nothing compiled under the crate's
+  folder is let off the library's tests, the command's and the doc
+  tests, by a file of its own, `writers-gate-left.sh`, read from
+  origin's main and run within the gate as the rule and the watch
+  are: twenty-eight such heads in seven hours of 17 December 2026
+  each had the crate built three times over, some 696 seconds on 32
+  cores, for tests none of their files can alter. The whole gate
+  runs where the head moves a Rust file, a `Cargo.toml`, a
+  `Cargo.lock`, a toolchain file, a file under a `.cargo` folder, a
+  Nix file or a file of `nix/`; a file its Rust takes in by
+  `include_str!`, `include_bytes!` or `include!`, or one whose name
+  stands in a Rust file beside such a macro no one line names a
+  path for; a file the dep-info of a build kept under the target
+  folders lists; or nothing at all under the crate's folder, or
+  where git can't say what it moves. Either way one line of the log
+  that opens `left:` says which and why. A head let off still has
+  red-first asked, and the test programs that read by its path a
+  file the head moves are built and run over the folder the
+  command's tests are: `sources` for a file under `src/`, `tests/`
+  or `benches/`, and `written`, `mission_written` and
+  `idle_written` for `PROTOCOL.md`, `RETRIES.md` or a file under
+  `protocol/` or `retries/`, each counted as the programs of a
+  whole run are. The line `left to the landed run: ` above the
+  run's end, said too where the run was asked, names what was
+  neither built nor run: `merge-net ready` takes it in the place of
+  the library's build, the run on the main that holds the merge
+  speaks for those tests, and a red there is one revert by the
+  head's writer. What it can't see: a file a test reads by a path
+  it builds as it runs, outside those folders and pages, moves
+  with no test of it run before the merge.
+
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
   Whatever builds that flake's checks for a head builds them, and
@@ -738,6 +769,11 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-held.sh`: the writers' gate's held count, asked
   ahead of all that is built, read from origin's main and run
   within the gate as the rule is: it is no program of its own
+- `writers-gate-left.sh`: the writers' gate's leave of a head that
+  moves nothing compiled, which says whether the tests are built
+  and run whole and runs what is left of them where they aren't,
+  read from origin's main and run within the gate as the rule is:
+  it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,
   nix-offload and cargo that keep what they were asked, which
   `merge-gate-holds` runs
@@ -776,6 +812,9 @@ Programs run beside the repository rather than built into the command:
 - `writers-gate-held-test.sh`: its cases of the held count, with a
   stand-in for the program that counts and a nix that says a
   tree's figures as its file holds them, run beside them
+- `writers-gate-left-test.sh`: its cases of the leave, each head
+  moving one kind of file and cargo's stand-in keeping what it was
+  asked, run beside them
 - `writers-gate-format-test.sh`: its cases of what it asks of Rust's
   layout ahead of a build, the head's own `rust-is-formatted.sh` a
   stand-in that says and ends as a case orders, run beside them

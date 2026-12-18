@@ -235,6 +235,10 @@ no test reads keeps none, and a crate the tests build with, an input of the
 lock's they read, or no record to judge by, keeps it built
 (`tools/changed-checks/src/left/reach.rs`). The gate's run is a dev build,
 so what only an optimised or a static build shows is found on what merged.
+A change that moves nothing compiled under the crate's folder, as a page, a
+note or a list does, is let off the library's tests at that gate
+(`mycelium/scripts/writers-gate-left.sh`), so the checks left for it first
+run on what merged, and a red there is one revert by its writer.
 It says
 which it left in a line opening `changed-checks: left to the writers' gate:`,
 names each as `left` where it names what moved, and keeps their names in its
