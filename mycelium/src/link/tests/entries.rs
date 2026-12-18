@@ -1,12 +1,12 @@
-//! A session's entries asked over a link: the end of a room's link
-//! hands the ask to its own node, for the machine at the link's
-//! other end, and says back what that node's reader says, a piece
-//! at a time and no faster than its asker takes them.
+//! A session's entries asked over a link: the end of a machine's link hands
+//! the ask to its own node, for the machine at the link's other end, and
+//! says back what that node's reader says, a piece at a time and no faster
+//! than its asker takes them.
 //!
 //! The person's portal shows a session's history as a page, and the
 //! node where the person works reads no log of a session that runs
-//! on a room. Until these no frame of a link carried the ask, so a
-//! room's session had no page.
+//! on a machine. Until these no frame of a link carried the ask, so a
+//! machine's session had no page.
 //!
 //! Each frame is said and read here as its words, as an end of any
 //! build reads them.
@@ -31,7 +31,7 @@ fn out(letters: &str) -> String {
     json!({ "Out": letters }).to_string()
 }
 
-/// Skiff, a room kestrel made, with its link and its node.
+/// Skiff, a machine kestrel made, with its link and its node.
 struct Skiff {
     /// What skiff's end says.
     lines: FarLines,

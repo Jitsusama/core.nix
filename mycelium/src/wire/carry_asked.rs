@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Who asks a carry the person didn't: a program on the machine that
-/// made a room, by the unit it runs in, and why it asks.
+/// made an agents' machine, by the unit it runs in, and why it asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ByAProgram {
     /// The unit the program runs in, as its machine's node told it.
@@ -20,9 +20,9 @@ pub struct ByAProgram {
 /// A carry a program on this machine's maker asks ([`super::Request::CarryAsked`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarryAsked {
-    /// The quest whose seat is carried.
+    /// The quest whose session is carried.
     pub quest: String,
-    /// The room beside this one it goes to.
+    /// The machine beside this one it goes to.
     pub to: String,
     /// The machine whose program asks, as its link's end here says.
     pub from: String,
