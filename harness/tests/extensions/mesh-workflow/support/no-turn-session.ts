@@ -72,6 +72,10 @@ interface Met {
 	 * start then ends when the case says `started`.
 	 */
 	readonly starting?: boolean;
+	/** The mesh messages it has taken in this runtime, by id. */
+	readonly seen?: readonly string[];
+	/** Its read marker, the id a start catches up from. */
+	readonly lastRead?: string;
 }
 
 /**
@@ -145,6 +149,8 @@ export function sessionOver(log: Entry[], met: Met) {
 		},
 		steering: undefined,
 		steerRoot: undefined,
+		seen: new Set(met.seen ?? []),
+		transport: { lastRead: () => met.lastRead },
 	};
 	// The steerer is wired against the whole peer state; these are the
 	// parts a machine's word reaches.

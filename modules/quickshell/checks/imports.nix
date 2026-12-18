@@ -576,8 +576,11 @@
   ];
   "launcher/StartsLeft.qml" = [
     "Kept.js"
+    "When.js"
+    "launcher/ForYou.js"
     "launcher/ForYouKeys.js"
     "launcher/Openings.js"
+    "launcher/Presented.js"
     "launcher/Sprouting.js"
     "launcher/StartSaid.js"
     "launcher/StartsLeft.js"

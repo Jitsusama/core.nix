@@ -4,16 +4,23 @@
  * rang, its person typed a line asking it back, and its reply ended
  * on the same ask reworded: a second row rose and rang for nothing.
  * So the same ask in other words, after a run that changed nothing,
- * is the question it was: in place, with its count, its start and
- * no bell. A run that changed something, or another ask, is a new
- * ask and rings once: a new choice left unrung costs more than a bell
- * for nothing (VV0WMB's ruling, 17 December 2026).
+ * was kept as the question it was, in place and with no bell, as one
+ * said again on its very line was. A run that changed something, or
+ * another ask, is a new ask and rings once: a new choice left unrung
+ * costs more than a bell for nothing (VV0WMB's ruling, 17 December
+ * 2026).
+ *
+ * From 18 December 2026 their line reads as their answer from the
+ * second it comes, so an ask kept in place came back as waiting on
+ * them with nothing said. Each is now asked again: over as of their
+ * line and raised anew, once, saying when it first stood, and its
+ * log says it was the same ask in other words.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Ran } from "../../../extensions/away-workflow/here.ts";
 import { readKept } from "../../../lib/internal/session/kept-wants.ts";
 import { askingIn } from "./support/asking.ts";
@@ -40,8 +47,10 @@ const ran = (ask: string, changes: number | undefined): Ran => ({
 let dir: string;
 beforeEach(() => {
 	dir = mkdtempSync(join(tmpdir(), "written-reworded-"));
+	vi.useFakeTimers({ now: Date.parse("2026-12-17T09:00:00.000Z") });
 });
 afterEach(() => {
+	vi.useRealTimers();
 	rmSync(dir, { recursive: true, force: true });
 });
 
@@ -51,19 +60,24 @@ function writtenTo() {
 	session.ends(ASK);
 	const first = session.question();
 	session.here.wrote(Date.now() + 1_000);
+	// The run their line began takes a minute.
+	vi.advanceTimersByTime(60_000);
 	return { ...session, first };
 }
 
 describe("the same ask in other words, after a line of theirs and a run that changed nothing", () => {
-	it("is the question it was: in place, its start and count kept, the mark off, its words the new ones", () => {
+	it("is the question asked again: over as of their line, raised anew saying when it first stood, its words the new ones", () => {
 		const { ends, ended, question, marked, first, wants } = writtenTo();
 
 		ends(ran(REWORDED, 0));
 
-		expect(ended("question"), "it never ended").toBe(false);
-		expect(marked(), "the mark is off").toBe(false);
-		expect(question()?.since, "it began when it did").toBe(first?.since);
-		expect(question()?.ask?.raised, "under the count it had").toBe(
+		expect(ended("question"), "the one they wrote to ended").toBe(true);
+		expect(marked(), "the mark went with it").toBe(false);
+		expect(question()?.since, "begun as the reply ended").toBe(
+			new Date().toISOString(),
+		);
+		expect(question()?.firstSince, "it says it asks again").toBe(first?.since);
+		expect(question()?.ask?.raised, "under a count of its own").not.toBe(
 			first?.ask?.raised,
 		);
 		expect(wants.standing("question")?.said).toBe(lineOf(REWORDED));
@@ -79,7 +93,8 @@ describe("the same ask in other words, after a line of theirs and a run that cha
 		expect(kept).toEqual([
 			expect.objectContaining({
 				said: lineOf(REWORDED),
-				since: first?.since,
+				since: new Date().toISOString(),
+				firstSince: first?.since,
 				parts: { holdsUp: "the four layers." },
 			}),
 		]);
@@ -87,14 +102,14 @@ describe("the same ask in other words, after a line of theirs and a run that cha
 	});
 
 	// What the ruling takes as its cost: the ask their line narrowed
-	// opens as the ask did, and is kept with no bell. Its log line, with
-	// both lines whole, is how such a one is found.
-	it("keeps an ask their line narrowed too, and its log line says both lines", () => {
-		const { ends, ended, logged } = writtenTo();
+	// opens as the ask did, and is said to ask again. Its log line,
+	// with both lines whole, is how such a one is found.
+	it("asks again an ask their line narrowed too, and its log line says both lines", () => {
+		const { ends, question, first, logged } = writtenTo();
 
 		ends(ran(NARROWED, 0));
 
-		expect(ended("question"), "it never ended").toBe(false);
+		expect(question()?.firstSince).toBe(first?.since);
 		expect(logged[0]).toMatchObject({
 			reworded: true,
 			asked: lineOf(ASK),
@@ -102,20 +117,24 @@ describe("the same ask in other words, after a line of theirs and a run that cha
 		});
 	});
 
-	it("writes one line to its log: kept by the reply, reworded, with the line it stood on and the line it is asked on", () => {
+	it("writes to its log that the reply asked it again, reworded, with the line it stood on and the line it is asked on", () => {
 		const { ends, logged } = writtenTo();
 
 		ends(ran(REWORDED, 0));
 
-		expect(logged).toHaveLength(1);
+		expect(logged, "and then the ask raised anew").toHaveLength(2);
+		expect(logged[1]).toMatchObject({
+			asked: lineOf(REWORDED),
+			taken: { said: lineOf(ASK), by: "word" },
+		});
 		expect(logged[0]).toMatchObject({
 			asked: lineOf(ASK),
 			askedAs: lineOf(REWORDED),
 			reworded: true,
 			cause: "reply",
 		});
-		expect(logged[0]?.kept, "kept, not over").toEqual(expect.any(String));
-		expect(logged[0]?.over, "kept, not over").toBeUndefined();
+		expect(logged[0]?.kept, "asked again").toEqual(expect.any(String));
+		expect(logged[0]?.over, "not over").toBeUndefined();
 	});
 
 	it("is no first ask to be sent back and weighed", () => {
@@ -173,16 +192,17 @@ describe("the same ask in other words, after a line of theirs and a run that may
 		expect(loaded.ended("question"), "the one they wrote to ended").toBe(true);
 	});
 
-	it("is kept again once a later line of theirs starts a run that changes nothing", () => {
-		const { ends, ended, here, marked } = writtenTo();
+	it("is the same ask again once a later line of theirs starts a run that changes nothing", () => {
+		const { ends, logged, here, marked } = writtenTo();
 		ends(ran(ASK, 3));
 		here.wrote(Date.now() + 2_000);
 		expect(marked(), "their second line marks it").toBe(true);
+		vi.advanceTimersByTime(60_000);
 
 		ends(ran(REWORDED, 0));
 
-		expect(ended("question"), "it never ended").toBe(false);
-		expect(marked(), "the mark is off").toBe(false);
+		expect(logged.at(-2)).toMatchObject({ cause: "reply", reworded: true });
+		expect(marked(), "the mark went with the one they wrote to").toBe(false);
 	});
 });
 
@@ -196,13 +216,13 @@ describe("a reply to their line that ends on another ask, or on the very line", 
 		expect(logged.at(0)).toMatchObject({ cause: "other ask" });
 	});
 
-	it("keeps the ask on its very line whatever the run did, and says nothing of rewording", () => {
-		const { ends, ended, logged } = writtenTo();
+	it("asks the ask again on its very line whatever the run did, and says nothing of rewording", () => {
+		const { ends, question, first, logged } = writtenTo();
 
 		ends(ran(ASK, 4));
 
-		expect(ended("question"), "it never ended").toBe(false);
-		expect(logged).toHaveLength(1);
+		expect(question()?.firstSince).toBe(first?.since);
+		expect(logged).toHaveLength(2);
 		expect(logged[0]).toMatchObject({ cause: "reply" });
 		expect(logged[0]).not.toHaveProperty("reworded");
 	});

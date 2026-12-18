@@ -13,11 +13,11 @@ use serde_json::{Value, json};
 use super::removed::folders;
 use crate::store::{Presence, Store, memory};
 
-/// Each session `store` let go, with when it says it did, in
-/// milliseconds since the epoch.
+/// Each session `store` let go, its presence read, with when it says
+/// it did, in milliseconds since the epoch.
 fn let_go(store: &impl Store) -> Vec<(Presence, i64)> {
     (store.gone_when().into_iter())
-        .map(|one| (one.presence, one.at))
+        .map(|one| (one.presence(), one.at))
         .collect()
 }
 
@@ -121,20 +121,50 @@ fn a_session_let_go_again_is_answered_with_the_later_time(store: &impl Store) {
     );
 }
 
-/// What any store's plain reading of the gone is: the same sessions
-/// as it answers with their times, in the same order, the times left
-/// out.
-fn the_gone_are_the_let_go_without_their_times(store: &impl Store) {
-    for (session, machine) in [("s-wren", "wren"), ("s-tern", "tern"), ("s-gull", "wren")] {
-        carried_then_let_go(store, session, machine);
-    }
-    let presences: Vec<Presence> = (let_go(store).into_iter()).map(|(one, _)| one).collect();
-    assert_eq!(presences.len(), 3, "each let go is answered: {presences:?}");
+/// What any store answers of a session let go: the machine that ran
+/// it, the id its pi names it by, which a link's presence says as
+/// the store's own, and each word that machine said of it, living no
+/// more.
+fn a_let_go_says_its_machine_its_pi_and_its_presence(store: &impl Store) {
+    let said = json!({"session": "s-tern", "addresses": ["TERN01"], "spent": 0.1});
+    store
+        .put_presence("s-tern", "tern", &said)
+        .expect("its link keeps it");
+    store
+        .remove_presence("s-tern", "tern")
+        .expect("its link lets it go");
+    let gone = store.gone_when();
+    let [one] = &gone[..] else {
+        panic!("the one let go is answered once: {gone:?}");
+    };
     assert_eq!(
-        store.gone(),
-        presences,
-        "the gone are the sessions let go, in the order they are answered with their times"
+        (one.session.as_str(), one.machine.as_str(), one.pi_id()),
+        ("s-tern", "tern", "s-tern"),
+        "by its id, the machine that ran it and the id its pi names it by"
     );
+    let read = one.presence();
+    for word in ["session", "addresses", "spent"] {
+        assert_eq!(
+            read.body[word], said[word],
+            "its presence reads as its machine said it, under {word}"
+        );
+    }
+    assert_eq!(
+        (read.session.as_str(), read.elsewhere.as_deref(), read.lives),
+        ("s-tern", Some("tern"), false),
+        "as that session's, on that machine, living no more"
+    );
+}
+
+#[test]
+fn the_fake_says_a_let_gos_machine_its_pi_and_its_presence() {
+    a_let_go_says_its_machine_its_pi_and_its_presence(&memory::Memory::default());
+}
+
+#[test]
+fn the_folders_say_a_let_gos_machine_its_pi_and_its_presence() {
+    let (_dir, store, _claims) = folders();
+    a_let_go_says_its_machine_its_pi_and_its_presence(&store);
 }
 
 #[test]
@@ -157,17 +187,6 @@ fn the_fake_answers_a_session_let_go_again_with_the_later_time() {
 fn the_folders_answer_a_session_let_go_again_with_the_later_time() {
     let (_dir, store, _claims) = folders();
     a_session_let_go_again_is_answered_with_the_later_time(&store);
-}
-
-#[test]
-fn the_fakes_gone_are_its_let_go_without_their_times() {
-    the_gone_are_the_let_go_without_their_times(&memory::Memory::default());
-}
-
-#[test]
-fn the_folders_gone_are_their_let_go_without_their_times() {
-    let (_dir, store, _claims) = folders();
-    the_gone_are_the_let_go_without_their_times(&store);
 }
 
 // The folders keep the time in the file of the machine's gone, and

@@ -7161,8 +7161,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         let what = (quest.clone(), scratch, gift);
         shared_within(shares, what, (machine, to.clone()), &bound, socket)
     };
-    let reached = reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
-    let reached = &reached;
+    let reached = &reached.unwrap_or_else(|error| Reached::refused(&quest, &to, error.to_string()));
     let attachments = marks.given_attachments(&to, &quest).then_some("given");
     print_line(&Shared {
         reached,
@@ -7171,6 +7170,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
         lifted_taking_back: lifted.map(|at| at.to_string()),
     })?;
     scratch_left(reached, writing, socket);
+    sharing::above_behind_told(reached);
     match &reached.why {
         Some(why) if !reached.held => Err(io::Error::other(why.clone())),
         _ => Ok(()),

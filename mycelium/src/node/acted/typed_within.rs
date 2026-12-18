@@ -1,7 +1,10 @@
 //! An act its machine holds to the person's line (`typed_within_s`,
 //! [`acts::typed_within`]), judged where it is declared: it runs
 //! only for the session this node itself saw the person write to,
-//! within the seconds its row names.
+//! within the seconds its row names. The record of a run so let
+//! keeps the time of day the node saw that line (`typed_at`), read
+//! with its age in one look, so the record names the line judged,
+//! and written here, where the line is judged.
 //!
 //! The acts held so open a page before the person or post in their
 //! name, so what lets one run is proved on the machine
@@ -46,6 +49,7 @@
 //! worker's strict holds are stopped at its own worker socket, which
 //! lets none ask, and not here.
 
+use jiff::Timestamp;
 use serde_json::Value;
 
 use super::super::{Shared, refused};
@@ -69,7 +73,11 @@ impl<S: Store> Shared<S> {
     /// node dialled asks, whose every ask reads as strict here. Such
     /// a line lets only while the file this node is told says
     /// nothing of the person having gone away since
-    /// ([`acts::typed_within::while_here`]).
+    /// ([`acts::typed_within::while_here`]). It writes in `started`
+    /// the time of day this node saw the line that let it
+    /// (`typed_at`), so the run's record names that line: nothing
+    /// where the act rested on no line, its row naming no seconds or
+    /// the person asking here, nor where it is refused.
     ///
     /// # Errors
     ///
@@ -85,7 +93,7 @@ impl<S: Store> Shared<S> {
         declared: &acts::Act,
         name: &str,
         (cell, by): (Option<&str>, By),
-        (started, dialled): (&Value, bool),
+        (started, dialled): (&mut Value, bool),
     ) -> Result<(), String> {
         let Some(within) = declared.typed_within_s else {
             return Ok(());
@@ -103,8 +111,10 @@ impl<S: Store> Shared<S> {
                 return Err(acts::typed_within::refuses_unnamed(&self.machine, name));
             };
             let on: Vec<&str> = on.into_iter().flatten().collect();
-            let age = self.marks.wrote_to_ago(address, &on);
-            let clock = (self.marks.written_since(), jiff::Timestamp::now());
+            // The age judged and the time kept are one line's, read
+            // together, so the record names the line that let it.
+            let (age, seen) = self.marks.wrote_to_ago(address, &on).unzip();
+            let clock = (self.marks.written_since(), Timestamp::now());
             acts::typed_within::held((&self.machine, name), within, address, age, clock)?;
             // One look on the thread that asks, and no wait: a file
             // a moment from its word reads as none, which lets.
@@ -112,8 +122,12 @@ impl<S: Store> Shared<S> {
             let away_at = mark.filter(|mark| mark.mark == facts::Here::Away);
             let away_at = away_at.map(|mark| mark.written);
             let age = age.unwrap_or_default();
-            acts::typed_within::while_here((&self.machine, name), address, age, away_at, clock.1)
+            acts::typed_within::while_here((&self.machine, name), address, age, away_at, clock.1)?;
+            Ok(seen)
         };
-        judged().inspect_err(|why| refused(why))
+        if let Some(seen) = judged().inspect_err(|why| refused(why))? {
+            started["typed_at"] = serde_json::json!(seen.to_string());
+        }
+        Ok(())
     }
 }

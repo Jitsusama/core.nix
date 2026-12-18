@@ -607,6 +607,46 @@ safe: the host holds the commit, and that machine says so. A
 configured road is tried first, as before, and a refusal of any
 other kind stays git's.
 
+## A Push Refused With the Trunk's Tip Lacking
+
+A machine may run a hook before every push that reads what the push
+would send. One such hook reads a new branch's commits as those no
+tip of the remote's reaches: it asks the remote for its tips and
+keeps the ones the checkout holds, and never reads the checkout's
+own record of the trunk. A trunk that takes a merge every few
+minutes has, at most pushes, a tip the checkout has not fetched. Its
+merges since the newest tip that is held are then read as the
+branch's own, and on 18 December 2026 a push of one commit was
+refused for a line a merge on the trunk had added, in a file the
+commit never touched. The way on was a fetch of the trunk, which
+only a session that had read the hook's own steps knew.
+
+Where git's own push is stopped on this machine, which git says by
+its refs having failed with none the remote rejected, `work push`
+asks the remote which branch its HEAD names and where
+that stands (`lib/core/work/trunk-held.ts`). Where the tree lacks
+that commit the trunk is fetched into its tracking ref and the push
+is made once more, as it was made first. The answer says the push
+went at a second try and which trunk was fetched. A second refusal
+is said with both tries, and no third is made.
+
+Where the tree holds the trunk's tip nothing is fetched and the
+refusal stands as git said it, since the hook then read the branch
+as it is. The same holds where the remote can't be read or names
+no branch as its HEAD. A remote never reached, a sign-in it refused,
+a remote that hung up part-way and a ref it rejected are no such
+stop, and ask nothing. A replace's second try names the lease read
+before the first, since the fetch moves the trunk's tracking ref.
+Nor is the remote asked where the package config can't be read, or
+in a checkout whose fetches the `work`
+section rules (`fetches`): a trunk too heavy to fetch unasked moves
+under every push, so a fetch at each refusal there would cost much
+and mend nothing. A push that takes the trunk in by a merge is not
+helped: such a hook reads a merge against each of its parents, so
+the trunk's lines are the merge's own whatever the tree holds and
+whichever parent comes first. Its way on is the branch's own commits
+replayed onto the trunk, with no merge among them.
+
 ## A Snapshot the Host Refuses This Machine
 
 A snapshot is cut from a checkout this machine keeps, and a commit
@@ -2394,7 +2434,7 @@ pass over the folders a start made sessions under a cloud machine's
 trees (`extensions/quest-workflow/sessions/lanes-swept.ts`) and,
 last, the pass over the trees of hyphae nobody will come back to
 (`scripts/pi-sweep-hypha-trees.ts`,
-`extensions/quest-workflow/sessions/ended-trees-swept.ts`). The tree
+`extensions/quest-workflow/sessions/trees/ended-trees-swept.ts`). The tree
 sweep passes a tree a hypha cut by, since the work tool keeps no
 record of it, so that pass reads the hyphae's own records: for a
 tree a hypha scaffolded on this machine whose hypha is sealed, or
@@ -3202,13 +3242,33 @@ home too, which code from before this doesn't weigh as that
 snapshot's last copy: so where this is undone, let each handover a
 room wrote since arrive, or be fetched, first. A carried tree is
 filed as cut by
-`carried`, a worktree cut from a checkout here too, which no sweep
-and no release takes, and which never reads as a tree an agent cut
-when a folder's trust is weighed. `release` refuses one in a line
-of its own, whether git runs in it or not: its record is what the
-session's return finds the tree by, and that costs a move by hand
-once the session is done there, the record going when its folder
-has. It refuses by any name: a folder the tool has since filed
+`carried`, a worktree cut from a checkout here too, which the tree
+sweep and the tool's release never take, and which never reads as a
+tree an agent cut when a folder's trust is weighed. `release`
+refuses one in a line of its own, whether git runs in it or not: its
+record is what the session's return finds the tree by. It goes two
+ways, neither the tool's: as its hypha is sealed on the machine it
+stands on (`lib/internal/quest/workspace/carried-here.ts`), and by
+the sweeper's own pass over carried trees
+(`lib/core/work/carried-swept.ts`, `scripts/pi-sweep-carried-trees.ts`),
+which before 18 December nothing did: 68 such trees stood then on
+three cloud machines no session sat on. That pass takes a worktree
+that only a carry's records name,
+never a repository of its own, by `git worktree remove` in its
+checkout, unforced, once every session its records name is over
+(ended by the node's word, or of a hypha that is sealed, or seven
+days without a live cell with no other machine keeping that session
+attached), every holder its records name is proved
+gone from the machine's own pid namespace, nobody works in it, and
+it holds nothing its remote lacks as the sealing judges that. It
+lists each tree a day before it takes it, in the sweeper's journal
+and in `carried-trees-listed.json` beside the sweep's log, judges
+it afresh then, the node and the hyphae asked again, under the
+going mark a sweep's removal runs under, puts a tree's records back
+as they read before that mark where it stays or its pass was
+stopped, says each tree it keeps with why, and takes none where a record,
+the node's word or the hyphae go unread; `--carried-trees=list`
+lists and changes nothing. `release` refuses by any name: a folder the tool has since filed
 under its own name too is still a carry's while any record of it,
 by the path as written or as followed, says so. A sweep holds to
 the same: a worktree its open session left idle a day is passed

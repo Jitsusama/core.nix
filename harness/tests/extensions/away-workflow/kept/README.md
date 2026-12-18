@@ -9,3 +9,6 @@ rests on it and says nothing anew
 `extensions/away-workflow/kept-raised.ts`), and reads in the message
 laid for it what ended with the session it was, with the job
 workflow running beside it (`landing-names-what-ended.test.ts`).
+What the log says of a line written to a kept ask, and of one
+marked so whose want was said without the mark, is in
+`mark-said.test.ts` (`extensions/away-workflow/written-to.ts`).

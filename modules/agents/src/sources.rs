@@ -68,7 +68,8 @@ pub enum Heard {
     /// says of its sessions'.
     CarriesStand(Stands),
     /// Something of the node's machines or of the agents' holds, which
-    /// only the mycelium's places read (measured.rs).
+    /// the mycelium's places read, and of which the old rows read only
+    /// what each machine is called (measured.rs).
     Measured(crate::measured::Told),
     /// An answer to the to-do daemon's watch of its to-dos.
     ToDos(Value),
@@ -133,6 +134,11 @@ pub enum Heard {
     /// and the answer itself, which is kept nowhere else, for the
     /// record of one that session then turns back.
     WantTaken(String, String, Option<String>, Value),
+    /// One of the three above, heard of what a rehearsal asks and not
+    /// of what he is asked (wants/rehearsed.rs): a hand's answer kept,
+    /// how handing one went, or that the node took one, each taken by
+    /// the keep of rehearsals' asks in that keep's turn.
+    Rehearsed(Box<Heard>),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -211,6 +217,18 @@ pub struct Paths {
 }
 
 impl Heard {
+    /// This, as the loop is told it now: of a rehearsal's ask where
+    /// one is being weighed on this thread (rehearsal.rs), so the keep
+    /// of his asks never takes a hand's answer for his.
+    #[must_use]
+    pub fn as_weighed(self) -> Self {
+        if crate::rehearsal::on() {
+            Self::Rehearsed(Box::new(self))
+        } else {
+            self
+        }
+    }
+
     /// Whether it can move where a session's window sits, which is kept
     /// once they've been still a moment.
     pub fn moves_places(&self) -> bool {
@@ -260,6 +278,7 @@ impl Heard {
             Self::WantGiven(..) => "want-given",
             Self::UngivenRead => "ungiven-read",
             Self::WantTaken(..) => "want-taken",
+            Self::Rehearsed(_) => "rehearsed",
             Self::StartsMoved => "starts-moved",
             Self::Starts(_) => "starts",
             Self::StartsUnheard => "starts-unheard",
@@ -281,11 +300,13 @@ impl Heard {
     /// seconds for as long as its machine is away, and weighed as his,
     /// each miss took the floor away for the makings after it, so the
     /// rows were made at every thing heard all the while (a council,
-    /// 2026-12-17). Each kind is named, so one added is weighed here
-    /// before it builds.
+    /// 2026-12-17). What is heard of a rehearsal's ask is the fleet's:
+    /// nothing of it is his doing. Each kind is named, so one added is
+    /// weighed here before it builds.
     pub const fn whose(&self) -> Whose {
         match self {
             Self::WantGiven(_, wants::kept::Gave::Missed(_))
+            | Self::Rehearsed(_)
             | Self::Sessions(_)
             | Self::SessionsStand(_)
             | Self::Jobs(_)
@@ -622,7 +643,46 @@ impl Inputs {
     /// An answer its session took is weighed last against when that
     /// session's presence was written, the asks that left being gone
     /// by then (`wants/kept/answer_held.rs`).
+    ///
+    /// What rehearsals ask is kept after it, by the same keeping, with
+    /// their keep in his keep's place (`rehearsing`), and only while
+    /// anything of a rehearsal's is there to keep.
     fn keep_wants_read(&mut self, ms: i64, paths: &Paths) {
+        self.keep_wants_of(ms, paths);
+        let sessions = self.sessions.records().map(|(_, one)| Session(one));
+        if self.rehearsals.weighs(sessions) {
+            self.rehearsing(|inputs| inputs.keep_wants_of(ms, paths));
+        }
+    }
+
+    /// Runs `keep` as the keeping of what rehearsals ask: their keep
+    /// and who asked each stand in the place of his for the call
+    /// (wants/rehearsed.rs), and the thread is marked as weighing a
+    /// rehearsal (rehearsal.rs), by which the keeping makes their
+    /// records, writes their file, lets no saved ask of his go and
+    /// says each line in a rehearsal's words.
+    fn rehearsing<R>(&mut self, keep: impl FnOnce(&mut Self) -> R) -> R {
+        let Self {
+            rehearsals,
+            kept_wants,
+            want_askers,
+            ..
+        } = self;
+        rehearsals.stand_in(kept_wants, want_askers);
+        let kept = crate::rehearsal::during(|| keep(self));
+        let Self {
+            rehearsals,
+            kept_wants,
+            want_askers,
+            ..
+        } = self;
+        rehearsals.stand_in(kept_wants, want_askers);
+        kept
+    }
+
+    /// The keeping `keep_wants_read` does, of the keep in hand: his,
+    /// or the rehearsals' in their turn.
+    fn keep_wants_of(&mut self, ms: i64, paths: &Paths) {
         let talks = self.talks.records().map(|(_, one)| one);
         self.kept_wants.turned_back(talks, ms);
         self.keep_wants(ms, paths);
@@ -632,9 +692,24 @@ impl Inputs {
             .kept_wants
             .answers_read(&listed_written(&self.sessions));
         for line in said.into_iter().chain(kept).chain(read) {
-            eprintln!("{line}");
+            crate::rehearsal::say(&line);
         }
         self.write_kept_wants(paths);
+    }
+
+    /// The records the sessions `live` make of what they ask at `now`,
+    /// for the keep in hand: what he is asked, a panel's mark judged
+    /// by what was kept before this making takes the panel's place
+    /// with it (wants/unanswered.rs); or, in the rehearsals' turn,
+    /// what rehearsals ask (wants/rehearsed.rs).
+    fn asked_to_keep(&self, live: &[Session], now: u128) -> Vec<Value> {
+        if crate::rehearsal::on() {
+            return wants::rehearsed::records(live, now);
+        }
+        wants::unanswered::heard(
+            wants::records(live, &JoelCan::default(), (&self.put_off, now)),
+            self.kept_wants.records(),
+        )
     }
 
     /// Keeps what the sessions ask Joel as they stand at `ms`, the
@@ -675,12 +750,7 @@ impl Inputs {
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
-        // A panel's mark is judged by what was kept before this making
-        // takes the panel's place with it (wants/unanswered.rs).
-        let made = wants::unanswered::heard(
-            wants::records(&live, &JoelCan::default(), (&self.put_off, now)),
-            self.kept_wants.records(),
-        );
+        let made = self.asked_to_keep(&live, now);
         let turning = listed_turning(&live);
         // Which asks kept he answered, read before any leaves, and only
         // where one is saved for later, which then says how it left.
@@ -738,11 +808,11 @@ impl Inputs {
         // this making and not the next.
         let ends = listed_ends(&self.sessions);
         for line in self.kept_wants.ended(whole, &ends, &words, ms) {
-            eprintln!("{line}");
+            crate::rehearsal::say(&line);
         }
         for (address, word) in words {
             for line in self.kept_wants.taken_back(&address, &word) {
-                eprintln!("{line}");
+                crate::rehearsal::say(&line);
             }
         }
         let stands = |address: &str| {
@@ -768,8 +838,10 @@ impl Inputs {
         pained::say(lines, &self.kept_wants.pained());
         // An ask saved for later is let go once none made or kept is
         // it (wants.rs's `PutOff`), judged only by a listing read
-        // whole: until the node has said its sessions, none asks.
-        if let Some(answered) = answered.filter(|_| whole) {
+        // whole: until the node has said its sessions, none asks. Never
+        // in the rehearsals' turn, whose records are none of his: read
+        // against them, every ask he saved would be let go as unasked.
+        if let Some(answered) = answered.filter(|_| whole && !crate::rehearsal::on()) {
             let there = |address: &str| heard.contains_key(address);
             self.let_saves_go(&made, &answered, there, paths);
         }
@@ -848,15 +920,15 @@ impl Inputs {
             Heard::KeptAnswer(address, answer, now) => {
                 let (kept, line) = self.kept_wants.laid(address, answer, *now);
                 if let Some(line) = line {
-                    eprintln!("{line}");
+                    crate::rehearsal::say(&line);
                 }
                 if kept && let Some(line) = self.kept_wants.beside_stands(address) {
-                    eprintln!("{line}");
+                    crate::rehearsal::say(&line);
                 }
             }
             Heard::WantGiven(address, gave) => {
                 if let Some(line) = self.kept_wants.given(address, gave) {
-                    eprintln!("{line}");
+                    crate::rehearsal::say(&line);
                 }
             }
             Heard::WantTaken(address, want, talk, answer) => {
@@ -904,7 +976,12 @@ impl Inputs {
     /// moved since they were written; one that can't be written is said,
     /// and written again at the next move.
     fn write_kept_wants(&mut self, paths: &Paths) {
-        let path = paths.kept.with_file_name(wants::kept::FILE);
+        let file = if crate::rehearsal::on() {
+            wants::rehearsed::FILE
+        } else {
+            wants::kept::FILE
+        };
+        let path = paths.kept.with_file_name(file);
         if let Err(why) = self.kept_wants.write(&path) {
             eprintln!("agents: can't keep {}: {why}", path.display());
         }
@@ -1127,10 +1204,7 @@ impl Inputs {
             }
             Heard::Carries(answer) => return self.hear_carries(&answer),
             Heard::CarriesStand(stood) => return self.carries_stand(&stood),
-            Heard::Measured(told) => {
-                self.measured.hear(told, Instant::now());
-                return false;
-            }
+            Heard::Measured(told) => return self.measured.hear(told, Instant::now()),
             Heard::ToDos(answer) => return watched(&mut self.to_dos, &answer),
             Heard::Windows(answer) => return watched(&mut self.windows, &answer),
             Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),
@@ -1205,6 +1279,7 @@ impl Inputs {
             | Heard::WantTaken(..) => {
                 return self.kept_want_heard(&heard, paths);
             }
+            Heard::Rehearsed(heard) => return self.rehearsing(|inputs| inputs.hear(*heard, paths)),
             Heard::StartsMoved => {}
             Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
         }
@@ -1684,6 +1759,10 @@ fn took<T: PartialEq>(held: &mut T, now: T) -> bool {
     *held = now;
     moved
 }
+
+#[cfg(test)]
+#[path = "sources_rehearsed_tests.rs"]
+mod rehearsed_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -2774,6 +2853,38 @@ pub(crate) mod tests {
             first.3 < heard.3 && again.3 < later.3,
             "and each that moved says what a place is made from changed, as the shell's \
              standing search waits to hear (cells_place.rs)"
+        );
+    }
+
+    // The session rows said a machine's whole name until something
+    // else made them again, a minute at the most, after its node first
+    // said what it is called.
+    #[test]
+    fn only_a_telling_that_moves_what_a_machine_is_called_makes_the_rows_again() {
+        use crate::measured::Told;
+        let paths = paths_in(Path::new("/nonexistent/agents-machines-called"));
+        let mut inputs = Inputs::default();
+        let told = |called: &Value, busy: f64| {
+            Heard::Measured(Told::Machines(json!({"records": [
+                {"key": "machine:tern", "name": "tern", "cpu": {"cores": 4, "busy": busy},
+                 "declared": {"called": called}}]})))
+        };
+        assert!(
+            inputs.hear(told(&json!("petrel"), 0.1), &paths),
+            "a machine first told with what it is called made no row again"
+        );
+        assert!(
+            !inputs.hear(told(&json!("petrel"), 0.9), &paths),
+            "a measure that moved no name made the rows again"
+        );
+        assert!(
+            inputs.hear(told(&Value::Null, 0.9), &paths),
+            "a name its node says no more made no row again"
+        );
+        let stood = Told::Stands(daemon_serve::watch::Stood::Answers, 0);
+        assert!(
+            !inputs.hear(Heard::Measured(stood), &paths),
+            "what is no telling of the machines made the rows again"
         );
     }
 

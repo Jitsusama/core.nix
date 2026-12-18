@@ -584,7 +584,9 @@
   # another language than one writer and another crate than the other,
   # so a changed ending or naming on either side would leave it holding
   # nothing for a carried quest, whose scratch then goes by age, and no
-  # test of either side would see it, each being right alone. The
+  # test of either side would see it, each being right alone. So with
+  # the trees a done file names, which hold the workspace of a quest
+  # that's over. The
   # sources are read by their lines and nothing is run: a writer that
   # came to say the same another way fails here, each line by a clause
   # of its own that names it, and is then read anew; one that keeps its
@@ -691,7 +693,22 @@
             )
             (
               reshaped "modules/disk-guard/src/carried.rs" "takes a name to its first label, lower-cased, as label did"
-            );
+            )
+        # The trees a done file names, by which the workspace of a quest
+        # that's over is held: a key renamed on the writer's side would
+        # read here as a done file that names none or won't read.
+        ++ lib.optional (times "readonly trees: readonly HandedTree[];" handed != 1) (
+          reshaped "harness/lib/internal/carry/handover.ts" "lists the trees a done file names under trees, each a HandedTree"
+        )
+        ++ lib.optional (times "readonly path: string;" handed != 1) (
+          reshaped "harness/lib/internal/carry/handover.ts" "names a handed tree's place path, in HandedTree"
+        )
+        ++ lib.optional (times "let trees = said.as_object()?.get(\"trees\")?.as_array()?;" carried != 1) (
+          reshaped "modules/disk-guard/src/carried.rs" "reads a done file's trees as the list under trees"
+        )
+        ++ lib.optional (times "let named = tree.get(\"path\")?.as_str()?;" carried != 1) (
+          reshaped "modules/disk-guard/src/carried.rs" "reads a tree's place as the text under path"
+        );
     in
     holds "disk-guard-reads-the-marks-a-carry-writes"
       "The disk guard keeps a carried quest's scratch by the marks a carry leaves in its handover, and this check holds the guard's reading of them to the lines that write them: ${lib.concatStringsSep "; and " wrong}. Where a writer changed what it writes, make the guard read it too, keeping an ending it read before for as long as marks of it may stand on a disk. Where a line only moved or was reshaped with its meaning kept, change the line this check quotes, in modules/disk-guard/checks.nix."

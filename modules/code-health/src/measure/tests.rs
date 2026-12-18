@@ -294,9 +294,10 @@ fn a_waiting_folder_holding_only_its_note_counts_no_points() {
 
 #[test]
 fn each_line_a_list_lets_name_what_builds_on_it_is_counted_by_its_place() {
-    // An entry a line, an entry with its day, and a folder's row, beside
-    // a note that holds none however it reads and a deeper file, no entry.
-    let [dated, holds, waits] = NAMES_HELD;
+    // An entry a line, an entry with its day, and a folder's row in each
+    // of two lists, beside a note that holds none however it reads and a
+    // deeper file, no entry.
+    let [dated, bare, holds, waits] = NAMES_HELD;
     let by = "{\n  \"src/guarded.rs\" = {\n    by = \"2026-12-18\";\n    lines = 2;\n  };\n}\n";
     let files = [
         file(&format!("{waits}README.md"), "As \"a.ts\" = 9;\n"),
@@ -307,19 +308,24 @@ fn each_line_a_list_lets_name_what_builds_on_it_is_counted_by_its_place() {
             "# Its row.\n{ \"modules/reef\" = 135; }\n",
         ),
         file(&format!("{holds}old/kept.nix"), "{ \"b.ts\" = 7; }\n"),
+        file(
+            &format!("{bare}modules+reef.nix"),
+            "{ \"modules/reef\" = 6; }\n",
+        ),
     ];
     let health = measure(&paths(&files), &files);
     assert_eq!(
         health.named["names-held"],
         [
             "modules/reef: 135 lines",
+            "modules/reef: 6 lines",
             "src/guarded.rs: 2 lines",
             "a.ts: 1 lines"
         ],
         "a place a list holds was missed, misnamed or out of order"
     );
     assert!(
-        (health.figures["names-held"] - 138.0).abs() < f64::EPSILON,
+        (health.figures["names-held"] - 144.0).abs() < f64::EPSILON,
         "the figure didn't match the lines named: {health:?}"
     );
 }

@@ -87,6 +87,20 @@ function glass(cols, across) {
             top: row.top, width: Math.min(across, one.right) - Math.max(0, one.left) }))), []);
 }
 
+// Whether she's borne by her own window: on a walk (`going`, no play) whose beat now is its
+// ride. The beat is the last step's only where that step was `of` this very walk; planned
+// anew mid-walk, the step kept is the old walk's until a frame takes one of the new, so it's
+// the plan's first beat that says it, as from her seat, and the ledge hears she's borne in
+// the turn it hears the tiles moved (a real niri, 2026-12-18: a turn late, the row beside
+// her fell to the floor as she rode).
+function borne(going, stepped, of) {
+    if (!going || going.kind !== undefined) {
+        return false;
+    }
+    const beat = stepped && of === going ? stepped.beat : going.beats[0]?.name;
+    return beat === "rides";
+}
+
 // How a walk reached the screen, as the journal says it once it sits:
 // `shown`, when niri presented each of its frames, in monotonic ms, so
 // the gaps between them say whether it moved at the screen's rate;

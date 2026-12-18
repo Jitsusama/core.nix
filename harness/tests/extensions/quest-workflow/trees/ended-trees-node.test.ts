@@ -9,7 +9,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { LISTED_FIRST_MS } from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import { LISTED_FIRST_MS } from "../../../../lib/core/work/listed-first.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	countedLine,

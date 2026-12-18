@@ -12,8 +12,10 @@
  * by a rule no looser than a launcher's: it ended well and printed one
  * line that is a whole path.
  *
- * The program is a node of its own and takes about a second to answer.
- * A seat that looks on a clock, or is about to quit, waits for it. A pi
+ * The program is a node of its own. One that answers this ask by its
+ * small hand (lib/internal/carry/begins-hand.ts) takes under a tenth
+ * of a second, and an older one, which a room may still name, about a
+ * second. A seat that looks on a clock, or is about to quit, waits for it. A pi
  * naming its record as it starts must not: on 18 December a session a
  * carry had just landed held its start 990 to 1,090 ms on this one
  * question, a quarter of what it took to answer at all. So that asker

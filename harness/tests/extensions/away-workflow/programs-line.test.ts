@@ -11,6 +11,7 @@ import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
 import { writtenToText } from "../../../extensions/away-workflow/written-to.ts";
+import { RESUME_TEXT } from "../../../lib/compaction/resume.ts";
 import { machineAwayPath } from "../../../lib/internal/away/machine.ts";
 import { isAway, resetAway } from "../../../lib/internal/away/state.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
@@ -90,6 +91,11 @@ function activate() {
 		logged: () =>
 			pi.recorded.entries
 				.filter((one) => one.customType === "away-ask-asked-again")
+				.map((one) => one.data),
+		/** The data of each log entry of the type `named`. */
+		entries: (named: string) =>
+			pi.recorded.entries
+				.filter((one) => one.customType === named)
 				.map((one) => one.data),
 		/** A line read the way a typed line comes. */
 		reads: (text: string) => fire("input", { text, source: "interactive" }),
@@ -233,27 +239,124 @@ describe("a question a session was carried with", () => {
 	});
 });
 
+// On 18 December 2026 an ask its person had answered went back to
+// waiting on them, in place and with no bell, as a compaction cut the
+// run their answer began. The log now says when each mark came and
+// each run that ended with no reply, so what their list showed from
+// that second can be counted against it.
+describe("the log of a question their line was written to", () => {
+	it("says when their line came for it, once, and that the want said bore the mark", async () => {
+		await session.fire("session_start");
+
+		await session.reads("where are we at overall?");
+		await session.reads("and the other one?");
+
+		const at = readKept(SESSION)?.[0]?.writtenTo;
+		expect(session.entries("away-ask-written-to")).toEqual([
+			{ kind: "question", asked: ASK, since: FIRST, at },
+		]);
+		expect(session.entries("away-ask-written-unsaid")).toEqual([]);
+	});
+
+	it("says a run that ended with no words was no reply, and leaves the ask reading answered", async () => {
+		await session.fire("session_start");
+		await session.reads("where are we at overall?");
+		const at = readKept(SESSION)?.[0]?.writtenTo;
+
+		await session.runEnds("");
+
+		expect(session.entries("away-ask-no-reply")).toEqual([
+			{
+				kind: "question",
+				asked: ASK,
+				since: FIRST,
+				at,
+				ended: expect.any(String),
+				cause: "no words",
+			},
+		]);
+		expect(readKept(SESSION)?.[0]?.writtenTo, "marked still").toBe(at);
+		expect(session.known()).not.toContain("question ended");
+		expect(session.logged(), "no ask was asked again").toEqual([]);
+	});
+
+	// The same day, 18:40 to 18:55Z: a compaction stopped the reply to
+	// their line and carried the run on, and the reply it then ended
+	// on, with no ask in it, left the question on their list.
+	it("has the reply of a run a compaction stopped and carried on answer their line: the ask ends as of it", async () => {
+		await session.fire("session_start");
+		await session.reads("merge it now");
+		const at = readKept(SESSION)?.[0]?.writtenTo;
+		await session.fire("agent_end", {
+			messages: [
+				{
+					role: "assistant",
+					stopReason: "aborted",
+					content: [{ type: "text", text: "Merging it n" }],
+				},
+			],
+		});
+		await session.fire("agent_settled", { aborted: true });
+		expect(readKept(SESSION)?.[0]?.writtenTo, "marked through the stop").toBe(
+			at,
+		);
+
+		await session.fire("input", { text: RESUME_TEXT, source: "extension" });
+		await session.runEnds("Merged it, as you said.");
+
+		expect(session.known().at(-1)).toBe("question ended");
+		expect(readKept(SESSION) ?? [], "no row is left").toEqual([]);
+		expect(
+			session.entries("away-ask-no-reply"),
+			"the stop is logged as no reply",
+		).toMatchObject([{ at, cause: "stopped" }]);
+		expect(session.logged(), "over, naming their line's second").toEqual([
+			{
+				asked: ASK,
+				taken: { said: ASK, since: FIRST, at, by: "word" },
+				over: expect.any(String),
+				cause: "unmarked",
+			},
+		]);
+	});
+});
+
 // On 17 December 2026 a question rang, its person typed a line asking
 // it back, and the reply ended on the same ask in other words: a second
-// row rose and rang for nothing.
+// row rose and rang, and said nothing of being the ask they answered.
 describe("the ask they wrote to, asked in other words by the reply to their line", () => {
-	it("stays the one want, the mark off and its words the new ones, where the run only read", async () => {
+	it("is over as of their line and asked again, once, in the new words, saying when it first stood, where the run only read", async () => {
 		await session.fire("session_start");
 		await session.reads("what do you want me to look at?");
+		const wrote = readKept(SESSION)?.[0]?.writtenTo;
 
 		await session.runEnds(`Only the merge.\n\nNeeds you: ${REWORDED}`, [
 			"read",
 		]);
 
-		expect(new Set(session.known()), "one want, never ended").toEqual(
-			new Set([wantId("question", FIRST)]),
-		);
-		expect(readKept(SESSION)).toEqual([
-			expect.objectContaining({ said: REWORDED, since: FIRST }),
+		const kept = readKept(SESSION)?.[0];
+		expect(kept).toMatchObject({ said: REWORDED, firstSince: FIRST });
+		expect(kept).not.toHaveProperty("writtenTo");
+		const again = kept?.since ?? "";
+		expect(again > FIRST, "a want begun at the reply's end").toBe(true);
+		// As it stood, marked by their line, ended, and the one asked again.
+		expect(session.known()).toEqual([
+			wantId("question", FIRST),
+			wantId("question", FIRST),
+			"question ended",
+			wantId("question", again),
 		]);
-		expect(readKept(SESSION)?.[0]).not.toHaveProperty("writtenTo");
-		expect(session.logged()).toMatchObject([
-			{ cause: "reply", reworded: true, asked: ASK, askedAs: REWORDED },
+		const taken = { said: ASK, since: FIRST, at: wrote, by: "word" };
+		expect(session.logged()).toEqual([
+			{
+				asked: ASK,
+				taken,
+				kept: expect.any(String),
+				cause: "reply",
+				reworded: true,
+				askedAs: REWORDED,
+			},
+			{ asked: REWORDED, taken },
 		]);
 	});
 
@@ -274,8 +377,11 @@ describe("the ask they wrote to, asked in other words by the reply to their line
 	// The reply that asks is judged though another followed it before
 	// the session settled: by what the whole settling may have changed.
 	it.each([
-		["stays the one want where the reply after it only read", "mesh_read"],
-		["is over where the reply after it ran a command", "bash"],
+		[
+			"is the same ask asked again where the reply after it only read",
+			"mesh_read",
+		],
+		["is another ask where the reply after it ran a command", "bash"],
 	])("%s", async (_title, call) => {
 		await session.fire("session_start");
 		await session.reads("what do you want me to look at?");
@@ -295,10 +401,9 @@ describe("the ask they wrote to, asked in other words by the reply to their line
 		expect(session.logged().at(0)).toMatchObject(
 			quiet ? { cause: "reply", reworded: true } : { cause: "other ask" },
 		);
-		expect(
-			session.known().includes("question ended"),
-			"ended only where something may have changed",
-		).toBe(!quiet);
+		expect(session.known(), "over as of their line either way").toContain(
+			"question ended",
+		);
 	});
 });
 
@@ -327,24 +432,29 @@ describe("a session its person is away from, at a desk", () => {
 		expect(readKept(SESSION)).toEqual([]);
 	});
 
-	it("keeps the question they wrote to from the launcher where the reply ends on it", async () => {
+	it("asks again the question they wrote to from the launcher where the reply ends on it", async () => {
 		await session.fire("session_start");
 		await session.leaves();
 		session.talks();
 
 		await session.runEnds(`Still ready.\n\nNeeds you: ${ASK}`);
 
-		expect(session.known()).not.toContain("question ended");
-		expect(readKept(SESSION)).toEqual([
+		expect(session.known(), "the one they wrote to is over").toContain(
+			"question ended",
+		);
+		const kept = readKept(SESSION);
+		expect(kept).toEqual([
 			{
 				kind: "question",
 				said: ASK,
-				asked: ASKED,
-				since: FIRST,
-				// Their line came for it, which its file keeps as the mark leaves.
-				heardAt: expect.any(String),
+				asked: `Still ready.\n\nNeeds you: ${ASK}`,
+				since: expect.any(String),
+				firstSince: FIRST,
 			},
 		]);
+		expect(session.known().at(-1)).toBe(
+			wantId("question", kept?.[0]?.since ?? ""),
+		);
 	});
 
 	it("is back at a line the person types in it", async () => {

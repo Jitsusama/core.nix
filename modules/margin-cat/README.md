@@ -190,15 +190,20 @@ goes, its tail going on a drawing as it stops, and sets the bag down.
 The bag goes on and comes off through its sit, its own size and in
 sight all the way (Joel, 2026-12-17: "Even his bag changes sizes when
 it is on or off him"; it popped onto its back in one drawing). Setting
-it down it squats with the bag on, sits, and the bag slides down behind
-its rump to the ground where it stays; it rises out of it through its
-half-sit and its squat, bare, the bag lying behind it. Taking it up is
-that backwards: it sits down against the bag and gets up wearing it.
+it down it squats with the bag on, sits, and the bag slides down its
+near side to the ground where it stays, whole before its haunch; it
+rises out of it through its half-sit and its squat, bare, behind the
+bag where it lies, a foreleg planted on the ledge before the bag's near
+edge and no paw up on it. Taking it up is that backwards: it sits down
+against the bag and gets up wearing it.
 Seven drawings each way (`Rounds.SLINGS`), each four frames but the sat
 one, held ten, about a quarter of a second more than the two drawings
-it had. Worn, its head and tail are before the bag and its body behind
-it, so no bag is carried over it as a drawing of its own: the worn
-bag's pixels land on the laid bag's, and the ledge's own bag goes as
+it had. Worn, its head is before the bag and its body and tail behind
+it, the tail's tip up over it as it wags; in each of the seven the bag
+is on its near side, every pixel of it in sight where it lies (under
+the puppy it was a sliver, and so a smaller bag). No bag is carried
+over it as a drawing of its own: the worn bag's pixels land on the laid
+bag's, and the ledge's own bag goes as
 the first of the seven takes it up and comes back as the last has set
 it down. A letter in its jaws stays there, following its head down and
 up (`Rounds.SLINGS.jaws`).
@@ -209,16 +214,30 @@ smaller than the letters"; 2026-12-17: "Even his bag changes sizes when
 it is on or off him"). Worn, it rides across the puppy's back, eight
 rows over its back's line and four lapping (2026-12-16 19:24Z: "the bag
 on his back doesn't look great");
-it comes down the puppy's far side as its head goes down, and
-lies behind the puppy and the letter in its jaws from then on, over the
-pile, so no layer changes as it goes by. A letter in its jaws is drawn
-over the puppy, whole: under it the end at its chest was hidden, up to
-a fifth of its ink, and it read as a smaller letter than the laid ones
-(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
+it comes down the puppy's near side as its head goes down, and
+lies over the puppy from then on, and over the pile (`MarginCatRow.qml`,
+held by the view's case), so the lying bag is seen whole wherever the
+puppy stands and a letter tugged out comes from under its lip. Two
+things are drawn before the bag. One is its head, the 20 columns of it,
+in the drawings it crouches back and noses a letter in with: its head is
+over the bag's place there, and under the bag all that showed of the
+nudge was its tail (Joel, 2026-12-14: "i like the puppy nudging the
+lteters in"); its body stays behind the bag, so nothing changes side.
+The other is a letter in its jaws, drawn
+over the puppy and the bag, whole: under the puppy the end at its chest
+was hidden, up to a fifth of its ink, and it read as a smaller letter
+than the laid ones (Joel, 2026-12-16 16:33Z). Sat holding a letter out
+it sits eight pixels further out than at ease (`Posts.OFFERS`), so the
+letter is two clear pixels off the bag; on a top with less than 110
+pixels out from her middle it holds it out from its seat, the letter
+over the bag's last six columns. The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
-The cost is that it hides most of the bag while it packs and unpacks.
+Drawn under the puppy, as it was until 18 December, the bag showed
+three of its 20 columns past the puppy's rump while it stood there, so
+it seemed to shrink to nothing and grow back; over it, the bag hides
+the puppy's hind feet and the foot of its haunch instead.
 
 The letters it has brought come out from under the bag's lip by a tug:
 its head goes right down to the lip and it draws back over planted
@@ -689,7 +708,11 @@ their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
-floor. A fall is for ground truly gone: a window closed. Taken back
+floor. A fall is for ground truly gone: a window closed. Her screen
+says `borne` in the turn it plans the ride, also where she was on a
+walk already (`Shown.borne`, by the plan's first beat until a frame
+steps it): said a turn late, the ledge heard the tiles moved first
+and the row fell as she rode. Taken back
 into a column it rides in the same, since her screen keeps the tiles
 that last held her window while niri parks its tile (a real niri,
 2026-12-18: letters and puppy as far out from her before, through and

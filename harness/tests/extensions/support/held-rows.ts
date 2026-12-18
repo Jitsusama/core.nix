@@ -63,9 +63,12 @@ export function doorIn(refused: string): string | undefined {
  * the next are past every count the first gave.
  */
 export function processEnds(): void {
-	delete (globalThis as Record<symbol, unknown>)[
-		Symbol.for("pi:held-for-the-persons-word")
-	];
+	for (const kept of [
+		"pi:held-for-the-persons-word",
+		"pi:typed-yes-met-held-acts",
+	]) {
+		delete (globalThis as Record<symbol, unknown>)[Symbol.for(kept)];
+	}
 	forgetWants();
 	// A real pause is the point: the next process's clock must be past this one's counts.
 	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);

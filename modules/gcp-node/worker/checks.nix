@@ -83,7 +83,8 @@ onLinux {
   # run has; and a launcher never told that folder starts no session
   # A carried session's arrival goes to the session's program too,
   # and a session at rest's parked arrival, mycelium's nine words and
-  # no others, only from a launcher told that program lands one
+  # no others, only from a launcher told that program lands one, and
+  # either behind a sprout's guard is refused, starting nothing
   # (a-launcher-starts-a-session-at-its-level.sh).
   a-launcher-starts-a-session-at-its-level =
     pkgs.runCommandLocal "a-launcher-starts-a-session-at-its-level" { }

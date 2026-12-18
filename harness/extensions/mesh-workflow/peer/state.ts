@@ -513,6 +513,7 @@ export function createState(
 			stoppingFromOutside(m.ctx);
 			m.ctx.abort?.();
 		},
+		waiting: () => m.ctx?.hasPendingMessages?.() ?? false,
 		holds: (runEnded, going) =>
 			orderedHolds(
 				{
