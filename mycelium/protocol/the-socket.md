@@ -3036,8 +3036,11 @@ where it reads none so, keeps no record of that machine or was said
 none: it is not known, never a word that the person is away. The
 answer stands as last heard after the link has gone, so
 `heard` says how old it is. It asks no other machine and changes
-nothing. It is the machine's own word, as all it says of itself
-is, and opens nothing.
+nothing. The node told the file reads it once more, by one look
+that waits on nothing, as an act its machine holds to the person's
+line is asked, and runs none for a line no newer than an away word
+(`typed_within_s`, The Socket). It is the machine's own word, as all
+it says of itself is, and opens nothing.
 
 Its `talked` says how much each cell of its own that declares a
 subject talked lately, by the address the cell is reached at, in
@@ -10094,7 +10097,22 @@ an agent laid ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)),
 or in one under
 `jobs.slice/` or `offload.slice/`; on Linux or a Mac, below a process
 named `pi`, or below a Mac's pi host, the `node` its runtime keeps in a
-folder named `pi-host`, as `/proc` or `ps` tells it. It is refused too
+folder named `pi-host`, as `/proc` or `ps` tells it. A Mac's kernel
+keeps no control groups and gives a process whose starter ended to
+launchd, so no `pi` stands above what a session left behind there.
+It tells the job a process runs in: launchd starts a job's first
+process, and whatever that process starts stays in the job. So on a
+Mac the steer is refused as an agent's too where a pi host began
+the asker's job, or a node did. An asker with this node among its
+forebears is judged by those forebears alone. Where none of the
+processes launchd started in the asker's job runs, what is left in
+that job is refused: the person's own shell is among it once the
+terminal program that started it has quit, and the refusal says so
+and that a new terminal window is read as the person's own. A Mac
+whose kernel tells no job of the node's own process judges by
+forebears alone. Where it tells the node's job and none of the
+asker's, the asker isn't read as the person's.
+It is refused too
 when the
 kernel names no process at the client's end. On Linux it is refused
 as well, and so is every ask that only the person's own login makes,
@@ -10126,8 +10144,8 @@ reach the first process, which an agent can make of itself while
 person's can reach a
 session of that machine. It is kept as a habit there and not refused: a
 refusal would cost the person their own words while `ps` is slow and
-stop no agent, since a process an agent leaves behind already reads
-as the person's on a Mac. A `ps` the node never asked is no such
+stop no agent set on it, since what an agent has launchd start
+reads as the person's on a Mac. A `ps` the node never asked is no such
 doubt and refuses the steer, saying to ask again: the node counts 64
 `ps` asked and not yet done with and none gave its place back
 inside the wait for one, or it could start no thread to read what
@@ -13759,9 +13777,29 @@ apart says one; and one whose newest line is older, as `<machine>
 runs <name> only within <seconds> s of the person's line to <address>
 from there, and the newest its node saw was <seconds> s ago. Tell
 the person's steward what it would do, or ask again once the person
-writes to <address> from there`. Neither names a command
+writes to <address> from there`. The seconds end early as the person
+goes away, where the node is told the file that says whether they
+are at its machine (`mycelium node --here-mark FILE`). It reads that
+file as each such act is asked, by one look that waits on nothing,
+and while the file says `away` a session whose newest line the node
+saw no later than the file was last written, to the millisecond, is
+refused as `<machine> runs <name> only while the person is at it:
+they went away <seconds> s ago. Nothing is run, now or at their
+return: say so in your reply, and ask again once they write
+to <address> from there`, the seconds counted from that write. So the
+line that sends the person away lets no such act run once its away
+word is laid, and since a refused act is kept nowhere, nothing runs
+at their return. A line the node saw after that write lets its
+session ask: the word is the whole machine's, and a person writing
+to one session is at it. The file only narrows. A node told none, as
+one on a machine the person never sits at, and a file that isn't
+there, can't be read, reads empty or holds any other word leave the
+act held by its seconds alone, and what a made machine keeps of its
+maker's word is not read. None of the three names a command
 for the person: a session can't make them write. What it doesn't
-hold. A key the person types in a window joined to a session on
+hold. Once the file says `here` again, a line from before the person
+went away lets its session ask for what is left of its seconds. A
+key the person types in a window joined to a session on
 another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where

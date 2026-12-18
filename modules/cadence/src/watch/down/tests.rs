@@ -6,6 +6,7 @@ use super::*;
 mod answers;
 mod cut_off;
 mod held;
+mod let_go;
 mod reach;
 mod together;
 
@@ -430,50 +431,6 @@ fn personal_unsaid() -> Seen {
         working: None,
         ..one("yonder", Reading::Ready, false)
     }
-}
-
-#[test]
-fn a_realm_not_answering_leaves_its_machines_unread_and_one_let_go_doesnt() {
-    let mut told = Told::default();
-    let personal = Seen {
-        realm: "personal".into(),
-        ..one("yonder", Reading::Ready, true)
-    };
-    let both = ["work".to_owned(), "personal".to_owned()];
-    due(
-        &[one("yonder", Reading::Down, false), personal],
-        &both,
-        &both,
-        &mut told,
-        NOW,
-    );
-    let read = [one("yonder", Reading::Down, false)];
-    for minutes in (5..=30).step_by(5) {
-        assert!(
-            due(&read, &both, &work(), &mut told, NOW + minutes * 60).is_empty(),
-            "a machine the realm reaching it didn't read was told at {minutes} min"
-        );
-    }
-    // A realm no longer asked is let go, and the machine read again.
-    let mut told = Told::default();
-    due(
-        &[one("yonder", Reading::Down, false), personal_ready()],
-        &both,
-        &both,
-        &mut told,
-        NOW,
-    );
-    due(&read, &work(), &work(), &mut told, NOW + 5 * 60);
-    assert_eq!(
-        due(&read, &work(), &work(), &mut told, NOW + 15 * 60).len(),
-        1,
-        "a realm no longer asked left its machine unread"
-    );
-    due(&[], &work(), &work(), &mut told, NOW + FORGET + 45 * 60);
-    assert!(
-        told.machines.is_empty(),
-        "a machine no realm lists was kept"
-    );
 }
 
 /// The machine as the personal realm reads it, ready and busy.

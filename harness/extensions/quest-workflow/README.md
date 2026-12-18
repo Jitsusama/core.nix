@@ -1110,8 +1110,12 @@ while it waits its turn leaves without running.
   that machine in turn: it answers the hypha's record, its
   documents by name and its README's outline, one section or
   item with `title` or `query`, and a document of a hypha
-  shown this way by that document's id. A tag no folder here
-  ends in is given the one long id ending in it that the
+  shown this way by that document's id. A long id the node
+  knows no hypha by is asked for once more as the hypha's
+  other id, `QEST-` for `HYPH-` and back, so a hypha renamed
+  where it is kept is still read by the id it had. A tag no
+  folder here ends in is given the one long id ending in it
+  that the
   session holds, asking nothing: a hypha it was shown this
   way, the one such a record sits under, or the one a cell
   the mesh shows is on. With two, the refusal names them.

@@ -722,16 +722,10 @@ fn given_way(under: &[&'static [&'static str]]) -> Vec<&'static [&'static str]> 
 /// so a talk as it came could take every line of the ask at rest
 /// (a council, 2026-12-11).
 ///
-/// A glance that leads with an answer he hasn't read says which
-/// (`reads`, the talk of `unread`), and a fold that takes it says
-/// none: the shell counts a drawer kept on its row as his reading only
-/// of what the drawer names, so one whose answer is under its fold is
-/// no reading of it, and one that comes to lead with it under a
-/// cursor that never left is read from then. The daemon worked that
-/// out for itself from the session, apart from what was drawn, and
-/// refused the Talk's reading with the stay's (a second council,
-/// 2026-12-11).
-pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
+/// It names no answer as one a stay on the row reads: a drawer kept
+/// on a row reads nothing, so the shell is told none (VV0WMB,
+/// 2026-12-18: nothing is marked by where he rests).
+pub fn talked(drawn: &mut Value, talk: Vec<Value>) {
     if talk.is_empty() {
         return;
     }
@@ -739,9 +733,6 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
     if !at_length(card) {
         if let Some(facts) = card["facts"].as_array_mut() {
             facts.splice(0..0, talk);
-            if let Some(unread) = unread {
-                card["reads"] = json!(unread);
-            }
         }
         return;
     }
@@ -994,7 +985,8 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         // What went on its councils and fleets is a part of what it
         // spent, so it shares that line rather than taking its own
         // (VKCF3Z, 2026-11-13).
-        joined(&[&spent, &helpers(collection, id, runs_short)], DOT)
+        let runs = helpers(collection, id, runs_short, !session.here());
+        joined(&[&spent, &runs], DOT)
     };
     let budget = if known.sharing {
         String::new()
@@ -1073,8 +1065,16 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
 /// What of session `id`'s spend today went on its councils and fleets,
 /// each named by what it went on as spend-watch says it ("councils
 /// $4.00"), dotted, each a floor where `short`: the id began today
-/// after an earlier one held its address (`cell_spend.rs`).
-pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool) -> String {
+/// after an earlier one held its address (`cell_spend.rs`). Where the
+/// watch serves its runs as figures these are their kinds, as its
+/// page's Its Runs says them (`day_figures.rs`), so the two never say
+/// different things of one reading: floors too where `carried`, the
+/// cell running on another machine than the watch's, and none of a
+/// far cell the watch serves no runs of.
+pub(crate) fn helpers(collection: Option<&Value>, id: &str, short: bool, carried: bool) -> String {
+    if let Some(kinds) = crate::day_figures::kinds(collection, id, short || carried) {
+        return kinds.join(DOT);
+    }
     let said: Vec<String> = collection
         .and_then(|collection| collection.get("helpers"))
         .and_then(|helpers| helpers.get(id))
@@ -2021,7 +2021,7 @@ mod tests {
 
     /// A short ask written on two lines, beside its own fold as its
     /// line, keeps its whole glance and its quest's prose, and a talk
-    /// leads that glance with its unread answer named: any break
+    /// leads that glance: any break
     /// made it an ask at length, which gave up five places and
     /// folded the answer for two sentences the fact above holds.
     /// One of three lines is at length still.
@@ -2035,23 +2035,14 @@ mod tests {
             let mut presence = busy();
             presence["wants"] = json!({"kind": "question", "said": said, "asked": asked});
             let mut drawn = alone(&presence);
-            talked(&mut drawn, talk.clone(), Some("talk-1"));
+            talked(&mut drawn, talk.clone());
             let card = &drawn["drawer"];
-            (
-                facts(&drawn),
-                card["body"].clone(),
-                card["whole"].clone(),
-                card["reads"].clone(),
-            )
+            (facts(&drawn), card["body"].clone(), card["whole"].clone())
         };
         let in_a_line = drawn("Done. Push?", None);
         assert_eq!(
-            (&in_a_line.1, &in_a_line.2, &in_a_line.3),
-            (
-                &json!("what it's for, at length"),
-                &json!(true),
-                &json!("talk-1")
-            ),
+            (&in_a_line.1, &in_a_line.2),
+            (&json!("what it's for, at length"), &json!(true)),
             "this case's ask in a line isn't drawn as one: {in_a_line:?}"
         );
         assert_eq!(
@@ -2068,10 +2059,9 @@ mod tests {
             (
                 "Needs You For=Done. Green. Push?".to_owned(),
                 json!("Done.\nGreen.\nPush?"),
-                Value::Null,
                 Value::Null
             ),
-            "an ask of three lines isn't one at length, its talk folded and its answer unread"
+            "an ask of three lines isn't one at length, its talk folded"
         );
     }
 
@@ -2108,7 +2098,7 @@ mod tests {
         let mut presence = busy();
         presence["wants"] = wants;
         let mut drawn = alone(&presence);
-        talked(&mut drawn, talk, None);
+        talked(&mut drawn, talk);
         drawn
     }
 
@@ -2171,52 +2161,17 @@ mod tests {
             "presence": {"addresses": ["V"], "wants": length}});
         let mut drawn = drawer(Session(&bare), false, &words(), &known(None, None));
         let before = drawn.clone();
-        talked(&mut drawn, Vec::new(), Some("talk-1"));
+        talked(&mut drawn, Vec::new());
         assert_eq!(
             (&drawn, folded(&drawn).as_str()),
             (&before, ""),
             "no talk moved its drawer, or this case's bare session folds something"
         );
-        talked(&mut drawn, talk(), None);
+        talked(&mut drawn, talk());
         assert_eq!(
             folded(&drawn),
             said,
             "a talk isn't the fold of one that folded nothing"
-        );
-    }
-
-    /// A glance that leads with an answer he hasn't read names its
-    /// talk, which is what a drawer kept on its row reads; one whose
-    /// answer is read or still on its way names none, nor does one
-    /// that folds it, where a stay read an answer never drawn.
-    #[test]
-    fn a_glance_names_the_unread_answer_it_leads_with_and_a_fold_none() {
-        let talk = || {
-            vec![
-                json!({"label": "You Asked", "value": "still lit?", "words": true}),
-                json!({"label": "Its Answer", "value": "Yes.", "words": true}),
-            ]
-        };
-        let line = json!({"kind": "question", "said": "Which way?"});
-        let length = json!({"kind": "question", "said": "Which way?",
-            "asked": "Left or right?\n\nWhich way?"});
-        let names = |wants: &Value, unread: Option<&str>| {
-            let mut presence = busy();
-            presence["wants"] = wants.clone();
-            let mut drawn = alone(&presence);
-            talked(&mut drawn, talk(), unread);
-            drawn["drawer"]["reads"].clone()
-        };
-        assert_eq!(
-            [
-                names(&line, Some("talk-1")),
-                names(&line, None),
-                names(&length, Some("talk-1")),
-                names(&length, None),
-            ],
-            [json!("talk-1"), Value::Null, Value::Null, Value::Null],
-            "the answer its drawer reads: asking in a line with one unread, then with none, \
-             and asking at length the same two"
         );
     }
 

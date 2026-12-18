@@ -43,6 +43,10 @@ pub struct Snapshot {
     pub follower: Follower,
     /// The realm's other machines whose newest update failed.
     pub failing_elsewhere: Vec<Failing>,
+    /// Every machine the realms asked list this tick, this one among
+    /// them; none where a realm asked went unread, so what is kept of
+    /// another machine is let go only by a tick that read every list.
+    pub listed_elsewhere: Option<std::collections::BTreeSet<String>>,
     pub runs: Vec<Run>,
     pub cpu_avg300: Option<f64>,
     /// The higher of Joel's apps' and session's CPU pressure over five

@@ -69,6 +69,7 @@ import {
 	watchStamps,
 } from "./cut-off.ts";
 import { type KeptWait, keepWait, takeKeptWait } from "./kept-wait.ts";
+import { sayUnlessLaid } from "./laid-at-landing.ts";
 import { type JobSession, openSession } from "./lifecycle.ts";
 import {
 	carriedIn,
@@ -81,7 +82,7 @@ import {
 	type TakingUp,
 	takeUp,
 } from "./moved.ts";
-import { type HeldNotice, sayWithNodesWord } from "./nodes-word.ts";
+import type { HeldNotice } from "./nodes-word.ts";
 import { recordedCarry } from "./recorded.ts";
 import {
 	endedJobs,
@@ -193,7 +194,7 @@ function endedNoteOf(ctx: ExtensionContext): RunningNote | undefined {
 /**
  * Give a returning session a turn when the machine cut it off, or when
  * jobs its last pi noted running ended with it and nothing took them up.
- * Answers the cut-off notice, held for its node's word (nodes-word.ts).
+ * Answers the cut-off notice, held or laid (laid-at-landing.ts).
  */
 function resumeIfCutOff(
 	pi: ExtensionAPI,
@@ -226,7 +227,7 @@ function resumeIfCutOff(
 	const told = cut.jobs.length === 0 ? { ...cut, jobs: lost } : cut;
 	// Said off the bus or a timer, which must name the conversation again.
 	const key = sessionIdOf(ctx);
-	return sayWithNodesWord(pi.events, key, (nodesWord) =>
+	return sayUnlessLaid(pi.events, key, told, clockTime, (nodesWord) =>
 		withSession(key, () =>
 			session.outbox.post({
 				jobId: "cut-off",

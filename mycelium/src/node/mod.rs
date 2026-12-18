@@ -204,6 +204,7 @@ mod dial_turn;
 mod machines_made;
 mod machines_read;
 mod machines_stopped;
+mod noted_stopped;
 mod rested;
 mod rests;
 mod stayed_down;
@@ -3828,21 +3829,19 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
     }
 }
 
-/// Waits, where the way in `dial` dials by `words` said earlier that
-/// its machine is stopped or gone, before this node started or before
-/// a rest of the machine's link that dropped the way with that word
-/// kept, a machine `whose` says a file names, until what names it
-/// names it afresh, a take names one said stopped or
-/// [`refused::looked_after`] has passed, saying so first: what
-/// [`linking`] does before its first dial, once any refusal kept is
-/// withdrawn ([`turned_away_before`]). So a
-/// node that starts dials none of them with the ways that are up, and
-/// each is still dialled once, since it may have been started again
-/// by a hand that left what names it as it was. Meanwhile one said
-/// stopped reads stopped on the words kept, as it did before the node
-/// stopped ([`stood_aside`]). The word kept is dropped as the wait
-/// ends ([`rest_ended`]). One given for good waits for nothing: the
-/// node's start is all that names it afresh.
+/// Waits, where the way in `dial` dials by `words` said earlier that its
+/// machine is stopped or gone, before this node started or before a rest
+/// of the machine's link that dropped the way with that word kept, a
+/// machine `whose` says a file names, until what names it names it
+/// afresh, a take names one said stopped or [`refused::looked_after`]
+/// has passed, saying so first: what [`linking`] does before its first
+/// dial, once any refusal kept is withdrawn ([`turned_away_before`]) and
+/// no note says its machine is stopped ([`noted_stopped::waited`]). So a
+/// node that starts dials none of them with the ways that are up, yet
+/// each once, as a hand may have started it and left what names it as it
+/// was. One said stopped reads so meanwhile on the words kept
+/// ([`stood_aside`]), dropped as the wait ends ([`rest_ended`]); one
+/// given for good waits for nothing, named afresh by the node's start.
 async fn rested_before(
     dial: &impl Dial,
     store: &impl Store,
@@ -3850,6 +3849,7 @@ async fn rested_before(
     whose: &Whose,
 ) {
     turned_away_before(dial, refusals, words).await;
+    noted_stopped::waited(dial, store, (refusals, words), whose).await;
     let Whose::Given(named) = whose else {
         return;
     };
@@ -4402,7 +4402,7 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
         Some(refused::Said::Gone(why)) if unheard && by_a_file(whose) => {
             said!(
                 "{described} says its machine is gone ({why}), so it isn't dialled again until \
-                 the text of the file that names it changes"
+                 the note under its line changes, or its file's text where the line has none"
             );
             Heeded::Afresh(refused::Rests::Gone(why))
         }
@@ -13802,12 +13802,12 @@ impl<S: Store> Shared<S> {
             // No node keeps who orchestrates what. The three asks of it
             // are answered as a harness from before this reads them, to
             // whoever asks, with nothing proved, read or written.
-            Request::Orchestrates { .. } | Request::Free { .. } => Ok(Response::Orchestrated),
+            Request::Orchestrates(_) | Request::Free { .. } => Ok(Response::Orchestrated),
             Request::Orchestrating => Ok(Response::Orchestrating {
                 heads: None,
                 quests: Vec::new(),
             }),
-            Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
+            Request::Rooms(_) => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::MachineSenses(crate::wire::MachineSenses {
                 machine: name,
                 source,
@@ -22685,7 +22685,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             watches::keep_watching(&shared, &asks, lines, writing).await;
             return;
         }
-        if let Ok(Request::Sense { senses, after }) = request {
+        if let Ok(Request::Sense(crate::wire::SenseAsked { senses, after })) = request {
             return shared.keep_sensing((senses, after), lines, writing).await;
         }
         if say_asked(&shared, request, &mut writing).await.is_err() {
@@ -22759,17 +22759,15 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Chemosense(asked)) => shared.chemosense(asked).await.into(),
         Ok(Request::Steer(told)) => shared.steer(&told).await.map_err(String::from).into(),
-        Ok(Request::End { held, .. }) => shared.end(&held).await.into(),
-        Ok(Request::EndStart { held, from, cell }) => {
-            shared.end_start(&held, &from, &cell).await.into()
-        }
+        Ok(Request::End(crate::wire::EndAsked { held, .. })) => shared.end(&held).await.into(),
+        Ok(Request::EndStart(of)) => shared.end_start(&of.held, &of.from, &of.cell).await.into(),
         Ok(Request::EndOrphan(of)) => shared.end_orphan(&of.held, &of.from, &of.orphaned).into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
             shared.of_a_surface(of).await.into()
         }
         Ok(of @ (Request::Bidden(_) | Request::Arranged(_))) => shared.of_a_link(of).await.into(),
-        Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
+        Ok(Request::Rooms(of)) => shared.machines_asked(of.act, of.machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
         Ok(Request::Spawned(of)) => shared
@@ -29650,10 +29648,10 @@ esac
         asks_below(socket, pid);
         ask(
             socket.to_owned(),
-            Request::Orchestrates {
+            Request::Orchestrates(crate::wire::OrchestratesAsked {
                 heads: heads.map(str::to_owned),
                 quests: quests.iter().map(|quest| (*quest).to_owned()).collect(),
-            },
+            }),
         )
         .await
     }
@@ -29921,10 +29919,10 @@ esac
         asks_below(socket, asker);
         ask(
             socket.to_owned(),
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: "e0d4".to_owned(),
                 tree: None,
-            },
+            }),
         )
         .await
     }
@@ -29962,10 +29960,10 @@ esac
             format!("Name:\tpi\nPPid:\t{program}\n"),
         )
         .expect("written");
-        let end = Request::End {
+        let end = Request::End(crate::wire::EndAsked {
             held: "e0d4".to_owned(),
             tree: None,
-        };
+        });
         assert_eq!(
             ask(socket.clone(), end).await,
             Ok(Response::Ended {
@@ -30003,13 +30001,13 @@ esac
         let (_stop, _node, _client) =
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         let (held, holder, program) = harbour_held(&store, &socket).await;
-        let end = |from: &str| Request::EndStart {
+        let end = |from: &str| crate::wire::EndStartAsked {
             held: "e0d4".to_owned(),
             from: from.to_owned(),
             cell: "HARBOR".to_owned(),
         };
 
-        let refused = ask(socket.clone(), end("tern")).await;
+        let refused = ask(socket.clone(), Request::EndStart(end("tern"))).await;
         let not_terns = "skiff ends e0d4 for its starter only where it took it as a start relayed \
             from tern or as an arrival that starter began, and its book says neither landed as it";
         assert_eq!(
@@ -30019,7 +30017,7 @@ esac
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
         assert_eq!(
-            ask(socket.clone(), end("wren")).await,
+            ask(socket.clone(), Request::EndStart(end("wren"))).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
@@ -30066,7 +30064,7 @@ esac
                 },
             })
         };
-        let end = |held: &str, from: &str| Request::EndStart {
+        let end = |held: &str, from: &str| crate::wire::EndStartAsked {
             held: held.to_owned(),
             from: from.to_owned(),
             cell: "HARBOR".to_owned(),
@@ -30081,20 +30079,20 @@ esac
         let proven = held_by(&ask(socket.clone(), relayed(true)).await);
         let unproven = held_by(&ask(socket.clone(), relayed(false)).await);
         assert_eq!(
-            ask(socket.clone(), end(&proven, "wren")).await,
+            ask(socket.clone(), Request::EndStart(end(&proven, "wren"))).await,
             not_its(&proven, "wren"),
             "another linked machine's end of tern's relay is refused"
         );
         // The stand-in holder keeps no record, so an end taken is tried
         // and finds nothing held.
-        let tern = ask(socket.clone(), end(&proven, "tern")).await;
+        let tern = ask(socket.clone(), Request::EndStart(end(&proven, "tern"))).await;
         let tried = format!("{proven} didn't end: nothing is held as {proven}");
         assert!(
             tern.as_ref().is_err_and(|why| why.starts_with(&tried)),
             "tern, whose proven link relayed it, is taken and its end tried: {tern:?}"
         );
         assert_eq!(
-            ask(socket.clone(), end(&unproven, "tern")).await,
+            ask(socket.clone(), Request::EndStart(end(&unproven, "tern"))).await,
             not_its(&unproven, "tern"),
             "a relay no key proved is booked from no machine"
         );
@@ -30155,11 +30153,11 @@ esac
         );
         let tern = ask(
             socket.clone(),
-            Request::EndStart {
+            Request::EndStart(crate::wire::EndStartAsked {
                 held: held.clone(),
                 from: "tern".to_owned(),
                 cell: "HARBOR".to_owned(),
-            },
+            }),
         )
         .await;
         let tried = format!("{held} didn't end: nothing is held as {held}");
@@ -30353,10 +30351,10 @@ esac
     /// saying of its tree `tree`.
     async fn ends_e0d4_saying(socket: &Path, asker: i32, tree: Option<hold::end::Tree>) -> Reply {
         asks_below(socket, asker);
-        let end = Request::End {
+        let end = Request::End(crate::wire::EndAsked {
             held: "e0d4".to_owned(),
             tree,
-        };
+        });
         ask(socket.to_owned(), end).await
     }
 
@@ -41951,10 +41949,10 @@ exec sleep 30 >/dev/null 2>&1
         asks_as_person(&near_socket);
         let ended = ask(
             near_socket.clone(),
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: started.held.clone(),
                 tree: None,
-            },
+            }),
         )
         .await;
         let routed = format!(
@@ -42033,10 +42031,10 @@ exec sleep 30 >/dev/null 2>&1
         };
         let ended = ask(
             near_socket.clone(),
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: started.held.clone(),
                 tree: None,
-            },
+            }),
         )
         .await;
         // This link's key proved nothing, so kestrel refuses it, having
@@ -44335,10 +44333,10 @@ exec sleep 30 >/dev/null 2>&1
 
         let ended = ask(
             socket.clone(),
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: "e0d1".to_owned(),
                 tree: None,
-            },
+            }),
         )
         .await;
 
@@ -44361,10 +44359,10 @@ exec sleep 30 >/dev/null 2>&1
         );
         let again = ask(
             socket,
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: "e0d1".to_owned(),
                 tree: None,
-            },
+            }),
         )
         .await;
         assert_eq!(
@@ -44393,10 +44391,10 @@ exec sleep 30 >/dev/null 2>&1
 
         let refused = ask(
             socket.clone(),
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: "e0d2".to_owned(),
                 tree: None,
-            },
+            }),
         )
         .await;
 
@@ -44481,10 +44479,10 @@ exec sleep 30 >/dev/null 2>&1
 
         let ended = ask(
             socket,
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: "e0d3".to_owned(),
                 tree: None,
-            },
+            }),
         )
         .await;
 
@@ -44511,10 +44509,10 @@ exec sleep 30 >/dev/null 2>&1
         let (socket, far_held, (holder, program), nodes) = held_on_kestrel(dir.path(), false).await;
         let refused = ask(
             socket,
-            Request::End {
+            Request::End(crate::wire::EndAsked {
                 held: "e0d3".to_owned(),
                 tree: None,
-            },
+            }),
         )
         .await;
         assert_eq!(
@@ -53481,9 +53479,11 @@ exec sleep 30 >/dev/null 2>&1
             .to_string(),
         )
         .expect("the grant is written");
-        let add = |machine: &str| Request::Rooms {
-            act: AgentMachinesAct::Add,
-            machine: Some(machine.to_owned()),
+        let add = |machine: &str| {
+            Request::Rooms(crate::wire::AgentMachines {
+                act: AgentMachinesAct::Add,
+                machine: Some(machine.to_owned()),
+            })
         };
         let refused = ask(socket.clone(), add("tern")).await;
         assert!(

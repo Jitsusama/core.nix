@@ -15,6 +15,11 @@
  * act first stood, for the gate that asks it again to say (cut-off.ts,
  * `takeUpWaited`; lib/internal/session/stood-before.ts). A cut whose
  * calls waited on nothing reads as it always did.
+ *
+ * A session that rests on an ask to the person is laid the same
+ * approvals to read with a later turn ({@link waitedLaid};
+ * laid-at-landing.ts): that none stands now, and what each call does
+ * made again whether the person is then here or away.
  */
 
 import { oneLine } from "../../lib/core/exec/call-asks.ts";
@@ -129,14 +134,50 @@ export function waitedSaid(
 	const waited = cut.waited ?? [];
 	if (waited.length === 0) return "";
 	const one = waited.length === 1;
-	const names = waited.map((wait) => named(wait, time)).join(", and of ");
-	const went = one
-		? "the call did not fail, and its panel went down with the session"
-		: "the calls did not fail, and their panels went down with the session";
 	const next = away
 		? awaySaid(waited)
 		: one
 			? "Where the act is still wanted and your log shows no such call made since, make that call again, once: its panel asks the person again."
 			: "Where an act is still wanted and your log shows no such call made since, make its call again, once: its panel asks the person again.";
-	return ` When it ended, its ${one ? "call" : "calls"} stood waiting on the person's approval of ${names}: ${went}. ${next}`;
+	return `${stood(waited, time)}. ${next}`;
+}
+
+/** What `waited` stood on as the session ended, and that no call failed. */
+function stood(
+	waited: readonly CutWait[],
+	time: (at: number) => string,
+): string {
+	const one = waited.length === 1;
+	const names = waited.map((wait) => named(wait, time)).join(", and of ");
+	const went = one
+		? "the call did not fail, and its panel went down with the session"
+		: "the calls did not fail, and their panels went down with the session";
+	return ` When it ended, its ${one ? "call" : "calls"} stood waiting on the person's approval of ${names}: ${went}`;
+}
+
+/**
+ * What a session laid its cut-off, to read with a later turn, is told
+ * of the approvals its calls stood waiting on, or nothing where they
+ * waited on none: that none stands now, and what the call does made
+ * again, said for the person here or away, since the turn that reads
+ * it comes later than these words.
+ */
+export function waitedLaid(cut: CutOff, time: (at: number) => string): string {
+	const waited = cut.waited ?? [];
+	if (waited.length === 0) return "";
+	const one = waited.length === 1;
+	const held = waited.filter((wait) => wait.guard !== undefined).length;
+	const gone = one
+		? "so that approval asks the person nothing now"
+		: "so none of those approvals asks the person anything now";
+	const again = one
+		? "In a later run, where the act is still wanted and your log shows no such call made since, make that call again, once"
+		: "In a later run, where an act is still wanted and your log shows no such call made since, make its call again, once";
+	const does =
+		held === waited.length
+			? ": its gate asks the person again, or holds the call for their return while they are away."
+			: held === 0
+				? ", and only while the person is here: its panel asks them again."
+				: ": a call named above by its guard asks the person again, or is held for their return while they are away, and one named by its title alone is made only while the person is here.";
+	return `${stood(waited, time)}, ${gone}. ${again}${does}`;
 }
