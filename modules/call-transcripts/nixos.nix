@@ -193,9 +193,10 @@ in
       its step to spare not, the account's own groups are asked for no
       more, so one round's bound is a look's; only where the memory
       free has fallen under the model's size since do the account's
-      asks follow, held to the figure anew. Each group is held to
-      its own count, so one that ends as a user logs out hides no
-      other's rise. The wait is the kernel's own count of how long some
+      asks follow, held to the figure anew, and at 0 they follow as
+      they did. Each group is held to its own count, so one that ends
+      as a user logs out hides no other's rise, and one made in a
+      round, as at a log-in, counts all it has waited. The wait is the kernel's own count of how long some
       task waited for memory (the some line's total of memory.pressure)
       in app.slice and session.slice, the programs opened and the
       desktop, of the account for its own asks and of every user for

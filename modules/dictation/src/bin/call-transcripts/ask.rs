@@ -325,9 +325,9 @@ fn roomed_by(
 /// then the load, with what it cost the machine said whether or not it
 /// loaded: a load that fails is the one that went worst. A room
 /// `covered` already, its load's cover weighed as the machine began
-/// its making, isn't weighed for it again, and where the machine's
-/// asks left the model's size free and the step to spare not, no more
-/// is asked for.
+/// its making, isn't weighed for it again, and where the machine left
+/// the model's size free and the step to spare not, no more is asked
+/// for on a machine that holds its asks to a wait.
 fn load_into<M: Memory, T>(
     size: u64,
     memory: &mut M,
@@ -340,17 +340,14 @@ fn load_into<M: Memory, T>(
     let free = memory.free().map_err(|why| unmeasured(&why))?;
     if free >= room {
         eprintln!("call-transcripts: {}", room_free(room, free));
-    } else if covered && free >= size {
-        // The machine's asks reach more than the account's and ended
-        // where they did for a reason, what they cost what the user
-        // touches among them: asking the account's own groups for the
-        // step to spare would begin that cost anew, on a fresh count.
-        eprintln!(
-            "call-transcripts: the summarizer's room of {} MiB is left as the machine's \
-             asks left it, the memory free {} MiB, which its model loads into",
-            mib(room),
-            mib(free)
-        );
+    } else if covered && free >= size && memory.most_waited().is_ok_and(|most| most > 0) {
+        // The machine's asks reach more than the account's, and where
+        // they're held to a wait of what the user touches they may
+        // have ended for it: asking the account's own groups for the
+        // step to spare would begin that wait anew, on a fresh count.
+        // A machine that names no most holds no ask to one, and its
+        // account's groups are asked for the step as they were.
+        eprintln!("call-transcripts: {}", room_left(room, free));
     } else {
         free_to_begin(free, memory)?;
         if !covered {
@@ -596,6 +593,17 @@ pub(crate) fn room_free(room: u64, free: u64) -> String {
     )
 }
 
+/// What the journal says of a room the machine made and left short
+/// of its step to spare, the model's size being free.
+fn room_left(room: u64, free: u64) -> String {
+    format!(
+        "the summarizer's room of {} MiB is left as the machine left it, the memory free \
+         {} MiB, which its model loads into",
+        mib(room),
+        mib(free)
+    )
+}
+
 /// What the journal says as a room's making begins.
 fn room_begun(room: u64, free: u64) -> String {
     format!(
@@ -803,14 +811,33 @@ mod tests {
             Ok("the model"),
             "a room free already wasn't loaded into"
         );
-        // Made with the model's size free and its step to spare not,
-        // as where the machine's asks ended for what they cost: the
-        // load follows, and the account's groups are asked for nothing.
-        let mut memory = Stood::with(16 * GIB + GIB / 2, 4 * GIB);
+        // Made with the model's size free and no more, as where the
+        // machine's asks ended for what they cost, on a machine that
+        // holds them to a wait: the load follows, and the account's
+        // groups are asked for nothing.
+        let mut memory = Stood::with(16 * GIB, 4 * GIB);
+        memory.most = Ok(2000);
         assert_eq!(loaded_after(&mut memory, Rooted::Made).0, Ok("the model"));
         assert_eq!(
             memory.asked, [0_u64; 0],
-            "the account's groups were asked for what the machine's asks had left"
+            "the account's groups were asked for what the machine had left"
+        );
+        // The memory free fallen under the model's size since, they
+        // are asked, held to that wait anew.
+        let mut memory = Stood::with(16 * GIB - 1, 4 * GIB);
+        memory.most = Ok(2000);
+        assert_eq!(loaded_after(&mut memory, Rooted::Made).0, Ok("the model"));
+        assert!(
+            !memory.asked.is_empty(),
+            "a room the machine left under the model's size wasn't asked for"
+        );
+        // And a machine that names no most, holding no ask to a wait,
+        // has its account's groups asked for the step as before.
+        let mut memory = Stood::with(16 * GIB, 4 * GIB);
+        assert_eq!(loaded_after(&mut memory, Rooted::Made).0, Ok("the model"));
+        assert!(
+            !memory.asked.is_empty(),
+            "a machine that holds its asks to no wait wasn't asked for the step to spare"
         );
         // Made by its word, and the memory free as short as it was: the
         // gates read it themselves, no load is begun, and the wait is a
@@ -1439,6 +1466,11 @@ mod tests {
         assert_eq!(
             room_free(17 * GIB, 18 * GIB),
             "the summarizer's room of 17408 MiB is free already, the memory free 18432 MiB"
+        );
+        assert_eq!(
+            room_left(17 * GIB, 16 * GIB),
+            "the summarizer's room of 17408 MiB is left as the machine left it, the memory \
+             free 16384 MiB, which its model loads into"
         );
     }
 

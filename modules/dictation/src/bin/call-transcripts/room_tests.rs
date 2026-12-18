@@ -627,13 +627,13 @@ fn the_machine_reads_what_every_user_touches_has_waited_and_the_most_it_is_told(
         Ok(Some(0)),
         "the first read that found a user's count said a wait since it"
     );
-    waited_at(&first.join("app.slice"), 1500);
+    waited_at(&first.join("app.slice"), 1700);
     waited_at(&second.join("session.slice"), 340);
     waited_at(&first.join("agents.slice"), 199_999);
     waited_at(&dir.path().join("system.slice"), 199_999);
     assert_eq!(
         machine.waited(),
-        Ok(Some(340)),
+        Ok(Some(540)),
         "root's asks take from every user, and not every user's programs and desktop \
          were read, or more than those"
     );
