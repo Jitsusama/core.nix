@@ -90,10 +90,24 @@ impl Need {
         short.more.unwrap_or(1).max(1)
     }
 
+    /// Takes one reading's `pack` as [`Self::read`] does, with the
+    /// placers' `words` it sums.
+    pub(super) fn read_said(&mut self, pack: Option<&Pack>, words: &[(String, String)]) -> usize {
+        let _ = (pack, words);
+        todo!()
+    }
+
     /// Whether [`NEED_SAID`] readings together have said one more.
     pub(super) fn together(&self) -> bool {
         self.said >= NEED_SAID
     }
+}
+
+/// The placers' words `pack` sums that ask for something, each by
+/// its machine and when it was said, as `machines` hold them.
+pub(super) fn words(pack: Option<&Pack>, machines: &[facts::Machine]) -> Vec<(String, String)> {
+    let _ = (pack, machines);
+    todo!()
 }
 
 /// The starts an armed node asked at need, in memory alone: a node
