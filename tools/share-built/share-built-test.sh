@@ -14,7 +14,11 @@
 # part its push fails and stops at its bound, ending 0 and handing the
 # rest on at the next run; builds first, for a keeper, what the store
 # lacks, and hands on what a failed build did build; and ends 0 with one
-# line where no record is kept or the store can't be asked.
+# line where no record is kept or the store can't be asked. Given
+# derivations in place of a main, it hands on what they make and all
+# that refers to, of what the store built itself, under the same sizes
+# and once, keeps them as named for no main, and hands on nothing where
+# the store lacks one of them or holds no output of theirs.
 #
 #   bash share-built-test.sh SHARE-BUILT
 set -euo pipefail
@@ -400,6 +404,53 @@ run 89abcdef0123456789abcdef0123456789abcdef -- push
 says 0 "handed on nothing: no record of 89abcdef0123's x86_64-linux checks" \
   "share-built didn't say no record is kept"
 
+# Two derivations a caller names, with no record kept: one built here,
+# whose output refers to a path built here that no derivation named
+# makes and to the other's output, which was fetched.
+lay
+mkdir -p at/refers
+touch at/valid/r-runtime-out at/built-here/r-runtime-out
+printf '%s\n' "$store/r-runtime-out" "$store/b-fetched-out" > at/refers/a-package-out
+rm -r cache
+run --derived "$store/a-package.drv" "$store/b-fetched.drv" -- push carried
+says 0 "handed on 2 of the named derivations' outputs this store built$tail$" \
+  "share-built didn't hand on what a named derivation made and what that refers to"
+[ "$pushed" = "carried $store/a-package-out $store/r-runtime-out " ] ||
+  fail "the push wasn't given the output built here and the path it refers to: $pushed"
+[ "$names" = 'a b r ' ] ||
+  fail "what the named derivations make and refer to wasn't kept as named: $names"
+[ ! -s "$kept-for" ] || fail "a run for derivations kept a main in $kept-for"
+[ ! -e "$kept-since" ] ||
+  fail "a run for derivations kept since when all a main names is kept, which it can't say"
+run --derived "$store/a-package.drv" "$store/b-fetched.drv" -- push carried
+says 0 "handed on nothing: this store built nothing of the named derivations' that it hasn't" \
+  "what a named derivation made was handed on twice"
+
+# One of the two is gone from the store, as one never built here is, and
+# another's one output the store lacks.
+run --derived "$store/d-uses.drv" "$store/f-gone.drv" -- push
+says 0 "handed on nothing: this store holds 1 of the 2 derivations named$" \
+  "share-built handed on for a derivation the store lacks"
+run --derived "$store/f-gone.drv" -- push
+says 0 "handed on nothing: this store holds 0 of the 1 derivations named$" \
+  "share-built didn't say the store holds none of the derivations named"
+run --derived "$store/c-lacking.drv" -- push
+says 0 "handed on nothing: this store holds no output of the derivations named$" \
+  "share-built handed on for a derivation whose output the store lacks"
+[ "$pushed" = "carried $store/a-package-out $store/r-runtime-out " ] ||
+  fail "something was handed on for derivations the store lacks or never built: $pushed"
+
+# A named derivation's output past the largest size is left out, counted,
+# as a main's is.
+lay
+deeper
+run --derived "$store/i-unnamed.drv" "$store/j-large.drv" -- push
+says 0 "handed on 1 of the named derivations' outputs this store built, leaving out 1 past \
+256 MiB$tail$" \
+  "a named derivation's output past the largest size wasn't left out and counted"
+[ "$pushed" = "$store/i-unnamed-out " ] ||
+  fail "the one output within the size wasn't handed on alone: $pushed"
+
 touch at/store-fails
 run "$main" -- push
 says 0 "handed on nothing: a step of its own ended [0-9]* at line [0-9]*$" \
@@ -413,5 +464,11 @@ SHARE_BUILT_AT_ONCE=0 run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, asked to hand on none at once"
 SHARE_BUILT_LARGEST=large run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, given a largest size no number"
+run --derived -- push
+[ "$status" = 64 ] || fail "share-built exited $status, not 64, given no derivation to hand on for"
+run --derived "$store/a-package-out" -- push
+[ "$status" = 64 ] || fail "share-built exited $status, not 64, given a path that is no derivation"
+run --derived "$store/a-package.drv"
+[ "$status" = 64 ] || fail "share-built exited $status, not 64, with no command after derivations"
 SHARE_BUILT_LARGEST=8796093022208 run "$main" -- push
 [ "$status" = 64 ] || fail "share-built exited $status, not 64, given a size its sums can't hold"
