@@ -107,6 +107,9 @@ fn read(root: &Path, pid: i32) -> Option<Read> {
 /// its name and then its value: none where there is no such file or
 /// a line of it is no fact read here.
 fn laid(file: &Path) -> Option<Read> {
+    // A stand-in lays a file for each process its kernel tells of,
+    // so one that can't be read stands for a process that has ended,
+    // which a kernel tells nothing of: a failed read is that nothing.
     let said = fs::read_to_string(file).ok()?;
     let mut read = Read::default();
     for line in said.lines() {
