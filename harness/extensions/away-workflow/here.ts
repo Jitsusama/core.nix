@@ -153,6 +153,7 @@ import {
 	freshAnswering,
 	heard,
 } from "./answered.ts";
+import { keysHeardToo } from "./approval-key.ts";
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import type { EarlierAsked } from "./earlier-ask.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
@@ -274,9 +275,9 @@ export interface HereWants {
 	 */
 	unjudged(ran?: Ran, now?: number): void;
 	/**
-	 * Hear the session's wants as `bus` says them from now on, so a go
-	 * a gate asks of them is known for as long as it stands
-	 * (go-asked.ts). Answers what stops the hearing.
+	 * Hear what `bus` says from now on: the session's wants, so a go a
+	 * gate asks is known while it stands (go-asked.ts), and each key of
+	 * theirs on an approval (approval-key.ts). Answers what stops it.
 	 */
 	hears(bus: EventBus): () => void;
 	/**
@@ -772,7 +773,7 @@ export function hereWants(
 			return answersLine(answering, now);
 		},
 		unjudged,
-		hears: gate.hears,
+		hears: (bus) => keysHeardToo(bus, wanting, gate.hears(bus)),
 		asksStill() {
 			const kept = wanting.standing("question");
 			if (kept === undefined || kept.answered === true) return false;
