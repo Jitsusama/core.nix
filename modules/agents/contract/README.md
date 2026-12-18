@@ -1096,15 +1096,15 @@ On a cell's page as the daemon makes it today:
   drawer says which. The figure says no amount, so it stands while the
   screen is shared.
 - Under It, the last figure under AI Spend (`spend:under-it`), says
-  the same of the hyphae under the cell's own quest, so a lead whose
+  the same of the hyphae under the cell's own hypha, so a lead whose
   work was built on hyphae of their own doesn't read as having landed
-  nothing. The measure says it in the quest's row, as `under`: how
+  nothing. The measure says it in the hypha's row, as `under`: how
   many hyphae are beneath it at every depth (`quests`), their changes
   counted `live`, `merged`, `unknown`, `open` and `unread`, the
   dollars they took in the same seven days in the measuring machine's
   logs (`here`) and as sessions on other machines said them (`said`),
   and `whole`, false where a hypha beneath was read in part or the row
-  sits in a loop of hyphae each under the next. The quest's own are
+  sits in a loop of hyphae each under the next. The hypha's own are
   left out of it. A row says `parent`, the hypha it is under, which
   nothing here reads. A row with nothing beneath says no `under`, and
   the file's top says `unplaced`, a count, only once the measure
@@ -1113,7 +1113,7 @@ On a cell's page as the daemon makes it today:
   drawer "the daily measure is older than this figure". With
   `unplaced` there, a row with no `under`, or one read whole whose
   `quests` is 0, says "none", its drawer "no hypha was started for
-  this one". An `under` is read whole as a quest's row is: it says
+  this one". An `under` is read whole as a hypha's row is: it says
   `whole` as true, each count and both amounts, and counts nothing
   unknown or unread. Read whole it says its counts as Delivered does
   ("4 live · 1 merged, not live · 2 open") and copies them; short of
@@ -1123,16 +1123,16 @@ On a cell's page as the daemon makes it today:
   isn't known, Read in Part where `under` doesn't say `whole` or
   leaves a count or an amount out, Spent Under It ("about $138", the
   two amounts together, said as the harness's own count is) and the
-  days counted. With no file, a quest the file leaves out or a cell
-  on no quest of its own, it says what Delivered does, with the same
+  days counted. With no file, a hypha the file leaves out or a cell
+  on no hypha of its own, it says what Delivered does, with the same
   why.
 - Delivered's drawer says Spent a Landing ("about $30"): what the
-  quest and the hyphae under it spent, over the changes of both that
-  are live. What the quest spent is its own row's `here` and `said`,
+  hypha and the hyphae under it spent, over the changes of both that
+  are live. What the hypha spent is its own row's `here` and `said`,
   the dollars its sessions took in the measuring machine's logs and
   as sessions on other machines said them; a row that says either as
-  no amount leaves the line out. It is said only where the quest and its `under` were both
-  read whole, a row with no `under` in a file that says `unplaced`
+  no amount leaves the line out. It is said only where the hypha and
+  its `under` were both read whole, a row with no `under` in a file that says `unplaced`
   counting as nothing under it, and one or more change is live; else
   the line is left out, with no mark and no nought, as it is of a
   file older than `under` and of an amount under half a cent. Neither
