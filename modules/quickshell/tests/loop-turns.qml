@@ -11,9 +11,13 @@
 // turnHeld, Launcher.qml's fillDue) is asked of the real one: the turn that
 // held the thread says it has, and a wait of no interval begun in it ends
 // in a later turn, the first by then ended and kept, where every turn named
-// from then on began after the first ended. The
+// from then on began after the first ended. Last, a handler holds the
+// thread until the clock has moved past what the plugin calls long, and the
+// plugin says that turn itself once the loop turns again (its heldLong), as
+// the launcher hears a hold nothing waited on: the case goes on from that
+// word, and fails where none has come once the loop has had its time. The
 // plugin is made as this is loaded, as the shell makes it, since it hears
-// of no turn that began before it was. It exits 0 once both hold, and
+// of no turn that began before it was. It exits 0 once all hold, and
 // otherwise 1, saying which didn't.
 import Quickshell
 import QtQuick
@@ -31,6 +35,27 @@ ShellRoot {
     readonly property double holds: 5
     property double from: 0
     property double to: 0
+    // How long the last handler holds it, past what the plugin says of itself
+    // (keytimes.h's HELD_LONG_MS), and from when to when it did.
+    readonly property double holdsLong: 110
+    property double longFrom: 0
+    property double longTo: 0
+
+    Connections {
+        target: KeyTimes
+
+        function onHeldLong(began, ended) {
+            root.stage(() => {
+                if (root.longTo === 0 || ended < root.longTo)
+                    return;
+                Expect.expect("a turn that held the thread long is said by the plugin, from"
+                    + " before the hold began to after it ended",
+                    began <= root.longFrom && ended - began >= root.holdsLong,
+                    JSON.stringify([began, ended, root.longFrom, root.longTo]));
+                Qt.exit(0);
+            });
+        }
+    }
 
     // What the line would say of the span the thread was held for, and whether
     // that is one turn of no less than it was held.
@@ -94,7 +119,21 @@ ShellRoot {
             const kept = root.said();
             Expect.expect("a turn the loop has ended is kept, and said the same from what is kept",
                 root.oneTurn(kept), kept);
-            Qt.exit(0);
+            root.longFrom = KeyTimes.now();
+            while (KeyTimes.now() - root.longFrom < root.holdsLong) {
+                // Holds the thread long, as a search that plans for seconds would.
+            }
+            root.longTo = KeyTimes.now();
+            unsaid.start();
         })
+    }
+    // The loop's time to say the long turn: it is said as the loop next turns,
+    // so one that has turned for ten seconds without it never will.
+    WallTimer {
+        id: unsaid
+
+        interval: 10000
+        onTriggered: root.stage(() => Expect.fail("a turn that held the thread"
+            + ` ${root.holdsLong} ms was never said by the plugin`))
     }
 }
