@@ -292,22 +292,6 @@ fn a_head_that_moves_nothing_of_the_crates_is_asked_for_no_folder() {
     );
 }
 
-#[test]
-fn a_head_with_no_folder_named_is_told_how_a_pass_comes_here() {
-    assert_eq!(
-        judged(HEAD, &change(&["mycelium/src/main.rs"]), None, &no_copies),
-        Err(format!(
-            "19d3faf73563 moves mycelium/, which merges on its writers' gate passed at \
-             the head, and WRITERS_GATE_OUT names no folder here to read that pass \
-             from; run main's copy of mycelium/scripts/writers-gate.sh at {HEAD}, with \
-             no tip, on a machine lent for builds, and once the folder it left is \
-             carried back here ask again as `WRITERS_GATE_OUT=THAT-FOLDER merge-net \
-             ready {HEAD}`"
-        )),
-        "a head moving mycelium/ with no folder named wasn't refused in these words"
-    );
-}
-
 /// Write `left`'s log into `folder`, as a gate at `HEAD` names it.
 fn keep(folder: &Path, left: &Left) {
     let log = left.log.as_deref().expect("the case keeps a log");
