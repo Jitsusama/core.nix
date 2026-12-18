@@ -14,7 +14,11 @@
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
  *         <install>/scripts/pi-review-at-home.ts \
- *         --host NAME [--host NAME]... PAGE < draft
+ *         --host NAME [--host NAME]... [--repo OWNER/NAME]... PAGE < draft
+ *
+ * A row that names repositories, each as OWNER/NAME or OWNER/* for
+ * every one of an owner's, holds the post to them; one that names
+ * none lets it go to any repository on a listed host.
  *
  * The sign-in never crosses. The draft is one JSON object of the
  * commit the review read, its verdict, its summary and its line

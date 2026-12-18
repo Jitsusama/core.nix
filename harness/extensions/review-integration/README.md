@@ -808,7 +808,9 @@ and still at that commit, and its author is on that machine's
 `review.posting.authors` list, within the entry's repositories
 and paths and, for an entry with `whenAsked`, while the host
 says the person is asked to review it; or the person's
-arrangement with the author says post. Their bidding to be
+arrangement with the author says post. A row that names
+repositories (`--repo OWNER/NAME`, or `OWNER/*`) holds the review,
+and the branch update, to them, as it holds the push. Their bidding to be
 shown a review first, or declining one, holds it. One review
 goes on a change at a head by this road, and where this road
 approved a change, a later approval or request for changes is

@@ -274,12 +274,28 @@ export function snapshotFromHome(
 				`${link}, where what it sends is awaited and lands, is a link to another place, which the work tool never makes. Remove the link, then ask again.`,
 			);
 		}
+		// Two asks of one commit await one file. The second is refused
+		// while the first's send goes, and must leave what the first
+		// awaits and what lands for it: each ask removes only the awaited
+		// file it wrote, and what landed only once its own act answered.
+		let wrote = false;
+		let answered = false;
 		const tidy = () =>
-			Promise.all([awaited, lands].map((path) => rm(path, { force: true })));
+			Promise.all(
+				[wrote ? awaited : [], answered ? lands : []]
+					.flat()
+					.map((path) => rm(path, { force: true })),
+			);
 		try {
 			if (home !== undefined) {
 				await mkdir(dirname(awaited), { recursive: true });
-				await writeFile(awaited, `${CARRY_MOST_BYTES}\n`);
+				wrote = await writeFile(awaited, `${CARRY_MOST_BYTES}\n`, {
+					flag: "wx",
+				}).then(
+					() => true,
+					// Another ask of this commit awaits the file already.
+					() => false,
+				);
 			}
 			const acted = await actedAtHome(
 				deps.road,
@@ -287,6 +303,7 @@ export function snapshotFromHome(
 				(stdout) => handedFrom(stdout)?.commit === commit,
 				deps.signal,
 			);
+			answered = true;
 			const handed = handedFrom(acted.stdout);
 			if (handed === undefined) return refused("its answer did not read.");
 			const looks = Math.ceil(
