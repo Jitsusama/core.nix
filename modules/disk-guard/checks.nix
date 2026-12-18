@@ -232,7 +232,8 @@
   disk-guard-accepts-its-configuration =
     pkgs.runCommandLocal "disk-guard-accepts-its-configuration"
       {
-        system = workstation.config.environment.etc."disk-guard/config.json".source;
+        # Not `system`, which a derivation keeps for the platform it builds on.
+        machine = workstation.config.environment.etc."disk-guard/config.json".source;
         user = (account workstation).xdg.configFile."disk-guard/config.json".source;
       }
       ''

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pytest
 
@@ -71,6 +71,46 @@ def laid_out(machine: BaseMachine) -> BaseMachine:
     return machine
 
 
+class Rested(NamedTuple):
+    """What a count started under a lock showed, and how its unit ended."""
+
+    # Whether it said that it rests, and what its unit and its file were then.
+    rests: bool
+    state: str
+    kept: bool
+    # Whether it said that it goes on once the lock was let go, and how its unit ended.
+    goes_on: bool
+    result: str
+    # The last of what its unit said, for whoever reads why it failed.
+    said: str
+
+
+def says(machine: BaseMachine, words: str) -> bool:
+    """Wait until the count's unit says `words`, fails or ends, and tell whether it said them."""
+    said = f"journalctl -u {UNIT} --grep '{words}'"
+    over = f"systemctl is-failed {UNIT} || journalctl -u {UNIT} --grep 'Deactivated successfully'"
+    machine.wait_until_succeeds(f"{said} || {over}", timeout=SOON)
+    return machine.execute(said)[0] == 0
+
+
+@pytest.fixture(scope="module")
+def rested(laid_out: BaseMachine) -> Rested:
+    """Give what the first count showed, started under a lock that was let go once it rested."""
+    laid_out.succeed(f"systemd-run --unit=in-hand {BIN}/flock {HELD} {BIN}/sleep infinity")
+    laid_out.wait_until_succeeds(f"! flock --nonblock {HELD} true", timeout=SOON)
+    laid_out.succeed(f"systemctl start --no-block {UNIT}")
+    rests = says(laid_out, f"a count rests where it is while {HELD} is held locked")
+    # The lock is held still: a count that waits is under way, and has kept nothing.
+    under_way = state(laid_out, "ActiveState")
+    kept_meanwhile = laid_out.execute(f"test -e {KEPT}")[0] == 0
+    laid_out.succeed("systemctl stop in-hand")
+    goes_on = says(laid_out, "goes on from where it rested, the lock let go")
+    ended = f'test "$(systemctl show --property=ActiveState --value {UNIT})" != activating'
+    laid_out.wait_until_succeeds(ended, timeout=SOON)
+    said = laid_out.execute(f"journalctl -u {UNIT} -n 60")[1]
+    return Rested(rests, under_way, kept_meanwhile, goes_on, state(laid_out, "Result"), said)
+
+
 def test_no_guard_runs_and_nothing_is_counted_as_the_machine_starts(laid_out: BaseMachine) -> None:
     """The timer waits for its hour, no guard's unit is there, and no count is kept."""
     laid_out.succeed("systemctl is-active disk-guard-count.timer")
@@ -79,25 +119,16 @@ def test_no_guard_runs_and_nothing_is_counted_as_the_machine_starts(laid_out: Ba
     laid_out.fail(f"test -e {KEPT}")
 
 
-def test_a_count_rests_under_a_lock_and_goes_on_once_it_is_let_go(laid_out: BaseMachine) -> None:
+def test_a_count_rests_under_a_lock_and_goes_on_once_it_is_let_go(rested: Rested) -> None:
     """A count started under a lock another program holds keeps nothing until it is let go."""
-    laid_out.succeed(f"systemd-run --unit=in-hand {BIN}/flock {HELD} {BIN}/sleep infinity")
-    laid_out.wait_until_succeeds(f"! flock --nonblock {HELD} true", timeout=SOON)
-    laid_out.succeed(f"systemctl start --no-block {UNIT}")
-    rests = f"journalctl -u {UNIT} --grep 'a count rests where it is while {HELD} is held locked'"
-    laid_out.wait_until_succeeds(rests, timeout=SOON)
-    # The lock is held still: the count waits, and has kept nothing.
-    assert state(laid_out, "ActiveState") == "activating", "a count at rest ended"
-    laid_out.fail(f"test -e {KEPT}")
-    laid_out.succeed("systemctl stop in-hand")
-    goes_on = f"journalctl -u {UNIT} --grep 'goes on from where it rested, the lock let go'"
-    laid_out.wait_until_succeeds(goes_on, timeout=SOON)
-    ended = f'test "$(systemctl show --property=ActiveState --value {UNIT})" = inactive'
-    laid_out.wait_until_succeeds(ended, timeout=SOON)
-    said = laid_out.execute(f"journalctl -u {UNIT} -n 60")[1]
-    assert state(laid_out, "Result") == "success", f"the count's unit failed: {said}"
+    assert rested.rests, f"a count started under a lock never said it rests: {rested.said}"
+    assert rested.state == "activating", f"a count at rest ended: {rested.said}"
+    assert not rested.kept, f"a count at rest kept a count: {rested.said}"
+    assert rested.goes_on, f"the count never said it goes on, the lock let go: {rested.said}"
+    assert rested.result == "success", f"the count's unit failed: {rested.said}"
 
 
+@pytest.mark.usefixtures("rested")
 def test_both_disks_are_kept_by_part_and_neither_is_said_short(laid_out: BaseMachine) -> None:
     """Each disk named is kept, its class with the part declared and what it holds."""
     walked, by_trees = by_kind(laid_out)
@@ -111,6 +142,7 @@ def test_both_disks_are_kept_by_part_and_neither_is_said_short(laid_out: BaseMac
     assert not short, f"a count that met all it was asked of says it is short: {short}"
 
 
+@pytest.mark.usefixtures("rested")
 def test_a_count_with_no_lock_held_counts_both_disks_anew(laid_out: BaseMachine) -> None:
     """Started again with nothing locked, the unit runs through and keeps both counts anew."""
     before = [count["at"] for count in by_kind(laid_out)]

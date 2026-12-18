@@ -47,6 +47,7 @@ pub mod records;
 
 #[cfg(target_os = "macos")]
 mod bulk;
+mod notes;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod opened;
 mod roots;
@@ -56,6 +57,7 @@ mod stat;
 pub use opened::disk;
 
 use crate::accounting::{Class, Item};
+use notes::{passed, passed_by};
 use roots::{Root, root_of};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -215,12 +217,6 @@ fn is_wide(error: &io::Error) -> bool {
         .is_some_and(|inner| inner.downcast_ref::<Wide>().is_some())
 }
 
-/// Counts one more folder a walk passed by, and keeps the first.
-fn passed(met: &mut (u64, Option<PathBuf>), path: &Path) {
-    met.0 += 1;
-    met.1.get_or_insert_with(|| path.to_owned());
-}
-
 /// Why a folder met with as much in mind as a walk keeps isn't walked
 /// into: forgotten, one reached again by another name would be counted
 /// twice.
@@ -288,6 +284,8 @@ struct Walk<'a, F: Folders> {
     entered: HashSet<(u64, u64)>,
     /// How many folders were reached again, and the first.
     again: (u64, Option<PathBuf>),
+    /// How many were gone when opened or listed, and the first.
+    gone: (u64, Option<PathBuf>),
     stop: &'a dyn Fn() -> bool,
     places: Vec<Place>,
     /// Each clone met, by filesystem and number, with the place its
@@ -406,11 +404,8 @@ impl<F: Folders> Walk<'_, F> {
         path: &Path,
         device: u64,
     ) -> Result<(F::Folder, Vec<Entry>), Option<String>> {
-        // A folder gone since it was listed holds nothing, as a root
-        // that isn't there: nothing of it goes unsaid.
-        let gone = io::ErrorKind::NotFound;
-        let unread = |error: io::Error| (error.kind() != gone).then(|| error.to_string());
-        let inner = self.folders.open(folder, name).map_err(unread)?;
+        let opened = self.folders.open(folder, name);
+        let inner = opened.map_err(|error| self.unread(&error, path))?;
         if self.folders.device(&inner) != device {
             return Err(self.crossed(&inner));
         }
@@ -433,9 +428,21 @@ impl<F: Folders> Walk<'_, F> {
                 if is_wide(&error) {
                     passed(&mut self.unlisted, path);
                 }
-                Err(unread(error))
+                Err(self.unread(&error, path))
             }
         }
+    }
+
+    /// Why a folder that won't open or list isn't walked into: none
+    /// for one gone since it was listed, which holds nothing where it
+    /// was, as a root that isn't there, and is counted as gone, since
+    /// one moved meanwhile may lie where the walk has been.
+    fn unread(&mut self, error: &io::Error, path: &Path) -> Option<String> {
+        if error.kind() == io::ErrorKind::NotFound {
+            passed(&mut self.gone, path);
+            return None;
+        }
+        Some(error.to_string())
     }
 
     /// Walks `folder`, which `path` names and which holds `entries`,
@@ -580,47 +587,6 @@ fn unswapped(swap: &Path, why: &io::Error) -> String {
     )
 }
 
-/// What a walk says of the folders it didn't walk again, and of what
-/// it met with as much in mind as it keeps.
-fn passed_by<F: Folders>(walk: &Walk<'_, F>) -> Vec<String> {
-    let mut notes = Vec::new();
-    if let (met, Some(first)) = &walk.again {
-        notes.push(format!(
-            "{met} of the folders beneath the roots have the number of one walked before \
-             and weren't walked again, the first {}: a folder mounted at two places is \
-             counted where it was first met, and one that only shares a number is in no \
-             class",
-            first.display()
-        ));
-    }
-    if let (met @ 1.., bytes) = walk.forgot {
-        notes.push(format!(
-            "{met} times a file of several names or a clone's copy was met with {} files, \
-             clones and folders in mind, as many as a walk keeps: up to {} that such a \
-             file holds or such a copy shares is laid to no class, since one forgotten \
-             could be counted twice",
-            walk.most.minded,
-            crate::units::shown(bytes)
-        ));
-    }
-    if let (met @ 1.., Some(first)) = &walk.unwalked {
-        notes.push(format!(
-            "{met} of the folders beneath the roots weren't walked into, the first {}: \
-             {MINDFUL}",
-            first.display()
-        ));
-    }
-    if let (met @ 1.., Some(first)) = &walk.unlisted {
-        notes.push(format!(
-            "{met} of the folders beneath the roots weren't listed, the first {}: each \
-             holds more entries than the walk had room left to list at once, the folders \
-             above it held listed",
-            first.display()
-        ));
-    }
-    notes
-}
-
 /// Counts what of `classes` lies on the disk `on` through `folders`,
 /// as `who` (the guard that walks), `swaps` the swap files the kernel
 /// lists, which no class is laid: none where `stop` said to stop
@@ -665,6 +631,7 @@ pub fn count<F: Folders>(
         swapped,
         entered: HashSet::new(),
         again: (0, None),
+        gone: (0, None),
         stop,
         places: Vec::new(),
         clones: HashMap::new(),

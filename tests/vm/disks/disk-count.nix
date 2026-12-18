@@ -36,12 +36,14 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       };
     };
 
-    environment.systemPackages = [ pkgs.jq ];
-
-    jitsusama.disk-guard.count.disks = [
-      "/"
-      "/data"
-    ];
+    jitsusama.disk-guard.count = {
+      disks = [
+        "/"
+        "/data"
+      ];
+      # An hour no run of the test meets, so only the tests start a count.
+      at = "2100-01-01 03:00 UTC";
+    };
     jitsusama.disk-guard.settings.account = {
       classes = {
         "work in hand" = {

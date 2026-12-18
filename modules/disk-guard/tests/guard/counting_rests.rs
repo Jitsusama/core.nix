@@ -46,7 +46,7 @@ impl Run {
         Self {
             runs,
             listing: home.root.join("proc/locks"),
-            held: format!("1: FLOCK  ADVISORY  WRITE 4242 {major:02x}:{minor:02x}:{inode} 0 EOF\n"),
+            held: format!("1: FLOCK  ADVISORY  WRITE 1 {major:02x}:{minor:02x}:{inode} 0 EOF\n"),
         }
     }
 

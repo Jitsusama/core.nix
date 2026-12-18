@@ -2270,12 +2270,14 @@ name.
   the time. A rest lasts as long as the lock and no longer: the
   kernel lets a lock go with its last holder, so no age is asked of a
   holder that died, and a file left behind unlocked rests nothing.
-  Nothing else ends a rest but what ends the count: a night's hours,
-  the timer's span, or by hand the hand that asked. So whoever may
-  open a file named, or make one in a folder named, can hold every
-  count for as long as it keeps a lock there, and through a count at
-  rest the locks that count keeps: a machine names only files whose
-  lockers it trusts with that.
+  Beside a list of locks that stops reading, nothing else ends a rest
+  but what ends the count: a night's hours, the timer's span, or by
+  hand the hand that asked. So whoever may read a file named, or make
+  one in a folder named, can hold every count for as long as it keeps
+  a lock there, a shared one too, and through a count at rest the
+  locks that count keeps: to read a file is enough to lock it, so a
+  machine names only files and folders closed to every account it
+  doesn't trust with that.
   The count reads the kernel's list of locks (`/proc/locks`), once a
   second at most while it reads and each second while it rests, and
   opens none of the files: a lock it took to ask, even for a moment,
@@ -2285,11 +2287,15 @@ name.
   counts, a waiter's line and a lease don't, nor a lock the count's
   own process took, since a count that rested for its disk's lock
   would rest for itself, and a file is known by its device's two
-  numbers and its own. The list is read only while a file named
+  numbers and its own. Its own is told by the process's number, which
+  a lock whose taker has ended keeps in the list: a count handed that
+  number anew reads beside such a lock, one chance in as many
+  processes as the machine numbers. The list is read only while a file named
   stands, and once more where it names none, since the kernel lists a
   page at a time and can leave a held lock out of one reading; a look
-  reads 8 MiB of it at most, far more than a machine's locks come to,
-  and takes a longer list as one that won't read. A list that stops
+  reads it a line at a time to its end, however long, since a list
+  refused for its length would end every rest at the word of any
+  process that took locks enough on files of its own. A list that stops
   reading under a count at rest ends the rest, and the count says
   that and not that the lock let go. What ends a night's count ends one at rest within a second,
   and the line says what ended it. A count at rest keeps what it had
@@ -2572,10 +2578,15 @@ name.
   unread, couldn't read something beneath one or came to the most it
   keeps in mind, and a count of a disk's trees that left a root out as
   a link or read a disk it couldn't write to, whose notes say which,
-  so its classes hold more than it says. A folder gone between its
-  listing and its opening holds nothing and leaves a walk whole, as a
-  root that isn't there does: a count that rested for hours meets
-  many. A count says nothing of it otherwise, one kept before this
+  so its classes hold more than it says. A root reached through a
+  link is of no disk the count can tell without following it, so it
+  leaves every disk's count of trees short, not one's. A folder gone
+  between its listing and its opening holds nothing and leaves a walk
+  whole, as a root that isn't there does: a count that rested for
+  hours meets many. One moved meanwhile reads the same, and is
+  counted where it lies now only if the walk came there after, so a
+  note says how many were gone, with the first. A count says nothing
+  of being whole otherwise, one kept before this
   was said reads as whole, and a walk stood down is kept not at all.
   Both are in the file alone: the account's own words say neither. A
   disk not counted for thirty days has its count and

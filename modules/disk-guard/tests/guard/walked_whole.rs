@@ -44,8 +44,16 @@ fn a_walk_is_whole_only_where_it_read_all_it_was_asked_of() {
         .unlisted("/w/emptied", libc::ENOENT);
     let walked = count(&left, &declared, &[], 1, WHO, &|| false).unwrap();
     assert!(
-        walked.whole && walked.notes.len() == 1,
+        walked.whole,
         "a folder gone since it was listed left the walk short: {:?}",
+        walked.notes
+    );
+    // One moved meanwhile may lie where the walk had been, so how many
+    // were gone is said, with the first.
+    let gone = |note: &String| note.starts_with("2 of the folders") && note.contains("/w/emptied");
+    assert!(
+        walked.notes.iter().any(gone) && walked.notes.len() == 2,
+        "two folders gone since they were listed weren't said so: {:?}",
         walked.notes
     );
     // A folder beneath a root that won't list.

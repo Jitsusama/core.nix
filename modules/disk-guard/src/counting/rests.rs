@@ -31,11 +31,9 @@ const EVERY: Duration = Duration::from_secs(1);
 /// as one that goes on and not as a count that stopped.
 const REMINDS: u32 = 3600;
 
-/// The most of the kernel's list a look reads, which a machine's list
-/// is far short of at some sixty bytes a lock: a longer one is read no
-/// further, so no look holds more than this.
+/// The kernel's list of locks as a look reads it, a line at a time.
 #[cfg(target_os = "linux")]
-const LONGEST: u64 = 8 << 20;
+type Lines = Box<dyn Iterator<Item = io::Result<String>>>;
 
 /// The files `declared` stand for, each with what the kernel's list of
 /// locks names it by: a file as itself and a folder as every file
@@ -74,24 +72,20 @@ fn files(declared: &[PathBuf]) -> Vec<(PathBuf, (u32, u32, u64))> {
 /// The first of the files `declared` stand for that another process
 /// holds locked now, by the kernel's list of locks at `listing`, where
 /// one is: a lock this process took itself is none. The list is read
-/// only where a file stands to be asked after.
+/// only where a file stands to be asked after, and a line at a time,
+/// so a look holds one line of it however long it is: a list refused
+/// for its length would end every rest at the word of any process
+/// that took locks enough, on files of its own.
 ///
 /// # Errors
 ///
-/// Where a file stands to be asked after and the list won't read, or
-/// is longer than a look reads.
+/// Where a file stands to be asked after and the list won't read.
 #[cfg(target_os = "linux")]
 pub fn held(declared: &[PathBuf], listing: &Path) -> io::Result<Option<PathBuf>> {
-    let reads = || {
-        use std::io::Read;
-        let mut listed = String::new();
+    let reads = || -> io::Result<Lines> {
+        use std::io::BufRead;
         let file = std::fs::File::open(listing)?;
-        file.take(LONGEST + 1).read_to_string(&mut listed)?;
-        if u64::try_from(listed.len()).is_ok_and(|read| read <= LONGEST) {
-            Ok(listed)
-        } else {
-            Err(io::Error::other("it lists more locks than a look reads"))
-        }
+        Ok(Box::new(io::BufReader::new(file).lines()))
     };
     asked(&files(declared), &reads, std::process::id())
 }
@@ -104,7 +98,7 @@ pub fn held(declared: &[PathBuf], listing: &Path) -> io::Result<Option<PathBuf>>
 #[cfg(target_os = "linux")]
 fn asked(
     files: &[(PathBuf, (u32, u32, u64))],
-    reads: &dyn Fn() -> io::Result<String>,
+    reads: &dyn Fn() -> io::Result<Lines>,
     me: u32,
 ) -> io::Result<Option<PathBuf>> {
     if files.is_empty() {
@@ -112,8 +106,10 @@ fn asked(
     }
     let named: Vec<_> = files.iter().map(|(_, named)| *named).collect();
     for _ in 0..2 {
-        if let Some(found) = crate::linux::locked(&reads()?, &named, me) {
-            return Ok(files.get(found).map(|(path, _)| path.clone()));
+        for line in reads()? {
+            if let Some(found) = crate::linux::locked(&line?, &named, me) {
+                return Ok(files.get(found).map(|(path, _)| path.clone()));
+            }
         }
     }
     Ok(None)
@@ -257,7 +253,7 @@ mod tests {
     use super::{Rests, asked, held};
     use std::cell::{Cell, RefCell};
     use std::fs;
-    use std::io::{self, BufRead, BufReader};
+    use std::io::{self, BufRead, BufReader, Write};
     use std::os::unix::fs::MetadataExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -268,8 +264,14 @@ mod tests {
     const AT_ONCE: (Duration, u32) = (Duration::ZERO, u32::MAX);
 
     /// The line the kernel's list has for a lock of `kind` held on
-    /// `file`, or waited for where `waits`.
+    /// `file`, or waited for where `waits`, by process 1, which no
+    /// case is.
     fn line(file: &Path, kind: &str, waits: bool) -> String {
+        line_of(file, kind, waits, 1)
+    }
+
+    /// That line for a lock the process `taker` took.
+    fn line_of(file: &Path, kind: &str, waits: bool, taker: u32) -> String {
         let found = fs::metadata(file).unwrap();
         let (major, minor) = (
             rustix::fs::major(found.dev()),
@@ -277,7 +279,7 @@ mod tests {
         );
         let arrow = if waits { "-> " } else { "" };
         let inode = found.ino();
-        format!("1: {arrow}{kind}  ADVISORY  WRITE 4242 {major:02x}:{minor:02x}:{inode} 0 EOF\n")
+        format!("1: {arrow}{kind}  ADVISORY  WRITE {taker} {major:02x}:{minor:02x}:{inode} 0 EOF\n")
     }
 
     // Read as written: a device's two numbers in hex, the file's own
@@ -319,9 +321,10 @@ mod tests {
         let made = Cell::new(0);
         let reading = |named: &[&str]| {
             made.set(0);
-            let reads = || -> io::Result<String> {
+            let reads = || -> io::Result<super::Lines> {
                 made.set(made.get() + 1);
-                Ok((*named.get(made.get() - 1).unwrap_or(&"")).to_owned())
+                let listed = (*named.get(made.get() - 1).unwrap_or(&"")).to_owned();
+                Ok(Box::new(io::Cursor::new(listed).lines()))
             };
             (asked(&files, &reads, 1).unwrap(), made.get())
         };
@@ -332,10 +335,11 @@ mod tests {
     }
 
     // A folder named by mistake, as a store is, keeps no look listing
-    // it, and a list longer than a look reads is refused whole: half
-    // of one could end inside the line of a held lock.
+    // it. A list is read to its end however long, a line at a time:
+    // refused for its length, it ended every rest for as long as any
+    // process held locks enough on files of its own.
     #[test]
-    fn a_look_takes_only_so_many_of_a_folder_s_files_and_so_much_of_the_list() {
+    fn a_look_takes_only_so_many_of_a_folder_s_files_and_a_list_of_any_length() {
         let dir = tempfile::tempdir().unwrap();
         let wide = dir.path().join("wide");
         fs::create_dir(&wide).unwrap();
@@ -349,18 +353,20 @@ mod tests {
         );
         let (run, listing) = (dir.path().join("run"), dir.path().join("locks"));
         fs::write(&run, "").unwrap();
-        let most = usize::try_from(super::LONGEST).unwrap();
-        fs::write(&listing, " ".repeat(most)).unwrap();
+        // Some nine MiB of another file's locks before the one asked
+        // after, as 200,000 locks on bytes of a scratch file read.
+        let others = "9: POSIX  ADVISORY  WRITE 1 00:01:1 0 EOF\n".repeat(200_000);
+        fs::write(&listing, others.clone() + &line(&run, "FLOCK", false)).unwrap();
+        assert_eq!(
+            held(std::slice::from_ref(&run), &listing).ok(),
+            Some(Some(run.clone())),
+            "a lock held at the end of a long list"
+        );
+        fs::write(&listing, others).unwrap();
         assert_eq!(
             held(std::slice::from_ref(&run), &listing).ok(),
             Some(None),
-            "a list as long as a look reads"
-        );
-        fs::write(&listing, " ".repeat(most + 1)).unwrap();
-        let refused = held(std::slice::from_ref(&run), &listing).unwrap_err();
-        assert!(
-            refused.to_string().contains("more locks than a look reads"),
-            "a list one byte longer: {refused}"
+            "a long list that names no lock on the file"
         );
     }
 
@@ -380,7 +386,7 @@ mod tests {
         if let Some(file) = std::env::var_os(HOLDS) {
             let file = fs::File::open(file).unwrap();
             rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive).unwrap();
-            println!("{HOLDS}");
+            let _ = writeln!(io::stdout(), "{HOLDS}");
             let mut rest = String::new();
             let _ = io::stdin().read_line(&mut rest);
             return;
@@ -404,7 +410,7 @@ mod tests {
             .env(HOLDS, &file)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::inherit())
             .spawn()
             .unwrap();
         // Kept open until the other process ends, which says how its
@@ -456,8 +462,7 @@ mod tests {
             held(&declared, &listing).unwrap()
         };
         // The list's line for a lock this process took itself.
-        let ours =
-            line(&other, "FLOCK", false).replace(" 4242 ", &format!(" {} ", std::process::id()));
+        let ours = line_of(&other, "FLOCK", false, std::process::id());
         let unheld = [
             String::new(),
             line(&beside, "FLOCK", false),

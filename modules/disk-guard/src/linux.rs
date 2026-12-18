@@ -509,7 +509,8 @@ const LISTING_TRIES: usize = 3;
 /// give. A waiter's line holds nothing, and neither does a lease, nor
 /// a lock the process `me` took: a count holds its own disk's lock and
 /// its readers' while it reads, and one that rested for either would
-/// rest for itself. The list is read by root outside every namespace
+/// rest for itself. A lock whose taker has ended keeps the taker's
+/// number, so a count handed that number anew reads beside it. The list is read by root outside every namespace
 /// of processes: read from inside one it leaves out a lock whose taker
 /// has ended, as the program that took a lock for all it then started
 /// has.
