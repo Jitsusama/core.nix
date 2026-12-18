@@ -3743,8 +3743,13 @@ The lines are:
     one of a unit whose cell `fences` says runs in `"strict"`, or says
     nothing of, only where its table opens it to every cell, however
     fenced, so a cell that reads strangers' text is told no more on
-    a worker machine than at home. A unit whose source says, under
-    `stays`, the unit's first part after its source is opened so
+    a worker machine than at home. A unit of `cells` or `machines`,
+    which the node lists of itself and no list names, is told
+    whatever `fences` says of it, as it is open to every cell at
+    home; a node from before this names one in `shut` where
+    `fences` says `"fence"` or `"none"`, and tells it where
+    `fences` says `"strict"` or nothing. A unit whose source says,
+    under `stays`, the unit's first part after its source is opened so
     too, and a line of it is told only where the node's judge of
     what leaves its machine shows each session the unit's second
     part names to be the realm's work

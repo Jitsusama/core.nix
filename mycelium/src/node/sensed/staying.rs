@@ -33,7 +33,7 @@ use std::collections::BTreeMap;
 
 use super::{Shared, Tray};
 use crate::declared::Kind;
-use crate::sense::{Open, Unit};
+use crate::sense::{Open, Unit, kept};
 use crate::store::Store;
 use crate::wire::Reply;
 
@@ -49,9 +49,13 @@ pub(super) type Judging<'a> = (&'a BTreeMap<String, Kind>, &'a dyn Fn(&Unit) -> 
 /// and where it opens it to the strictest, for a strict cell or one
 /// with no fence said. One its source says stays here is opened no
 /// otherwise: what holds it back is judged at each line ([`leaves`]).
+/// One of a source the node lists of itself is told whatever the
+/// fence: no list names it, and the strictest fence opens it, so a
+/// looser cell held to the lists alone would be told less than a
+/// strict one.
 pub(super) fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
     match fences.get(&unit.to_string()) {
-        Some(Kind::None | Kind::Fence) => open.names(unit),
+        Some(Kind::None | Kind::Fence) => kept::reads(unit.source()) || open.names(unit),
         Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
     }
 }
