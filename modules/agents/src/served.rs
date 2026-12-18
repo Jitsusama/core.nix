@@ -83,10 +83,17 @@ pub const WHOLE: [&str; 8] = [
 /// that watch once the launcher is shut (Agents.qml's
 /// `landingDrawersAhead`), where nothing shows it, and a day in the
 /// place of its date; and while either shows, the launcher is open
-/// and its watch of the rows has no pace.
+/// and its watch of the rows has no pace. Nor do the talks: they read
+/// his talks and the inboxes alone (inputs.rs's `talks_served`), and
+/// either moving is made whole as soon as the floor lets it
+/// (weighed.rs's `Moved::More`), so no making between tells a watch of
+/// them anything. The map's page watches them alone, in no place and
+/// at no pace, for as long as it is open (local-sites' feed `agents`),
+/// and while that set the pace every making at rest was whole.
 pub fn costly(kind: &str, place: Option<&str>) -> bool {
     let here = place.is_none_or(|place| place == PLACE);
-    here && kind != crate::landed::DRAWER && WHOLE.contains(&kind)
+    let apart = [crate::landed::DRAWER, crate::inboxes::KIND];
+    here && !apart.contains(&kind) && WHOLE.contains(&kind)
 }
 
 /// What moved from `was` to `now`: the records that read differently,
@@ -523,13 +530,16 @@ mod tests {
     }
 
     // The shut launcher watches a landing's drawer by its key at no
-    // pace, and the places serve rows of their own.
+    // pace, the map's page watches the talks alone at none, and the
+    // places serve rows of their own.
     #[test]
     fn only_a_watch_of_what_a_whole_making_makes_here_sets_its_pace() {
         let asked = [
             ("row", Some(PLACE)),
             ("drawer", Some(PLACE)),
+            ("recent", None),
             ("talks", None),
+            ("talks", Some(PLACE)),
             ("row", Some("cell")),
             ("want", Some(PLACE)),
             ("landed-drawer", Some(PLACE)),
@@ -538,9 +548,12 @@ mod tests {
         ];
         assert_eq!(
             asked.map(|(kind, place)| costly(kind, place)),
-            [true, true, true, false, false, false, false, false],
-            "the rows, a drawer and the talks in every place do; a place's own row, a \
-             want, a landing's drawer, a day of Landed and a summary don't"
+            [
+                true, true, true, false, false, false, false, false, false, false
+            ],
+            "the rows, a drawer and Recent in every place do; the talks in any, a \
+             place's own row, a want, a landing's drawer, a day of Landed and a \
+             summary don't"
         );
         assert_eq!(LIGHT.iter().find(|kind| WHOLE.contains(kind)), None);
     }

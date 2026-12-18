@@ -3,17 +3,17 @@
  * config says it now.
  *
  * The work tool's own fetches follow it (`fetch-rules.ts`). So must a
- * provider that runs git with an exec of its own, as World's does:
- * when World's provider fetched a commit straight from origin, one
- * 4 to 6 GB walk ran outside the turn every other World fetch on the
+ * provider that runs git with an exec of its own, as a heavy checkout's does:
+ * when that provider fetched a commit straight from origin, one
+ * 4 to 6 GB walk ran outside the turn every other heavy fetch on the
  * machine waits for. Reading the rule here, rather than each provider
  * reading the config, keeps one reading of the section.
  *
  * A provider running the rule's words (`behindThrough`) on its own exec
- * takes the turn the rule names, which every World fetch waits for, but
+ * takes the turn the rule names, which every heavy fetch waits for, but
  * not the machine queue the work tool's fetches also wait in, nor its
  * clock: its own exec bounds the wait. And where a rule exits 75, as
- * World's does during a call, nothing ran, which a provider reads as
+ * a heavy checkout's does during a call, nothing ran, which a provider reads as
  * "not now" rather than as the commit missing.
  */
 

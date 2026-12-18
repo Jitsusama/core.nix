@@ -331,7 +331,14 @@ shipped and tested.
   process, so the hypha's own record and the stop are read again
   once it has answered. A live hypha's `tree-release`, and a
   forced one, hand over `say` alone, and the built-in provider
-  reads neither. `tree-adopt`'s
+  reads neither. Once its provider has answered, a `tree-release`
+  looks at the tree's folder before the hypha's record goes
+  (`verbs/tree-ended.ts`): where it still stands the tree is
+  refused as not released, its record kept for a second release to
+  name it by and the release noted as blocked, and the answer says
+  what the folder holds at its top and which provider to tell. A
+  hypha's pruning at its end still takes the provider's answer as
+  the tree gone. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -572,15 +579,20 @@ shipped and tested.
   the spawner's model and its first words in the one request; a
   resumable one is adopted from its log and told nothing, so a note
   beside it is refused, as is adopting a session still live. It goes
-  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`,
-  `machine`, `needs` and `command` are refused beside it, and so is a
-  hypha whose needs place it on another machine. A host that refuses
-  names its code; one that never answers, or answers something
-  unreadable, leaves the outcome unknown, and nothing is retried or
-  opened in its place. A dry run calls nothing. `reopen-sessions`
-  refuses `host`. An attended host's answer gives the words that
-  view the session: `mycelium --realm <realm> attach --host <key>
-  --session <id>`.
+  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`, `needs`
+  and `command` are refused beside it. A host runs sessions on its own
+  machine alone, so a `machine` beside it that names this machine is
+  taken as `host` alone, which the answer says, and stands where the
+  hypha's needs would, as a machine named with no host does. One
+  naming another machine is refused, as is a hypha whose needs place
+  it on another where the call names none: each refusal ends on
+  leaving `host` out to start there. A host that
+  refuses names its code; one that never answers, or answers
+  something unreadable, leaves the outcome unknown, and nothing is
+  retried or opened in its place. A dry run calls nothing.
+  `reopen-sessions` refuses `host`. An attended host's answer gives
+  the words that view the session: `mycelium --realm <realm> attach
+  --host <key> --session <id>`.
 - **Spawn into a host by default**: `spawnHost` in the config's
   `quest-workflow` section (`off`, the default, `attended` or
   `background`) sends a plain `inoculate` to that host as if it named
@@ -1070,7 +1082,7 @@ while it waits its turn leaves without running.
   outline says how to search for either of two words, and a
   hypha's list of its documents says each is read by `show`
   with its id.
-- A hypha a room wasn't given (`verbs/far.ts`): a room's own
+- A hypha a room wasn't given (`verbs/far/`): a room's own
   files are the hyphae it was given, and any other is kept by
   the machine the room hangs from. Where the machine names a
   node's worker socket and its files hold nothing by an id,
@@ -1129,6 +1141,15 @@ while it waits its turn leaves without running.
   the keeping machine's files say, are refused in words that
   name that machine and `hypha show ID`. On a machine that
   names neither a worker socket nor a realm nothing is asked.
+  `autolyse` and `regress` of such a hypha close nothing, since
+  whose work a hypha is can be judged only from what the machine
+  that keeps its record holds: its README, its sessions' logs
+  and its node's word on who asked their start. Their refusal
+  says, for each hypha named that this machine's files hold no
+  record of, the machine its node says keeps it and the cells
+  the mesh shows there, to ask one to close it by `mesh_send`
+  (`verbs/far/close.ts`); the node's no, its silence or a
+  machine that names no node is said in that place.
 - The gates are guards under the guard policy:
   `quest-record`, `quest-owned-fields` and
   `quest-plan-stage` block. `quest-document-read` and
@@ -1574,8 +1595,11 @@ how the place's cloud machines are laid out
 (`lib/internal/workplace/room.ts`): the root each keeps what its
 sessions share under, the bare repository there that marks one, any
 further folders under the root whose repositories pi's git accepts,
-each of plain parts, and the opening each cloud machine's name has,
-by which one is known from afar. Untold or unread, a machine goes by
+each of plain parts, the opening each cloud machine's name has, by
+which one is known from afar, and the path under each home folder by
+which the trees are reached, which names the folder a carry lays a
+heavy checkout's tree in and the trees a ledger names by their zone.
+Untold or unread, a machine goes by
 the layout the package held before a config could say
 (`lib/internal/room/layout-told-before.ts`), and the report says
 which. Told another root on a machine that layout marks, the report

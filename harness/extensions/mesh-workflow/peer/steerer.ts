@@ -85,6 +85,7 @@ import { fillPrompt } from "./fill-prompt.ts";
 import type { MeshState } from "./mesh.ts";
 import { createNoTurn } from "./no-turn.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
+import { keptPickTold } from "./steer-kept-told.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
@@ -341,6 +342,7 @@ export function createSteerer(m: MeshState) {
 		});
 		// Counted where no ask took it for a why the log keeps a count of.
 		countUntaken(m.pi, one, why);
+		keptPickTold(m, one, taken && !asLine);
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
@@ -574,6 +576,8 @@ export function createSteerer(m: MeshState) {
 		left = Promise.resolve();
 		putBack = undefined;
 		m.pausing.ahead(false);
+		// What a process before this one ended holding, before any look.
+		noTurn.handKept();
 		if (root === undefined) {
 			// No inbox holds a word for it, so whoever waits on its first
 			// read waits on nothing.

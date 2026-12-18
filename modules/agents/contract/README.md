@@ -1009,7 +1009,8 @@ On a cell's page as the daemon makes it today:
   not in capitals. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
-  `reads`: a stay on the drawer reads it, said by the ask the shell
+  `reads`: no stay on the drawer reads it, only a key of his, his Go To
+  the cell or his Talk showing the answer, said by the ask the shell
   sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
   writes that one as `drawer:cell:KELP01`. While a talk of his is still
   on its way it leads with You Asked and How It Went instead, the stage

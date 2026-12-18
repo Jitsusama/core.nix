@@ -91,8 +91,8 @@ export const GUARDS = {
 		name: "world-push-hooks",
 		class: "form",
 		description:
-			"Refuses a push of World with --no-verify, which skips dev's pre-push checks",
-		// A push reaches everyone on World, and there is one right form:
+			"Refuses a push of a heavy checkout with --no-verify, which skips its pre-push checks",
+		// A push reaches everyone on that checkout, and there is one right form:
 		// the same push without the flag.
 		defaultMode: "block",
 		groups: ["git"],

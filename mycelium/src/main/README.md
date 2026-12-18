@@ -69,6 +69,10 @@ than fewer, longer ones.
 - `node_awaited.rs`: how long a process a pinned key started waits
   on this machine's node, and what says no node serves at a socket
   yet.
+- `opened_for.rs`: a session on another machine opened through this
+  one for a key a hand pinned, of a machine that didn't make this
+  one: only where this machine's node joins it by a provider's
+  program, and told in one sentence whatever keeps it back.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build; and the run of `mycelium follow` itself,
@@ -112,6 +116,8 @@ than fewer, longer ones.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
+- `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
+  command says of a node from before a sprout asked it.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the
@@ -139,6 +145,10 @@ than fewer, longer ones.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
+- `unheld.rs`: what `mycelium holds ID` and `mycelium attach` say of
+  a hold that isn't held any more, how it ended and the last it
+  showed, and of the last start of its program that failed, which
+  `holds ID` says of a hold that stands too.
 - `worker_reads.rs`: which socket a read of the realm goes through
   where a session has no node socket of its own.
 - `timed.rs`: what `mycelium timings` takes and prints: how long

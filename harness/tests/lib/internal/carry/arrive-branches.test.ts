@@ -5,7 +5,7 @@
  */
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	branchesArrive,
@@ -20,7 +20,7 @@ import {
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { arrivals, SESSION } from "./support/arriving.ts";
+import { arrivals, fakeClock, heldBack, SESSION } from "./support/arriving.ts";
 import { leftOut } from "./support/bundled.ts";
 import {
 	bareOrigin,
@@ -36,6 +36,8 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 const { carried, arriveAt } = arrivals(made);
+
+const MIB = 1024 * 1024;
 
 /** Where each branch `branched` cut stood as its tree left. */
 type Tips = Record<"side" | "pushed" | "stacked" | "sent" | "main", string>;
@@ -639,6 +641,43 @@ describe("the other local branches of a tree that arrives", () => {
 			),
 		});
 	});
+
+	// Nothing takes their bundle where it lands later. The pace is from
+	// when the done file read, a minute in: a 20 MiB log four minutes in
+	// coming gives 100 MiB forty more, where the start's pace gives fifty.
+	it.each([
+		["made, where a slow share brings their bundle", 30, 30, /4 made here/],
+		["given up on, where it never comes", -1, 45, /2 not made/],
+	])(
+		"are waited for at the pace its session's file came at, and %s",
+		async (_, at, ends, branches) => {
+			const { from } = await carriedWithBranches();
+			const bundle = treeIn(from).others?.bundle ?? "-";
+			const file = basename(doneIn(from));
+			const done = JSON.parse(readFileSync(doneIn(from), "utf8"));
+			const log: string = done.sessionFile;
+			const sizes = { ...done.sizes, [log]: 20 * MIB, [bundle]: 100 * MIB };
+			writeFileSync(doneIn(from), JSON.stringify({ ...done, sizes }));
+			const lands = heldBack(from, [file, log, bundle]);
+			const clock = fakeClock((now) => {
+				if (now === 60_000) lands(file);
+				if (now === 5 * 60_000) lands(log);
+				if (now === at * 60_000) lands(bundle);
+			});
+
+			const { whole, said } = await arriveAt(
+				folder(made, "arriving"),
+				from,
+				clock,
+			);
+
+			expect(whole, "the arrival is whole").toBe(true);
+			expect(clock.now(), "when it went on").toBe(ends * 60_000);
+			expect(said.find((line) => line.kind === "tree")).toMatchObject({
+				branches: expect.stringMatching(branches),
+			});
+		},
+	);
 
 	it("passes on which stayed where it left as its done file's own words, on one line, bounded and in quotes they can't close", async () => {
 		const { origin, from } = await carriedWithBranches();

@@ -42,7 +42,7 @@ pub mod looked;
 pub mod one;
 mod persons;
 pub(super) mod surface;
-mod unit;
+pub(super) mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, signed_in, unnamed};
 use unit::agents_unit;

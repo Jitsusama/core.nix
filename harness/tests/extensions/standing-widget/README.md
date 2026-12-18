@@ -29,6 +29,12 @@ machines are kept as holding.
 `reading-whose-line.test.ts` shows that reading is nobody's line on
 the roads a log is read some other way: a pi host's held log, a
 client's words over RPC and compaction of the answer that held it.
+`whole.test.ts` holds what the strip says by itself of the whole of
+a session's hypha: how far its landings came in the count's words,
+what its record holds open in the Open row's, each from the
+machine's records, and the clock a session reads them on.
+`whole-wiring.test.ts` drives both onto the strip through pi's
+events, in a window whose session said nothing.
 `outgrown-wiring.test.ts` drives the signs that a session's work has
 outgrown it through pi's events: told after a `standing` call's
 answer once a sign holds, again only after three compactions or a

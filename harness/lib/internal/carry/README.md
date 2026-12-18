@@ -104,6 +104,13 @@ a session may have left with its node not seeing it go, by one look
 at every hypha's handover and at what is staged, and
 `left.ts` for whether each session this machine holds left it by a
 carry, which whoever would stop the machine asks,
+`left-record.ts` for the one record a machine keeps of a session
+that left it, beside its done file (`<session>.left.json`): where it
+went, what its landing says it holds, what stayed here that is
+needed, and each thing that keeps it from being whole elsewhere, by
+name, which `pi-carry left` says of a session gone,
+`left-own-handover.ts` for what lies under a scratch's own
+`handover` that no carry takes, which that record names,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -141,7 +148,9 @@ commits its bundle left out,
 cloned from a twin, its objects linked or sent as one pack where git
 can't link them, `other-paths.ts` for the other names a disk mounted
 twice gives a folder, `origin-view.ts`, `room-tree.ts`,
-`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
+`room-store.ts`, `room-takes.ts`, `left-here.ts` for a branch that
+stands where its session's own leaving of this machine left it,
+which gives way to the one that comes back, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
 a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `tree-mark.ts` for the mark a room's tree bears in its folder, naming
@@ -203,13 +212,17 @@ for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname
-is another),
+is another, `settle-recorded.ts` for that settle with the record of
+how its session left written as it ends, and the one line said of
+it),
 an ended hypha's scratch taken away where its node couldn't empty it
 (`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
 owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
-`above.ts`)
-and what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
-`timings.ts`). Split into folders, the leaving and arriving sides
+`above.ts`),
+what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
+`timings.ts`)
+and where pi-carry keeps its own compiled code between its starts
+(`compiled-kept.ts`). Split into folders, the leaving and arriving sides
 would each need the other's folder to read what the done file holds.

@@ -42,8 +42,10 @@ nothing. Neither needs a file a session lays, so both hold when no cell keeps on
 One `unreachable` is a cell this node can't see now, which says nothing of how it stands
 where it runs: it holds its quest for half an hour from when it went out of reach, so a
 machine a minute off the network names nothing unheld, and holds nothing after that. One
-its node says parked holds nothing however it stands: it runs no longer. The record says
-which a cell is and where.
+its node says parked holds nothing however it stands, with one case apart: a cell that
+parked before its machine went out of reach is a dormant one whose machine's node is
+starting again, so for that same half hour it is listed with the dormant, as it was. The
+record says which a cell is and where.
 
 The record opens with its counts and what it was read from. Its parts follow, each headed at
 the margin by a figure, as `1. APICAL OR VEGETATIVE: ...`, which is where `open-work` ends the

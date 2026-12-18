@@ -1,12 +1,12 @@
 /**
  * Types for push-hooks.mjs, which node runs directly as every git hook
- * of a shell pushing World, and the queue places the wrappers of.
+ * of a shell pushing a heavy checkout, and the queue places the wrappers of.
  */
 
 /** The variable holding how many git settings came before ours. */
 export const PRIOR_VARIABLE: string;
 
-/** The variable a push sets to 1 to leave out World's stale-cutoff hook alone. */
+/** The variable a push sets to 1 to leave out the stale-cutoff hook alone. */
 export const SKIP_STALE_VARIABLE: string;
 
 /** The hook names git runs from a local repository's hooks folder. */

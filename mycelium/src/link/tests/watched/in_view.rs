@@ -52,7 +52,15 @@ async fn kestrel_telling_skiff() -> Telling {
     let mut lines = BufReader::new(reading).lines();
     says(&mut writing, &SKIFF.opening(&[], "lane-1")).await;
     until(&held.kestrel, |store| standing(store, "lane-1")).await;
-    let first = told_now(&held.kestrel, &mut lines, "zulu-0").await;
+    // Kestrel first says `0e50` once its node has answered who
+    // started it, and a session started ahead of that answer would
+    // go before it, so `0e50` is read for and the mark started after.
+    let mut first = heard_until(
+        &mut lines,
+        |frame| matches!(frame, Frame::Presence { session, .. } if session == "0e50"),
+    )
+    .await;
+    first.extend(told_now(&held.kestrel, &mut lines, "zulu-0").await);
     assert_eq!(
         steps(&first),
         ["reads"],

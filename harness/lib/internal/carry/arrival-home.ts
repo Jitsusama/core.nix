@@ -478,6 +478,32 @@ function wordsSince(
 }
 
 /**
+ * The word a worker said home last of `session`'s arrival, in the
+ * hypha's scratch at `scratch`, that answers the carry whose done
+ * file was written at `carried`, with the worker that said it: what
+ * the machine a session left is handed of its landing where the two
+ * are home and a worker. Nothing where no word counts, as
+ * {@link arrivalSaidHome} says one does.
+ */
+export function landingSaidHome(
+	scratch: string,
+	session: string,
+	carried: number,
+	now: number,
+): { readonly on: string; readonly arrival: unknown } | undefined {
+	let latest: { at: number; on: string; arrival: unknown } | undefined;
+	const words = wordsSince(scratch, session, carried, now);
+	for (const { worker, at, word } of words) {
+		if (latest === undefined || at > latest.at) {
+			latest = { at, on: worker, arrival: word };
+		}
+	}
+	return latest === undefined
+		? undefined
+		: { on: latest.on, arrival: latest.arrival };
+}
+
+/**
  * Whether any worker said home, in the quest's scratch at `scratch`,
  * that a pi started there on `session` since the carry whose done file
  * was written at `carried`: that its arrival is under way, or came

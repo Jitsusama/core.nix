@@ -52,6 +52,7 @@ export interface OfferParams {
 	person?: string;
 	noticeKind?: SaidNoticeKind;
 	undo?: string;
+	wrong?: string;
 	handed?: boolean;
 	reviewers?: string[];
 	labels?: string[];

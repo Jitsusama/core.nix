@@ -8,6 +8,9 @@
 /** The birth every stat says while it is set; the disk's own while it is not. */
 export const born: { at?: number } = {};
 
+/** How many stats went off the thread, for a test of where a reader takes its own. */
+export const stats = { off: 0 };
+
 /** A stat's answer, saying the birth a test set. */
 function said<S extends { birthtimeMs: number }>(seen: S): S {
 	if (born.at !== undefined) seen.birthtimeMs = born.at;
@@ -26,6 +29,9 @@ export function onThread(
 export function offThread(
 	real: typeof import("node:fs/promises"),
 ): typeof import("node:fs/promises") {
-	const stat = async (path: string) => said(await real.stat(path));
+	const stat = async (path: string) => {
+		stats.off += 1;
+		return said(await real.stat(path));
+	};
 	return { ...real, stat: stat as typeof real.stat };
 }

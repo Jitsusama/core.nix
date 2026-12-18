@@ -280,7 +280,7 @@ describe("what a quest has on this machine", () => {
 		// A World dev-tree stands as trees/<name>/src, its git in src, while
 		// the quest's README names trees/<name>, as tree-add writes it
 		// (0FX11G's and MZ5YL7's carries, 27 November).
-		const world = join(at.root, "world", "trees", "dev");
+		const world = join(at.root, "wharf", "trees", "dev");
 		mkdirSync(join(world, "src", ".git"), { recursive: true });
 		const own = join(at.root, "trees", "own");
 		mkdirSync(join(own, ".git"), { recursive: true });

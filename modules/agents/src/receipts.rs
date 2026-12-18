@@ -119,6 +119,14 @@ fn is_a_shells(id: &str) -> bool {
     sent(id).1 < SHELLS_UNDER
 }
 
+/// When the person gave the answer whose talk is `id`, by its
+/// shell's clock as it minted that id. None for a talk of a
+/// daemon's minting, which names the moment of a handing.
+pub fn answered_at(id: &str) -> Option<i64> {
+    let at = is_a_shells(id).then(|| sent(id).0)?;
+    i64::try_from(at).ok().filter(|at| *at > 0)
+}
+
 /// How one answer went, as its session said it on its talk's lines.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Went {

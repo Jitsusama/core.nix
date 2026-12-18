@@ -155,8 +155,13 @@ impl Held {
     /// it did, its presence too but for its `at`, and its own `at` is its
     /// presence's. A session's own `at` said otherwise moves, as a closed
     /// session's end is read from it; records whole or gone always move.
+    /// The node names `gone` in every change, empty where none went, so
+    /// an empty one is read as none said: read as one gone, no answer on
+    /// the wire would ever say a session again.
     pub fn says_again(&self, answer: &Value) -> bool {
-        if answer.get("records").is_some() || answer.get("gone").is_some() {
+        let none_gone = |gone: &Value| gone.as_array().is_some_and(Vec::is_empty);
+        let gone = answer.get("gone").is_some_and(|gone| !none_gone(gone));
+        if answer.get("records").is_some() || gone {
             return false;
         }
         let Some(changes) = answer.get("changed").and_then(Value::as_array) else {

@@ -1581,20 +1581,18 @@ that made the two by none where that machine hears of the carry
 neither way; an attachment past a worker's sizes stays where it was
 written.
 
-A lane a worker's session sprouts of its own quest on a worker
-beside it, where that worker's node is one from before this, is
-brought the record the same way and on the same two words: the
-worker that sprouts it gives the quest to write for the lane, and
-the worker it begins on holds the quest on that worker's word
-before the lane starts (A Link). No handover crosses for it. Only
-such a node begins such a lane, since a quest takes no second
-session (The Worker Socket, a sprout's `quest`). What a lane begun
-so writes of
-the quest reaches the machine that made the two once that machine
-gives the worker it runs on the quest, which it does on hearing of
-the gift from the worker that sprouted it, told as a carry that
-left that worker (Carrying a Quest). Known wrong: it reaches the
-worker that sprouted it by no road but that machine.
+A lane a worker's session sprouts into a ramus of its quest on a
+worker beside it, asking that the worker be given the ramus (The
+Worker Socket, a sprout's `give`), is brought the record the same
+way and on the same two words: the worker that sprouts it gives
+the ramus to write for the lane, and the worker it begins on holds
+the ramus on that worker's word before the lane starts (A Link).
+No handover crosses for it. What the lane writes of the ramus
+reaches the machine that made the two once that machine gives the
+worker it runs on the ramus, which it does on hearing of the gift
+from the worker that sprouted it, told as a carry that left that
+worker (Carrying a Quest). Known wrong: it reaches the worker that
+sprouted it by no road but that machine.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
@@ -2119,6 +2117,11 @@ A change found while hearing the other end is said at the next look:
   can't see. So once its own taking of the scratch has ended,
   whatever came of it, the node asks that account to take what is
   left, with `pi-carry shed`, by the quest's id and never a path.
+  The node's own taking closes nothing to that account. A folder it
+  makes writable so as to empty it gains its owner's bits and loses
+  none, so a scratch whose own folder is the node's, as one where a
+  link laid the first file is, stays open to the group by which that
+  account works in it.
   Whether its machine is such a one, the process that sweeps
   judges for itself, by whether another account than its own
   keeps the machine's folder of scratches: the end of a link
@@ -2130,7 +2133,11 @@ A change found while hearing the other end is said at the next look:
   scratch only
   listed is asked of again at once; one that stays, or whose
   removal is unfinished, a minute on; and after five asks the log
-  says that it stays and why, and it is asked of no more. The asks
+  says that it stays and why, and it is asked of no more. One that
+  stays while the machine holds a session of the quest, under
+  which that account lets nothing go, is asked of afresh, five
+  asks more at the most, once the link reads that session gone.
+  The asks
   are kept in memory alone, that of the process that swept, so a
   node started afresh, or a link that ended, asks of no quest it
   stopped sharing before.

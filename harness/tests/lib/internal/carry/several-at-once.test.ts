@@ -23,6 +23,8 @@ interface Held {
 /** How a piece is shaped; one left bare goes with any. */
 interface Shape {
 	readonly together?: boolean;
+	/** How many of those that name a number go at once. */
+	readonly atMost?: number;
 }
 
 /** Resolves once everything the last end set off has run. */
@@ -48,6 +50,7 @@ function doing(shapes: readonly Shape[], most: number, deafAt?: number) {
 		return {
 			piece: {
 				together: shape.together ?? true,
+				atMost: shape.atMost,
 				work: () => {
 					began.push(index);
 					return ended;
@@ -95,6 +98,51 @@ describe("pieces of work done several at a time", () => {
 		expect(work.began, "begun once one ended").toEqual([0, 1, 2]);
 
 		await work.end(0);
+		await work.end(2);
+		await work.end(3);
+		await work.done;
+		expect(work.began).toEqual([0, 1, 2, 3]);
+	});
+
+	it("starts no more of those held to fewer than they name, and those after that name none", async () => {
+		const few = { atMost: 2 };
+		const work = doing([few, few, few, {}, few, {}], 5);
+		await settled();
+		expect(work.began, "begun at first").toEqual([0, 1, 3, 5]);
+
+		await work.end(3);
+		expect(work.began, "begun once one that names none ended").toEqual([
+			0, 1, 3, 5,
+		]);
+
+		await work.end(0);
+		expect(work.began, "begun once one held to fewer ended").toEqual([
+			0, 1, 3, 5, 2,
+		]);
+
+		for (const index of [1, 2, 5]) await work.end(index);
+		await work.end(4);
+		await work.done;
+		expect(work.heard.map((line) => line.split(" ")[0])).toEqual([
+			"0",
+			"1",
+			"2",
+			"3",
+			"4",
+			"5",
+		]);
+	});
+
+	it("starts none past one that goes alone, though a piece held to fewer waits before it", async () => {
+		const few = { atMost: 1 };
+		const work = doing([few, few, { together: false }, {}], 4);
+		await settled();
+		expect(work.began, "begun at first").toEqual([0]);
+
+		await work.end(0);
+		await work.end(1);
+		expect(work.began, "begun once those before it ended").toEqual([0, 1, 2]);
+
 		await work.end(2);
 		await work.end(3);
 		await work.done;

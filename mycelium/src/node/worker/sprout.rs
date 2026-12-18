@@ -30,7 +30,9 @@ mod beside;
 mod cut_here;
 mod early;
 mod emptied;
+mod ended_first;
 mod ends_with;
+mod gives;
 mod lanes;
 pub(super) mod maker;
 mod placed;
@@ -62,14 +64,14 @@ use within::{asks_none, folder_within};
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
 /// runs in, while it is still the one that connected ([`own::asker_hold`]),
-/// in the strict fence on this machine, or the agent
-/// fence where it is a worker and the hold is one the node says is looser
-/// than strict ([`fenced_as`]), through the node's own start, so its
-/// limits, the person's stop and the machine's most sessions hold it as
-/// they hold any agent's start; or why not, in one line. It waits for no
-/// room: one refused now is refused. A lane begun here is answered once a
-/// session of it is present, with that session's address, or with none
-/// where none is present by the time its answer must leave
+/// in the strict fence on this machine, or the agent fence where it is a
+/// worker and the hold is one the node says is looser than strict
+/// ([`fenced_as`]), through the node's own start, so its limits, the person's
+/// stop and the machine's most sessions hold it as they hold any agent's
+/// start; or why not, in one line. It waits for no room: one refused now is
+/// refused. A lane begun here is answered once a session of it is present,
+/// with that session's address, or with none where none is present by the time
+/// its answer must leave; one whose hold ended first is refused, saying how
 /// ([`below::present`]). Its start says how the asking hold stood and what
 /// was said typed ([`stood`]), and its seed holds the models its asker said
 /// the person named and its kind of work. One that names no quest to work,
@@ -85,14 +87,15 @@ use within::{asks_none, folder_within};
 /// the machine that made this one is asked of it so too, strict and with no
 /// repository ([`maker`]). One that names a hypha a session this node
 /// holds extends, its asker's own among them, starts nothing
-/// ([`Shared::lane_extended`]). With the lane it says the fence it
-/// declared for the lane's start.
+/// ([`Shared::lane_extended`]). One that asks it has the machine its lane
+/// lands on given the hypha it names first, or starts nothing ([`gives`]).
+/// With the lane it says the fence it declared and if it has no repository.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: &Sprouting,
-) -> Result<(Started, crate::placement::FenceKind), String> {
-    let taken_up = tokio::time::Instant::now();
+) -> Result<(Started, (crate::placement::FenceKind, bool)), String> {
+    let (taken_up, by_name) = (tokio::time::Instant::now(), asked.once.is_some());
     // Held to what a sprout may say before its asker's hold is read.
     let (words, names) = early::judged(asked, (&shared.realm, &shared.machine))?;
     shared.lane_extended(names.1, asked.once.as_deref())?;
@@ -117,7 +120,7 @@ pub(super) async fn sprout<S: Store>(
     let apart = told_apart(shared, &session.id, beside);
     let (command, hashed) = lane(who, names, words, (own, apart), told);
     let needs = std::iter::once(Need::Machine(on));
-    let start = Start {
+    let mut start = Start {
         work: Work {
             needs: needs.chain(asked.needs.iter().cloned()).collect(),
             prefers: Vec::new(),
@@ -159,14 +162,15 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
+    let gift = gives::gift(shared, &session, (asked, names.1), &mut start).await?;
     let began = match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
-                Ok(below::present(shared, &session.address, *started, taken_up).await)
+                below::present(shared, &session.address, *started, (taken_up, by_name)).await
             } else {
-                beside::present(shared, &session.address, *started).await
+                beside::present(shared, &session.address, *started, by_name).await
             }
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
@@ -175,7 +179,8 @@ pub(super) async fn sprout<S: Store>(
             Err(why)
         }
     };
-    began.map(|lane| (lane, fence))
+    let began = gift.settled(shared, began).await;
+    began.map(|lane| (lane, (fence, own)))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:

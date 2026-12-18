@@ -190,4 +190,25 @@ in
           ${sessionPi}/bin/pi ${harness}
         touch $out
       '';
+
+  # A session's pi reads the harness's extensions as its build built
+  # them, a few files in place of thousands, and has them register what
+  # their source registers. The harness's build holds this of plain pi
+  # alone, whose loader runs each extension's modules apart; a session's
+  # runs a keyed package's modules once for all of its extensions, in its
+  # own order and over its own cache, so a built file it ran other than
+  # the source would lose a session a tool or a handler on every machine
+  # while every other check passed. The harness's own script holds it,
+  # given the session's pi, on a copy of what was made ahead.
+  pi-windowed-loads-the-built-harness-as-its-source =
+    pkgs.runCommandLocal "pi-windowed-loads-the-built-harness-as-its-source" { }
+      ''
+        mkdir -p starts/home starts/tmp
+        cp -rT --no-preserve=mode ${harness}/.jiti starts/tmp/jiti
+        ${lib.getExe pkgs.bash} ${../harness-whole/built-registers-as-source.sh} \
+          ${lib.getExe harness.nodejs} ${../harness-whole/registered.mjs} \
+          ${sessionPi}/lib/node_modules/pi-monorepo ${harness} ${harness.sourceManifest} \
+          "$PWD/starts"
+        touch $out
+      '';
 }

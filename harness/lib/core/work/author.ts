@@ -172,7 +172,7 @@ export type Repointed =
  * is made as new.
  *
  * `work tree` on a new branch makes it at the start a recent fetch left,
- * and on 19 November one so made on World sat at a stale main. Asking
+ * and on 19 November one so made on a heavy checkout sat at a stale main. Asking
  * `work branch` for the same name from `origin/main` then failed on git's
  * "a branch named ... already exists" however fresh the fetch, so the
  * branch could never reach the new base. Asking for a branch by a name
