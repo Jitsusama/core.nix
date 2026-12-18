@@ -16,9 +16,9 @@ The parts of `../holder.rs` kept apart from it:
   program fails: it keeps what it tried, the program and never the
   words, and where the command that failed was named for it, starts
   the command its record held before, where that names the same
-  session, parking only where that fails too. A start that leaves
-  it parked is said in the journal once, with the folder and the
-  system's error.
+  session and is no arrival that lands parked, parking only where
+  that fails too. A start that leaves it parked is said in the
+  journal once, with the folder and the system's error.
 - `proxy.rs`: where the agents' proxy's socket is, the one agent a
   held program may sign with: in the runtime folder the person's
   environment names, else the holder's own.
