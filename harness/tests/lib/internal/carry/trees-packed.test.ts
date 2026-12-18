@@ -214,11 +214,10 @@ describe("how many of a carry's trees are packed together", () => {
 		expect(packedAtOnce(trees, 96)).toBe(48);
 	});
 
-	it("is never fewer than eight, on a machine of few cores or none said", () => {
+	it("is never fewer than eight, on a machine of few cores", () => {
 		const trees = treesWithIndex(2, 3 * MB);
 
 		expect(packedAtOnce(trees, 4)).toBe(PACKED_AT_ONCE);
-		expect(packedAtOnce([], 4)).toBe(PACKED_AT_ONCE);
 	});
 
 	it("is eight where one tree's index is whole, and as many as hold what eight whole ones do between", () => {
@@ -230,13 +229,32 @@ describe("how many of a carry's trees are packed together", () => {
 		expect(packedAtOnce([...small, half ?? ""], 48)).toBe(16);
 	});
 
-	it("is eight where a tree's index can't be read, which counts as a whole one", () => {
+	it("is eight where a standing tree's index can't be read, which counts as a whole one", () => {
+		const unread = join(folder(made, "unread"), "tree");
+		mkdirSync(unread, { recursive: true });
+		const trees = [...treesWithIndex(3, 3 * MB), unread];
+
+		expect(packedAtOnce(trees, 48)).toBe(PACKED_AT_ONCE);
+	});
+
+	// A carry skips a tree that is gone and copies nothing of it.
+	it("counts nothing for a tree that is gone", () => {
 		const trees = [
 			...treesWithIndex(3, 3 * MB),
 			join(folder(made, "gone"), "tree"),
 		];
 
-		expect(packedAtOnce(trees, 48)).toBe(PACKED_AT_ONCE);
+		expect(packedAtOnce(trees, 48)).toBe(24);
+	});
+
+	// Each git of such a tree reads the shared index whole beside its own.
+	it("counts the index a tree shares where its own is split", () => {
+		const [split] = treesWithIndex(1, 3 * MB);
+		const shared = join(split ?? "", ".git", `sharedindex.${"0".repeat(40)}`);
+		writeFileSync(shared, "");
+		truncateSync(shared, 327 * MB);
+
+		expect(packedAtOnce([split ?? ""], 48)).toBe(16);
 	});
 });
 

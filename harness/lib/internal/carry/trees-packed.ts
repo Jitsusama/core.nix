@@ -20,13 +20,14 @@
  * And eight at a time was every carry's bound, whatever its trees
  * hold. That day a session left a cloud room with twenty trees the
  * work tool cut, each with an index of 2.7 MB: packing them, then
- * still one after another, took 9.9 of its move's 31 seconds. The gits a packing runs, run for those
- * twenty on that room of 48 cores, took 6.1 seconds in line, 1.0
- * eight at a time and 0.4 all at once. So how many go together is
- * read from the trees ({@link packedAtOnce}).
+ * still one after another, took 9.9 of its move's 31 seconds. The
+ * gits a packing runs, run for those twenty on that room of 48
+ * cores, took 6.1 seconds in line, 1.0 eight at a time and 0.4 all
+ * at once. So how many go together is read from the trees
+ * ({@link packedAtOnce}).
  */
 
-import { statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { namedGitFolder } from "../sandbox/tree-git.ts";
@@ -50,14 +51,21 @@ export const PACKED_AT_ONCE = 8;
 const WHOLE_INDEX = 660 * 1024 * 1024;
 
 /**
- * The bytes of the index git keeps for the tree at `path`: a whole
- * one's where it can't be read, so a tree nothing is known of counts
- * as the largest.
+ * The bytes of the index git keeps for the tree at `path`, with the
+ * largest index it shares where it is split, which each git of the
+ * tree reads whole beside it. None for a tree that is gone, which a
+ * carry skips and copies nothing of; a whole one's where the tree
+ * stands and its index can't be read, so a tree nothing is known of
+ * counts as the largest.
  */
 function indexBytes(path: string): number {
+	if (!existsSync(path)) return 0;
 	try {
 		const git = namedGitFolder(path) ?? join(path, ".git");
-		return statSync(join(git, "index")).size;
+		const shared = readdirSync(git)
+			.filter((name) => name.startsWith("sharedindex."))
+			.map((name) => statSync(join(git, name)).size);
+		return statSync(join(git, "index")).size + Math.max(0, ...shared);
 	} catch {
 		// No index where one is looked for: counted as a whole one.
 		return WHOLE_INDEX;
@@ -73,6 +81,13 @@ function indexBytes(path: string): number {
  * fewer than that many. So trees with an index of megabytes all go
  * at once on a large machine, and those with a whole one go eight at
  * a time as they did.
+ *
+ * What it doesn't bound: each index is read once, before any tree
+ * is packed, so one a session's command grows meanwhile is copied at
+ * its new size; neither memory nor the size of a tree's changes is
+ * weighed, as neither was at eight; and it is one carry's count,
+ * with no ceiling but the machine's cores and nothing shared with
+ * another carry leaving the same machine.
  */
 export function packedAtOnce(
 	paths: readonly string[],

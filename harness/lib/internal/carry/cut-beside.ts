@@ -157,7 +157,10 @@ interface Here {
  * `cores`, since each keeps a core busy as git writes its files; a
  * tree past them is made alone once they stand. Until 18 December
  * they were eight at the most, and a session that landed with twenty
- * that day made twelve of them in line.
+ * that day made twelve of them in line. Its cost: an arrival killed
+ * as its trees are given their files leaves as many cut and empty
+ * as it made together, where it left eight, each for the next
+ * arrival to refuse as it refused those.
  *
  * It only reads, so every tree is asked at once, and the checkout is
  * looked for once for the trees of one origin in one folder, rather

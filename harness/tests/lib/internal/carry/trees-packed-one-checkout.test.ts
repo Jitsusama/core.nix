@@ -8,10 +8,9 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts";
@@ -28,15 +27,27 @@ import {
 } from "./support/machines.ts";
 import { roomOf, TREES } from "./support/room.ts";
 
+/** The cores every case's machine says it has: half of them is more than eight. */
+const CORES = 24;
+
+// Whatever machine runs the cases, so a bound of eight fails on each.
+vi.mock("node:os", async (actual) => ({
+	...(await actual<typeof import("node:os")>()),
+	availableParallelism: () => CORES,
+}));
+
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
 /**
- * How long the first tree's first git is held for the others' to be
- * asked, at most: far past what eight take on a busy machine, and
+ * How long each tree's first git is held for the others' to be
+ * asked, at most: far past what twelve take on a busy machine, and
  * waited out only where they never come.
  */
 const HELD_MS = 20_000;
+
+/** How long a tree past those awaited has to be named, were one to be. */
+const ONE_MORE_MS = 250;
 
 /**
  * A room, a checkout under its home, and `count` worktrees of that
@@ -58,24 +69,28 @@ async function worktreesOnRoom(count: number) {
 }
 
 /**
- * An exec that holds the first git naming one of `trees` until a git
- * has named each of them, or `HELD_MS` have passed, and says how many
- * had been named by then.
+ * An exec that holds each tree's first git until a git has named
+ * `enough` of `trees`, or `HELD_MS` have passed, and says how many
+ * had been named by then: none ends meanwhile, so none is named in
+ * the place of one that ended, and a tree named past `enough` is
+ * counted too once a moment more has passed.
  */
-function heldUntilEachIsAsked(trees: readonly string[]) {
+function heldUntilAsked(trees: readonly string[], enough: number) {
 	const asked = new Set<string>();
 	let together = 0;
-	let held = false;
+	let opened: Promise<void> | undefined;
+	const open = async (): Promise<void> => {
+		const until = Date.now() + HELD_MS;
+		while (asked.size < enough && Date.now() < until) await later(5);
+		await later(ONE_MORE_MS);
+		together = asked.size;
+	};
 	const through: Exec = async (command, args) => {
 		const tree = treeNamed(args);
-		if (tree !== undefined && trees.includes(tree)) {
+		if (tree !== undefined && trees.includes(tree) && !asked.has(tree)) {
 			asked.add(tree);
-			if (!held) {
-				held = true;
-				const until = Date.now() + HELD_MS;
-				while (asked.size < trees.length && Date.now() < until) await later(5);
-				together = asked.size;
-			}
+			opened ??= open();
+			await opened;
 		}
 		return exec(command, args);
 	};
@@ -84,10 +99,11 @@ function heldUntilEachIsAsked(trees: readonly string[]) {
 
 describe("worktrees of one checkout carried away from a cloud room", () => {
 	it("are packed while one another are, each with its own commits and changes", async () => {
-		// More than the eight every carry packed together until 18 December.
-		const count = PACKED_AT_ONCE + 2;
+		// More than the eight every carry packed together until 18 December,
+		// and one more than half the cores, which are all that go together.
+		const count = CORES / 2 + 1;
 		const { room, trees, heads } = await worktreesOnRoom(count);
-		const held = heldUntilEachIsAsked(trees);
+		const held = heldUntilAsked(trees, CORES / 2);
 		const into = join(folder(made, "scratch"), QUEST, "handover", "room");
 
 		const away = await carryAway({
@@ -100,12 +116,10 @@ describe("worktrees of one checkout carried away from a cloud room", () => {
 			room,
 		});
 
-		expect(held.together(), "trees being packed together").toBe(
-			Math.max(
-				PACKED_AT_ONCE,
-				Math.min(count, Math.floor(availableParallelism() / 2)),
-			),
+		expect(CORES / 2, "more than every carry's eight").toBeGreaterThan(
+			PACKED_AT_ONCE,
 		);
+		expect(held.together(), "trees being packed together").toBe(CORES / 2);
 		expect(
 			away.trees.map((one) => [one.kind, one.path]),
 			"each carried, in the order given",
@@ -136,8 +150,8 @@ describe("worktrees of one checkout carried away from a cloud room", () => {
 	}, 60_000);
 
 	it("are read for what stays while one another are", async () => {
-		const { room, trees } = await worktreesOnRoom(3);
-		const held = heldUntilEachIsAsked(trees);
+		const { room, trees } = await worktreesOnRoom(CORES / 2 + 1);
+		const held = heldUntilAsked(trees, CORES / 2);
 
 		const said = await whatStaysUnsaid({
 			exec: held.through,
@@ -149,7 +163,7 @@ describe("worktrees of one checkout carried away from a cloud room", () => {
 			loose: async () => 0,
 		});
 
-		expect(held.together(), "trees being read together").toBe(3);
+		expect(held.together(), "trees being read together").toBe(CORES / 2);
 		expect(
 			(said ?? "").split("\n").filter((line) => line.includes("kept.log")),
 		).toEqual(trees.map((tree) => `- ${tree}: 1 path git ignores: "kept.log"`));

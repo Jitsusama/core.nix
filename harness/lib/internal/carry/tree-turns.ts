@@ -69,7 +69,10 @@ import { messageOf } from "./message.ts";
  * more, and share those cores between them (cut-beside.ts,
  * settle-tree.ts's `manyHands`): an arrival that cuts more than
  * eight so makes as many trees together as it cuts, its shared
- * trees among them, and the machine's turns still bound the sum.
+ * trees still eight of them at the most, and the machine's turns
+ * still bound the sum. Such an arrival holds every turn the machine
+ * has for the seconds its trees take, and another's trees wait
+ * theirs out as they would behind three arrivals of eight.
  */
 export const TREES_AT_ONCE = 8;
 
