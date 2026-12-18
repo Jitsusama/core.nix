@@ -39,6 +39,7 @@ from desktop_session import (
     PI_PRESENCE,
     handing,
     kept,
+    laid_out,
     listed_quest,
     presents,
     quests_listed,
@@ -1080,7 +1081,7 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
         desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
 
-def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop) -> None:
+def test_a_start_he_left_is_held_by_for_you_until_a_key_of_his_reads_it(desktop: Desktop) -> None:
     """A start come up after Joel shut the launcher opens nothing, and For You holds its cell.
 
     Where he no longer waits on its act, a cell come up may take no key of his, so it was
@@ -1091,7 +1092,15 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
     For You and the notice is kept in its History, whose acts are History's own: nothing
     there goes to the cell. So For You holds the cell itself, To Look At under Might Interest
     You, by its address: Return on it goes to it, its window opened holding the keys, and once
-    he's been to it For You holds it no more, as the shell's own file of them says.
+    he's gone to it so For You holds it no more, as the shell's own file of them says. The foot
+    says that before he presses: "go to it, and it's read".
+
+    Only a key of his reads it (the design of 2026-12-18: what he did on purpose counts, what
+    merely happened doesn't). The keys staying in its window read it before, so a cell he was
+    only at left For You unseen. Held again while its window has the keys, it stays: the
+    shell's file says when he was there, its row says so and that it's still unread, and the
+    journal says he met it so. A line he types in its own window is what reads it, by when
+    its session says he last wrote, with no opening of the launcher between.
     """
     machine = desktop.machine
     words = "count the harbour buoys"
@@ -1135,7 +1144,11 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
             lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
         )
         desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
-        # Return goes to it, and going is his visit, so it's held no more.
+        foot = foot_said(desktop)
+        assert LEFT_GOES in foot, f"the foot says no such Return: {foot}"
+        left = desktop.as_account(f"jq -cs {shlex.quote(LEFT_KEPT)} {SHELL_KEEPS}").strip()
+        assert len(json.loads(left)) == 1, f"the shell's file holds no one cell left: {left}"
+        # Return goes to it, and going is his key, so it's held no more.
         machine.send_key("ret")
         opened_focused(desktop, before)
         shell_keeps(desktop, "SPROUT", None)
@@ -1148,6 +1161,37 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
             lambda shown: any("Start New Work" in row for row in shown["rows"])
         )
         desktop.down_to(next(row for row in kept["rows"] if "Start New Work" in row))
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_until(lambda shown: shown["open"] is False)
+        # Held again as it was, while its window has the keys: a stay there reads nothing,
+        # and the shell's file keeps when he was there.
+        desktop.as_account(
+            f'for kept in {SHELL_KEEPS}; do printf %s {shlex.quote(left)} >"$kept"; done'
+        )
+        machine.wait_until_succeeds(
+            desktop.in_session(f"jq -es {shlex.quote(LEFT_THERE)} {SHELL_KEEPS}"),
+            timeout=dt.timedelta(seconds=30),
+        )
+        machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        desktop.step_into("Might Interest You")
+        desktop.step_into("To Look At")
+        held = desktop.launcher_until(
+            lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
+        )
+        desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
+        desktop.launcher_until(left_unread)
+        foot = foot_said(desktop)
+        assert LEFT_GOES in foot, f"the foot says no such Return: {foot}"
+        shell_said(desktop, since, WENT_UNREAD)
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_until(lambda shown: shown["open"] is False)
+        # A line he types in its own window reads it: its session says when he last wrote,
+        # two seconds on so it's after the cell was left whatever part of a second that was.
+        wrote = desktop.as_account("date -u -d '+2 seconds' +%FT%TZ").strip()
+        presents(desktop, "sprouted", "SPROUT", {"cwd": began, "spoken_at": wrote})
+        shell_keeps(desktop, "SPROUT", None)
+        shell_said(desktop, since, TYPED_READ)
     finally:
         desktop.launcher_left_closed()
         sprout_swept(desktop, before)
@@ -1689,6 +1733,39 @@ START_SETTLES = dt.timedelta(seconds=5)
 ASKER_ANSWERS = dt.timedelta(seconds=75)
 # The starts he gave, as each shell keeps them through its restarts until they're seen through.
 SHELL_KEEPS = "~/.local/state/quickshell/by-shell/*/agents-starts-left.json"
+# The cell left SPROUT as the shells' files hold it, and whether one says when he was at it.
+LEFT_KEPT = '[.[][] | select(.address == "SPROUT")]'
+LEFT_THERE = f'{LEFT_KEPT} | any(.there | type == "number")'
+# What the foot says Return on its row does, and the journal's lines of it, each by its
+# row's key as the journal quotes it: met unread where he'd only been at it, and read by a
+# line he typed there.
+LEFT_GOES = "go to it, and it's read"
+LEFT_ROW = '"on:waiting:started:SPROUT"'
+WENT_UNREAD = f"Now: went to, typed nothing, still unread: {LEFT_ROW} there "
+TYPED_READ = f"Now: read by a line he typed in its own window: {LEFT_ROW} typed "
+
+
+def left_unread(shown: dict[str, Any]) -> bool:
+    """Say whether the row selected says he was at its cell and that it's still unread."""
+    side = str((shown["selected"] or {}).get("side", ""))
+    return re.fullmatch(r"you were there \d\d:\d\d \u00b7 still unread", side) is not None
+
+
+def foot_said(desktop: Desktop) -> str:
+    """Give the launcher's foot as one line, its words in the order they're drawn."""
+    words = sorted(laid_out(desktop)["foot"], key=lambda word: word["starts"])
+    return " ".join(str(word["text"]) for word in words)
+
+
+def shell_said(desktop: Desktop, since: str, said: str) -> None:
+    """Wait for a line of the shell's since `since` that holds `said`."""
+    desktop.machine.wait_until_succeeds(
+        desktop.in_session(
+            "journalctl --user --unit=quickshell --no-pager --output=cat"
+            f" --after-cursor={shlex.quote(since)} | grep -qF {shlex.quote(said)}"
+        ),
+        timeout=dt.timedelta(seconds=30),
+    )
 STARTS_NOTICED = '.notices[]? | select(.app == "Agents" and .summary == "Start New Work")'
 UNANSWERED = (
     "the node didn't answer in time; it may still start it, so look in Agents before asking again"
