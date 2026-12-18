@@ -147,12 +147,16 @@ fn refused(code: &str, why: &str) -> Value {
 /// Who hears Joel's words on `landing`: the session that landed it while
 /// `routes` can reach it, else whoever is on its quest or orchestrates
 /// it, never the void, which a landing naming no quest would reach.
+/// Nor a session this machine only hears of (wants/relayed.rs), which
+/// the node hands no talk: his words on what it landed went to it and
+/// were gone, where a finding to its quest's group reaches it.
 fn hearer(landing: &Value, routes: &Routes) -> Option<Heard> {
     let address = landing["session"]["address"].as_str().unwrap_or("");
     let quest = landing["quest"].as_str().unwrap_or("").trim();
     (!address.is_empty())
         .then(|| routes.by_address(address))
         .flatten()
+        .filter(|heard| routes.lives_on(&heard.to).is_none())
         .or_else(|| (!quest.is_empty()).then(|| routes.heard(quest)).flatten())
 }
 
@@ -568,6 +572,37 @@ pub(crate) mod tests {
             [&json!("talk-4"), &json!("talk-3"), &json!("talk-2")],
             "only the newest few are shown, as a session's talks done with are"
         );
+    }
+
+    /// His words on what a session this machine only hears of landed
+    /// go as a finding to its quest's group, which the mesh carries to
+    /// its machine, and never as a talk to it: the node hands such a
+    /// session a pick alone, so the talk was refused and the words
+    /// gone.
+    #[test]
+    fn it_goes_as_a_finding_where_who_landed_it_is_only_heard_of() {
+        let folder = folder("afar");
+        let (socket, asked) = node(&folder, json!({"Ok": {"Sent": {"id": "m-2"}}}));
+        let mut far = running("SKIFF", "QEST-1-KELP", "The Kelp Quest");
+        far["presence"]["relayedFrom"] = json!("kestrel");
+        let said = json!({"ask": "feedback", "landing": "landed:agents:s 7 at",
+            "words": "too dim"});
+        let (answer, _) = answer(
+            &said,
+            &held(&landing("QEST-1-KELP", "SKIFF")),
+            &hearing(&[far]),
+            Some(&socket),
+            &folder.join("feedback.jsonl"),
+            1_794_470_400_000,
+        );
+        let asked: Value = serde_json::from_str(&asked.join().expect("the node")).expect("JSON");
+        assert_eq!(
+            (&answer["by"], &asked["Send"]["groups"]),
+            (&json!("finding"), &json!(["quest.kelp"])),
+            "words on what a session on another machine landed went as a talk the node \
+             refuses: {answer} {asked}"
+        );
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
