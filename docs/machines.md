@@ -205,6 +205,13 @@ staleList = builtins.readFile core.lib.staleListMeasureWrittenIn;
 lanes = builtins.readFile core.lib.shaperLanesWrittenIn;
 ```
 
+A repository's dev shell takes one more, `core.lib.cargoForAgents pkgs`, put
+ahead of cargo in its packages: an agent's cargo there goes through
+`nix-offload cargo` as it does in core's shell, so a machine that sends its
+builds away is heard in that repository too, and a person's cargo is as it
+was. It stands ahead of that package set's cargo; a shell whose cargo is
+another's names it with `.override { cargo = ...; }`.
+
 A unit that runs `gitUpkeep` gives it what `homeModules.git-upkeep` gave its
 own, since the command holds none of it:
 
