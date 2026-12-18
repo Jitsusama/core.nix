@@ -145,7 +145,7 @@ function listed(from) {
 // One its words give a bang of its own is banged: the bang is its line's,
 // as :skip! goes back. One its words give every row is the line's with %,
 // as :%forg, which forgets them all. An act takes a range where the
-// language says it takes rows.
+// language says it takes rows. What it says typed the other way: ranNamed.
 function actLine(act, first, from) {
     const words = filled(from.called?.(act) ?? {}, act, from.thing);
     const command = words.command ?? commandOf(act);
@@ -161,7 +161,7 @@ function actLine(act, first, from) {
         title: String(act.name ?? ""), key: keyOf(act, first), kind: "act", act,
         bang: banged || (!undoable && !neverAsks(command)), banged, takes: false, undoable,
         guarded: flags.guarded === true, ranged: flags.range === true,
-        every: words.range === "%", named: String(words.id ?? "") };
+        every: words.range === "%", named: String(words.id ?? ""), otherWay: words.said?.otherWay };
 }
 
 // A surface's own command's line, as a viewer's :rotate: it takes what
@@ -429,16 +429,17 @@ function ranGlobally(read, everywhere, menu) {
 
 // Of the lines a name names, one whose bang is its own runs only where a
 // bang is typed, as :skip! goes back; then the act holding the argument
-// typed; then the one holding none.
+// typed; then the one holding none. Typed the other way, a line says what
+// its words say of that (said.otherWay) where Vim's error would stand.
 function ranNamed(matching, read) {
-    const banged = read.bang
-        ? matching.find(one => one.banged && one.argument === read.arg) : undefined;
+    const banged = matching.find(one => read.bang && one.banged && one.argument === read.arg);
     if (banged) {
         return { entry: banged, bang: true, arg: "" };
     }
     const plain = matching.filter(one => !one.banged);
     if (plain.length === 0) {
-        return { error: `E492: Not an editor command: ${read.said.trim()}` };
+        const other = read.bang ? undefined : matching[0].otherWay;
+        return { error: other ?? `E492: Not an editor command: ${read.said.trim()}` };
     }
     const holding = plain.find(one => one.argument !== "" && one.argument === read.arg);
     return holding ? ranHolding(holding, read) : ranBare(plain, read);
@@ -460,7 +461,7 @@ function ranBare(matching, read) {
             : `E488: Trailing characters: ${read.arg}` };
     }
     if (read.bang && !entry.bang) {
-        return { error: "E477: No ! allowed" };
+        return { error: entry.otherWay ?? "E477: No ! allowed" };
     }
     if (read.arg !== "" && !entry.takes) {
         return { error: `E488: Trailing characters: ${read.arg}` };

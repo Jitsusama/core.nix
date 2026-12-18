@@ -340,7 +340,7 @@ QtObject {
     // deal with it or put it off, may stand `below` the fold where its
     // card, as tall as its screen lets it be, can't hold them with what
     // led to it, its question and its answers (E6N55C, 2026-12-16: "«Deal
-    // With It» and «Put It Off» are the rows that go below the fold,
+    // With It» and «Save It for Later» are the rows that go below the fold,
     // never the context, the question or an answer"). A piece's are its
     // acts, however few, and all stay. Its way in and the door to its
     // cell aren't listed (Letters.listed).

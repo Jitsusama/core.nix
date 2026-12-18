@@ -100,16 +100,39 @@ function fittedFrom(facts, fits, from) {
 // drawn so nothing slides and give way by need, as on the find, the words
 // `yielding` names go first, in its order, wherever they're drawn, and
 // the rest as above (VKCF3Z, 2026-11-06: the completion, then next time,
-// and Ctrl+] in never).
+// and Ctrl+] in never). It names a key by its word, or by the key
+// itself (drawnAt), as a row's own keys are.
 function keysFitted(keys, wide, room, yielding = []) {
-    let kept = keys;
-    while (kept.length > 2 && wide(kept) > room) {
-        const after = kept.slice(1);
-        const word = yielding.find(one => after.some(key => key[1] === one));
-        const going = word === undefined ? 1 : kept.findIndex((key, at) => at > 0 && key[1] === word);
-        kept = kept.filter((_, at) => at !== going);
+    if (keys.length <= 2 || wide(keys) <= room) {
+        return keys;
     }
-    return kept;
+    const going = yielding.map(one => drawnAt(keys, one)).find(place => place > 0) ?? 1;
+    return keysFitted(keys.filter((_, at) => at !== going), wide, room, yielding);
+}
+
+// Where among `keys`, past the first, the one that `one` of what gives
+// way names is drawn, or -1: a word names the first key saying it, and
+// a key the one with its letters and its word, since two keys of one
+// row may say one word, as an ask's "dd later" and "ss later" do, and
+// the word alone took whichever was drawn first.
+function drawnAt(keys, one) {
+    const names = Array.isArray(one)
+        ? key => key[0] === one[0] && key[1] === one[1] : key => key[1] === one;
+    return keys.findIndex((key, at) => at > 0 && names(key));
+}
+
+// An operator's key as it is pressed on one row, doubled, as the foot
+// says it at rest ("dd close", "yy copy"): the key named is the key that
+// does it, where the letter alone only begins it. And `pairs`, a foot's
+// keys with what each does, with every operator of `operators` so
+// doubled said once, as visual takes its rows on one press.
+function pressed(key) {
+    return key + key;
+}
+
+function pressedOnce(pairs, operators) {
+    const doubled = Object.keys(operators).map(pressed);
+    return pairs.map(pair => doubled.includes(pair[0]) ? [pair[0][0]].concat(pair.slice(1)) : pair);
 }
 
 // Where a key says its ending lasts: fifth, past the key, its word and
@@ -128,25 +151,41 @@ function endingKey(key, word, ending) {
     return ending?.lasts === true ? [key, word, undefined, undefined, true] : [key, word];
 }
 
-// Normal's words that give way first on a row at rest, short of room, in
-// order of need rather than as drawn: Tab's `into`, then the words of
-// d's and y's `keys`, which Space ? lists, so - up and the colon outlast
-// them (VKCF3Z, 2026-11-08). A d marked as lasting (endingKey) gives way
-// after the colon's, `commands`, and still before - up, the one way back
-// out of a step: the ending a row stands in For You to be given, the one
-// act beside Return it is there for. In a look taken at 1440 by 900 For
+// Where a key says it saves its row for later: sixth, past the mark of
+// an ending that lasts, and as clear of the key's colours.
+const SAVES = 5;
+
+// s's key for a row's save as the foot holds it, a key and its word,
+// marked (SAVES) so what gives way (restYielding) reads from the key
+// itself that it is the save. Its colours are left unsaid, as d's are.
+function savingKey(key, word) {
+    return [key, word, undefined, undefined, undefined, true];
+}
+
+// What gives way first on a row at rest in normal, short of room, in
+// order of need rather than as drawn: Tab's word, `into`, then the row's
+// own `keys`, d's and y's, each named by the key itself, which Space ?
+// lists, so - up and the colon outlast them (VKCF3Z, 2026-11-08). A d
+// marked as lasting (endingKey) gives way after the colon's word,
+// `commands`, and still before - up, the one way back out of a step:
+// the ending a row stands in For You to be given, the one act beside
+// Return it is there for. In a look taken at 1440 by 900 For
 // You's foot read "- up \u00b7 : commands \u00b7 Space ? keys \u00b7
 // \u21b5 open" and never named the d that takes a row out (2026-12-07),
 // a day after Joel called its rows "not removable". So at one narrow
 // room such a row keeps - up where another keeps the colon, which is
-// meant: the colon is typed from anywhere and Space ? lists it.
+// meant: the colon is typed from anywhere and Space ? lists it. A save
+// (savingKey) outlasts the colon as well and gives way just before
+// such a d, ss being the one way to save an entry for later
+// (2026-12-18, Joel: "no indication of something for later"). A look's
+// foot at 1.5, 413 across, has no room for it beside - up and that d,
+// and Space ? names it there.
 function restYielding(into, keys, commands) {
-    const lasts = key => key[LASTS] === true;
-    const words = held => held.map(key => key[1]);
-    const first = [into].concat(words(keys.filter(key => !lasts(key))));
-    const lasting = words(keys.filter(lasts));
-    const order = lasting.length === 0 ? first : first.concat([commands], lasting);
-    return order.filter(word => !!word);
+    const saves = keys.filter(key => key[SAVES] === true);
+    const outlasting = saves.concat(keys.filter(key => key[LASTS] === true));
+    const first = [into].concat(keys.filter(key => !outlasting.includes(key)));
+    const order = outlasting.length === 0 ? first : first.concat([commands], outlasting);
+    return order.filter(one => !!one);
 }
 
 // A tell still wider than `room` once what it can drop has given way

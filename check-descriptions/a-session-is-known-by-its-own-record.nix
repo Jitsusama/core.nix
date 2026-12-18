@@ -13,14 +13,27 @@
   and a session's folder is named at once past a long run of slashes inside its path;
   and an ask Joel put off stays among those put off, rung for no more, while its session stands
   on that ask, though the daemon no longer says so, kept with the kind the daemon says it
-  is, and a new ask there never is, nor one begun after he left its window, one of
-  its kind raised anew staying out through his going there and the next after it needing
-  him; and two
+  is, and a new ask there never is, one of its kind raised anew staying out through his
+  going there, kept as it was, and one kept with nothing it was weighed by held to its
+  name alone; and an ask he clears is kept cleared and owed its telling, by its name, kind
+  and the daemon's sum and none of its words, leaves what needs him for those cleared and
+  never those saved, rings nothing, stays out as its session asks the same under another
+  name and needs him again, said back as one he cleared, once it asks something new, his u
+  putting back what the record held of that name alone, so two of one session's are taken
+  back one by one, one the daemon holds for its hour yet saying nothing of having changed
+  once it lets go, one he saved cleared from Later by bringing it back alone and saved
+  again by his u, and a clear of a name its session asks no more writing nothing, its
+  session awake and in reach told once as the
+  machine's own line by no going there of his, one listed no more owed still, the daemon
+  asked for its hour alone and never to save it, and an ask Agents' row held carried into
+  those saved for later, none cleared and its session owed no telling, the names of no ask
+  given back, kept there by the shell's record alone and ringing nothing where the daemon
+  holds none of it or, full, answers that it keeps none; and two
   asks put off a moment apart are written one at a time, the second following the first
   with no wait on the disk and no write let go unheard, and the next shell starts with both,
   read before anything asks; and an ask he put off that the daemon says is put off no longer
   is asked of it again by that name, once, as its records move and nothing else does, and
-  one raised anew under another is not, nor one whose session he has been to since, and one
+  one raised anew under another is not, and one
   the daemon wasn't there to hear is asked again once it next says anything; and a want's
   line is said as the daemon serves it, whatever the address's case, and as none where it
   serves none;

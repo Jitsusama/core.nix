@@ -37,12 +37,12 @@ ShellRoot {
         settings: ({ name: "on" })
     }
 
-    // The rows the journal was last told are to do, by name, as words, or "" before its
-    // first line.
+    // The rows the journal was last told are in Needs You, by name, as words, or ""
+    // before its first line.
     function toDoTold() {
         const told = now.headKept.told;
         return typeof told !== "string" ? ""
-            : JSON.parse(told).find(figure => figure.says === "to do").names.join(" ");
+            : JSON.parse(told).find(figure => figure.says === "in Needs You").names.join(" ");
     }
 
     // Whether the to-do has come and been told, so its going is what is waited for.

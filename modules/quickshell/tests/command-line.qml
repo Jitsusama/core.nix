@@ -479,7 +479,7 @@ QtObject {
         const rowed = (whole, typed) => Commands.narrowed(whole, typed, argued)
             .map(line => [line.command, line.key, line.glyph, line.hue]);
         const filter = { command: "filter", short: "filt", title: "Show Only", key: "",
-            args: [{ value: "look", note: "To Look At", side: "4", glyph: "E", hue: "accent" }],
+            args: [{ value: "look", note: "Looks", side: "4", glyph: "E", hue: "accent" }],
             run: () => {} };
         holds("an argument read as a row keeps its count, mark and hue",
             rowed(menuOf(network(), [filter]), "filter "), [["look", "4", "E", "accent"]]);
@@ -541,6 +541,8 @@ QtObject {
         const said2 = {
             "track:next": { command: "skip" },
             "track:previous": { command: "skip", bang: true },
+            "entry:save": { command: "snooze", said: { otherWay: "it isn't kept" } },
+            "entry:back": { command: "snooze", bang: true, said: { otherWay: "it's kept" } },
             "notice:forget": { command: "forget" },
             "notices:forget": { command: "forget", range: "%" },
             "wifi:join": { command: "set", argument: "wifi={name}" },
@@ -559,6 +561,20 @@ QtObject {
         holds("choosing writes its bang in",
             Commands.chosen(Commands.typing("ski"), 2, Commands.narrowed(tracks, "ski")).line,
             "skip!");
+        // Typed the other way on a row holding one of the two, with a bang
+        // where the act has none or without the bang that is its own, a line
+        // says what its words say of that in Vim's error's place, as :snooze
+        // on an entry already in Later says it's kept and what brings it back.
+        const saved = filledMenu([{ key: "entry:back", name: "Bring It Back" }]);
+        const unsaved = filledMenu([{ key: "entry:save", name: "Save It for Later" }]);
+        holds("a line typed the other way says what its words say of that",
+            [titled("snooze", saved), titled("snooze!", saved), titled("snooze!", unsaved),
+                titled("snooze", unsaved)],
+            ["it's kept", "Bring It Back", "it isn't kept", "Save It for Later"]);
+        holds("and Vim's error where they say nothing of it",
+            [titled("skip", filledMenu([{ key: "track:previous", name: "Previous" }])),
+                titled("skip!", filledMenu([{ key: "track:next", name: "Next" }]))],
+            ["E492: Not an editor command: skip", "E477: No ! allowed"]);
         const forgetting = filledMenu([{ key: "notice:forget", name: "Forget It" },
             { key: "notices:forget", name: "Forget Them All" }]);
         holds("an act on every row is written with its range",

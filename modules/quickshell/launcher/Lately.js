@@ -16,7 +16,7 @@
 const SOURCES = ["mail", "slack", "desktop"];
 // The senders the shell signs its own notices for what For You lists above
 // Lately itself with, so neither is counted twice: a Needs You item's
-// (Y2YBTS, 2026-11-08) and a pi session's want, For You's Agents row
+// (Y2YBTS, 2026-11-08) and a pi session's want, an ask in For You
 // (Sessions.qml). Each is marked read once its item stops waiting.
 const LISTED = ["waiting", "pi"];
 // Slack's sender, by the name its program gives and by its desktop entry.

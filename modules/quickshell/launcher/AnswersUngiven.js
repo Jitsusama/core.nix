@@ -1,11 +1,12 @@
 // An answer of his that was let go with no ask left to bear it, as the
 // agents daemon serves it beside the wants (kind `answer-ungiven`, with no
 // `row`): what For You's row of it says, whose it was, what was asked, what
-// he answered and why it reached nobody, what came of his clearing it, and
-// the shell's own count of those shown and cleared (VV0WMB's ruling of
-// 2026-12-17, the names 5Z70LF's, the sentences Y2YBTS's). It asks nothing
-// of him: Now.qml lists each under To Read, in no count and with no bell,
-// and it leaves by his clearing alone. Apart from the launcher, so
+// he answered and why it reached nobody, and the shell's own count of
+// those shown and cleared (VV0WMB's ruling of 2026-12-17, the names
+// 5Z70LF's, the sentences Y2YBTS's). It asks nothing of him: Now.qml lists
+// each in Might Interest You as a notice, in no count and with no bell, and it leaves by his
+// clearing alone, which is kept at his side: the daemon is never asked to
+// drop one (O3RDTN's ruling of 2026-12-18). Apart from the launcher, so
 // tests/answers-ungiven.qml holds it in Qt's own engine.
 .pragma library
 
@@ -144,37 +145,6 @@ function factsOf(one, said, clock) {
     ].filter(fact => fact.value !== "");
 }
 
-// What came of asking the daemon to clear `sent` keys, from its `reply`:
-// `how` it went, `cleared` where it read every one, `fewer` where it read
-// fewer, so the row stays, `refused` where it said why not (`why`, its
-// message whole) and `unasked` where no daemon was there to ask; and how
-// many it `read`, never more than were sent.
-function came(reply, sent) {
-    if (reply === null || reply === undefined) {
-        return { how: "unasked", read: 0, sent, why: "" };
-    }
-    const why = String(reply.error?.message ?? "");
-    if (reply.error !== undefined && why !== "") {
-        return { how: "refused", read: 0, sent, why };
-    }
-    const said = Number(reply.read);
-    const read = Number.isFinite(said) && said > 0 ? Math.min(Math.floor(said), sent) : 0;
-    return { how: read >= sent ? "cleared" : "fewer", read, sent, why: "" };
-}
-
-// What the foot says of a clear once the daemon answered: nothing where it
-// cleared, the row leaving; else that the row stays and why, the machine
-// first and ending on a way. None of them says a word of his answer.
-function footOf(result, said) {
-    if (result.how === "cleared") {
-        return "";
-    }
-    if (result.how === "refused") {
-        return filled(said.refused, { why: result.why });
-    }
-    return String((result.how === "unasked" ? said.unasked : said.notCleared) ?? "");
-}
-
 // What a telling of the record's own watch means for the one journal line of
 // that watch refused, as a daemon from before the record refuses it: the watch
 // is sent again at each opening and shutting of the launcher, so its refusal
@@ -196,7 +166,7 @@ function refusedOnce(answer, before) {
 
 // The shell's own count since it began: how many it has `shown` as a row,
 // each key once however often its row is made, and how many he `cleared`,
-// as the daemon counted them read.
+// each d of his on one, less each u that took one back.
 function counting() {
     return { shown: 0, cleared: 0, seen: {} };
 }
@@ -215,9 +185,11 @@ function shownTo(count, keys) {
     return { shown: count.shown + fresh.length, cleared: count.cleared, seen };
 }
 
-// The count once the daemon read `read` of them cleared by him: the same
-// count where it read none.
-function clearedBy(count, read) {
-    return read > 0 ? { shown: count.shown, cleared: count.cleared + read, seen: count.seen }
-        : count;
+// The count once he cleared `more` of them, or took as many clears back
+// where it is less than none, never fewer than none cleared: the same
+// count where that moves nothing.
+function clearedBy(count, more) {
+    const cleared = Math.max(0, count.cleared + more);
+    return cleared === count.cleared ? count
+        : { shown: count.shown, cleared, seen: count.seen };
 }

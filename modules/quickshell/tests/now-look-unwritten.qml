@@ -1,7 +1,10 @@
 // Drives looks Joel clears in For You (modules/quickshell/launcher/Now.qml)
 // through Quickshell itself, with the to-do daemon (modules/to-do) stood in
 // on its socket: it streams two looks, refuses to settle the first and
-// settles the second. Each shows cleared at once, in the act's own frame.
+// settles the second. Each leaves For You in the act's own frame, by its
+// name, with the daemon asked nothing while the launcher is open, where u
+// takes the clear back; as the launcher closes the daemon is asked, and
+// each shows cleared in that frame.
 // The one refused is put back as it read, rather than shown done until a
 // later reading brings it back with nothing said (Y2YBTS, 2026-11-10); the
 // one settled stays cleared once the stream tells it so, with nothing of
@@ -83,7 +86,8 @@ ShellRoot {
     }
     property string watch: "all"
 
-    // The launcher as Now reads it, shut, with no other source, counting
+    // The launcher as Now reads it, shut but while a look is cleared
+    // (clear), with no other source, counting
     // each time it's asked to say a Go's session is gone to whoever hears
     // it (Launcher.qml's toldGone): this pins Now's call, by name, not the
     // launcher's own.
@@ -122,13 +126,23 @@ ShellRoot {
         return JSON.stringify(now.looks.waiting.map(one => one.file));
     }
 
-    // Clears the look of `id` through its row's own act, in To Look At,
-    // which stands in For You's Might Interest You.
-    function clear(id) {
+    // The looks For You's Might Interest You lists, one step in, each by
+    // its row's key.
+    function listed() {
         const menu = now.waiting.verbs().find(each => each.key
             === "on:waitingOnYou:menu:interest");
-        const row = menu?.verbs().find(each => each.key
-            === "on:waitingOnYou:kind:look")?.verbs()?.find(each => each.key === `on:look:${id}`);
+        return menu?.verbs() ?? [];
+    }
+    function listedKeys() {
+        return JSON.stringify(root.listed().map(each => each.key));
+    }
+
+    // Clears the look of `id` through its row's own act, where it stands,
+    // with the launcher open, and then shuts the launcher: the row has
+    // left by then, and the daemon is asked only as it shuts.
+    function clear(id) {
+        theLauncher.open = true;
+        const row = root.listed().find(each => each.key === `on:look:${id}`);
         const clearing = (row?.verbs?.() ?? []).find(each => each.key
             === `verb:on:look:clear:${id}`);
         Expect.expect(`look ${id}'s row offers to clear it`, clearing !== undefined,
@@ -136,7 +150,15 @@ ShellRoot {
         // Its d outlasts the colon on a foot short of room (Standing.restYielding).
         Expect.expect(`and look ${id}'s clearing lasts on the foot`, clearing.lasts === true,
             clearing.lasts);
+        const before = root.waitingFiles();
         clearing.run();
+        Expect.expect(`look ${id} leaves its menu in the act's own frame, the daemon asked `
+            + "nothing and its file as it read while u can take the clear back",
+            !root.listedKeys().includes(`on:look:${id}`) && !root.settles.includes(id)
+                && root.waitingFiles() === before,
+            `${root.listedKeys()}, asked ${JSON.stringify(root.settles)}, `
+                + root.waitingFiles());
+        theLauncher.open = false;
     }
 
     property int step: 0
@@ -146,10 +168,10 @@ ShellRoot {
             holds: () => root.waitingFiles() === "[\"a.json\",\"b.json\"]"
         },
         {
-            what: "cleared, the first shows so in the act's own frame",
+            what: "cleared, the first shows so as the launcher shuts",
             run: () => {
                 root.clear("a");
-                Expect.expect("cleared, it shows so in the act's own frame",
+                Expect.expect("cleared, it shows so in the frame the launcher shut in",
                     root.waitingFiles() === "[\"b.json\"]", root.waitingFiles());
             },
             holds: () => root.settles.includes("a")
@@ -159,13 +181,14 @@ ShellRoot {
             holds: () => root.waitingFiles() === "[\"a.json\",\"b.json\"]"
                 && now.looks.waiting[0].title === "Read A"
                 && Object.keys(now.looksSettling).length === 0
+                && root.listedKeys().includes("on:look:a")
         },
         {
-            what: "the second, cleared, shows so in the act's own frame",
+            what: "the second, cleared, shows so as the launcher shuts",
             run: () => {
                 root.clear("b");
                 root.clearedText = now.lookTexts["b.json"] ?? "";
-                Expect.expect("the second shows cleared in the act's own frame",
+                Expect.expect("the second shows cleared in the frame the launcher shut in",
                     root.waitingFiles() === "[\"a.json\"]", root.waitingFiles());
             },
             holds: () => root.settles.includes("b")

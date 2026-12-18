@@ -8,7 +8,7 @@
 //! `done` stays a moment alone, as every reader of it takes it, so what
 //! is kept beside it is lost on nobody who doesn't read it, and one
 //! under another moment than `done`'s is of an older done and unread.
-//! The daemon writes it as Mark It Done and Put It Off ask it to, so the
+//! The daemon writes it as Mark It Done and Save It for Later ask it to, so the
 //! shell writes no file for them (Y2YBTS, 2026-11-10), and reads the file
 //! afresh first, since the orchestrator may clear what Joel said. A
 //! put-off he takes back leaves `notNow`, and nothing else moves.

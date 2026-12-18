@@ -119,6 +119,12 @@ QtObject {
                 ["normal", "3 copy", "3 copy"]],
             ["y takes the motions d does", ["Escape", "y", "2", "k", "y", "G", "y", "g", "g"],
                 ["normal", "copy 2 previous", "copy last", "copy first"]],
+            ["ss saves the row for later", ["Escape", "s", "s"], ["normal", "snooze"]],
+            ["3ss and s3s save three", ["Escape", "3", "s", "s", "s", "3", "s"],
+                ["normal", "3 snooze", "3 snooze"]],
+            ["s takes the motions d does", ["Escape", "s", "j", "s", "2", "k", "s", "G"],
+                ["normal", "snooze next", "snooze 2 previous", "snooze last"]],
+            ["and another operator lets s go", ["Escape", "s", "d", "d"], ["normal"]],
             ["Escape lets d go, then does nothing", ["Escape", "d", "Escape", "j", "Escape"],
                 ["normal", "next"]],
             ["and a count with it, at once, as Vim's does",
@@ -755,6 +761,9 @@ QtObject {
         const back = () => {};
         holds("u takes back what d did that says how it's put back",
             Operators.undoable([{ run, undo: back }, { run }]), [{ redo: run, undo: back }]);
+        holds("and one that says its own word for being taken back keeps it",
+            Operators.undoable([{ run, undo: back, undone: "back in Later" }])[0].undone,
+            "back in Later");
         const words = { done: "{count} done \u00b7 u brings them back",
             doneOne: "1 done \u00b7 u brings it back" };
         holds("and the foot says so until the next key",
@@ -779,6 +788,8 @@ QtObject {
             ["d takes the selection at once, and ends it", ["Escape", "V", "j", "d"],
                 ["normal", "selectLines", "next", "ending"], "normal"],
             ["and y", ["Escape", "V", "y"], ["normal", "selectLines", "copy"], "normal"],
+            ["and s, which saves it for later", ["Escape", "V", "j", "s"],
+                ["normal", "selectLines", "next", "snooze"], "normal"],
             ["and Return", ["Escape", "V", "Return"], ["normal", "selectLines", "run"],
                 "normal"],
             ["a colon opens the command line, the selection standing", ["Escape", "V", ":"],

@@ -249,7 +249,7 @@ function journalled(name, wrote, answer, said) {
 
 // What For You holds of the landings, of `held`, the daemon's records by key: each `try`
 // it serves (landed.rs), in the order `ordered` puts them, as the landing it names and when
-// he read it, null while it waits in To Try. One naming a landing that isn't held is left
+// he read it, null while it waits to be tried. One naming a landing that isn't held is left
 // out. A landing's own record decides nothing here, so one the daemon serves no `try` for,
 // as one its sender took back before he read it, is in For You nowhere.
 function tries(held, ordered) {
@@ -259,7 +259,7 @@ function tries(held, ordered) {
         .filter(tried => tried.one !== null);
 }
 
-// Those of `all`, what `tries` gave, that wait in To Try, `waiting`, each its landing, and
+// Those of `all`, what `tries` gave, that wait to be tried, `waiting`, each its landing, and
 // those he has read, `read`, for For You's History, each with when; one that says neither
 // is in neither.
 function sifted(all) {

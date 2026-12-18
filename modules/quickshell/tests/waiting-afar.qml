@@ -1,7 +1,7 @@
 // The to-dos sessions on other machines say, as For You weighs them, run
 // in Qt's own JavaScript engine, the one the shell runs it in. The
 // `needs-you-is-true` check copies WaitingAfar.js beside this file with
-// the Waiting.js it weighs by, and runs `qml -platform offscreen
+// the Waiting.js it weighs by and WaitingAfarBack.js, and runs `qml -platform offscreen
 // waiting-afar.qml`. Each record is as the to-do daemon lays one a
 // session on another machine said (modules/to-do's far.rs, stream.rs and
 // acts.rs): its item whole, `far`, who says it, and its acts' asks, as
@@ -9,6 +9,7 @@
 import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
+import "WaitingAfarBack.js" as Back
 import "far-record.js" as FarRecord
 
 QtObject {
@@ -208,6 +209,42 @@ QtObject {
         expect("an ask the daemon refused as its record stood isn't asked again as it stands",
             [Afar.owed(done, [item], refused).length, Afar.owed(done, [carried], refused).length],
             [0, 1]);
+
+        // A put-off he takes back leaves his words at that press, so the
+        // to-do waits on him at once; the daemon is asked to drop its own
+        // by the ask its record gives, and the word that he took it back
+        // goes once the record bears it out.
+        const backAsk = { ask: "act", act: "notNowBack", item: item.far.key, of: "KTT752/s-ktt",
+            said: sign.acts[1].ask.said };
+        const heldBack = heldOf([record("sign", {}, { state: "later",
+            joel: { said: "not now", at: at, current: true }, back: { ask: backAsk } })]);
+        const toldBack = Afar.served(heldBack);
+        const took = Afar.worded(put, toldBack[0], "back", at + 5);
+        expect("a record his put-off stands on gives the ask that takes it back, whole",
+            [Back.askOf(heldBack, item.far.key), Back.askOf({}, item.far.key),
+                Back.askOf(undefined, item.far.key)], [backAsk, null, null]);
+        expect("one whose put-off he took back waits on him now, under no word, though the "
+            + "daemon tells it put off still",
+            [Afar.weighed(none, [], toldBack, took).now.map(one => [one.id, one.putOff, one.back]),
+                ids(Afar.weighed(none, [], toldBack, put).later)],
+            [[["sign", false, null]], ["sign"]]);
+        expect("the daemon is asked to drop its put-off by that ask while its record says it, "
+            + "never once it doesn't, nor as refused as it stands",
+            [Back.owed(took, toldBack, {}, heldBack).map(one => [one.how, one.ask, one.at]),
+                Back.owed(took, [item], {}, heldBack),
+                Back.owed(took, toldBack, { [item.far.key]: backAsk.said }, heldBack),
+                Back.owed(took, toldBack, {}, {}), Back.owed(put, toldBack, {}, heldBack),
+                Afar.owed(took, toldBack, {})],
+            [[["back", backAsk, at + 5]], [], [], [], [], []]);
+        expect("the taking back is kept while the record says the put-off or isn't told, and "
+            + "goes once the record bears it out or is another saying; no other word goes",
+            [Back.unbacked(took, toldBack) === took, Back.unbacked(took, []) === took,
+                Back.unbacked(took, [item]), Back.unbacked(took, [reworded]),
+                Back.unbacked(put, [item]) === put],
+            [true, true, {}, {}, true]);
+        expect("a taking back is no word a row stands under, as any other word of his is",
+            Back.rowWords([{ id: "a", how: "back" }, { id: "b", how: "notNow" },
+                { id: "c", how: "done" }]).map(one => one.id), ["b", "c"]);
 
         // His words as the daemon's are heard: one on another saying is
         // let go, and one told no longer is kept a week, should it come back.

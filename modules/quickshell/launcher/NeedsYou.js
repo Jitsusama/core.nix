@@ -68,10 +68,11 @@ function changedWhy(changed, said) {
 
 // Why one Joel answered waits again (Waiting.js's `back`), or "" for
 // one that isn't back: its owner raised it anew since his word, or what
-// of its ask reads otherwise than his word was given on, each by name;
-// or its session turned his done back (WaitingAfar.js's backOf), in the
-// words an ask's row says the same of an answer; that session's own why
-// is the note's to say, last (`theirWhy`). One back for both says both,
+// of its ask reads otherwise than his word was given on, each by name,
+// his word a done, a put-off or a clear (WaitingCleared.js); or its
+// session turned his done back (WaitingAfar.js's backOf), in the words
+// an ask's row says the same of an answer; that session's own why is
+// the note's to say, last (`theirWhy`). One back for both says both,
 // what changed by name: the two ring as one bell, the turning's, so the
 // note is where he reads that its ask changed too (DM2UB0's ruling).
 // Before 2026-12-17 such a row came back saying nothing of why, so it
@@ -80,7 +81,7 @@ function backWhy(back, said) {
     if ((back ?? null) === null) {
         return "";
     }
-    const word = back.how === "done" ? "Done" : "PutOff";
+    const word = back.how === "done" ? "Done" : back.how === "clear" ? "Cleared" : "PutOff";
     const turned = (back.turned ?? null) !== null;
     if (turned && back.changed.length === 0) {
         return said.backTurned ?? "";
@@ -140,7 +141,9 @@ function keptFor(each) {
 
 // Its note (VKCF3Z, 2026-11-07): that it's back under his word and why,
 // or, never answered, what it asks otherwise than when it first asked,
-// first, so it's the last to give way; its owner's words for when, unless its
+// first, so it's the last to give way; whose it is, the title of the
+// session behind it (`told.whose`), where one is, since no heading says
+// so (O3RDTN, 2026-12-18); its owner's words for when, unless its
 // side already says them or they're "now" for one ready; that nobody's
 // watching it, when only Joel can say it's done and its session has gone,
 // which one out of reach hasn't;
@@ -151,21 +154,23 @@ function keptFor(each) {
 // that and never the wait (Y2YBTS, 2026-12-17). When it's for and by, and the machine it's
 // done on, are its drawer's facts, said there alone (Y2YBTS, 2026-11-08).
 // One that says none of it, from a file older than mesh_wait's, says why
-// it waits instead. `told` is { watched, side, ready, now, changed }:
-// whether anything will see it done, the side it shows, whether Joel can
-// do it now, the time now, and which things it asks changed since it
-// first asked, none for one back under his word: the two never stand
-// together.
+// it waits instead. `told` is { watched, side, ready, now, changed,
+// whose }: whether anything will see it done, the side it shows, whether
+// Joel can do it now, the time now, which things it asks changed since it
+// first asked, none for one back under his word, as the two never stand
+// together, and the title of the session behind it, "" or left out for
+// one of his own.
 function note(each, said, told) {
     const when = whenOf(each);
     const why = backWhy(each.back, said);
+    const lead = why === "" ? changedWhy(told.changed, said) : fill(said.back, { why });
     const parts = [
-        why === "" ? changedWhy(told.changed, said) : fill(said.back, { why }),
         when !== "" && when !== told.side && !(told.ready && when === NOW) ? when : "",
         told.watched || each.owner?.state === "unheard" ? "" : said.nobody
     ].filter(part => part !== "");
-    const words = parts.length === 0 && each.v !== 2 && typeof each.why === "string"
-        ? [each.why] : parts;
+    const rest = lead === "" && parts.length === 0 && each.v !== 2
+        && typeof each.why === "string" ? [each.why] : parts;
+    const words = [lead, String(told.whose ?? "")].concat(rest);
     const span = waited(each.raisedAt, told.now);
     const theirs = theirWhy(each.back);
     return words.concat(span === "" ? [] : [fill(said.waitedFor, { span })],

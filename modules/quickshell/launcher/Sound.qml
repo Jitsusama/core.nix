@@ -1178,8 +1178,10 @@ Provider {
             thing: true,
             key: words,
             what: "on",
-            // What it is and where it's from, which For You filters by.
-            forYou: { kind: "try", source: "sound" },
+            // What it is and where it's from, which For You filters by: a
+            // thing to try as it weighs, and a to-do as an entry, since it
+            // asks him to do something (O3RDTN, 2026-12-18).
+            forYou: { kind: "try", entry: "to-do", source: "sound" },
             name: Words.name(words, "", { microphone: offered.microphone }),
             verb: Words.verb(words),
             glyph: Words.glyph(words),

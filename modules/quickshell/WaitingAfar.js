@@ -66,6 +66,7 @@
 // check runs it in Qt's own engine (tests/waiting-afar.qml).
 .pragma library
 .import "Waiting.js" as Waiting
+.import "WaitingCleared.js" as Cleared
 .import "WaitingWord.js" as Word
 
 // The front of a to-do's key, as the to-do daemon gives them.
@@ -143,11 +144,10 @@ function answeredOf(record) {
 // Each to-do a session on another machine says, from the daemon's
 // `to-do` records by key: its item as its session said it, with who
 // keeps it (`from`), whether the daemon finds it ready, and under `far`
-// what only a far one has: its key, who says it, whether the daemon
-// holds his done on it, told done or owed its session still, or tells it
-// put off, each act's ask, and where his done stands (`answered`).
-// The folder's own records, and one with no title or quest, say nothing.
-// They're listed by quest, then as raised, then by key.
+// its key, who says it, what its record says of his clear, whether the
+// daemon holds his done on it, told or owed its session still, or tells
+// it put off, each act's ask, and where his done stands. None for the
+// folder's own or one with no title or quest. By quest, as raised, by key.
 function served(held) {
     const listed = [];
     for (const key of Object.keys(held ?? {})) {
@@ -162,7 +162,7 @@ function served(held) {
         listed.push(Object.assign({}, item, {
             from: address === "" ? Waiting.addressOf(item.quest) : address.toUpperCase(),
             ready: record.ready === true,
-            far: {
+            far: Object.assign(Cleared.farOf(record), {
                 key: key.slice(TO_DO.length),
                 of: typeof record.of === "string" ? record.of : "",
                 done: record.state === "done" || answered?.stands === "owed",
@@ -170,7 +170,7 @@ function served(held) {
                 asks: { done: askOf(record, "done"), notNow: askOf(record, "notNow") },
                 answered,
                 turned: turnedOf(record)
-            }
+            })
         }));
     }
     const raised = item => (typeof item.raisedAt === "string" ? item.raisedAt : "");
@@ -226,8 +226,8 @@ function backOf(word, item) {
     return Object.assign(back, { turned: { at, why, times } });
 }
 
-// His word `how`, "done" or "notNow", on `item` at `at`, added to the
-// words kept.
+// His word `how`, "done", "notNow" or a put-off taken back ("back",
+// WaitingAfarBack.js), on `item` at `at`, added to the words kept.
 function worded(words, item, how, at) {
     return Object.assign({}, words, {
         [item.far.key]: Object.assign({ how }, saying(item), { at })
@@ -244,9 +244,9 @@ function unworded(words, key) {
 // Everything that waits, the folder's own as Waiting.js sorted them
 // (`home`) with those said on other machines (`afar`) among them, in the
 // order he does them. `asked` is every item the folder holds, whose keys
-// are the folder's. One his word (`words`) holds on is as his word says,
-// done or put off; any other is as the daemon tells it, and one that
-// waits again under a word of his that holds no longer says so (`back`).
+// are the folder's. One his word (`words`) holds on is as it says, done
+// or put off; any other is as the daemon tells it, one he cleared gone
+// unless he put it off since, and one back under a word spent says so (`back`).
 function weighed(home, asked, afar, words) {
     const folders = {};
     for (const one of asked) {
@@ -261,11 +261,11 @@ function weighed(home, asked, afar, words) {
         }
         const word = words[one.far.key];
         const kept = stands(word, one);
-        if (kept ? word.how === "done" : one.far.done) {
+        if (Cleared.hides(one, kept ? word : null) || (kept ? word.how === "done" : one.far.done)) {
             continue;
         }
         const putOff = kept ? word.how === "notNow" : one.far.putOff;
-        const back = word === undefined || kept || putOff ? null : backOf(word, one);
+        const back = kept || putOff ? null : Cleared.farBack(one, word, () => backOf(word, one));
         const item = Object.assign({}, one, { listed, verdict: null, putOff, back });
         listed += 1;
         (item.ready && !putOff ? now : later).push(item);

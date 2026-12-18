@@ -39,6 +39,7 @@ const normal = [
     { name: "change", acts: ["change"] },
     // d and y, over the row as dd and yy, or as far as a motion goes.
     { name: "ending", acts: ["ending"], also: ["dj"] },
+    { name: "saveRow", acts: ["snooze"], also: ["sj"] },
     { name: "copyRow", acts: ["copy"], also: ["yG"] },
     // u takes back what d did, Ctrl+R does it again, and . does the last
     // d again.
@@ -92,6 +93,7 @@ const visual = [
     { name: "otherEnd", acts: ["otherEnd"] },
     { name: "paragraph", acts: [], also: ["ip", "ap"] },
     { name: "endChosen", acts: ["ending"] },
+    { name: "saveChosen", acts: ["snooze"] },
     { name: "copyChosen", acts: ["copy"] },
     { name: "openChosen", acts: ["run"], firsts: true },
     { name: "commandChosen", acts: [], also: [":"] }

@@ -392,12 +392,12 @@ def test_the_launchers_sound_chooses_noise_cancelling_by_ear(desktop: Desktop) -
 
 
 def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
-    """An offer of Choose by Ear is in For You's To Try, and Return goes to its microphone's.
+    """An offer of Choose by Ear is a to-do in For You, and Return goes to its microphone's.
 
-    To Try stands in Might Interest You, the third of For You's menus.
+    It stands in Might Interest You, the third of For You's menus, an entry of its own.
 
     The service leaves it after a call on a microphone not chosen for where it is; the stand-in
-    daemon tells it as the trial does. One path: Sound's offer reaching To Try, its trail and its
+    daemon tells it as the trial does. One path: Sound's offer reaching For You, its trail and its
     name typed from the top reaching Choose by Ear; its words are quickshell's tests/by-ear.qml's.
     """
     offer = json.dumps(
@@ -418,9 +418,6 @@ def test_for_you_offers_choose_by_ear_after_a_call(desktop: Desktop) -> None:
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "For You")
     desktop.step_in("ret")
     desktop.step_into("Might Interest You")
-    desktop.launcher_until(lambda shown: "To Try" in shown["rows"])
-    desktop.down_to("To Try")
-    desktop.step_in("ret")
     desktop.launcher_until(lambda shown: offered in shown["rows"])
     desktop.down_to(offered)
     desktop.machine.send_key("ret")
@@ -1171,9 +1168,10 @@ def disconnects_and_takes_back(desktop: Desktop) -> None:
     desktop.launcher_ready()
     desktop.type_in("lant", selecting="Lantern")
     desktop.normal()
-    # Normal's foot names d by the row's ending verb, as docs/design.md's foot does.
+    # Normal's foot names dd, as it is pressed, by the row's ending verb, as docs/design.md's
+    # foot does.
     told = desktop.showing()["selected"]["told"]
-    assert "d disconnect" in told, told
+    assert "dd disconnect" in told, told
     machine.send_chars("d")
     desktop.launcher_until(lambda shown: shown["modeWord"].startswith("d \u00b7 disconnect"))
     before = left_lantern(desktop)
@@ -1613,10 +1611,12 @@ def test_a_wi_fi_network_is_joined_from_the_launcher_a_new_one_asking_its_passwo
     machine.send_key("esc")
     desktop.launcher_until(lambda shown: shown["command"] is None)
     desktop.normal()
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("carried") == "d disconnect")
+    desktop.launcher_until(
+        lambda shown: (shown["selected"] or {}).get("carried") == "dd disconnect"
+    )
     told = desktop.showing()["selected"]["told"]
     assert told[0] == "\u21b5 :disconnect", told
-    assert "d disconnect" in told, told
+    assert "dd disconnect" in told, told
     assert not any(key.startswith(": ") for key in told), told
     machine.send_key("ret")
     desktop.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "disconnect")

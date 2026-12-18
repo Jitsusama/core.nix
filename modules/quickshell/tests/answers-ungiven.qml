@@ -6,8 +6,8 @@
 // runs `qml -platform offscreen answers-ungiven.qml`. The records are the
 // agents daemon's as ruled on 2026-12-17 (kind `answer-ungiven`, no `row`),
 // made up here: which of the daemon's records are one, what a row and its
-// drawer say of one whose answer is held and one whose isn't, what came of
-// his clearing it and what the foot says then, and the shell's own count.
+// drawer say of one whose answer is held and one whose isn't, and the
+// shell's own count of those shown and those he cleared.
 import QtQuick
 import "AnswersUngiven.js" as Ungiven
 import "Beside.js" as Beside
@@ -22,12 +22,7 @@ QtObject {
             sideMay: "you answered {answer} \u00b7 it may not have arrived",
             sideWhen: "you answered {clock} \u00b7 it reached nobody",
             sideWhenMay: "you answered {clock} \u00b7 it may not have arrived",
-            wordsGone: "given {clock} \u00b7 its words are held no more",
-            notCleared: "the agents daemon didn't clear it, so its row stays \u00b7 press Return"
-                + " to try again",
-            refused: "the agents daemon refused to clear it: {why} \u00b7 its row stays",
-            unasked: "the agents daemon isn't answering, so it wasn't cleared \u00b7 press"
-                + " Return once it is"
+            wordsGone: "given {clock} \u00b7 its words are held no more"
         })
 
     // A time as these cases say one, so none reads a clock or a zone.
@@ -161,33 +156,6 @@ QtObject {
             "you answered t100 \u00b7 it may not have arrived");
     }
 
-    function clearing() {
-        Expect.same("the daemon reading every key sent is a clear, and the foot says nothing",
-            [Ungiven.came({ read: 1 }, 1), Ungiven.footOf(Ungiven.came({ read: 1 }, 1), said)],
-            [{ how: "cleared", read: 1, sent: 1, why: "" }, ""]);
-        Expect.same("reading fewer than were sent leaves the row, and the foot says so",
-            [Ungiven.came({ read: 0 }, 1), Ungiven.came({ read: 1 }, 2), Ungiven.came({}, 1),
-                Ungiven.footOf(Ungiven.came({ read: 0 }, 1), said)],
-            [{ how: "fewer", read: 0, sent: 1, why: "" }, { how: "fewer", read: 1, sent: 2,
-                why: "" }, { how: "fewer", read: 0, sent: 1, why: "" }, said.notCleared]);
-        Expect.same("a count past the keys sent, or no count at all, clears no more than sent",
-            [Ungiven.came({ read: 7 }, 1).read, Ungiven.came({ read: "all" }, 1),
-                Ungiven.came({ read: -1 }, 1).how],
-            [1, { how: "fewer", read: 0, sent: 1, why: "" }, "fewer"]);
-        const refused = Ungiven.came({ error: { code: "not-kept",
-            message: "no such answer is kept" } }, 1);
-        Expect.same("a refusal is said with the daemon's why, whole, and the row stays",
-            [refused, Ungiven.footOf(refused, said)],
-            [{ how: "refused", read: 0, sent: 1, why: "no such answer is kept" },
-                "the agents daemon refused to clear it: no such answer is kept \u00b7 its row"
-                    + " stays"]);
-        Expect.same("a refusal that says no why is said as not cleared",
-            Ungiven.footOf(Ungiven.came({ error: { code: "x" } }, 1), said), said.notCleared);
-        Expect.same("no daemon to ask is said as not answering",
-            [Ungiven.came(null, 1), Ungiven.footOf(Ungiven.came(null, 1), said)],
-            [{ how: "unasked", read: 0, sent: 1, why: "" }, said.unasked]);
-    }
-
     function counts() {
         const none = Ungiven.counting();
         const first = Ungiven.shownTo(none, ["a", "b", "a"]);
@@ -197,10 +165,13 @@ QtObject {
         const more = Ungiven.shownTo(first, ["c", "a"]);
         Expect.same("a key not shown before counts", [more.shown, first.shown], [3, 2]);
         const cleared = Ungiven.clearedBy(more, 1);
-        Expect.same("what the daemon read cleared is counted, and what was shown stays",
+        Expect.same("one he cleared is counted, and what was shown stays",
             [cleared.shown, cleared.cleared, more.cleared], [3, 1, 0]);
-        Expect.expect("a clear that read none counts nothing",
+        Expect.expect("a clear that moved none counts nothing",
             Ungiven.clearedBy(cleared, 0) === cleared, "another count was made");
+        Expect.same("a clear he took back is counted no longer, and never below none",
+            [Ungiven.clearedBy(cleared, -1).cleared, Ungiven.clearedBy(more, -1) === more],
+            [0, true]);
         Expect.same("one cleared and served again by a daemon that kept it isn't shown anew",
             Ungiven.shownTo(cleared, ["a"]).shown, 3);
     }
@@ -209,7 +180,6 @@ QtObject {
         listing();
         telling();
         rows();
-        clearing();
         marked();
         counts();
         refusals();
@@ -247,8 +217,7 @@ QtObject {
     // is named by a watch of its own and by no other, since a daemon that knows no
     // such kind refuses whole the watch that names it; that watch is paced, a move
     // of one tells whatever reads the list, the list is of what that watch holds,
-    // and a clear is the ruled ask with the keys as given, on that connection, heard
-    // by whoever asked, null where no daemon is.
+    // and nothing asks the daemon to drop one: his clear is kept at his side.
     function watched() {
         const view = Beside.viewed(Qt.resolvedUrl("agents-view.txt"));
         const wired = [
@@ -263,14 +232,13 @@ QtObject {
                 + "ungivenRefusalSaid); ungivenRefusalSaid = refused.said; "
                 + "if (refused.why !== null) console.info(",
             "readonly property var answersUngiven: { void ungivenMoves; return "
-                + "AnswersUngiven.listed(ungivenKind?.held ?? {}); }",
-            "function clearUngiven(keys, then) { if (!ungivenKind) { then(null); return; } "
-                + 'ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then); }'
+                + "AnswersUngiven.listed(ungivenKind?.held ?? {}); }"
         ];
         Expect.same("Agents watches the kind in a paced watch of its own, says that watch "
-            + "refused once a hello, lists what it holds anew as one moves, and clears by the "
-            + "ruled ask with the keys as given",
-            wired.map(line => view.split(line).length - 1), [1, 1, 1, 1, 1]);
+            + "refused once a hello and lists what it holds anew as one moves",
+            wired.map(line => view.split(line).length - 1), [1, 1, 1, 1]);
+        Expect.same("and never asks the daemon to drop one, which holds his typed words",
+            view.split("answer-ungiven-read").length - 1, 0);
         Expect.same("and names the kind in that watch alone, never among the rows' kinds",
             view.split("AnswersUngiven.KIND").length - 1, 1);
     }

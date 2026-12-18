@@ -391,9 +391,9 @@ QtObject {
 
     // What For You holds of the landings is the daemon's `try` records and nothing a
     // landing's own record says, so one its sender took back before he read it, which the
-    // daemon serves no `try` for, is in To Try nowhere and in no count of it; and once he
+    // daemon serves no `try` for, waits to be tried nowhere and in no count; and once he
     // has read it in Landed, when the daemon serves its `try` with that time, it is one line
-    // of History and still no row of To Try (DM2UB0, 2026-12-17).
+    // of History and still no thing to try (DM2UB0, 2026-12-17).
     function toTry(failures) {
         const shown = value => JSON.stringify(value);
         const ordered = served => served.slice().sort((one, other) => one.order - other.order);
@@ -416,7 +416,7 @@ QtObject {
         const unread = sifted(held([landing("landed:taken-back", 1,
             { read: null, withdrawn: tookBack })]));
         if (shown(unread) !== shown(others))
-            failures.push(`a landing taken back unread, served with no try, is in To Try and ${
+            failures.push(`a landing taken back unread, served with no try, is to try and in ${
                 ""}History nowhere, and the others stand in the order served, one whose ${
                 ""}landing isn't held left out: gave ${shown(unread)}, meant ${shown(others)}`);
         const read = sifted(held([landing("landed:taken-back", 1,
@@ -424,7 +424,7 @@ QtObject {
         const meant = [others[0], [["landed:taken-back", readAt]].concat(others[1])];
         if (shown(read) !== shown(meant))
             failures.push(`a landing taken back and read since is one line of History and no ${
-                ""}row of To Try: gave ${shown(read)}, meant ${shown(meant)}`);
+                ""}thing to try: gave ${shown(read)}, meant ${shown(meant)}`);
         const odd = sifted(heldBy([landing("landed:odd", 1, { read: null }),
             trying("landed:odd", 1, undefined)]));
         if (shown(odd) !== shown([[], []]))

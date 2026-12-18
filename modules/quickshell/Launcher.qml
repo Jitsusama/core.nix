@@ -83,6 +83,7 @@ import "launcher/Showing.js" as Showing
 import "launcher/DrawerSaid.js" as DrawerSaid
 import "launcher/Felt.js" as Felt
 import "launcher/ForYouClears.js" as ForYouClears
+import "launcher/ForYouLater.js" as ForYouLater
 import "launcher/Flash.js" as Flash
 import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
@@ -1626,8 +1627,8 @@ Scope {
                     // A row that only regroups what the row above it listed in
                     // one run, as For You's menus do (Now.qml's madeMenuRow),
                     // counts no step of its own, so a walk reaches what it
-                    // reached before them: a session's answers under Agents,
-                    // a look's acts under To Look At.
+                    // reached before them: a session's answers under its ask,
+                    // a look's acts under the look.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
                             row, path, names.concat([row.name]),
@@ -2390,7 +2391,7 @@ Scope {
     // from a live site asks: the page draws the look whole and hands it here, so Joel's press
     // on the row's own choices is the answer, never the page's (1HE06W, 2026-11-25
     // [b410e73c]). Only the first word said names one. Walked as showNetwork walks, since a
-    // look stands in For You, in To Look At, in To Read or in History as it goes (Now.qml's
+    // look stands in one of For You's menus, in Later or in History as it goes (Now.qml's
     // lookPlace). A look For You doesn't hold, settled since or never left on this machine,
     // opens For You with its foot saying so, as showMachine does, so his click never goes
     // nowhere unsaid; the words are For You's own, never the id, so a page can't put words
@@ -2443,7 +2444,7 @@ Scope {
     // Walks to the look `id` For You holds, `found` where it stood before
     // opening, and lands on its row, giving the place it walked: worked out
     // again once open, since opening splits the looks again and one may
-    // have moved from To Look At to For You itself.
+    // have moved from one menu to another.
     function walkToLook(now, id, found) {
         let place = found;
         cataloguing = true;
@@ -4102,8 +4103,9 @@ Scope {
         return Commands.written(asked ? Object.assign({}, line, { banged: true }) : line, "");
     }
 
-    // What an ending row's side names for the key that carries it: d with
-    // its verb where the row is d's own ending act (Operators.endingOf), else
+    // What an ending row's side names for the key that carries it: dd, as
+    // it's pressed on one row, with its verb where the row is d's own
+    // ending act (Operators.endingOf), else
     // the line Return writes, ":disconnect" (VKCF3Z, 2026-11-05). A row
     // whose side says how it stands rather than what it does, as Sleep's
     // does, says `carries: false`, and the foot alone names its line
@@ -4114,7 +4116,7 @@ Scope {
         if (Operators.endingOf(choice, []) === choice) {
             const key = Object.keys(Operators.operators)
                 .find(one => Operators.operators[one] === "ending") ?? "";
-            return `${key} ${verbOf(choice)}`;
+            return `${Standing.pressed(key)} ${verbOf(choice)}`;
         }
         return `:${endsLine(choice)}`;
     }
@@ -4324,7 +4326,8 @@ Scope {
         const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
         return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
             [":", hints.commands ?? ""]]
-            .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
+            .concat(Standing.pressedOnce(operatorKeys(choice), Operators.operators),
+                [[hintKey("keys", "visual"), hints.keys ?? ""]]);
     }
 
     // A row's keys, as the foot says them outside a drawer and visual.
@@ -4442,9 +4445,10 @@ Scope {
     // drawn furthest, then the operators' d and y, which Space ? lists,
     // so - up and : outlast them: in a step such as a filter of For You,
     // - is the one way back (VKCF3Z, 2026-11-08, on a look's foot at 2
-    // saying only "Space ? keys \u00b7 \u21b5 open"). A d marked as lasting
-    // gives way after the colon instead (Standing.restYielding). Other
-    // modes give way furthest from Return first.
+    // saying only "Space ? keys \u00b7 \u21b5 open"). The s that saves a row
+    // for later and then a d marked as lasting give way after the colon
+    // instead (Standing.restYielding). Other modes give way furthest from
+    // Return first.
     readonly property var footYielding: {
         const hints = Words.field.hints ?? {};
         if (prompt.mode === "find")
@@ -4515,22 +4519,25 @@ Scope {
     }
     readonly property var hintKeys: ({})
 
-    // d and y where the row has an ending or a copy that its Return isn't,
-    // d by the ending's own verb, as docs/design.md's foot says "d
-    // disconnect", each by the operator's key (Operators.operators). Only
+    // d, s and y where the row has an ending, a save for later or a copy
+    // that its Return isn't, d by the ending's own verb, as docs/design.md's
+    // foot says "dd disconnect", and s by its save's, each by the operator's
+    // key (Operators.operators) as it's pressed on one row, doubled, where
+    // visual's foot says each once (visualKeys). Only
     // the one row's actions are read, as pendingSaid reads them, and only
     // once it's selected (selectedActions), never in the foot's binding.
     function operatorKeys(choice) {
         return choice === footActions.row ? footActions.keys : [];
     }
 
-    // d and y for a row, from its actions, as operatorKeys says them.
+    // d, s and y for a row, from its actions, as operatorKeys says them.
     function operatorKeysOf(choice, actions) {
         const ending = Operators.endingOf(choice, actions);
+        const save = ForYouLater.saveOf(choice, actions);
         const copy = Operators.copyOf(choice, actions,
             one => verbOf(one) === "copy" && !!one.run);
-        const keyOf = act => Object.keys(Operators.operators)
-            .find(key => Operators.operators[key] === act) ?? "";
+        const keyOf = act => Standing.pressed(Object.keys(Operators.operators)
+            .find(key => Operators.operators[key] === act) ?? "");
         const keys = [];
         // d says what it ends by, as the pending operator's room does
         // (pendingSaid): a window's close, a notice's read or forget, never
@@ -4539,6 +4546,13 @@ Scope {
         if (ending !== null && ending !== choice)
             keys.push(Standing.endingKey(keyOf("ending"), ending.ends || verbOf(ending),
                 ending));
+        // s says what it saves by, "ss later", or "ss bring back" on one he
+        // saved, after d's own, where the row has a save its Return isn't.
+        // Marked as the save, which a foot short of room keeps past the
+        // colon (Standing.savingKey).
+        if (save !== null && save !== choice)
+            keys.push(Standing.savingKey(keyOf("snooze"),
+                ForYouLater.savesSaid(save, verbOf(save))));
         // A row whose own act is the copy says y only where Return goes in
         // instead, as an answer holding parts does, since there y is the one
         // way to copy it.
@@ -9834,7 +9848,10 @@ Scope {
         for (const entry of entries)
             entry.undo();
         changedRow();
-        operatorTells((words.undone ?? "").replace("{count}", String(entries.length)));
+        // One change that says its own word for being taken back says it,
+        // as a bring-back does: the entry is "back in Later".
+        operatorTells(ForYouLater.undoneSaid(entries)
+            || (words.undone ?? "").replace("{count}", String(entries.length)));
         Report.say(`undid ${entries.length}`);
     }
 
@@ -9856,19 +9873,21 @@ Scope {
         Report.say(`redid ${entries.length}`);
     }
 
-    // .: the last d again from the cursor, as Vim's . repeats a change, with
-    // the count typed before it in its own's place; with none yet, nothing.
+    // .: the last d or s again from the cursor, as Vim's . repeats a change,
+    // with the count typed before it in its own's place; with none yet,
+    // nothing.
     function doAgain(count) {
         if (lastChange === null)
             return;
         const next = Operators.again(lastChange, count);
-        operated("ending", next.count, next.motion);
+        operated(lastChange.act, next.count, next.motion);
     }
 
-    // What a pending d or y will take, for the mode word's room, said at
+    // What a pending d, s or y will take, for the mode word's room, said at
     // once so d is never pressed blind: the keys typed, then the cursor
-    // row's ending verb or copy and its name, or the count's rows ("d \u00b7
-    // disconnect Home-5G", "3d \u00b7 close 3"); "" with none waiting. Only
+    // row's ending verb, save or copy and its name, or the count's rows ("d
+    // \u00b7 disconnect Home-5G", "s \u00b7 later Sign Off", "3d \u00b7 close 3"); ""
+    // with none waiting. Only
     // the one row's actions are read, and only while an operator waits.
     readonly property string pendingSaid: {
         const hit = Operators.pending(prompt.standing);
@@ -9881,7 +9900,9 @@ Scope {
         const copy = act === "copy"
             && Operators.copyOf(row, actions, one => verbOf(one) === "copy" && !!one.run);
         const ending = act === "ending" ? Operators.endingOf(row, actions) : null;
+        const save = act === "snooze" ? ForYouLater.saveOf(row, actions) : null;
         const verb = copy ? words.copies ?? ""
+            : save !== null ? ForYouLater.savesSaid(save, verbOf(save))
             : ending !== null ? ending.ends || (words.ends ?? "") : null;
         return Operators.pendingSays(Object.assign(hit, { act, verb, name: row.name ?? "" }),
             words);
@@ -10075,10 +10096,11 @@ Scope {
         searchNow();
         if (motion?.act === "visual") {
             const taken = Headings.taken(matches, visualSpan, headline);
-            // Visual's d is done again by . over as many rows as it took,
-            // from the cursor, as Vim's is, its headings uncounted.
-            if (act === "ending")
+            // Visual's d or s is done again by . over as many rows as it
+            // took, from the cursor, as Vim's is, its headings uncounted.
+            if (act === "ending" || act === "snooze")
                 lastChange = {
+                    act,
                     count: Headings.rank(headingsAt, visualSpan.to + 1)
                         - Headings.rank(headingsAt, visualSpan.from),
                     motion: null
@@ -10087,6 +10109,8 @@ Scope {
                 yanked(taken);
             else if (act === "ending")
                 ended(taken);
+            else if (act === "snooze")
+                saved(taken);
             else
                 ranOver(taken);
             return;
@@ -10102,12 +10126,38 @@ Scope {
             runOf: at => runOf(at)
         }, headingsAt);
         const taken = Headings.taken(matches, span, headline);
-        if (act === "copy")
+        if (act === "copy") {
             yanked(taken);
-        else {
-            lastChange = { count, motion };
-            ended(taken);
+            return;
         }
+        lastChange = { act, count, motion };
+        if (act === "snooze")
+            saved(taken);
+        else
+            ended(taken);
+    }
+
+    // s: every save for later over the rows, the rows with none passed
+    // over and counted, and what was saved kept for u. Where it saves
+    // nothing it says why, a row of For You's in that row's own words
+    // (ForYouLater.js). One whose save says no way back is done all the
+    // same, and the foot then says nothing of u.
+    function saved(taken) {
+        const words = Words.field.operators ?? {};
+        const saves = ForYouLater.savesIn(taken, actionsOf);
+        if (saves.length === 0) {
+            operatorSays(ForYouLater.said(held.map(step => step.row),
+                taken.map(one => one.row),
+                row => ForYouLater.saveOf(row, actionsOf(row)) !== null, words));
+            return;
+        }
+        const actions = saves.map(save => save.action);
+        actsBegun += 1;
+        for (const action of actions)
+            Operators.doing(action)();
+        if (changedBy(actions) === actions.length)
+            operatorTells(ForYouLater.doneSaid(actions, taken.length - actions.length, words));
+        Report.say(`saved ${actions.length}`);
     }
 
     // y: every copy over the rows joined a line each and put on the
@@ -10181,8 +10231,14 @@ Scope {
             actsBegun += 1;
             for (const action of actions)
                 Operators.doing(action)();
+            // Clears say they cleared, with how many rows were passed
+            // over (ForYouClears.js). Else one ending that says its own
+            // line for being done says it, as a Save It for Later that
+            // is its row's ending does.
             if (changedBy(actions) === actions.length)
-                operatorTells(Operators.doneSaid(actions.length, words));
+                operatorTells(ForYouClears.doneSaid(actions, taken.length - actions.length, words)
+                    ?? (actions.length === 1 && actions[0].tells
+                        ? actions[0].tells : Operators.doneSaid(actions.length, words)));
             Report.say(`ended ${actions.length}`);
         };
         if (!Operators.asks(actions, Options.commands ?? {})) {
