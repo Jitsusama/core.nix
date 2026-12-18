@@ -1,5 +1,5 @@
-//! The tests of a carry to a machine a provider's link lent, a room
-//! included, that says its launcher makes a carry's arrival a
+//! The tests of a carry to a machine a provider's link lent, an agents'
+//! machine included, that says its launcher makes a carry's arrival a
 //! session (`starts_carried`): the refusal every other lent machine
 //! is given is lifted for it alone, by the ask a carry makes of its
 //! starts and by the node's own carries, and what it says is read as
@@ -38,8 +38,8 @@ async fn a_carrys_arrival_is_weighed_on_a_lent_machine_that_says_it_starts_one()
     let socket = dir.path().join("skiff").join("work.sock");
     let store = Memory::default();
     let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
-    // Each is a room a provider's link lent; only tern says a carried
-    // session starts there.
+    // Each is an agents' machine a provider's link lent; only tern says a
+    // carried session starts there.
     let tern = starting_carried(reaching_basin("tern", false, true));
     for machine in [tern, reaching_basin("heron", false, true)] {
         store.put_machine(&machine).expect("what it said is kept");

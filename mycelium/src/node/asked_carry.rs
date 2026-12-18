@@ -3,26 +3,26 @@
 //! made both ([`crate::wire::Request::CarryAsked`]). A quest's
 //! sessions go together or not at all ([`super::carried::together`]).
 //!
-//! The person's own login could have a room carry its seat to the
-//! room beside, and a seat could ask it of itself. A program on the
-//! machine that made the rooms could not, so no seat moved between
-//! two rooms without the person's hand or its own asking. This is
-//! the room's half of that: its own end of its maker's link hands
-//! the node the ask, and the node tells its seat, keeps the carry
-//! and carries it on, as it carries on a seat's own carry
+//! The person's own login could have an agents' machine carry its session
+//! to the machine beside, and a session could ask it of itself. A program
+//! on the machine that made the machines could not, so no session moved
+//! between two machines without the person's hand or its own asking. This
+//! is the machine's half of that: its own end of its maker's link hands the
+//! node the ask, and the node tells its session, keeps the carry and
+//! carries it on, as it carries on a session's own carry
 //! ([`super::worker::carry`]).
 //!
 //! The carry is ordered by this node, `node@<machine>`, the name a
-//! room beside takes of the room that asks it a seat's arrival, and
-//! never by the person. The unit that asked is no cell's address, so
-//! it orders nothing: the reason opens by naming it, and the kept
-//! line says it in a word of its own, `askedBy`. The mover's counts
-//! take such a line as one of the node's own, which it is.
+//! machine beside takes of the machine that asks it a session's arrival,
+//! and never by the person. The unit that asked is no cell's address, so it
+//! orders nothing: the reason opens by naming it, and the kept line says it
+//! in a word of its own, `askedBy`. The mover's counts take such a line as
+//! one of the node's own, which it is.
 //!
 //! Who asks is believed as a mark asked laid or lifted is
 //! ([`super::braked`]): only an asker that hands on the word of the
 //! machine this node reads for itself as the one that made it. What
-//! the node would not carry it refuses before the seat is told: the
+//! the node would not carry it refuses before the session is told: the
 //! machine named must be another that machine made, which its word
 //! or this asking of its own says was given the quest, or, of a
 //! quest that ended here, one this node carries to on its own word
@@ -367,12 +367,12 @@ impl<S: Store> Shared<S> {
 
     /// The fence this node itself said it started the hold of
     /// `target` in, where `target`, standing here by `address`, is a
-    /// seat this node launched: its sessions run as an account of
-    /// their own, so what says a hold's fence is this node's word
-    /// alone, and the hold is the one this node's own word of the
-    /// presence names ([`Self::hold_by_wake`]) and its listing holds the
-    /// session in. No process is read for it: a room's node writes
-    /// itself as the owner of each presence it keeps for a seat.
+    /// session this node launched: its sessions run as an account of their
+    /// own, so what says a hold's fence is this node's word alone, and the
+    /// hold is the one this node's own word of the presence names
+    /// ([`Self::hold_by_wake`]) and its listing holds the session in. No
+    /// process is read for it: an agents' machine's node writes itself as
+    /// the owner of each presence it keeps for a session.
     pub(super) fn fence_of_hold(&self, target: &Session, address: &str) -> Result<Kind, String> {
         if !self.starts_apart {
             return Err(format!(
@@ -483,14 +483,14 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Refuses a carry of `address` to `to` where that room holds
-    /// the most sessions it holds, as this node counts it now
-    /// ([`Self::full_now`]). Nobody asks that room whether it takes
-    /// the seat before the seat is told, and the start that carries
-    /// it on is placed only once the seat has left, so one this node
-    /// can tell would be refused as full is refused here, as of a
-    /// carry this node makes to ease itself. A room this node keeps
-    /// no facts of is refused nothing here.
+    /// Refuses a carry of `address` to `to` where that machine holds the
+    /// most sessions it holds, as this node counts it now
+    /// ([`Self::full_now`]). Nobody asks that machine whether it takes the
+    /// session before the session is told, and the start that carries it on
+    /// is placed only once the session has left, so one this node can tell
+    /// would be refused as full is refused here, as of a carry this node
+    /// makes to ease itself. An agents' machine this node keeps no facts of
+    /// is refused nothing here.
     pub(super) fn has_room(&self, to: &str, address: &str) -> Result<(), String> {
         let there = self
             .as_carried(self.others())
@@ -505,11 +505,10 @@ impl<S: Store> Shared<S> {
 
 /// The reason a carry that `unit` on `from` asks for `why` is told
 /// and kept by: who asked, then its own words. The unit's name is
-/// held to [`UNIT_MOST`] bytes and the whole to what a room beside
-/// takes of a seat's own arrival ([`crate::carry::sessions_why_holds`]),
-/// so a reason that room would refuse is refused here, before the
-/// seat is told; a blank reason or unit says nothing, and is
-/// refused too.
+/// held to [`UNIT_MOST`] bytes and the whole to what a machine beside takes
+/// of a session's own arrival ([`crate::carry::sessions_why_holds`]), so a
+/// reason that machine would refuse is refused here, before the session is
+/// told; a blank reason or unit says nothing, and is refused too.
 pub(super) fn reason(unit: &str, from: &str, why: &str) -> Result<String, String> {
     let named = !unit.trim().is_empty() && unit.len() <= UNIT_MOST;
     let whole = format!("asked by {unit} on {from}: {why}");
@@ -530,7 +529,7 @@ pub(super) enum OnWay {
     Told(String),
     /// Which are can't be told, the carries kept here being unread,
     /// as these words say, which name this node's files: the log has
-    /// said them, and a seat is answered without them.
+    /// said them, and a session is answered without them.
     Unread(String),
 }
 
@@ -549,13 +548,12 @@ impl OnWay {
 /// (`mycelium unshare`) and gave it there by hand no more since, or
 /// stopped sharing the whole quest here with nobody sharing it here
 /// by name since, or whether they took it back can't be told. A
-/// carry's share step shares its quest by name and gives the room
-/// it goes to the quest to write, so this carry, which no person
-/// asked, would give again what a person took back. What it gives:
-/// what a person took back from a machine stays back until a person
-/// gives it, as of a carry this node makes to ease itself. It is
-/// read as the carry is asked: a quest taken back once its carry is
-/// kept is still given by it.
+/// carry's share step shares its quest by name and gives the machine it
+/// goes to the quest to write, so this carry, which no person asked, would
+/// give again what a person took back. What it gives: what a person took
+/// back from a machine stays back until a person gives it, as of a carry
+/// this node makes to ease itself. It is read as the carry is asked: a
+/// quest taken back once its carry is kept is still given by it.
 fn held_back(
     places: &Places,
     here: &str,

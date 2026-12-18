@@ -28,8 +28,8 @@ impl Book {
     /// Takes a released `machine` out of `agent-rooms` and of
     /// `agent-machines`, where either is there, so a name never outlives
     /// the make it was judged on: a machine made later under the same
-    /// name is a room only once it is judged one too. Said in the
-    /// journal where it can't be.
+    /// name is an agents' machine only once it is judged one too. Said in
+    /// the journal where it can't be.
     fn unname_released(&self, machine: &str) {
         if !self.stands(AGENTS) && !self.stands(agent_machines::LATER) {
             return;

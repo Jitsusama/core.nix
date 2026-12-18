@@ -313,7 +313,7 @@ async fn a_made_machine_keeps_the_bearing_its_makers_link_brings_and_hands_it_on
     );
 }
 
-// A bearing told by any machine that reaches a node would let a room
+// A bearing told by any machine that reaches a node would let a machine
 // beside put words in every session's prompt. One is taken from the
 // machine that made this one, and a node no machine made takes none.
 #[tokio::test]

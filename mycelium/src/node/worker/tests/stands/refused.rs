@@ -1,7 +1,7 @@
-//! What the store refused of a seat nothing said again: a finding
-//! the store refuses for a cell is owed to that cell, and told it
-//! once more as its hold's pace ends, saying so, whichever other
-//! cell the store took it for.
+//! What the store refused of a session nothing said again: a finding the
+//! store refuses for a cell is owed to that cell, and told it once more as
+//! its hold's pace ends, saying so, whichever other cell the store took it
+//! for.
 
 use super::on_own_quest as presence;
 use super::unsaid::{booked, hangs_up, later, presents, told, told_to};
@@ -96,10 +96,10 @@ async fn an_owner_the_store_refused_is_told_though_the_starter_was() {
     );
 }
 
-// A seat let go as another session presents is told at once and of
-// no more, so what the store refused of that telling was in the log
-// alone, though the seat is gone and no later look finds it. It is
-// told as the pace ends, as any the store refused.
+// A session let go as another session presents is told at once and of no
+// more, so what the store refused of that telling was in the log alone,
+// though the session is gone and no later look finds it. It is told as the
+// pace ends, as any the store refused.
 #[tokio::test(start_paused = true)]
 async fn a_telling_at_once_the_store_refused_is_told_as_the_pace_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -630,8 +630,8 @@ fn told_in_order(cell: &str) -> Vec<String> {
         .collect()
 }
 
-/// What the node of `shared` told its hold's owner of seats not
-/// said again, in no order.
+/// What the node of `shared` told its hold's owner of sessions not said
+/// again, in no order.
 fn owner_told(shared: &Shared<Memory>) -> Vec<String> {
     (told(shared).into_iter())
         .filter(|(to, _)| to == "peer.own001")

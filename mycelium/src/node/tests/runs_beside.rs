@@ -1,12 +1,12 @@
-//! The tests of a run a room beside asks of a machine that keeps
-//! which one made it: taken on the word of its link's end alone, where
-//! no person works too, as a strictly fenced agent's begun in the
-//! scratch of the quest it names, counted apart from what is asked
-//! here, and held to how much it says and how long it runs.
+//! The tests of a run a machine beside asks of a machine that keeps which
+//! one made it: taken on the word of its link's end alone, where no person
+//! works too, as a strictly fenced agent's begun in the scratch of the
+//! quest it names, counted apart from what is asked here, and held to how
+//! much it says and how long it runs.
 //!
-//! Long because its cases share the room, the run handed on and what
-//! is heard of it that its helpers make, and each bar on such a run is
-//! a case of its own.
+//! Long because its cases share the machine, the run handed on and what is
+//! heard of it that its helpers make, and each bar on such a run is a case
+//! of its own.
 
 use super::makers::{BESIDE, Keeps, a_machine};
 use super::*;
@@ -14,21 +14,21 @@ use super::*;
 /// The quest skiff shares, which the machine that made it gave it.
 pub(super) const QUEST: &str = "QEST-20261206-TIDING";
 
-/// Two more rooms beside skiff.
+/// Two more machines beside skiff.
 const OTHERS: [&str; 2] = ["osprey", "kestrel"];
 
 /// What every run asked from another machine was refused with here
-/// before a room beside's was taken, and any other still is.
+/// before a machine beside's was taken, and any other still is.
 pub(super) const NOTHING: &str = "runs nothing asked from another machine but the one its link's end says \
                        made it, and what that end let of a room beside it";
 
 /// A run that goes on until it is stopped.
 pub(super) const GOES_ON: &str = "exec sleep 600";
 
-/// Skiff, a room no person works on that keeps tern as the machine
-/// that made it, its asker a link's end, sharing [`QUEST`] as a room
-/// given it does, with tern and no room beside, which no exchange
-/// writes into a ledger, and keeping a scratch for it under `dir`.
+/// Skiff, an agents' machine no person works on that keeps tern as the
+/// machine that made it, its asker a link's end, sharing [`QUEST`] as a
+/// machine given it does, with tern and no machine beside, which no
+/// exchange writes into a ledger, and keeping a scratch for it under `dir`.
 pub(super) fn a_machine_sharing(dir: &Path) -> Shared<Memory> {
     a_machine_sharing_where(dir, false)
 }
@@ -97,7 +97,7 @@ async fn gone(kept: &Path) {
 }
 
 /// A run of `script` on skiff as its link's end hands on one that
-/// `machine`, a room beside it, asked for [`QUEST`].
+/// `machine`, a machine beside it, asked for [`QUEST`].
 pub(super) fn handed_on(machine: &str, script: &str) -> Run {
     Run {
         folder: None,
@@ -190,7 +190,7 @@ async fn a_machine_no_person_works_on_runs_what_its_links_end_says_a_machine_bes
 // The mark is believed as the maker's word is: only of an asker that
 // speaks for a link, where sessions run as an account of their own, so
 // no session or fenced process here opens this socket to say a link
-// proved a room beside asked. One unmarked is refused as it ever was.
+// proved a machine beside asked. One unmarked is refused as it ever was.
 #[tokio::test]
 async fn a_run_marked_a_machine_besides_is_believed_only_of_a_links_end() {
     let marked = "it came marked as one a room beside asked";
@@ -227,7 +227,7 @@ async fn a_run_marked_a_machine_besides_is_believed_only_of_a_links_end() {
     // The mark is the maker's word at one remove, so it is believed on
     // no looser reading of which machine made this one than the
     // maker's own run is: not on a record kept on the first word of an
-    // end that said it made it, which a room beside says as readily.
+    // end that said it made it, which a machine beside says as readily.
     let first = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(first.path());
     fs::write(first.path().join("state").join("said-made-by"), "tern").expect("the mark");
@@ -251,8 +251,8 @@ async fn a_run_marked_a_machine_besides_is_believed_only_of_a_links_end() {
             && why.ends_with("its record of which machine made it couldn't be read"),
         "a room that can't read which machine made it takes no mark: {why}"
     );
-    // A link's end lets a room beside's run on the word of the machine
-    // that made this one, so a room keeping none takes no mark.
+    // A link's end lets a machine beside's run on the word of the machine
+    // that made this one, so an agents' machine keeping none takes no mark.
     let other = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(other.path(), Keeps::None, false);
     link.scratch = Some(other.path().join("scratch"));
@@ -262,7 +262,7 @@ async fn a_run_marked_a_machine_besides_is_believed_only_of_a_links_end() {
         why.ends_with("runs nothing asked from another machine"),
         "a room that keeps no maker runs nothing so marked, as before: {why}"
     );
-    // And the mark makes no maker's run a room beside's: one its end
+    // And the mark makes no maker's run a machine beside's: one its end
     // says the machine that made this one asked is the person's still,
     // whatever else it came marked.
     let made = tempfile::tempdir().expect("a temporary folder");
@@ -398,9 +398,8 @@ async fn a_machine_besides_run_begins_nowhere_without_a_scratch_of_its_quests_ow
         "with no scratch to begin it in it runs nothing: {why}"
     );
     // It kept no temporary folder of the node's, being refused, so
-    // that is never said of it, nor kept as said: a room beside
-    // asking over and over would else empty what this node has said
-    // once.
+    // that is never said of it, nor kept as said: a machine beside asking
+    // over and over would else empty what this node has said once.
     let cause = why.split("begins nowhere: ").nth(1).expect("its cause");
     assert!(
         link.untold.first(cause),
@@ -848,9 +847,9 @@ async fn a_machine_besides_run_begins_in_a_scratch_open_as_the_quests_scratch_is
     assert_eq!(open_to(&elsewhere), 0o700, "what the link names is left");
 }
 
-/// A run a room beside asks under a scratch kept each of `unshared`
-/// in turn: it runs, and the quest's folder and its `tmp` are this
-/// account's alone.
+/// A run a machine beside asks under a scratch kept each of `unshared` in
+/// turn: it runs, and the quest's folder and its `tmp` are this account's
+/// alone.
 async fn nothing_is_shared_under(unshared: &[u32]) {
     for &unshared in unshared {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -882,8 +881,8 @@ async fn a_scratch_open_to_a_group_it_doesnt_hand_down_shares_nothing_anywhere()
     nothing_is_shared_under(&[0o770, 0o755]).await;
 }
 
-// The same reading: a room that ran a quest's command before this
-// keeps a scratch of it the node made for its own account alone, and
+// The same reading: an agents' machine that ran a quest's command before
+// this keeps a scratch of it the node made for its own account alone, and
 // one folder of the two may be a session's making. What this account
 // made is opened as the scratch is shared the next time it is told,
 // so a quest whose scratch stood before is no worse off than one with
@@ -1430,13 +1429,13 @@ fn a_scratch_is_opened_only_as_the_account_handed_in() {
 }
 
 /// What skiff says in its own facts of the runs it takes for the
-/// rooms beside it.
+/// machines beside it.
 pub(super) fn says_beside(link: &Shared<Memory>) -> Value {
     let facts = serde_json::to_value(link.measure()).expect("its facts write");
     facts["beside"].clone()
 }
 
-/// Waits until skiff says `wanted` of the runs it takes for the rooms
+/// Waits until skiff says `wanted` of the runs it takes for the machines
 /// beside it: a place is given back a moment after a run's asker
 /// hears how it ended.
 async fn says_beside_in_time(link: &Shared<Memory>, wanted: &Value) {
@@ -1470,7 +1469,7 @@ async fn a_machine_says_what_it_runs_for_the_machines_beside_it() {
     let facts = serde_json::to_value(link.measure()).expect("its facts write");
     assert!(facts.get("beside").is_none(), "nor said as null: {facts}");
     // One refused once its place was counted never began, so it is
-    // none taken: a quest this room doesn't share begins nowhere.
+    // none taken: a quest this machine doesn't share begins nowhere.
     let unshared = Run {
         quest: Some("QEST-20261206-UNSHRD".to_owned()),
         ..handed_on(BESIDE, GOES_ON)
@@ -1491,7 +1490,7 @@ async fn a_machine_says_what_it_runs_for_the_machines_beside_it() {
         json!({"going": {BESIDE: 1}, "ran": 1}),
         "one goes for the room that asked"
     );
-    // Each room's are counted as its own, two rooms at once.
+    // Each machine's are counted as its own, two machines at once.
     let (_, second) = (link.run(handed_on(BESIDE, GOES_ON)).await).expect("it is taken");
     let (_, third) = (link.run(handed_on(OTHERS[1], GOES_ON)).await).expect("it is taken");
     assert_eq!(
@@ -1529,10 +1528,10 @@ async fn a_machine_says_what_it_runs_for_the_machines_beside_it() {
     );
 }
 
-// The same row: a room beside's runs are counted apart from what this
-// room's own seats ask, four at once for one room and eight for all of
-// them, so no sibling fills a room its own seats work on, and a place
-// is free again once a run's asker lets go of it.
+// The same row: a machine beside's runs are counted apart from what this
+// machine's own sessions ask, four at once for one machine and eight for
+// all of them, so no sibling fills an agents' machine its own sessions work
+// on, and a place is free again once a run's asker lets go of it.
 #[tokio::test]
 async fn a_machine_besides_runs_are_counted_apart_and_capped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1561,7 +1560,7 @@ async fn a_machine_besides_runs_are_counted_apart_and_capped() {
         "a fifth for one room at once is refused: {fifth}"
     );
     for _ in 0..4 {
-        // Another room's are counted apart from wren's.
+        // Another machine's are counted apart from wren's.
         going.push(taken(&link, handed_on(OTHERS[0], GOES_ON)).await);
     }
     let ninth = refused(&link, handed_on(OTHERS[1], GOES_ON)).await;
@@ -1581,9 +1580,9 @@ async fn a_machine_besides_runs_are_counted_apart_and_capped() {
 
 // A place is given back once its run has stopped, not once it is asked
 // to, and its run is all it started here: one that leaves work going
-// past the word to end is counted until that is killed, so a room
-// that asks and lets go over and over still runs four at once and no
-// more.
+// past the word to end is counted until that is killed, so an agents'
+// machine that asks and lets go over and over still runs four at once and
+// no more.
 #[tokio::test]
 async fn a_machine_besides_run_is_counted_until_it_has_stopped() {
     // It ends at the word to, leaving one it started that is deaf to
@@ -1793,10 +1792,10 @@ async fn a_machine_besides_run_is_stopped_once_it_runs_too_long() {
     );
 }
 
-// The row holds wherever the mark lets a run go. A room a person works
-// on ran a room beside's as any run a proven machine asks: where it
-// named, counted with nothing and bounded by nothing. It holds one so
-// marked to the same as a room no person works on does, and still
+// The row holds wherever the mark lets a run go. An agents' machine a
+// person works on ran a machine beside's as any run a proven machine asks:
+// where it named, counted with nothing and bounded by nothing. It holds one
+// so marked to the same as a machine no person works on does, and still
 // believes the mark of none but a link's end.
 #[tokio::test]
 async fn a_machine_a_person_works_on_holds_a_machine_besides_run_to_the_same() {
@@ -1853,8 +1852,8 @@ pub(super) fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
     serde_json::from_value(runs).expect("its strict fence's words")
 }
 
-/// Declares on `link` the words a strictly fenced run a room beside
-/// asks goes through; none of them where `beside` is null.
+/// Declares on `link` the words a strictly fenced run a machine beside asks
+/// goes through; none of them where `beside` is null.
 fn declares_beside(link: &Shared<Memory>, beside: &Value) {
     let mut said = declared(link);
     said["fence"]["strict"]["runs_beside"] = beside.clone();
@@ -1877,7 +1876,7 @@ async fn a_machine_besides_run_goes_through_the_words_declared_for_one() {
     let link = a_machine_sharing(dir.path());
     let runs = strict_runs(&link);
     // The stand-in's script tells what it starts, as a launcher told
-    // a run is a room beside's knows it.
+    // a run is a machine beside's knows it.
     let mut told = runs.clone();
     told[2].insert_str(0, "export BESIDE=told; ");
     declares_beside(&link, &json!(told));
@@ -1946,7 +1945,7 @@ async fn a_machine_besides_run_goes_through_the_words_declared_for_one() {
         );
     }
     // A machine is weighed for such a run by the words every other
-    // goes through: fit words for a room beside's don't stand in for
+    // goes through: fit words for a machine beside's don't stand in for
     // unfit ones there, and the refusal names what is unfit.
     let mut said = declared(&link);
     said["fence"]["strict"]["runs"] = json!(unended);
@@ -1970,7 +1969,7 @@ async fn a_machine_besides_run_goes_through_the_words_declared_for_one() {
         "strict untold\n",
         "through the words every strictly fenced run goes through"
     );
-    // A room a person works on puts one through the same words.
+    // An agents' machine a person works on puts one through the same words.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing_where(dir.path(), true);
     let mut told = strict_runs(&link);

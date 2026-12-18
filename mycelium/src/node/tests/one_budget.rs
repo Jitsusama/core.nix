@@ -16,7 +16,7 @@ use super::*;
 use crate::link::moved::{Moved, Sends, Watching};
 use crate::link::refused::Bringing;
 
-/// How a way in to a room that reaches nothing fails.
+/// How a way in to an agents' machine that reaches nothing fails.
 #[derive(Clone, Copy)]
 pub(super) enum Fails {
     /// At the dial itself, once it has hung this long.
@@ -26,10 +26,9 @@ pub(super) enum Fails {
     Unheard,
 }
 
-/// One of a node's ways in to the rooms it keeps, the one numbered
-/// `number`, dialled as SSH is: it starts no provider's program. Each
-/// dial tells `dialled` which room and when, and fails as `fails`
-/// says.
+/// One of a node's ways in to the machines it keeps, the one numbered
+/// `number`, dialled as SSH is: it starts no provider's program. Each dial
+/// tells `dialled` which machine and when, and fails as `fails` says.
 struct PlayedWorker {
     number: usize,
     dialled: mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
@@ -89,11 +88,11 @@ fn at(last: u8) -> Sends {
     }
 }
 
-/// Skiff's node keeping ways in to rooms that reach nothing.
+/// Skiff's node keeping ways in to agents' machines that reach nothing.
 pub(super) struct Keeping {
     /// What skiff sends from, as its kernel would say.
     pub(super) sends: Arc<Mutex<Sends>>,
-    /// Which room is dialled and when, each time from here on.
+    /// Which machine is dialled and when, each time from here on.
     dials: mpsc::UnboundedReceiver<(usize, tokio::time::Instant)>,
     /// What its ways tell of their dials by, for a way added later.
     pub(super) tells: mpsc::UnboundedSender<(usize, tokio::time::Instant)>,
@@ -137,7 +136,7 @@ impl Keeping {
         self.keep(reached);
     }
 
-    /// Each dial since this was last asked: which room, and how long
+    /// Each dial since this was last asked: which machine, and how long
     /// after `since`.
     pub(super) fn dialled(&mut self, since: tokio::time::Instant) -> Vec<(usize, Duration)> {
         let mut dialled = Vec::new();
@@ -157,7 +156,7 @@ impl Keeping {
     }
 }
 
-/// Skiff's node keeping `ways` ways in to rooms from now, each
+/// Skiff's node keeping `ways` ways in to agents' machines from now, each
 /// failing as `fails` says, its turns taken from `bringing`.
 pub(super) fn keeping(ways: usize, fails: Fails, bringing: Bringing) -> Keeping {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -209,7 +208,7 @@ fn most_within(dialled: &[(usize, Duration)], within: Duration) -> usize {
         .unwrap_or(0)
 }
 
-/// How often each room is among `dialled`.
+/// How often each machine is among `dialled`.
 fn times_each(dialled: &[(usize, Duration)]) -> BTreeMap<usize, usize> {
     let mut times = BTreeMap::new();
     for (machine, _) in dialled {
@@ -220,8 +219,8 @@ fn times_each(dialled: &[(usize, Duration)]) -> BTreeMap<usize, usize> {
 
 pub(super) const SECOND: Duration = Duration::from_secs(1);
 
-// A way over SSH took no turn: a room that started dialled every
-// room beside it in the same instant, and each of those came back
+// A way over SSH took no turn: an agents' machine that started dialled
+// every machine beside it in the same instant, and each of those came back
 // at it two seconds on, in step.
 #[tokio::test(start_paused = true)]
 async fn a_node_that_starts_dials_its_ways_two_a_second_whatever_dials_them() {
@@ -406,8 +405,8 @@ pub(super) struct Reached {
     ends: Arc<Mutex<Vec<tokio::task::JoinHandle<()>>>>,
 }
 
-/// What a dial of wren tells of itself as, among the rooms, and
-/// what a dial of any other machine reached does.
+/// What a dial of wren tells of itself as, among the machines, and what a
+/// dial of any other machine reached does.
 pub(super) const WREN: usize = 99;
 pub(super) const ANOTHER: usize = 98;
 
@@ -475,8 +474,8 @@ impl Dial for Reached {
 
 /// How long after a link to wren that stood a minute and a half is
 /// ended from wren's side a node dials wren again, where the node
-/// keeps 54 ways more, each to a room its link stands at, and draws
-/// `part` of each wait.
+/// keeps 54 ways more, each to an agents' machine its link stands at, and
+/// draws `part` of each wait.
 async fn dialled_again_after_a_drop(part: f64) -> Duration {
     let mut node = keeping(
         0,
@@ -511,9 +510,9 @@ async fn dialled_again_after_a_drop(part: f64) -> Duration {
     }
 }
 
-// Every node that kept a link to a room dialled it again two seconds
-// after it restarted: 55 rooms, their maker and the windows on it,
-// at an sshd that drops what isn't logged in yet past ten at once.
+// Every node that kept a link to an agents' machine dialled it again two
+// seconds after it restarted: 55 machines, their maker and the windows on
+// it, at an sshd that drops what isn't logged in yet past ten at once.
 #[tokio::test(start_paused = true)]
 async fn a_node_of_many_ways_draws_its_wait_after_a_drop_across_what_all_its_like_take() {
     let mut waited = Vec::new();

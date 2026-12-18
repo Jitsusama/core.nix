@@ -312,8 +312,8 @@ async fn a_paced_starts_session_still_listed_as_ended_is_resumed_past_the_limits
 // A carry asks its starts one after another, and one this node's
 // placement answered nowhere says nothing for the next: where the
 // person's stop refused a later one, the carry arose here, as the
-// stop alone would have it, and every carry is held, the room the
-// first was placed nowhere for among them.
+// stop alone would have it, and every carry is held, the machine the first
+// was placed nowhere for among them.
 #[tokio::test]
 async fn a_carry_with_a_start_placed_nowhere_and_one_the_stop_refused_is_kept_as_arisen_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");

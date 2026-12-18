@@ -579,7 +579,7 @@ async fn a_session_whose_hold_is_over_is_answered_with_no_presence_of_it() {
     }
 
     // Each hold ends as asked, and the node lets its presence go;
-    // the second seat stands on kestrel after, as one that went on.
+    // the second session stands on kestrel after, as one that went on.
     for (id, hold) in [("0e71", "5e551071"), ("0e72", "5e551072")] {
         fs::remove_file(held.join(format!("{hold}.json"))).expect("its record goes");
         ended_here(dir.path(), hold, 0, &json!({"code": 0, "asked": true}));

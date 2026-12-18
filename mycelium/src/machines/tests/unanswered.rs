@@ -1,7 +1,7 @@
 //! The table of machines under a node that gave no answer of what
-//! it guards: a machine is told as a room by what it declares only
-//! where it is given a worker's standing, which a reach gives only
-//! by a network a node named or by the one the source names.
+//! it guards: a machine is told as an agents' machine by what it declares
+//! only where it is given a worker's standing, which a reach gives only by
+//! a network a node named or by the one the source names.
 
 use super::super::is_worker_machine;
 use crate::guarded::Guarded;

@@ -57,8 +57,8 @@
 //! What the cells are taken to want is held as its cover alone, under
 //! the kind [`KIND`]: the units a receptor must read, naming no cell.
 //! The kind is the node's own socket's, never the worker socket's, so no
-//! fenced or room lane reads what other cells want. Each sense taken,
-//! lowered or refused is said once in the node's log with its asker,
+//! fenced or agents' machine's lane reads what other cells want. Each sense
+//! taken, lowered or refused is said once in the node's log with its asker,
 //! whose address is its own word, so it is said escaped and cut to
 //! [`LONGEST_SAID`] bytes.
 //!
@@ -173,25 +173,24 @@ const UNSHOWN_AT_MOST: i64 = 30_000;
 /// The most said of why a gathering stopped, in bytes once escaped.
 pub(super) const LONGEST_WHY: usize = 200;
 
-/// The most units a room keeps as shut to it by the machine that made
-/// it ([`Sensing::shut_by_maker`]): as many as one ask of a source
-/// names.
+/// The most units an agents' machine keeps as shut to it by the machine
+/// that made it ([`Sensing::shut_by_maker`]): as many as one ask of a
+/// source names.
 const SHUT_BY_MAKER_MOST: usize = crate::link::SENSES_MOST;
 
-/// How long after the machine that made a room last said a unit is
-/// shut, at the soonest, that it is asked of the unit again while a
-/// cell here is refused it ([`Sensing::asked_again`]): its table, or
-/// its judgement of this room's fences, may have moved since without
-/// its starting again, as when its own fences were at fault for a
-/// time.
+/// How long after the machine that made an agents' machine last said a unit
+/// is shut, at the soonest, that it is asked of the unit again while a cell
+/// here is refused it ([`Sensing::asked_again`]): its table, or its
+/// judgement of this machine's fences, may have moved since without its
+/// starting again, as when its own fences were at fault for a time.
 pub(super) const SHUT_ASKED_AGAIN: Duration = Duration::from_secs(10 * 60);
 
 /// How much longer than [`SHUT_ASKED_AGAIN`] it may be, drawn at each
 /// word ([`shut_due`]).
 const SHUT_DRAWN_OVER: Duration = Duration::from_secs(5 * 60);
 
-/// A unit the machine that made a room says is shut to the cells
-/// there held as strictly as `fence` ([`Sensing::shut_by_maker`]).
+/// A unit the machine that made an agents' machine says is shut to the
+/// cells there held as strictly as `fence` ([`Sensing::shut_by_maker`]).
 struct Shut {
     /// The loosest fence it was said to be shut at.
     fence: Kind,
@@ -201,10 +200,10 @@ struct Shut {
     due: tokio::time::Instant,
 }
 
-/// When units the machine that made a room says now are shut are
-/// asked of again: [`SHUT_ASKED_AGAIN`] on and up to
+/// When units the machine that made an agents' machine says now are shut
+/// are asked of again: [`SHUT_ASKED_AGAIN`] on and up to
 /// [`SHUT_DRAWN_OVER`] more, drawn evenly once a word, as every retry
-/// toward a room draws its waits, so rooms it refused in one instant,
+/// toward a machine draws its waits, so machines it refused in one instant,
 /// as when it started again, ask of it apart. A count beside the
 /// clock's nanoseconds keeps two draws in one tick apart.
 fn shut_due(said: tokio::time::Instant) -> tokio::time::Instant {
@@ -582,7 +581,7 @@ pub(super) fn gathered(
     keyed(judged)
 }
 
-/// What a room asks its maker to read of one source for it
+/// What an agents' machine asks its maker to read of one source for it
 /// ([`Sensing::asked_of_maker`]).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct ToMaker {
@@ -622,17 +621,16 @@ pub(super) struct Sensing {
     /// Told as the node comes to serve more receptors than it did, its
     /// table read, so those it holds are judged again at once.
     serves_more: Arc<Notify>,
-    /// Each unit the machine that made this room says is shut to the
-    /// cells here held as strictly as a fence, by the unit as written:
-    /// the loosest such fence, that machine's name and when it last
-    /// said so.
+    /// Each unit the machine that made this one says is shut to the cells
+    /// here held as strictly as a fence, by the unit as written: the
+    /// loosest such fence, that machine's name and when it last said so.
     shut_by_maker: Mutex<BTreeMap<String, Shut>>,
     /// Each unit a cell was refused at the last gathering as its
     /// maker shut it, with the strictest fence of those refused it.
     refused_last: Mutex<BTreeMap<String, Kind>>,
-    /// Told as the machine that made this room says again that a
-    /// unit kept as shut is shut, so when it is next asked of again
-    /// is read anew ([`Self::shut_said_again`]).
+    /// Told as the machine that made this one says again that a unit kept
+    /// as shut is shut, so when it is next asked of again is read anew
+    /// ([`Self::shut_said_again`]).
     shut_said: Notify,
     /// Each unit each cell here sensed at the last gathering, by its
     /// session, so a cell that comes to sense a unit anew is told.
@@ -955,18 +953,18 @@ impl Sensing {
         self.counted.subscribe()
     }
 
-    /// Takes what this node's rooms ask of as of `now` into what its
-    /// receptors are asked to read ([`Self::records`]), telling the
-    /// cover's watchers where that moved. A room reads no source, so
-    /// a unit only a room asks of is read here or never.
+    /// Takes what this node's agents' machines ask of as of `now` into what
+    /// its receptors are asked to read ([`Self::records`]), telling the
+    /// cover's watchers where that moved. A machine reads no source, so a
+    /// unit only a machine asks of is read here or never.
     pub(super) fn machines_ask(&self, now: i64) {
         let units = self.tray.asked_by_machines();
         let moved = self.lock().machines_ask(units, now);
         self.tell(moved, moved);
     }
 
-    /// What a room asks the machine that made it to read for it, by
-    /// source: each unit its cells sense, lowest first, with the
+    /// What an agents' machine asks the machine that made it to read for
+    /// it, by source: each unit its cells sense, lowest first, with the
     /// strictest fence of the cells that sense it, which is the
     /// node's own judgement and never a cell's word. At most
     /// [`SENSES_MOST`](crate::link::SENSES_MOST) units a source, the
@@ -1000,17 +998,16 @@ impl Sensing {
         asked
     }
 
-    /// Keeps that `maker`, the machine that made this room, says each
-    /// of `shut` is shut to a cell held as strictly as `fences` says it
-    /// was asked at, so each cell here so held is refused it from the
-    /// next gathering on ([`Self::refused_by_maker`]): whether that
-    /// moved what is kept. Only a unit `fences` names, one this room
-    /// asked of, is kept, at the loosest fence it was shut at, till a
-    /// cell here comes to sense it anew or that machine answers again
-    /// after asks of it failed or a new link reaches it
-    /// ([`Self::let_go_of_maker`]), or answers an ask of it without
-    /// saying so ([`Self::opened_by_maker`]), as it is asked
-    /// [`SHUT_ASKED_AGAIN`] or a little longer after it last said so
+    /// Keeps that `maker`, the machine that made this one, says each of
+    /// `shut` is shut to a cell held as strictly as `fences` says it was
+    /// asked at, so each cell here so held is refused it from the next
+    /// gathering on ([`Self::refused_by_maker`]): whether that moved what
+    /// is kept. Only a unit `fences` names, one this machine asked of, is
+    /// kept, at the loosest fence it was shut at, till a cell here comes to
+    /// sense it anew or that machine answers again after asks of it failed
+    /// or a new link reaches it ([`Self::let_go_of_maker`]), or answers an
+    /// ask of it without saying so ([`Self::opened_by_maker`]), as it is
+    /// asked [`SHUT_ASKED_AGAIN`] or a little longer after it last said so
     /// ([`shut_due`]); one said again is kept as said now. At most
     /// [`SHUT_BY_MAKER_MOST`] are, and one past them is asked of again
     /// as cells sense it. What the tray held of one newly kept is let
@@ -1056,15 +1053,15 @@ impl Sensing {
     }
 
     /// `cells` with each sense refused whose unit the machine that
-    /// made this room says is shut to a cell held as strictly as its
-    /// cell is ([`Self::shut_by_maker`]), saying that machine and
-    /// the fence. Its cell is told that a looser cell may sense it
-    /// there, and nothing of any other unit. A unit a cell senses that
-    /// it didn't at the last gathering is let go of first, so it is
-    /// asked of that machine again, as often as cells here come to
-    /// sense it. Anew is the gathering's word, not the cell's ask: a
-    /// sense said all along is new where the last gathering took it
-    /// from no cell, as where it found none sensing or no unit open.
+    /// made this one says is shut to a cell held as strictly as its cell is
+    /// ([`Self::shut_by_maker`]), saying that machine and the fence. Its
+    /// cell is told that a looser cell may sense it there, and nothing of
+    /// any other unit. A unit a cell senses that it didn't at the last
+    /// gathering is let go of first, so it is asked of that machine again,
+    /// as often as cells here come to sense it. Anew is the gathering's
+    /// word, not the cell's ask: a sense said all along is new where the
+    /// last gathering took it from no cell, as where it found none sensing
+    /// or no unit open.
     fn refused_by_maker(&self, cells: &mut BTreeMap<String, Cell>) {
         let sensed: BTreeSet<(String, String)> = cells
             .iter()
@@ -1130,7 +1127,7 @@ impl Sensing {
     }
 
     /// Keeps `refused` as what cells were refused at the last
-    /// gathering as the machine that made this room shut it.
+    /// gathering as the machine that made this one shut it.
     fn refused_last_are(&self, refused: BTreeMap<String, Kind>) {
         *(self.refused_last)
             .lock()
@@ -1138,7 +1135,7 @@ impl Sensing {
     }
 
     /// Each unit a cell here was refused at the last gathering as the
-    /// machine that made this room said it is shut
+    /// machine that made this one said it is shut
     /// ([`Self::refused_by_maker`]), where it last said so
     /// [`SHUT_ASKED_AGAIN`] or longer ago, as drawn then
     /// ([`shut_due`]), with the strictest fence of
@@ -1161,10 +1158,10 @@ impl Sensing {
             .collect()
     }
 
-    /// Waits till the machine that made this room says again that a
-    /// unit kept as shut is shut ([`Self::shut_by_maker`]), which
-    /// moves when it is next asked of again
-    /// ([`Self::shut_asked_again_at`]) and wakes nothing else.
+    /// Waits till the machine that made this one says again that a unit
+    /// kept as shut is shut ([`Self::shut_by_maker`]), which moves when it
+    /// is next asked of again ([`Self::shut_asked_again_at`]) and wakes
+    /// nothing else.
     pub(super) async fn shut_said_again(&self) {
         self.shut_said.notified().await;
     }
@@ -1213,8 +1210,8 @@ impl Sensing {
     /// Lets go of each unit `maker` was kept as saying is shut
     /// ([`Self::shut_by_maker`]), as it answers again after asks of it
     /// failed or a new link reaches it, since it may have read its
-    /// table anew as it started, or judge this room's fences anew:
-    /// how many were let go, each to be asked of once more.
+    /// table anew as it started, or judge this machine's fences anew: how
+    /// many were let go, each to be asked of once more.
     pub(super) fn let_go_of_maker(&self, maker: &str) -> usize {
         let mut kept = (self.shut_by_maker)
             .lock()
@@ -1225,7 +1222,7 @@ impl Sensing {
     }
 
     /// What receptors are asked to read as the daemon interface holds
-    /// it: the cover and what rooms ask of beside it
+    /// it: the cover and what agents' machines ask of beside it
     /// ([`Self::machines_ask`]), a record a unit, saying the unit and
     /// nothing of who wants it.
     pub(super) fn records(&self) -> BTreeMap<String, Value> {
@@ -5705,7 +5702,7 @@ mod tests {
     }
 
     /// What `sensing` takes `cells` to sense once refused what the
-    /// machine that made this room shut ([`Sensing::refused_by_maker`]).
+    /// machine that made this one shut ([`Sensing::refused_by_maker`]).
     fn refused_by(sensing: &Sensing, mut cells: BTreeMap<String, Cell>) -> BTreeMap<String, Cell> {
         sensing.refused_by_maker(&mut cells);
         cells
@@ -6353,8 +6350,8 @@ mod tests {
         );
     }
 
-    // A maker that starts again is asked by every room at once, and
-    // refuses them all in one second: each room asks it again apart,
+    // A maker that starts again is asked by every machine at once, and
+    // refuses them all in one second: each machine asks it again apart,
     // over the five minutes past the ten, so they don't come back to
     // it together then, nor at each ten minutes after.
     #[tokio::test(start_paused = true)]

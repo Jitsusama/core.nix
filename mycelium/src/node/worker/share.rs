@@ -1,20 +1,19 @@
-//! A share of a quest made on a room that a seat there asks of its
-//! own node, on the worker socket, since a room's session has no
-//! node socket to ask one through and may open none of its node's
-//! state. A quest a session makes on a room is a folder nobody
-//! shared: its node says nothing of it to the machine that made the
-//! room, so that machine never takes it up, can give it to no other
-//! room, and the seat that made it can be carried nowhere.
+//! A share of a quest made on a worker that a session there asks of its own
+//! node, on the worker socket, since a worker's session has no node socket
+//! to ask one through and may open none of its node's state. A quest a
+//! session makes on a worker is a folder nobody shared: its node says
+//! nothing of it to the machine that made the worker, so that machine never
+//! takes it up, can give it to no other machine, and the session that made
+//! it can be carried nowhere.
 //!
-//! The room is trusted as one: a process in any one hold here may
-//! ask it, of any quest whose record is a folder of this node's own
-//! quests. The ask carries the quest's id and nothing else, and the
-//! node reads the record itself. It shares the quest as its own
-//! account's
-//! `mycelium share` does, with its handover alone of its scratch,
-//! gives it to no machine, lifts no stop of a person's, shares no
-//! quest above it, changes nothing of one shared already and tries
-//! nothing again ([`Places::offer_for_a_session`]).
+//! The machine is trusted as one: a process in any one hold here may ask
+//! it, of any quest whose record is a folder of this node's own quests. The
+//! ask carries the quest's id and nothing else, and the node reads the
+//! record itself. It shares the quest as its own account's `mycelium share`
+//! does, with its handover alone of its scratch, gives it to no machine,
+//! lifts no stop of a person's, shares no quest above it, changes nothing
+//! of one shared already and tries nothing again
+//! ([`Places::offer_for_a_session`]).
 //!
 //! [`Places::offer_for_a_session`]: crate::share::exchange::Places::offer_for_a_session
 
@@ -28,7 +27,7 @@ use super::own;
 use crate::share::exchange::{How, SessionShared};
 use crate::store::Store;
 
-/// A seat's share of a quest made on its room as the worker socket
+/// A session's share of a quest made on its machine as the worker socket
 /// takes it: the quest, nothing else. Any other field refuses the
 /// ask, so nothing a session adds names a folder, a machine or a
 /// gift.
@@ -39,8 +38,8 @@ pub(super) struct Sharing {
     quest: String,
 }
 
-/// What a seat is answered where a file of the node's own can't be
-/// read or kept: the log alone says why, as it may name them.
+/// What a session is answered where a file of the node's own can't be read
+/// or kept: the log alone says why, as it may name them.
 const FAULT: &str =
     "this node couldn't share that hypha now, as its log says why, so nothing is known shared";
 
@@ -57,7 +56,7 @@ enum Said {
 }
 
 /// Answers on `writing` a connection whose first ask is the share
-/// `asked` of a quest made on this room, for the process `client`
+/// `asked` of a quest made on this machine, for the process `client`
 /// ([`judged`]).
 pub(super) async fn answer<S: Store>(
     shared: &Shared<S>,
@@ -65,7 +64,7 @@ pub(super) async fn answer<S: Store>(
     asked: Sharing,
     mut writing: OwnedWriteHalf,
 ) {
-    // A seat that hung up already hears nothing either way.
+    // A session that hung up already hears nothing either way.
     let said = judged(shared, client, asked.quest).await;
     let _ = write(&mut writing, &said).await;
 }

@@ -1,6 +1,6 @@
 //! What a node weighs before it says a link would rest, asked at its
-//! socket: that only a room whose own link is kept and heard names
-//! another, the ground laid first, a word ahead of its clock, a run
+//! socket: that only an agents' machine whose own link is kept and heard
+//! names another, the ground laid first, a word ahead of its clock, a run
 //! in hand or untold, a leaving, a telling, the verdict said in a
 //! word, and what it held of the first cut without a test.
 
@@ -42,7 +42,7 @@ async fn a_machine_named_only_by_machines_whose_links_would_rest_is_kept() {
     machines(&skiff, whole).await;
 }
 
-// One no room names is kept, however empty, beside one a kept room
+// One no machine names is kept, however empty, beside one a kept machine
 // names, which would rest.
 #[tokio::test]
 async fn a_machine_that_no_worker_machine_names_is_kept_beside_one_that_would_rest() {
@@ -74,8 +74,8 @@ async fn a_machine_that_no_worker_machine_names_is_kept_beside_one_that_would_re
 
 // A machine that is no worker of the node's, as a person's other
 // machine, is never one whose link rests, and is kept for that alone.
-// Nor is its word of a room taken: home's way in releases no such
-// machine, so a room it alone names is named by nobody.
+// Nor is its word of an agents' machine taken: home's way in releases no
+// such machine, so a machine it alone names is named by nobody.
 #[tokio::test]
 async fn a_machine_that_is_no_worker_is_kept_and_its_word_names_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -142,9 +142,9 @@ async fn a_machine_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
     machines(&skiff, whole).await;
 }
 
-// A run its harness holds waiting for cores starts on that room the
-// moment they free, so a room with one waiting is kept as one with
-// one running is.
+// A run its harness holds waiting for cores starts on that machine the
+// moment they free, so an agents' machine with one waiting is kept as one
+// with one running is.
 #[tokio::test]
 async fn a_machine_with_a_heavy_run_waiting_by_its_own_word_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -196,9 +196,9 @@ async fn a_machine_that_declares_its_leaving_is_kept() {
     machines(&skiff, whole).await;
 }
 
-// What a room tells of a room beside it hangs on the teller's link:
-// the rows go as that link ends, and with them the only word this
-// node has of sessions it links no machine of. So a room that tells
+// What an agents' machine tells of a machine beside it hangs on the
+// teller's link: the rows go as that link ends, and with them the only word
+// this node has of sessions it links no machine of. So a machine that tells
 // of any is kept, though nothing lives on it.
 #[tokio::test]
 async fn a_machine_that_tells_of_a_session_on_a_machine_beside_it_is_kept() {
@@ -207,8 +207,9 @@ async fn a_machine_that_tells_of_a_session_on_a_machine_beside_it_is_kept() {
     let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &["heron"]);
     played[0].opens(&["heron"]).await;
     played[1].opens(&[]).await;
-    // Its word of itself says each machine it links, as a room's does:
-    // what it told of one it links no longer would leave the list.
+    // Its word of itself says each machine it links, as an agents'
+    // machine's does: what it told of one it links no longer would leave
+    // the list.
     let link::Frame::Machine(mut tern) = itself("tern", &["wren"], Some(0), Duration::ZERO) else {
         panic!("a machine's word of itself");
     };
@@ -230,9 +231,9 @@ async fn a_machine_that_tells_of_a_session_on_a_machine_beside_it_is_kept() {
     machines(&skiff, whole).await;
 }
 
-// Ground is where work placed from this node lands, so the rooms kept
-// as ground are those that say they have room: under their limits and
-// not saturated before any that is, and the more memory free first.
+// Ground is where work placed from this node lands, so the machines kept as
+// ground are those that say they have room: under their limits and not
+// saturated before any that is, and the more memory free first.
 #[tokio::test]
 async fn the_machines_kept_as_ground_are_those_that_say_the_most_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -275,7 +276,7 @@ async fn the_machines_kept_as_ground_are_those_that_say_the_most_room() {
 
 // The line a person reads counts each machine once, by the first
 // thing that keeps it: one that is no worker, one with a session,
-// one no room names, and the ground.
+// one no machine names, and the ground.
 #[tokio::test]
 async fn the_whole_in_a_line_counts_each_machine_by_what_keeps_it_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -348,10 +349,10 @@ async fn a_machine_this_node_has_not_heard_for_minutes_names_no_worker_machine()
     machines(&skiff, whole).await;
 }
 
-// A room's word decides only while it is fresh. One whose own word
-// of itself is minutes old is kept, since what it holds now is
-// unknown, and names no room beside it, since its links may have
-// dropped since.
+// An agents' machine's word decides only while it is fresh. One whose own
+// word of itself is minutes old is kept, since what it holds now is
+// unknown, and names no machine beside it, since its links may have dropped
+// since.
 #[tokio::test]
 async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -379,8 +380,8 @@ async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_worker_ma
     machines(&skiff, whole).await;
 }
 
-// A room heard within three minutes is heard, and its word names a
-// room beside it.
+// An agents' machine heard within three minutes is heard, and its word
+// names a machine beside it.
 #[tokio::test]
 async fn a_machine_heard_within_three_minutes_is_heard_and_names_a_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -402,7 +403,7 @@ async fn a_machine_heard_within_three_minutes_is_heard_and_names_a_machine() {
 
 // Two machines' clocks differ by seconds as a matter of course: a
 // word half a minute ahead of this node's clock is heard, and names
-// a room, as one half a minute behind is.
+// an agents' machine, as one half a minute behind is.
 #[tokio::test]
 async fn a_machine_whose_word_is_a_little_ahead_of_this_nodes_clock_is_heard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -517,8 +518,8 @@ async fn a_machine_with_a_parked_session_alone_is_kept() {
 }
 
 // A row says each thing that keeps its link, in the order they are
-// named as weighed, so a reader sees that a room would stay though
-// its session ended.
+// named as weighed, so a reader sees that an agents' machine would stay
+// though its session ended.
 #[tokio::test]
 async fn a_row_says_each_thing_that_keeps_its_link_in_the_order_weighed() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -474,8 +474,8 @@ fn a_sense_that_may_hold_a_unit_yet_to_be_judged_is_newly_taken() {
     let count = tray.seq();
 
     // A node that has yet to read its table holds the thread apart,
-    // unjudged, so nothing says what the room's record was told of
-    // still stands.
+    // unjudged, so nothing says what the machine's record was told of still
+    // stands.
     let (unread, why) = Tray::at(Some(&folder));
     assert_eq!(why, None, "what rested is read");
     unread.stand(&one(&[CHANNEL, TERN]), 4_000);

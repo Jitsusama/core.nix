@@ -3551,8 +3551,8 @@ async fn arrival_asked_of_tern(skiff: &Shared<Memory>, refusal: Option<&str>) ->
 }
 
 /// What the end of a link opens its refusal of an arrival with, and
-/// what follows, as a room beside says it of a carry its maker told
-/// it nothing of.
+/// what follows, as a machine beside says it of a carry its maker told it
+/// nothing of.
 fn nothing_started_on_tern() -> String {
     format!(
         "{}tern starts no arrival for skiff: nothing tern read says the end that made it \
@@ -3762,7 +3762,7 @@ async fn a_start_the_worker_machine_beside_refused_is_kept_as_a_failure_arisen_t
 
 // The same of a start the machine's own node declined before it
 // began anything, and of one no link took: neither is this node's
-// refusal, and each says the room takes none now.
+// refusal, and each says the machine takes none now.
 #[tokio::test]
 async fn a_start_declined_where_it_went_or_that_no_link_took_is_kept_as_arisen_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -4073,7 +4073,7 @@ async fn a_session_is_brought_back_by_the_agent_its_machine_declares() {
 // session is brought back all the same, at home as it was before a
 // line kept any folder, and the log says so once, naming the folder
 // and the session: where its pi then asks whether to fork it, the
-// seat standing dark is found by one grep.
+// session standing dark is found by one grep.
 #[tokio::test]
 async fn a_session_whose_kept_folder_is_gone_is_brought_back_at_home_and_the_log_says_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -4149,12 +4149,12 @@ async fn a_session_brought_back_that_no_machine_takes_asks_no_provider_for_an_of
     assert!(!run.exists(), "and no provider's program was run for it");
 }
 
-// A machine that declares a mark to keep new work off itself, as a
-// room about to be swapped does, refused the start that brings back
-// a session whose carry from it failed before anything started: it
-// names this machine alone and tolerated nothing, so the session,
-// closed here for its carry, then ran nowhere. A return is no new
-// seat, as a boot's is none, so that start tolerates each such mark.
+// A machine that declares a mark to keep new work off itself, as an agents'
+// machine about to be swapped does, refused the start that brings back a
+// session whose carry from it failed before anything started: it names this
+// machine alone and tolerated nothing, so the session, closed here for its
+// carry, then ran nowhere. A return is no new session, as a boot's is none,
+// so that start tolerates each such mark.
 #[tokio::test]
 async fn a_session_brought_back_begins_on_a_machine_marked_against_new_work() {
     let dir = tempfile::tempdir().expect("a temporary folder");

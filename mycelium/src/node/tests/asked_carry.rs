@@ -1,9 +1,9 @@
-//! A carry of a room's one seat to a room beside it that a program
-//! on the machine that made the room asks, handed to the room's node
-//! by its own end of that machine's link. The node tells the seat,
-//! keeps the carry as ordered by its own name with the unit that
-//! asked named beside it, and carries it on; what it would not carry
-//! it refuses before the seat is told.
+//! A carry of an agents' machine's one session to a machine beside it that
+//! a program on the machine that made it asks, handed to the machine's node
+//! by its own end of that machine's link. The node tells the session, keeps
+//! the carry as ordered by its own name with the unit that asked named
+//! beside it, and carries it on; what it would not carry it refuses before
+//! the session is told.
 
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::skiff_given_a_session_alone;
@@ -26,9 +26,9 @@ const UNIT: &str = "mover.service";
 /// Why that program asks.
 const WHY: &str = "tern has more room";
 
-/// The carry of `quest`'s seat to `to` that `unit` on `from` asks for
-/// `why`, as a room's end of a link hands it to its node: read from
-/// its words, as the node reads what its socket is asked.
+/// The carry of `quest`'s session to `to` that `unit` on `from` asks for
+/// `why`, as an agents' machine's end of a link hands it to its node: read
+/// from its words, as the node reads what its socket is asked.
 fn asked((quest, to): (&str, &str), from: &str, (unit, why): (&str, &str)) -> Request {
     let said = json!({"CarryAsked": {
         "quest": quest, "to": to, "from": from, "unit": unit, "why": why,
@@ -36,7 +36,7 @@ fn asked((quest, to): (&str, &str), from: &str, (unit, why): (&str, &str)) -> Re
     serde_json::from_value(said).expect("a node of this build reads the ask")
 }
 
-/// The carry of skiff's seat to `to` that [`UNIT`] on kestrel, which
+/// The carry of skiff's session to `to` that [`UNIT`] on kestrel, which
 /// made skiff, asks for [`WHY`].
 fn asks(to: &str) -> Request {
     asked((QUEST, to), "kestrel", (UNIT, WHY))
@@ -63,7 +63,7 @@ fn refused(told: &Answer) -> &str {
     }
 }
 
-/// Whether skiff's seat was told nothing and no carry is kept.
+/// Whether skiff's session was told nothing and no carry is kept.
 fn untold(dir: &Path) -> bool {
     told_its_session(dir).is_empty() && !dir.join("carries.jsonl").exists()
 }
@@ -177,8 +177,8 @@ async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_as
 // it takes to hand on a link's word, which where a person works is
 // any it judges the person's, and only where it reads the machine
 // named as the one that made it. Anyone else is refused before
-// anything is read of the seat, in words that name nothing the
-// asker chose.
+// anything is read of the session, in words that name nothing the asker
+// chose.
 #[tokio::test]
 async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -205,7 +205,7 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     assert!(untold(dir.path()), "so its seat is told nothing by either");
     // The same end, saying its maker asks, is believed.
     let told = answered(&end, Ok(asks("tern"))).await;
-    // Asked again while that carry waits on its seat, the seat is
+    // Asked again while that carry waits on its session, the session is
     // told no other: a program that asks twice has one carry.
     let again = answered(&end, Ok(asks("tern"))).await;
     machine
@@ -370,13 +370,13 @@ async fn a_makers_ask_whose_word_of_the_gift_cant_be_kept_tells_its_session_noth
     }
 }
 
-// A seat told to carry ends, so whatever the node or the room beside
-// would refuse is refused first: a machine its maker's record keeps
-// for no quest, which its maker, itself and a name that is no
-// machine's are, and no asking makes one; a quest no seat
-// here runs; a reason or a unit's name the room beside would not
-// take; a hold its node says runs strict; and a quest with a second
-// session standing here, since a program's asking carries one seat.
+// A session told to carry ends, so whatever the node or the machine beside
+// would refuse is refused first: a machine its maker's record keeps for no
+// quest, which its maker, itself and a name that is no machine's are, and
+// no asking makes one; a quest no session here runs; a reason or a unit's
+// name the machine beside would not take; a hold its node says runs strict;
+// and a quest with a second session standing here, since a program's asking
+// carries one session.
 #[tokio::test]
 async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");

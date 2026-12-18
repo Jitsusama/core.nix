@@ -48,8 +48,8 @@ pub(super) fn works_here(dir: &Path) -> Shared<Memory> {
     shared
 }
 
-/// A link to wren that says it carries an ask of a room's starts and
-/// a stop's record.
+/// A link to wren that says it carries an ask of an agents' machine's
+/// starts and a stop's record.
 pub(super) fn carries() -> Value {
     json!({"Carry": {"machine": "wren", "reopens": true, "starts_of": true, "stops": true}})
 }
@@ -83,9 +83,9 @@ pub(super) async fn answered(person: &Shared<Memory>, act: &str) -> Value {
 }
 
 /// What the node answers the person's own login asking `act` of the
-/// starts agents ask of it, of its own starts: the rooms it names
-/// beside them are taken out, which [`lists`] reads, and with them
-/// the word that says they may be too few.
+/// starts agents ask of it, of its own starts: the machines it names beside
+/// them are taken out, which [`lists`] reads, and with them the word that
+/// says they may be too few.
 pub(super) async fn starts(person: &Shared<Memory>, act: &str) -> Value {
     let mut answer = answered(person, act).await;
     if let Some(own) = (answer.pointer_mut("/Ok/Starts")).and_then(Value::as_object_mut) {
@@ -96,9 +96,9 @@ pub(super) async fn starts(person: &Shared<Memory>, act: &str) -> Value {
 }
 
 /// Holds that the node's list comes to name `machines`, each as its
-/// stop stands with it: asked until it does, since a room's answer
-/// is taken on a task of its own, and failing at once where the
-/// list names no room at all.
+/// stop stands with it: asked until it does, since an agents' machine's
+/// answer is taken on a task of its own, and failing at once where the list
+/// names no machine at all.
 pub(super) async fn lists(person: &Shared<Memory>, machines: &Value) {
     let until = tokio::time::Instant::now() + PATIENCE;
     loop {
@@ -205,7 +205,7 @@ async fn the_persons_stop_where_they_work_stops_each_machine_a_link_reaches_till
     stopped_with_ours(&mut link, 0).await;
     assert_eq!(starts(&person, "resume").await, stand(false));
     asked_and_answers(&mut link, (2, "resume"), "allowed").await;
-    // Let go once: a second resume owes the room nothing.
+    // Let go once: a second resume owes the machine nothing.
     assert_eq!(starts(&person, "resume").await, stand(false));
     asked_nothing_before(&shared, &mut link, 3).await;
 }
@@ -218,7 +218,7 @@ async fn a_machine_found_stopped_is_left_stopped_at_the_persons_resume() {
     let mut link = carried(&shared, &carries()).await;
     assert_eq!(starts(&person, "stop").await, stand(true));
     // The person stopped it by name before, or another word did:
-    // this stop did not, so its resume is not this room's.
+    // this stop did not, so its resume is not this machine's.
     asked_and_answers(&mut link, (0, "list"), "stopped").await;
     assert_eq!(starts(&person, "resume").await, stand(false));
     asked_nothing_before(&shared, &mut link, 1).await;
@@ -399,13 +399,13 @@ async fn a_node_started_again_lets_go_at_the_resume_the_worker_machine_the_one_b
     let mut link = carried(&before, &carries()).await;
     assert_eq!(starts(&persons(&before), "stop").await, stand(true));
     stopped_with_ours(&mut link, 0).await;
-    // The first node ends: its link is gone, it asks no room as one
+    // The first node ends: its link is gone, it asks no machine as one
     // links any more, and nothing of it is held.
     drop(link);
     before.machines_stopped.unwatched();
     drop(before);
     // Another node on the same state folder, as after a restart: the
-    // stop stands, and which room it reached is read back.
+    // stop stands, and which machine it reached is read back.
     let shared = works_here(dir.path());
     let person = persons(&shared);
     let mut again = carried(&shared, &carries()).await;
@@ -419,7 +419,7 @@ async fn the_persons_stop_is_answered_whatever_a_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
-    // A room whose link answers nothing at all.
+    // An agents' machine whose link answers nothing at all.
     let _link = carried(&shared, &carries()).await;
     for (act, stopped) in [("stop", true), ("list", true), ("resume", false)] {
         assert_eq!(
@@ -431,7 +431,7 @@ async fn the_persons_stop_is_answered_whatever_a_machine_answers() {
 }
 
 // The stop's own answer is the first the person reads: it names
-// each room the stop goes on to before any has answered, so none is
+// each machine the stop goes on to before any has answered, so none is
 // taken as stopped for being left out.
 #[tokio::test]
 async fn the_stops_own_answer_names_each_machine_it_asks_in_the_order_of_their_names() {
@@ -453,9 +453,8 @@ async fn the_stops_own_answer_names_each_machine_it_asks_in_the_order_of_their_n
     );
 }
 
-// `stopped`: the room said its starts were allowed, was asked to
-// stop them and said they are stopped, so it is this node's to
-// resume.
+// `stopped`: the machine said its starts were allowed, was asked to stop
+// them and said they are stopped, so it is this node's to resume.
 #[tokio::test]
 async fn the_list_names_a_machine_stopped_with_the_stop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -467,7 +466,7 @@ async fn the_list_names_a_machine_stopped_with_the_stop() {
     lists(&person, &wren("stopped")).await;
 }
 
-// `left`: the room stood stopped already by another word, which the
+// `left`: the machine stood stopped already by another word, which the
 // person's resume here won't undo, so it is told apart from one
 // this stop stopped.
 #[tokio::test]
@@ -481,9 +480,9 @@ async fn the_list_names_a_machine_found_stopped_as_left_to_its_word() {
     lists(&person, &wren("left")).await;
 }
 
-// `untold`: an answer that says nothing of the room's starts leaves
-// them not known stopped, and the person is told so, with the word
-// the ask ended in, and never left to read silence as a stop.
+// `untold`: an answer that says nothing of the machine's starts leaves them
+// not known stopped, and the person is told so, with the word the ask ended
+// in, and never left to read silence as a stop.
 #[tokio::test]
 async fn the_list_names_a_machine_whose_answer_told_nothing_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -519,9 +518,9 @@ async fn the_list_names_a_machine_that_takes_no_word_from_here_as_not_known_stop
     lists(&person, &wren_ended("untold", "not-its-maker")).await;
 }
 
-// `by-name`: a word the person said of one room while the stop
-// stood is theirs, and neither the stop nor its resume asks that
-// room again, so the list says whose word it stands by.
+// `by-name`: a word the person said of one machine while the stop stood is
+// theirs, and neither the stop nor its resume asks that machine again, so
+// the list says whose word it stands by.
 #[tokio::test]
 async fn the_list_names_a_machine_the_person_said_a_word_of_by_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -543,9 +542,9 @@ async fn the_list_names_a_machine_the_person_said_a_word_of_by_name() {
     lists(&person, &wren("by-name")).await;
 }
 
-// `stopped-still`: once the stop is resumed, a room this node
-// stopped stays named until it says its starts are allowed, so the
-// person sees which rooms their resume hasn't reached.
+// `stopped-still`: once the stop is resumed, an agents' machine this node
+// stopped stays named until it says its starts are allowed, so the person
+// sees which machines their resume hasn't reached.
 #[tokio::test]
 async fn the_list_names_a_machine_the_resume_has_not_reached_as_stopped_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -569,8 +568,8 @@ async fn the_list_names_a_machine_the_resume_has_not_reached_as_stopped_still() 
 }
 
 // How an ask ended is kept in memory alone, so a node started again
-// names a room the one before stopped as not known stopped until a
-// link reaches it: it never says more than it knows.
+// names an agents' machine the one before stopped as not known stopped
+// until a link reaches it: it never says more than it knows.
 #[tokio::test]
 async fn a_node_started_again_names_a_machine_out_of_reach_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -578,7 +577,7 @@ async fn a_node_started_again_names_a_machine_out_of_reach_as_not_known_stopped(
     let mut link = carried(&before, &carries()).await;
     assert_eq!(starts(&persons(&before), "stop").await, stand(true));
     stopped_with_ours(&mut link, 0).await;
-    // The first node ends: its link is gone, it asks no room as one
+    // The first node ends: its link is gone, it asks no machine as one
     // links any more, and nothing of it is held.
     drop(link);
     before.machines_stopped.unwatched();
@@ -587,8 +586,8 @@ async fn a_node_started_again_names_a_machine_out_of_reach_as_not_known_stopped(
     // reads that the one before asked wren to stop, and not how that
     // ended, and no link reaches wren to ask. The record is read as
     // the node is made, before its first ask: were it read on a
-    // task of its own, the first list could name no room, and
-    // `lists` fails at once on that.
+    // task of its own, the first list could name no machine, and `lists`
+    // fails at once on that.
     let shared = works_here(dir.path());
     lists(&persons(&shared), &wren_ended("untold", "unreached")).await;
 }
@@ -610,8 +609,8 @@ fn an_answer_naming_a_machine_by_a_word_of_tomorrow_is_read_whole_and_said_as_gi
     assert_eq!(said, answer, "each word is said as it was given");
 }
 
-/// Holds that the node's list comes to name no room: asked until
-/// it does, since a room's answer is taken on a task of its own.
+/// Holds that the node's list comes to name no machine: asked until it
+/// does, since an agents' machine's answer is taken on a task of its own.
 async fn lists_none(person: &Shared<Memory>, stopped: bool) {
     let until = tokio::time::Instant::now() + PATIENCE;
     loop {
@@ -634,7 +633,7 @@ async fn the_list_names_no_worker_machine_where_no_stop_was_said() {
     let person = persons(&shared);
     let _link = carried(&shared, &carries()).await;
     // Letter for letter what a node from before the list named any
-    // room answers.
+    // machine answers.
     assert_eq!(answered(&person, "list").await, stand(false));
     assert_eq!(answered(&person, "resume").await, stand(false));
 }
@@ -671,8 +670,8 @@ pub(super) fn made_here(shared: &Shared<Memory>, machine: &str) -> Made {
     made
 }
 
-// A room this machine made is the node's to stop wherever it is: one
-// no link has reached since the stop was said is asked nothing yet,
+// An agents' machine this machine made is the node's to stop wherever it
+// is: one no link has reached since the stop was said is asked nothing yet,
 // so the answer names it as not known stopped, which the log alone
 // could not say, having heard nothing of it.
 #[tokio::test]
@@ -683,13 +682,13 @@ async fn the_list_names_a_machine_made_here_that_no_link_reaches_as_not_known_st
     made_here(&shared, "wren");
     assert_eq!(starts(&person, "stop").await, stand(true));
     lists(&person, &wren_ended("untold", "unreached")).await;
-    // It links, is asked as any room is, and reads by its answer.
+    // It links, is asked as any machine is, and reads by its answer.
     let mut link = carried(&shared, &carries()).await;
     stopped_with_ours(&mut link, 0).await;
     lists(&person, &wren("stopped")).await;
 }
 
-// The stop's own answer says so too, beside the rooms it asks.
+// The stop's own answer says so too, beside the machines it asks.
 #[tokio::test]
 async fn the_stops_own_answer_names_a_machine_made_here_that_no_link_reaches() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -706,7 +705,7 @@ async fn the_stops_own_answer_names_a_machine_made_here_that_no_link_reaches() {
     );
 }
 
-// No stop stands, so no room is owed one, made here or not.
+// No stop stands, so no machine is owed one, made here or not.
 #[tokio::test]
 async fn the_list_names_no_worker_machine_made_here_where_no_stop_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -721,7 +720,7 @@ async fn the_list_names_no_worker_machine_made_here_where_no_stop_stands() {
     assert_eq!(answered(&person, "list").await, stand(false));
 }
 
-// A room the node released stands in its book no more.
+// An agents' machine the node released stands in its book no more.
 #[tokio::test]
 async fn the_stops_answer_names_no_worker_machine_the_node_released() {
     let dir = tempfile::tempdir().expect("a temporary folder");

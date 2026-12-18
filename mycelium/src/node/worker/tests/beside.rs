@@ -1,9 +1,8 @@
-//! A quest its node's store doesn't hold, read by a room's session
-//! while the machine the node hangs from can't be asked: asked of the
-//! machines beside it that its own record says were given the quest
-//! too, and of no other; or, by a room whose record names none for
-//! it and whose maker was asked nothing, of the machines beside it
-//! that a link here reaches.
+//! A quest its node's store doesn't hold, read by a worker's session while
+//! the machine the node hangs from can't be asked: asked of the machines
+//! beside it that its own record says were given the quest too, and of no
+//! other; or, by a worker whose record names none for it and whose maker
+//! was asked nothing, of the machines beside it that a link here reaches.
 //!
 //! Where the machines its record names are asked and none answers,
 //! the refusal says a machine beside in two hundred letters at
@@ -12,7 +11,7 @@
 //! any one beside said so by its last words, and only then.
 //!
 //! Long because both ways a machine beside comes to be asked are
-//! held here, against the one stand-in room and its links.
+//! held here, against the one stand-in worker and its links.
 
 use std::fs;
 use std::sync::Arc;
@@ -44,7 +43,7 @@ const AFTER: Duration = Duration::from_secs(10);
 /// Who a test's ask is for.
 const BY: &str = "the worker's session in 5e551011";
 
-/// What a room beside refuses a quest with.
+/// What a worker beside refuses a quest with.
 const NONE: &str = "this is none. Ask the machine that gave it";
 
 /// What a refusal says after why the machine a node hangs from
@@ -57,8 +56,8 @@ const NINE: [&str; 9] = [
     "auk", "coot", "dove", "gull", "heron", "ibis", "pipit", "swift", "tern",
 ];
 
-/// Where a room in `dir` keeps what it shares, osprey kept as the
-/// machine that made it.
+/// Where a worker in `dir` keeps what it shares, osprey kept as the machine
+/// that made it.
 pub(super) fn shares_in(dir: &std::path::Path) -> Places {
     let state = dir.join("state");
     fs::create_dir_all(&state).expect("the shares' state");
@@ -71,8 +70,8 @@ pub(super) fn shares_in(dir: &std::path::Path) -> Places {
     }
 }
 
-/// Keeps, as the machine that made the room said it, that `sibling`
-/// was given `quest` too.
+/// Keeps, as the machine that made the worker said it, that `sibling` was
+/// given `quest` too.
 pub(super) fn maker_said_given(places: &Places, sibling: &str, quest: &str) {
     let mark = places.state.join("siblings").join(sibling).join(quest);
     fs::create_dir_all(&mark).expect("the mark's folder");
@@ -191,11 +190,11 @@ async fn a_quest_is_asked_of_the_worker_machine_beside_that_the_makers_record_sa
     );
 }
 
-// The same: a room beside is the second asked. The machine a node
-// hangs from answers for more (a quest under one the room was given),
-// so it is asked first and waited on a while, and its word is the one
-// taken while it may yet come: what it refuses, no room beside is
-// asked to say otherwise.
+// The same: a worker beside is the second asked. The machine a node hangs
+// from answers for more (a quest under one the machine was given), so it is
+// asked first and waited on a while, and its word is the one taken while it
+// may yet come: what it refuses, no worker beside is asked to say
+// otherwise.
 #[tokio::test(start_paused = true)]
 async fn a_worker_machine_beside_is_asked_once_the_machine_hung_from_has_said_nothing_a_while() {
     let asks = Asks::default();
@@ -249,8 +248,8 @@ async fn a_worker_machine_beside_is_asked_once_the_machine_hung_from_has_said_no
 // The same, where none answers: an ask ends within the one wait a
 // quest's ask has, however many machines were asked, so the session
 // that reads through its node is never kept past its own wait. And a
-// record under another key is no answer, from a room beside as from
-// the machine the node hangs from.
+// record under another key is no answer, from a worker beside as from the
+// machine the node hangs from.
 #[tokio::test(start_paused = true)]
 async fn worker_machines_beside_are_waited_on_no_longer_than_the_machine_hung_from() {
     let asks = Asks::default();
@@ -341,8 +340,8 @@ async fn worker_machines_beside_are_waited_on_no_longer_than_the_machine_hung_fr
 
 /// Holds, under a paused clock, that the one wait a quest's ask has
 /// begins as the machine hung from is asked, however late its own
-/// link refuses for it; and that a room alone asks the machines
-/// beside it then.
+/// link refuses for it; and that a worker alone asks the machines beside it
+/// then.
 async fn the_one_wait_begins_as_the_machine_hung_from_is_asked() {
     let waited = crate::link::starts::QUEST_ANSWERED_WITHIN;
     let asks = Asks::default();
@@ -377,7 +376,7 @@ async fn the_one_wait_begins_as_the_machine_hung_from_is_asked() {
         began.elapsed()
     );
 
-    // A machine that is no room asks none beside it.
+    // A machine that is no agents' machine asks none beside it.
     let reading = hung_then_beside(&asks, "osprey", (BOTH, None, BY), async { false });
     let mut reading = std::pin::pin!(reading);
     let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
@@ -473,8 +472,8 @@ async fn the_word_of_the_machine_hung_from_stands_though_a_worker_machine_beside
     assert_eq!(read.0, "osprey", "osprey's answer is the one taken");
 }
 
-// The same: a room beside that refuses ends nothing, so the machine
-// a node hangs from is waited on as long as it ever was.
+// The same: a worker beside that refuses ends nothing, so the machine a
+// node hangs from is waited on as long as it ever was.
 #[tokio::test(start_paused = true)]
 async fn a_worker_machine_beside_that_refuses_leaves_the_machine_hung_from_waited_on() {
     let asks = Asks::default();
@@ -589,8 +588,8 @@ async fn a_worker_machine_beside_is_asked_where_the_machine_hung_from_answers_no
         terns.send(said).expect("the node waits on it");
         assert_eq!(reading.await.expect("tern answered").0, "tern", "{cant}");
 
-        // And where no room beside answers either, the refusal says
-        // why the machine hung from didn't, as it said it.
+        // And where no worker beside answers either, the refusal says why
+        // the machine hung from didn't, as it said it.
         let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
         let mut reading = std::pin::pin!(reading);
         let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
@@ -752,11 +751,11 @@ fn unproven(machine: &str) -> String {
     )
 }
 
-/// A room's node, as a test of this file holds one.
+/// A worker's node, as a test of this file holds one.
 type PlayedWorker = super::super::super::Shared<crate::store::memory::Memory>;
 
-/// Skiff as [`hanging`] has it, declaring itself a worker as a room
-/// does, with osprey kept as the machine that made it.
+/// Skiff as [`hanging`] has it, declaring itself a worker as a worker does,
+/// with osprey kept as the machine that made it.
 pub(super) fn a_machine(dir: &std::path::Path) -> PlayedWorker {
     a_machine_to_wait(dir, None)
 }
@@ -846,7 +845,7 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
         "osprey's word stands"
     );
     // An ask osprey's link took and never answered is none unsent:
-    // osprey may have heard it, so no room beside is asked.
+    // osprey may have heard it, so no worker beside is asked.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": WRENS}}));
     handed(&mut osprey, &mut read).await;
     drop((osprey, ospreys));
@@ -859,8 +858,8 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
         json!({"Err": dropped}),
         "a link that dropped under an ask is refused as it was"
     );
-    // No room beside heard of that quest: with osprey's link gone,
-    // the next each is handed is its second ask, for another.
+    // No worker beside heard of that quest: with osprey's link gone, the
+    // next each is handed is its second ask, for another.
     until_reached(&machine, "osprey", false).await;
     let mut read = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     for lines in [&mut tern, &mut wren] {
@@ -874,13 +873,12 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
     read.abort();
 }
 
-// The same: where no room beside answers, the session is told once
-// each asked has, with how many were asked and no names, since the maker said
-// of none of them that it was given the quest. Eight are out at a
-// time, the next asked as one of those answers. A link whose own end
-// asked nothing, since nothing proves its far end, is none of them;
-// and where one of those asked can't answer now, the session is told
-// to ask again.
+// The same: where no worker beside answers, the session is told once each
+// asked has, with how many were asked and no names, since the maker said of
+// none of them that it was given the quest. Eight are out at a time, the
+// next asked as one of those answers. A link whose own end asked nothing,
+// since nothing proves its far end, is none of them; and where one of those
+// asked can't answer now, the session is told to ask again.
 #[tokio::test]
 async fn a_quest_no_worker_machine_beside_answers_is_refused_with_how_many_were_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -950,9 +948,9 @@ async fn a_quest_no_worker_machine_beside_answers_is_refused_with_how_many_were_
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 }
 
-// The same, for a room whose unit names no machine it hangs from: it
-// asks the rooms beside it alone, where its node said only that its
-// index holds no such quest.
+// The same, for a worker whose unit names no machine it hangs from: it asks
+// the workers beside it alone, where its node said only that its index
+// holds no such quest.
 #[tokio::test]
 async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1002,7 +1000,7 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 
     // Where its one link asked tern nothing, no machine was asked,
-    // and the room answers as one no link reaches does.
+    // and the machine answers as one no link reaches does.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut tern, &mut read).await;
     let why = unproven("tern");
@@ -1022,9 +1020,9 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 }
 
-// The same: a room links more machines than a quest is named as
-// given to. No more than thirty-two are asked, in the order of their
-// names, and a machine asked nothing is none of the thirty-two.
+// The same: a worker links more machines than a quest is named as given to.
+// No more than thirty-two are asked, in the order of their names, and a
+// machine asked nothing is none of the thirty-two.
 #[tokio::test]
 async fn no_more_than_thirty_two_machines_no_record_names_are_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1070,7 +1068,7 @@ async fn no_more_than_thirty_two_machines_no_record_names_are_asked() {
 // machine's mycelium is too old for a quest's ask. Where every link
 // is such, the refusal is as it was with no machine beside, and the
 // log says how many were asked nothing. And a record that can't be
-// looked at names no machine, so a room asks none by it.
+// looked at names no machine, so a worker asks none by it.
 #[tokio::test]
 async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1186,9 +1184,9 @@ async fn a_machine_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
 
 // The same: a machine hung from whose own link here asks it no
 // quest, since nothing proves that link is its, was asked nothing
-// and so can't be asked, as one no link reaches can't. A room asks
-// the machines beside it then: those a link here reaches where its
-// record names none, and those its record names at once.
+// and so can't be asked, as one no link reaches can't. A worker asks the
+// machines beside it then: those a link here reaches where its record names
+// none, and those its record names at once.
 #[tokio::test]
 async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1227,10 +1225,10 @@ async fn a_maker_its_link_asks_nothing_is_one_that_cant_be_asked() {
     }
 }
 
-// The same: a room that hangs from no machine looks at its record as
-// any room does, and asks none while it can't be looked at; and a
-// document no record could name is asked of no machine, the node
-// answering both as it always did.
+// The same: a worker that hangs from no machine looks at its record as any
+// worker does, and asks none while it can't be looked at; and a document no
+// record could name is asked of no machine, the node answering both as it
+// always did.
 #[tokio::test]
 async fn a_machine_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1275,10 +1273,10 @@ async fn a_machine_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() 
     );
 }
 
-// The same: a room that hangs from no machine keeps its maker's
-// record all the same. Where that names a room a link reaches for a
-// quest, that room is asked and no other, as on a room that hangs
-// from a machine: the maker's word bounds who hears of a quest.
+// The same: a worker that hangs from no machine keeps its maker's record
+// all the same. Where that names a worker a link reaches for a quest, that
+// machine is asked and no other, as on a worker that hangs from a machine:
+// the maker's word bounds who hears of a quest.
 #[tokio::test]
 async fn a_machine_that_hangs_from_none_asks_the_machines_its_record_names_and_no_other() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1303,7 +1301,7 @@ async fn a_machine_that_hangs_from_none_asks_the_machines_its_record_names_and_n
         "and its answer is read as wren's"
     );
     // Tern heard nothing of that quest: the next it is handed is
-    // its first ask, for a quest the record names no room for.
+    // its first ask, for a quest the record names no worker for.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(
@@ -1314,10 +1312,10 @@ async fn a_machine_that_hangs_from_none_asks_the_machines_its_record_names_and_n
     read.abort();
 }
 
-// The same: a room that hangs from no machine asks the rooms beside
-// it for as many quests at once as any room asks, a session's read
-// past them told to ask again, so what its sessions cost the rooms
-// beside it is bounded.
+// The same: a worker that hangs from no machine asks the workers beside it
+// for as many quests at once as any worker asks, a session's read past them
+// told to ask again, so what its sessions cost the workers beside it is
+// bounded.
 #[tokio::test]
 async fn a_machine_that_hangs_from_none_asks_the_machines_beside_it_for_two_quests_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1343,7 +1341,7 @@ async fn a_machine_that_hangs_from_none_asks_the_machines_beside_it_for_two_ques
     second.abort();
 }
 
-// A room beside that waits on a way for a quest refuses it in more
+// A worker beside that waits on a way for a quest refuses it in more
 // letters than a refusal says of one machine, and ends them `; ask
 // again`. The cut lost that ending, and the whole refusal never
 // ended so whoever said it, so a session that read the refusal
@@ -1405,8 +1403,8 @@ async fn a_refusal_that_names_the_machines_beside_says_to_ask_again_where_any_ma
 }
 
 // What the word to ask again is read by, as it stood: each machine
-// the refusal names, the machine hung from and every room beside,
-// and a why's last words alone, whatever stands before them.
+// the refusal names, the machine hung from and every worker beside, and a
+// why's last words alone, whatever stands before them.
 #[tokio::test(start_paused = true)]
 async fn the_word_to_ask_again_is_read_of_each_machine_named_and_at_a_whys_end_alone() {
     let beside = ["tern".to_owned(), "wren".to_owned()];

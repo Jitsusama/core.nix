@@ -109,8 +109,8 @@ async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
         .await
         .expect_err("nor is this machine");
     // A machine named as a need is one more thing the machine it
-    // begins on must be, and none is two machines: it names no room
-    // the way `on` does, so a lane goes nowhere unjudged.
+    // begins on must be, and none is two machines: it names no worker the
+    // way `on` does, so a lane goes nowhere unjudged.
     let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
     let tern_too = json!([{"machine": "tern"}]);
     for elsewhere in [
@@ -297,11 +297,11 @@ async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
     }
 }
 
-// A name for a start was taken only for a room beside: below its own
-// hold it was refused, "here it begins at once", though an ask that
-// heard no answer and asked again began a second lane here as surely
-// as there. The node's own start joins an ask under a name its asker
-// already said, so the name is taken here too.
+// A name for a start was taken only for a worker beside: below its own hold
+// it was refused, "here it begins at once", though an ask that heard no
+// answer and asked again began a second lane here as surely as there. The
+// node's own start joins an ask under a name its asker already said, so the
+// name is taken here too.
 #[tokio::test]
 async fn a_sprout_below_its_hold_asked_again_under_its_name_begins_one_lane() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -398,13 +398,13 @@ fn loads(quest: &str) -> String {
     )
 }
 
-// A session that shares a quest with a room could start no session
-// there to work it: every lane was told to make a quest of its own.
-// A sprout may name the quest its lane works, and the lane is told to
-// load that one and make none, and what to do where the load is
-// refused, since the node shares nothing and checks no share. Who
-// asked, what the start counts toward and who is answered are as they
-// were, and the node judges nothing of whose quest it is.
+// A session that shares a quest with a worker could start no session there
+// to work it: every lane was told to make a quest of its own. A sprout may
+// name the quest its lane works, and the lane is told to load that one and
+// make none, and what to do where the load is refused, since the node
+// shares nothing and checks no share. Who asked, what the start counts
+// toward and who is answered are as they were, and the node judges nothing
+// of whose quest it is.
 #[tokio::test]
 async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");

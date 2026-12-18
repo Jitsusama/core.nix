@@ -233,7 +233,7 @@ async fn a_hold_held_again_under_its_id_keeps_what_it_sprouted_until_its_end_is_
 }
 
 // An end asked of a hold is of the hold as it stood then. One begun
-// again under its id since, as where the end failed and its seat was
+// again under its id since, as where the end failed and its session was
 // started again, sprouts lanes that end says nothing of: what is
 // kept of it is let go, so the hold's going later ends none of them.
 #[tokio::test]

@@ -48,10 +48,10 @@ fn sprout_ran(home: &Path, socket: &Path, cwd: &Path, args: &[&str]) -> std::pro
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
         // Told no worker socket, though the tests' own shell may be, as
-        // on a room: a socket named is the one asked whatever is told,
-        // and these tests say nothing of that. Nor the agents' runtime
-        // folder a session at home is told, which is read ahead of the
-        // one set here. Nor what the tests' own machine declares.
+        // on an agents' machine: a socket named is the one asked whatever
+        // is told, and these tests say nothing of that. Nor the agents'
+        // runtime folder a session at home is told, which is read ahead of
+        // the one set here. Nor what the tests' own machine declares.
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("AGENTS_RUNTIME_DIR")
         .env_remove("XDG_CONFIG_HOME")
@@ -373,10 +373,10 @@ fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
     );
 }
 
-/// On a room a seat names a room beside its own with `--on` and the
-/// zone that room cuts a tree for with `--in`: both go to the worker
-/// socket its shell was told, which judges them, and no folder of
-/// this machine's goes with them.
+/// On an agents' machine a session names a machine beside its own with
+/// `--on` and the zone that machine cuts a tree for with `--in`: both go to
+/// the worker socket its shell was told, which judges them, and no folder
+/// of this machine's goes with them.
 #[test]
 fn a_sprout_below_names_a_machine_beside_and_its_zone_to_the_worker_socket() {
     let (home, rows) = checkout_on_tern();
@@ -441,7 +441,7 @@ fn a_sprout_below_names_a_machine_beside_and_its_zone_to_the_worker_socket() {
     );
 
     // A zone is plain words, so one that isn't text is refused here
-    // rather than sent as a name the room would cut nothing for.
+    // rather than sent as a name the machine would cut nothing for.
     let no_text = std::ffi::OsStr::from_bytes(b"banks/\xffrows");
     let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "sprout", "--on", "wren", "--in"])
@@ -672,9 +672,9 @@ fn a_folder_said_from_where_it_stands_that_isnt_there_is_refused_and_nothing_ask
     );
 }
 
-/// On a room a seat ends the lane its cell sprouted beside by the id
-/// its sprout was answered: no node's own socket is there, so the end
-/// goes to the worker socket its shell was told, which judges whose
+/// On an agents' machine a session ends the lane its cell sprouted beside
+/// by the id its sprout was answered: no node's own socket is there, so the
+/// end goes to the worker socket its shell was told, which judges whose
 /// lane it is. What a tree holds is said only of a hold an ended
 /// starter left, which that socket ends none of, so it is refused here
 /// and nothing is asked.

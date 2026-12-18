@@ -194,7 +194,7 @@ impl Pace {
     }
 }
 
-/// A finding of a seat: the cells it is told, its words, the seat as
+/// A finding of a session: the cells it is told, its words, the session as
 /// the log says it, and when it was written, by the clock as it
 /// stood then: the node's own count of time stands still while a
 /// machine sleeps, so an age by it would say a later time.
@@ -217,7 +217,7 @@ enum Remains {
     Owed(Finding),
     /// All of it, the store having refused every cell of one that
     /// stands on then: it is owed to no cell, and tried whole where
-    /// its seat stands unsaid still.
+    /// its session stands unsaid still.
     Whole,
 }
 
@@ -408,7 +408,7 @@ impl super::Holdings {
     }
 }
 
-/// What became of a seat that stood past its connection's close.
+/// What became of a session that stood past its connection's close.
 pub(super) enum Became<'a> {
     /// Nothing presented in its hold, whose program runs, for
     /// [`judge::NOT_PRESENTING_AFTER`].
@@ -577,26 +577,25 @@ impl<S: Store> Present<'_, S> {
         }
     }
 
-    /// The cells told of a seat whose presence last said `last`, held
-    /// here as `held`, and who they are ([`By`]): its hold's starter
-    /// and owner by the book of starts, always, and beside them the
+    /// The cells told of a session whose presence last said `last`, held
+    /// here as `held`, and who they are ([`By`]): its hold's starter and
+    /// owner by the book of starts, always, and beside them the
     /// orchestrator it named, where that reads as an address another
     /// session answers to ([`Self::others`]) by a connection or by a
-    /// presence that reads as a session's, and is none of the seat's
-    /// own. The orchestrator is the session's word and the book is
-    /// this node's own record, so none it names keeps the book's
-    /// cells untold. Its own, by which no orchestrator is its own
-    /// self, are its session's id and the first address its
-    /// connection `answered` took, whatever presence it said there
-    /// after ([`Holding::after`]). Those the
-    /// book names are told whatever the seat calls itself: the book
-    /// is this node's own record and each name of a seat is the
-    /// session's word, so no name it takes keeps its hold's starter
-    /// or owner from being told, at worst the seat of itself, which
-    /// the log and the notice then say ([`SessionStood::itself`]). A reading
-    /// that came up short says who answers to a name only of the
-    /// sessions it read: an orchestrator none of those answers to
-    /// is told beside the book's all the same, unchecked.
+    /// presence that reads as a session's, and is none of the session's
+    /// own. The orchestrator is the session's word and the book is this
+    /// node's own record, so none it names keeps the book's cells untold.
+    /// Its own, by which no orchestrator is its own self, are its session's
+    /// id and the first address its connection `answered` took, whatever
+    /// presence it said there after ([`Holding::after`]). Those the book
+    /// names are told whatever the session calls itself: the book is this
+    /// node's own record and each name of a session is the session's word,
+    /// so no name it takes keeps its hold's starter or owner from being
+    /// told, at worst the session of itself, which the log and the notice
+    /// then say ([`SessionStood::itself`]). A reading that came up short
+    /// says who answers to a name only of the sessions it read: an
+    /// orchestrator none of those answers to is told beside the book's all
+    /// the same, unchecked.
     fn led_by(
         &self,
         reading: &Reading,
@@ -614,7 +613,7 @@ impl<S: Store> Present<'_, S> {
         let said = last
             .and_then(|last| last.orchestrated_by.as_deref())
             .and_then(address);
-        // A further name of the seat's that it names as its lead is
+        // A further name of the session's that it names as its lead is
         // passed over where the reading is whole and no other
         // session answers to it.
         let lead = (said.as_ref())
@@ -642,14 +641,14 @@ impl<S: Store> Present<'_, S> {
     }
 
     /// The names a session other than `session` answers to here, by
-    /// which alone an orchestrator a seat names is answered: what
-    /// each other connection to this node answers to, and the id of
-    /// each other the store read a presence of that reads as a
-    /// session's and each address that presence lists, on any
-    /// machine and living or not. A presence that names this machine
-    /// itself as where its session runs is passed over: it is no
-    /// machine's word, whoever wrote it ([`crate::mesh::session`]),
-    /// so no name it lists, nor its id, is one a session answers to.
+    /// which alone an orchestrator a session names is answered: what each
+    /// other connection to this node answers to, and the id of each other
+    /// the store read a presence of that reads as a session's and each
+    /// address that presence lists, on any machine and living or not. A
+    /// presence that names this machine itself as where its session runs is
+    /// passed over: it is no machine's word, whoever wrote it
+    /// ([`crate::mesh::session`]), so no name it lists, nor its id, is one
+    /// a session answers to.
     fn others(&self, reading: &Reading, session: &str) -> BTreeSet<String> {
         let held = self.holdings.lock();
         let mut sessions: BTreeSet<String> = (held.connections.values())

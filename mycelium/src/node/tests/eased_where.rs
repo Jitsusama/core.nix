@@ -2,16 +2,15 @@
 //! as the node hands the look its machines: a node held to a file of
 //! the only machines it carries onto (`--eases-onto-file`) hands the
 //! look no machine but its own while the file names none, so the look
-//! chooses no carry, however much room another machine says it has;
-//! and a machine where a carry of this node's failed at its start or
-//! its answer within the half hour is carried to by no look, by the
-//! record of carries as each look reads it, so a node started again
-//! holds the same; a share holds its machine only where the line
-//! kept of it says the failure arose there, a start this node
-//! refused itself, kept as arisen here, holds no machine by name
-//! and every carry of the look for a half hour of its own, and a
-//! start its placement answered nowhere, kept as unplaced, holds
-//! the machine its carry named alone.
+//! chooses no carry, however much machine another machine says it has; and
+//! a machine where a carry of this node's failed at its start or its answer
+//! within the half hour is carried to by no look, by the record of carries
+//! as each look reads it, so a node started again holds the same; a share
+//! holds its machine only where the line kept of it says the failure arose
+//! there, a start this node refused itself, kept as arisen here, holds no
+//! machine by name and every carry of the look for a half hour of its own,
+//! and a start its placement answered nowhere, kept as unplaced, holds the
+//! machine its carry named alone.
 
 use std::collections::BTreeSet;
 

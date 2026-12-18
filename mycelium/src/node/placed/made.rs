@@ -367,12 +367,12 @@ impl<S: Store> Shared<S> {
         started
     }
 
-    /// Names `made` every agent's room, as [`name_made_machine`] judges, once
-    /// the start it was made for has landed on it: named sooner, another
-    /// agent's work could take the places its asker's start was made for,
-    /// and a start that failed would let go a machine others sat on. The
-    /// rooms file is rewritten under a lock that waits, so off the node's
-    /// own threads.
+    /// Names `made` every agents' machine, as [`name_made_machine`] judges,
+    /// once the start it was made for has landed on it: named sooner,
+    /// another agent's work could take the places its asker's start was
+    /// made for, and a start that failed would let go a machine others sat
+    /// on. The machines file is rewritten under a lock that waits, so off
+    /// the node's own threads.
     async fn name_made_machine_once_started(&self, made: &Made) {
         let (book, made) = (self.book.clone(), made.clone());
         let naming = tokio::task::spawn_blocking(move || name_made_machine(&book, &made));

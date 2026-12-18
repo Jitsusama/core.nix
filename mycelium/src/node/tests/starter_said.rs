@@ -8,7 +8,7 @@
 //!
 //! Long because each way a start may name a carried session's
 //! starter, or name none, is a case of its own, on the nodes and the
-//! room its helpers share.
+//! machine its helpers share.
 
 use super::super::worker::tests::presence;
 use super::carried_beside::{as_its_links_end, skiff_session_saying_a_host, tells_its_session};
@@ -110,8 +110,8 @@ async fn a_machine_books_the_starter_a_proved_end_says_a_carried_session_left_wi
     let said = |cell: &str| json!({ "cell": cell });
     // An order's arrival, an agent's where it left, comes as its
     // maker's relay and is booked the person's; the person's carry's,
-    // marked, is looked at and so an agent's; and a room beside's is
-    // an agent's always. Each says a cell of its own.
+    // marked, is looked at and so an agent's; and a machine beside's is an
+    // agent's always. Each says a cell of its own.
     let heron = arriving(&fenced, "s-heron", MAKER, Some("WCJQSG"));
     let ordered = saying_starter(&heron, &said("OSPREY"));
     let persons = Start {
@@ -138,7 +138,7 @@ async fn a_machine_books_the_starter_a_proved_end_says_a_carried_session_left_wi
     }
 }
 
-// The same order: whatever reads the room's book takes the word as a
+// The same order: whatever reads the machine's book takes the word as a
 // session's starter, so it is kept of nothing but a carry's arrival
 // from the machine relaying it, word for word, asked by the end
 // holding this node's claim on that machine over a link a key proved.
@@ -157,8 +157,8 @@ async fn a_machine_books_no_starter_said_of_any_other_relay() {
     let unfit = |session: &str, starter: Value| {
         saying_starter(&arriving(&fenced, session, MAKER, None), &starter)
     };
-    // The room keeps the word of this end's own arrival, so each of
-    // the rest is kept from it by the one thing it lacks.
+    // The machine keeps the word of this end's own arrival, so each of the
+    // rest is kept from it by the one thing it lacks.
     let rook = said("s-rook", MAKER);
     let began = relayed_as(&link, dir.path(), (MAKER, true, true), rook).await;
     assert!(began.is_ok(), "the proved end's begins: {began:?}");
@@ -378,10 +378,10 @@ async fn a_node_proving_no_end_keeps_a_said_starter_its_own_carry_there_kept_too
     }
 }
 
-// The same on a room, of a word its maker's end relays holding no
-// claim of the room's on that machine: it is kept where the room's
-// own carry there kept that cell. And what a proved end says stands
-// over the room's own line, its saying none too.
+// The same on an agents' machine, of a word its maker's end relays holding
+// no claim of the machine's on that machine: it is kept where the machine's
+// own carry there kept that cell. And what a proved end says stands over
+// the machine's own line, its saying none too.
 #[tokio::test]
 async fn a_machine_keeps_an_unproved_starter_its_own_carry_kept_and_a_proved_ends_over_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -556,7 +556,7 @@ async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let mut machine = skiff_worker_machine(dir.path(), &store);
-    // Its book says KESTRL started the hold the seat runs in.
+    // Its book says KESTRL started the hold the session runs in.
     let booked = json!({"at": 1, "by": {"Agent": "fence"}, "started_by": "KESTRL",
                         "machine": "skiff", "held": "5e551011"});
     let book = dir.path().join("starts.jsonl");
@@ -1094,13 +1094,12 @@ async fn an_arrival_of_a_carry_this_node_made_to_ease_itself_says_the_starter_it
     );
 }
 
-// The same carry where it lands, and the step after it: a room books
-// the starter its maker's node says of a seat that node carried to
-// ease itself, on a line booked the person's as its maker's relay
-// is, and the room's own carry of that seat onward keeps on its line
-// the cell its book names of the hold the seat landed in
-// (`starter_left`). No test read, as that carry does, the line a
-// relayed arrival booked.
+// The same carry where it lands, and the step after it: an agents' machine
+// books the starter its maker's node says of a session that node carried to
+// ease itself, on a line booked the person's as its maker's relay is, and
+// the machine's own carry of that session onward keeps on its line the cell
+// its book names of the hold the session landed in (`starter_left`). No
+// test read, as that carry does, the line a relayed arrival booked.
 #[tokio::test]
 async fn a_session_its_makers_node_carried_to_ease_itself_leaves_a_machine_by_the_starter_booked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1119,9 +1118,9 @@ async fn a_session_its_makers_node_carried_to_ease_itself_leaves_a_machine_by_th
         let booked = left_last(dir.path(), &mut lines);
         let kept = booked_last(dir.path());
         let held = kept["held"].as_str().expect("it landed").to_owned();
-        // The seat as it stands in that hold once it has arrived,
-        // among the room's sessions, so the one claim of its hold is
-        // read as the carry reads it.
+        // The session as it stands in that hold once it has arrived, among
+        // the machine's sessions, so the one claim of its hold is read as
+        // the carry reads it.
         let arrived = Session {
             held: Some(held),
             ..on_quest(session, "HARBOR", "skiff", "idle", QUEST)
@@ -1379,7 +1378,7 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
         "its node sees its seat run in the hold it started: {:?}",
         arrived.presence
     );
-    // The room's book names KESTRL as starting that hold.
+    // The machine's book names KESTRL as starting that hold.
     let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));
     let told = tells_its_session(&asked, "tern").await;

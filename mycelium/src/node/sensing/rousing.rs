@@ -10,11 +10,11 @@
 //! whose marker is in an account of its own, the address that kept
 //! presence goes by, which is the node's own word of it.
 //!
-//! Only a move the node's own reader, the person's own login or, on a
-//! room, the machine that made it said rouses a cell: one a room's lane
-//! said is any lane's word, and a wake is a turn the cell pays for
-//! ([`super::super::sensed::Tray::moved_after`]). A lane's move rouses
-//! once one of those says what it holds, which then finds nothing
+//! Only a move the node's own reader, the person's own login or, on an
+//! agents' machine, the machine that made it said rouses a cell: one a
+//! machine's lane said is any lane's word, and a wake is a turn the cell
+//! pays for ([`super::super::sensed::Tray::moved_after`]). A lane's move
+//! rouses once one of those says what it holds, which then finds nothing
 //! moved of its own.
 //!
 //! A move many parked cells sense, as a main's, must not wake them all

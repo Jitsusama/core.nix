@@ -1,10 +1,9 @@
 //! The tests of a stop's record asked where the person works: the
-//! node there hands the ask to the link that reaches the room now,
-//! for the person and for no agent in a fence, dials nothing and
-//! waits for no link, and tells each way the ask ends apart. What
-//! that machine's node does with it is beside ([`super::stops`]),
-//! and so is what an agent shown unfenced has kept and dropped
-//! ([`super::machines_stopped::by_agents`]).
+//! node there hands the ask to the link that reaches the machine now, for
+//! the person and for no agent in a fence, dials nothing and waits for no
+//! link, and tells each way the ask ends apart. What that machine's node
+//! does with it is beside ([`super::stops`]), and so is what an agent shown
+//! unfenced has kept and dropped ([`super::machines_stopped::by_agents`]).
 
 use super::carried::{asks_to_carry, carried, handed, heard, node, said};
 use super::stops::WORDS;
@@ -61,7 +60,7 @@ async fn a_stop_asked_of_a_machine_goes_to_the_link_that_is_up_and_from_no_agent
             "and its asker hears how it ended there"
         );
     }
-    // What the room refused is said as refused, in its words.
+    // What the machine refused is said as refused, in its words.
     let asked = json!({"Stops": {"machine": "wren", "act": {"drop": "stop-1"}}});
     let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
     let _ = handed(&mut lines, &mut asking).await;
@@ -163,7 +162,7 @@ async fn a_stop_asked_through_a_build_from_before_the_ask_is_too_old() {
         }}}}}),
         "the node answers the ask itself, and writes the link nothing"
     );
-    // The room's end of the link, or the room's node, is.
+    // The machine's end of the link, or the machine's node, is.
     let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stops": true}});
     let (mut lines, mut writing) = carried(&shared, &newer).await;
     // Each says whose build it is first: what asks keeps only the
@@ -221,9 +220,9 @@ async fn a_stop_put_to_a_link_that_drops_before_it_answers_is_unknown() {
     );
 }
 
-// What the room's machine answers that is no ending of the ask says
-// nothing of its record, which may be kept by then: said `refused`,
-// whoever asked would read it as a record left as it was.
+// What the machine answers that is no ending of the ask says nothing of its
+// record, which may be kept by then: said `refused`, whoever asked would
+// read it as a record left as it was.
 #[tokio::test]
 async fn a_stop_answered_by_what_is_no_ending_of_it_is_unknown_and_never_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -248,8 +247,8 @@ async fn a_stop_answered_by_what_is_no_ending_of_it_is_unknown_and_never_refused
 
 // Whatever else is asked of a machine at rest dials it first and
 // waits for its link. A stop does neither: a machine at rest has
-// nothing on it for a stop to hold, a stop said for every room would
-// dial every room at rest at once, and whoever asked asks again.
+// nothing on it for a stop to hold, a stop said for every machine would
+// dial every machine at rest at once, and whoever asked asks again.
 #[tokio::test(start_paused = true)]
 async fn a_stop_asked_of_a_machine_at_rest_dials_it_not_and_waits_for_no_link() {
     use crate::link::at_rest::AtRest;

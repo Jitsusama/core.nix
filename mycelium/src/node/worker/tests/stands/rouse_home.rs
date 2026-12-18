@@ -49,7 +49,7 @@ async fn parks_grouped(shared: &Shared<Memory>, holdings: &Holdings) {
     parks_led(shared, holdings, None).await;
 }
 
-/// Skiff as a room whose session 05f6 parked, in [`ITS`] and led as
+/// Skiff as a worker whose session 05f6 parked, in [`ITS`] and led as
 /// [`parks_led`] has it say, and is kept by its node, as the node's
 /// last judgement of its sessions read.
 async fn led_worker_machine(
@@ -63,14 +63,13 @@ async fn led_worker_machine(
     (shared, holdings)
 }
 
-/// Such a room whose session 05f6 says of no session that it leads
-/// it.
+/// Such a worker whose session 05f6 says of no session that it leads it.
 async fn grouped_worker_machine(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
     led_worker_machine(dir, None).await
 }
 
-/// Lands each of `quiet` on the room, and holds that none woke
-/// session 05f6.
+/// Lands each of `quiet` on the machine, and holds that none woke session
+/// 05f6.
 async fn wakes_none(shared: &Shared<Memory>, quiet: &[Value]) {
     let (_, wake, _) = hold_of(shared);
     for said in quiet {
@@ -94,10 +93,10 @@ async fn named_wakes(shared: &Shared<Memory>, after: i64) {
     );
 }
 
-// What gives no turn at home gives none on a room, though the line
-// goes to a group the seat is in or to every session: a question
-// or a hold to every session, a hold to its group, and news or a
-// finding to either, though the session says their sender leads it.
+// What gives no turn at home gives none on a worker, though the line goes
+// to a group the session is in or to every session: a question or a hold to
+// every session, a hold to its group, and news or a finding to either,
+// though the session says their sender leads it.
 #[tokio::test]
 async fn a_line_to_a_parked_sessions_group_that_gives_no_turn_at_home_wakes_it_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -115,10 +114,10 @@ async fn a_line_to_a_parked_sessions_group_that_gives_no_turn_at_home_wakes_it_n
     named_wakes(&shared, 8).await;
 }
 
-// A pivot or a question that reaches no group the seat is in wakes
-// none: one to another group, to a group below its own, to a group
-// whose name its own only opens with, and a pivot to another seat.
-// Their sender leads the seat here too.
+// A pivot or a question that reaches no group the session is in wakes none:
+// one to another group, to a group below its own, to a group whose name its
+// own only opens with, and a pivot to another session. Their sender leads
+// the session here too.
 #[tokio::test]
 async fn a_pivot_or_question_to_a_group_a_parked_session_is_not_in_wakes_it_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -138,7 +137,7 @@ async fn a_pivot_or_question_to_a_group_a_parked_session_is_not_in_wakes_it_not(
 
 // And none it sent itself, wherever it went, though it says it
 // leads itself. No line but its own comes from its leader then, so
-// what ends the case shows only that a line can wake the seat.
+// what ends the case shows only that a line can wake the session.
 #[tokio::test]
 async fn a_pivot_or_question_a_parked_session_sent_itself_wakes_it_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -185,10 +184,10 @@ async fn a_pivot_that_reaches_a_parked_session_wakes_it() {
     }
 }
 
-// A room's count paces what a line that reaches many wakes, and
-// denies no sender: a pivot to every session wakes six of its
-// parked seats that minute and owes the rest, each woken as the
-// count next allows with no new line.
+// A worker's count paces what a line that reaches many wakes, and denies no
+// sender: a pivot to every session wakes six of its parked sessions that
+// minute and owes the rest, each woken as the count next allows with no new
+// line.
 #[tokio::test(start_paused = true)]
 async fn a_pivot_to_every_session_wakes_six_sessions_a_minute_and_owes_the_rest() {
     let dir = tempfile::tempdir().expect("a temporary folder");

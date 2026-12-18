@@ -1,4 +1,4 @@
-//! The tests of what a need reads of a room's node, through the worker
+//! The tests of what a need reads of a worker's node, through the worker
 //! socket: the realm's cells, the ties its messages make and the hubs
 //! of the subjects its sessions declare, as a session's harness lists
 //! them of a node's own socket to find who works on a thing. A module
@@ -136,7 +136,7 @@ async fn a_fenced_hold_on_a_machine_lists_the_cells_ties_and_hubs_a_need_reads()
     .expect("the reader's run");
 }
 
-// A fenced hold on a room was handed, with the ties a need walks, the
+// A fenced hold on a worker was handed, with the ties a need walks, the
 // ties of what was found: which source's finds reach which cell, when
 // and how often, of every cell there. That is the node's count of its
 // finds, which a need's walk of ties between cells doesn't read, so
@@ -416,7 +416,7 @@ async fn a_receptors_name_a_presence_lists_as_its_own_un_hides_none_of_its_ties(
 }
 
 /// Has kestrel, `machine`'s neighbour, say with its machine that its
-/// cells talked as `talked` says, which the room's link would keep.
+/// cells talked as `talked` says, which the machine's link would keep.
 fn kestrel_says(machine: &Shared<Memory>, talked: &Value) {
     let mut said = serde_json::to_value(facts::measure("kestrel", &facts::Sources::nowhere()))
         .expect("its facts write");
@@ -444,12 +444,12 @@ async fn a_worker_machine_orders_a_subjects_fits_by_what_each_cells_own_machine_
         machine.store.start_elsewhere(session, "kestrel", far);
     }
     machine.read_sessions();
-    // All the room hears: KELP01 and GULL01 each put a question to a
+    // All the machine hears: KELP01 and GULL01 each put a question to a
     // lane of its own, and TERN01 said nothing here.
     asks(&machine, "KELP01", "@OTHER1");
     asks(&machine, "GULL01", "@OTHER1");
     // TERN01 talked most by kestrel's count, and of GULL01 it says
-    // nothing, so that one stands by what the room heard itself.
+    // nothing, so that one stands by what the machine heard itself.
     kestrel_says(&machine, &json!({"KELP01": 0.5, "TERN01": 7.0}));
     let lists = client_of(&machine);
     tokio::task::spawn_blocking(move || {
@@ -481,13 +481,13 @@ async fn a_machines_count_orders_no_cell_of_the_worker_machines_own_at_the_same_
     let mut kelp = presence("0e11", "KELP01");
     kelp["subjects"] = json!(["mycelium:hubs"]);
     machine.store.start_elsewhere("0e11", "kestrel", kelp);
-    // A session of kestrel's at the address the room's own cell holds.
+    // A session of kestrel's at the address the machine's own cell holds.
     machine
         .store
         .start_elsewhere("0e14", "kestrel", presence("0e14", "EASES1"));
     machine.read_sessions();
-    // The room's own cell talked twice here, and kestrel says its
-    // KELP01 talked less than that and "its" EASES1 not at all.
+    // The machine's own cell talked twice here, and kestrel says its KELP01
+    // talked less than that and "its" EASES1 not at all.
     asks(&machine, "EASES1", "@OTHER1");
     asks(&machine, "EASES1", "@OTHER1");
     kestrel_says(&machine, &json!({"KELP01": 1.5, "EASES1": 0.0}));
@@ -570,8 +570,8 @@ async fn a_name_a_far_session_lists_takes_no_talk_from_a_cell_of_the_machines_ow
         .store
         .start_elsewhere("0e11", "kestrel", hubbing("0e11", "KELP01"));
     // Whatever their ids, since this machine's sessions are read
-    // first: one whose id comes before the room's own cell's lists
-    // the cell's second name, and one whose id comes after its first.
+    // first: one whose id comes before the machine's own cell's lists the
+    // cell's second name, and one whose id comes after its first.
     for (session, own, listed) in [("00a1", "FAR001", "EASES2"), ("0e14", "FAR002", "EASES1")] {
         let mut far = presence(session, own);
         far["addresses"] = json!([own, listed]);
@@ -703,7 +703,7 @@ async fn a_far_lane_holds_a_shared_address_where_the_session_here_holds_no_subje
         machine.store.start_elsewhere(session, "kestrel", far);
     }
     machine.read_sessions();
-    // The room heard nothing of the code, so by its own fold the lane
+    // The machine heard nothing of the code, so by its own fold the lane
     // would read as never heard and stand first.
     kestrel_says(&machine, &json!({"KELP01": 1.5, "QUEST1": 2.5}));
     let lists = client_of(&machine);

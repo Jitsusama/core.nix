@@ -325,8 +325,8 @@ fn questions_to(shared: &Shared<Memory>, to: &str) -> Vec<(String, Value)> {
         .collect()
 }
 
-// A record a room's lane moved woke a parked cell sensing it, and a
-// wake is a turn, though any lane may say what a change holds.
+// A record an agents' machine's lane moved woke a parked cell sensing it,
+// and a wake is a turn, though any lane may say what a change holds.
 #[tokio::test(start_paused = true)]
 async fn a_parked_cell_is_woken_by_no_move_a_lane_said() {
     use crate::wire::Response;
@@ -396,7 +396,7 @@ async fn a_parked_cell_is_asked_only_at_an_address_its_park_answers_to() {
     assert_eq!(said["messageId"], json!(asked[0].0), "for that question");
 }
 
-// Where a room's lane said a move first, the node's own reader
+// Where an agents' machine's lane said a move first, the node's own reader
 // saying the same found nothing moved, so the parked cell sensing
 // it was never woken for that move at all.
 #[tokio::test(start_paused = true)]

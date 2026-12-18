@@ -101,8 +101,9 @@ async fn a_parked_session_is_said_apart_and_its_worker_machine_is_none_with_noth
     );
 }
 
-// A session whose end the room said is held no more, so it is counted
-// no more: a room whose last session ended so reads as one with none.
+// A session whose end the machine said is held no more, so it is counted no
+// more: an agents' machine whose last session ended so reads as one with
+// none.
 #[tokio::test]
 async fn a_session_whose_end_was_heard_is_counted_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");

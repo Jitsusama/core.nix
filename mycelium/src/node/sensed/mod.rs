@@ -17,7 +17,7 @@
 //! cell may, naming only a row open to every cell. The person's own login
 //! reads any cell's ([`Reader::Person`]): what the cells of their
 //! machine are told is theirs to look at, as what a receptor found is
-//! theirs alone to say, but on a room ([`lanes`]).
+//! theirs alone to say, but on an agents' machine ([`lanes`]).
 //!
 //! A sense newly taken is told at once how each change beneath its
 //! unit stands, where its terms take what the change holds, with
@@ -59,13 +59,13 @@
 //! record took the move, and rests with it, so which of the units
 //! held moved after a count is known whether or not a cell was told.
 //! No unit's part names a file, and nothing here is served by the
-//! daemon interface. Only what a room is told crosses a link
-//! ([`machines`]): the units the table opens to every cell, asked for
-//! by the end of a link the node keeps to that room.
+//! daemon interface. Only what an agents' machine is told crosses a link
+//! ([`machines`]): the units the table opens to every cell, asked for by
+//! the end of a link the node keeps to that machine.
 //!
 //! What a change holds is let go once no receptor has said it for a
 //! [`SAID_WITHIN`], as where its receptor stopped reading it without
-//! saying it ended, or neither a sense nor a room is of it any
+//! saying it ended, or neither a sense nor an agents' machine is of it any
 //! longer ([`machines::Machines`]): a field's value
 //! stands only as long as something still says the change. It is not
 //! let go as its last sense goes, since senses come and go with every
@@ -185,8 +185,8 @@ struct Held {
     /// The records of each session no cell is kept by now, each kept
     /// a while for the session whose log rolled from it.
     gone: rolled::Gone,
-    /// What each room this node tells last asked of, kept a while
-    /// past its ask and never put to rest.
+    /// What each machine this node tells last asked of, kept a while past
+    /// its ask and never put to rest.
     machines: machines::Machines,
     /// The senses of each place that senses this node now, held while
     /// it stays and never put to rest.
@@ -215,7 +215,8 @@ pub(super) struct Tray {
     waiting: Mutex<BTreeMap<wait::Counted, usize>>,
     /// Whether it last failed to be put to rest, so that is said once.
     failing: AtomicBool,
-    /// The refusals of what a room senses the log said this run.
+    /// The refusals of what an agents' machine senses the log said this
+    /// run.
     refusals: machines::Refusals,
     /// When the log last said, by the cell, that a read of it was
     /// kept from records of its own ([`Self::answered`]).
@@ -278,9 +279,9 @@ impl Tray {
     }
 
     /// Lets go of what each unit `shut` holds is held to hold, as the
-    /// machine that made this room says it is shut to cells here: it
-    /// is no newer than that word, so a cell that comes to sense one
-    /// is told nothing of it until that machine tells it again.
+    /// machine that made this one says it is shut to cells here: it is no
+    /// newer than that word, so a cell that comes to sense one is told
+    /// nothing of it until that machine tells it again.
     pub(super) fn let_go_of_shut(&self, shut: &[Unit]) {
         let mut held = self.lock();
         let Held {

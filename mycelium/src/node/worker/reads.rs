@@ -88,7 +88,7 @@ pub(super) enum Wire {
         /// The machine asked of, this one or one a link reaches.
         machine: String,
     },
-    /// The networks its node was started to guard, which a seat's
+    /// The networks its node was started to guard, which a session's
     /// command judges a machine by as one beside the node does.
     Guarded {},
     /// The hyphae its node took up from the workers that began them
@@ -98,10 +98,10 @@ pub(super) enum Wire {
     TakenUp {},
     /// The latest messages this node holds to the groups `groups`
     /// hears, oldest first, as `mycelium messages` asks them: every
-    /// seat's, whole, but those a receptor said ([`fed::latest`]),
-    /// where the watch of this socket sends a session its own groups'
-    /// alone, since that watch serves a strict hold too and this is
-    /// asked by one that reads the realm.
+    /// session's, whole, but those a receptor said ([`fed::latest`]), where
+    /// the watch of this socket sends a session its own groups' alone,
+    /// since that watch serves a strict hold too and this is asked by one
+    /// that reads the realm.
     Messages {
         /// Which groups.
         groups: Pattern,
@@ -113,7 +113,7 @@ pub(super) enum Wire {
 impl Wire {
     /// What it reads, for the line the node's log says of a
     /// connection that opens with it; none for how a take went,
-    /// which is said by a line of its own that names the room
+    /// which is said by a line of its own that names the machine
     /// ([`stood_in_turn`]), so such a connection says no line that
     /// names none beside it.
     const fn reads(&self) -> Option<&'static str> {
@@ -337,14 +337,13 @@ struct Told {
 
 /// Says `line`, of the hold `held`, on the node's log as [`told`]
 /// does, out of a memory that is the hold's own: a line of how a
-/// room's take went names a room of the hold's choosing, so one hold
-/// can have as many lines as rooms a link here reaches, and in a
-/// memory every reader shared it pushed the others' lines out, each
-/// to be said again at its next ask. A hold that has had
-/// [`TOLD_MOST`] lines said within the minute has the next left
-/// unsaid, which the log says once a minute by the hold alone, so no
-/// hold fills the log by what it asks. A hold whose lines have all
-/// lapsed is remembered no longer.
+/// worker's take went names a worker of the hold's choosing, so one hold
+/// can have as many lines as workers a link here reaches, and in a memory
+/// every reader shared it pushed the others' lines out, each to be said
+/// again at its next ask. A hold that has had [`TOLD_MOST`] lines said
+/// within the minute has the next left unsaid, which the log says once a
+/// minute by the hold alone, so no hold fills the log by what it asks. A
+/// hold whose lines have all lapsed is remembered no longer.
 fn told_of(held: &str, line: String) {
     static SAID: Mutex<BTreeMap<String, Told>> = Mutex::new(BTreeMap::new());
     let mut holds = SAID.lock().unwrap_or_else(PoisonError::into_inner);
@@ -463,24 +462,21 @@ async fn in_turn<S: Store>(
 /// as the node's own socket answers it ([`Shared::stood`]); none
 /// where its reader hung up waiting its turn ([`turn`]). The node's
 /// own machine is read from what it kept, in a turn of [`TURNS`] as
-/// the sessions are, so it waits on no other room. One no link
-/// reaches now is refused at once, in the words the node's own
-/// socket has for it, plain and cut as they are there
-/// ([`crate::node::stood::plain`]), and waits on nothing: its name
-/// is the seat's own choosing, so it is kept nowhere, and the log
-/// says that its hold asked of such a machine and never which.
-/// Another is asked over its link in that room's own turn
+/// the sessions are, so it waits on no other machine. One no link reaches
+/// now is refused at once, in the words the node's own socket has for it,
+/// plain and cut as they are there ([`crate::node::stood::plain`]), and
+/// waits on nothing: its name is the session's own choosing, so it is kept
+/// nowhere, and the log says that its hold asked of such a machine and
+/// never which. Another is asked over its link in that machine's own turn
 /// ([`places::taken`]), or refused where the hold has two in hand or the
-/// room four, which the log says by its hold and that room, and of
-/// a room's four by the holds they are in hand for, which the seat
-/// isn't told; and
-/// only for a reader still there in the hold `reads` names, still
-/// reading the realm once the turn is had: one that sent a line more
-/// and hung up, or whose session said strict as it waited, has no
-/// link asked for it. The log says which hold reads how which room's
-/// take went, a name a link here holds, and nothing it is answered;
-/// each of its lines is said once a minute while the hold's own
-/// memory holds it ([`told_of`]).
+/// machine four, which the log says by its hold and that machine, and of a
+/// worker's four by the holds they are in hand for, which the session isn't
+/// told; and only for a reader still there in the hold `reads` names, still
+/// reading the realm once the turn is had: one that sent a line more and
+/// hung up, or whose session said strict as it waited, has no link asked
+/// for it. The log says which hold reads how which machine's take went, a
+/// name a link here holds, and nothing it is answered; each of its lines is
+/// said once a minute while the hold's own memory holds it ([`told_of`]).
 /// It changes nothing here or there, and the node passes on another
 /// machine's answer whole or not at all, so a session reads no word
 /// of it the node's own socket wouldn't say.
@@ -517,7 +513,7 @@ async fn stood_in_turn<S: Store>(
     let _turn = turn(&place.turn, lines, writing, next).await?;
     // Looked at again now the turn is had: a reader heard to send its
     // next line is listened to no more while it waits, so one gone
-    // since would have a room asked for nobody.
+    // since would have a worker asked for nobody.
     if !reads_on(writing).await {
         return None;
     }
@@ -539,7 +535,7 @@ pub(super) fn strict_since(held: &str) -> Reply {
 /// Answers the read `first` opens with, and each after it on `lines`,
 /// for the process `asker` names, until it hangs up or asks anything else; one that
 /// may not read the realm is refused once and hung up on. The sessions
-/// and the machines are made in their turn ([`in_turn`]), how a room's
+/// and the machines are made in their turn ([`in_turn`]), how a worker's
 /// take went is asked in its own ([`stood_in_turn`]), and nothing
 /// made is sent to a hold that has said strict since ([`still`]).
 pub(super) async fn keep<S: Store>(
@@ -599,7 +595,7 @@ pub(super) async fn keep<S: Store>(
         // The sessions and the machines are made, and written as
         // JSON, apart from the thread this runs on, which every link's
         // hearing and sending shares, as the node's own socket answers
-        // them ([`Shared::line_apart`]): a room's sessions ask here
+        // them ([`Shared::line_apart`]): a worker's sessions ask here
         // alone.
         let line = match read {
             Wire::Sessions => {

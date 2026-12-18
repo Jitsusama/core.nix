@@ -1,10 +1,10 @@
-//! The links a node lets rest, and dials again: a room nothing keeps
-//! has its link dropped only where the node was started saying so,
-//! once its row rested at every look for as long as the pace says;
-//! it reads rested in what the node answers, and out of reach to
-//! every judge of the node; and it is dialled again before anything
-//! is asked of it, as a room beside tells of a session on it, as no
-//! room names it any more, as ground runs short, and after an hour.
+//! The links a node lets rest, and dials again: an agents' machine nothing
+//! keeps has its link dropped only where the node was started saying so,
+//! once its row rested at every look for as long as the pace says; it reads
+//! rested in what the node answers, and out of reach to every judge of the
+//! node; and it is dialled again before anything is asked of it, as a
+//! machine beside tells of a session on it, as no machine names it any
+//! more, as ground runs short, and after an hour.
 
 use super::rests::{itself, machines, others};
 use super::rests_more::{MACHINES, linking, row};
@@ -54,7 +54,7 @@ async fn stands(skiff: &Home, machine: &str, settled: impl Fn(&Value) -> bool) -
 }
 
 /// Skiff's node linking each of [`MACHINES`] ([`linking`]), each claim
-/// held in the place of its room, so one can be let go.
+/// held in the place of its machine, so one can be let go.
 fn linking_machines(dir: &Path) -> (Shared<Memory>, Vec<Option<store::Claim>>) {
     let (shared, claims) = linking(dir, &MACHINES);
     (shared, claims.into_iter().map(Some).collect())
@@ -307,7 +307,7 @@ async fn a_row_kept_before_its_rest_is_due_isnt_let_rest_and_the_log_says_what_k
 }
 
 // A rest is never evidence: what the node answers of its machines
-// says a room at rest stopped on the node's own word, which a
+// says an agents' machine at rest stopped on the node's own word, which a
 // person's list of machines reads as rested, and every judge of the
 // node reads it out of reach, as its record says.
 #[tokio::test]
@@ -359,10 +359,10 @@ async fn a_machine_at_rest_reads_stopped_to_who_asks_and_out_of_reach_to_the_nod
     assert_eq!(skiff.store.endings("wren", 0), 0, "with no ending counted");
 }
 
-// What home hears of a room at rest by no road is bounded too: it is
-// dialled again after an hour whatever is known of it, when no room
-// whose link is kept names it any more, and, the one that rested
-// longest first, when fewer rooms than the ground stand linked with
+// What home hears of an agents' machine at rest by no road is bounded too:
+// it is dialled again after an hour whatever is known of it, when no
+// machine whose link is kept names it any more, and, the one that rested
+// longest first, when fewer machines than the ground stand linked with
 // nothing on them. Each dial is one line in the log, saying why.
 #[tokio::test]
 async fn a_machine_at_rest_is_dialled_as_ground_runs_short_as_none_names_it_and_after_an_hour() {

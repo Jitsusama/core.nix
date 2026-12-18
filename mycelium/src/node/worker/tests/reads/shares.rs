@@ -1,9 +1,8 @@
-//! The tests of how a room's places are shared among the holds that
-//! ask how its take went, and of the memory each hold's lines are
-//! said out of: a module of `../reads.rs` that shares `stood.rs`'s
-//! helpers. Each test asks from holds, and of rooms, named for itself
-//! alone: the places and what the log remembers are the process's,
-//! which every test here shares.
+//! The tests of how a worker's places are shared among the holds that ask
+//! how its take went, and of the memory each hold's lines are said out of:
+//! a module of `../reads.rs` that shares `stood.rs`'s helpers. Each test
+//! asks from holds, and of workers, named for itself alone: the places and
+//! what the log remembers are the process's, which every test here shares.
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -23,9 +22,9 @@ use crate::store::memory::Memory;
 
 /// Skiff as [`worker_below`] makes it, with this process in a hold of
 /// the test's own, `id`, whose program is `program` and which its
-/// node started in a fence it said. Each such room is a node's state
-/// of its own; the holds meet in the places and the memory of lines
-/// said, which the process keeps for every node in it.
+/// node started in a fence it said. Each such worker is a node's state of
+/// its own; the holds meet in the places and the memory of lines said,
+/// which the process keeps for every node in it.
 fn in_hold(dir: &Path, id: &str, program: u32) -> Shared<Memory> {
     let machine = worker_below(dir, None, Some(program));
     let held = dir.join("held");
@@ -60,10 +59,9 @@ fn went_after(machine: &str, restarts: u64) -> Value {
     went
 }
 
-/// A seat of `machine`'s that has asked `ask` and waits on it: a read
-/// of the realm was answered after it, so the node has had its line,
-/// the link on `lines` was handed nothing, and nothing has answered
-/// it.
+/// A session of `machine`'s that has asked `ask` and waits on it: a read of
+/// the realm was answered after it, so the node has had its line, the link
+/// on `lines` was handed nothing, and nothing has answered it.
 async fn waiting(
     machine: &Shared<Memory>,
     ask: &Value,
@@ -136,7 +134,7 @@ async fn a_hold_with_two_asks_of_a_machine_in_hand_is_refused_a_third_and_anothe
         "the refusal is said once, by its hold and the room: {:?}",
         crate::lines::said()
     );
-    // Another hold's ask of that room is taken, behind the two.
+    // Another hold's ask of that machine is taken, behind the two.
     let theirs = waiting(&other, &of_pratincole, &mut others).await;
     answered(&mut writing, 0, &went_after("pratincole", 1), first).await;
     let mut second = next(second);
@@ -277,7 +275,7 @@ async fn a_hold_that_asks_of_many_machines_has_its_lines_bounded_and_pushes_no_o
     panic!("three runs each took most of a minute, so none could be judged");
 }
 
-/// Has one hold ask of its own room, another of 66 rooms a link
+/// Has one hold ask of its own machine, another of 66 workers a link
 /// reaches, and the first of its own again, as run `run` of the test
 /// above, and holds what the log said of each. False, having held
 /// nothing past the first line, where the run took most of the
@@ -296,7 +294,7 @@ async fn many_machines_asked_inside_the_minute(run: u32) -> bool {
     let first = asked(&own, of_skiff.clone()).await.expect("the seat's run");
     assert_eq!(first["Ok"]["Stood"]["machine"], "skiff", "{first}");
     assert_eq!(times_said(&own_line), 1, "its own room's line is said");
-    // The other hold asks of 66 rooms a link reaches, each answered.
+    // The other hold asks of 66 workers a link reaches, each answered.
     for number in 0..66 {
         let machine = format!("smew{run}n{number}");
         let (mut lines, mut writing) = carried(&other, &beside(&machine)).await;

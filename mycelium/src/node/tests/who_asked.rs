@@ -1,6 +1,7 @@
-//! The tests of who a room keeps as having asked a start relayed to
-//! it: what its maker's node says, kept only of a relay the room reads
-//! for itself as its maker's, and nothing of an asker it can't read.
+//! The tests of who an agents' machine keeps as having asked a start
+//! relayed to it: what its maker's node says, kept only of a relay the
+//! machine reads for itself as its maker's, and nothing of an asker it
+//! can't read.
 //!
 //! And the fence a start its maker relays begins in: the one it
 //! declares, or none where that fence holds no session of the agent's.
@@ -67,7 +68,7 @@ async fn a_machine_keeps_who_its_makers_node_says_asked_a_start() {
         "and one its maker's node says a cell asked"
     );
     assert_eq!(asked_last(dir.path()), by_a_cell, "kept as said, a cell's");
-    // Of no other relay: a room beside's, one no key proved, or a
+    // Of no other relay: a machine beside's, one no key proved, or a
     // carry's arrival, never weighed by its maker's word.
     let arriving = Start {
         carries: true,
@@ -134,8 +135,8 @@ async fn a_machine_keeps_the_surface_its_makers_node_says_asked_a_start() {
     }
 }
 
-// The same ask: what a room can't read of who asked costs the start
-// that word alone, as a later build may say it otherwise, and a word
+// The same ask: what an agents' machine can't read of who asked costs the
+// start that word alone, as a later build may say it otherwise, and a word
 // that could be no node's is kept as none: a cell that could be no
 // address, a hash that is no SHA-256 in lowercase hex, a time before
 // any, a key left out.
@@ -371,7 +372,7 @@ async fn a_machine_keeps_how_the_asking_hold_stood_as_its_makers_node_says() {
             "its maker's relay begins, whatever {said} says"
         );
         assert_eq!(asked_last(dir.path()), kept, "of {said}");
-        // Of a room beside's relay nothing is kept, as of who asked.
+        // Of a machine beside's relay nothing is kept, as of who asked.
         assert_eq!(
             relayed_as(&link, dir.path(), (BESIDE, true, false), start).await,
             Ok("FENCED=strict"),
