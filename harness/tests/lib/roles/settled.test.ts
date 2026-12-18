@@ -161,7 +161,7 @@ describe("the table the package ships", () => {
 	// only a session on the Anthropic messages API and finding out is
 	// work that turns to building. Astra stays second, for a machine
 	// that can't ask Opus.
-	it("runs finding on Astra, naming Opus as passed, where a machine has no Anthropic credentials", () => {
+	it("runs finding on Astra, naming Opus as passed, on a machine with OpenAI's models alone", () => {
 		expect(resolveRole(table, "find", only("openai"))).toMatchObject({
 			candidate: { provider: "openai", id: "gpt-6.3-astra", level: "high" },
 			rank: 1,

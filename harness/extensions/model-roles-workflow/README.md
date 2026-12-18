@@ -98,16 +98,19 @@ Astra at high second. Finding out turns to building: of the eight
 sessions of one week whose starting words asked to find something
 out, $108 of their $181 went on work the `build` row is for, and the
 kind's own words take in a cause "even where its fix follows". The
-move up at a compaction, below, is what makes a start on a lesser
-row safe for such a session, and it reaches only a session on the
-Anthropic messages API, since the harness's own summariser, which
-names the kind, writes for no other: a session started on Astra is
-never moved. Astra was marked
-higher on the cause of a production fault, 1.78 of 2 against Opus's
-1.39 over nine incidents, and lower on a change read as a maintainer
-would, 6.7 of ten against 7.5 over six changes. So Opus is first,
-and Astra stays for a machine that can't ask Opus. The change that
-put Opus first says where each measure's records are.
+move up at a compaction, below, is what puts such a session on the
+`build` row's model, and it reaches only a session on the Anthropic
+messages API, since the harness's own summariser, which names the
+kind, writes for no other: a session started on Astra is never
+moved. Astra was marked higher at finding itself, 1.78 of 2 against
+Opus's 1.39 on the cause of a production fault over nine incidents
+and 2.00 against 1.84 on ten questions about code, and lower on a
+change read as a maintainer would, 6.7 of ten against 7.5 over six
+changes. So Opus is first, and Astra stays for a machine that can't
+ask Opus. A machine that has turned the move up off, or would have
+Astra's finding over the move, gives `find` a row of its own. The
+change that put Opus first, #15286, says where each measure's
+records are.
 
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort

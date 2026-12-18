@@ -50,8 +50,8 @@ outside it to read from the install, so the two can't drift.
   file, where it leaves a role out or a candidate without its effort,
   where a role's first choice changes unsaid, where a machine
   with Anthropic's models alone can't resolve a role, and where one
-  with no Anthropic credentials can't start finding on the row's
-  second. `find` names Opus 5.5 at high ahead of GPT-6.3 Astra at
+  with OpenAI's alone can't start finding on the row's second.
+  `find` names Opus 5.5 at high ahead of GPT-6.3 Astra at
   high, since only a session on the Anthropic messages API is moved
   up to what building runs on once its work turns to building
   (`extensions/model-roles-workflow`, Roles as Models). `watch` names
