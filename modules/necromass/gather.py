@@ -137,7 +137,9 @@ two minutes the watch reads which of this one's machines the node here lists as 
 work, which asks no machine anything, and one not listed so at the first look or at two
 running, and then listed as taking work, is passed as an end on it is. So is one the
 first look finds taking work that the watch's starting pass didn't name, as one started
-while that pass ran. A node lists no
+while that pass ran, and one the node says booted since the pass kept of it here, since
+one stopped and started between two looks is never found out. A look that is due comes
+before the ends that are, so a run of passes puts none off. A node lists no
 machine it finds stopped, so one no look has met is come back where a line or a pass of it
 is kept here, and first met where nothing is: that one is passed the once too, so a pass
 of every machine this one made is kept from its first minutes. Once an hour a machine at
@@ -226,7 +228,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn
+from typing import TYPE_CHECKING, NamedTuple, NoReturn
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -492,7 +494,8 @@ GREETED_WITHIN = 2
 # asks no machine anything; how many looks running a machine must have been out of reach
 # for its coming back to count, so a link gone a moment asks it nothing; and what the
 # node's row of a machine says of one that takes work. checks.nix holds that to what
-# core's mycelium says.
+# core's mycelium says. A boot the row says, later than the pass kept of the machine,
+# counts whatever the looks found.
 LOOKS_EVERY = 120.0
 OUT_AT_LEAST = 2
 READY = "ready"
@@ -894,8 +897,25 @@ def ran(ask: Ask, *asked: str) -> object:
         fail(FAILED, f"the node's answer to `{' '.join(asked)}` wasn't JSON", "nothing was read")
 
 
-def ours(ask: Ask) -> dict[str, bool]:
-    """Name each machine this one made, with whether the node lists it as taking work.
+class Ours(NamedTuple):
+    """What the node lists of a machine this one made."""
+
+    # Whether it lists it as taking work, and when it says the machine booted, in seconds.
+    takes: bool
+    booted: float | None
+
+
+def boot_of(row: object) -> float | None:
+    """Read when a node's row says its machine booted, or nothing where it says no such time.
+
+    Nor one later than the row's own measure of the machine, which that measure never saw.
+    """
+    at, measured = moment(within(row, "booted", "at")), moment(within(row, "measured_at"))
+    return None if at is None or (measured is not None and at > measured) else at
+
+
+def ours(ask: Ask) -> dict[str, Ours]:
+    """Name each machine this one made, with what the node lists of it.
 
     Never this machine by its own name: a line taken from one so named would stand among
     this machine's own cells' lines.
@@ -903,7 +923,7 @@ def ours(ask: Ask) -> dict[str, bool]:
     rows = within(ran(ask, "machines"), "Machines")
     here = socket.gethostname().split(".", 1)[0]
     return {
-        name: within(row, "state") == READY
+        name: Ours(within(row, "state") == READY, boot_of(row))
         for row in (rows if isinstance(rows, list) else [])
         if within(row, "made_by") == ask.made_by
         and (name := words(within(row, "name")))
@@ -2169,7 +2189,12 @@ class Watch:
     read: set[str] | None = None
 
     def step(self) -> None:
-        """Make the pass that is due, look for a machine come back, or wait on the node."""
+        """Make the pass that is due, look for a machine come back, or wait on the node.
+
+        A look that is due comes before the ends that are: it asks the node alone, and
+        ends come due while a pass runs, so pass after pass would put it off. The next is
+        due a look's wait after it is over, so no look puts an end off either.
+        """
         now = time.monotonic()
         if self.due <= now:
             began = f"a pass of every machine, {self.began}"
@@ -2184,11 +2209,12 @@ class Watch:
                 self.ends = [end for end in self.ends if end.session is not None]
                 again = [one.machine for one in machines if unfinished(one, None)]
                 self.ends += [End(self.settles(), machine, None, tries=1) for machine in again]
+        elif self.looks <= now:
+            self.look(now)
+            self.looks = time.monotonic() + self.ask.paces.looks
         elif ripe := [end for end in self.ends if end.due <= now]:
             self.ends = [end for end in self.ends if end.due > now]
             self.ends += self.tried(ripe)
-        elif self.looks <= now:
-            self.look(now)
         else:
             self.hear(min([self.due, self.looks, *(end.due for end in self.ends)]) - now)
 
@@ -2205,13 +2231,14 @@ class Watch:
         keeps what its pass came to: so a machine stopped before anything of it came here
         is known when it is started again. The first look follows the watch's starting
         pass, which read the machines the node listed as it began, so it gathers only one
-        that pass didn't name: one started while it ran. Once in the time a failed pass waits, so a
+        that pass didn't name: one started while it ran. And one the node says booted
+        since the pass kept of it here is come back at any look, however it was listed
+        meanwhile. Once in the time a failed pass waits, so a
         link that comes and goes has a machine asked no oftener. Nothing a session says
         chooses it: only the node's own list does, and what this machine keeps. A node
         that doesn't answer a look leaves all as it was, which the pass that finds it so
         says, and one a pass is waiting on to answer isn't asked by a look.
         """
-        self.looks = now + self.ask.paces.looks
         if self.unanswered is not None:
             return
         try:
@@ -2219,17 +2246,35 @@ class Watch:
         except FailedError:
             return
         first, was = self.out is None, self.out or {}
-        takes = {machine for machine, ready in listed.items() if ready}
+        takes = {machine for machine, one in listed.items() if one.takes}
         gone = (was.keys() | self.met | listed.keys()) - takes
         self.out = {one: OUT_AT_LEAST if first else was.get(one, 0) + 1 for one in gone}
         for machine in sorted(takes):
             came = self.unread(machine) if first else self.comes(machine, was)
-            last = self.came.get(machine)
-            lately = last is not None and now - last < self.ask.paces.again
-            if came and not lately:
-                self.came[machine] = now
-                self.ends.append(End(now, machine, None, came=came))
+            self.gathers(machine, came or self.restarted(machine, listed[machine].booted), now)
         self.met |= takes
+
+    def gathers(self, machine: str, came: str, now: float) -> None:
+        """Have a machine a look came by gathered, unless one was within a failed pass's wait."""
+        last = self.came.get(machine)
+        if came and (last is None or now - last >= self.ask.paces.again):
+            self.came[machine] = now
+            self.ends.append(End(now, machine, None, came=came))
+
+    def restarted(self, machine: str, booted: float | None) -> str:
+        """Say a machine taking work came back, where it booted since the pass kept of it.
+
+        One stopped and started again between two looks was never found out, and neither
+        was one a run of passes kept the looks from: the node's own word of its boot says
+        it all the same, and stands until a pass of it is kept. Nothing where the node
+        says no boot of it or no pass of it is kept here, which the looks then say.
+        """
+        try:
+            kept = json.loads((self.ask.state / PASSES / f"{machine}.json").read_text())
+        except OSError, ValueError:
+            return ""
+        at = moment(within(kept, "at"))
+        return BACK if booted is not None and at is not None and at < booted else ""
 
     def comes(self, machine: str, was: dict[str, int]) -> str:
         """Say how a look after the first came by a machine taking work, or nothing.

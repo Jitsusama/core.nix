@@ -33,8 +33,9 @@
   gathers from that machine alone when the node says a session on it ended, tries an end it
   couldn't read and a machine a pass wasn't done with so often and says each it gives up,
   gathers from a machine alone once the node lists it as taking work again after it was out
-  of reach or unlisted at the first look or at two running, and one its first look finds
-  that its starting pass didn't name, never one a look found out once
+  of reach or unlisted at the first look or at two running, one its first look finds that
+  its starting pass didn't name and one the node says booted since the pass kept of it,
+  looks before it passes the ends that are due, never gathers one a look found out once
   or one that came back within the hour, takes one no look has met for come back where a
   line of it is kept and meets it the once where none is, and passes one come back again
   past those tries while each pass writes a line of it,
