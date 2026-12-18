@@ -122,9 +122,10 @@ function turnedBack(word, item) {
 
 // His done on a far to-do as the daemon's `record` alone says it
 // stands: when he gave it, in milliseconds, and where it stands, "owed"
-// while it hasn't reached its session, "handed" while that session has
-// said nothing of it, "" once it has; null where the record says no
-// done of his, or one given at no time that can be read.
+// while it hasn't reached its session, "resting" while that has ended
+// and none has its hypha loaded, "handed" while its session has said
+// nothing of it, "" once it has; null where the record says no done of
+// his, or one given at no time that can be read.
 function answeredOf(record) {
     const unsent = Date.parse(record.owed?.since ?? "");
     if (!Number.isNaN(unsent)) {
@@ -134,8 +135,9 @@ function answeredOf(record) {
     if (record.state !== "done" || his?.said !== "done" || typeof his.at !== "number") {
         return null;
     }
-    const handed = !Number.isNaN(Date.parse(record.awaiting?.since ?? ""));
-    return { at: his.at, stands: handed ? "handed" : "" };
+    const marked = name => !Number.isNaN(Date.parse(record[name]?.since ?? ""));
+    const mark = ["resting", "awaiting"].find(marked);
+    return { at: his.at, stands: { resting: "resting", awaiting: "handed" }[mark] ?? "" };
 }
 
 // Each to-do a session on another machine says, from the daemon's

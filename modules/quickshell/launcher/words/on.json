@@ -452,6 +452,7 @@
         "doneKept": "a done is kept and sent once its session is back in reach",
         "doneOwed": "kept, its session is out of reach",
         "doneHanded": "handed to its session, which has said nothing of it",
+        "doneResting": "kept for its hypha's next session",
         "askTitle": "its title",
         "askSteps": "its steps",
         "askAt": "its time",

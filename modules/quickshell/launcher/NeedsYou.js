@@ -90,7 +90,7 @@ const OWNERS = { ended: "ended", concluded: "concluded", unheard: "outOfReach" }
 
 // The vocabulary's word for where his done on a to-do a session on
 // another machine says stands (WaitingAfar.js's answeredOf), by that.
-const STANDS = { owed: "doneOwed", handed: "doneHanded" };
+const STANDS = { owed: "doneOwed", handed: "doneHanded", resting: "doneResting" };
 
 // Which state of an item's owner its side says, by the word's name; ""
 // while it's there to be got to.
@@ -99,8 +99,9 @@ function ownerWord(each) {
 }
 
 // What History's done row of a to-do says at its side: where his done
-// stands (`stands`) while it hasn't reached its session or that session
-// has said nothing of it, first, so it's the last to give way, then
+// stands (`stands`) while it hasn't reached its session, rests for one
+// that ended or its session has said nothing of it, first, so it's the
+// last to give way, then
 // `side`, that he said it and when, as every done row says (DM2UB0 and
 // Y2YBTS, 2026-12-18). One whose session has said of it, and the folder's
 // own, say `side` alone.
