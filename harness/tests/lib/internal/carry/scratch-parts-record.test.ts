@@ -10,7 +10,6 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -227,7 +226,7 @@ describe("what is remembered of a laying of parts", () => {
 				remember(record, PARTS, STOOD);
 				expect(stoodIn(record, PARTS)).toEqual(STOOD);
 			} finally {
-				rmSync(dirname(before), { recursive: true });
+				removeAll([dirname(before)]);
 			}
 		},
 	);
