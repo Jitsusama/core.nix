@@ -196,7 +196,12 @@ pub fn forewarned(head: &str, stood: &Stood) -> Option<String> {
     match stood {
         Stood::Unsent | Stood::Nothing => None,
         Stood::Yes(_) | Stood::Own => {
-            let whose = "ready's yes";
+            let whose = match stood {
+                Stood::Own => {
+                    "the net's own yes, written on a head it landed that no ready weighed,"
+                }
+                _ => "ready's yes",
+            };
             Some(format!(
                 "GitHub holds {whose} on {head}, as the commit status {CONTEXT}: where \
                  this ask refuses the head a no is written over it, and an ask that \
@@ -204,9 +209,9 @@ pub fn forewarned(head: &str, stood: &Stood) -> Option<String> {
             ))
         }
         Stood::Unread(why) => Some(format!(
-            "whether GitHub holds ready's yes on {head}, as the commit status {CONTEXT}, \
-             couldn't be read: {why}; one that stands there is left standing whatever \
-             this ask answers"
+            "whether GitHub holds a yes on {head}, ready's or the net's own, as the commit \
+             status {CONTEXT}, couldn't be read: {why}; one that stands there is left \
+             standing whatever this ask answers"
         )),
     }
 }
@@ -276,6 +281,7 @@ fn stands_by(
     let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
     let read = |listed: String| Ok((stands(&listed)?, mained(&listed), vouched::own(&listed)));
     match gh(&asked).and_then(read) {
+        Ok((true, None, true)) => Stood::Own,
         Ok((true, main, _)) => Stood::Yes(main),
         Ok((false, ..)) => Stood::Nothing,
         Err(why) => Stood::Unread(why),

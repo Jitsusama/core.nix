@@ -334,7 +334,8 @@ A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
 fails. Since 12 December 2026 a rule on main lets GitHub merge only a head
 that bears the status. Each ask reads the head's statuses
-before it weighs the head, and says a yes it finds there. Where it then
+before it weighs the head, and says a yes it finds there and whose it is,
+`ready`'s or the net's own on a head the net landed. Where it then
 refuses the head, at a main that doesn't hold it, it writes a failure over
 that yes, so a head `ready` has since refused doesn't keep its yes; a head
 with no yes written gains no mark. A no that learnt nothing of the head
@@ -2156,7 +2157,9 @@ of, so it writes the `merge-net/ready` status the rule on main asks for
 itself, before it asks GitHub for the merge. The status says the yes is the
 net's own, for the branch it pushed and the main that branch was made on,
 and it is written on one commit alone: the one the net cut, checked and
-pushed in that land, which the merge is then asked for by name. From
+pushed in that land, which the merge is then asked for by name. No other
+code can name a commit for it: what names one is made only by the land
+that pushed it (`tools/merge-net/src/world.rs`). From
 12 December, when the rule came, until the net wrote it, GitHub refused
 each of the net's merges and three listings stood open and unmerged. What
 stands behind the net's yes is less than `ready` weighs: the listing's
