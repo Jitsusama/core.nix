@@ -5033,7 +5033,8 @@ When a day's file is
 first written, and as a node keeps its first line, the files of days
 more than 3 before it are let go, so the log holds about three days;
 `mycelium placements` asked for more hours than that judges what is
-kept.
+kept. Only a plain file named as a day goes, and the node's log says
+each one that goes and how many bytes it held.
 A processor reading that isn't a number counts as none, so every
 `headroom` is a number.
 
