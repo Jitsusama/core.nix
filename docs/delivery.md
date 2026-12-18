@@ -242,6 +242,21 @@ filled them was runs that told nobody anything new.
   there --run [--copy PATH]... -- COMMAND` runs it in a checkout of the
   tree's commit, with the store paths it needs sent first. On 2026-11-10
   suites run here held Joel's machine at a load of 99 to 229.
+- An agent's cargo never compiles on a machine that says it sends its
+  builds away (`jitsusama.nix-offload.sendsAway`, for one Joel sits at).
+  A dev shell's cargo is `nix-offload cargo` for an agent, and there
+  every subcommand that compiles, a named test, `build`, `run` and a
+  test runner included, goes to a lent builder while one stands, else to
+  the program the machine names, which runs the commit's cargo on a
+  machine elsewhere; with neither, or with the tree uncommitted or its
+  commit unpushed, it's refused with 77, saying why, what puts it right
+  and where the machine says to go. So commit and push first. `nix-offload
+  there --here-when-idle` builds nothing on such a machine either. What
+  must touch that machine's hardware is typed so and says so:
+  `NIX_OFFLOAD_CARGO=here cargo build`, or `nix-offload there --here`.
+  On 2026-12-18 an agent's clippy, a crate's 859 tests and its debug
+  builds all ran on such a machine, its lender gone since 4 December,
+  as 495 processor seconds in an hour.
 - Commit before gating. An uncommitted tree's `changed-checks` runs on the
   machine Joel uses, since a builder can only fetch a commit: on
   2026-11-06 one compiled a whole machine's closure there.

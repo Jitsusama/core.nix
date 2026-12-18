@@ -323,23 +323,26 @@ fn what_is_left_to_the_gate_is_said_in_the_words_a_landing_line_quotes() {
         said_left(&THREE, "0123456789ab", None),
         "left to the writers' gate: tests-as-shipped, tests-in-dev, tests-static; this change \
          moves only mycelium/, and no manifest, lock, mycelium/nix/ or cfg line, so that \
-         gate's run of the library at 0123456789ab speaks for them before the merge, and they \
+         gate's run at 0123456789ab speaks for them before the merge, by the library's tests \
+         or, for a head that moves nothing compiled, by leaving them to the merge, and they \
          are built on the merge after it",
         "the line names each check left and the commit the gate ran"
     );
     assert_eq!(
         said_left(&THREE[..1], "0123456789ab", None),
         "left to the writers' gate: tests-as-shipped; this change moves only mycelium/, and \
-         no manifest, lock, mycelium/nix/ or cfg line, so that gate's run of the library at \
-         0123456789ab speaks for it before the merge, and it is built on the merge after it",
+         no manifest, lock, mycelium/nix/ or cfg line, so that gate's run at 0123456789ab \
+         speaks for it before the merge, by the library's tests or, for a head that moves \
+         nothing compiled, by leaving them to the merge, and it is built on the merge after it",
         "one check left is said as one"
     );
     assert_eq!(
         said_left(&THREE[1..], "0123456789ab", Some("9876543210fe")),
         "left to the writers' gate: tests-in-dev, tests-static; this change moves no \
          manifest, lock, mycelium/nix/ or cfg line under mycelium/, and nothing outside it \
-         that they read at 9876543210fe, so that gate's run of the library at 0123456789ab \
-         speaks for them before the merge, and they are built on the merge after it",
+         that they read at 9876543210fe, so that gate's run at 0123456789ab speaks for them \
+         before the merge, by the library's tests or, for a head that moves nothing \
+         compiled, by leaving them to the merge, and they are built on the merge after it",
         "a change that moves a path outside the crate's folder says what it was judged by"
     );
     assert_eq!(

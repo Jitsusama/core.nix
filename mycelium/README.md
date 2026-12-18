@@ -678,7 +678,8 @@ The harness mesh's messages and presence, carried between machines:
   own placing sends new work there last, and it says the machine
   under `cordons` in its own machine's record, so every node that
   hears that record does the same for a machine that names this
-  node as its maker. One machine is cordoned to be emptied at a
+  node as its maker or as its emptier. One machine is cordoned
+  to be emptied at a
   time: while one is, the node cordons no other so, whichever its
   watch names. A line
   of the day's file says the cordon began, as `{"at":
@@ -745,6 +746,14 @@ The harness mesh's messages and presence, carried between machines:
   emptied; the machine's own node takes one node that names it
   and says which under `emptied_by` in its own record; and a node
   begins its program only at a look where that record names it.
+  A machine takes its maker's node, or the node of a machine the
+  same maker made that a file of root's on the machine itself
+  names: `/etc/mycelium/emptied-by`, the line `emptied-by` and
+  then a machine's name a line, eight at the most, owned by root
+  as its folder is and written by no other. Where there is no
+  file none is named,
+  and one that reads otherwise is taken for none of its names;
+  the node's log says which it read as that changes.
   The machine keeps the node it took while that node names it and
   is heard, and takes another once it names it no more or its word
   has stood three minutes. A node keeps naming a machine while
@@ -753,7 +762,13 @@ The harness mesh's messages and presence, carried between machines:
   a path of that machine that may be needed. No node stops a
   machine that names another node, whose keep word is then
   `emptied_by`, and the machine's node refuses a program's carry
-  asked from any machine but the one it names. A node that
+  asked from any machine but the one it names. A program on the
+  machine it names has its carry taken as one on its maker has,
+  though only to a machine that maker said was given the hypha:
+  the node there asks it of a machine that names it, and the
+  machine's own end of their link hands it on only where
+  something held the asking machine to its name before it said
+  one. A node that
   empties a machine it holds no way to stop leaves the stop to
   the node that does: its own asking ends `not_ours`, and the
   machine waits cordoned for the other node's look.
@@ -812,7 +827,29 @@ The harness mesh's messages and presence, carried between machines:
   and is weighed. Its end is a line of the day's file, as
   `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
-  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. How
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  machine made beside the book that its provider started is
+  dialled by the node itself as the start ends, where it waited
+  on whoever writes the node's `--vias-file`: the node keeps the
+  way to it, its provider's program and the place the arming
+  file says, as a line of the file `started` of that folder, a
+  file as `--vias-file` names one, under a note of the machine
+  and the second (`# osprey 1797565921`), and it follows that
+  file beside `--vias-file`, the two read as one: a line both
+  name is dialled once, and its link ends once neither names
+  it. A line is written as a start ends well and at no other
+  time. It goes at the look that finds its machine in the file
+  `stopped`, or read stopped on a word its way in said after
+  the line's second, or named by the arming file no longer, or
+  held by the book: so a machine a hand stops stays dialled
+  until its record reads stopped, and a line goes up to a look
+  after its machine did. A look writes the file only where a
+  line goes, and the file keeps 128 machines at the most, the
+  first started let go past that. The file is followed only
+  where the folder is there as the node begins, so a node that
+  has kept no look yet follows it from its next start; and
+  until its first line is laid the node's log says once that
+  it can't be read, as of any such file that isn't there. How
   long each stop and each start it asked took, a start's through
   to the machine's first run or session, is a line of its
   timings, which `mycelium timings` reads. A

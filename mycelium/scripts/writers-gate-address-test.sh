@@ -66,8 +66,11 @@ ours=${GIT_AUTHOR_EMAIL}
 theirs=other@example.org
 capital=Gate@example.org
 # A commit under the author's and the committer's address named,
-# said as its sha.
+# said as its sha. It moves Rust, so a head of such commits is let
+# off no test and its run goes on to cargo.
 by() {
+  echo "// $3" >> moved.rs
+  git add moved.rs
   GIT_AUTHOR_EMAIL=$1 GIT_COMMITTER_EMAIL=$2 commit "$3"
 }
 # As many commits as named, one after another, each under the one

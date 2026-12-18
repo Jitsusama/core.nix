@@ -1,10 +1,12 @@
 /**
  * The ask to read a finished reply again: what it says, and which
- * replies are long enough to earn it.
+ * replies earn it: one long enough, that closes on no line a harness
+ * reads.
  */
 
 import { describe, expect, it } from "vitest";
 import {
+	closesOnMark,
 	earnsReread,
 	REREAD_MIN_WORDS,
 	replacesDraft,
@@ -52,6 +54,66 @@ describe("a reply that earns a second reading", () => {
 			"a reply a word short earns it",
 		).toBe(false);
 		expect(earnsReread("  \n "), "an empty reply earns it").toBe(false);
+	});
+
+	it("is not one that closes on a line a harness reads, however long", () => {
+		expect(
+			earnsReread(`${words(REREAD_MIN_WORDS)}\n\nNeeds you: which of the two`),
+			"a reply that closes asking its person earns it",
+		).toBe(false);
+	});
+});
+
+describe("a reply that closes on a line a harness reads", () => {
+	it.each([
+		[
+			"its last line asks the person",
+			"It is built.\n\nNeeds you: which of the two",
+		],
+		[
+			"its last line says the run is done",
+			"It is built.\n\nDone: the gate is green",
+		],
+		["its last line says the run is blocked", "It is built.\nBlocked: the key"],
+		[
+			"its last line says what the run waits on",
+			"It is built.\nWaiting: the gate",
+		],
+		[
+			"the lines under the mark each stand as a paragraph",
+			"Needs you: which\n\nLed to it: two ways\n\nHolds up: the merge\n\nOptions: a or b\n\nI'd choose: a",
+		],
+		["the mark is in bold", "It is built.\n\n**Needs you:** which of the two"],
+		["the mark is whole in bold", "It is built.\n\n**Needs you: which**"],
+		[
+			"the mark is under a bullet",
+			"It is built.\n\n- Needs you: which of the two",
+		],
+		[
+			"the mark is in another case",
+			"It is built.\n\nneeds  you: which of the two",
+		],
+		[
+			"the mark holds a character nobody sees",
+			"It is built.\n\nNeeds\u200b you: which",
+		],
+	])("is one where %s", (_where, reply) => {
+		expect(closesOnMark(reply), `«${reply}» closes on a mark`).toBe(true);
+	});
+
+	it.each([
+		[
+			"it says the word in passing",
+			"It is done: the gate is green and nothing waits.",
+		],
+		["it names the mark mid-line", "A reply that says Needs you: is listed."],
+		[
+			"the mark stands far above its end",
+			`Done: the first part\n\n${["a", "b", "c", "d", "e", "f"].join("\n\n")}`,
+		],
+		["it holds none", "It is built, and the gate is green."],
+	])("is not one where %s", (_where, reply) => {
+		expect(closesOnMark(reply), `«${reply}» closes on a mark`).toBe(false);
 	});
 });
 

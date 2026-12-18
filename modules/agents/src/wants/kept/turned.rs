@@ -48,6 +48,7 @@ use super::{Kept, Out, Stood, address, id, left, quoted};
 use crate::receipts::{self, Went};
 
 mod again;
+mod parted;
 
 /// The most talks kept of one answer's handings, the newest.
 const HANDED_AT_MOST: usize = 8;
@@ -280,9 +281,11 @@ struct Turn {
 
 /// The answers read as turned back at this making and not said yet,
 /// and the lines of what else the reading found, said after them
-/// (`again.rs`). Held in memory alone, and for one making.
+/// (`again.rs`), each held for one making; and the ties of asks
+/// that left with a talk unread, which wait on (`parted.rs`). All in
+/// memory alone.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Unsaid(Vec<Turn>, Vec<String>);
+pub(super) struct Unsaid(Vec<Turn>, Vec<String>, parted::Parted);
 
 impl PartialEq for Unsaid {
     fn eq(&self, _: &Self) -> bool {
@@ -305,12 +308,16 @@ impl Kept {
     ///
     /// Read before the asks are heard at a making (`heard`), so a
     /// leaving said there is said knowing it. A receipt that comes
-    /// after its ask left is tied to nothing, and is not read.
+    /// after its ask left is read by the tie kept apart as it left
+    /// (`parted.rs`).
     pub fn turned_back<'a>(&mut self, records: impl Iterator<Item = &'a Value>, now_ms: i64) {
-        if self.asks.iter().all(|one| one.turned.handed.is_empty()) {
+        let tied = |one: &Stood| !one.turned.handed.is_empty();
+        if !self.asks.iter().any(tied) && self.unsaid.2.is_empty() {
             return;
         }
         let went = receipts::each(records);
+        let apart = self.unsaid.2.read(&went, now_ms);
+        self.unsaid.1.extend(apart);
         for at in 0..self.asks.len() {
             let one = &mut self.asks[at];
             if let Some(line) = one.silent_let_go(now_ms) {
@@ -320,6 +327,7 @@ impl Kept {
             let why = match one.turned.read_of(&one.address, &went) {
                 Read::Nothing => continue,
                 Read::Took => {
+                    self.unsaid.2.took(one);
                     if one.turned.mark.take().is_some() {
                         self.unsaid.1.extend(one.taken_after());
                         self.unwritten = true;
@@ -346,11 +354,7 @@ impl Kept {
                 address: one.address.clone(),
                 want: id(&one.record),
                 stands: format!("{whose} had the person's answer turned back{again}: {said}"),
-                lowered: format!(
-                    "agents: {} turned back an answer of the person's to an ask it asks no \
-                     more: {said}",
-                    one.address
-                ),
+                lowered: parted::lowered(&one.address, &why),
                 let_go,
             });
             self.steered.forget(&self.asks[at]);

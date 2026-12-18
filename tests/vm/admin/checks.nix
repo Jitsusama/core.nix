@@ -27,6 +27,13 @@ onLinux {
   vm-an-account-asks-its-slices-for-cache = import ./slices/asked-cache.nix {
     inherit self pkgs;
   };
+  # Whether the account may write a ceiling for each piece of agents'
+  # work, what the kernel keeps a piece to at it, and whether a stopped or
+  # killed sorter's unit lifts them show only with real cgroups handed
+  # down to the account's manager.
+  vm-a-piece-of-work-holds-its-own-cache = import ./slices/work-cache.nix {
+    inherit self pkgs;
+  };
   # Whether a host's runaway leaves the sessions beside it shows only with
   # the account's real slices, its sorter and the kernel's OOM scores; and
   # whether a call brakes builds, jobs and agents, each to the share the

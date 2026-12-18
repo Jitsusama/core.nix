@@ -84,6 +84,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"carry",
 		"typed-line",
 		"run",
+		"sense",
 		// Lines of the day's file that say no road and answer listed.
 		"unread",
 		// What the judge answered.

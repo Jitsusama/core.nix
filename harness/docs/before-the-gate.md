@@ -192,3 +192,9 @@ runs: where the head moves a file his side lists, the program says
 so as it lays the run, the writer asks for the read then, and the
 run asks the gate again for fifteen minutes for a read written
 meanwhile.
+
+A test that holds one file to another by reading it as text, as a
+tool's actions against its guide, goes under `tests/package`, which
+`pnpm check` and every merge run whole, since `pnpm check` picks a
+change's other tests by their imports and an import reaches no file
+read as text.

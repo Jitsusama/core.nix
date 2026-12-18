@@ -339,7 +339,7 @@ async fn a_kind_built_last_at_one_moment_is_built_anew_first_at_the_next() {
     let told = holds.moves(0);
     let first = holds.built.records_at(&*holds, PAIR[0], told, Some(moment));
     assert!(
-        first.is_some_and(|given| !given.behind),
+        first.is_some_and(|given| given.until.is_none()),
         "the first moment's build is made for its asker"
     );
     tokio::time::advance(BETWEEN_SENDS.saturating_sub(late)).await;
@@ -347,7 +347,7 @@ async fn a_kind_built_last_at_one_moment_is_built_anew_first_at_the_next() {
     let next = Some(moment + BETWEEN_SENDS);
     let given = holds.built.records_at(&*holds, PAIR[0], told, next);
     assert!(
-        given.is_some_and(|given| !given.behind),
+        given.is_some_and(|given| given.until.is_none()),
         "a window after the moment it was built as of, it is built anew"
     );
     assert_eq!(holds.built_at(0).len(), 2);

@@ -425,9 +425,9 @@ PanelWindow {
     // layout again for any window's change, a title's too, so the same
     // seat neither sets a walk off again nor restarts its rest.
     function follow(): void {
-        const saw = Tiles.before(seen, seenOn, standsOn());
+        const saw = Tiles.before(seen, seenOn, standsOn(), present?.height);
         seen = tilesOf(space?.id);
-        if (seen.some(one => one.id === standsOn()))
+        if (Tiles.holds(seen, standsOn(), present?.height))
             seenOn = seen;
         // The keys gone from its column, they haven't rested there.
         if (wanted !== sat)
@@ -2342,6 +2342,12 @@ PanelWindow {
             held: window.holding,
             landed: window.landedOn !== null,
             riding: window.carry !== null,
+            // Her own window moved with her on it and she's on the ride
+            // that opens her walk to her seat there, at its place each
+            // frame: the row beside her goes with it (the ledge's rides()).
+            borne: window.going !== null && window.going.kind === undefined
+                && (window.stepped === null ? window.going.beats[0]?.name === "rides"
+                    : window.stepped.beat === "rides"),
             sliding: window.sliding,
             back: window.rodeBack
         })

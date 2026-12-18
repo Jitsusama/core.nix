@@ -101,6 +101,7 @@ fn one_text_held_in_two_places_is_one_group() {
         persona: Name::default(),
         budget: Name::from("b"),
         machine: Name::default(),
+        run: false,
         dollars: 1.0,
         list: 1.0,
         source: Source::List,

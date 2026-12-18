@@ -218,6 +218,16 @@ How this repository keeps Joel's repository standard:
     bash -c "${run}" writers-gate.sh HEAD
   ```
 
+  A head that moves nothing compiled under this folder is let off
+  the library's tests, the command's and the doc tests there: no
+  Rust, manifest, lock, toolchain file or Nix file, nothing its Rust
+  takes in by an include macro and nothing the dep-info of a build
+  kept there lists. The gate's line `left to the landed run` says
+  what it left, and its landing line says that first. The test
+  programs that read by its path a file such a head moves still run
+  there. The run on the main that holds the merge speaks for what
+  was left, and a red there is one revert by the head's writer.
+
   The other four are the repository's own, as its `AGENTS.md` tells
   them of every head. Second, where the head is checked out with
   nothing uncommitted, the repository's gate,

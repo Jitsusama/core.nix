@@ -1,9 +1,10 @@
 //! The collection and the budgets cut into records, as the daemon's socket
 //! tells them (`interface.rs`), each kind watched only while it's drawn:
 //!
-//! - `session:<id>`, what one pi session spent today, how its day went
-//!   and what its helpers cost, and `quest:<id>`, a quest's family, for
-//!   Agents;
+//! - `session:<id>`, what one pi session spent today, how its day went,
+//!   with what its runs cost, what is left as its own and what its last
+//!   answer cost as figures, and what its helpers cost in words, and
+//!   `quest:<id>`, a quest's family, for Agents;
 //! - `day:all` and `day:agents`, how today stands, for the home row and
 //!   Agents;
 //! - `row:spend:<id>` and `row:spend-quiet:<id>`, the rows of the

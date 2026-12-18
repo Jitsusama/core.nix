@@ -30,15 +30,21 @@ What `../stops_starts.rs` keeps in files of their own:
 - `emptied_by.rs`: how one node alone empties a machine: which
   machines a node asks to empty in its own record, which of the
   nodes that ask a machine's own node takes and how long it keeps
-  it, that an emptying begins only once the machine names its
-  node, and that a machine refuses a program's carry asked from
-  any other.
+  it, the file of root's on a machine that names whose node it
+  may take beside its maker's, that an emptying begins only once
+  the machine names its node, and that a machine refuses a
+  program's carry asked from any other.
 - `starts.rs`: how an armed node starts a machine where its
   watch would start one: the file of the machines it stopped by
   a look, which of them a look starts and how seldom, which
   machine another stopped it starts where it has none of its
   own to ask, and the asking itself, by the book's make or the
   arming file's line.
+- `dials.rs`: how an armed node has a machine it started dialled
+  at once: the file of the ways to the machines beside its book
+  that its provider started for it, which its discovery follows
+  beside the node's links file; when a line is written, which
+  look takes one out, and how many it keeps.
 - `left.rs`: which machines another stopped an armed node keeps
   to start once none of its records holds them any more: what
   it holds of each machine's last record, the file of those it

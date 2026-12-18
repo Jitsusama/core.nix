@@ -1800,9 +1800,19 @@ A watch sends what
 changed by key, with only the fields that differ, a dropped one as null;
 nothing while nothing changes; and no sooner than a second after its
 last send, so a reader too slow for it is sent the latest rather than a
-backlog. Every watch of a kind shares one reading of its records each
-second, so while they change steadily a change may reach a watch up to
-two seconds after it was made; a lone change still goes within a second.
+backlog. Every watch of a kind shares one reading of its records, made
+no sooner after the reading before it than a second or 1,500 times the
+processor time the middle one of the kind's last three readings took,
+whichever is longer, and four seconds at the most; a kind a watcher
+waits on before it acts, as an end of a link waits on `leaves` before
+it sends a line, rests a second and no longer, whatever its readings
+take. Once its kind's rest is over, a watch asks at the moment the
+daemon's watches next ask, a second later at the most. So while a kind
+changes steadily a change may reach a watch up to two seconds after it
+was made, or up to a second longer than its kind rests where that is
+longer, five seconds at the most; a lone change goes within a second
+once the kind's rest is over. A watch's first answer is its kind's
+newest reading, which may be as old as the kind rests.
 A watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since
@@ -1948,9 +1958,15 @@ machine `to`. An asker whose control group names no agents' unit is
 answered as if `why` were unsaid: the person's own login is carried for,
 and every other is `refused` as it was. One in an agents' unit is asked
 for only where the machine the quest's sessions run on and `to` are
-both named in `agent-rooms` and neither is this machine; anything
+both named in `agent-rooms` and neither is this machine, or where
+the machine the quest's sessions run on names this node under
+`emptied_by` in its own record, measured inside 90 s (The Socket),
+and `to` is another machine than it and than this one; anything
 else is `refused` in the words an agent's carry always was, and the
-log says which of those failed. One thing else is carried: where the
+log says which of those failed. Asked of a machine that names this
+node, nothing is read here of what `to` was given: that machine
+carries only where its maker said `to` was given the quest. One
+thing else is carried: where the
 asker's unit is the one this machine declares as `leaves_by` (The
 Socket), the quest's sessions run on this machine and `to` is named
 in `agent-rooms`, this node tells the quest's one session and

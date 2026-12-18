@@ -38,7 +38,13 @@ import {
 	registerTerminalDriver,
 } from "../../../../lib/terminal/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard, journeyOf, refused, succeeded } from "../_helpers.ts";
+import {
+	createEnvGuard,
+	freeTip,
+	journeyOf,
+	refused,
+	succeeded,
+} from "../_helpers.ts";
 
 // The agent each machine's node declares; none unless a test names one.
 let nodeAgents: ReadonlyMap<string, string> | undefined;
@@ -122,6 +128,7 @@ async function quest(title: string) {
 	succeeded(
 		await handle(state, fakePi(), fakeCtx(), { action: "create", title }),
 	);
+	freeTip(state.questDir, "spawner");
 	return {
 		state,
 		id: state.questId as string,
@@ -1044,6 +1051,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		const mine = await started("Alpha");
 		const other = await quest("Beta");
 		succeeded(await mine.run({ action: "load", id: other.id }));
+		freeTip(mine.state.questDir, "spawner");
 		const shared = refusingMycelium();
 		process.env.PI_SANDBOX = "fence";
 

@@ -1,10 +1,13 @@
 //! What the tray keeps of a source its machine's table says: a line
-//! held to the table's kinds, one outside them refused whole and said
-//! once with a count, and what rested taken up again only under a
+//! held to the table's kinds, one holding what a field may not refused
+//! whole and said once with a count, a field the table names none for
+//! left out ([`left_out`]), and what rested taken up again only under a
 //! table that would still take it. A node whose table says no source
 //! keeps `changes` alone, as one built before sources were said did.
 
 use super::*;
+
+mod left_out;
 
 const CHANNEL: &str = "threads/harbour/channels/C0123ABCD";
 const THREAD: &str = "threads/harbour/channels/C0123ABCD/1796497200.000200";
@@ -122,12 +125,12 @@ fn a_sense_of_a_said_source_is_told_what_its_reader_found() {
 }
 
 #[test]
-fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
+fn lines_holding_what_a_field_may_not_are_refused_whole_and_said_once_with_a_count() {
     let tray = tray_of(&table(Some(threads())));
     tray.stand(&one(&[CHANNEL]), 1_000);
     let mut lines: Vec<Value> = (0..100)
         .map(|at| {
-            let fields = json!({"latest": "1.2", "text": format!("words a person wrote {at}")});
+            let fields = json!({"latest": "1.2", "failed": format!("words a person wrote {at}")});
             said(THREAD, fields)
         })
         .collect();
@@ -146,7 +149,7 @@ fn lines_outside_their_source_are_refused_whole_and_said_once_with_a_count() {
     assert_eq!(
         found.why,
         [
-            "threads has no field text",
+            "the field failed of threads holds a count",
             "the field replies of threads holds a count",
         ],
         "why is said once a reason, naming the source and the field and no value, however \

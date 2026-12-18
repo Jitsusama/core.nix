@@ -1,7 +1,8 @@
 /**
  * Shared helpers for quest-workflow tests: a defensive
  * env-isolation guard, two that narrow a result, one that
- * reads a quest's Journey, the context a verb runs in, and a
+ * reads a quest's Journey, the context a verb runs in, one
+ * that frees a quest's tip of the session that made it, and a
  * folder made anew for each case with the stand-in nodes it
  * starts.
  *
@@ -20,6 +21,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { handle } from "../../../extensions/quest-workflow/transitions.ts";
 import type { QuestResult } from "../../../extensions/quest-workflow/verbs/shared.ts";
+import { detachSessionInQuestDir } from "../../../lib/core/quest/sessions.ts";
 import { questJourneyLines } from "../../../lib/internal/quest/documents/journey.ts";
 
 /** The context a verb runs in: a session at `cwd`. */
@@ -28,6 +30,16 @@ export function fakeCtx(cwd: string, sessionId = "sess-1") {
 		cwd,
 		sessionManager: { getSessionId: () => sessionId },
 	} as unknown as Parameters<typeof handle>[2];
+}
+
+/**
+ * Detach `session`'s record from the quest in `questDir`, which its
+ * state keeps loaded: the session that made a quest reads live at its
+ * tip, where a spawn is refused a second, so a case about a spawn's
+ * roads frees the tip first, as a ramus just germinated has it.
+ */
+export function freeTip(questDir: string | null, session: string): void {
+	if (questDir) detachSessionInQuestDir(questDir, session);
 }
 
 /**

@@ -193,8 +193,8 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 pub struct Filed {
     /// The machines named up front.
     pub listed: Vec<Way>,
-    /// The file of more, where one is given.
-    pub file: Option<PathBuf>,
+    /// The files of more, read in the order given ([`follow`]).
+    pub file: Vec<PathBuf>,
     /// The files of more reached over SSH, where any are given.
     pub ssh_file: Option<SshFile>,
     /// How often the files are read again: [`READ_EVERY`], but where a
@@ -292,10 +292,10 @@ impl Filed {
             // The receiver is held right here, so the send can't fail.
             let _ = sender.send(Found { dial, named });
         }
-        if let Some(file) = self.file {
+        if !self.file.is_empty() {
             let sender = sender.clone();
             let dialled = dialled.clone();
-            follow(vec![file], Reading::Programs, self.every, dialled, sender);
+            follow(self.file, Reading::Programs, self.every, dialled, sender);
         }
         if let Some(ssh) = self.ssh_file {
             let reading = Reading::Ssh {
@@ -1229,7 +1229,7 @@ mod tests {
         )];
         let mut found = Filed {
             listed,
-            file: Some(dir.path().join("vias")),
+            file: vec![dir.path().join("vias")],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1274,7 +1274,7 @@ mod tests {
         written(dir.path(), "moorage-link:tern\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: Some(dir.path().join("vias")),
+            file: vec![dir.path().join("vias")],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1397,7 +1397,7 @@ mod tests {
         )];
         let mut found = Filed {
             listed,
-            file: Some(file.clone()),
+            file: vec![file.clone()],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1522,7 +1522,7 @@ mod tests {
         written(dir.path(), "moorage-link:tern\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: Some(file.clone()),
+            file: vec![file.clone()],
             ssh_file: None,
             every: Duration::from_millis(10),
         }
@@ -1552,7 +1552,7 @@ mod tests {
         )];
         let mut found = Filed {
             listed,
-            file: None,
+            file: Vec::new(),
             ssh_file: None,
             every: READ_EVERY,
         }
@@ -1586,7 +1586,7 @@ mod tests {
         put(&ways, "mycelium@192.0.2.7\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![homes.clone(), ways.clone()],
                 options: Vec::new(),
@@ -1639,7 +1639,7 @@ mod tests {
         put(&ways, "mycelium@192.0.2.7\nmycelium@192.0.2.8\n");
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![homes.clone(), lost.clone(), ways.clone()],
                 options: Vec::new(),
@@ -1686,7 +1686,7 @@ mod tests {
         );
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![dir.path().join("vias")],
                 options: vec!["IdentityFile=/k".to_owned()],
@@ -1719,7 +1719,7 @@ mod tests {
     fn ssh_filed(dir: &Path) -> mpsc::UnboundedReceiver<Found<Way>> {
         Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: vec![dir.join("vias")],
                 options: Vec::new(),
@@ -1998,7 +1998,7 @@ mod tests {
         };
         let mut found = Filed {
             listed: Vec::new(),
-            file: None,
+            file: Vec::new(),
             ssh_file: Some(SshFile {
                 files: files.to_vec(),
                 options: Vec::new(),
