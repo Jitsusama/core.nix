@@ -1566,7 +1566,7 @@ function diskOf(paths: readonly string[]): Disk {
 }
 
 describe("a fence whose working folder holds a repository", () => {
-	// A World node starts its lanes in /wharf, beside world.git. git runs
+	// A Wharf node starts its lanes in /wharf, beside world.git. git runs
 	// the settings and hooks there at the next commit, outside the fence.
 	// A home no machine holds, so no machine's own settings are read for it.
 	const home = "/home/someone";
@@ -1718,7 +1718,7 @@ describe("a fence whose working folder holds a repository", () => {
 		).toBe(false);
 	});
 
-	// World keeps its refs as tables, and a node grants its lanes the
+	// Wharf keeps its refs as tables, and a node grants its lanes the
 	// repository's worktrees, which they cut trees in; keeping the
 	// repository must take back neither.
 	it("lays back a kept repository's tables and what the machine grants inside it, but never its code", () => {
