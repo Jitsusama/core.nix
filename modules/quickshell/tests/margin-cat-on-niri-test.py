@@ -2509,15 +2509,25 @@ def rounds_a_stack(shell: Shell, upper: Json, lower: Json) -> list[str]:
     return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
 
 
-def landed_on_her_row(said: str) -> bool:
-    """Say whether a report has the puppy landing on her top, in over the screen's edge."""
-    at = placed(said)
-    return (
-        at is not None
-        and at["ledge"]["puppy"] is not None
-        and at["ledge"]["beat"] == "follows"
-        and at["ledge"]["puppy"]["pose"].endswith("Landing")
-    )
+def lands_on_her_row(across: float) -> Callable[[str], bool]:
+    """Give a test for the puppy whole on the glass again, in over the screen's edge on her top.
+
+    It runs in over the edge in its stride, no landing drawn to know it by (2026-12-18: a
+    gap at its way's start is taken as any gap is), so it's known by having been wholly off
+    a glass so far `across` on its way after her, and whole on it in a report since.
+    """
+    gone = False
+
+    def landed(said: str) -> bool:
+        nonlocal gone
+        at = placed(said)
+        if at is None or at["ledge"]["puppy"] is None or at["ledge"]["beat"] != "follows":
+            return False
+        left = at["ledge"]["puppy"]["x"]
+        gone = gone or left + at["size"] <= 0 or left >= across
+        return bool(gone and 0 <= left <= across - at["size"])
+
+    return landed
 
 
 def takes_her_window_back(shell: Shell, lower: Json, letters: int) -> None:
@@ -2555,7 +2565,8 @@ def rides_her_window(shell: Shell, upper: Json, lower: Json, letters: int = 2) -
     wake(shell)
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {lower['id']}")
-    heard(shell, landed_on_her_row, since)
+    across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
+    heard(shell, lands_on_her_row(across), since)
     out = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-right")
     laid_beside(shell, lower, out, letters=letters)

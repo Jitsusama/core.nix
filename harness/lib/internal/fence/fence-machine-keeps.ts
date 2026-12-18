@@ -15,9 +15,11 @@
  * left out where it names none:
  *
  * - **`gitFolders`** names git folders, a bare repository's own folder
- *   or a clone's `.git`. Of each, only what makes git run code is kept
- *   (`GIT_CODE`: `config`, `config.worktree`, `hooks`, `info`); its
- *   objects, refs, logs and the rest stay as they were.
+ *   or a clone's `.git`. Of each, what makes git run code is kept
+ *   (`GIT_CODE`: `config`, `config.worktree`, `hooks`, `info`), and at
+ *   the agent fence its top and what sends each of its worktrees' git
+ *   elsewhere (`fence-kept-git.ts`); its objects, refs, logs and
+ *   `worktrees` stay as they were.
  * - **`files`** names single files, each kept as it is.
  *
  * A file of its own beside the machine's grants and doors, for the
@@ -43,15 +45,19 @@
  * would open its settings to whoever laid the link.
  *
  * The agent fence binds each kept path read-only over itself, last of
- * what it binds, and pins the folders above it (`fenceArgs`). bubblewrap
+ * what it binds, and pins the folders above it (`fenceArgs`). A kept
+ * git folder's top is bound read-only too, with what git writes bound
+ * back, so no command makes a `commondir` there, and what that costs a
+ * fenced git is said in `fence-kept-git.ts`. bubblewrap
  * binds only what is there, so a store's missing code is made first,
  * empty, as this account (`madeFirst`): a command can't then make a
  * `hooks` folder of its own where the store had none. The strict
  * profile is Landlock's, which only grants, so a folder it writes that
  * holds a kept path is written only beside the way to it
  * (`../sandbox/strict-rules.ts`): a strict command makes no new entry
- * in a folder on that way. pi's own file tools are refused the same
- * paths, there yet or not.
+ * in a folder on that way, though it writes a worktree's own git
+ * folder whole where the machine grants it `worktrees`. pi's own file
+ * tools are refused what the agent fence keeps, there yet or not.
  *
  * A place that hands no keeps of its own is read the machine's, so no
  * caller laying a fence can forget them.
@@ -69,6 +75,11 @@ import {
 } from "../sandbox/machine-grants.ts";
 import type { Disk } from "./fence-disk.ts";
 import { GIT_CODE } from "./fence-git-code.ts";
+import {
+	keptGitArgs,
+	keptGitRefusesWrite,
+	worktreesMadeFirst,
+} from "./fence-kept-git.ts";
 import { plainRuntimeDir } from "./fence-runtime-dir.ts";
 
 /** Where a machine's owner writes what its fence keeps read-only. */
@@ -262,7 +273,9 @@ function kindAt(path: string): "file" | "folder" | "other" | undefined {
  * that holds git's settings already, so nothing is made where a store
  * is still to be cloned, and never a named file, whose text is the
  * machine's to write. What can't be made is left: a store this account
- * can't write, no command of its can either.
+ * can't write, no command of its can either. Its `worktrees` is made
+ * the same way, and each worktree's missing `config.worktree`
+ * (`worktreesMadeFirst`).
  */
 export function madeFirst(keeps: MachineKeeps): MachineKeeps {
 	for (const git of keeps.gitFolders) {
@@ -279,6 +292,7 @@ export function madeFirst(keeps: MachineKeeps): MachineKeeps {
 				// write, where no command of its can make it either.
 			}
 		}
+		worktreesMadeFirst(git);
 	}
 	return keeps;
 }
@@ -306,13 +320,39 @@ export function keptPathsFor(
 }
 
 /**
- * The paths kept from a command at `place` that `disk` holds as a file
- * or a folder, which are all bubblewrap can bind: it refuses a path
- * that isn't there, and would follow a link.
+ * bubblewrap's arguments for what is kept from a command at `place`,
+ * laid after `laid`: each kept git folder's top and its worktrees'
+ * links (`keptGitArgs`), then each kept path `disk` holds as a file or
+ * a folder read-only over itself, which are all bubblewrap can bind: it
+ * refuses a path that isn't there, and would follow a link.
  */
-export function keptThereFor(place: KeepsPlace, disk: Disk): string[] {
-	return keptPathsFor(place).filter((path) => {
+export function keptArgsFor(
+	place: KeepsPlace,
+	disk: Disk,
+	laid: readonly string[],
+): string[] {
+	const keeps = keepsFor(place);
+	const there = keptPaths(keeps).filter((path) => {
 		const kind = disk.kind(path);
 		return kind === "file" || kind === "folder";
 	});
+	return [
+		...keptGitArgs(keeps.gitFolders, disk, laid),
+		...there.flatMap((path) => ["--ro-bind", path, path]),
+	];
+}
+
+/**
+ * Whether pi's own file tools are refused a write to `path` by what is
+ * kept from a command at `place`, there yet or not: a kept path or
+ * what lies in one, and what the agent fence closes in a kept git
+ * folder besides (`keptGitRefusesWrite`).
+ */
+export function keptRefusesWrite(path: string, place: KeepsPlace): boolean {
+	const keeps = keepsFor(place);
+	const inside = (kept: string) => path === kept || path.startsWith(`${kept}/`);
+	return (
+		keptPaths(keeps).some(inside) ||
+		keeps.gitFolders.some((git) => keptGitRefusesWrite(path, git))
+	);
 }

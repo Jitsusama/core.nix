@@ -177,7 +177,11 @@ export async function boundFor(
 	// and parsing it afresh sent a remark on another's change to `gh`.
 	const held = attached.find((a) => a.change.label === chosen.label);
 	if (held) return engine.bound(held.change);
-	return engine.resolve(chosen.label, cwd);
+	// A number alone means "in this repo", and a session standing in a
+	// folder of its own says which with `repo`, as it does for a range.
+	// Asked of the session's folder all the same, the number was claimed
+	// by nobody and refused with its checkout named in the very call.
+	return engine.resolve(chosen.label, params.repo ?? cwd);
 }
 
 /**

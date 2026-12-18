@@ -42,6 +42,7 @@ import {
 	standingRules,
 } from "./orchestration/standing-rules.ts";
 import { loadedQuestEnvironment } from "./scratch.ts";
+import { keepOwnLineWord } from "./sessions/own-line-word.ts";
 import { answerRamusAsks } from "./sessions/ramus-asked.ts";
 import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
 import { settleLaunchedSpawn } from "./starts/launched-spawn.ts";
@@ -131,6 +132,7 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	registerQuestCommands(pi, state);
 	watchToolCalls(pi, state, questsRoot, budgets);
 	keepTurnsCurrent(pi, state, budgets);
+	keepOwnLineWord(pi, state);
 	followSessionLife(pi, state, budgets, stayedBecause);
 
 	// Tell the model which quest the conversation is on, which document

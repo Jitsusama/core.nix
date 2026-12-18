@@ -5,6 +5,10 @@ it asks the machine's node, and says what the node answers.
 
 - `far.ts`: the reads. A verb that only reads is answered from the
   record the node gives, and says which machine keeps it.
+- `cells.ts`: `sessions`. The cells the mesh shows extending such a
+  hypha, each by its address, and the same of a hypha held here with
+  no session at work here.
 - `close.ts`: `autolyse` and `regress`. Nothing is closed from here;
   the refusal says which machine keeps the hypha and whom to ask there.
-- `of-node.ts`: which of the two a refused call goes to, or neither.
+- `of-node.ts`: which of these a call goes to once this machine's
+  files answered it, or none.

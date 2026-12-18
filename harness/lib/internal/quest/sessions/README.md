@@ -12,7 +12,10 @@ is told, a ramus asked for over the bus and taken back over it,
 whether a spawn's answer says a session was started, the
 seed a sprouted session keeps in its own log, whether the person
 wrote in a session on a hypha other than the one closing it, read
-from those sessions' logs on this machine, a log without the lines
+from those sessions' logs on this machine, the one word a machine
+says beside a hypha's README of the lines the person typed to each
+session whose log it keeps, for a close on a machine that lacks that
+log, a log without the lines
 of theirs that only answered what its session asked, whether a
 hypha whose record names the person was made by a session's own
 judgement, read from its maker's log, and the necromass each

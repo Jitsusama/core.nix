@@ -9,11 +9,16 @@
 //! `mail/WORD` alone names too: `waiting`, how many pieces want him
 //! (unread, in the inbox and marked important by Gmail, as the shell
 //! lists them), `latest`, when the newest of those came, and `thread`,
-//! the conversation that one is of. Or it is one part of that mail,
-//! `mail/WORD/inbox/SORT`, with the same three fields over the pieces
-//! of that sort alone: `direct`, what one writer sent him, `list`,
-//! what came by a mailing list, `notice`, what a program sent, and
-//! `summary`, a meeting's notes sent after it. So a cell that answers
+//! the conversation that one is of. Or it is one sort of the mail,
+//! `mail/WORD/sorted/SORT`, with the same three fields over the pieces
+//! of that sort alone, and `mail/WORD/sorted` names all four. A sort
+//! lies beside the inbox and never beneath it: the node tells a sense
+//! every unit beneath its own, so a part beneath the inbox would be
+//! told to each cell that keeps the whole inbox, in the inbox's own
+//! field names, and wake it for mail it never asked of. The sorts
+//! are `direct`, what one writer sent him, `list`, what came by a
+//! mailing list, `notice`, what a program sent, and `summary`, a
+//! meeting's notes sent after it. So a cell that answers
 //! people is woken by no program's mail, and one that reads a
 //! meeting's notes by nothing else. A part reaches past what wants
 //! him: it counts every unread piece of its sort in the inbox, those
@@ -22,8 +27,8 @@
 //! program's are seldom marked. The daemon holds that rest only while
 //! it is asked to, which google-senses does each round a part is
 //! wanted, and a round in which it isn't held yet says no part at
-//! all rather than a count that would grow a round later. A piece's sort is what its
-//! headers say (../sorted.rs), but for `summary`, which is any piece
+//! all rather than a count that would grow a round later. A piece's
+//! sort is what its headers say (../sorted.rs), but for `summary`, which is any piece
 //! from an address the machine names as sending such notes
 //! (senses.nix's `summarySenders`), whatever its headers. Or it is one
 //! conversation,
@@ -144,6 +149,8 @@ pub enum Wanted {
     Inbox,
     /// The mail of one sort that wants him.
     Part(Sort),
+    /// Each sort of it, a part apiece.
+    Parts,
     /// One conversation, by its id as a unit holds it.
     Thread(String),
 }
@@ -157,8 +164,9 @@ pub fn wanted(unit: &str, word: &str) -> Option<Wanted> {
         .strip_prefix(word)?;
     match of_word {
         "" | "/inbox" => Some(Wanted::Inbox),
+        "/sorted" => Some(Wanted::Parts),
         _ => {
-            if let Some(sort) = of_word.strip_prefix("/inbox/") {
+            if let Some(sort) = of_word.strip_prefix("/sorted/") {
                 return Sort::named(sort).map(Wanted::Part);
             }
             let id = of_word.strip_prefix("/threads/")?;
@@ -172,7 +180,7 @@ pub fn wanted(unit: &str, word: &str) -> Option<Wanted> {
 pub fn wants_rest(units: &[String], word: &str) -> bool {
     units
         .iter()
-        .any(|unit| matches!(wanted(unit, word), Some(Wanted::Part(_))))
+        .any(|unit| matches!(wanted(unit, word), Some(Wanted::Part(_) | Wanted::Parts)))
 }
 
 /// The line of each wanted unit this reads, for the reader to hand the
@@ -197,17 +205,27 @@ pub fn lines(letters: &[Letter], units: &[String], word: &str, reached: bool) ->
     let mut lines = Vec::new();
     // The inbox is said once, by its own unit, however it was named.
     let whole = format!("{SOURCE}/{word}/inbox");
+    let part = |sort: Sort| format!("{SOURCE}/{word}/sorted/{}", sort.word());
     let mut said = BTreeSet::new();
-    for unit in units {
-        let (unit, fields) = match wanted(unit, word) {
-            Some(Wanted::Inbox) => (whole.as_str(), inbox(&held, None)),
-            Some(Wanted::Part(_)) if !reached => continue,
-            Some(Wanted::Part(sort)) => (unit.as_str(), inbox(&held, Some(sort))),
-            Some(Wanted::Thread(id)) => (unit.as_str(), conversation(&held, &id)),
-            None => continue,
-        };
-        if said.insert(unit.to_owned()) {
+    let mut say = |unit: String, fields: Value| {
+        if said.insert(unit.clone()) {
             lines.push(json!({"unit": unit, "fields": fields}));
+        }
+    };
+    for unit in units {
+        match wanted(unit, word) {
+            Some(Wanted::Inbox) => say(whole.clone(), inbox(&held, None)),
+            Some(Wanted::Part(_) | Wanted::Parts) if !reached => {}
+            Some(Wanted::Part(sort)) => say(part(sort), inbox(&held, Some(sort))),
+            // The sorts named from above are said each by its own unit,
+            // which is how the node tells them to a sense above them.
+            Some(Wanted::Parts) => {
+                for sort in Sort::ALL {
+                    say(part(sort), inbox(&held, Some(sort)));
+                }
+            }
+            Some(Wanted::Thread(id)) => say(unit.clone(), conversation(&held, &id)),
+            None => {}
         }
     }
     lines

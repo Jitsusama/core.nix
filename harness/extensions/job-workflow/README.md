@@ -487,6 +487,26 @@ start beside the new one and the person's list ages the ask from
 there (`lib/internal/session/stood-before.ts`). A cut whose calls
 waited on nothing reads as it did.
 
+A session that rests on a question to you, or on a `Blocked:`, has
+nothing to carry on with, so a turn given it there says its ask again
+and, while you are away, is sent back over it. So a notice that names
+a job that died or an approval that stood is offered first to the
+session's landing ([`laid-at-landing.ts`](laid-at-landing.ts)). Where
+the session rests on such an ask the landing lays the words to be
+read with its next turn, in the one message its arrival line is laid
+in where that line comes first, and the notice is never said: no turn
+begins, and no job is named twice. Laid, the words say that an
+approval asked before the session ended asks you nothing now, and
+what its call does made again in a later run, said for you here or
+away since the turn that reads them comes later. A session that rests
+on no ask, and a cut that names neither a job nor an approval, are
+told as before.
+
+- A run cut off while such an ask stood, its call at a panel, is
+  carried on only once something begins the session's next turn.
+- A notice already handed to the outbox, as one kept back for a
+  reload, is said from there whatever lands after it.
+
 - A run stopped with Escape has settled before the session ends, so
   it is never read as cut off.
 - A log from before this ran can't tell a signal's abort from Escape,

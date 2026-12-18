@@ -13,8 +13,9 @@ says so with one word of `mesh_send`, and the need goes on by itself
 
 - **What a need's message carries:** in its `omni`, under `need`
   with the schema `omni.need/1`: the need's id, the words it is
-  about, the words the cell it reached was found by, and the cells
-  that already said it is none of theirs. The cell it reached reads,
+  about, the words the cell it reached was found by, the cells
+  that already said it is none of theirs, and the first of those it
+  reached by one word alone, with the word. The cell it reached reads,
   under the need's words, that it came by those words and not by its
   name, and how to send it on.
 - **Saying it is not yours:** `mesh_send` with `re` naming the
@@ -28,10 +29,14 @@ says so with one word of `mesh_send`, and the need goes on by itself
   a cell that is there, is not the asker and has not turned the need
   away itself, the need goes straight to it. Otherwise it is routed
   again past every cell that said so: each may be found through, and
-  none is taken. What became of it is read under the cell's word, as
+  none is taken. Once a cell it reached by one word alone has said
+  so, it goes on only to a cell that works on two words of it or
+  more ([At Most One Cell by One Word Alone](need-one-word.md)), so
+  a need wakes one cell by one word and never a second. What became of it is read under the cell's word, as
   the mesh's own and not that cell's.
 - **To a cell of its own:** once no other cell works on a word of
-  it, or three said it is none of theirs, it starts a cell as a need
+  it, or on two where one word alone found the cell that turned it
+  away, or three said it is none of theirs, it starts a cell as a need
   no cell works on does, within the same limits
   ([A Need Nobody Holds](need-starts.md)): three live cells' word
   that it is nobody's is the network's. Where the session may start
@@ -51,4 +56,5 @@ sooner, to a cell that works on it or to a cell of its own within
 the start's limits. A word read in the catch-up of a session just
 started sends nothing on, since the session may have acted on it
 before it started again. A cell found by one word of a need is
-still found: what a need is routed by is unchanged here.
+still found on the need's first way: what a need is first routed by
+is unchanged here.

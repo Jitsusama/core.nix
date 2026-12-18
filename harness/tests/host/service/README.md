@@ -141,7 +141,18 @@ the unit's main one; and a restart systemd refused leaves no viewer
 told. A Mac's host, a launchd job, exits to restart rather than asking
 systemctl, arming no wait for systemd even when its exit ends nothing
 itself, and follows nothing with no way to exit or as no job, saying
-why; a Linux unit given a way to exit still asks systemctl.
+why; a Linux unit given a way to exit still asks systemctl. A restart
+onto the install's host code waits for a host given to go first, and
+one for the heap or a new unit alone asks none.
+came-back.test.ts checks what a ready host says it came back on and
+how the attended host reads its realm's background host by it, over an
+install and a runtime folder of the case's own and a real socket that
+answers `list`: held while that host runs the old code, is down, has
+not said it is ready or fell after it did, and no longer once it runs
+the install's host code; never in a realm with one host or for a
+version from before hosts said it. run.test.ts checks a host says it
+only once ready, never as a child or once stopping, and program.test.ts
+that the attended host is the one given a host to go after.
 program.test.ts checks the exit status a stop gives, that a restart
 by exit stays down after a stop signal in each order they can come,
 and that launchd's Label stays out of conversations; run.test.ts that

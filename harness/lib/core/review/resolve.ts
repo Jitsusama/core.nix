@@ -136,27 +136,72 @@ function firstClaim(
 	return undefined;
 }
 
+/** A number alone, with or without its `#`: a change in "this repo". */
+const BARE_NUMBER = /^#?(\d+)$/;
+
 /**
- * The guidance a refusal carries, and the guard's reason where git was
- * refused in the checkout: a bare number needs the checkout, which no
- * mapping or pin mends, while a shape of the person's own still needs
- * its mapping.
+ * Why a number alone named no change, and what does name it.
+ *
+ * A number needs a checkout a provider knows as its host's, and no
+ * mapping or pin gives it one. Until 18 December 2026 it was refused
+ * with the advice a shape of the person's own gets, to map it or pin
+ * the repo: six calls in five sessions met that in a day, each from a
+ * session standing in a folder of its own, and none could act on it.
  */
-function refusalMessage(absentMapped: string[], refused?: string): string {
+function bareNumberRefusal(number: string, probe?: RepoProbe): string {
+	const refused = probe?.refused;
+	const why =
+		refused !== undefined
+			? "the folder it was asked from can't be read as one"
+			: probe?.repoRoot === undefined
+				? "it was asked from none"
+				: `no provider knows the one at ${probe.repoRoot} as its host's`;
 	const parts = [
 		"No review provider recognized that reference.",
-		"Map its shape under review.references, or pin the repo",
-		"under review.repos.",
+		`${number} is a number alone, which names a change only in a`,
+		`checkout of its repository, and ${why}.`,
+		`Name the change by its URL or as owner/repo#${number}, or name`,
+		"its checkout in the call (repo) where the tool takes one.",
 	];
+	if (refused !== undefined) {
+		parts.push(
+			`That folder can't be read because git wouldn't run there: ${refused}`,
+		);
+	}
+	return parts.join(" ");
+}
+
+/**
+ * The guidance a refusal carries. A shape of the person's own needs
+ * its mapping, or its repo pinned; a number alone needs a checkout,
+ * which neither gives it, so it is told what does name its change.
+ * Either is told of a provider the config names that never registered,
+ * and a shape, of the guard's reason where git was refused in the
+ * folder: a number asked there next would be refused for it.
+ */
+function refusalMessage(
+	input: string,
+	absentMapped: string[],
+	probe?: RepoProbe,
+): string {
+	const [, number] = BARE_NUMBER.exec(input.trim()) ?? [];
+	const parts =
+		number === undefined
+			? [
+					"No review provider recognized that reference.",
+					"Map its shape under review.references, or pin the repo",
+					"under review.repos.",
+				]
+			: [bareNumberRefusal(number, probe)];
 	if (absentMapped.length > 0) {
 		parts.push(
 			`Config names ${absentMapped.join(", ")} for this repo, but`,
 			"no provider registered under that id.",
 		);
 	}
-	if (refused !== undefined) {
+	if (probe?.refused !== undefined && number === undefined) {
 		parts.push(
-			`A number in this checkout can't be read either, because git wouldn't run there: ${refused}`,
+			`A number in this checkout can't be read either, because git wouldn't run there: ${probe.refused}`,
 		);
 	}
 	return parts.join(" ");
@@ -217,6 +262,6 @@ export function resolveReference(
 		resolved: false,
 		reason: "unclaimed",
 		tried,
-		message: refusalMessage(absentMapped, probe?.refused),
+		message: refusalMessage(input, absentMapped, probe),
 	};
 }

@@ -75,6 +75,7 @@
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
 //! - `cell_spend`: what one cell spent, the watch's word or its own floor, for its page and row.
+//! - `day_figures`: a cell's own, its runs and a turn, as the watch's book of today keeps them.
 //! - `started_by`: who started a cell, as the node reads it, for its page.
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
@@ -147,6 +148,7 @@ pub mod closed;
 pub mod closed_row;
 #[cfg(test)]
 pub mod contract;
+pub mod day_figures;
 pub mod delivered;
 pub mod desk;
 pub mod drawer;

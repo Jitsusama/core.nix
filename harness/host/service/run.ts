@@ -59,6 +59,7 @@ import {
 	describeStep,
 	droppedNames,
 	firstLine,
+	heldLine,
 	type PhaseEnd,
 	phaseTimes,
 	readyCount,
@@ -216,6 +217,12 @@ export interface HostRunOptions {
 	 * to say what each came to (keep-standing.ts); none by default.
 	 */
 	keepsStanding?: (say: (line: string) => void) => Promise<void>;
+	/**
+	 * Says which version the host came back on, given who it is, once a
+	 * host that is no child has said it is ready and no stop has begun
+	 * (came-back.ts); nothing by default.
+	 */
+	cameBack?: (host: ServingHost["identity"]) => void;
 	/**
 	 * Says the start still moves and where it is, given the step in words;
 	 * systemd's notify by default, extending the start timeout.
@@ -631,6 +638,9 @@ export async function runHost(options: HostRunOptions): Promise<HostRun> {
 					stopping: () => stopping !== undefined,
 				}));
 		await ready(options.env, status());
+		// Only now: a host whose ready failed is stopped at systemd's timeout,
+		// and one already stopping is on its way down, so neither came back.
+		if (!child && stopping === undefined) options.cameBack?.(serving.identity);
 	} catch (error) {
 		// systemd waits for readiness until its own timeout and stops the
 		// unit then; the host keeps serving what it can until it does.
@@ -730,21 +740,6 @@ function uncontained(
 			: `Conversation ${sessionId} threw with no screen to contain it, so the host parked every conversation and stopped: ${said}`,
 		{ cause: error },
 	);
-}
-
-/**
- * Say how long the loop held past a beat, of the watchdog's `timeout`,
- * and how many of the conversations `held` were mid-turn, so a stall
- * can be laid beside what those turns ran.
- */
-function heldLine(
-	late: number,
-	timeout: number,
-	held: readonly { readonly state: string }[],
-): string {
-	const seconds = (ms: number) => (ms / MS_PER_SECOND).toFixed(1);
-	const busy = held.filter(({ state }) => state === "busy").length;
-	return `the loop held ${seconds(late)} s past a watchdog beat, of the ${seconds(timeout)} s systemd waits, with ${busy} of ${held.length} conversations mid-turn`;
 }
 
 /** A moment's local time as the journal reads it, HH:MM. */

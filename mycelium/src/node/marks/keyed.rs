@@ -12,7 +12,11 @@
 //! terminal the person opened it in, so it is proved by less than a
 //! surface is: its asker is the person's own by every mark the node
 //! reads of a process, runs the program the declared path leads to,
-//! and is still the process that connected.
+//! and is still the process that connected. Which program it runs
+//! is read as a surface's is ([`Tells::runs`]): from the kernel's
+//! folder of processes, or on a Mac, which keeps none, from what
+//! its kernel tells of the process, by the declared file's own name
+//! or its store's link to it.
 //!
 //! Known wrong: that holds against habit and mistake alone. A
 //! process of the person's account that no fence holds can start
@@ -20,7 +24,9 @@
 //! it, and the program can't tell those keys from the person's.
 //! And a portal started before a switch moved the declared program
 //! still runs the one from before, so its word is refused until it
-//! is started again.
+//! is started again. On a Mac the node tells the person's own by
+//! fewer marks than on Linux, and whatever it tells so that runs
+//! the declared program is taken as the portal.
 //!
 //! The word bears no key and no word of the person's, and its answer
 //! says how many seconds its asker leaves before the next for that
@@ -30,6 +36,7 @@
 use std::fs;
 use std::sync::Arc;
 
+use super::super::asker::surface::Tells;
 use super::super::{Processes, Shared, asker, worker};
 use super::named;
 use super::own::AGAIN;
@@ -77,7 +84,8 @@ const NOT_THE_PERSONS: &str = "takes `Keyed` only from a process of the person's
                                terminal the person opened";
 
 /// Why the word is taken on no machine whose kernel names no
-/// program of a process, after its machine's name as the owner of
+/// program of a process, as a Mac's that tells nothing of the
+/// node's own process, after its machine's name as the owner of
 /// the kernel.
 const NO_PROGRAMS: &str = "kernel names no program of a process, so its node can't prove the \
                            portal and takes no `Keyed`: say it on a machine whose kernel does, \
@@ -121,9 +129,10 @@ fn unlisted(here: &str, said: &Keyed) -> String {
 /// read when the connection was taken up, judged `persons` own by
 /// what claims it and told the person's by its forebears and its
 /// unit ([`asker::persons_own`]), running the program this machine
-/// declares, as far as that is `known`, read where it leads now,
-/// and still that process once all of it is read. Else why not,
-/// after the name of the machine `here`.
+/// declares, as far as that is `known`, read where it leads now
+/// and held to the program the kernel names of that process
+/// ([`Tells::runs`]), and still that process once all of it is
+/// read. Else why not, after the name of the machine `here`.
 fn proved(
     (client, started): (Option<i32>, Option<u64>),
     persons: bool,
@@ -143,15 +152,12 @@ fn proved(
     if !persons || asker::persons_own(Some(pid), processes, SAYS).is_err() {
         return Err(refused(NOT_THE_PERSONS));
     }
-    let Processes::Folder(procs) = processes.kernel() else {
-        return Err(format!("{here}'s {NO_PROGRAMS}"));
-    };
+    let tells = Tells::of(processes).ok_or_else(|| format!("{here}'s {NO_PROGRAMS}"))?;
     let leads = fs::canonicalize(&proves.program).map_err(|_| refused(LEADS_NOWHERE))?;
     // A process whose program can't be read has ended, or was never
     // this account's to read: either way it isn't read as running
     // the declared one.
-    let runs = fs::read_link(procs.join(pid.to_string()).join("exe")).ok();
-    if runs.as_ref() != Some(&leads) {
+    if tells.runs(pid, &leads).is_err() {
         return Err(another(here, pid));
     }
     worker::still_the_asker((pid, started), processes).map_err(|why| format!("{why}: {AGAIN}"))

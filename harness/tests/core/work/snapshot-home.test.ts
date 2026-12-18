@@ -300,6 +300,22 @@ describe("a snapshot's commit fetched by the machine that made this one", () => 
 		expect(await git(store, "show", `${second}:fix.txt`)).toBe("two");
 	});
 
+	it("says a commit laid only once git's own upkeep of the store is over", async () => {
+		const { made } = road();
+		const store = join(stores, "github.com", "harbour", "quay.git");
+		await asking(made)(REMOTE, second);
+
+		// A second commit is a second pack, which git packs with the first
+		// as the fetch ends, holding this lock for as long as it takes.
+		const other = await asking(made)(REMOTE, first);
+
+		expect(other.kind).toBe("laid");
+		expect(
+			lies(join(store, "objects", "maintenance.lock")),
+			"git still packs the store that was said laid",
+		).toBe(false);
+	});
+
 	it("lays nothing that is not what that machine said it handed over", async () => {
 		const { made } = road({ lands: "spoiled" });
 

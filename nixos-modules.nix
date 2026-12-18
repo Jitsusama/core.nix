@@ -118,6 +118,7 @@
   reader = ./modules/reader/nixos.nix;
   shaper = ./modules/shaper/nixos.nix;
   shure-mv7 = ./modules/shure-mv7/nixos.nix;
+  slice-tally = ./modules/slice-tally/nixos.nix;
   slices = moduleFrom ./modules/slices/nixos.nix { inherit mycelium; };
   speakersafetyd = ./modules/speakersafetyd/nixos.nix;
   swayimg = ./modules/swayimg/nixos.nix;

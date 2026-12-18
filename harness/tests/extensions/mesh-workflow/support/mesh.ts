@@ -375,6 +375,24 @@ export function goneFrom(
 	at: number,
 	carry?: object,
 ) {
+	wentFrom(link, address, at, carry === undefined ? {} : { carry });
+}
+
+/**
+ * As {@link goneFrom}, of a session whose last presence said that it
+ * ended at `at`: the one going a send by address is refused for.
+ */
+export function endedFrom(link: string, address: string, at: number) {
+	wentFrom(link, address, at, { ended: new Date(at).toISOString() });
+}
+
+/** The node's record of a going, with what the last presence `said`. */
+function wentFrom(
+	link: string,
+	address: string,
+	at: number,
+	said: Record<string, unknown>,
+) {
 	const claims = join(fixture.root, "claims");
 	fixture.paths = { ...fixture.paths, claims };
 	mkdirSync(claims, { recursive: true });
@@ -386,7 +404,7 @@ export function goneFrom(
 				presence: {
 					addresses: [address],
 					machine: link,
-					...(carry === undefined ? {} : { carry }),
+					...said,
 				},
 			},
 		}),

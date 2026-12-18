@@ -598,7 +598,9 @@ answered, then laid in a bare store of the work tool's own, under
 `from-home/` in the work state folder, and the snapshot is cut from that
 store. The store is shallow at each commit laid: it holds trees to
 read and no history, so a worktree to work in is not cut from it. A
-commit the store holds already asks nothing. Git runs in that store
+commit the store holds already asks nothing. The fetch that lays one
+waits for the packing git starts as it ends, so a store said to hold
+a commit is one nothing still writes. Git runs in that store
 outside every fence, so it runs none of the store's hooks, and a
 store that holds a hook or a setting the work tool never wrote is
 refused, with the folder to remove. Where the file does not
