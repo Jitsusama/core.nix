@@ -1209,7 +1209,7 @@ mod tests {
         list(&folder, beside, &walk).unwrap();
         assert_eq!(listed(&folder, beside), walk);
         assert_eq!(listed(&folder, under), cgroups);
-        assert!(folder.join("cache-ceilings.background.slice").is_file());
+        assert_eq!(list_of(beside), "cache-ceilings.background.slice");
         // A cgroup elsewhere, one reached by stepping back out, a folder
         // that is no unit's, a name with no folder and an empty line.
         fs::write(
