@@ -100,7 +100,7 @@ settings name as homes of repositories, proven by its origin's URL
 and never by its folder's name. Where none is kept the ask is
 refused rather than cloned, and the refusal says the clone and the
 call that then works. That is deliberate: cloning
-World takes about ten minutes, and a dead end you can read beats a
+a heavy checkout takes ten minutes or more, and a dead end you can read beats a
 command that silently spends the afternoon. Pass `checkout:` when
 the repo lives somewhere else, or its key spells no remote.
 
