@@ -99,6 +99,7 @@ mod tests {
 
     use super::Asks;
     use crate::link::carried::{Carries, to_link};
+    use crate::link::tests::makers::tern_unreached;
     use crate::wire::Request;
 
     /// How long a case waits on what should come at once.
@@ -125,17 +126,6 @@ mod tests {
         let said = said.expect("its answer is read").expect("a line");
         assert!(said.contains("Carrying"), "the node carries it: {said}");
         link
-    }
-
-    /// Waits until no link reaches tern through `asks`.
-    async fn tern_unreached(asks: &Asks) {
-        tokio::time::timeout(PATIENCE, async {
-            while asks.there("tern").is_some() {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await
-        .expect("the link to tern ends");
     }
 
     // The node a session leaves gives its arrival the shape that

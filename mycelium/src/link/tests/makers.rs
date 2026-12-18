@@ -238,6 +238,17 @@ pub(in crate::link) async fn carry_said(keeps: bool, opening: &[Frame]) -> Value
     }
 }
 
+/// Waits until no link reaches tern through `asks`.
+pub(in crate::link) async fn tern_unreached(asks: &starts::Asks) {
+    tokio::time::timeout(PATIENCE, async {
+        while asks.there("tern").is_some() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the link to tern ends");
+}
+
 /// A presence of `session` as `machine` said it, living and in
 /// reach, or this machine's own where it names none.
 pub(in crate::link) fn presence(session: &str, machine: Option<&str>) -> store::Presence {
