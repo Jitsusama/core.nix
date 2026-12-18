@@ -38,7 +38,13 @@
  * at or before that moment is the park that was packed, and one made
  * after it is a later park. That holds because a park is claimed
  * after it is made, none is made while its claim stands, and the
- * marker's moment and the claim's are one machine's clock. A clock
+ * marker's moment and the claim's are one machine's clock: a holder
+ * answers a claim only once its pi has ended parked, and a pi takes
+ * its marker's moment before it ends. A marker a landing lays for a
+ * session that arrives parked bears the moment its done file names,
+ * another machine's clock and a fenced command's word, which is why
+ * a moment after this machine's clock now, the marker's or the
+ * claim's, is told from nothing: kept, and the word ends 1. A clock
  * stepped back between the park and its claim, by more than lay
  * between them, reads the packed park as a later one and keeps a
  * stale marker, the move standing. One stepped back between the
@@ -187,21 +193,26 @@ export type Packed =
 /**
  * Whether a marker made at `parkedAt` is the park `packed` names:
  * `later` where it is another, made since, and `untold` where a
- * claim's moment is to tell and the marker's own reads as no time.
+ * claim's moment is to tell and either it or the marker's own reads
+ * as no time, or as one after `now`, this machine's clock, which no
+ * park made here and no claim laid here can bear.
  */
 function judgedBy(
 	parkedAt: unknown,
 	packed: Packed,
+	now: number,
 ): "packed" | "later" | "untold" {
 	if ("at" in packed) return parkedAt === packed.at ? "packed" : "later";
 	const made = typeof parkedAt === "string" ? Date.parse(parkedAt) : Number.NaN;
-	if (Number.isNaN(made)) return "untold";
-	// A node's time is finer than a marker's: read to the millisecond, as the marker's is.
-	return made <= Date.parse(packed.claimed) ? "packed" : "later";
+	// A node's time is finer than a marker's: read down to the millisecond, as the marker's is.
+	const claim = Date.parse(packed.claimed);
+	if (Number.isNaN(made) || Number.isNaN(claim)) return "untold";
+	if (made > now || claim > now) return "untold";
+	return made <= claim ? "packed" : "later";
 }
 
 /** The park `packed` names, as a line says it. */
-const named = (packed: Packed): string =>
+const parkSaid = (packed: Packed): string =>
 	"at" in packed
 		? `the park its carry took, made at ${packed.at}`
 		: `the park its carry took, which its node claimed at ${packed.claimed}`;
@@ -221,6 +232,7 @@ function setAside(
 	path: string,
 	packed: Packed,
 	self: number,
+	now: number,
 ): { readonly aside: string } | "gone" | "later" | "untold" {
 	const aside = `${path}.${self}.${randomUUID()}.clearing`;
 	try {
@@ -237,7 +249,11 @@ function setAside(
 		putBack(aside, path);
 		throw error;
 	}
-	const judged = judgedBy(isRecord(said) ? said.parkedAt : undefined, packed);
+	const judged = judgedBy(
+		isRecord(said) ? said.parkedAt : undefined,
+		packed,
+		now,
+	);
 	if (judged === "packed") return { aside };
 	putBack(aside, path);
 	return judged;
@@ -263,6 +279,8 @@ export interface Retiring {
 	readonly from: RetiresFrom;
 	/** The asking process's id, which the marker it sets aside is named by. */
 	readonly self: number;
+	/** This machine's clock now, in milliseconds; its own where a test says none. */
+	readonly now?: number | undefined;
 }
 
 /** What a retiring that ends 1 says its caller does next. */
@@ -292,30 +310,31 @@ export function parkRetired(retiring: Retiring): ParkRetired {
 			return kept(
 				packed === undefined
 					? "no marker of this boot says it is parked here, so there is nothing to retire"
-					: `no marker of this boot says it is parked here, so ${named(packed)}, is retired already or was never this boot's`,
+					: `no marker of this boot says it is parked here, so ${parkSaid(packed)}, is retired already or was never this boot's`,
 			);
 		}
 		if (packed === undefined) {
 			return kept(
-				`a marker of this boot says it is parked here, and neither --claimed-at nor a done file of ${session} in ${hypha}'s handover says which park was packed, so it is kept and still reads as parked on this machine; asked again with --claimed-at, it is retired`,
+				`a marker of this boot says it is parked here, and neither --claimed-at nor a done file of ${session} in ${hypha}'s handover says which park was packed, so it is kept and still reads as parked on this machine; asked again with --claimed-at, it is judged by its node's claim`,
 				false,
 			);
 		}
-		const again = `it parked here again after ${named(packed)}, and keeps that park`;
+		const again = `it parked here again after ${parkSaid(packed)}, and keeps that park`;
 		const untold = (): ParkRetired =>
 			kept(
-				`a marker of this boot says it is parked here and its moment reads as no time, so nothing tells it from ${named(packed)}, and it is kept and still reads as parked on this machine`,
+				`a marker of this boot says it is parked here, and its moment or its claim's reads as no time or as one after this machine's clock now, so nothing tells it from ${parkSaid(packed)}, and it is kept and still reads as parked on this machine`,
 				false,
 			);
-		const stands = judgedBy(standing.parkedAt, packed);
+		const now = retiring.now ?? Date.now();
+		const stands = judgedBy(standing.parkedAt, packed, now);
 		if (stands === "later") return kept(again);
 		if (stands === "untold") return untold();
-		const taken = setAside(path, packed, retiring.self);
+		const taken = setAside(path, packed, retiring.self, now);
 		if (taken === "later") return kept(again);
 		if (taken === "untold") return untold();
 		if (taken === "gone") {
 			return kept(
-				`its marker went between this word's two looks, so its holder took ${named(packed)}, and nothing of it is left here to retire`,
+				`its marker went between this word's two looks, so its holder took ${parkSaid(packed)}, and nothing of it is left here to retire`,
 			);
 		}
 		try {
@@ -355,7 +374,17 @@ export interface RetiresAt {
 	readonly from: RetiresFrom;
 	/** The asking process's id ({@link Retiring.self}). */
 	readonly self: number;
+	/** This machine's clock ({@link Retiring.now}). */
+	readonly now?: (() => number) | undefined;
 }
+
+/**
+ * A moment said whole, with its zone: a day, a time to the second or
+ * finer, and `Z` or an offset. Anything less Date.parse would read
+ * as another instant, a time with no zone as this machine's own.
+ */
+const WHOLE_MOMENT =
+	/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
 
 const RETIRES = "pi-carry settle <hypha> --retire <id> [--claimed-at <moment>]";
 
@@ -397,9 +426,12 @@ export function retireAnswered(
 	if (session === undefined || !SESSION_ID.test(session)) {
 		return wrongly(`Say which session's park to retire: ${RETIRES}.`);
 	}
-	if (claimed !== undefined && Number.isNaN(Date.parse(claimed))) {
+	if (
+		claimed !== undefined &&
+		!(WHOLE_MOMENT.test(claimed) && !Number.isNaN(Date.parse(claimed)))
+	) {
 		return wrongly(
-			`Say the moment its node laid its claim on the park as an ISO time: ${RETIRES}.`,
+			`Say the moment its node laid its claim on the park as a whole time with its zone, as 2026-12-18T14:20:00.123456789Z: ${RETIRES}.`,
 		);
 	}
 	let packed: Packed | undefined =
@@ -421,6 +453,7 @@ export function retireAnswered(
 		packed,
 		from: at.from,
 		self: at.self,
+		...(at.now ? { now: at.now() } : {}),
 	});
 	say(retired.line);
 	return retired.well ? 0 : 1;
