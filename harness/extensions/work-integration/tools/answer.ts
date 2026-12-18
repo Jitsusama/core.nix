@@ -61,6 +61,7 @@ export interface WorkArgs {
 	branch?: string;
 	commit?: string;
 	paths?: string[];
+	only?: string[];
 	tree?: string;
 	subject?: string;
 	body?: string;

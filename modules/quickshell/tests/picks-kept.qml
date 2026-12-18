@@ -31,8 +31,11 @@ ShellRoot {
     readonly property string folder: Quickshell.statePath("launcher-picks.json")
         .replace(/^file:\/\//, "").replace(/\/launcher-picks\.json$/, "")
 
+    // What a view's file holds now: its reload's load is waited for, where
+    // a read alone would say what the load before held.
     function held(view) {
         view.reload();
+        view.waitForJob();
         return view.text();
     }
 

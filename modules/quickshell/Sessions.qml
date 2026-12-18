@@ -4098,11 +4098,15 @@ Singleton {
         }
     }
     // The machine queue's verdict, read as it is now: it's written every few
-    // seconds, and only a reopening asks.
+    // seconds, and only a reopening asks. Every read waits for the file, not
+    // only the first: once loaded, a reload reads in the background and
+    // text() answers what the look before read, so each reopening was paced
+    // by the verdict before its own, and the first after two minutes' quiet
+    // by one too old to be heard, which holds nothing back (Reopening.js).
     FileView {
         id: machineQueue
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/jobs/queue.json`
-        blockLoading: true
+        blockAllReads: true
         printErrors: false
     }
     function hasRoom() {

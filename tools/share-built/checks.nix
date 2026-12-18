@@ -34,6 +34,41 @@
         touch $out
       '';
 
+  # follow-main hands on for each main as its record lands, newest
+  # first, has share-built asked with no build, builds what a main that
+  # falls to this machine lacks through the program a caller gives, hands
+  # on the kernels and Qt modules this store built, and writes a row for
+  # each with the second the caller's listing says its paths stood
+  # (follow-main-test.sh, over a made repository and stand-ins for
+  # share-built, the store, nix and each program a caller gives). git
+  # makes the repository and the follower's clone of it; util-linux gives
+  # flock and the setsid the test ends the follower's group by. Run from
+  # the whole folder, since the test holds share-built.sh to the words
+  # the follower reads and runs newest-put over the rows it wrote.
+  follow-main-hands-on-as-each-record-lands =
+    pkgs.runCommandLocal "follow-main-hands-on-as-each-record-lands"
+      {
+        nativeBuildInputs = [
+          pkgs.git
+          pkgs.util-linux
+        ];
+      }
+      ''
+        ${lib.getExe pkgs.bash} ${./.}/follow-main-test.sh ${./.}/follow-main.sh
+        touch $out
+      '';
+
+  # newest-put says in one line which main's outputs stand where others
+  # fetch them, from the rows the followers' carries hold, and sweeps
+  # only the carries a newer one replaced (newest-put-test.sh, over made
+  # carries of two machines' rows).
+  newest-put-says-the-newest-main-put =
+    pkgs.runCommandLocal "newest-put-says-the-newest-main-put" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./.}/newest-put-test.sh ${./.}/newest-put.sh
+        touch $out
+      '';
+
   # share-built, asked to bound a folder its push filled, lists what no
   # main it handed on for within its hours names and takes nothing, or
   # hands a command the narinfos that go and, at a later run, the nars

@@ -167,10 +167,20 @@ launcher's words, so each is there with or without `acts`.
 `owed` is on the record of such a to-do while a done of his has not
 reached the session that says it for a minute ([Retries](#retries)):
 `since`, when he gave it, and `machine`, where that session runs, left
-out where the node names none. The to-do waits on him again meanwhile,
-and its `done` act sends the done anew. One whose done was borne on
+out where the node names none, and only on the saying his done stands
+on, in the words it stands on. The record reads as waiting again
+meanwhile; the launcher takes `owed` as his done kept, so its row stays
+away and History says it hasn't reached its session. Its `done` act,
+asked all the same, sends the done anew. One whose done was borne on
 to a saying he never pressed bears `owed` too and stays done
 ([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
+
+A to-do whose session has ended is told done from his done on, and its
+record says where that done stands: `resting`, with `since`, while no
+session has its hypha loaded and it is sent nowhere, and `owed`, with
+no `machine`, once it is owed the session that has and a minute
+unsent. Told done alone it would read as one its session took (DM2UB0,
+2026-12-18).
 
 `turnedBack` is on the record of such a to-do once its session turned
 a done of his back, for as long as the to-do is raised as it was then
@@ -607,8 +617,9 @@ the daemon sends again by itself:
   That hurries one send: where it is refused too, the wait after it
   runs whole, so a session said over and over is not sent to every 5 s.
 - Still unsent 60 s after he gave it, weighed after each send, the
-  to-do waits on him again, its record `owed`; a done there sends it
-  at once and counts anew.
+  to-do's record reads as waiting again and bears `owed`, which the
+  launcher reads as his done kept: its row stays away. A done asked
+  there sends it at once and counts anew.
 - At most 64 wait to be handed over. One more lets go the one given
   longest ago: his done on it is forgotten and its to-do waits again.
 
@@ -657,10 +668,10 @@ What it does not do:
   his done on that hypha's to-do: its harness tells it of a to-do it
   doesn't hold, and nothing is settled there.
 - A done passed to a session whose machine is out of reach is owed it
-  on, with no end and nothing said to Joel: the to-do's session has
-  ended, so its row never comes back saying `owed`. It reads as owed
-  and not resting in far.json, by the line above, and is in neither
-  hourly count.
+  on, with no end: the to-do's session has ended, so its row stays
+  away, and its record says `owed` once it is a minute unsent. It
+  reads as owed and not resting in far.json, by the line above, and is
+  in neither hourly count.
 - A node that is up and takes no asker is waited on with no end: the
   35 s run from when it is reached.
 - The session's harness takes the answer only for a to-do it owns at
@@ -735,7 +746,12 @@ carries home and the daemon follows ([`src/acts/turned.rs`][turned]):
   is told that it was turned back, how often, and how long the why is,
   never the why's letters.
 - Neither yet: the done awaits, with no clock. A session heard and
-  silent is never read as a no.
+  silent is never read as a no. The to-do's record says so while it
+  does, `awaiting: {"since": …}` with when he gave it, beside the
+  `owed` one bears whose done hasn't reached its session: its row
+  stays away, and the launcher's History says of his done which it is
+  (DM2UB0, 2026-12-18). A done still owed, or given on a saying its
+  session has since raised anew, bears none.
 
 The mark leaves with the to-do, once its session raises it anew, or
 once it asks something else of him (its title, steps, time or deadline,

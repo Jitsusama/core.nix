@@ -15,6 +15,7 @@ import { reclaimTrees } from "../../../lib/core/work/reclaim.ts";
 import { orphanedTrees } from "../../../lib/core/work/tidy.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import { emptiedSnapshot } from "./support/emptied-snapshot.ts";
+import { idleMachine } from "./support/idle-machine.ts";
 import { monitorWatch } from "./support/monitor-off.ts";
 
 const exec = (command: string, args: readonly string[]) =>
@@ -49,6 +50,8 @@ async function repoWithTree(
 
 /** A repo with a snapshot holding only a file deleted and not staged. */
 const repoWithEmptiedSnapshot = () => emptiedSnapshot("reclaim", dirs);
+
+idleMachine();
 
 describe("taking back a snapshot whose only changes are files deleted and not staged", () => {
 	it("is offered where its pin is known, and taken though git would refuse", async () => {

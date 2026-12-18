@@ -405,16 +405,19 @@ impl Inputs {
     /// Says whether what's kept reads otherwise after it, which may move
     /// a row: windows come to rest where they were kept, or a write tried
     /// again that fails as it did, move none, and the rows were made
-    /// whole at each all the same.
+    /// whole at each all the same. The stillness is waited on after each
+    /// answer of the sessions that moved one, and the places are worked
+    /// out at its end only where what they're kept from moved
+    /// (inputs.rs's `keep_places_moved`).
     fn keep_when_still(&mut self, still: &mut Still, paths: &Paths, now: Instant) -> bool {
         let mut moved = false;
         if still.due(now) {
-            let was = (self.arrangement.clone(), self.unwritten.clone());
-            if let Some(let_go) = self.keep_places(&paths.arrangement) {
+            let (again, kept) = self.keep_places_moved(&paths.arrangement);
+            if let Some(let_go) = again {
                 let ms = u64::try_from(clock::now_ms()).unwrap_or(u64::MAX);
                 still.again(now + arrangement::again_in(let_go, ms));
             }
-            moved = was.0 != self.arrangement || was.1 != self.unwritten;
+            moved = kept;
         }
         if still.retried(now) {
             let was = self.kept_places_unwritten.clone();
@@ -509,7 +512,11 @@ impl Inputs {
                     // One that moves no session but by how it does is
                     // taken in with none read again, unless more was
                     // heard since they last were (weighed.rs's `Spared`).
-                    lightly = crate::weighed::lightly(&fields) && !self.spared.owed;
+                    let how = crate::weighed::lightly(&fields);
+                    // Counted for the places, which read none of how a
+                    // session does (arranged_from.rs).
+                    self.sessions_moved += u64::from(!how);
+                    lightly = how && !self.spared.owed;
                     (theirs, reread) = (true, reread || !lightly);
                     // The folds as laid before sessions say only that
                     // they work or listen, held against those laid
@@ -582,9 +589,11 @@ impl Inputs {
     /// Keeps what the sessions ask at `ms`, a turn that moved
     /// (`keep_wants_read`), unless all that moved was the sessions,
     /// lightly (weighed.rs's `lightly`), with none of their answers
-    /// read `whole` and nothing owed a whole reading. Nothing they ask
-    /// reads otherwise then, and it is kept before the next making
-    /// instead (`weighed`). A time that brings something is said due,
+    /// read `whole`, nothing owed a whole reading and no ask held
+    /// while its session works its way back to it, which is weighed
+    /// by whether that session is in a run. Nothing they ask reads
+    /// otherwise then, and it is kept before the next making instead
+    /// (`weighed`). A time that brings something is said due,
     /// and is kept here. Four things no wait says come as late as
     /// that making: an answer of his the node missed, handed again at
     /// the first keeping a minute on; an answer handed again that the
@@ -593,7 +602,11 @@ impl Inputs {
     fn keep_wants_unless_spared(&mut self, whole: bool, ms: i64, paths: &Paths) {
         let moved = Moved::of(&self.weighing, true);
         let lightly = matches!(moved, Moved::Paced | Moved::Stands);
-        self.spared.behind = lightly && !whole && !self.spared.owed;
+        // An ask held while its session works its way back to it is
+        // weighed by whether that session is in a run (held.rs), so
+        // no turn that says it began or ended one is left unkept.
+        let held = self.kept_wants.holds_on();
+        self.spared.behind = lightly && !whole && !self.spared.owed && !held;
         if !self.spared.behind {
             self.keep_wants_read(ms, paths);
         }
@@ -641,7 +654,14 @@ impl Inputs {
     /// That is said of the address once (`Heard::Anew`),
     /// so its ask stands on his list, said unheard, for as long as one
     /// whose session came back without it, and an answer the node took
-    /// for the session that ended is owed again. The keep is told who
+    /// for the session that ended is owed again. Who asked is held on
+    /// while the address is heard of no live session and its ask is
+    /// kept, so a session back in another run is told as begun again
+    /// whether its record read ended between or not, and whether it is
+    /// heard without the ask or already saying it; and the keep is
+    /// told which addresses a session is starting or in a run under
+    /// (`listed_turning`), since such a one has yet to reach what it
+    /// asked (wants/kept/held.rs). The keep is told who
     /// says a presence under each address too (`begun`), since a yes
     /// kept for reach waits on such a session whenever it begins, the
     /// address having asked at the making before or not.
@@ -654,6 +674,7 @@ impl Inputs {
             wants::records(&live, &JoelCan::default(), (&self.put_off, now)),
             self.kept_wants.records(),
         );
+        let turning = listed_turning(&live);
         // Which asks kept he answered, read before any leaves, and only
         // where one is saved for later, which then says how it left.
         let saves = self.put_off.saves();
@@ -699,11 +720,11 @@ impl Inputs {
             .filter_map(|record| record["address"].as_str())
             .map(capitals)
             .collect();
-        let anew = begun_anew(&self.want_askers, &asking, &runs);
         // A session that said it ended took back what its last word
         // names no more, where no session heard says a newer one.
         let heard_now =
             |address: &str| heard.contains_key(address) || asking.iter().any(|one| one == address);
+        let began = begun_again(&self.want_askers, &runs, &heard_now);
         let words = last_words(&self.sessions, &heard_now);
         // His answer kept for a session that ended reaches nobody: it
         // is let go first, so an ask its last word takes back goes at
@@ -721,7 +742,7 @@ impl Inputs {
             if let Some(parked) = holding.get(address) {
                 return wants::kept::Heard::Holding { parked: *parked };
             }
-            if anew.iter().any(|one| one == address) {
+            if began.iter().any(|one| one == address) {
                 return wants::kept::Heard::Anew;
             }
             let stands = heard.get(address).filter(|_| !beyond.contains(address));
@@ -733,6 +754,7 @@ impl Inputs {
         };
         self.kept_wants.near(&near_listed(&self.sessions));
         self.kept_wants.begun(&saying, ms);
+        self.kept_wants.runs(&began, &turning);
         // A line of a row that left unanswered is a pain, said as
         // one entry the machine's count hears (pained.rs).
         let lines = self.kept_wants.heard(&made, stands, ms);
@@ -749,15 +771,19 @@ impl Inputs {
         // person answered and no other (wants/kept/unreached.rs).
         let beyond: Vec<String> = beyond.into_iter().collect();
         self.kept_wants.beyond(&beyond);
-        self.want_askers = asking
-            .into_iter()
-            .filter_map(|address| {
-                let said = saying.remove(&address)?;
-                self.kept_wants.said_by(&address, &said);
-                let runs = runs.remove(&address)?;
-                Some((address, runs))
-            })
-            .collect();
+        // Who asked is held on for an address no live session is heard
+        // under, while its ask is kept: one back in another run began
+        // again, however long its record read ended between.
+        let unheard = |address: &String| !heard.contains_key(address);
+        let mut askers = std::mem::take(&mut self.want_askers);
+        askers.retain(|address, _| unheard(address) && self.kept_wants.keeps(address));
+        askers.extend(asking.into_iter().filter_map(|address| {
+            let said = saying.remove(&address)?;
+            self.kept_wants.said_by(&address, &said);
+            let runs = runs.remove(&address)?;
+            Some((address, runs))
+        }));
+        self.want_askers = askers;
         self.write_kept_wants(paths);
     }
 
@@ -894,9 +920,15 @@ impl Inputs {
     /// heard in reach. An answer that says its records makes the list a
     /// reading of now, which Health's Cells waits for (health.rs).
     /// With it, whether one may have moved by more than the sessions'
-    /// fields: a landing seen, a shut session placed or the list read,
-    /// which the floor makes every record for (weighed.rs's `Moved`).
+    /// fields: a landing withdrawn kept, a shut session placed or the
+    /// list read, which the floor makes every record for (weighed.rs's
+    /// `Moved`). A landing seen is not one of those: the field that
+    /// says it is told at a pace (weighed.rs's `PACED`), and where no
+    /// field moved with it, every record is made as for any move no
+    /// field names.
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
+        // Read whole, it's counted as moving them by more than how they do.
+        self.sessions_moved += 1;
         self.take_sessions(answer, paths, (ms, false))
     }
 
@@ -942,8 +974,8 @@ impl Inputs {
             .flatten()
             .filter_map(|said| self.sessions.get(said["key"].as_str()?));
         let withdrawn = self.withdrawn_by(named.map(Session), ms);
-        let beside = self.keep_withdrawn(&withdrawn, paths) || landed || placed || read;
-        (moved || beside, beside)
+        let beside = self.keep_withdrawn(&withdrawn, paths) || placed || read;
+        (moved || landed || beside, beside)
     }
 
     /// The landings `sessions` say they withdrew that aren't kept so
@@ -1344,7 +1376,15 @@ impl Inputs {
                 return self.behind_ignored(path);
             }
             let unread = self.left_unread.take().is_some();
-            Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept)) || unread
+            let read =
+                Arrangement::read(path).is_some_and(|kept| took(&mut self.arrangement, kept));
+            // Read otherwise than memory held it, it's no longer as the
+            // last keep left it, so the next works the places out over it
+            // though nothing else a keep reads moved (arranged_from.rs).
+            if read {
+                self.arranged = None;
+            }
+            read || unread
         } else if path == paths.kept_places {
             // As with the arrangement: while their write has failed,
             // memory holds what the shell said last and the file doesn't,
@@ -1477,21 +1517,56 @@ fn run_of(key: &str, presence: &Value) -> String {
     )
 }
 
-/// The addresses that asked at the making before (`askers`, each
-/// with the runs under it then), ask nothing now (`asking`) and have
-/// a presence said under them by none of those runs (`runs`): the
-/// session that asked ended and another began there, or it began
-/// again itself, and either says the ask again only seconds on
-/// (`Heard::Anew`). A session heard without its ask in the run it
-/// asked in took the ask back, and is none of these.
-fn begun_anew(askers: &Saying, asking: &[String], runs: &Saying) -> Vec<String> {
+/// The addresses that asked when they last did (`askers`, each with
+/// the runs under it then), are heard of a live session now (`heard`)
+/// and have a presence said under them by none of those runs
+/// (`runs`): the session that asked ended and another began there,
+/// or it began again itself, and either says the ask again only once
+/// it has worked its way back to it (`Heard::Anew` where it asks
+/// nothing yet, and the keep's `runs` either way). A session heard
+/// without its ask in the run it asked in took the ask back, and is
+/// none of these; nor is an address only an ended record names,
+/// whose ask stands as an unheard session's does.
+fn begun_again(askers: &Saying, runs: &Saying, heard: &impl Fn(&str) -> bool) -> Vec<String> {
     let other = |(address, askers): &(&String, &Vec<String>)| {
         let now = runs.get(*address);
-        !asking.contains(address)
-            && now.is_some_and(|now| !askers.iter().any(|asker| now.contains(asker)))
+        heard(address) && now.is_some_and(|now| !askers.iter().any(|asker| now.contains(asker)))
     };
-    let anew = askers.iter().filter(other);
-    anew.map(|(address, _)| address.clone()).collect()
+    let again = askers.iter().filter(other);
+    again.map(|(address, _)| address.clone()).collect()
+}
+
+/// How long after its run began a session that is in no run reads
+/// as starting still: its harness stamps when it last began or ended
+/// a run (`changed`) as its peer is made too, an instant after it
+/// reads when the run began (`began`, its lib/mesh/peer.ts), so the
+/// two stand milliseconds apart until its first run begins.
+const STARTING_WITHIN_MS: i64 = 1_000;
+
+/// Whether a session's `presence` says it is in a run (`busy`), or
+/// starting: in none, and none begun or ended since its run began.
+/// One at rest after a run has a later `changed`. So has one whose
+/// harness was loaded again inside its run before any turn, which
+/// then reads as at rest; and a harness that says neither time reads
+/// as at rest whenever it is in no run, as every session did before
+/// this was read.
+fn turning(presence: &Value) -> bool {
+    let at = |field: &str| presence.get(field).and_then(clock::ms_of);
+    let starting = || match (at("began"), at("changed")) {
+        (Some(began), Some(changed)) => changed - began < STARTING_WITHIN_MS,
+        _ => false,
+    };
+    presence.get("busy") == Some(&Value::Bool(true)) || starting()
+}
+
+/// The addresses under which a session of `live`, those that run or
+/// are parked in reach, is starting or in a run (`turning`): what it
+/// asked before its harness began again it has yet to reach, so the
+/// keep holds that ask on (wants/kept/held.rs).
+fn listed_turning(live: &[Session<'_>]) -> Vec<String> {
+    let turns = |one: &&Session<'_>| one.presence().is_some_and(turning);
+    let under = live.iter().filter(turns);
+    under.map(|one| capitals(one.address())).collect()
 }
 
 /// Whether the session of a record says its end was chosen
@@ -2236,6 +2311,82 @@ pub(crate) mod tests {
             ),
             (false, false, true, false),
             "nothing due, a try failing as it did, a try that wrote them"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // The windows are waited on to be still after each answer of the
+    // sessions that moved one, and the places were worked out at the end
+    // of each wait, though most such answers say only how a session does,
+    // which no place reads (arranged_from.rs).
+    #[test]
+    fn sessions_saying_only_how_they_do_have_no_place_worked_out_again() {
+        let folder = std::env::temp_dir().join(format!("agents-rest-how-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("agents")).expect("a folder");
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        let session = |moved: &dyn Fn(&mut Value)| {
+            let mut one = json!({"key": "session:o", "standing": "running", "here": true,
+                "state": "listening",
+                "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": 2,
+                    "app_id": "pi-session.2"},
+                "presence": {"addresses": ["O"], "session": "s-o", "footer": "3%"}});
+            moved(&mut one);
+            one
+        };
+        let window = json!({"key": "window:2", "id": 2, "pid": 4, "opened": "pi-session.2"});
+        let mut still = Still::default();
+        let start = Instant::now();
+        let mut after = 0;
+        // Whether what's `said` moved anything, and whether the places
+        // were worked out once the windows had been still after it. The
+        // arrangement is emptied behind the keep's back, which only a
+        // keep that works the places out fills again; one that does is
+        // kept once more, so a keep that changed nothing stands.
+        let mut heard = |inputs: &mut Inputs, said: Vec<Heard>| {
+            after += 10;
+            let at = start + Duration::from_secs(after);
+            let (moved, _) = inputs.heard_all(said, &mut still, &paths, (at, 0));
+            let was = std::mem::take(&mut inputs.arrangement);
+            let rested = (at + arrangement::STILL, 0);
+            let _ = inputs.heard_all(Vec::new(), &mut still, &paths, rested);
+            let worked = inputs.arrangement != Arrangement::default();
+            if worked {
+                still.moved(at);
+                let _ = inputs.heard_all(Vec::new(), &mut still, &paths, rested);
+            } else {
+                inputs.arrangement = was;
+            }
+            (moved, worked)
+        };
+        let first = vec![
+            Heard::Sessions(json!({"records": [session(&|_| {})]})),
+            Heard::Windows(json!({"records": [window]})),
+        ];
+        let changed = |moved: &dyn Fn(&mut Value)| {
+            vec![Heard::Sessions(json!({"changed": [session(moved)]}))]
+        };
+        let found = [
+            heard(&mut inputs, first),
+            heard(
+                &mut inputs,
+                changed(&|one| one["presence"]["footer"] = json!("4%")),
+            ),
+            heard(&mut inputs, changed(&|one| one["state"] = json!("working"))),
+            heard(
+                &mut inputs,
+                changed(&|one| one["standing"] = json!("parked")),
+            ),
+        ];
+        assert_eq!(
+            found,
+            [(true, true), (true, false), (true, false), (true, true)],
+            "heard first, its footer moved, it turned to work, it was parked: each moved, \
+             and the places were worked out for the first and the last"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -3194,6 +3345,215 @@ pub(crate) mod tests {
              time one back without it has; at once, its session heard without it in the \
              run it asked in; and, held first, as its session begun again ends by choice \
              naming it no more"
+        );
+    }
+
+    /// SKIFF's session as the node lists it in the run that began at
+    /// `began`, its key the same in each and its presence saying how
+    /// it does as the harness says it: in a run (`busy`) or in none,
+    /// since `changed`, which a peer stamps as it is made and a
+    /// session as a run of its begins or ends. Where `asks` it asks
+    /// his leave for a call, raised since that time under that count.
+    fn skiff_doing(began: i64, (busy, changed): (bool, i64), asks: Option<(i64, u64)>) -> Value {
+        let mut one = skiff_anew();
+        one["key"] = json!("session:a");
+        let presence = &mut one["presence"];
+        presence["began"] = json!(clock::text_of(began));
+        presence["changed"] = json!(clock::text_of(changed));
+        presence["busy"] = json!(busy);
+        if let Some((since, raised)) = asks {
+            presence["wants"] = json!({"kind": "approval", "said": "May I push?",
+                "since": clock::text_of(since),
+                "ask": {"raised": raised, "choices": [{"value": "yes", "label": "Yes"}]}});
+        }
+        one
+    }
+
+    /// When SKIFF's session, begun again, was first heard without its
+    /// ask, when that run began, and when it was first in a run, each
+    /// from noon: a session's seconds on 2026-12-18, begun again
+    /// inside a call's approval that had stood 83 minutes.
+    const LEFT: i64 = 4_997_564;
+    const BEGAN: i64 = LEFT - 3_000;
+    const TURNED: i64 = LEFT + 1_530;
+
+    /// The approval that session said again 33.7 s after it was first
+    /// heard without it: when it raised it, and under which count.
+    const AGAIN: (i64, u64) = (LEFT + 33_484, 9);
+    const SAID_AGAIN: i64 = LEFT + 33_676;
+
+    /// SKIFF's session in the run it began again in: in a run since
+    /// `ms` from noon where `busy`, else in none since then, asking as
+    /// `asks`.
+    fn skiff_again(busy: bool, ms: i64, asks: Option<(i64, u64)>) -> Value {
+        skiff_doing(NOON + BEGAN, (busy, NOON + ms), asks)
+    }
+
+    /// SKIFF's session as it asked at noon, inside a call, in a run
+    /// an hour old.
+    fn skiff_asked() -> Value {
+        skiff_doing(NOON - 3_600_000, (true, NOON - 1_000), Some((NOON, 3)))
+    }
+
+    /// What is served of SKIFF as it asks at noon and then once each
+    /// of `after` is heard, in turn, by a daemon that keeps in a folder
+    /// named for `name`.
+    fn skiff_heard_each(name: &str, after: Vec<(i64, Value)>) -> Vec<Option<Value>> {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let listed = |one: Value| Heard::Sessions(json!({"records": [one]}));
+        let mut inputs = Inputs::default();
+        let _ = heard_at(&mut inputs, &paths, listed(skiff_asked()), NOON);
+        let mut each = vec![skiff_want(&inputs, NOON)];
+        for (ms, one) in after {
+            let _ = heard_at(&mut inputs, &paths, listed(one), NOON + ms);
+            each.push(skiff_want(&inputs, NOON + ms));
+        }
+        let _ = fs::remove_dir_all(&folder);
+        each
+    }
+
+    /// The same, that session first heard in its next run as that run
+    /// started, without the ask.
+    fn skiff_held_through(name: &str, after: Vec<(i64, Value)>) -> Vec<Option<Value>> {
+        let starting = skiff_again(false, BEGAN, None);
+        let all = std::iter::once((LEFT, starting)).chain(after);
+        skiff_heard_each(name, all.collect())
+    }
+
+    /// Whether a record is served that says its session unheard and
+    /// rings nothing.
+    fn held_silent(one: Option<&Value>) -> bool {
+        one.is_some_and(|one| one["unheard"] == true && one["rings"] == false)
+    }
+
+    /// What a session asks him stands, said unheard and silent, for as
+    /// long as that session, its harness begun again, is starting or
+    /// in a run without it; and the same ask said again, under another
+    /// start and count as a call run again raises it, is the one row
+    /// still, ringing nothing. The session whose seconds these are was
+    /// heard without its approval first as it started, in a run two
+    /// seconds on, and saying the approval again 33.7 s after that
+    /// first hearing, when the thirty seconds had run out and the ask
+    /// had left his list, to come back as another that rang. An ask
+    /// its session says otherwise then is another, and rings. One its
+    /// session says again before any making heard it without, its
+    /// record read ended between or not, is that ask too.
+    #[test]
+    fn what_a_session_asks_stands_while_it_works_its_way_back_to_it() {
+        let in_run = || skiff_again(true, TURNED, None);
+        let saying = || skiff_again(true, TURNED, Some(AGAIN));
+        let said = skiff_held_through(
+            "hold-said",
+            vec![
+                (TURNED, in_run()),
+                (LEFT + wants::kept::BACK_FOR_MS, in_run()),
+                (SAID_AGAIN, saying()),
+            ],
+        );
+        let back = said[4].clone().unwrap_or_default();
+        let before = said[0].clone().unwrap_or_default();
+        let held = |one: &Option<Value>| held_silent(one.as_ref());
+        assert_eq!(
+            (
+                said[1..4].iter().map(held).collect::<Vec<_>>(),
+                (&back["unheard"], &back["rings"], &back["answers"]["raised"]),
+                back["sum"] == before["sum"] && before["rings"] == true,
+            ),
+            (
+                vec![true, true, true],
+                (&Value::Null, &json!(false), &json!(9)),
+                true
+            ),
+            "an ask whose session began again, was heard starting without it, then in a run, \
+             and said it again 33.7 s on under another start and count, as (whether it stood \
+             unheard and silent as its session started, in its run and thirty seconds on; \
+             how it reads said again: heard, silent, at the count its session says; whether \
+             that is the ask that rang before): {said:?}"
+        );
+        let mut other = saying();
+        other["presence"]["wants"]["said"] = json!("May I force it?");
+        let otherwise =
+            skiff_held_through("hold-said", vec![(TURNED, in_run()), (SAID_AGAIN, other)]);
+        let at_once = skiff_heard_each("hold-said", vec![(SAID_AGAIN, saying())]);
+        let mut ended = skiff_asked();
+        ended["presence"]["ended"] = json!(clock::text_of(NOON + LEFT - 7_190));
+        ended["state"] = json!("ended");
+        ended["standing"] = Value::Null;
+        let between = skiff_heard_each(
+            "hold-said",
+            vec![(LEFT - 5_000, ended), (SAID_AGAIN, saying())],
+        );
+        let rings = |one: &Option<Value>| one.as_ref().map(|one| one["rings"] == true);
+        assert_eq!(
+            (
+                rings(&otherwise[3]),
+                (rings(&at_once[1]), held(&between[1]), rings(&between[2])),
+            ),
+            (Some(true), (Some(false), true, Some(false))),
+            "an ask whose session began again, as: whether one that session says otherwise \
+             rings; (whether one it says again before it is ever heard without it rings, \
+             whether it stands unheard and silent while that session's record reads ended, \
+             whether it rings said again after that)"
+        );
+    }
+
+    /// An ask held while its session began again goes once that
+    /// session has rested without it: thirty seconds from when it is
+    /// first heard at rest after its run, counted anew where it is in
+    /// a run again between. And it goes five minutes after it was
+    /// first heard without it whatever that session does, so one a
+    /// session took back by beginning again stands unheard no longer.
+    #[test]
+    fn what_a_session_rests_without_after_it_began_again_goes() {
+        let in_run = |ms: i64| skiff_again(true, ms, None);
+        let at_rest = |ms: i64| skiff_again(false, ms, None);
+        let back_for = wants::kept::BACK_FOR_MS;
+        let rested = TURNED + 40_000;
+        let rests = skiff_held_through(
+            "hold-ends",
+            vec![
+                (TURNED, in_run(TURNED)),
+                (rested, at_rest(rested)),
+                (rested + back_for - 1, at_rest(rested)),
+                (rested + back_for, at_rest(rested)),
+            ],
+        );
+        let (once_more, last) = (rested + 20_000, rested + 45_000);
+        let turns = skiff_held_through(
+            "hold-ends",
+            vec![
+                (rested, at_rest(rested)),
+                (once_more, in_run(once_more)),
+                (last, at_rest(last)),
+                (last + back_for - 1, at_rest(last)),
+                (last + back_for, at_rest(last)),
+            ],
+        );
+        let most = LEFT + wants::kept::HELD_AT_MOST_MS;
+        let long = skiff_held_through(
+            "hold-ends",
+            vec![
+                (TURNED, in_run(TURNED)),
+                (most - 1, in_run(TURNED)),
+                (most, in_run(TURNED)),
+            ],
+        );
+        let held = |one: &Option<Value>| held_silent(one.as_ref());
+        assert_eq!(
+            (
+                (held(&rests[4]), rests[5].is_none()),
+                (held(&turns[5]), turns[6].is_none()),
+                (held(&long[3]), long[4].is_none()),
+            ),
+            ((true, true), (true, true), (true, true)),
+            "an ask held while its session began again, as: (whether it stands to the end \
+             of thirty seconds from its session first resting without it, whether it goes \
+             then); the same where its session was in a run again between, counted from \
+             its last rest; and the same of five minutes from when it was first heard \
+             without it, its session in a run throughout"
         );
     }
 
@@ -4445,6 +4805,65 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    // A landing a session held says is told at the watch's pace, as
+    // its step is (weighed.rs's `PACED`). Made whole for at once, it
+    // was what most often moved the rows by more than the sessions'
+    // fields at rest (journal, 2026-12-18). It is kept as it is heard
+    // all the same, so the whole making owed serves it.
+    #[test]
+    fn a_landing_seen_is_kept_as_heard_and_made_at_the_pace() {
+        let folder = std::env::temp_dir().join(format!("agents-seen-paced-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let now = i64::try_from(clock::now_ms()).expect("a time");
+        let said = |listed: &str, step: &str, landings: &[i64]| {
+            let landing = |one: &i64| {
+                json!({"ref": format!("o#{one}"), "what": "A change",
+                    "person": "Open Agents and try the new bar.", "at": now + one})
+            };
+            let landings: Vec<Value> = landings.iter().map(landing).collect();
+            Heard::Sessions(json!({listed: [{"key": "session:p", "standing": "running",
+                "here": false, "presence": {"addresses": ["P"], "session": "s-p",
+                "step": step, "landings": landings}}]}))
+        };
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        // What a turn made `after` ms on, a watch next told `told_in` ms
+        // later: whether a making ran, whether the sessions moved by
+        // more than their fields, whether the move was left to the
+        // pace, and how many landings Landed reads.
+        let mut turn = |said: Option<Heard>, (after, told_in): (u64, u64)| {
+            floor.paced(Some(Duration::from_millis(told_in)));
+            let at = (start + Duration::from_millis(after), now);
+            let said = said.into_iter().collect();
+            let made = inputs.weighed(said, (&mut still, &mut floor), &paths, at);
+            let (records, _) = inputs.landed();
+            let landed = records.iter().filter(|one| one["kind"] == "landed");
+            let found = &inputs.weighing;
+            (made.is_some(), found.beside, found.left, landed.count())
+        };
+        let listed = turn(Some(said("records", "reading", &[-2_000])), (0, 10_000));
+        let seen = turn(
+            Some(said("changed", "writing", &[-1_000, -2_000])),
+            (2_000, 8_000),
+        );
+        let paced = turn(None, (9_500, 500));
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (listed, seen, paced),
+            (
+                (true, true, false, 1),
+                (false, false, true, 2),
+                (true, false, false, 2)
+            ),
+            "the sessions first listed are made for at once; a landing one of them \
+             says then, with a step, makes nothing, is left to the pace and is \
+             read by Landed all the same; and the whole making owed is made as \
+             the watch is next told"
+        );
+    }
+
     #[test]
     fn what_joel_reads_of_the_landings_is_kept() {
         let folder = std::env::temp_dir().join(format!("agents-landed-{}", std::process::id()));
@@ -4682,6 +5101,53 @@ pub(crate) mod tests {
         elsewhere.write(&paths.kept_places).expect("written");
         inputs.hear(Heard::Files(vec![paths.kept_places.clone()]), &paths);
         assert_eq!(inputs.kept_places, elsewhere, "heard as it lands");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A keep is skipped while nothing it reads has moved since one that
+    // changed nothing (arranged_from.rs), which the file read back
+    // otherwise is no longer: the places stayed as another hand wrote
+    // them until a window moved.
+    #[test]
+    fn places_written_by_another_hand_are_worked_out_over_once_still() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-rest-elsewhere-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs {
+            boot: "this-one".into(),
+            ..Inputs::default()
+        };
+        inputs.sessions.took(&json!({"records": [
+            {"key": "session:o", "standing": "running", "here": true,
+             "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": 2,
+                "app_id": "pi-session.2"},
+             "presence": {"addresses": ["O"], "session": "s-o"}}
+        ]}));
+        inputs.windows.took(&json!({"records": [
+            {"key": "window:2", "id": 2, "pid": 4, "opened": "pi-session.2"}
+        ]}));
+        let (mut still, start) = (Still::default(), Instant::now());
+        // Whether what's kept reads otherwise once windows that moved
+        // `after` seconds on have been still.
+        let mut moved = Vec::new();
+        let mut rested = |inputs: &mut Inputs, moved: &mut Vec<bool>, after: u64| {
+            still.moved(start + Duration::from_secs(after));
+            let still_at = start + Duration::from_secs(after) + arrangement::STILL;
+            moved.push(inputs.keep_when_still(&mut still, &paths, still_at));
+        };
+        rested(&mut inputs, &mut moved, 0);
+        rested(&mut inputs, &mut moved, 10);
+        let kept = inputs.arrangement.clone();
+        let elsewhere = Arrangement::of(&json!({"v": 1, "boots": {"this-one": {}}}));
+        elsewhere.write(&paths.arrangement).expect("written");
+        moved.push(inputs.hear(Heard::Files(vec![paths.arrangement.clone()]), &paths));
+        rested(&mut inputs, &mut moved, 20);
+        assert_eq!(
+            (moved, inputs.arrangement == kept, elsewhere == kept),
+            (vec![true, false, true, true], true, false),
+            "kept, at rest where kept, read as another hand wrote it, kept over that"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 
@@ -5134,7 +5600,10 @@ pub(crate) mod tests {
         // A job waited on long past its time among them, which marks
         // its cell stuck.
         let late = json!([{"job": "j7", "until": 1_000}]);
-        let others = [json!(7), json!(true), late, Value::Null];
+        // And a landing of now, which Landed keeps and reads.
+        let landing = json!([{"ref": "o#1", "what": "A change", "at": clock::now_ms(),
+            "person": "Open Agents and try the new bar."}]);
+        let others = [json!(7), json!(true), late, landing, Value::Null];
         let keys = ["a", "far", "lost", "park", "done"].map(|key| format!("session:{key}"));
         let fields = crate::weighed::PACED.iter().chain(&crate::weighed::STANDS);
         let (mut spared, mut unspared, mut differ) = (0, Vec::new(), Vec::new());

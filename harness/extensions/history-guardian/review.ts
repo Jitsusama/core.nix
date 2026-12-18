@@ -18,6 +18,7 @@
  * Git's upkeep (a gc, a prune, a repack) is refused too where it
  * would act on a store several trees share, and nowhere else
  * (`upkeep.ts`): no copy can be kept of what it drops there.
+ * Shallow fetches are refused even before a second tree is cut.
  *
  * Each segment of a chained command is judged on its own, since core
  * reports only the first pattern a whole command matches and a rebase
@@ -26,6 +27,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
+	asksShallow,
 	type DestructiveMatch,
 	detectDestructiveCommand,
 } from "../../lib/core/internal/guardian/history-gate.ts";
@@ -71,6 +73,8 @@ export interface HistoryFindings {
 	readonly cwd?: string;
 	/** The upkeep on it that would act on a store several trees share. */
 	readonly upkeep?: StoreUpkeep;
+	/** Whether the line asks for a cut in the history git fetches. */
+	readonly shallow?: boolean;
 }
 
 /**
@@ -273,12 +277,19 @@ function misplacedSaid(misplaced: readonly Misplaced[]): string {
  */
 const keptAhead = new WeakMap<HistoryFindings, number>();
 
+/** Detection sees no quoted data. Parse reads the flags in full. */
+const MAY_FETCH = /\bgit\b[^;&|\n]*\b(?:fetch|pull|clone|submodule)\b/;
+
+const FULL_HISTORY =
+	"Drop the shallow options and name the ref you need, for example `git fetch origin main`. To limit the output, use `git log -n 10` after fetching.";
+
 /** Guardian for history commands that cannot be brought back. */
 export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 	detect(command) {
 		return (
 			findingsOf(command, "irrecoverable") !== null ||
 			MAY_DISCARD.test(command) ||
+			MAY_FETCH.test(command) ||
 			upkeepNamed(command).length > 0
 		);
 	},
@@ -287,8 +298,11 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		const cwd = ctx?.cwd;
 		const upkeep = storeUpkeep(command, cwd, startsWith(ctx));
 		const found = findingsOf(command, "irrecoverable");
-		if (!found && !upkeep && setAside(command, [], cwd) === null) return null;
+		const shallow = asksShallow(command);
+		if (!found && !upkeep && !shallow && setAside(command, [], cwd) === null)
+			return null;
 		return {
+			...(shallow ? { shallow } : {}),
 			...(found ?? { command, matches: [] }),
 			...(cwd === undefined ? {} : { cwd }),
 			...(upkeep ? { upkeep } : {}),
@@ -301,7 +315,21 @@ export const destructiveHistoryGuardian: CommandGuardian<HistoryFindings> = {
 		mode = "block",
 	): Promise<GuardianResult> {
 		const guard = GUARDS.historyDestructive.name;
-		// Upkeep of a shared store comes first, since it refuses the whole
+		if (parsed.shallow) {
+			const { refusal } = keepUnder(
+				guard,
+				{
+					title: "Shallow Git History",
+					reason:
+						"History guard: nothing on this line ran. A shallow fetch hides older commits from every worktree of the repository.",
+					gives: FULL_HISTORY,
+					blocked: FULL_HISTORY,
+				},
+				() => undefined,
+			);
+			if (refusal) return refusal;
+		}
+		// Upkeep of a shared store also refuses the whole
 		// line and no step keeps a copy of what it drops. Off alone lets
 		// it by, the person shown it, and the rest is then read as ever.
 		if (parsed.upkeep) {

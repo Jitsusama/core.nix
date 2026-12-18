@@ -11,9 +11,12 @@
 //! when the node says that session again, which it does only over a
 //! link that carries, and which hurries one send alone ([`Hurry`]).
 //! One owed for [`BACK`] and still not handed over
-//! is said back ([`Book::unreached`]), so its row returns saying so,
-//! with the one press that sends it again. At most [`MOST`] are owed:
-//! past that the one owed longest is let go, its row back at once.
+//! is said back ([`Book::unreached`]): its record is told as waiting
+//! again and bears `owed`. The launcher reads that as his done kept,
+//! so its row stays away and History says it hasn't reached its
+//! session, with no press of his; a done asked on that record all the
+//! same sends it at once. At most [`MOST`] are owed: past that the one
+//! owed longest is let go, its row back at once.
 //!
 //! One handed to its session's inbox is owed no longer, and its session
 //! hasn't said yet whether it took it: the node's word that it put the
@@ -37,7 +40,7 @@ pub const FIRST: Duration = Duration::from_secs(5);
 /// The longest wait between two sends of one.
 pub const SLOWEST: Duration = Duration::from_secs(300);
 
-/// How long a done may be owed before its row comes back.
+/// How long a done may be owed before its record says so.
 pub const BACK: Duration = Duration::from_secs(60);
 
 /// The most owed at once.
@@ -148,7 +151,7 @@ impl Book {
         due.into_iter().map(|one| one.done.clone()).collect()
     }
 
-    /// When the next is due, or when the next row comes back, whichever
+    /// When the next is due, or when the next is said owed, whichever
     /// is sooner: none while nothing waits to be handed over, as while
     /// all that is owed rests.
     pub fn next(&self, now: Instant) -> Option<Instant> {

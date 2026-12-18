@@ -22,6 +22,16 @@
 //! not taken, and asks for nothing. A file that names no place has
 //! the node read nothing more than that file, and weigh nothing.
 //!
+//! A machine that takes runs is kept off the sessions' list by a
+//! taint that refuses for good, which a look weighs as keeping it
+//! up; its keeper's release would then end in a hand's stop each
+//! time. So root's file may name such taints too, a line a key:
+//! [`TOLERATES`], a space and the key. A taint the machine declares
+//! under a key the file tolerates doesn't keep it up once its keeper
+//! released it ([`kept`]); every other that refuses work for good
+//! does, and a look weighs each as it did. A file that tolerates a
+//! taint and names no place isn't taken.
+//!
 //! The word is its keeper's to write and root's to judge: a plain
 //! file, opened past no link, of [`WORD_HOLDS`] bytes at the most,
 //! whose first line reads [`RELEASED`] and the machine's own name,
@@ -35,9 +45,10 @@
 //!
 //! The count is the node's own and in memory alone. It runs while
 //! the word lies as it did and nothing keeps the machine up, by the
-//! weighing a look's asking uses ([`stops_itself::kept`]); anything
-//! on the machine, a word gone or one that reads otherwise begins
-//! it again, and so does a node that starts again. At [`QUIET`] the
+//! weighing a look's asking uses but for the taints the file
+//! tolerates ([`kept`]); anything on the machine, a word gone or one
+//! that reads otherwise begins it again, and so do other taints
+//! tolerated and a node that starts again. At [`QUIET`] the
 //! node keeps a line of the asking in the folder its request lies
 //! in, a day's file as the looks keep, and then lays the request,
 //! which says its keeper released it. It asks again no sooner than
@@ -52,15 +63,20 @@ use jiff::Timestamp;
 use rustix::fs::{Mode, OFlags};
 use tokio::time::Instant;
 
-use super::super::Shared;
+use super::super::{Shared, rests};
 use super::acts::Acting;
 use super::armed::text_of;
 use super::stops_itself::{self, ASKS_IN, Ended};
+use crate::facts;
 use crate::store::Store;
 
 /// The word a line of root's file names the place of a keeper's
 /// word with, and a keeper's word reads before the machine's name.
 pub(super) const RELEASED: &str = "released";
+
+/// The word a line of root's file names a taint with that keeps a
+/// machine up no more once its keeper released it.
+pub(super) const TOLERATES: &str = "tolerates";
 
 /// How often a node reads root's file, and its keeper's word where
 /// that file names a place for one: half a minute.
@@ -84,17 +100,38 @@ pub(super) fn place_named(line: &str) -> Option<&str> {
     place.starts_with('/').then_some(place)
 }
 
-/// Where the file at `file` says the word of `own`'s keeper lies,
-/// taken only where the user `owner` owns it and its folder: none
-/// where there is no file, or one that names no place or not this
-/// machine; or why the file isn't taken.
-pub(super) fn place_as(file: &Path, owner: u32, own: &str) -> Result<Option<PathBuf>, String> {
+/// The key of the taint `line` of root's file tolerates, none where
+/// it is no such line: [`TOLERATES`], a space and a key, which is
+/// whatever follows that holds no space and nothing unprinted.
+pub(super) fn tolerated(line: &str) -> Option<&str> {
+    let key = line.strip_prefix(TOLERATES)?.strip_prefix(' ')?;
+    let printed = |letter: char| !letter.is_whitespace() && !letter.is_control();
+    (!key.is_empty() && key.chars().all(printed)).then_some(key)
+}
+
+/// Where root's file says a keeper's word lies, and the keys of the
+/// taints it tolerates, in their order.
+type Armed = (PathBuf, Vec<String>);
+
+/// Where the file at `file` says the word of `own`'s keeper lies and
+/// which taints it tolerates, taken only where the user `owner` owns
+/// it and its folder: none where there is no file, or one that names
+/// no place or not this machine; or why the file isn't taken.
+fn armed_as(file: &Path, owner: u32, own: &str) -> Result<Option<Armed>, String> {
     let Some(text) = text_of(file, owner)? else {
         return Ok(None);
     };
     let said = stops_itself::named(&text)?;
     let place = said.place.filter(|_| said.names.contains(own));
-    Ok(place.map(PathBuf::from))
+    let tolerates = said.tolerates.iter().map(|&key| key.to_owned());
+    Ok(place.map(|place| (PathBuf::from(place), tolerates.collect())))
+}
+
+/// Where the file at `file` says the word of `own`'s keeper lies
+/// ([`armed_as`]), whatever it tolerates.
+#[cfg(test)]
+pub(super) fn place_as(file: &Path, owner: u32, own: &str) -> Result<Option<PathBuf>, String> {
+    Ok(armed_as(file, owner, own)?.map(|(place, _)| place))
 }
 
 /// What lies where a keeper's word goes.
@@ -155,30 +192,80 @@ fn word_of(place: &Path, own: &str) -> Result<Option<String>, String> {
 pub(super) type Read = (Result<Option<PathBuf>, String>, Option<Word>);
 
 /// One reading for the machine `own` by the file at `file`, taken
-/// as `owner`'s, the word read by `word` only where that file names
-/// a place: a file that names none has nothing more read.
+/// as `owner`'s ([`read_tolerating`]), whatever it tolerates.
+#[cfg(test)]
 pub(super) fn read_as(
-    (file, owner): (&Path, u32),
+    root: (&Path, u32),
     own: &str,
     word: impl FnOnce(&Path, &str) -> Word,
 ) -> Read {
-    let place = place_as(file, owner, own);
+    read_tolerating(root, own, word).0
+}
+
+/// One reading for the machine `own` by the file at `file`, taken
+/// as `owner`'s, and the keys of the taints that file tolerates,
+/// none where it arms the node for no word. The word is read by
+/// `word` only where that file names a place: a file that names
+/// none has nothing more read.
+pub(super) fn read_tolerating(
+    (file, owner): (&Path, u32),
+    own: &str,
+    word: impl FnOnce(&Path, &str) -> Word,
+) -> (Read, Vec<String>) {
+    let (place, tolerates) = match armed_as(file, owner, own) {
+        Ok(Some((place, tolerates))) => (Ok(Some(place)), tolerates),
+        Ok(None) => (Ok(None), Vec::new()),
+        Err(why) => (Err(why), Vec::new()),
+    };
     let lies = (place.as_ref().ok())
         .and_then(Option::as_deref)
         .map(|place| word(place, own));
-    (place, lies)
+    ((place, lies), tolerates)
+}
+
+/// What keeps up a machine its keeper released, as of `now`, none
+/// where nothing is there: as a look's asking weighs it
+/// ([`stops_itself::kept`]), but for the taints `own` declares under
+/// a key of `tolerates`, those root's file tolerates, which keep it
+/// up no more. Every other taint that refuses work for good keeps
+/// it up, one a condition sets under such a key among them.
+pub(super) fn kept(
+    seen: rests::Seen,
+    own: &facts::Machine,
+    tolerates: &[String],
+    now: Timestamp,
+) -> Vec<String> {
+    let mut own = own.clone();
+    if let Some(declared) = own.declared.as_mut() {
+        (declared.taints).retain(|taint| !tolerates.contains(&taint.key));
+    }
+    stops_itself::kept(seen, &own, now)
+}
+
+/// What the armed line of the log ends on of the taints root's file
+/// tolerates, by their keys: nothing where it tolerates none.
+fn tolerated_said(keys: &[String]) -> String {
+    let list = match keys {
+        [] => return String::new(),
+        [one] => one.clone(),
+        [first @ .., last] => format!("{} or {last}", first.join(", ")),
+    };
+    format!("; a taint under {list} doesn't keep it up")
 }
 
 /// What a node keeps of asking for its machine's stop by its
 /// keeper's word, in memory alone: what its log was last told of
 /// root's file and of the word, so it is told once as each changes,
-/// since when nothing has been on the machine, and when it last
-/// asked.
+/// which taints that file tolerates, since when nothing has been on
+/// the machine, and when it last asked.
 #[derive(Debug, Default)]
 pub(super) struct Count {
-    /// What its log was told of root's file: the place it names, or
-    /// why it isn't taken; nothing while it named none.
-    armed: Option<Result<PathBuf, String>>,
+    /// What its log was told of root's file: the place it names and
+    /// the taints it tolerates, or why it isn't taken; nothing while
+    /// it named no place.
+    armed: Option<Result<Armed, String>>,
+    /// The keys of the taints root's file tolerates, as last read.
+    tolerates: Vec<String>,
     /// What its log was told of the word: its text, or why it isn't
     /// taken; nothing while none lay.
     word: Option<Result<String, String>>,
@@ -193,6 +280,14 @@ pub(super) struct Count {
 }
 
 impl Count {
+    /// Takes the keys of the taints root's file tolerates as a
+    /// reading found them, before that reading is taken in
+    /// ([`Self::takes`]): the log is told of them with the place,
+    /// and anew as they change, the count beginning again.
+    pub(super) fn tolerating(&mut self, keys: Vec<String>) {
+        self.tolerates = keys;
+    }
+
     /// Takes in a reading made at `now`, answering whether the node
     /// is to ask and what its log is told. What keeps the machine
     /// up is weighed, by `keeps`, only where its keeper's word lies.
@@ -204,7 +299,7 @@ impl Count {
     ) -> (bool, Vec<String>) {
         let mut said = Vec::new();
         said.extend(self.armed_by(place));
-        let Some(Ok(place)) = self.armed.clone() else {
+        let Some(Ok((place, _))) = self.armed.clone() else {
             return (false, said);
         };
         let place = place.display();
@@ -250,23 +345,26 @@ impl Count {
         (now.saturating_duration_since(since) >= QUIET, said)
     }
 
-    /// Takes what root's file says of a place for the word, and
-    /// answers what the log is told where that differs from the
-    /// reading before: the count and what was told of the word
-    /// begin again with it.
+    /// Takes what root's file says of a place for the word, with
+    /// the taints it tolerates ([`Self::tolerating`]), and answers
+    /// what the log is told where either differs from the reading
+    /// before: the count and what was told of the word begin again
+    /// with it.
     fn armed_by(&mut self, place: Result<Option<PathBuf>, String>) -> Option<String> {
         let at = stops_itself::ARMS_AT;
-        let now = place.transpose();
+        let tolerating = |place| (place, self.tolerates.clone());
+        let now = (place.transpose()).map(|place| place.map(tolerating));
         if now == self.armed {
             return None;
         }
         let said = match &now {
-            Some(Ok(place)) => format!(
+            Some(Ok((place, tolerates))) => format!(
                 "asks for its own machine to be stopped once its keeper releases it: root \
                  armed it, by the file at {at}, to ask so where its keeper's released word \
-                 lies at {} and nothing is on it for {} s together",
+                 lies at {} and nothing is on it for {} s together{}",
                 place.display(),
-                QUIET.as_secs()
+                QUIET.as_secs(),
+                tolerated_said(tolerates)
             ),
             Some(Err(why)) => format!(
                 "asks for its own machine to be stopped at no word of its keeper's, since \
@@ -362,33 +460,60 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// What keeps this node's own machine up as of `now`, its
+    /// keeper having released it ([`kept`]): by its record measured
+    /// now and what the node holds of it, but for the taints under
+    /// `tolerates`.
+    fn keeps_released_up(&self, now: Timestamp, tolerates: &[String]) -> Vec<String> {
+        let (seen, own) = self.weighs_itself(now);
+        kept(seen, &own, tolerates, now)
+    }
+
     /// One reading by the file at `file`, taken as `owner`'s:
-    /// root's, but for a test, what keeps the machine up weighed as
-    /// a look's asking weighs it ([`Self::released_by`]).
+    /// root's, but for a test, what keeps the machine up weighed by
+    /// the node itself ([`Self::released_tolerating`]).
     pub(super) async fn released_as(&self, root: (&Path, u32), count: &mut Count, state: &Path) {
-        let weighs = |node: &Self| node.keeps_itself_up(Timestamp::now());
-        self.released_by(root, weighs, count, state).await;
+        let weighs =
+            |node: &Self, tolerates: &[String]| node.keeps_released_up(Timestamp::now(), tolerates);
+        self.released_tolerating(root, weighs, count, state).await;
+    }
+
+    /// One reading as [`Self::released_tolerating`] makes it, by a
+    /// weighing that takes no taint the file tolerates.
+    #[cfg(test)]
+    pub(super) async fn released_by(
+        &self,
+        root: (&Path, u32),
+        keeps: impl FnOnce(&Self) -> Vec<String> + Send,
+        count: &mut Count,
+        state: &Path,
+    ) {
+        let keeps = move |node: &Self, _: &[String]| keeps(node);
+        self.released_tolerating(root, keeps, count, state).await;
     }
 
     /// One reading by the file at `file`, taken as `owner`'s, what
-    /// keeps the machine up weighed by `keeps`: the node's own
+    /// keeps the machine up weighed by `keeps`, which is handed the
+    /// keys of the taints that file tolerates: the node's own
     /// weighing, but for a test, since that reads the machine it
     /// runs on. Where the count has run ([`Count::takes`]) it keeps
     /// the asking's line and lays the request ([`done`]); none is
     /// made while one is under way or inside
     /// [`super::acts::ASKED_AGAIN_AFTER`] of the last.
-    pub(super) async fn released_by(
+    pub(super) async fn released_tolerating(
         &self,
         (file, owner): (&Path, u32),
-        keeps: impl FnOnce(&Self) -> Vec<String> + Send,
+        keeps: impl FnOnce(&Self, &[String]) -> Vec<String> + Send,
         count: &mut Count,
         state: &Path,
     ) {
         let (file, own) = (file.to_owned(), self.machine.clone());
-        let read = tokio::task::spawn_blocking(move || read_as((&file, owner), &own, word_at))
+        let reads = move || read_tolerating((&file, owner), &own, word_at);
+        let (read, tolerates) = tokio::task::spawn_blocking(reads)
             .await
-            .unwrap_or_else(|error| (Err(error.to_string()), None));
-        let (due, said) = count.takes(read, || keeps(self), Instant::now());
+            .unwrap_or_else(|error| ((Err(error.to_string()), None), Vec::new()));
+        count.tolerating(tolerates.clone());
+        let (due, said) = count.takes(read, || keeps(self, &tolerates), Instant::now());
         for said in said {
             said!("{said}");
         }

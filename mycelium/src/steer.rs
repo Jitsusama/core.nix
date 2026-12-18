@@ -34,7 +34,7 @@ use crate::record::{Session, State};
 
 pub use acts::acts;
 use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
-pub use asked::{Crossed, claims_the_person};
+pub use asked::{Crossed, Passed, claims_the_person};
 pub use marked::{Named, Written, sum};
 pub use node_lays::{BULK, TAKES, TAKES_UNSAID};
 pub use turns::ask_no_turn;

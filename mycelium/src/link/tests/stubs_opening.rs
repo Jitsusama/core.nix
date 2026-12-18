@@ -9,6 +9,9 @@
 //! refused: the stubs went in the pass made as the link opened, a
 //! frame ahead of the worker's machine, and a machine of more than 64
 //! sessions kept its stubs whatever the worker held of it.
+//!
+//! And that an end another machine dialled, a process apart from
+//! its node, tells stubs where it is started as relaying.
 
 use super::*;
 
@@ -251,5 +254,45 @@ async fn a_worker_that_never_says_its_machine_is_told_its_stubs_after_five_looks
     assert!(
         ((LOOKS - 1) * LOOK_EVERY..(LOOKS + 2) * LOOK_EVERY).contains(&took),
         "its stubs are told at the fifth look after it opened, and were {took:?} after"
+    );
+}
+
+// An end of a link another machine dialled runs apart from its
+// node, in a process SSH started. Started as relaying, it tells a
+// machine that is no worker a stub of a worker's session, as an end
+// the node keeps does: nothing else of how it runs keeps one back.
+#[tokio::test]
+async fn an_end_another_machine_dialled_tells_it_a_workers_session_where_it_relays() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, kestrel, tern) = (Memory::default(), Memory::default(), Memory::default());
+    kestrel.start_here(
+        "kest01",
+        json!({"session": "kest01", "addresses": ["K1K1K1"], "groups": []}),
+        true,
+    );
+    let _to_kestrel = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
+    let starting = Starting {
+        relays: true,
+        ..dialled_starting(dir.path(), dir.path().join("node.sock"))
+    };
+    let (near, pipe) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let store = skiff.clone();
+    let _skiffs_end = tokio::spawn(async move {
+        let dialled = connection(reading, writing);
+        run(store, &member("skiff"), dialled, None, Some(starting)).await
+    });
+    let _terns_end = end(&tern, "tern", pipe);
+    let told = |store: &Memory| {
+        let mut all = store.presences().into_iter();
+        all.find(|presence| presence.session == "kest01")
+    };
+    until(&tern, |store| told(store).is_some()).await;
+    let stub = told(&tern).expect("the worker's session, told");
+    assert_eq!(
+        stub.body[stubs::RELAYED_FROM],
+        "kestrel",
+        "as a stub, which names the machine it lives on: {:?}",
+        stub.body
     );
 }

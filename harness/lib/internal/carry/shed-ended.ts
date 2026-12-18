@@ -653,15 +653,16 @@ export async function shedAnswered(
 	return why === undefined ? 0 : 1;
 }
 
-/** Answers `shed` and exits, where `positionals` ask it; else nothing. */
-export async function shedAsked(
-	positionals: readonly string[],
-	values: Readonly<Record<string, string | undefined>>,
-): Promise<void> {
-	if (positionals[0] !== "shed") return;
+/**
+ * Prints each line `answer` says, one JSON object a line, and exits
+ * with the code it answers once every line is taken.
+ */
+export async function answeredOut(
+	answer: (say: (line: object) => void) => Promise<number>,
+): Promise<never> {
 	// What is printed and not yet taken is lost at an exit.
 	const taken: Promise<void>[] = [];
-	const code = await shedAnswered(positionals, values, (line) => {
+	const code = await answer((line) => {
 		const text = `${JSON.stringify(line)}\n`;
 		taken.push(
 			new Promise((resolve) => process.stdout.write(text, () => resolve())),
@@ -669,4 +670,13 @@ export async function shedAsked(
 	});
 	await Promise.all(taken);
 	process.exit(code);
+}
+
+/** Answers `shed` and exits, where `positionals` ask it; else nothing. */
+export async function shedAsked(
+	positionals: readonly string[],
+	values: Readonly<Record<string, string | undefined>>,
+): Promise<void> {
+	if (positionals[0] !== "shed") return;
+	await answeredOut((say) => shedAnswered(positionals, values, say));
 }

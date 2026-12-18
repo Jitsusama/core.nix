@@ -131,7 +131,7 @@ describe("a queued call with a time limit", () => {
 	});
 
 	// A deadline fixed while it waits would count its wait: on 1 December
-	// two World pushes were stopped at their limit having never run.
+	// two Wharf pushes were stopped at their limit having never run.
 	it("carries its turn, not a deadline, while it waits one", async () => {
 		const at = operations(true);
 		const { caller, ended } = start(at.operations, 600);

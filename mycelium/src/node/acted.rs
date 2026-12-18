@@ -32,9 +32,11 @@
 //! An act whose row says it hands a file has that file sent to the
 //! machine that asked, by the bulk road ([`handed`]). An act whose
 //! row holds it to the person's line runs only for a session this
-//! node saw them write to ([`typed_within`]).
+//! node saw them write to ([`typed_within`]), and no oftener for
+//! one such line than its row says ([`most_a_line`]).
 
 mod handed;
+mod most_a_line;
 mod typed_within;
 
 use tokio::sync::mpsc;
@@ -238,9 +240,11 @@ impl<S: Store> Shared<S> {
                 .then(|| self.hands(&name, (asked.from.as_deref(), cell.as_deref()), &started))
                 .transpose()
                 .inspect_err(|why| refused(why))?;
-            let held = (self.acts)
-                .begin(&name, &who(cell.as_deref(), by), &self.machine, apart)
-                .inspect_err(|why| refused(why))?;
+            // Held as running only where its line lets one run more,
+            // and counted against that line as it begins.
+            let most = (declared.most_a_line, declared.typed_within_s);
+            let line = most_a_line::Counted::of(most, &name, cell.as_deref(), &started);
+            let held = self.begins_one(line.as_ref(), &name, &who(cell.as_deref(), by), apart)?;
             started["command"] = serde_json::json!(run::kept_command(&words));
             let (ran, said) = mpsc::channel(run::BACKLOG);
             tokio::spawn(async move {

@@ -57,7 +57,11 @@
  * one on a word alike: asked for again only once it was written, 39
  * of the 365 missions live cells stated on 18 December held one. It
  * holds no cell from its work, which goes on with no mission, and
- * the refusal says which half and what kind, and to say each thing.
+ * the refusal says which half, what kind and the names themselves,
+ * and to say each thing. Told only the kind, a cell had to find the
+ * word in its own sentence; and one restating on a word that named a
+ * cell by address took the refusal as one of that word, so it is
+ * told that `reason` keeps the word whole.
  */
 
 import { readFileSync } from "node:fs";
@@ -79,8 +83,10 @@ import {
 } from "../../../lib/internal/quest/fields/mission.ts";
 import {
 	coinedByHalf,
-	coinedIn,
+	coinedNames,
 	coinedSaid,
+	NAMES_IN_REASON,
+	namesSaid,
 	readsCold,
 	SAID_PLAINLY,
 } from "../../../lib/internal/quest/fields/mission-cold.ts";
@@ -118,8 +124,7 @@ const HOW = `To state one: \`note\` what its cell is for, in one sentence of at 
 export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end; ${SAID_PLAINLY}.`;
 
 /** How one that stands is stated anew, said wherever one is read. */
-const ANEW =
-	"It changes only on a new word from who asked for its cell: to state it anew, give `note`, `until` or `role` again, what is not given being kept, and as its cell give `reason` that word as it was said.";
+const ANEW = `It changes only on a new word from who asked for its cell: to state it anew, give \`note\`, \`until\` or \`role\` again, what is not given being kept, and as its cell give \`reason\` that word as it was said; ${NAMES_IN_REASON}.`;
 
 /** Where work beyond a mission goes: the way a held change ends on. */
 const BEYOND =
@@ -184,7 +189,10 @@ export function mission(
 	}
 	if (alone) return read(target);
 	const known = (from.known ?? cellsKnown)();
-	const said = saidOf(note, until, role, known);
+	const said = saidOf(note, until, role, {
+		known,
+		worded: word.quote !== undefined,
+	});
 	if ("refused" in said) return refuse(said.refused);
 	return stateIt(target, said, by, word, known);
 }
@@ -309,29 +317,42 @@ interface Said {
 }
 
 /**
+ * What a half is read against for the names it coined: the cells
+ * known by address, and whether the call gives a word beside it.
+ */
+interface ReadAgainst {
+	readonly known: ReadonlySet<string>;
+	readonly worded: boolean;
+}
+
+/**
  * Why the half `text`, said now, can't be kept for the coined names
- * it holds, `half` opening the sentence; nothing where it reads cold.
+ * it holds, `half` opening the sentence and each name said as it is
+ * written; nothing where it reads cold. Beside a word, it says the
+ * word is not what is refused.
  */
 function coinedRefused(
 	half: string,
 	text: string,
-	known: ReadonlySet<string>,
+	against: ReadAgainst,
 ): string | undefined {
-	const held = coinedIn(text, known);
-	return held.length === 0
-		? undefined
-		: `${half} can't be kept: it holds ${coinedSaid(held)}, which nobody outside this cell can read. Say it again in plain words: what each thing is, not its name.`;
+	const held = coinedNames(text, against.known);
+	if (held.length === 0) return undefined;
+	const word = against.worded
+		? " Only the word in `reason` keeps its names."
+		: "";
+	return `${half} can't be kept: it holds ${namesSaid(held)}, which nobody outside this cell can read. Say it again in plain words: what each thing is, not its name.${word}`;
 }
 
 /**
  * What `note`, `until` and `role` say, each as a statement keeps it,
- * or why not; `known` are the cells known by address.
+ * or why not; `against` is what each is read against for coined names.
  */
 function saidOf(
 	note: string | undefined,
 	until: string | undefined,
 	role: string | undefined,
-	known: ReadonlySet<string>,
+	against: ReadAgainst,
 ): Said | { readonly refused: string } {
 	if (until !== undefined && role !== undefined) {
 		return {
@@ -360,8 +381,8 @@ function saidOf(
 		};
 	}
 	const coined =
-		(purpose && coinedRefused("The purpose", purpose.line, known)) ||
-		(when && coinedRefused("What ends it", when.line, known));
+		(purpose && coinedRefused("The purpose", purpose.line, against)) ||
+		(when && coinedRefused("What ends it", when.line, against));
 	if (coined) return { refused: coined };
 	const end = when
 		? { when: when.line }

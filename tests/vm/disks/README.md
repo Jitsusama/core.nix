@@ -21,4 +21,5 @@ takes away or stands in for.
 | `hibernate.nix`, `-vm-test.py`       | a machine laid out as the laptops are, hibernating and back    |
 | `hibernate-entry.nix`, `-vm-test.py` | an image read back through the boot entry its start came from  |
 | `subvolumes.nix`, `-vm-test.py`      | an account's folders moved into subvolumes, failing open       |
+| `subvolumes-ticker.sh`               | that test's writer a timer starts, as a reader's rounds are    |
 | `swap-file.nix`, `-vm-test.py`       | a swap file on Btrfs cut down or grown, and swapped to after   |

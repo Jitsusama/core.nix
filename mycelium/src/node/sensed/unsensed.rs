@@ -25,7 +25,8 @@
 //! again, or a worker machine's ask ([`Held::lay_asked`]). Every unit that rested is so marked
 //! as a node starts ([`super::rest`]), since nothing read it while
 //! no node ran. While the mark stands, what the unit holds is told
-//! to no sense newly taken, which awaits it ([`Record::taken`]), and
+//! to no sense newly taken, which awaits it ([`Record::taken`]), as
+//! one does a unit told only to looser cells ([`super::fenced`]), and
 //! to no worker machine ([`Held::told_beneath`]); a record that
 //! stood before stands as it was told. The mark goes as a receptor
 //! next says the unit ([`said_anew`]): each sense that awaits it is
@@ -64,6 +65,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::fenced::{Bound, Fences};
 use super::found::wanted;
 use super::machines::Machines;
 use super::record::Record;
@@ -164,39 +166,54 @@ pub(super) fn lay(
 }
 
 /// Takes the mark off `kept`, what is held of `unit`, where it bears
-/// one, as a receptor says it again holding what it held, and does
-/// nothing where it bears none: each of `records` that senses
-/// it and was told nothing of it is told how it stands `at` that
-/// time ([`Record::stood`]), at a count of its own past `seq`, by a
-/// saying that may wake its cell where it `rouses`. The unit is said
-/// anew at the count the last of them took, or the next where none
-/// did, so a worker machine that asks after an earlier one is told
-/// it. Of a unit that holds a name, `whole`, only a record of that
-/// very unit is told. Where the saying wakes no cell, as a lane's
-/// doesn't, and told a record, the unit is held as one a lane alone
-/// said, for the node's own word to wake by. The address of each
-/// cell so told.
+/// one, as a receptor says it again holding what it held: each of
+/// `records` that senses it and was told nothing of it is told how
+/// it stands `at` that time ([`Record::stood`]), at a count of its
+/// own past `seq`, by a saying that may wake its cell where it
+/// `rouses`. The unit is said anew at the count the last of them
+/// took, or the next where none did, so a worker machine that asks
+/// after an earlier one is told it. Of a unit that holds a name,
+/// `whole`, only a record of that very unit is told. Where the
+/// saying wakes no cell, as a lane's doesn't, and told a record, the
+/// unit is held as one a lane alone said, for the node's own word to
+/// wake by. The address of each cell so told.
+///
+/// Only a record whose cell is told as far as the unit is, by the
+/// fence `fences` says it is held to, is told so; one held stricter
+/// awaits the unit ([`super::fenced`]). Where the unit bears no mark
+/// and this saying has it told further than `was`, how far it was
+/// told before, each record it was kept from till now is told the
+/// same way, and nothing else moves; where it is told as far as it
+/// was, nothing does.
 pub(super) fn said_anew(
-    records: &mut BTreeMap<(String, String), Record>,
+    (records, fences): (&mut BTreeMap<(String, String), Record>, &Fences),
     (unit, kept): (&Unit, &mut Kept),
+    was: Bound,
     (at, seq): (&str, &mut u64),
     (rouses, whole): (bool, bool),
 ) -> BTreeSet<String> {
     let (untold, mut fed) = (*seq, BTreeSet::new());
-    if !kept.unsensed {
+    if !kept.unsensed && was == kept.told_to {
         return fed;
     }
-    for record in records.values_mut() {
+    for ((session, _), record) in records.iter_mut() {
         if whole && !record.names(unit) {
             continue;
         }
-        if record.stood(unit, (&kept.fields, kept.ended), at, *seq + 1, rouses) {
+        if !fences.tells(session, kept.told_to) {
+            record.kept_from(unit);
+            continue;
+        }
+        let awaited = kept.unsensed || !fences.tells(session, was);
+        if awaited && record.stood(unit, (&kept.fields, kept.ended), at, *seq + 1, rouses) {
             *seq += 1;
             fed.insert(record.cell.clone());
         }
     }
-    *seq += u64::from(*seq == untold);
-    (kept.unsensed, kept.said_anew) = (false, *seq);
+    if kept.unsensed {
+        *seq += u64::from(*seq == untold);
+        (kept.unsensed, kept.said_anew) = (false, *seq);
+    }
     kept.lanes_alone |= !rouses && !fed.is_empty();
     fed
 }

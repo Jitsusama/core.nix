@@ -10,7 +10,7 @@
 //! hold runs no program to start again. No timer lets it go, and a
 //! session in no hold is let go as its connection closes. Nor does
 //! one stand whose hold was asked to end, which starts nothing again,
-//! nor one this node's carries say was carried from here, whose hold
+//! nor one this node's carries say was carried from that hold, which
 //! lives on to keep its window ([`Present::goes_carried`]).
 //!
 //! A park is no end where the session said so: one whose last word
@@ -515,34 +515,6 @@ impl<S: Store> Present<'_, S> {
         self.lets_presence_go(&holding.session);
         unmark(wake.as_deref(), &holding.session);
         Some(holding.session)
-    }
-
-    /// Lets go what this connection holds where the hold it ran in
-    /// lives and this node's carries say its session's end here is a
-    /// carry ([`Shared::carried_past_close`]), read once a look into
-    /// `away`; whether it did. A pi its holder runs itself hands its
-    /// window to the join of its carried session and leaves by a
-    /// park woken at once, so its hold lives on running no session,
-    /// and the presence that stood for it refused the living word of
-    /// the machine the session went to. A session whose program starts
-    /// again in place while its carry is in flight goes so too, and
-    /// is present again as it presents. What it gives: a carried
-    /// session is read where it runs.
-    fn goes_carried(&self, away: &mut Option<HashSet<String>>) -> bool {
-        let Some(session) = self.holdings.of(self.id).map(|holding| holding.session) else {
-            return false;
-        };
-        let away = away.get_or_insert_with(|| self.shared.carried_past_close());
-        if !away.contains(&session) {
-            return false;
-        }
-        self.let_go();
-        let line = format!(
-            "a worker's presence of {session} is let go as its connection closes, though \
-             the hold it ran in lives: this node's carries say it was carried from here"
-        );
-        self.holdings.say_paced(Paced::Carried, &session, &line);
-        true
     }
 
     /// Whether what this connection holds is kept though the hold

@@ -24,7 +24,9 @@ let
       "WaitingOnYou.qml" = ../WaitingOnYou.qml;
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
+      "WaitingAfarBack.js" = ../WaitingAfarBack.js;
       "WaitingRises.js" = ../WaitingRises.js;
+      "WaitingTurned.js" = ../WaitingTurned.js;
       "WaitingWord.js" = ../WaitingWord.js;
       "PiSource.js" = ../PiSource.js;
       "QuestId.js" = ../QuestId.js;
@@ -484,7 +486,8 @@ in
   # modules/quickshell/tests/wants-saved.qml holds WantsSaved.js to.
   # What a session on another machine says stands among them as the to-do
   # daemon's records and his own word say, as
-  # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
+  # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js and
+  # WaitingAfarBack.js to.
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
   # holds WaitingWord.js and launcher/NeedsYou.js to. A to-do's notice is
@@ -515,6 +518,7 @@ in
         "Rides.js"
         "Waiting.js"
         "WaitingAfar.js"
+        "WaitingAfarBack.js"
         "WaitingRises.js"
         "WantSums.js"
         "WantsLeft.js"

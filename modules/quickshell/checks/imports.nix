@@ -193,11 +193,13 @@
     "Waiting.js"
     "WaitingWord.js"
   ];
+  "WaitingAfarBack.js" = [ "WaitingAfar.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
     "WaitingWord.js"
   ];
+  "WaitingWord.js" = [ "WaitingTurned.js" ];
   "WantMoves.js" = [
     "SessionLines.js"
     "Viewers.js"
