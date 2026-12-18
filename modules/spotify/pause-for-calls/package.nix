@@ -4,16 +4,11 @@
 # the build runs in this one.
 { lib, rustPlatform }:
 let
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [
       ../../calls/Cargo.toml
-      ../../calls/src
       ../../terminal-kit/Cargo.toml
-      ../../terminal-kit/src
     ];
   };
 in
