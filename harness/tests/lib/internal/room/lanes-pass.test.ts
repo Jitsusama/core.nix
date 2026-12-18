@@ -21,12 +21,15 @@ import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Standing } from "../../../../lib/core/work/node-stands.ts";
 import {
+	type AsideKeeping,
 	asideGoes,
+	asideKept,
 	GOES_MARK,
 	noteAt,
 	noteRead,
 	QUIET_FOR_MS,
 } from "../../../../lib/internal/room/lane-aside.ts";
+import type { AsideWork } from "../../../../lib/internal/room/lane-aside-work.ts";
 import { laneGoes } from "../../../../lib/internal/room/lane-goes.ts";
 import type { LaneJudged } from "../../../../lib/internal/room/lanes-listed.ts";
 import {
@@ -529,13 +532,32 @@ describe("the sweep's pass over the session folders under a room's trees", () =>
 describe("an ended session's folder that holds more than a capture keeps, at the sweep's pass", () => {
 	const MOVED = Date.parse("2026-12-18T12:00:00Z");
 
-	/** A pass at `now` whose capture keeps no file, so the ended folder is one it refuses, with a place for such. */
-	function passOver(at: Room, now: number, over: Partial<LanesPassAsk> = {}) {
+	/**
+	 * A pass at `now` whose capture keeps no file, so the ended folder
+	 * is one it refuses, with a place for such; `work` is what keeping
+	 * the git work of a folder set aside answers, none to keep unless said.
+	 */
+	function passOver(
+		at: Room,
+		now: number,
+		over: Partial<LanesPassAsk> = {},
+		work: AsideWork | string = { files: 1, bytes: 4096, repositories: 0 },
+	) {
 		const place = join(at.trees, ".pi-work", ".lanes-aside");
 		const journey: string[] = [];
 		const journal = (_record: string, line: string) => {
 			journey.push(line);
 			return true;
+		};
+		const asked: string[] = [];
+		const keeping: AsideKeeping = {
+			place,
+			work: async (folder) => {
+				asked.push(folder);
+				return work;
+			},
+			journal,
+			now: () => now,
 		};
 		const { ask } = pass(at, {
 			now: () => now,
@@ -565,15 +587,13 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 				}),
 			asides: {
 				place,
+				keeps: (row) => asideKept(keeping, row),
 				goes: (row) =>
 					asideGoes(
 						{
-							place,
+							...keeping,
 							standsIn: async () => undefined,
-							work: async () => ({ files: 1, bytes: 4096, repositories: 0 }),
-							journal,
 							remove: (from, name) => removeAll([join(from, name)]),
-							now: () => now,
 						},
 						row,
 					),
@@ -581,7 +601,7 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 			...over,
 		});
 		const set = join(place, basename(at.ended));
-		return { ask, place, set, journey };
+		return { ask, place, set, journey, asked };
 	}
 
 	/** A pass a day over the room for `days` days after `from`, each finding nothing standing in what is set aside. */
@@ -664,9 +684,76 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 			asideGoneBytes: 4096,
 		});
 		expect(lanesLine(passed)).toContain(
-			"1 set aside before this pass (1 gone now after their quiet days, holding 4096 bytes)",
+			"1 set aside before this pass (0 with git work kept whole now, in 0 bytes; 0 whose git work couldn't be kept; 1 gone now after their quiet days, holding 4096 bytes)",
 		);
 		expect(readFileSync(ask.listAt, "utf8")).toContain("\tgone: quiet 7 of");
+	});
+
+	it("has its git work kept whole at the first pass that finds it with none kept, said in its note, the list and the pass's line, and at no pass after until it goes", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const keep = {
+			at: join(at.trees, ".pi-work", ".lanes-kept", "a-keep"),
+			held: 1,
+			bytes: 512,
+			noneBefore: "2027-01-17T13:00:00.000Z",
+		};
+		const work = { files: 1, bytes: 4096, repositories: 2, keep };
+		const first = passOver(at, MOVED + 3_600_000, {}, work);
+		const next = passOver(at, MOVED + 7_200_000, {}, work);
+
+		const passed = await lanesPass(first.ask);
+		const said = readFileSync(first.ask.listAt, "utf8");
+		const after = await lanesPass(next.ask);
+
+		expect(passed).toMatchObject({
+			asideStood: 1,
+			asideKept: 1,
+			asideKeptBytes: 512,
+			asideUnkept: 0,
+			asideGone: 0,
+		});
+		expect(noteRead(noteAt(first.place, basename(at.ended)))?.kept).toEqual({
+			on: "2026-12-18T13:00:00.000Z",
+			repositories: 2,
+			...keep,
+		});
+		expect(first.journey.at(-1)).toContain(`is kept whole at ${keep.at}`);
+		expect(said).toContain(
+			`\tthe work 1 of its 2 repositories held that no remote has is kept at ${keep.at}, 512 bytes\tits git work is kept whole at ${keep.at}, 512 bytes\n`,
+		);
+		expect(lanesLine(passed)).toContain(
+			"1 set aside before this pass (1 with git work kept whole now, in 512 bytes; 0 whose git work couldn't be kept; 0 gone now",
+		);
+		expect([first.asked, next.asked]).toEqual([[first.set], []]);
+		expect(after).toMatchObject({ asideKept: 0, asideUnkept: 0 });
+	});
+
+	it("stays aside, said with why and its bytes at each pass, where its git work can't be kept, its quiet days passed or not", async () => {
+		const at = room();
+		await lanesPass(passOver(at, MOVED).ask);
+		const why = "the repository at clone couldn't be asked for a stash";
+		for (let day = 1; day < 7; day += 1) {
+			await lanesPass(
+				passOver(at, MOVED + (day * QUIET_FOR_MS) / 7, {}, why).ask,
+			);
+		}
+		const { ask, set } = passOver(at, MOVED + QUIET_FOR_MS, {}, why);
+
+		const passed = await lanesPass(ask);
+
+		expect(lies(set)).toBe("there");
+		expect(passed).toMatchObject({
+			asideUnkept: 1,
+			asideKept: 0,
+			asideGone: 0,
+		});
+		expect(readFileSync(ask.listAt, "utf8")).toContain(
+			`\tquiet 7 of the 7 days it goes after, since 2026-12-18T12:00:00.000Z\tits git work is not kept yet\tkept aside: its git work isn't kept: ${why}; it holds 4096 bytes\n`,
+		);
+		expect(lanesLine(passed)).toContain(
+			"0 with git work kept whole now, in 0 bytes; 1 whose git work couldn't be kept; 0 gone now",
+		);
 	});
 
 	it("stays, however old its note, at the first pass after its machine stood stopped: only days a pass counted make it due", async () => {
@@ -736,6 +823,7 @@ describe("an ended session's folder that holds more than a capture keeps, at the
 
 		expect(first).toMatchObject({ asided: 0, ended: 1 });
 		expect(second).toMatchObject({ asideStood: 1, asideGone: 0 });
+		expect(later.asked).toEqual([]);
 		expect(lies(later.set)).toBe("there");
 	});
 

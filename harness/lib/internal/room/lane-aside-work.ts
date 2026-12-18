@@ -1,6 +1,6 @@
 /**
- * Whether a folder set aside holds work no remote has, asked before
- * it goes whole.
+ * The git work of a folder set aside, kept whole before the folder
+ * may go, and what goes unkept with it.
  *
  * A capture refuses a folder as holding more than it keeps before it
  * has bundled any repository in it, and also for a repository with
@@ -9,23 +9,63 @@
  * set aside are the ones that may hold the most work no remote has,
  * and a build can be made again where a commit can't. Every
  * repository in the folder is found, with no bound on how deep or
- * how many, and asked: the folder goes only where each holds no
- * commit that no remote's branch it views holds, no stash and no
- * uncommitted change. What lies outside any repository goes unkept,
- * counted for the line that says so.
+ * how many. Each is held to the door before any git reads it
+ * (`lane-aside-door.ts`), and then what it holds that no remote has
+ * is kept in a folder of its own in the sweep's place for keeps, on
+ * the same disk, and read back (`lane-aside-keep.ts`). The keep's
+ * note, {@link KEEP_NOTE}, names each repository kept, its files by
+ * their sums, how each comes back and the day before which nothing
+ * takes the keep.
  *
- * Known wrong: nothing keeps such work yet, so a folder holding it
- * stands aside until a session asks for it back; the files git
- * ignores in a repository go uncounted; and a repository whose
- * branches a worktree elsewhere shares is asked for all of them.
+ * Only a folder whose every repository passed the door and was kept
+ * whole, or holds nothing to keep, counts as holding loose files
+ * alone. Where any part can't be kept or read back, what was written
+ * of the keep is removed and the folder stays aside, said with why.
+ * What lies outside any repository goes unkept, counted for the line
+ * that says so.
+ *
+ * A keep is made afresh each time it is asked for, so it holds the
+ * repositories as they are then. Where the folder's note names a
+ * keep made before that reads back by its sums and names the same
+ * repositories at the same heads, stashes and changes, the fresh one
+ * is removed and the one before stands: a folder is kept at the
+ * first pass that finds it unkept and again before it goes, and
+ * holds one keep where nothing in it moved.
+ *
+ * Known wrong: nothing takes a keep yet, so each stands past its
+ * days until a head that does; a repository whose branches a tree
+ * elsewhere shares is asked for all of them where the folder holds
+ * the store itself; and a keep before, left where the fresh one
+ * differs, stands beside it.
  */
 
-import { lstatSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import type { Exec, ExecResult } from "../../core/exec/index.ts";
+import {
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmdirSync,
+} from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
+import type { Exec } from "../../core/exec/index.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { messageOf } from "../carry/message.ts";
-import { whyNotRun } from "../carry/room-git.ts";
+import { tidyTree } from "../files/remove-tree.ts";
+import { isRecord } from "../record.ts";
+import { WRITING, writeWhole } from "../write-whole.ts";
+import { liesAt } from "./lane.ts";
+import { doorOf } from "./lane-aside-door.ts";
+import {
+	fileUnlike,
+	KEPT_FOR_MS,
+	type KeptFile,
+	type KeptRepository,
+	repositoryKept,
+} from "./lane-aside-keep.ts";
+import { innerOf } from "./lane-capture.ts";
+
+/** The note a keep holds of what it keeps, beside its files. */
+export const KEEP_NOTE = "keep.json";
 
 /** What goes unkept with a folder set aside whose repositories hold nothing no remote has. */
 export interface AsideLoose {
@@ -36,89 +76,312 @@ export interface AsideLoose {
 	readonly repositories: number;
 }
 
-/** What the line that a folder goes says of `loose`. */
-export const looseSaid = (loose: AsideLoose): string =>
+/** Where the work a folder's repositories held is kept. */
+export interface KeepAt {
+	/** The keep's folder. */
+	readonly at: string;
+	/** The repositories work was kept of, and the bytes the keep holds. */
+	readonly held: number;
+	readonly bytes: number;
+	/** The day before which nothing takes it. */
+	readonly noneBefore: string;
+}
+
+/** A folder set aside whose git work is kept: what goes unkept with it, and where the rest is. */
+export interface AsideWork extends AsideLoose {
+	/** Absent where no repository in it held work no remote has. */
+	readonly keep?: KeepAt;
+}
+
+/** What a keep says of itself, in its note. */
+export interface WorkKeep {
+	/** The folder it was kept from, where it lay set aside, and where that stood. */
+	readonly folder: string;
+	readonly stood: string;
+	readonly machine: string;
+	/** The session the folder was made for. */
+	readonly session: string;
+	readonly keptOn: string;
+	/** The day before which nothing takes it. */
+	readonly noneBefore: string;
+	/** The repositories asked, and each that held work. */
+	readonly asked: number;
+	readonly repositories: readonly KeptRepository[];
+	/** How it comes back, step by step. */
+	readonly back: readonly string[];
+}
+
+/** What a keep reads of the note of the folder it is kept from. */
+export interface KeptFor {
+	readonly stood: string;
+	readonly machine: string;
+	readonly session: string;
+	/** The keep a pass made before, where its note names one. */
+	readonly kept?: { readonly at?: string | undefined } | undefined;
+}
+
+/** What keeping a folder's git work reads of its machine. */
+export interface WorkAsking {
+	/** Runs git in a repository, on a room with its own settings put aside. */
+	readonly exec: Exec;
+	/** Runs git in no repository. */
+	readonly inNone: Exec;
+	/** The place keeps are made in, on the disk the folders set aside lie on. */
+	readonly kept: string;
+	/** Why that disk has no room for a keep now, or nothing. */
+	readonly room?: () => string | undefined;
+	readonly now?: () => number;
+}
+
+/** How a keep comes back, as its note says it. */
+const BACK = [
+	"Each of repositories lay at its path within the folder; its origin, where it names one, is where a clone of it comes from.",
+	"Its bundle holds every commit no remote's branch it viewed held. In a clone of its origin, or a repository made anew, `git fetch <bundle> 'refs/*:refs/kept/*'` brings each head it lists, and `git bundle unbundle <bundle>` brings every entry of its stash too, each by the commit stashes names, the newest first: `git stash apply <commit>` applies one.",
+	"Its patch holds its uncommitted changes, files never added included, against its head, or against nothing where it had no commit: `git apply --index <patch>` at that head.",
+	"Not kept: the files git ignores, what lay outside any repository, and of a tree linked to a store elsewhere the store's own branches, tags and stash, which stay in the store.",
+];
+
+/** What the line that a folder goes says of `work`. */
+export const looseSaid = (work: AsideWork): string =>
 	`${
-		loose.repositories === 0
+		work.repositories === 0
 			? "No repository lies in it."
-			: `Every repository in it was asked, ${loose.repositories} in all, and each holds no commit that no remote's branch it views holds, no stash and no uncommitted change.`
-	} Outside any repository it holds ${loose.bytes} bytes in files numbering ${loose.files}, which go unkept.`;
+			: `Every repository in it was asked, ${work.repositories} in all: ${
+					work.keep === undefined
+						? "each holds no commit that no remote's branch it views holds, no stash and no uncommitted change."
+						: `${work.keep.held} held work no remote has, which is kept whole and read back at ${work.keep.at}, ${work.keep.bytes} bytes that nothing takes before ${work.keep.noneBefore}.`
+				}`
+	} Outside any repository it holds ${work.bytes} bytes in files numbering ${work.files}, which go unkept.`;
 
 const BARE = ["HEAD", "objects", "refs"];
 
-/** Why the repository at `at` keeps its folder aside, or nothing. */
-async function workIn(exec: Exec, at: string): Promise<string | undefined> {
-	const git = (...args: string[]) => exec("git", ["-C", at, ...args]);
-	const unasked = (what: string, ran: ExecResult): string =>
-		`couldn't be asked for ${what} (${
-			oneLine(whyNotRun(ran) ?? ran.stderr) || `git exited ${ran.code}`
-		})`;
-	const status = await git("status", "--porcelain");
-	if (status.code !== 0) return unasked("its uncommitted changes", status);
-	if (status.stdout.trim() !== "") return "holds uncommitted changes";
-	const stash = await git("rev-parse", "-q", "--verify", "refs/stash");
-	if (whyNotRun(stash) !== undefined) return unasked("a stash", stash);
-	if (stash.code === 0) return "holds a stash";
-	const counted = await git(
-		"rev-list",
-		"--count",
-		"--branches",
-		"--tags",
-		"HEAD",
-		"--not",
-		"--remotes",
-	);
-	if (counted.code !== 0 || !/^\d+$/.test(counted.stdout.trim())) {
-		return unasked("its commits no remote holds", counted);
-	}
-	const commits = Number(counted.stdout);
-	return commits === 0
-		? undefined
-		: `holds commits no remote's branch it views holds, ${commits} in all`;
+/** What a look through a folder set aside found. */
+interface Looked extends AsideLoose {
+	/** Each repository in it, by its path within it, in order. */
+	readonly clones: readonly string[];
 }
 
-/**
- * What goes unkept with the folder set aside at `folder`, where every
- * repository in it holds nothing no remote has; or why it stays
- * aside: a repository that holds such work or couldn't be asked, or
- * a folder that couldn't be looked through whole. It never throws.
- */
-export async function looseOnly(
-	exec: Exec,
-	folder: string,
-): Promise<AsideLoose | string> {
+/** Every repository in `folder`, however deep, and the files outside any. It throws where a folder can't be listed. */
+function looked(folder: string): Looked {
 	const clones: string[] = [];
 	let files = 0;
 	let bytes = 0;
-	try {
-		const ahead = [{ at: folder, cloned: false }];
-		for (let next = ahead.pop(); next !== undefined; next = ahead.pop()) {
-			const entries = readdirSync(next.at, { withFileTypes: true });
-			const names = new Set(entries.map((entry) => entry.name));
-			const bare = BARE.every((name) => names.has(name));
-			const clone = bare || names.has(".git");
-			if (clone) clones.push(next.at);
-			if (bare) continue;
-			const within = next.cloned || clone;
-			for (const entry of entries) {
-				if (entry.name === ".git") continue;
-				const at = join(next.at, entry.name);
-				if (entry.isDirectory()) {
-					ahead.push({ at, cloned: within });
-				} else if (!within) {
-					files += 1;
-					bytes += lstatSync(at).size;
-				}
+	const ahead = [{ at: folder, cloned: false }];
+	for (let next = ahead.pop(); next !== undefined; next = ahead.pop()) {
+		const entries = readdirSync(next.at, { withFileTypes: true });
+		const names = new Set(entries.map((entry) => entry.name));
+		const bare = BARE.every((name) => names.has(name));
+		const clone = bare || names.has(".git");
+		if (clone) clones.push(relative(folder, next.at) || ".");
+		if (bare) continue;
+		const within = next.cloned || clone;
+		for (const entry of entries) {
+			if (entry.name === ".git") continue;
+			const at = join(next.at, entry.name);
+			if (entry.isDirectory()) {
+				ahead.push({ at, cloned: within });
+			} else if (!within) {
+				files += 1;
+				bytes += lstatSync(at).size;
 			}
 		}
-		for (const at of clones.sort()) {
-			const held = await workIn(exec, at);
-			if (held !== undefined) {
-				return `the repository at ${at} ${held}, and nothing keeps that yet, so it stays whole until a living session asks for it back`;
-			}
-		}
-	} catch (error) {
-		return `it couldn't be looked through whole for work no remote has (${oneLine(messageOf(error))})`;
 	}
-	return { files, bytes, repositories: clones.length };
+	return { clones: clones.sort(), files, bytes, repositories: clones.length };
+}
+
+/** What tells two keeps of the same work apart from two of different work. */
+function workOf(repositories: unknown): string | undefined {
+	if (!Array.isArray(repositories) || !repositories.every(isRecord)) {
+		return undefined;
+	}
+	return JSON.stringify(
+		repositories.map((one) => [
+			one.path,
+			one.head,
+			one.heads,
+			one.stashes,
+			isRecord(one.patch) ? one.patch.sha256 : undefined,
+		]),
+	);
+}
+
+/** The files a keep's note names of its `repositories`, each by its name, sum and bytes. */
+function filesOf(repositories: unknown): KeptFile[] {
+	if (!Array.isArray(repositories)) return [];
+	return repositories
+		.filter(isRecord)
+		.flatMap((one) =>
+			[one.bundle, one.patch].flatMap((kept) =>
+				isRecord(kept) &&
+				typeof kept.file === "string" &&
+				typeof kept.sha256 === "string" &&
+				typeof kept.bytes === "number"
+					? [{ file: kept.file, sha256: kept.sha256, bytes: kept.bytes }]
+					: [],
+			),
+		);
+}
+
+/**
+ * The keep at `before`, where it reads back by its sums and keeps
+ * the same work as `fresh` does: where it lies and what it holds;
+ * nothing where it doesn't, or names no such work.
+ */
+function sameBefore(
+	before: string | undefined,
+	fresh: WorkKeep,
+): KeepAt | undefined {
+	if (before === undefined) return undefined;
+	try {
+		const kept: unknown = JSON.parse(
+			readFileSync(join(before, KEEP_NOTE), "utf8"),
+		);
+		if (!isRecord(kept) || typeof kept.noneBefore !== "string") {
+			return undefined;
+		}
+		const work = workOf(kept.repositories);
+		if (work === undefined || work !== workOf(fresh.repositories)) {
+			return undefined;
+		}
+		const files = filesOf(kept.repositories);
+		if (files.some((file) => fileUnlike(before, file) !== undefined)) {
+			return undefined;
+		}
+		return {
+			at: before,
+			held: fresh.repositories.length,
+			bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+			noneBefore: kept.noneBefore,
+		};
+	} catch {
+		// No keep reads there: the fresh one stands.
+		return undefined;
+	}
+}
+
+/**
+ * Keeps the work of each repository among `clones` of `folder` into
+ * `into` and writes the keep's note; answers the note, nothing where
+ * none held work, or why the keep isn't whole.
+ */
+async function keepInto(
+	asking: WorkAsking,
+	folder: string,
+	note: KeptFor,
+	clones: readonly string[],
+	into: string,
+): Promise<WorkKeep | undefined | string> {
+	const repositories: KeptRepository[] = [];
+	for (const [at, rel] of clones.entries()) {
+		const lies = rel === "." ? folder : join(folder, rel);
+		const door = await doorOf(asking.inNone, lies, [
+			join(note.stood, rel, ".git"),
+			join(lies, ".git"),
+		]);
+		if ("shut" in door) {
+			return `no git of the sweep reads the repository at ${lies}: ${door.shut}`;
+		}
+		const kept = await repositoryKept(
+			{ exec: asking.exec, inNone: asking.inNone, folder, into },
+			rel,
+			door,
+			`repository-${at + 1}`,
+			innerOf(rel, clones),
+		);
+		if (kept !== undefined && "why" in kept) return kept.why;
+		if (kept !== undefined) repositories.push(kept);
+		const full = asking.room?.();
+		if (full !== undefined) return full;
+	}
+	if (repositories.length === 0) return undefined;
+	const now = (asking.now ?? Date.now)();
+	const keep: WorkKeep = {
+		folder,
+		stood: note.stood,
+		machine: note.machine,
+		session: note.session,
+		keptOn: new Date(now).toISOString(),
+		noneBefore: new Date(now + KEPT_FOR_MS).toISOString(),
+		asked: clones.length,
+		repositories,
+		back: BACK,
+	};
+	try {
+		// The folder a patch is written through, empty once each is in place.
+		rmdirSync(join(into, WRITING));
+	} catch {
+		// None was made, as with no patch: nothing to tidy.
+	}
+	const text = `${JSON.stringify(keep, null, 2)}\n`;
+	writeWhole(join(into, KEEP_NOTE), text, { durable: true });
+	return readFileSync(join(into, KEEP_NOTE), "utf8") === text
+		? keep
+		: "the keep's note didn't read back as it was written";
+}
+
+/**
+ * Keeps the git work of the folder set aside at `folder`, whose note
+ * says `note`, and answers what goes unkept with it and where the
+ * rest is kept; or why it stays aside: a repository the door is shut
+ * to, one whose work couldn't be kept or read back, no room on the
+ * disk, or a folder that couldn't be looked through whole. Then
+ * nothing is left of the keep it began. It never throws.
+ */
+export async function workKept(
+	asking: WorkAsking,
+	folder: string,
+	note: KeptFor,
+): Promise<AsideWork | string> {
+	let into: string | undefined;
+	const unkept = (why: string): string => {
+		const left = into === undefined ? undefined : tidyTree(into);
+		return left === undefined
+			? why
+			: `${why}; and what was written of its keep at ${into} couldn't be removed (${oneLine(left)})`;
+	};
+	try {
+		const { clones, ...loose } = looked(folder);
+		if (clones.length === 0) return loose;
+		const full = asking.room?.();
+		if (full !== undefined) return full;
+		const stamp = new Date((asking.now ?? Date.now)())
+			.toISOString()
+			.replace(/[-:.]/g, "");
+		const made = join(asking.kept, basename(folder), stamp);
+		if (liesAt(made))
+			return `something lies already at ${made}, where its keep is made`;
+		mkdirSync(made, { recursive: true });
+		into = made;
+		const keep = await keepInto(asking, folder, note, clones, made);
+		if (typeof keep === "string") return unkept(keep);
+		if (keep === undefined) {
+			tidyTree(made);
+			try {
+				// The folder's own place among the keeps, where it holds no other.
+				rmdirSync(dirname(made));
+			} catch {
+				// A keep made before lies in it: it stays.
+			}
+			return loose;
+		}
+		const before = sameBefore(note.kept?.at, keep);
+		if (before !== undefined) {
+			tidyTree(made);
+			return { ...loose, keep: before };
+		}
+		const files = filesOf(keep.repositories);
+		return {
+			...loose,
+			keep: {
+				at: made,
+				held: keep.repositories.length,
+				bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+				noneBefore: keep.noneBefore,
+			},
+		};
+	} catch (error) {
+		return unkept(
+			`its git work couldn't be kept whole (${oneLine(messageOf(error))})`,
+		);
+	}
 }

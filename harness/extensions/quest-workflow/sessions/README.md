@@ -35,8 +35,10 @@ of every session is here.
   the rule). A pass that takes holds a lock, so two never run at
   once; a folder a mount lies in stays. One that holds more than a
   capture keeps is set aside whole with a note and goes after seven
-  quiet days its machine's passes counted, unless a repository in it
-  holds work no remote has (`lib/internal/room/lane-aside.ts`); a
+  quiet days its machine's passes counted, once the work its
+  repositories hold that no remote has is kept whole beside it and
+  read back, on the same disk and only while that disk is under four
+  fifths full (`lib/internal/room/lane-aside.ts`); a
   living session
   gets it back, under the same lock, by the sweeper's
   `--session-folders-back=NAME`, and is read from then on as a

@@ -6,7 +6,9 @@
  * for that pass alone, and which runs keep apart from the room's
  * folders for keeping their state apart from their account's. What
  * keeps a folder from a take whoever's it is: a mount lying in it,
- * and tree records that can't be read. And a pass that may take, made
+ * and tree records that can't be read. What keeps the git work of a
+ * folder set aside from being kept: a disk without the room. And a
+ * pass that may take, made
  * alone under the room's lock. And a folder set aside given back to
  * a living session that asks: under that lock, who asked kept and
  * read from then on as a session of the folder.
@@ -29,6 +31,7 @@ import {
 	laneBackAsked,
 	lanesAsked,
 	mountedUnder,
+	noRoomAt,
 	passAlone,
 	sessionsNamed,
 	stateApart,
@@ -236,6 +239,36 @@ describe("a mount lying in a folder, which a take would empty", () => {
 				throw new Error("EACCES: permission denied");
 			}),
 		).toContain("this machine's mounts couldn't be read (EACCES");
+	});
+});
+
+describe("the room a disk has for the keep of a folder's git work", () => {
+	const disk = (blocks: number, bfree: number) => () => ({ blocks, bfree });
+
+	it("is there while the disk is under four fifths full, the place for keeps made", () => {
+		const place = join(root, ".pi-work", ".lanes-kept");
+
+		expect(noRoomAt(place, disk(1000, 201))).toBeUndefined();
+		expect(lies(place)).toBe("there");
+	});
+
+	it("is not there from four fifths full, said with how full it is", () => {
+		expect(noRoomAt(root, disk(1000, 200))).toBe(
+			`the disk ${root} lies on is 80% full, and a keep is made only under 80%`,
+		);
+	});
+
+	it("is not there on a disk that can't be asked, or says it holds nothing", () => {
+		expect(
+			noRoomAt(root, () => {
+				throw new Error("ENOSYS: not implemented");
+			}),
+		).toContain("couldn't be asked (ENOSYS");
+		expect(noRoomAt(root, disk(0, 0))).toContain("is 100% full");
+	});
+
+	it("is asked of this machine's own disk unless told", () => {
+		expect(noRoomAt(root) ?? "room").toMatch(/^room$|% full/);
 	});
 });
 

@@ -54,15 +54,30 @@ reached are a place's, told in its machines' config.
   For the machine's sweep it moves the folder aside whole first, and
   one that holds more than a capture keeps is set aside with a note
   in place of staying.
-- **`lane-aside-work.ts`**: whether a folder set aside holds work
-  no remote has, asked before it goes: every repository in it found,
-  however deep, and asked for a commit no remote's branch holds, a
-  stash and an uncommitted change, any of which keeps it aside; and
-  the files outside any repository that go unkept, counted.
+- **`lane-aside-door.ts`**: the door a repository in a folder set
+  aside is held to before any git of the sweep reads it: read as git
+  would by its files, and its settings by git's own reading of the
+  one file in no repository, open only where they say nothing that
+  moves its refs, and for a linked tree only where its store names
+  it back.
+- **`lane-aside-keep.ts`**: the work one repository of such a folder
+  holds that no remote has, kept and read back: its commits and
+  every entry of its stash as a bundle git verifies, its uncommitted
+  changes as a patch kept by its sum, and of a tree linked to a
+  store elsewhere its head and its files alone.
+- **`lane-aside-work.ts`**: the git work of a folder set aside,
+  kept whole before the folder may go: every repository in it found,
+  however deep, held to the door and kept in a folder of the sweep's
+  own on the same disk with a note of what it holds and how it comes
+  back, one keep where nothing moved since the last; the folder kept
+  aside where any part can't be kept; and the files outside any
+  repository that go unkept, counted.
 - **`lane-aside.ts`**: an ended session's folder that holds more
   than a capture keeps, set aside whole on its own disk with a note
-  of where it stood and whose it was: taken only by that note once
-  its seven quiet days have passed, its days begun again where
+  of where it stood and whose it was: its git work kept at the first
+  pass that finds none kept, said in its note and its hypha's
+  Journey, taken only by that note once its seven quiet days have
+  passed and that work is kept afresh, its days begun again where
   something stands in it, and given back to where it stood for a
   living session that asks.
 - **`lanes-listed.ts`**: how a lane's folder is judged from what
@@ -71,7 +86,8 @@ reached are a place's, told in its machines' config.
   its age), and its line in a list.
 - **`lanes-pass.ts`**: one pass of the machine's sweep over every
   lane's folder under a room's trees: the list, the take of an ended
-  session's that nobody stands in, the folders set aside and the
-  take of those whose quiet days have passed, the one line to a
+  session's that nobody stands in, the folders set aside, the keep
+  of their git work and the take of those whose quiet days have
+  passed, the one line to a
   living session of its own, and the settling of what a pass cut
   short left.

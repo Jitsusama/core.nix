@@ -3,7 +3,10 @@
  * waiting until its quiet days have passed and never by its own age,
  * taken only by its note, its days begun again where something stands
  * in it, and given back to where the note says it stood for a living
- * session that asks.
+ * session that asks. And the work its repositories hold that no
+ * remote has, kept before it goes: where it is kept written in its
+ * note and its hypha's Journey, and the folder kept aside, said with
+ * why and its bytes, where it can't be.
  */
 
 import {
@@ -19,6 +22,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	type AsideGoing,
 	asideGoes,
+	asideKept,
 	asidesRead,
 	givenBack,
 	type LaneNote,
@@ -28,7 +32,9 @@ import {
 	quietAgain,
 	quietDayCounted,
 	setAside,
+	WENT_NOTE,
 } from "../../../../lib/internal/room/lane-aside.ts";
+import { KEPT_FOR_MS } from "../../../../lib/internal/room/lane-aside-keep.ts";
 import { folder, lies, removeAll } from "../carry/support/machines.ts";
 
 const made: string[] = [];
@@ -87,6 +93,18 @@ function going(at: Room, now: number, over: Partial<AsideGoing> = {}) {
 		...over,
 	};
 	return { lines, ask };
+}
+
+/** A keep of the room's folder, as keeping its git work answers one: work of two repositories, 512 bytes. */
+function keepIn(at: Room) {
+	const keep = join(at.trees, ".pi-work", ".lanes-kept", NAME, "a-keep");
+	mkdirSync(keep, { recursive: true });
+	return {
+		at: keep,
+		held: 2,
+		bytes: 512,
+		noneBefore: "2027-01-17T13:00:00.000Z",
+	};
 }
 
 /** The room's one folder set aside, as a pass at `now` reads it. */
@@ -182,20 +200,58 @@ describe("a folder set aside that a pass comes to take", () => {
 		expect(seen).toEqual([`${at.record} there`]);
 		expect(lines[0]).toContain(`The folder ${at.stood} on kestrel`);
 		expect(lines[0]).toContain(
-			"No repository lies in it. Outside any repository it holds 27 bytes in files numbering 1, which go unkept. Nothing of it is kept.",
+			"No repository lies in it. Outside any repository it holds 27 bytes in files numbering 1, which go unkept. Nothing else of it is kept.",
 		);
 	});
 
-	it("stays whole where a repository in it holds work no remote has, and no line says it goes", async () => {
+	it("goes only after the work its repositories hold is kept afresh: the keep said in its hypha's Journey before the line that it goes, and told when its folder went", async () => {
 		const at = room();
 		const now = MOVED + QUIET_FOR_MS;
-		const held =
-			"the repository at clone holds commits no remote's branch it views holds, 2 in all";
-		const { ask, lines } = going(at, now, { work: async () => held });
+		const keep = keepIn(at);
+		const asked: string[] = [];
+		const { ask, lines } = going(at, now, {
+			work: async (folder, note) => {
+				asked.push(`${folder} ${note.stood} ${lies(at.at)}`);
+				return { files: 1, bytes: 27, repositories: 3, keep };
+			},
+		});
+		const thirty = new Date(now + KEPT_FOR_MS).toISOString();
 
 		const went = await asideGoes(ask, rowAt(at, now));
 
-		expect(went).toEqual({ went: false, came: `kept aside: ${held}` });
+		expect(went).toEqual({
+			went: true,
+			came: `gone: quiet 7 of the 7 days it goes after, since ${at.note.quietSince}, and nobody asked for it back; its git work is kept at ${keep.at}, which nothing takes before ${thirty}`,
+		});
+		expect(asked).toEqual([`${at.at} ${at.stood} there`]);
+		expect(lies(at.at)).toBe("gone");
+		expect(lines).toHaveLength(2);
+		expect(lines[0]).toContain(
+			`is kept whole at ${keep.at} and read back: 2 of its 3 repositories held work no remote has`,
+		);
+		expect(lines[1]).toContain(
+			`Every repository in it was asked, 3 in all: 2 held work no remote has, which is kept whole and read back at ${keep.at}, 512 bytes that nothing takes before ${thirty}. Outside any repository`,
+		);
+		expect(JSON.parse(readFileSync(join(keep.at, WENT_NOTE), "utf8"))).toEqual({
+			folder: at.at,
+			went: new Date(now).toISOString(),
+			noneBefore: thirty,
+		});
+	});
+
+	it("stays whole, said with why and its bytes, where the work its repositories hold can't be kept, and no line says it goes", async () => {
+		const at = room();
+		const now = MOVED + QUIET_FOR_MS;
+		const why =
+			"the repository at clone couldn't be asked for a stash (fatal: bad object)";
+		const { ask, lines } = going(at, now, { work: async () => why });
+
+		const went = await asideGoes(ask, rowAt(at, now));
+
+		expect(went).toEqual({
+			went: false,
+			came: `kept aside: its git work isn't kept: ${why}; it holds 4096 bytes`,
+		});
 		expect(lies(at.at)).toBe("there");
 		expect(lines).toEqual([]);
 	});
@@ -260,6 +316,99 @@ describe("a folder set aside that a pass comes to take", () => {
 			came: "kept aside: its hypha's Journey didn't take the line that it goes",
 		});
 		expect(lies(at.at)).toBe("there");
+		expect(noteRead(noteAt(at.place, NAME))).toMatchObject(at.note);
+	});
+});
+
+describe("the git work of a folder set aside, kept by a pass", () => {
+	const now = MOVED + 3_600_000;
+
+	it("is said in its note and in its hypha's Journey where a keep was made, the folder left where it lies", async () => {
+		const at = room();
+		const keep = keepIn(at);
+		const { ask, lines } = going(at, now, {
+			work: async () => ({ files: 1, bytes: 27, repositories: 3, keep }),
+		});
+
+		const kept = await asideKept(ask, rowAt(at, now));
+
+		const noted = { on: new Date(now).toISOString(), repositories: 3, ...keep };
+		expect(kept).toMatchObject({
+			fresh: true,
+			work: { keep },
+			row: {
+				note: { kept: noted },
+				came: `its git work is kept whole at ${keep.at}, 512 bytes`,
+			},
+		});
+		expect(noteRead(noteAt(at.place, NAME))).toEqual({
+			...at.note,
+			kept: noted,
+		});
+		expect(lines).toEqual([
+			`The git work in the folder ${at.stood} on kestrel, which a spawn made for session ${SESSION} and this machine's sweep set aside whole at ${at.at}, is kept whole at ${keep.at} and read back: 2 of its 3 repositories held work no remote has, each one's commits no remote's branch it views holds and its stash as a bundle git verified, and its uncommitted changes, files never added included, as a patch, 512 bytes in all. ${join(keep.at, "keep.json")} names each with how it comes back. Nothing takes the keep before ${keep.noneBefore}.`,
+		]);
+		expect(lies(at.at)).toBe("there");
+	});
+
+	it("is said in its note alone where no repository held any", async () => {
+		const at = room();
+		const { ask, lines } = going(at, now, {
+			work: async () => ({ files: 1, bytes: 27, repositories: 3 }),
+		});
+
+		const kept = await asideKept(ask, rowAt(at, now));
+
+		expect(kept.fresh).toBeUndefined();
+		expect(kept.row.came).toBeUndefined();
+		expect(noteRead(noteAt(at.place, NAME))?.kept).toEqual({
+			on: new Date(now).toISOString(),
+			repositories: 3,
+			held: 0,
+		});
+		expect(lines).toEqual([]);
+	});
+
+	it("is said once: a keep its note names already is neither noted nor said again", async () => {
+		const at = room();
+		const keep = keepIn(at);
+		const work = async () => ({ files: 1, bytes: 27, repositories: 3, keep });
+		await asideKept(going(at, now, { work }).ask, rowAt(at, now));
+		const { ask, lines } = going(at, now + DAY, { work });
+
+		const again = await asideKept(ask, rowAt(at, now + DAY));
+
+		expect(again.fresh).toBeUndefined();
+		expect(again.work?.keep).toEqual(keep);
+		expect(noteRead(noteAt(at.place, NAME))?.kept?.on).toBe(
+			new Date(now).toISOString(),
+		);
+		expect(lines).toEqual([]);
+	});
+
+	it("leaves the note as it was, the row saying why with the folder's bytes, where it can't be kept", async () => {
+		const at = room();
+		const { ask, lines } = going(at, now, {
+			work: async () => {
+				throw new Error("the disk wouldn't take the keep");
+			},
+		});
+
+		const kept = await asideKept(ask, rowAt(at, now));
+
+		expect(kept.work).toBeUndefined();
+		expect(kept.row.came).toBe(
+			"kept aside: its git work isn't kept: the disk wouldn't take the keep; it holds 4096 bytes",
+		);
+		expect(noteRead(noteAt(at.place, NAME))).toEqual(at.note);
+		expect(lines).toEqual([]);
+	});
+
+	it("is read from a note as not kept where the note says work was held and names no keep", () => {
+		const at = room();
+		const kept = { on: at.note.movedAt, repositories: 3, held: 2 };
+		writeFileSync(noteAt(at.place, NAME), JSON.stringify({ ...at.note, kept }));
+
 		expect(noteRead(noteAt(at.place, NAME))).toEqual(at.note);
 	});
 });

@@ -20,10 +20,12 @@
  * - one of those that holds more than a capture keeps, which a take
  *   would leave at every pass, is set aside whole with a note of
  *   where it stood and whose it was, and from then on is listed among
- *   the folders set aside: it goes whole once its quiet days have
- *   passed, a few a pass, its days begun again where something stands
- *   in it, and a living session that asks gets it back
- *   (`lane-aside.ts`);
+ *   the folders set aside: the work its repositories hold that no
+ *   remote has is kept whole and read back at the first pass that
+ *   finds it with none kept, and it goes whole once its quiet days
+ *   have passed and that work is kept afresh, a few a pass, its days
+ *   begun again where something stands in it, and a living session
+ *   that asks gets it back (`lane-aside.ts`);
  * - a living session's folder is left, and that session is told so
  *   by its address, once, kept in a file beside the list: of several
  *   living sessions that began in one, the one the folder is named
@@ -65,10 +67,12 @@ import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { laneShaped } from "./lane.ts";
 import {
+	type AsideKept,
 	type AsideRow,
 	type AsideWent,
 	asidesRead,
 	GOES_MARK,
+	keptSaid,
 	notesAloneCleared,
 	quietAgain,
 	quietDayCounted,
@@ -128,6 +132,8 @@ export interface LanesPassAsk {
 	/** The folders set aside for holding more than a capture keeps; none are read where left out. */
 	readonly asides?: {
 		readonly place: string;
+		/** Keeps the git work of one whose note names none kept; none is kept early where left out. */
+		readonly keeps?: (row: AsideRow) => Promise<AsideKept>;
 		/** Takes one whose quiet days have passed, or finishes a removal begun. */
 		readonly goes: (row: AsideRow) => Promise<AsideWent>;
 		readonly quietMs?: number;
@@ -157,6 +163,10 @@ export interface LanesPassed {
 	readonly asideStood: number;
 	readonly asideGone: number;
 	readonly asideGoneBytes: number;
+	/** Those whose git work was kept whole now, the bytes kept, and those whose couldn't be. */
+	readonly asideKept: number;
+	readonly asideKeptBytes: number;
+	readonly asideUnkept: number;
 	/** Why the folders set aside couldn't be listed. */
 	readonly asideUnread?: string;
 	/** The ended sessions' folders a take left, and why the first was. */
@@ -279,6 +289,7 @@ function asideLine(row: AsideRow): string {
 			? "whose: not told"
 			: `whose: session ${note.session}'s, stood at ${note.stood}, moved ${note.movedAt} since ${note.why}`,
 		row.says,
+		...(note === undefined ? [] : [keptSaid(note)]),
 		...(row.came === undefined ? [] : [row.came]),
 	].join("\t");
 }
@@ -297,7 +308,7 @@ function listText(
 		...(ask.asides === undefined
 			? []
 			: [
-					`# The ended sessions' folders set aside whole in ${ask.asides.place}, each for holding more than a capture keeps: the folder; set aside; its bytes as its note says; whose it was; how its quiet days stand; and what came of it this pass.`,
+					`# The ended sessions' folders set aside whole in ${ask.asides.place}, each for holding more than a capture keeps: the folder; set aside; its bytes as its note says; whose it was; how its quiet days stand; how its git work is kept; and what came of it this pass.`,
 					...asides.map(asideLine),
 				]),
 	].join("\n")}\n`;
@@ -503,7 +514,11 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	}
 	let asideGone = 0;
 	let asideGoneBytes = 0;
-	for (const [at, row] of asides.entries()) {
+	let asideKept = 0;
+	let asideKeptBytes = 0;
+	let asideUnkept = 0;
+	for (const [at, listed] of asides.entries()) {
+		let row = listed;
 		if (ask.asides === undefined || unlisted !== undefined) break;
 		if (row.is === "unnoted" || busy === undefined) continue;
 		if ((await mayNot(asideGone)) !== undefined) break;
@@ -514,6 +529,26 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			asides[at] = { ...row, came };
 			continue;
 		}
+		// Its git work is kept as soon as a pass finds it with none kept,
+		// well before its days have passed.
+		if (
+			ask.asides.keeps !== undefined &&
+			row.is !== "going" &&
+			row.note?.kept === undefined
+		) {
+			const kept = await ask.asides.keeps(row).catch(
+				(error: unknown): AsideKept => ({
+					row: { ...row, came: `kept aside: ${oneLine(messageOf(error))}` },
+				}),
+			);
+			row = kept.row;
+			asides[at] = row;
+			if (kept.work === undefined) asideUnkept += 1;
+			if (kept.fresh) {
+				asideKept += 1;
+				asideKeptBytes += kept.work?.keep?.bytes ?? 0;
+			}
+		}
 		// A day this pass found nothing standing in it is counted in its
 		// note, once a calendar day: only counted days make it due.
 		const counted = quietDayCounted(
@@ -522,8 +557,10 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			began,
 			ask.asides.quietMs,
 		);
-		asides[at] = counted;
-		if (counted.is === "waits") continue;
+		asides[at] =
+			row.came === undefined ? counted : { ...counted, came: row.came };
+		// One whose work this pass couldn't keep is asked again by the next.
+		if (counted.is === "waits" || row.came?.startsWith("kept aside")) continue;
 		const went = await ask.asides.goes(counted).catch(
 			(error: unknown): AsideWent => ({
 				went: false,
@@ -558,6 +595,9 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 		asideStood: asides.length,
 		asideGone,
 		asideGoneBytes,
+		asideKept,
+		asideKeptBytes,
+		asideUnkept,
 		...(aside.unread === undefined ? {} : { asideUnread: aside.unread }),
 		kept,
 		keptBytes,
@@ -594,7 +634,7 @@ export function lanesLine(passed: LanesPassed): string {
 			: `, which couldn't be listed (${passed.asideUnread})`;
 	return [
 		`session folders: ${passed.listed} listed in ${passed.listAt}: ${passed.ended} of ended sessions (${passed.taken} taken, holding ${passed.takenBytes} bytes; ${passed.asided} set aside whole with a note, holding ${passed.asidedBytes} bytes; ${passed.kept} kept by their take${kept}; ${passed.stood} with something standing in them)`,
-		`${passed.asideStood} set aside before this pass (${passed.asideGone} gone now after their quiet days, holding ${passed.asideGoneBytes} bytes)${asideUnread}`,
+		`${passed.asideStood} set aside before this pass (${passed.asideKept} with git work kept whole now, in ${passed.asideKeptBytes} bytes; ${passed.asideUnkept} whose git work couldn't be kept; ${passed.asideGone} gone now after their quiet days, holding ${passed.asideGoneBytes} bytes)${asideUnread}`,
 		`${passed.lives} of living sessions (${passed.told} told now)`,
 		`${passed.unknown} not known${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
 	].join(", ");
