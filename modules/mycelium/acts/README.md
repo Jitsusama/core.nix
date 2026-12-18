@@ -130,9 +130,11 @@ writes still goes back to whoever asked.
 Such an act keeps nothing it writes but what it names of that home
 (`writes`): each a folder under it, which its program makes where it is
 not there and binds within the fence to be read and changed, after what
-the act sees. So nothing it sees is at or under one. What a steered
-command leaves there stays, for whatever of the account's reads that
-folder next: name only a folder kept for the act.
+the act sees. So nothing it sees is at or under one. Where a link
+stands at such a folder or on the way to it, the program says so and
+the act's command never runs. What a steered command leaves there
+stays, for whatever of the account's reads that folder next: name only
+a folder kept for the act.
 
 And it is told what its fence hides only by a command the machine names
 (`told`), each under a variable's name: the account runs that command
