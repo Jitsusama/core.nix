@@ -67,6 +67,7 @@ import Quickshell.Io
 import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
+import "WaitingAfarBack.js" as Back
 import "WaitingRises.js" as Rises
 import "WaitingWord.js" as Word
 
@@ -281,8 +282,7 @@ Singleton {
         delete notNow[id];
         settled = Object.assign({}, settled, { notNow });
         const word = settled;
-        const ask = toDo.held?.[`to-do:${id}`]?.back?.ask
-            ?? { ask: "act", act: "notNowBack", item: id };
+        const ask = Back.askOf(toDo.held, id) ?? { ask: "act", act: "notNowBack", item: id };
         toDo.ask(ask, said => {
             if (said?.done !== true)
                 settledFile.setText(JSON.stringify(word));
@@ -317,8 +317,9 @@ Singleton {
     // Joel's word on each to-do a session on another machine says, by its
     // key: { how, raised, steady, done, at }, the saying it was given on
     // and when (WaitingAfar.js), a put-off taken back among them until
-    // the daemon's record bears it out, and when the daemon's were first ever heard
-    // whole here, null until they are. Both are kept in waiting-afar.json.
+    // the daemon's record bears it out (WaitingAfarBack.js), and when
+    // the daemon's were first ever heard whole here, null until they
+    // are. Both are kept in waiting-afar.json.
     property var afarWords: ({})
     property var afarHeard: null
     property bool afarRemembered: false
@@ -364,9 +365,12 @@ Singleton {
     }
 
     // Asks the daemon for each word of his its record doesn't say, one
-    // ask a key at a time, with the record's own ask for that act.
+    // ask a key at a time, with the record's own ask for that act, a
+    // put-off taken back among them.
     function afarAsks() {
-        for (const one of Afar.owed(afarWords, afar, afarRefused)) {
+        const owed = Afar.owed(afarWords, afar, afarRefused)
+            .concat(Back.owed(afarWords, afar, afarRefused, toDo.held));
+        for (const one of owed) {
             if (afarAsking[one.key] === true)
                 continue;
             afarAsking[one.key] = true;
@@ -433,7 +437,7 @@ Singleton {
         for (const one of tended.left.filter(left => left.how === "done"))
             console.info("waiting: a to-do the person said done left the to-do daemon's list "
                 + `${(one.after / 1000).toFixed(1)} s after their word`);
-        const words = Afar.unbacked(tended.words, afar);
+        const words = Back.unbacked(tended.words, afar);
         if (words !== afarWords)
             afarKeep(words);
         afarAsks();
@@ -561,7 +565,7 @@ Singleton {
         const named = item => Word.named(identity(item),
             far(item) ? Afar.sayer(item) : "this machine's folder");
         const held = Waiting.reworded(asked, settled)
-            .concat(Afar.reworded(afarParted.stand, afarWords));
+            .concat(Back.rowWords(Afar.reworded(afarParted.stand, afarWords)));
         const tended = Word.tended(backKept, {
             rows: items.map(item => ({ id: identity(item), name: named(item), far: far(item),
                 item })),

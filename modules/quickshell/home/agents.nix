@@ -53,6 +53,8 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  # His put-off on a far to-do taken back, read by WaitingOnYou.qml.
+  "WaitingAfarBack.js"
   # When a to-do's notice is given, read by WaitingOnYou.qml.
   "WaitingRises.js"
   "WaitingWord.js"
