@@ -9,7 +9,7 @@ use crate::chain::Plugins;
 use crate::records::a_run_begins_later_by;
 use crate::testing::{
     PLAN, PNG, QUEST, Scene, TOKEN, back_up_with, files, hidden_at_both_looks, on_the_path, scans,
-    script_written_by_a_shell, taken_for_an_image, write,
+    taken_for_an_image, write,
 };
 
 /// A line holding a token, as a record does that should be held back.
@@ -190,23 +190,14 @@ fn test_commits_an_attachment_no_look_reads_once_cleared_by_hand() {
 /// The scene's tools with a gitleaks that reads nothing it is given, and
 /// reports that it found nothing.
 fn gitleaks_that_reads_nothing(scene: &Scene) -> Tools {
-    let stand_in = scene.root().join("gitleaks-reads-nothing");
-    std::fs::create_dir_all(&stand_in).unwrap();
-    script_written_by_a_shell(
-        &stand_in.join("gitleaks"),
+    scene.gitleaks_stood_in(
+        "gitleaks-reads-nothing",
         &format!(
             "[ \"$1\" = dir ] || exec '{gitleaks}' \"$@\"\nbefore=\nfor word; do\n  \
              if [ \"$before\" = --report-path ]; then\n    printf '[]' > \"$word\"\n  fi\n  \
              before=$word\ndone",
             gitleaks = on_the_path("gitleaks").display(),
         ),
-    );
-    let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
-    let mut places = vec![stand_in];
-    places.extend(std::env::split_paths(&path));
-    scene.tools.with(
-        "PATH",
-        std::env::join_paths(places).unwrap().to_str().unwrap(),
     )
 }
 

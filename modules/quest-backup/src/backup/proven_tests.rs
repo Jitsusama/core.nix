@@ -15,7 +15,7 @@ use crate::memory::memory_statements;
 use crate::records::a_run_begins_later_by;
 use crate::testing::{
     OTHER, PLAN, QUEST, RSCH, Scene, TOKEN, back_up_with, files, hashed, hidden_at_both_looks,
-    on_the_path, scans, script_written_by_a_shell, taken_for_an_image, write,
+    on_the_path, scans, taken_for_an_image, write,
 };
 
 const HELD_DUMP: (&str, Problem) = ("memory/facts.sql", Problem::Secret);
@@ -193,10 +193,8 @@ fn test_a_finding_is_laid_to_its_fact_deep_in_a_large_dump() {
 /// The scene's tools with a gitleaks that says of anything it finds on
 /// the second line of a file that it is on the first.
 fn gitleaks_a_line_out(scene: &Scene) -> Tools {
-    let stand_in = scene.root().join("gitleaks-a-line-out");
-    fs::create_dir_all(&stand_in).unwrap();
-    script_written_by_a_shell(
-        &stand_in.join("gitleaks"),
+    scene.gitleaks_stood_in(
+        "gitleaks-a-line-out",
         &format!(
             "'{gitleaks}' \"$@\" || exit $?\nbefore=\nfor word; do\n  \
              if [ \"$before\" = --report-path ]; then\n    \
@@ -205,13 +203,6 @@ fn gitleaks_a_line_out(scene: &Scene) -> Tools {
              before=$word\ndone",
             gitleaks = on_the_path("gitleaks").display(),
         ),
-    );
-    let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
-    let mut places = vec![stand_in];
-    places.extend(std::env::split_paths(&path));
-    scene.tools.with(
-        "PATH",
-        std::env::join_paths(places).unwrap().to_str().unwrap(),
     )
 }
 

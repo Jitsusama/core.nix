@@ -356,16 +356,30 @@ impl Scene {
         (counted, runs)
     }
 
+    /// The scene's tools with `lines` as their gitleaks: a script in a
+    /// folder of the scene's own, named `folder`, first on their PATH.
+    pub fn gitleaks_stood_in(&self, folder: &str, lines: &str) -> Tools {
+        let stand_in = self.root().join(folder);
+        fs::create_dir_all(&stand_in).unwrap();
+        script_written_by_a_shell(&stand_in.join("gitleaks"), lines);
+        let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
+        let mut places = vec![stand_in];
+        places.extend(std::env::split_paths(&path));
+        self.tools.with(
+            "PATH",
+            std::env::join_paths(places).unwrap().to_str().unwrap(),
+        )
+    }
+
     /// The scene's tools with a stand-in for gitleaks that keeps a copy of
     /// what each scan is given, a numbered folder a scan in the folder
     /// returned, and the threads it was told to take in `threads` beside
     /// them, then runs gitleaks' own.
     pub fn scans_kept(&self) -> (Tools, PathBuf) {
-        let stand_in = self.root().join("gitleaks-kept");
-        let kept = stand_in.join("scans");
+        let kept = self.root().join("gitleaks-kept/scans");
         fs::create_dir_all(&kept).unwrap();
-        script_written_by_a_shell(
-            &stand_in.join("gitleaks"),
+        let tools = self.gitleaks_stood_in(
+            "gitleaks-kept",
             &format!(
                 "kept='{kept}'\nif [ \"$1\" = dir ]; then\n  number=$(ls \"$kept\" | wc -l)\n  \
                  cp -R \"$2\" \"$kept/$((number + 0))\"\n  \
@@ -374,13 +388,6 @@ impl Scene {
                 kept = kept.display(),
                 gitleaks = on_the_path("gitleaks").display(),
             ),
-        );
-        let path = std::env::var_os("PATH").expect("a PATH to find the tools on");
-        let mut places = vec![stand_in];
-        places.extend(std::env::split_paths(&path));
-        let tools = self.tools.with(
-            "PATH",
-            std::env::join_paths(places).unwrap().to_str().unwrap(),
         );
         (tools, kept)
     }
