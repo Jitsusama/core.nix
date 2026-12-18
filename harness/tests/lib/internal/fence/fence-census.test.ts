@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installHost } from "../../../../lib/core/session/index.ts";
+import { sayBegun } from "../../../../lib/internal/fence/fence-begun.ts";
 import {
 	type CensusPlace,
 	censusHolds,
@@ -761,6 +762,58 @@ describe("the fence's census", () => {
 			],
 			["claimed", "no command running; its environment asks fence"],
 		]);
+	});
+
+	it("says beside a session the why its starter began it with none by, and lifts its fence as its pi does", () => {
+		const begun = join(root, "begun");
+		const declared = { PI_SANDBOX: "fence", PI_FENCE_DECLARED: "1" };
+		const pi = {
+			parent: 1,
+			name: "node",
+			mounts: MACHINE,
+			noNewPrivs: 0,
+		} as const;
+		// One an agent started with none, one begun again with none, and
+		// one fenced by default whose starter said nothing.
+		lay({ pid: 100, ...pi, env: {} });
+		lay({ pid: 200, ...pi, env: declared, argv: ["pi", "--session", TWO] });
+		lay({ pid: 300, ...pi, env: declared, argv: ["pi", "--session", THREE] });
+		sayBegun(
+			ONE,
+			{ fence: "none", why: "drives the browser", by: "TERN01" },
+			begun,
+		);
+		sayBegun(TWO, { fence: "none", why: "gcloud as the person" }, begun);
+		sayBegun(THREE, { fence: "default", by: "TERN01" }, begun);
+		const census = fenceCensus({
+			...place([
+				presence(ONE, 100, { fence: "none" }),
+				presence(TWO, 200, { fence: "none" }),
+				presence(THREE, 300, { fence: "fence" }),
+			]),
+			begun,
+		});
+		expect(census.rows.map((row) => [row.judged, row.why, row.none])).toEqual([
+			[
+				"unfenced",
+				"its environment runs commands as they are",
+				"drives the browser (TERN01)",
+			],
+			[
+				"unfenced",
+				"its environment runs commands as they are, PI_SANDBOX=fence lifted",
+				"gcloud as the person",
+			],
+			["claimed", "no command running; its environment asks fence", undefined],
+		]);
+		const lines = censusText(census).split("\n");
+		expect(lines[1]).toBe(
+			"unfenced  111111: its environment runs commands as they are; its starter began it with none: drives the browser (TERN01)",
+		);
+		expect(lines[2]).toContain(
+			"PI_SANDBOX=fence lifted; its starter began it with none: gcloud as the person",
+		);
+		expect(lines[3]).not.toContain("began it with none");
 	});
 
 	it("reads an idle session as fenced when the stage lists it, as its pi would", () => {

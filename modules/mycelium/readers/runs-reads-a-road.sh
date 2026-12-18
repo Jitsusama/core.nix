@@ -42,4 +42,6 @@ first=\"\$1\"
 [[ ${run[2]} == "$first" && ${run[3]} == "$word" && ${run[4]} == "$folder" && ${#run[@]} -eq 5 ]] ||
 	fail "the word's program doesn't read $folder as $word: ${run[*]}"
 
-bash "$cases" "${run[1]}"
+# A path that holds nothing: the program is held to what it was
+# packaged with.
+bash "$cases" "${run[1]}" /var/empty

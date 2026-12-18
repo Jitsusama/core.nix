@@ -904,8 +904,10 @@ On a cell's page as the daemon makes it today:
 - Footprint says what the cell uses of its machine, as its machine's
   node counts it (What a Cell Uses, below): the processor it keeps busy
   and the memory it holds on the part, then Processor, Memory, Disk and
-  Processes under it. Its Trees, Its Log and Traffic have no source yet
-  and say "…".
+  Processes under it, then Its Trees and Its Log, which say what its
+  node says they hold, and Traffic, which says "not counted": nothing
+  on its machine counts one cell's traffic apart, and its drawer says
+  so.
 - Context Rebuilt says what spend-watch says rebuilding the cell's
   context cost today ("$1.20"), read by one function for the page and
   the cell's drawer. It is "none" where the watch's book of today
@@ -1167,7 +1169,24 @@ every day since the boot, and each count is its interface's own: one
 made again since, or a way out the machine took up since, counts from
 nought, so the figure falls short by what went before. It says "…" of
 a machine that says no boot (a Mac, an older node), one out of reach,
-and one up under a day, which has had no day to say. Health says
+and one up under a day, which has had no day to say. Agents' Slice
+says the cores the agents' slice keeps busy and the memory it holds:
+of this machine as the daemon reads it, and of another as its node's
+record says it (`agents_slice`: `at`, `cpu_usec`, `memory_bytes`). A
+rate takes two readings no more than five minutes apart, so the first
+says "… · 14.2 GB" and its drawer says why. A reading its record's own
+measure has left more than five minutes behind is of then and isn't
+said. A machine whose node says no slice of now says "…", and its
+drawer says its node is older than the figure, its machine keeps no
+such slice, or what it says is old or in a shape that isn't read here. What Holds Disk says the
+parts its node says hold it (`disk_uses`: `at`, `whole`, `parts` of
+`name` and `bytes`), the largest first and the rest last ("work trees
+369 GB · the store 134 GB · session logs 56.0 GB · the rest 12.0
+GB"). Where the measure was cut short (`whole` false) each part but
+the rest wears a plus and the drawer says a part may hold more than is
+said and the rest less. `disk_uses` in a shape that isn't read here
+says "…", and its drawer says that. A machine whose node says none says "…", and its
+drawer says its node is older than the figure. Health says
 its reach or what it is short of and, under it, when it was last
 measured, its last step with when, and the commits it runs.
 Its names are Name and System. Its acts are Start a Session Here and
@@ -1193,7 +1212,20 @@ places say it, through one function, so none says other than another:
   ("200% of a core", "2.00 GB", the processor kept longer), and under it
   Processor ("200% of a core", a share of one core), Memory ("2.00 GB",
   "3.50 GB at its peak"), Disk ("12.0 MB read a minute", "3.00 MB
-  written a minute") and Processes ("19"), each copied as one line. The
+  written a minute") and Processes ("19"), each copied as one line.
+  Its Trees says what the work trees its session holds take on disk
+  (`uses.trees`: "3.20 GB"), and "3.20+ GB" where its machine's
+  measure of them was cut short (`whole` false), a floor its drawer
+  says is one.
+  Its Log says the size of its session's log (`uses.log_bytes`: "12.4
+  MB"). A node that says neither is older than both figures, and one
+  that says the log and no trees says no measure of them that is read
+  here: each says
+  "…" and its drawer says which. `trees` or `log_bytes` in a shape that
+  isn't read here costs that figure alone. An ended cell's trees and
+  its log say "not counted": its node says nothing of a cell that has
+  ended, and what it left is counted in its machine's work trees and
+  session logs. The
   part's drawer (Peek) says why a figure isn't said, where one isn't, and
   Measured Over ("the last 5 seconds"), and folds away Processes and
   Counted Since, the moment its counts began. A part with none of these
@@ -1561,7 +1593,9 @@ of the queues there are. Traffic sums the same way what each machine
 that says any carries a day, as a machine's page says it, and "…"
 where none does, so it falls for a day when a machine boots; the
 top's Footprint row says it third, only where a machine says any.
-What holds disk on another machine has no source yet and says "…".
+In `footprint/disk` each machine says last the part that holds the
+most of its disk, the rest among them, as its node last said it
+("work trees 369 GB"), and "…" where its node says none.
 Disk says last what the disks
 no machine uses cost an hour ("loose disks about $0.80 an hour"),
 where rent says they cost anything; rent counts no such disks, so no

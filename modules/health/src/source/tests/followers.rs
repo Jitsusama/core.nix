@@ -16,7 +16,7 @@ fn alive(pid: &str) -> bool {
 }
 
 /// The process each of `count` followers says it is, as its first line.
-fn pids_of(heard: &mpsc::Receiver<Option<String>>, count: usize) -> Vec<String> {
+pub(super) fn pids_of(heard: &mpsc::Receiver<Option<String>>, count: usize) -> Vec<String> {
     (0..count)
         .map(|_| {
             heard
@@ -124,6 +124,18 @@ fn held_by_followers_that_wont_end() -> Result<Duration, mpsc::RecvTimeoutError>
     let took = waited.recv_timeout(WRITES_WITHIN + Duration::from_secs(300));
     drop(held);
     took
+}
+
+#[test]
+fn followers_no_beat_holds_are_not_waited_for_as_health_ends() {
+    // As a Mac's, which say each line as it's written, so a stop has
+    // nothing of theirs to hear out, and is told so rather than made to
+    // drain what a follower still running could go on sending.
+    let followers = Followers::default();
+    assert!(
+        !followers.heard_out(),
+        "followers no beat holds were waited for"
+    );
 }
 
 #[test]

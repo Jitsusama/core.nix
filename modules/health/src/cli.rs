@@ -207,8 +207,8 @@ pub fn day_in(into: &Path, date: &str) -> Result<Day, Failure> {
 }
 
 /// How long today's file may go unwritten before `health` says so. A
-/// running daemon writes it every half minute, since it minds memory at
-/// each look, so this long means its writes fail, as on a full disk, or
+/// running daemon writes it every half minute, since it counts the defunct
+/// at each look, so this long means its writes fail, as on a full disk, or
 /// it isn't running. A machine just woken is said so too until health's
 /// first look, within half a minute, since the file's clock went on.
 const STALE_AFTER: Duration = Duration::from_mins(3);

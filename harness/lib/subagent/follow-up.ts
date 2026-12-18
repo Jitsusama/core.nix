@@ -141,6 +141,7 @@ export function wrapUpAsked(
 		| "systemPrompt"
 		| "isolated"
 		| "ignoreProject"
+		| "namedExtensionsOnly"
 		| "autoResume"
 		| "wrapUpReserveMs"
 		| "timeoutMs"
@@ -158,6 +159,7 @@ export function wrapUpAsked(
 		// A fenced session's child reopened is still one whose folder's
 		// `.pi` a fenced command may have written.
 		ignoreProject: options.ignoreProject,
+		namedExtensionsOnly: options.namedExtensionsOnly,
 		resumeSessionPath: sessionPath,
 		...(extraExtensions.length > 0 ? { extraExtensions } : {}),
 		...(extraSkills.length > 0 ? { extraSkills } : {}),
@@ -315,6 +317,7 @@ export async function dispatchResume(
 		systemPrompt: options.systemPrompt,
 		isolated: options.isolated,
 		ignoreProject: options.ignoreProject,
+		namedExtensionsOnly: options.namedExtensionsOnly,
 		resumeSessionPath: sessionPath,
 		...(extraExtensions.length > 0 ? { extraExtensions } : {}),
 		...(extraSkills.length > 0 ? { extraSkills } : {}),

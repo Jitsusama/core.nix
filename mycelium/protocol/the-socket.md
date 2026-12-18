@@ -1114,8 +1114,11 @@ longer, and a session let go so whose presence is read again,
 failing still, is said anew. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
-no node's judging of them (A Link), and a stub of a session, which
-says only who it is, says no mission.
+no node's judging of them (A Link). A stub of a session says its
+mission only where that is one of this shape, as its session said
+it, and the node it lands on judges it as any other; a stub from a
+node from before this, one of a session on a quest kept home and
+one passed on of another machine's session say none.
 
 A reader takes a record's `mission` and never `presence.mission`,
 which is the unjudged word: a record's `presence` is its session's
@@ -4869,7 +4872,11 @@ for each day of the machine's calendar, so a monitor can judge how well
 work was placed and a replay can place it again under other weights:
 `at`, `start` (whether it was a start, or an ask to start answered
 here), the `work`, every machine's facts as placing read them
-(`machines`), each machine's `loads` (`sessions`, `placed` starts
+(`machines`; of work that needs a machine by name the line says the
+machines named alone, here, in `loads` and among those refused, and
+of such work that started nothing in how each was `judged` and which
+were passed too, since it could go to no other),
+each machine's `loads` (`sessions`, `placed` starts
 beyond what its room says and, where runs it placed there still count
 any, their `cores` and the GiB of their `memory`), and the `decision`:
 the `placement`
@@ -4892,9 +4899,10 @@ is judged in hindsight by `preferred`, how many each machine met.
 A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
-`"Takes"`, is kept at most once a minute, by its `at`, since each
-line holds every machine's facts and a busy node is asked thousands
-of times an hour; work placed to start or to run is kept each time.
+`"Takes"`, is kept at most once a minute, by its `at`, since a
+line of work that names no machine holds every machine's facts and
+a busy node is asked thousands of times an hour; work placed to
+start or to run is kept each time.
 An ask to start or to run that is placed nowhere is kept at most
 once a minute too, since one held for a machine that is gone is
 asked again each minute; any ask placed nowhere is counted apart
