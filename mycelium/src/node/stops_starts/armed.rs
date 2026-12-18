@@ -149,6 +149,10 @@ pub(super) enum Armed {
     /// A file that isn't taken, or couldn't be read at this look,
     /// and why: the node acts on nothing.
     Untaken(String),
+    /// The file is taken and the one beside it that names the
+    /// placers isn't, and why ([`super::listed_by`]): the node acts
+    /// on nothing.
+    Unlisted(String),
     /// The machines the node may stop, none where it names none.
     On(May),
 }
@@ -177,7 +181,7 @@ impl Arming {
     pub(super) fn take(&mut self, read: Armed) -> (Option<May>, Option<String>) {
         let now = match read {
             Armed::Off => None,
-            Armed::Untaken(why) => Some(Err(why)),
+            Armed::Untaken(why) | Armed::Unlisted(why) => Some(Err(why)),
             Armed::On(names) => Some(Ok(names)),
         };
         let may = now.as_ref().and_then(|now| now.as_ref().ok().cloned());

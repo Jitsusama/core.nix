@@ -401,3 +401,46 @@ fn a_node_that_stands_down_from_stops_says_the_machine_it_is_to_empty_is_due() {
         "wanted skiff, which heron stops and starts before, to say osprey is due to it"
     );
 }
+
+// A machine the look read past for its placer's list, or for its
+// boot, says that: read by the count alone it said that the watch
+// counts no one fewer, or counts one of another machine, and a
+// reader of the day's file was told nothing of what kept it.
+#[test]
+fn a_machine_the_look_read_past_as_listed_or_booted_says_so() {
+    let whys = |last: u64, past: &Passes| {
+        let (mut looking, began) = (Looking::default(), Instant::now());
+        let armed = may(&["kestrel", "osprey"]);
+        let mut said = Vec::new();
+        for minute in 0..=last {
+            let reading = one_fewer(minute, osprey_first(0, Some(0)));
+            let weighing = Weighing::of(&reading).past(past);
+            let now = began + LOOKS_EVERY * u32::try_from(minute).expect("a few looks");
+            let (line, _) = looking.look("skiff", &alone(), reading, now);
+            said = looking.whys(&line, &armed, &weighing);
+        }
+        let said = serde_json::to_value(said).expect("what it says of them");
+        said[0].clone()
+    };
+    let passed = |why: Why| -> Passes {
+        let own = ("skiff".to_owned(), Why::Own);
+        [("kestrel".to_owned(), why), own].into_iter().collect()
+    };
+    for (last, counted) in [(8, "no one fewer"), (11, "one fewer of osprey")] {
+        assert_eq!(
+            whys(last, &passed(Why::Listed)),
+            json!({"machine": "kestrel", "sessions": 3, "why": "listed"}),
+            "a placer lists kestrel while the watch counts {counted}"
+        );
+        assert_eq!(
+            whys(last, &passed(Why::Booted)),
+            json!({"machine": "kestrel", "sessions": 3, "why": "booted"}),
+            "kestrel booted lately while the watch counts {counted}"
+        );
+    }
+    assert_eq!(
+        whys(11, &passed(Why::Unarmed)),
+        json!({"machine": "kestrel", "sessions": 3, "why": "another", "of": "osprey"}),
+        "one passed for another reason says what it said"
+    );
+}
