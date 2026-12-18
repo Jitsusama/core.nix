@@ -29,7 +29,11 @@
  * this machine, any hypha's: a file older than
  * {@link START_COMES_WITHIN_MS} is a session whose start did not
  * follow, and it is detached as its own end would have detached it,
- * only where its list still names the process that left. Under a lay
+ * only where its list still names the process that left. The time is
+ * counted from the machine's boot where that is the later: a machine
+ * stopped with its sessions between an end and a start comes back with
+ * every file as old as its stop was long, and the first session back
+ * would detach each of the others moments before its own start. Under a lay
  * a node starts its machine's seats one after another, so the next
  * start is seconds or minutes off. Until it comes, every reader that
  * asks after the process (`session-liveness.ts`) reads it gone, this
@@ -47,6 +51,10 @@ import {
 	captureSessionIdentity,
 	detachSessionIfOwner,
 } from "../../../lib/core/quest/lifecycle.ts";
+import {
+	type Booted,
+	machineBooted,
+} from "../../../lib/internal/machine/booted.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { atomicWriteFile } from "../../../lib/internal/quest/io.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
@@ -253,12 +261,17 @@ export function releaseAtEnd(
 }
 
 /**
- * Detach each session whose start never came: one whose file is older
- * than {@link START_COMES_WITHIN_MS} at `now`. A file that can't be
- * read as one goes too, since nothing can act on it. Answers the
- * sessions it detached.
+ * Detach each session whose start never came: one that at `now` has
+ * been awaited longer than {@link START_COMES_WITHIN_MS}, counted from
+ * its file's time or from when the machine `booted`, whichever is the
+ * later; a machine that won't say when it booted counts from the file
+ * alone. A file that can't be read as one goes too, since nothing can
+ * act on it. Answers the sessions it detached.
  */
-export function releaseStartsThatNeverCame(now: Date = new Date()): string[] {
+export function releaseStartsThatNeverCame(
+	now: Date = new Date(),
+	booted: Booted = machineBooted,
+): string[] {
 	let names: string[];
 	try {
 		names = readdirSync(startsAwaitedDir());
@@ -267,6 +280,7 @@ export function releaseStartsThatNeverCame(now: Date = new Date()): string[] {
 		return [];
 	}
 	const released: string[] = [];
+	const sinceBoot = booted() ?? 0;
 	for (const name of names) {
 		if (!name.endsWith(".json")) continue;
 		const session = name.slice(0, -".json".length);
@@ -275,9 +289,8 @@ export function releaseStartsThatNeverCame(now: Date = new Date()): string[] {
 			settled(session);
 			continue;
 		}
-		if (now.getTime() - Date.parse(awaited.at) <= START_COMES_WITHIN_MS) {
-			continue;
-		}
+		const awaitedSince = Math.max(Date.parse(awaited.at), sinceBoot);
+		if (now.getTime() - awaitedSince <= START_COMES_WITHIN_MS) continue;
 		if (detach(awaited)) released.push(awaited.session);
 		settled(awaited.session);
 	}

@@ -1896,8 +1896,11 @@ The start that follows takes that file once it has attached, which
 wrote this process over the one that left; one that came back on
 another hypha, or attached nothing, is detached then where it was
 listed. A start that never comes is detached by the next session
-to start on the machine, any hypha's, once its file is five minutes
-old, and only where the list still names the process that left.
+to start on the machine, any hypha's, five minutes after its end or
+after the machine's boot, whichever is the later, and only where
+the list still names the process that left. Counting from the boot
+keeps the first session back on a machine stopped for days from
+detaching each of the others moments before its own start.
 Until then a reader that asks after the process reads it gone
 (`at-the-tip.ts`, `reopen-sessions`, `session-audit`), and one that
 reads the list's word alone reads the session attached. An end
