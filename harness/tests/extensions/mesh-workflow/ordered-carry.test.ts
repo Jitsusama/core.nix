@@ -1,5 +1,5 @@
 /**
- * A carry an orchestrator orders: taken only when nothing of the
+ * A carry a session asks of itself: taken only when nothing of the
  * session's own would be lost, refused with its reason otherwise, and
  * never read as the person's carry (ISXEG8's conditions 3 and 4).
  */
@@ -31,11 +31,11 @@ import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/works
 import { createBoard } from "../../../lib/mesh/lease.ts";
 import { until } from "../../support/until.ts";
 
-const ORDER: OrderedCarry = {
-	to: "tern",
-	why: "its camera work needs the Mac",
-	by: "WCJQSG",
-};
+/** Where a carry goes and why, whoever chose it. */
+const CARRY = { to: "tern", why: "its camera work needs the Mac" };
+
+/** A carry the session asked of itself, as its inbox marks one. */
+const ORDER: OrderedCarry = { ...CARRY, by: "WCJQSG", itself: true };
 
 const HELD = "it holds a lease";
 
@@ -195,7 +195,7 @@ async function firstRefusalWriting() {
 }
 
 describe("an ordered carry", () => {
-	it("carries an idle session that holds nothing, then closes it, saying who ordered it and why", async () => {
+	it("carries an idle session that holds nothing, then closes it, saying who asked it and why", async () => {
 		const one = session();
 
 		await one.ordering.order(ORDER);
@@ -203,10 +203,10 @@ describe("an ordered carry", () => {
 		expect(one.refused).toEqual([]);
 		expect(one.did).toEqual([
 			"carry to tern",
-			"close: an ordered carry to tern by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to tern it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.told.join("\n")).toContain(
-			"Carried to tern, as WCJQSG ordered for its camera work needs the Mac",
+			"Carried to tern, as it asked itself for its camera work needs the Mac",
 		);
 	});
 
@@ -214,7 +214,7 @@ describe("an ordered carry", () => {
 	// the node's, on screen and in the journal, never as an order.
 	it("says a carry its machine's node chose as the node's, in every word it says of one, never as an order", async () => {
 		const eased: OrderedCarry = {
-			...ORDER,
+			...CARRY,
 			by: "node@skiff",
 			why: "skiff has stalled",
 		};
@@ -268,7 +268,7 @@ describe("an ordered carry", () => {
 		}
 	});
 
-	it("says an orchestrator's carry as its order, waiting and ended alike", async () => {
+	it("says its own carry as its asking, waiting and ended alike", async () => {
 		const order: OrderedCarry = { ...ORDER, by: "WCJQSG", why: "the Mac" };
 		const carried = session({ idle: false });
 		const ended = session({
@@ -288,11 +288,11 @@ describe("an ordered carry", () => {
 		await ending;
 
 		expect(carried.told).toContain(
-			"WCJQSG ordered this session carried to tern, for the Mac: letting the turn under way end first.",
+			"This session asked to be carried to tern, for the Mac: letting the turn under way end first.",
 		);
 		expect(ended.said).toEqual([
 			expect.stringContaining(
-				"] An ordered carry to tern by WCJQSG ended this run to go, then couldn't: it holds a lease.",
+				"] A carry to tern it asked of itself ended this run to go, then couldn't: it holds a lease.",
 			),
 		]);
 	});
@@ -306,7 +306,7 @@ describe("an ordered carry", () => {
 		});
 
 		await one.ordering.order({
-			...ORDER,
+			...CARRY,
 			by: "node@skiff",
 			why: "skiff has stalled",
 			refused: "whose node's carry it is can't be told",
@@ -330,7 +330,7 @@ describe("an ordered carry", () => {
 				}),
 		});
 		const refusing = one.ordering.order({
-			...ORDER,
+			...CARRY,
 			by: "node@skiff",
 			why: "skiff has stalled",
 		});
@@ -340,7 +340,7 @@ describe("an ordered carry", () => {
 
 		expect(one.did, "nothing carried while the refusal is written").toEqual([]);
 		expect(one.told.join("\n")).toContain(
-			"An ordered carry to tern by WCJQSG came while a refusal is being written, so it is left unanswered: its node may read that refusal as this one's, or waits out its time",
+			"A carry to tern it asked of itself came while a refusal is being written, so it is left unanswered: its node may read that refusal as this one's, or waits out its time",
 		);
 		written();
 		await refusing;
@@ -400,7 +400,7 @@ describe("an ordered carry", () => {
 				}),
 		});
 		const refusing = one.ordering.order({
-			...ORDER,
+			...CARRY,
 			put: new Date(put),
 			by: "node@skiff",
 			why: "skiff has stalled",
@@ -432,7 +432,7 @@ describe("an ordered carry", () => {
 				}),
 		});
 		const refusing = one.ordering.order({
-			...ORDER,
+			...CARRY,
 			put: new Date("2286-11-20T17:46:39.999Z"),
 			by: "node@skiff",
 		});
@@ -451,7 +451,7 @@ describe("an ordered carry", () => {
 	it("writes no refusal of a carry another machine's node names, saying it on screen", async () => {
 		const one = session({ start: 7_000 });
 		await one.ordering.order({
-			...ORDER,
+			...CARRY,
 			put: new Date(5_000),
 			by: "node@kestrel",
 			refused:
@@ -544,7 +544,7 @@ describe("an ordered carry", () => {
 		]);
 		expect(one.did, "its run goes on untouched").toEqual([]);
 		expect(one.told.join("\n")).toContain(
-			"refused an ordered carry to tern by WCJQSG: a work job is out",
+			"refused a carry to tern it asked of itself: a work job is out",
 		);
 		one.ordering.started();
 		one.ordering.turnEnded();
@@ -710,7 +710,7 @@ describe("an ordered carry", () => {
 		expect(one.refused).toEqual([HELD, HELD]);
 		expect(one.said, "taken up once, as the first order's").toEqual([
 			expect.stringContaining(
-				`An ordered carry to tern by WCJQSG ended this run to go, then couldn't: ${HELD}.`,
+				`A carry to tern it asked of itself ended this run to go, then couldn't: ${HELD}.`,
 			),
 		]);
 	});
@@ -882,7 +882,7 @@ describe("an ordered carry", () => {
 		await Promise.resolve();
 
 		await one.ordering.order({
-			...ORDER,
+			...CARRY,
 			by: "node@kestrel",
 			refused: "it names node@kestrel",
 		});
@@ -990,12 +990,12 @@ describe("an ordered carry", () => {
 			"a refusal written now would read as the live carry's to the node",
 		).toEqual([]);
 		expect(one.told.join("\n")).toContain(
-			"An ordered carry to tern by WM4KSZ came while a carry is under way",
+			"A carry to tern it asked of itself came while a carry is under way",
 		);
 		expect(one.did).toEqual([
 			"abort",
 			"carry to tern",
-			"close: an ordered carry to tern by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to tern it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 });

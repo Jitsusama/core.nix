@@ -5,7 +5,7 @@
 
 use super::*;
 
-/// What SSH said at each dial of one home's room, for four days.
+/// What SSH said at each dial of one home's machine, for four days.
 const SAID: &str = "Your account has expired; please contact your system administrator.";
 
 /// What a way in's error output that says [`SAID`] is read as.

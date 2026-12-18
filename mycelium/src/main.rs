@@ -143,6 +143,9 @@ mod bearing;
 mod made_said;
 #[path = "main/program_carries.rs"]
 mod program_carries;
+#[path = "main/watching.rs"]
+mod watching;
+use watching::WatchAsked;
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
@@ -1418,13 +1421,8 @@ enum Action {
     /// Each is a JSON line, the latest messages first.
     #[command(after_help = "Example:\n  mycelium watch quest.*")]
     Watch {
-        /// Which groups' messages, such as `quest.*`, or as the mesh
-        /// writes them: `@4UHC5Q`, `#quest/*`.
-        #[arg(default_value = ">", value_parser = Pattern::said)]
-        groups: Pattern,
-        /// How many of the latest messages come first.
-        #[arg(long, default_value_t = 20)]
-        recent: usize,
+        #[command(flatten)]
+        asked: WatchAsked,
         #[command(flatten)]
         lines: Lines,
     },
@@ -4163,10 +4161,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             )
         }
         Action::Watch {
-            groups,
-            recent,
+            asked,
             lines: Lines,
-        } => watch(&socket, groups, recent),
+        } => asked.watched(&socket, named.is_some()),
         Action::Machines { .. }
         | Action::Machine { .. }
         | Action::Holds(_)
@@ -4442,18 +4439,6 @@ fn not_held(dir: &Path, id: &str) -> io::Error {
         ),
     };
     io::Error::new(io::ErrorKind::NotFound, said)
-}
-
-/// Prints what the node says of `groups` as it says it, after the
-/// `recent` it already holds, until the node goes.
-fn watch(socket: &Path, groups: Pattern, recent: usize) -> io::Result<()> {
-    let mut client = Client::connect(socket)?;
-    let watch = mycelium::wire::Watch::of(Some(groups), recent);
-    print_line(&client.ask(&Request::Watch(watch))?)?;
-    while let Some(event) = client.next_event()? {
-        print_line(&event)?;
-    }
-    Ok(())
 }
 
 /// `realm`, once it reads as one. A realm names a socket and goes into the
@@ -12893,9 +12878,8 @@ mod tests {
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>(),
-                    Some(Action::Messages { groups, .. } | Action::Watch { groups, .. }) => {
-                        vec![groups.to_string()]
-                    }
+                    Some(Action::Messages { groups, .. }) => vec![groups.to_string()],
+                    Some(Action::Watch { asked, .. }) => vec![asked.groups.to_string()],
                     _ => panic!("{words:?} names no group"),
                 })
                 .map_err(|error| error.kind())

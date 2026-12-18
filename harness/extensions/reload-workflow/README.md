@@ -581,15 +581,30 @@ loads the install and the install is `main`.
     conversation was made), it stays as it was and the ask is
     dropped, said as a finding with the check's own words and what
     would satisfy it (`kept-said.ts` `askedMends`).
-  - Where something that passes holds it (a run, a command out, a
-    prompt, its person at its window), it says so once, naming it,
-    and goes by itself at the first look or run's end that loses
-    nothing. A run that gives way to something named is said once
-    more. An ask stands a day, and through two quits that didn't
-    hold; then it is dropped and said so.
+  - Where something that passes holds it (a run, a fleet or a
+    round out, a prompt, its person at its window), it says so
+    once, naming it, and goes by itself at the first look or run's
+    end that loses nothing. A run that gives way to something named
+    is said once more. An ask stands a day, and through two quits
+    that didn't hold; then it is dropped and said so.
+  - It waits on no background command. On 17 December eighteen
+    sessions were each asked to stop their timers and watchers by
+    hand before such a start could go; nine then had no turn for
+    forty minutes in which to lay them again. So just ahead of its
+    quit the seat asks the job workflow to stop each command its
+    session has out (`stopForStart`,
+    `lib/internal/session/restart-carries.ts`), and writes each,
+    with its command whole and when it was begun, in its
+    `reload-restarting` entry beside who asked. The pi that start
+    makes says them to its session once, as a turn
+    (`stopped-said.ts`), for it to lay again what it still needs;
+    a start that stopped nothing takes no turn. A seat whose quit
+    then didn't hold tells its session at once. A harness laid
+    stops nothing, and waits a command out as before.
   - As it quits it says that every check passed, the session and
-    the folder it begins in, and what it has out that the start
-    takes up. It goes whatever harness is laid, on the one its
+    the folder it begins in, what it has out that the start takes
+    up, and which commands it stopped. It goes whatever harness is
+    laid, on the one its
     node's link leads to, and waits no place in a spread: whoever
     asks several seats paces them.
   - The start that follows tells the asker it is back, with the

@@ -272,14 +272,16 @@ steer, or nothing. What the answer is read as:
   said in the log once a file, as `mesh-answer-vouched`: which node
   vouched it (`link`, a worker's on the session's link, or `socket`,
   this machine's own), the `at` and `surface` that node proved, no
-  surface where it proved his own login, and the `talk` the answer
-  names; never what it answered. So a pick taken as his is read from
+  surface where it proved his own login, the `talk` the answer
+  names and the `approval` it was given to, where it was given to
+  one; never what it answered. So a pick taken as his is read from
   an entry, not from the log's silence. It says the answer was read
   as his, not which ask took it.
 - **Nothing**, from a node that knows the word: its words reach the
   session under the harness's header, as a writer's nobody vouches
   for, and its act is not taken; the session is told which act lay
-  there. The log says so once a file, as `mesh-steer-unvouched`. An
+  there. The log says so once a file, as `mesh-steer-unvouched`,
+  naming the `approval` an answer was given to. An
   answer so read is turned back as well: it may be his own pick, on
   a steer whose mark was lost on its way, so its talk is marked
   failed, with a why that says it still waits and to answer it

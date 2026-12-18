@@ -303,7 +303,7 @@ fn an_address_a_letter_too_long_or_holding_another_byte_is_given_no_words_to_typ
 }
 
 /// The node answers a sprout only once a session of it is present,
-/// which may be minutes where a room cuts a tree first, so the
+/// which may be minutes where an agents' machine cuts a tree first, so the
 /// command says what it waits on before it asks: a node that holds
 /// its answer until that line is read still hears it read.
 #[test]
@@ -514,9 +514,9 @@ fn a_sprout_asked_for_no_repository_says_last_what_opens_it() {
     );
 }
 
-/// A room's launcher begins each session with no tree in its sessions'
-/// account's home, and its node can't make a folder there. So a sprout
-/// with no repository that lands on one begins in that home, and its
+/// An agents' machine's launcher begins each session with no tree in its
+/// sessions' account's home, and its node can't make a folder there. So a
+/// sprout with no repository that lands on one begins in that home, and its
 /// asker is told so in words that are true of it: the folder asked
 /// wasn't one that machine lacked, and no guard ends the session.
 #[test]

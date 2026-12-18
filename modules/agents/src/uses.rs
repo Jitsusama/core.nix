@@ -132,15 +132,44 @@ pub struct Answer {
     pub heard: Instant,
     /// Each session it listed; none where it didn't answer.
     pub said: Option<HashMap<String, Listed>>,
-    /// The words it refused the ask in, where it did: only an ask of
-    /// another machine is refused (`uses_far.rs`).
+    /// The words another machine's node refused the ask in, where it
+    /// did (`uses_far.rs`).
     pub refused: Option<String>,
+    /// Why it lists nothing, where it lists nothing and no node
+    /// refused: what became of the ask at this machine's node, which
+    /// every ask goes through.
+    pub failed: Option<Failed>,
+}
+
+/// What became of an ask that brought no list. Its words for a drawer
+/// are the vocabulary's, and what the node or the system said of it is
+/// the journal's alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failed {
+    /// This machine's node couldn't be reached.
+    Unreached,
+    /// This machine's node didn't answer in time.
+    Silent,
+    /// An answer came, in no shape read here.
+    Misshapen,
+}
+
+impl Failed {
+    /// What became of an ask the node left `unanswered`.
+    #[must_use]
+    pub(crate) fn of(unanswered: &sprout::Unanswered) -> Self {
+        match unanswered {
+            sprout::Unanswered::Unreached(_) => Self::Unreached,
+            sprout::Unanswered::Silent => Self::Silent,
+        }
+    }
 }
 
 impl Answer {
     /// What this machine's node replied to `Sessions`, heard at `heard`:
     /// read from the reply's own JSON, since a reader of an older shape
-    /// drops the key unseen.
+    /// drops the key unseen. No reply is a node that didn't answer in
+    /// time, until its reader says what became of the ask.
     #[must_use]
     pub fn of(reply: Option<&Value>, heard: Instant) -> Self {
         let sessions = reply.and_then(|reply| reply["Ok"]["Sessions"].as_array());
@@ -151,11 +180,17 @@ impl Answer {
             });
             listed.collect()
         });
+        let failed = match (reply, &said) {
+            (_, Some(_)) => None,
+            (Some(_), None) => Some(Failed::Misshapen),
+            (None, None) => Some(Failed::Silent),
+        };
         Self {
             machine: String::new(),
             heard,
             said,
             refused: None,
+            failed,
         }
     }
 }
@@ -278,8 +313,15 @@ pub enum Unread {
     /// It runs on another machine, whose node is asked of it only
     /// while the launcher shows the cell, and isn't now.
     Far,
-    /// Its machine's node hasn't answered, or not lately.
-    Unanswered,
+    /// Its machine's node is asked and nothing of its answer is in
+    /// hand yet: the reader rests while no place shows a hold, so the
+    /// first making of one is ahead of its first reading.
+    Asked,
+    /// Its machine's node answered lately and lists no such session,
+    /// as of one begun since.
+    Unnamed,
+    /// The last ask brought no list, for this.
+    Failed(Failed),
     /// Its machine's node answers and says no session's, as one from
     /// before it counted them does.
     Older,
@@ -324,7 +366,7 @@ impl Uses {
 /// How a node last answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stood {
-    Unanswered,
+    Unanswered(Failed),
     /// It answered, and said no session's.
     Silent,
     Says,
@@ -374,6 +416,7 @@ impl Told {
             heard,
             said,
             refused,
+            failed,
         } = answer;
         let life = self.life(&machine);
         match refused {
@@ -385,7 +428,8 @@ impl Told {
             listed.any(|one| matches!(one, Listed::Used(_)))
         };
         let stood = match &said {
-            None => Stood::Unanswered,
+            // One that lists nothing and says no why never came.
+            None => Stood::Unanswered(failed.unwrap_or(Failed::Silent)),
             Some(said) if says(said) => Stood::Says,
             Some(_) => Stood::Silent,
         };
@@ -532,10 +576,17 @@ impl Told {
             // and one from before it counted them refuses the ask.
             (Some(false), Some(Stood::Silent)) if !here || mac() => Uses::Absent(Absent::Unscoped),
             (Some(false), Some(Stood::Silent)) => Uses::Unread(Unread::Older),
-            // Its node hasn't answered, or not since it last listed the
-            // session, or hasn't listed it yet, as one begun since; or
-            // it is another machine's, asked and still to answer.
-            (_, None | Some(Stood::Unanswered)) | (None, _) => Uses::Unread(Unread::Unanswered),
+            // Nothing its node said lately is in hand: it is asked,
+            // and its answer is still to come.
+            (_, None) => Uses::Unread(Unread::Asked),
+            (_, Some(Stood::Unanswered(failed))) => Uses::Unread(Unread::Failed(failed)),
+            // Another machine's node says only what was asked of it:
+            // its last answer was of other cells, and this one's is
+            // still to come.
+            (None, _) if !here => Uses::Unread(Unread::Asked),
+            // This machine's node answered, and hasn't listed it, as
+            // one begun since.
+            (None, _) => Uses::Unread(Unread::Unnamed),
         }
     }
 }
@@ -584,7 +635,12 @@ pub fn read_while_wanted(node: &Path, wanted: &Arc<Wanted>, tell: impl Fn(Answer
             }
             failed = why;
         }
-        if !tell(Answer::of(reply.as_ref().ok(), Instant::now())) {
+        // What became of the ask is said beside the mark, in a drawer.
+        let mut answer = Answer::of(reply.as_ref().ok(), Instant::now());
+        if let Err(unanswered) = &reply {
+            answer.failed = Some(Failed::of(unanswered));
+        }
+        if !tell(answer) {
             return;
         }
         std::thread::sleep(PACE);

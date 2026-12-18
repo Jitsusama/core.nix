@@ -1,10 +1,10 @@
-//! A room's ask that says the fence each unit's cell runs in there,
-//! as the end of a link to a room this node made hands it: a unit of
-//! a cell in an agent's fence or none is told where the table names
-//! it, and one of a strict cell, or with no fence said, only where
-//! the table opens it to every cell, as every unit was before a
-//! room said any. And one its source says stays on this machine is
-//! shut to a room whatever fence it says.
+//! An agents' machine's ask that says the fence each unit's cell runs in
+//! there, as the end of a link to a machine this node made hands it: a unit
+//! of a cell in an agent's fence or none is told where the table names it,
+//! and one of a strict cell, or with no fence said, only where the table
+//! opens it to every cell, as every unit was before a machine said any. And
+//! one its source says stays on this machine is shut to a machine whatever
+//! fence it says.
 
 use super::machines::{OSPREY, SKIFF, asked_by_its_link, asked_under, opening};
 use super::*;
@@ -86,8 +86,8 @@ async fn a_unit_home_reads_is_told_to_a_machines_cell_whatever_fence_it_runs_in(
 }
 
 // A cell that runs strictly fenced reads strangers' text, so home
-// tells it no more on a room than it would here: only what its table
-// opens to every cell, as before a room said any fence.
+// tells it no more on an agents' machine than it would here: only what its
+// table opens to every cell, as before a machine said any fence.
 #[tokio::test]
 async fn a_unit_asked_for_a_machines_strict_cell_is_told_only_where_open_to_every_cell() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -118,8 +118,8 @@ async fn a_unit_asked_for_a_machines_strict_cell_is_told_only_where_open_to_ever
 /// A unit home's table names in no list, in these tests.
 const KAYAK: &str = "changes/git.example/jsama/kayak";
 
-// A room's word of a loose fence reaches only what home's table names:
-// a unit it names nowhere is shut however loosely its cell runs.
+// An agents' machine's word of a loose fence reaches only what home's table
+// names: a unit it names nowhere is shut however loosely its cell runs.
 #[tokio::test]
 async fn a_unit_home_names_nowhere_is_shut_to_a_machines_cell_however_loose() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -138,8 +138,8 @@ async fn a_unit_home_names_nowhere_is_shut_to_a_machines_cell_however_loose() {
     }
 }
 
-// A unit home's table opens to an agent's fence is told to a room's
-// cell said to run in one, or in none.
+// A unit home's table opens to an agent's fence is told to an agents'
+// machine's cell said to run in one, or in none.
 #[tokio::test]
 async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -189,7 +189,7 @@ fn asks_of_typed(
 async fn a_unit_its_source_says_stays_is_shut_to_a_machine_at_every_fence_and_kept_for_none() {
     let (stays, held_open) = ("typed/kestrel/AB12CD", "typed/skiff/EF34GH");
     // Open to every cell, so nothing but the source's word shuts it
-    // to a room at any fence.
+    // to an agents' machine at any fence.
     let table = json!({"open": ["typed/kestrel", "typed/skiff"], "sources": {"typed": {
         "units": [[["kestrel", "skiff"], "id"]],
         "fields": {"at": "time", "chars": "count"},
@@ -209,7 +209,7 @@ async fn a_unit_its_source_says_stays_is_shut_to_a_machine_at_every_fence_and_ke
     let shared = asked_under(dir.path(), &table);
     let tray = &shared.sensing.tray;
     // A cell here senses what is typed here, so the line is held on
-    // this node as the room asks.
+    // this node as the machine asks.
     tray.stand(&one(&["typed/kestrel"]), 1_000);
     let taken = tray.found("typed", &[line(stays)], 2_000);
     assert_eq!(
@@ -236,7 +236,7 @@ async fn a_unit_its_source_says_stays_is_shut_to_a_machine_at_every_fence_and_ke
         );
     }
 
-    // A node no cell senses anything on, asked by a room at the
+    // A node no cell senses anything on, asked by an agents' machine at the
     // loosest fence of one unit that stays and one that doesn't.
     let far = tempfile::tempdir().expect("a folder");
     let shared = asked_under(far.path(), &table);

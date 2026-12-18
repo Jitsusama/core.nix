@@ -1,5 +1,5 @@
-//! The file of the seats by either of its names: which of the two a
-//! node reads, which it writes, and what it makes of one it can't read.
+//! The file of the places by either of its names: which of the two a node
+//! reads, which it writes, and what it makes of one it can't read.
 
 use std::fs;
 use std::path::Path;

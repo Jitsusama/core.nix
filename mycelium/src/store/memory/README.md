@@ -22,4 +22,7 @@ it is:
   link is admitted.
 - `reads.rs`: how a test holds the reads of its messages, every one or
   one message's alone, fails one, hears each begin and counts how many
-  were under way at once.
+  were under way at once; and how it hears which thread a listing of
+  the messages held, or a keeping of what is held back, is made on,
+  fails either as one whose task is lost does, and holds the keeping
+  until it lets it go.

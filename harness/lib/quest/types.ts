@@ -207,12 +207,6 @@ export interface QuestFrontMatter {
 	 */
 	orchestrator?: boolean;
 	/**
-	 * The quest a README from before the orchestrator's mark was retired
-	 * names above this one. It places nothing: a carry takes the README
-	 * it names along (internal/carry/above.ts), and nothing else reads it.
-	 */
-	orchestratedBy?: string;
-	/**
 	 * Whether the quest is the person's steward: the live session that has
 	 * it loaded carries what needs the person from every quest below it,
 	 * up to the next quest below that is a steward too, and nothing else.

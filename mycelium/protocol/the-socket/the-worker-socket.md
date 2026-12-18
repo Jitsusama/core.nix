@@ -41,8 +41,12 @@ node's own socket says one for the node's account, and is answered
 as there, `{"Ok": {"Sent": {...}}}` with the message as kept or
 `{"Err": "why"}`: where the label is none or is not one the
 declaration gives that account, where it names a sender or a realm
-other than the node's, and where it is a hold, a pivot or for the
-whole machine, which a declared account's program never says.
+other than the node's, where it is a hold, a pivot or for the
+whole machine, which a declared account's program never says, and
+where it is a question that names a group, since such a question
+asks an answer of every session in the group at once: a program's
+question goes to peers by address, and what it says to a group is
+an fyi or a finding.
 `{"Watch": {"program", "since"?, "recent"?}}`, for a label of the
 account's own, is answered `{"Ok": "Watching"}` and takes the
 connection, which then hears what a session's watch hears (below),
@@ -62,7 +66,12 @@ account no more at the next ask. A process of the account the
 socket answers the sessions of that asks either, a `Send` that
 names a `program` beside its `from` or a `Watch` of a `program`, is
 refused in a line that says no session says as a program, which
-closes the connection.
+closes the connection. `mycelium send --program LABEL` asks the
+first and `mycelium watch --program LABEL` the second, each of
+this socket and only where `--socket` names it. The watch takes
+`--since` and `--recent` as the ask does and prints each line the
+socket says, as it says it, until the socket hangs up; a refusal
+is its failure in the socket's words, and it prints nothing then.
 
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":

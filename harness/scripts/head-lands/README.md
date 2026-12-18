@@ -14,6 +14,10 @@ them and what to do with each answer.
   wrote its yes on the head, and then the writer merges its own change.
   Run again for a head already laid, it lays nothing and waits for the
   same run, so a wait that ran out is taken up by running it again.
+  While it waits it says so in the road's folder, `waits/` and the
+  run's name, holding the pid of a live program named for the run: a
+  road that reads that file says nothing on the mesh of an end a
+  writer's own program is about to read.
 - `laid-run.sh`: the run it lays, as that run's `run.sh`, which runs
   on the run machine in its own folder. It runs the harness's whole gate (`../hgate-run.sh`, as
   origin's main holds it) at what git makes of main and the head,
@@ -38,10 +42,13 @@ git fetch -q origin main &&
 
 Neither program names a machine. A machine with a run road says where
 it lies, and what a run on its run machines begins with, in one file
-of its own, `~/.config/head-lands/machine.sh`: bash that `lay.sh`
-writes into each run ahead of the program, with a `# road FOLDER`
-line and a `# carried FOLDER` line among its comments. On a machine
-with no such file `lay.sh` ends 69 and lays nothing. The head of each
+of its own, `head-lands/machine.sh`: bash that `lay.sh` writes into
+each run ahead of the program, with a `# road FOLDER` line and a
+`# carried FOLDER` line among its comments. The machine's setup lays
+it for every account under `/etc/xdg`, and an account may lay its own
+under `~/.config`, which is read first. On a machine with neither
+`lay.sh` ends 69 and lays nothing; a writer whose machine has a run
+road and no file yet writes the account's own. The head of each
 program says its other settings: how long to wait, how many cores to
 ask for, and the repository.
 

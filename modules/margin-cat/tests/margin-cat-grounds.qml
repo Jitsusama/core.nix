@@ -214,11 +214,11 @@ QtObject {
             ["puppyPostingDroppingA", "puppyBearingDroppingA"]);
         const offers = stood(Mail.posed(Mail.DRAWN.sits, 76, "offering"), Mail.jaws(76, -2));
         const thud = Grounds.thuds(offers, { slowdown: 1, ends: 400 });
-        expect("landed, it's down on its haunches five frames, the letter it holds out two "
+        expect("landed, it's down on its haunches seven frames, the letter it holds out two "
             + "rows lower with its head, and then as it was",
             [thud.steps.length, thud.steps[0].stands.puppy.pose, thud.steps[0].stands.held.y,
                 Math.round(thud.ends / Trots.TICK), thud.done.puppy.pose, thud.done.held.y,
                 thud.done.lie],
-            [1, "puppySettlingLanding", 0, 5, Mail.DRAWN.sits, -2, [14, 19]]);
+            [1, "puppySettlingLanding", 0, 7, Mail.DRAWN.sits, -2, [14, 19]]);
     }
 }

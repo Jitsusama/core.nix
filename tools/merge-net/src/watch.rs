@@ -39,6 +39,7 @@ use crate::subtests;
 
 pub mod built;
 mod folded;
+mod handed;
 pub mod over;
 mod settling;
 mod tip;
@@ -1595,16 +1596,15 @@ fn say_macs_unweighed(world: &dyn World, state: &State, base: &str, head: &str, 
     }
 }
 
-/// One round: look at main's head, if there's something new to look at.
-/// `start` is the base of the first round, before any head has passed.
-/// What takes longer than its tests to settle goes to `settler`, and the
-/// round ends with its tests.
-pub fn round_beside(
+/// The base and the head of the round to run now, begun: none where
+/// the net is held or main holds nothing new to look at. `start` is
+/// the base of the first round, before any round has ended.
+fn round_begun(
     world: &dyn World,
     state: &State,
     start: &str,
     settler: &Settler,
-) -> Result<Round, String> {
+) -> Result<Option<(String, String)>, String> {
     settler.take_up();
     age_out_logs(state);
     sweep_pin_caches(state);
@@ -1613,7 +1613,7 @@ pub fn round_beside(
         if let Err(error) = state.held(&why, from.as_deref()) {
             state.say(&error);
         }
-        return Ok(Round::Idle);
+        return Ok(None);
     }
     let (passed, seen) = state.heads();
     // A round cut short, as every switch that changes the net cuts one,
@@ -1633,10 +1633,26 @@ pub fn round_beside(
         .unwrap_or(Ok(()))?;
     let base = passed.clone().unwrap_or_else(|| start.to_owned());
     if seen.as_deref() == Some(head.as_str()) || base == head {
-        return Ok(Round::Idle);
+        return Ok(None);
     }
     state.begin(&head)?;
     state.say(&format!("comparing {} with {}", short(&base), short(&head)));
+    Ok(Some((base, head)))
+}
+
+/// One round: look at main's head, if there's something new to look at.
+/// `start` is the base of the first round, before any head has passed.
+/// What takes longer than its tests to settle goes to `settler`, and the
+/// round ends with its tests.
+pub fn round_beside(
+    world: &dyn World,
+    state: &State,
+    start: &str,
+    settler: &Settler,
+) -> Result<Round, String> {
+    let Some((base, head)) = round_begun(world, state, start, settler)? else {
+        return Ok(Round::Idle);
+    };
     let changed = world.changed(&base, &head)?;
     let marked = hand_skipped_macs(world, settler, &base, &head)?;
     say_macs_unweighed(world, state, &base, &head, &marked);
@@ -1644,32 +1660,41 @@ pub fn round_beside(
     find_broken(world, state, &changed, &base, &head)?;
     // A held test runs again with the rest, since a merge since may have
     // fixed it. So does each check a folder's own gate is owed, moved
-    // or not (`folded.rs`).
-    let owed = folded::owed(world, state, &changed, (&base, &head))?;
-    let tests: Vec<String> = owed.beside(changed.checks());
+    // or not (`folded.rs`), and each test the round before left red or
+    // unrun (`handed.rs`): that round's head is this one's base
+    // whatever it came to, so nothing else would run what it left.
     let quarantined = world.quarantined(&head);
+    let moved = changed.checks();
+    let given = handed::taken((world, state), settler, &head, (&moved, &quarantined))?;
+    let owed = folded::owed(world, state, &changed, (&base, &head), &given.gates)?;
+    let tests: Vec<String> = given.beside(owed.beside(moved));
     let on_hold = |test: &str| holds.iter().any(|hold| hold["test"] == test);
     let owner_in = |test: &str| owner_of(world, &base, &head, test, &tests);
+    // A test handed as red already has its search, begun where it
+    // first failed: no merge since this round's base broke it.
     let left_be = |test: &str| {
         quarantined.iter().any(|kept| kept == test)
             || on_hold(test)
             || listed_on_main(world, &head, test)
+            || given.red(test)
     };
     // A test that runs long goes on behind the round, which ends on
-    // the rest (`trailing.rs`); one owed to a folder's gate never does.
-    let in_the_round = |test: &str| owed.names(test) || left_be(test);
+    // the rest (`trailing.rs`); one owed to a folder's gate never does,
+    // nor one the round was handed, which is judged before it ends.
+    let in_the_round = |test: &str| owed.names(test) || left_be(test) || given.test(test).is_some();
     let (behind, ran) = trailing::hand(state, settler, (&base, &head), &tests, &in_the_round);
-    let breaking = Breaking::new(world, state, settler, &base, &head, left_be);
+    let breaking = Breaking::new(world, state, settler, &base, &head, left_be).handed(&given);
     let outcomes = attempt_all(world, state, &head, &ran, &|test, outcome| {
         breaking.heard(test, outcome);
     });
     let listed = newest_known(world)
         .map(|newest| world.quarantined(&newest))
         .unwrap_or_default();
-    // A folder's gate refused fails the round; one not passed keeps the
-    // round's base.
-    let gate = folded::settle(world, state, &owed, &head, (&ran, &outcomes))?;
+    // A folder's gate refused fails the round, and what it left
+    // unpassed is handed to the next with the tests left red or unrun.
+    let (gate, gates) = folded::settle(world, state, &owed, &head, (&ran, &outcomes))?;
     let (mut failed, mut unfinished) = (gate == folded::Gate::Refused, false);
+    let mut left = given.onward((&base, &head), &behind, gates);
     for (test, &outcome) in ran.iter().zip(&outcomes) {
         let listed_here = quarantined.contains(test) || listed.contains(test);
         match outcome {
@@ -1709,9 +1734,13 @@ pub fn round_beside(
             Outcome::Failed if over::stood(state, (&base, &head), test) => {}
             Outcome::Failed => {
                 failed = true;
+                left.tests.push(given.left(test, &base, true));
                 failed_twice(state, settler, test, &head)?;
             }
-            Outcome::Unsent => unfinished = true,
+            Outcome::Unsent => {
+                unfinished = true;
+                left.tests.push(given.left(test, &base, false));
+            }
             // A test that stalls twice at the head is held like one that
             // fails there, so it runs again only once its inputs change,
             // but no merge is blamed for it.
@@ -1724,18 +1753,21 @@ pub fn round_beside(
     if unfinished && !failed {
         return Ok(Round::Unfinished(head));
     }
-    // A head that failed is the next base all the same: the test that
-    // failed is held, and what mends it, a fix forward or a revert, changes
-    // it, so the
-    // next head runs it again, while the tests that passed here aren't
-    // run again at every head until it's fixed.
+    // A head that failed is the next base all the same, a folder's
+    // gate left unpassed or not: the next round runs what it is handed
+    // here, at its own head, beside what main moves, while the tests
+    // that passed here aren't run again at every head until the red
+    // is mended. What is handed is kept before the head becomes the
+    // base: a net stopped between the two begins this round again,
+    // where one stopped after a base with nothing handed would run
+    // none of what was left red.
     if failed {
-        // But one that left a folder's gate unpassed: the base stays the
-        // last good main, whose list judges the next (`folded.rs`).
-        state.set_heads(gate.base_after(&base, &head), &head)?;
-        trailing::failed_round(state, &head, (&ran, &outcomes), gate.keeps_base());
+        handed::keep(state, &head, &left)?;
+        state.set_heads(&head, &head)?;
+        trailing::failed_round(state, &head, (&ran, &outcomes));
         return Ok(Round::Failed(head));
     }
+    handed::keep(state, &head, &left)?;
     state.set_heads(&head, &head)?;
     trailing::passed_round((world, state), &head, (&behind, &ran));
     Ok(Round::Passed(head))
@@ -1914,6 +1946,9 @@ struct Breaking<'a, 's, F> {
     /// Tests whose failure is searched for no merge: quarantined, or
     /// already held.
     left_be: F,
+    /// What the round was handed, where it is one: a test of it is
+    /// searched for from the base handed with it.
+    handed: Option<&'a handed::Handed>,
     /// Main's newest head a held test was last run at.
     tried: Mutex<Option<String>>,
 }
@@ -1934,8 +1969,15 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
             base,
             head,
             left_be,
+            handed: None,
             tried: Mutex::new(None),
         }
+    }
+
+    /// These, for a round that was `handed` tests by the one before.
+    fn handed(mut self, handed: &'a handed::Handed) -> Self {
+        self.handed = Some(handed);
+        self
     }
 
     /// A failed test has its merge searched for at once, beside the round,
@@ -1943,8 +1985,11 @@ impl<'a, 's, F: Fn(&str) -> bool> Breaking<'a, 's, F> {
     fn heard(&self, test: &str, outcome: Outcome) {
         if outcome == Outcome::Failed {
             if !(self.left_be)(test) {
+                let since = self
+                    .handed
+                    .map_or(self.base, |handed| handed.since(test, self.base));
                 self.settler.hand(Job::Search {
-                    base: self.base.to_owned(),
+                    base: since.to_owned(),
                     head: self.head.to_owned(),
                     test: test.to_owned(),
                 });
@@ -2952,6 +2997,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
+    mod carried;
     mod count_over;
     mod tip;
 
@@ -6850,27 +6896,6 @@ mod tests {
     }
 
     #[test]
-    fn a_round_that_keeps_its_base_tells_green_no_pass_of_its_own() {
-        // The gate's refusal keeps the base, so the next head builds
-        // the base's vm-t, which stalled there, and not this head's.
-        let state = state("green-aside-round");
-        let world = Stand::default();
-        crate::green::handed(&state, "g", &[]);
-        crate::green::broke(&state, "g", "vm-t", crate::green::Broke::Stalled);
-        trailing::failed_round(&state, "g", (&[], &[]), false);
-        crate::green::handed(&state, "j", &[]);
-        trailing::failed_round(&state, "j", (&names("vm-t"), &[Outcome::Passed]), true);
-        crate::green::handed(&state, "m", &[]);
-        trailing::passed_round((&world, &state), "m", (&[], &names("vm-b")));
-        let log = said(&state);
-        assert_eq!(
-            (green(&state), log.contains("vm-t (stalled twice at g)")),
-            (serde_json::Value::Null, true),
-            "a pass in a round that kept its base mended a break for the next head: {log}"
-        );
-    }
-
-    #[test]
     fn what_is_broken_is_asked_of_a_builder_once_and_gone_only_by_its_word() {
         // Each ask alone is an evaluation on the round's own thread,
         // and a builder that doesn't answer says nothing is gone.
@@ -6977,9 +7002,10 @@ mod tests {
     }
 
     #[test]
-    fn a_test_that_fails_in_its_round_keeps_the_next_head_from_green_until_it_runs() {
-        // A round runs only what its head moved, so the round after
-        // one that failed can pass at a head as broken.
+    fn a_test_that_fails_in_its_round_keeps_the_next_head_from_green_while_it_fails() {
+        // A round runs what its head moved and what the round before
+        // left red (`handed.rs`), so the round after one that failed
+        // fails too at a head as broken, and says so of that head.
         let state = state("green-broke-in-round");
         let world = Stand {
             head: "g".into(),
@@ -6996,30 +7022,28 @@ mod tests {
             merges: names("j"),
             changed: changed("vm-b"),
             ..Stand::default()
-        };
+        }
+        .exits("j", "vm-a", &[1, 1]);
         let settler = Settler::new(&world, &state);
-        let passed = round_beside(&world, &state, "g", &settler);
+        let again = round_beside(&world, &state, "g", &settler);
         let log = said(&state);
         assert_eq!(
             (
-                (failed, passed),
+                (failed, again),
                 green(&state),
                 log.matches("g isn't green").count(),
                 log.contains("g isn't green: vm-a failed there twice"),
-                log.contains(
-                    "j isn't green: its round passed without running what is broken and \
-                     hasn't passed since: vm-a (failed twice at g)"
-                )
+                log.contains("j isn't green: vm-a failed there twice")
             ),
             (
-                (Ok(Round::Failed("g".into())), Ok(Round::Passed("j".into()))),
+                (Ok(Round::Failed("g".into())), Ok(Round::Failed("j".into()))),
                 serde_json::Value::Null,
                 1,
                 true,
                 true
             ),
-            "a head whose round didn't run a test that failed in the round before was \
-             green, or the failure wasn't said once of its own head: {log}"
+            "a head a test that failed in the round before fails at still was green, or \
+             the failure wasn't said once of each head: {log}"
         );
     }
 
@@ -12907,6 +12931,16 @@ mod tests {
         checks
     }
 
+    /// What the round that ended last handed the next of each folder's
+    /// gate: the folder, and the names it left unpassed.
+    fn left_of_gates(state: &State) -> Vec<(String, Vec<String>)> {
+        let gates = handed::read(state).gates;
+        gates
+            .into_iter()
+            .map(|gate| (gate.folder, gate.names))
+            .collect()
+    }
+
     /// The checks the net found with no pass of a folder's gate, and why.
     fn unpassed(state: &State) -> Vec<(String, String)> {
         let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
@@ -12974,14 +13008,15 @@ mod tests {
     #[test]
     fn a_main_that_moved_two_folders_is_refused_by_the_one_whose_check_failed() {
         // Each folder is judged alone, by its own list: one whose
-        // checks pass is said as passed, and the other's failure keeps
-        // the main off the good line and names that folder.
+        // checks pass is said as passed, and the other's failure fails
+        // the main's round and names that folder.
         let state = state("gate-two-folders");
         let world = both_folded_at("h").exits("h", "gate-c", &[1, 1]);
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a main that failed a check the second folder's gate is owed was called good"
+            (Ok(Round::Failed("h".into())), Some("h")),
+            "a main that failed a check the second folder's gate is owed passed its round, \
+             or isn't the next round's base"
         );
         // The check that failed is built at the base too, as the search
         // for its merge asks; what the round owed is what ran at the head.
@@ -13027,9 +13062,9 @@ mod tests {
         let world = both_folded_at("h").exits("h", "gate-a", &[1, 1]);
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a main that failed a check the first folder's gate is owed became the next \
-             round's base, or its round didn't fail"
+            (Ok(Round::Failed("h".into())), Some("h")),
+            "a main that failed a check the first folder's gate is owed passed its round, \
+             or isn't the next round's base"
         );
         assert_eq!(
             unpassed(&state),
@@ -13068,8 +13103,9 @@ mod tests {
         };
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a main that lacks a check the first folder's gate is owed was called good"
+            (Ok(Round::Failed("h".into())), Some("h")),
+            "a main that lacks a check the first folder's gate is owed passed its round, \
+             or isn't the next round's base"
         );
         assert_eq!(
             unpassed(&state),
@@ -13131,8 +13167,8 @@ mod tests {
         // gate-a is on the first list alone and no builder took it, so
         // the first row waits where the second passed. Beside a test that
         // failed the round ends, and a settling that let the wait fall
-        // to the pass would make this head, which never ran what it
-        // owed, the base the next round reads its lists at.
+        // to the pass would hand the next round nothing of the first
+        // folder's gate, which this head never ran what it owed of.
         let state = state("gate-first-of-two-waits");
         let world = Stand {
             changed: changed("vm-a"),
@@ -13141,10 +13177,13 @@ mod tests {
         .exits("h", "gate-a", &[UNSENT; SENDS as usize])
         .exits("h", "vm-a", &[1, 1]);
         assert_eq!(
-            (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a head whose first folder's owed check never ran became the base both \
-             folders are compared with"
+            (round(&world, &state, "s"), left_of_gates(&state)),
+            (
+                Ok(Round::Failed("h".into())),
+                vec![(folded::FOLDERS[0].folder.to_owned(), names("gate-a"))]
+            ),
+            "a head whose first folder's owed check never ran didn't hand it to the next \
+             round, or handed more"
         );
     }
 
@@ -13169,16 +13208,17 @@ mod tests {
     }
 
     #[test]
-    fn a_main_that_fails_a_check_its_folder_s_gate_is_owed_stays_off_the_good_line() {
+    fn a_main_that_fails_a_check_its_folder_s_gate_is_owed_fails_its_round() {
         let state = state("gate-failed");
         let world = folded_at("h").exits("h", "gate-b", &[1, 1]);
         assert_eq!(
             (round(&world, &state, "s"), state.heads()),
             (
                 Ok(Round::Failed("h".into())),
-                (Some("s".into()), Some("h".into()))
+                (Some("h".into()), Some("h".into()))
             ),
-            "a main that failed an owed check twice was called good, or became the base"
+            "a main that failed an owed check twice passed its round, or isn't the next \
+             round's base"
         );
         assert_eq!(
             unpassed(&state),
@@ -13188,27 +13228,30 @@ mod tests {
     }
 
     #[test]
-    fn a_round_a_gate_refuses_tells_green_no_pass_of_its_own() {
-        // gate-a fails twice at h, so the gate refuses it and the base
-        // stays s: gate-b, which passed in that round, mends nothing
-        // for the head after, which is compared with s.
+    fn a_round_a_gate_refuses_tells_green_what_passed_in_it() {
+        // gate-a fails twice at h, so the gate refuses it; h is the
+        // next round's base all the same, so gate-b, which passed in
+        // that round, is mended for the head after, and gate-a, which
+        // that head's round didn't run, is what keeps it from green.
         let state = state("green-gate-aside");
         crate::green::handed(&state, "g", &[]);
         crate::green::broke(&state, "g", "gate-b", crate::green::Broke::Stalled);
-        trailing::failed_round(&state, "g", (&[], &[]), false);
+        trailing::failed_round(&state, "g", (&[], &[]));
         let world = folded_at("h").exits("h", "gate-a", &[1, 1]);
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a main a gate refused became the next round's base, or its round didn't fail"
+            (Ok(Round::Failed("h".into())), Some("h")),
+            "a main a gate refused isn't the next round's base, or its round didn't fail"
         );
         crate::green::handed(&state, "m", &[]);
         trailing::passed_round((&world, &state), "m", (&[], &names("vm-b")));
         let log = said(&state);
+        let broken = |test: &str| log.contains(&format!("{test} ("));
         assert_eq!(
-            (green(&state), log.contains("gate-b (stalled twice at g)")),
-            (serde_json::Value::Null, true),
-            "a pass in a round its gate refused mended a break for the next head: {log}"
+            (green(&state), broken("gate-b"), broken("gate-a")),
+            (serde_json::Value::Null, false, true),
+            "a pass in a round its gate refused mended nothing for the next head, or the \
+             check that failed there didn't keep that head from green: {log}"
         );
     }
 
@@ -13228,8 +13271,9 @@ mod tests {
         };
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a main that lacks checks its folder's gate is owed was called good"
+            (Ok(Round::Failed("h".into())), Some("h")),
+            "a main that lacks checks its folder's gate is owed passed its round, or isn't \
+             the next round's base"
         );
         let mut lacking: Vec<String> = unpassed(&state).into_iter().map(|(test, _)| test).collect();
         lacking.sort();
@@ -13314,7 +13358,7 @@ mod tests {
         .exits("h", "gate-a", &[1, 1]);
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
+            (Ok(Round::Failed("h".into())), Some("h")),
             "a quarantined check that failed twice didn't fail the main its folder moved at"
         );
         assert!(
@@ -13339,7 +13383,7 @@ mod tests {
         .exits("h", "gate-a", &[1, 1]);
         assert_eq!(
             (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
+            (Ok(Round::Failed("h".into())), Some("h")),
             "an owed check failing in a subtest main lists counted as the gate's pass"
         );
         assert_eq!(
@@ -13377,8 +13421,8 @@ mod tests {
             (Ok(Round::Unfinished("h".into())), Vec::new()),
             "a round whose owed check no builder took ended, or told it as a refusal"
         );
-        // Beside a test that failed the round ends, and the head that
-        // never ran what was owed is no base for the next.
+        // Beside a test that failed the round ends, and what the head
+        // never ran of what was owed is handed to the next.
         let state = self::state("gate-unsent-beside-a-fail");
         let world = Stand {
             changed: changed("vm-a"),
@@ -13387,9 +13431,12 @@ mod tests {
         .exits("h", "gate-a", &[UNSENT; SENDS as usize])
         .exits("h", "vm-a", &[1, 1]);
         assert_eq!(
-            (round(&world, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("h".into())), Some("s")),
-            "a head whose owed check never ran became the base its folder is compared with"
+            (round(&world, &state, "s"), left_of_gates(&state)),
+            (
+                Ok(Round::Failed("h".into())),
+                vec![(folded::FOLDERS[0].folder.to_owned(), names("gate-a"))]
+            ),
+            "a head whose owed check never ran didn't hand it to the next round"
         );
     }
 
@@ -13404,50 +13451,6 @@ mod tests {
             (round, settler.holds("gate-a"), world.built().len()),
             (Ok(Round::Passed("h".into())), false, 2),
             "an owed check that runs long went on behind a round that called its main good"
-        );
-    }
-
-    #[test]
-    fn a_main_after_one_refused_is_held_to_the_last_good_main_s_list() {
-        // The refused head thinned the list and moved nothing more: the
-        // base stays the last good main, so the next main is judged by
-        // that main's list and against that main's folder.
-        let state = state("gate-kept");
-        let refused = folded_at("h").exits("h", "gate-a", &[1, 1]);
-        assert_eq!(
-            round(&refused, &state, "s"),
-            Ok(Round::Failed("h".into())),
-            "the first main wasn't refused"
-        );
-        let next = Stand {
-            head: "i".into(),
-            merges: names("h i"),
-            folder_moved: vec![("s".into(), "i".into())],
-            texts: vec![listing("s", "gate-a gate-b"), listing("h", "gate-b")],
-            ..Stand::default()
-        }
-        .exits("i", "gate-a", &[1, 1]);
-        assert_eq!(
-            (round(&next, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Failed("i".into())), Some("s")),
-            "a main after a refused one was called good with the owed check still failing"
-        );
-        let mended = Stand {
-            head: "j".into(),
-            merges: names("h i j"),
-            folder_moved: vec![("s".into(), "j".into())],
-            texts: vec![listing("s", "gate-a gate-b")],
-            ..Stand::default()
-        };
-        assert_eq!(
-            (round(&mended, &state, "s"), state.heads().0.as_deref()),
-            (Ok(Round::Passed("j".into())), Some("j")),
-            "a main that passed all that was owed wasn't called good"
-        );
-        assert!(
-            mended.built().contains(&("j".into(), "gate-b".into())),
-            "the main that mended one owed check wasn't held to the others: {:?}",
-            mended.built()
         );
     }
 
@@ -13474,7 +13477,7 @@ mod tests {
         assert_eq!(
             (round(&reverted, &state, "s"), reverted.built()),
             (Ok(Round::Passed("i".into())), Vec::new()),
-            "a main with the folder as the last good main held it was refused, or ran the gate"
+            "a main with the folder as the refused one's base held it was refused, or ran the gate"
         );
     }
 

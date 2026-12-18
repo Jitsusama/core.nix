@@ -31,7 +31,11 @@
  * A tree that goes by this record is let go on the machine it left
  * once its arrival is confirmed, as any tree a done file names is
  * (`harness/lib/internal/carry/settle.ts`): that is meant, since the
- * tree then stands whole where its hypha's sessions are.
+ * tree then stands whole where its hypha's sessions are. One its
+ * carry names at a place of its own
+ * (`harness/lib/internal/carry/along-placed.ts`) is not let go: its
+ * done file names that place and not where the tree stands, so the
+ * tree it left stays there as it was.
  */
 
 import { createHash } from "node:crypto";

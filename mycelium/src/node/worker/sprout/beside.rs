@@ -1,6 +1,6 @@
 //! Where a sprout begins, and the fence it declares there: here, in a
-//! folder within its asker's tree, or on a room beside this one, in a
-//! tree that room cuts for a zone. Which machines are such rooms
+//! folder within its asker's tree, or on a worker beside this one, in a
+//! tree that machine cuts for a zone. Which machines are such workers
 //! ([`Known::lacks`]) and whether the asking hold may sprout a lane looser
 //! than strict ([`said_looser`]) are judged from what this node holds
 //! itself, never from what the ask says. A lane begun beside is
@@ -40,10 +40,10 @@ pub(super) enum Begins {
     OwnBeside(String),
 }
 
-/// What a machine lacks to be a room beside this one that a sprout
-/// here may name: what its asker is told, and what only this node's
-/// log is, a fault reading its state naming files there and quests the
-/// asker may have nothing to do with.
+/// What a machine lacks to be a worker beside this one that a sprout here
+/// may name: what its asker is told, and what only this node's log is, a
+/// fault reading its state naming files there and quests the asker may have
+/// nothing to do with.
 struct Lacks {
     told: String,
     logged: Option<String>,
@@ -59,17 +59,16 @@ impl Lacks {
     }
 }
 
-/// What asks of a room beside this one.
+/// What asks of a worker beside this one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::node::worker) enum Asks {
     /// A sprout, which begins a lane there.
     Sprout,
-    /// A run of a command there. A room only its own node's word of
-    /// its maker tells of ([`Known::unproved`]) is named for one as
-    /// it is for a sprout: the room named lets a run on that same
-    /// word, held against its own record of its maker
-    /// ([`crate::link`]), where it once let one only for a quest its
-    /// maker said the asking room was given.
+    /// A run of a command there. A worker only its own node's word of its
+    /// maker tells of ([`Known::unproved`]) is named for one as it is for a
+    /// sprout: the machine named lets a run on that same word, held against
+    /// its own record of its maker ([`crate::link`]), where it once let one
+    /// only for a quest its maker said the asking machine was given.
     Run,
 }
 
@@ -99,7 +98,7 @@ impl Known {
     ///
     /// # Errors
     ///
-    /// Where which machine made this one can't be read, so no room is
+    /// Where which machine made this one can't be read, so no worker is
     /// told from it: the log says why, as it names this node's files.
     pub(super) fn of<S: Store>(shared: &Shared<S>, asks: Asks) -> Result<Self, String> {
         let maker = match shared.shares.as_deref().map(Places::maker) {
@@ -127,22 +126,22 @@ impl Known {
         })
     }
 
-    /// The rooms beside this one that a sprout here may name
+    /// The workers beside this one that a sprout here may name
     /// ([`Self::lacks`]), in the order of their names.
     pub(super) fn worker_machines<S: Store>(&self, shared: &Shared<S>) -> Vec<String> {
         let lacks_nothing = |one: &&String| self.lacks(shared, one).is_none();
         self.reached.iter().filter(lacks_nothing).cloned().collect()
     }
 
-    /// What `named` lacks to be a room beside this one that a sprout
-    /// here may name, the first of them, or nothing where it is one:
-    /// a machine other than this and the one kept as having made it,
-    /// which is its home whatever it declares; whose record declares
-    /// it a worker and a way to cut a tree, since one that cuts none
-    /// would begin the lane in its sessions' home, where its guard
-    /// ends it, its asker told it sprouted; that is told from a
-    /// machine a person works at ([`Self::unproved`]). Whether a link
-    /// here reaches it now is [`lacking`]'s to say, past all of these.
+    /// What `named` lacks to be a worker beside this one that a sprout here
+    /// may name, the first of them, or nothing where it is one: a machine
+    /// other than this and the one kept as having made it, which is its
+    /// home whatever it declares; whose record declares it a worker and a
+    /// way to cut a tree, since one that cuts none would begin the lane in
+    /// its sessions' home, where its guard ends it, its asker told it
+    /// sprouted; that is told from a machine a person works at
+    /// ([`Self::unproved`]). Whether a link here reaches it now is
+    /// [`lacking`]'s to say, past all of these.
     fn lacks<S: Store>(&self, shared: &Shared<S>, named: &str) -> Option<Lacks> {
         if named == shared.machine {
             // A run's alone: a sprout that names its own machine is
@@ -178,35 +177,33 @@ impl Known {
     /// Why the worker `record` tells of isn't told from a machine a
     /// person works at, or nothing where it is, by any of three
     /// words. Its own node's, that no person works there
-    /// ([`Attended::ByNone`]): such a room judges a start for itself,
-    /// by what its link proved ([`crate::link`]). Or the word of the
-    /// machine that made this one, which names it among the machines
-    /// it gave a quest or that reach one
-    /// ([`Places::sibling_named`]), under a quest this machine is
-    /// served or reaches, whatever its node says of who works there.
-    /// That record tells no room from a machine lent where a person
-    /// works, since it keeps any machine a quest was given, so one it
-    /// names must also declare, in the record this node keeps of it,
-    /// an agent fence that holds nothing of a person's
-    /// ([`Self::opens`]). A machine named so that says a person works
-    /// there takes its link's relay as theirs until its node judges a
-    /// sibling's as an agent's: it keeps the fence the start declares,
-    /// counts the lane toward no cell and books it as the person's,
-    /// so the lane runs in that agent fence and every bound on it is
-    /// this node's, which sends a strict start declaring the agent
-    /// fence from a hold no stricter and counts it here. Or its own
-    /// node's word of which machine made it ([`Machine::made_by`]),
-    /// where that is the machine this node reads for itself as the
-    /// one that made this one ([`Self::made_unlike`]): two rooms one
-    /// machine made are rooms beside each other, whatever that maker
-    /// said of quests. It is the far machine's own say-so, so it
-    /// buys what the maker's word does and no more: the same agent
-    /// fence opening nothing, declared in the record kept here, and
-    /// a start the room asked judges as it judges any. A machine
-    /// that lies of its maker takes an agent's lane into its own
-    /// agent fence and nothing of a person's. A worker none of the
-    /// three tells of is named by no sprout and no run, and the
-    /// refusal says what each of the last two lacked.
+    /// ([`Attended::ByNone`]): such a worker judges a start for itself, by
+    /// what its link proved ([`crate::link`]). Or the word of the machine
+    /// that made this one, which names it among the machines it gave a
+    /// quest or that reach one ([`Places::sibling_named`]), under a quest
+    /// this machine is served or reaches, whatever its node says of who
+    /// works there. That record tells no worker from a machine lent where a
+    /// person works, since it keeps any machine a quest was given, so one
+    /// it names must also declare, in the record this node keeps of it, an
+    /// agent fence that holds nothing of a person's ([`Self::opens`]). A
+    /// machine named so that says a person works there takes its link's
+    /// relay as theirs until its node judges a sibling's as an agent's: it
+    /// keeps the fence the start declares, counts the lane toward no cell
+    /// and books it as the person's, so the lane runs in that agent fence
+    /// and every bound on it is this node's, which sends a strict start
+    /// declaring the agent fence from a hold no stricter and counts it
+    /// here. Or its own node's word of which machine made it
+    /// ([`Machine::made_by`]), where that is the machine this node reads
+    /// for itself as the one that made this one ([`Self::made_unlike`]):
+    /// two machines one machine made are workers beside each other,
+    /// whatever that maker said of quests. It is the far machine's own
+    /// say-so, so it buys what the maker's word does and no more: the same
+    /// agent fence opening nothing, declared in the record kept here, and a
+    /// start the machine asked judges as it judges any. A machine that lies
+    /// of its maker takes an agent's lane into its own agent fence and
+    /// nothing of a person's. A worker none of the three tells of is named
+    /// by no sprout and no run, and the refusal says what each of the last
+    /// two lacked.
     fn unproved<S: Store>(&self, shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
         let says = match record.attended {
             Attended::ByNone => return None,
@@ -268,15 +265,14 @@ impl Known {
     }
 
     /// Why the word `record`'s own node says of which machine made it
-    /// ([`Machine::made_by`]) doesn't tell it a room beside this one,
-    /// or nothing where it does: it names the machine this node reads
-    /// for itself as the one that made this one
-    /// ([`Shared::reads_its_maker`]), on the reading this node grants
-    /// its maker's relay by and no looser one. A node too old to say
-    /// the word says none, so nothing but the other two words tells
-    /// of its machine, as before there was a third. Why this node
-    /// reads no maker for itself names its files, so it is for its
-    /// log alone.
+    /// ([`Machine::made_by`]) doesn't tell it a worker beside this one, or
+    /// nothing where it does: it names the machine this node reads for
+    /// itself as the one that made this one ([`Shared::reads_its_maker`]),
+    /// on the reading this node grants its maker's relay by and no looser
+    /// one. A node too old to say the word says none, so nothing but the
+    /// other two words tells of its machine, as before there was a third.
+    /// Why this node reads no maker for itself names its files, so it is
+    /// for its log alone.
     fn made_unlike<S: Store>(shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
         let Some(said) = record.made_by.as_deref() else {
             return Some(Lacks::told("nor does its node say which machine made it"));
@@ -298,7 +294,7 @@ impl Known {
     }
 
     /// The line this node's log is told where it reads no maker for
-    /// itself, `why`, so `record`'s word of its own names it no room.
+    /// itself, `why`, so `record`'s word of its own names it no worker.
     fn unread_said<S>(&self, shared: &Shared<S>, record: &Machine, why: &str) -> String {
         format!(
             "{} reads no machine for itself as the one that made it, so {} names {:?} \
@@ -311,13 +307,12 @@ impl Known {
     }
 
     /// What the agent fence in `record` opens of a person's, or
-    /// nothing where it holds none of it, read as a room reads its
-    /// own ([`Shared::opens_nothing`]): it declares the agent fence
-    /// with the words that launch it, opening no forge and no secret,
-    /// there or on a machine it accepts more from. Whether that
-    /// launcher is sealed, and whether its sessions run as an account
-    /// of their own, only that machine's node can tell, and no record
-    /// says.
+    /// nothing where it holds none of it, read as a worker reads its own
+    /// ([`Shared::opens_nothing`]): it declares the agent fence with the
+    /// words that launch it, opening no forge and no secret, there or on a
+    /// machine it accepts more from. Whether that launcher is sealed, and
+    /// whether its sessions run as an account of their own, only that
+    /// machine's node can tell, and no record says.
     fn opens(record: &Machine) -> Option<&'static str> {
         type Names = std::collections::BTreeSet<String>;
         let shut = |forges: &Names, secrets: &Names| forges.is_empty() && secrets.is_empty();
@@ -368,15 +363,15 @@ pub(in crate::node::worker) fn said_looser<S>(
 }
 
 /// The fence a lane sprouted from `hold` declares, begun `beside` on
-/// another room or here. Strict wherever a person's things may be, as
-/// a child of an agent's session always is. A room's image starts no
-/// session strict, its fence level being a lane's there, so a lane
-/// that begins on a room declares the agent fence: beside, where a
-/// room whose node says no person works there keeps it only as one
-/// opening nothing of the person's over a link its key proved, and
-/// one its maker's record names declares that fence opening nothing
-/// ([`Known::lacks`]); and here, where this machine is such a room
-/// ([`is_a_worker_machine`]) and its agent fence opens nothing of the person's
+/// another machine or here. Strict wherever a person's things may be, as a
+/// child of an agent's session always is. A worker's image starts no
+/// session strict, its fence level being a lane's there, so a lane that
+/// begins on a worker declares the agent fence: beside, where a worker
+/// whose node says no person works there keeps it only as one opening
+/// nothing of the person's over a link its key proved, and one its maker's
+/// record names declares that fence opening nothing ([`Known::lacks`]); and
+/// here, where this machine is such a worker ([`is_a_worker_machine`]) and
+/// its agent fence opens nothing of the person's
 /// ([`Shared::opens_nothing`]). Only a hold this node itself says it
 /// started looser than strict sprouts so ([`said_looser`]), and only
 /// by a sprout that asks for no strict fence itself, which `looser`
@@ -386,9 +381,9 @@ pub(in crate::node::worker) fn said_looser<S>(
 ///
 /// # Errors
 ///
-/// Where such a hold names a room beside this one, since its lane
-/// would be strict and a strict start naming no folder begins
-/// nowhere: refused here, so no machine is asked and no start spent.
+/// Where such a hold names a worker beside this one, since its lane would
+/// be strict and a strict start naming no folder begins nowhere: refused
+/// here, so no machine is asked and no start spent.
 pub(super) fn fenced_as<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -464,11 +459,11 @@ fn is_a_worker_machine<S: Store>(shared: &Shared<S>) -> bool {
         })
 }
 
-/// What `named` lacks to be a room beside this one that what `asks`
-/// here may name ([`Known::lacks`]), counted as a difference from a
-/// machine made for the person, or that no link reaches it now; with
-/// the rooms it could be, or nothing where it is one. What only this
-/// node's log is told of why is said there.
+/// What `named` lacks to be a worker beside this one that what `asks` here
+/// may name ([`Known::lacks`]), counted as a difference from a machine made
+/// for the person, or that no link reaches it now; with the machines it
+/// could be, or nothing where it is one. What only this node's log is told
+/// of why is said there.
 ///
 /// # Errors
 ///
@@ -500,18 +495,17 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// within that hold's tree here ([`super::folder_within`]); with no
 /// repository, where it names the word for none and that tree holds
 /// nothing so named ([`super::asks_none`]); or, where it names
-/// a room beside this one ([`Known::lacks`]), in a tree that room cuts for
-/// the zone it names, since the hold's tree isn't there and a folder
-/// named there could be another session's. A zone that is the word
-/// for no repository names none: the lane begins there in a folder
-/// of its own that machine makes. Its own machine named is where
-/// it begins with none named, so it is taken as that. A zone named
-/// so begins a tree here and is judged before this
-/// ([`super::cut_here::begins`]).
-/// Refused in a line where it names a machine that is no such room,
-/// saying which it could be; a folder with one; a zone named here
-/// that begins no tree ([`super::cut_here::refused`]);
-/// or no zone a cut may be given ([`super::repository::zone_beside`]).
+/// a worker beside this one ([`Known::lacks`]), in a tree that machine cuts
+/// for the zone it names, since the hold's tree isn't there and a folder
+/// named there could be another session's. A zone that is the word for no
+/// repository names none: the lane begins there in a folder of its own that
+/// machine makes. Its own machine named is where it begins with none named,
+/// so it is taken as that. A zone named so begins a tree here and is judged
+/// before this ([`super::cut_here::begins`]). Refused in a line where it
+/// names a machine that is no such worker, saying which it could be; a
+/// folder with one; a zone named here that begins no tree
+/// ([`super::cut_here::refused`]); or no zone a cut may be given
+/// ([`super::repository::zone_beside`]).
 pub(super) fn begins<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -561,8 +555,8 @@ pub(super) fn begins<S: Store>(
 }
 
 /// An end of a lane the asker's cell sprouted, below its own hold or
-/// on a room beside this one, as the worker socket takes it: the hold
-/// it was begun in, as its sprout was answered, and nothing else.
+/// on a worker beside this one, as the worker socket takes it: the hold it
+/// was begun in, as its sprout was answered, and nothing else.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::node::worker) struct EndStarted {
@@ -570,7 +564,7 @@ pub(in crate::node::worker) struct EndStarted {
 }
 
 /// The lane ended: the machine and the hold this node asked or ended
-/// here, and how it ended, as its room said where it was beside.
+/// here, and how it ended, as its machine said where it was beside.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Ended {
     machine: String,
@@ -715,8 +709,8 @@ async fn end_started<S: Store>(
             ending,
         }) => {
             // An end this node relayed is no loss to tell its cell of:
-            // the one it asked, where its room answers of that hold.
-            // Its word of another hold is noted of neither.
+            // the one it asked, where its machine answers of that hold. Its
+            // word of another hold is noted of neither.
             if !shared.lost.end_answered((&on, held), (&machine, &ended)) {
                 said!("{on} answered {address} in {below} of another hold than {held}, refused");
                 return Err(crate::node::ended::answered_another(&on, held));
@@ -744,30 +738,30 @@ async fn end_started<S: Store>(
 /// How long a lane begun beside has for a session of it to be present
 /// before its asker is refused ([`present`]): the two minutes a
 /// sprout's session has here, after the three a cold cut of a
-/// many-zoned repository's zone took on a room, which every lane
-/// beside waits for, since its room cuts its tree before pi starts.
+/// many-zoned repository's zone took on a worker, which every lane beside
+/// waits for, since its machine cuts its tree before pi starts.
 const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 
-/// `started`, the lane a room beside this one began for the cell at
+/// `started`, the lane a worker beside this one began for the cell at
 /// `address`, once a session of it is present there within
 /// [`PRESENT_WITHIN`], as the person's sprout is proved
-/// ([`Shared::proved`]), so its asker is answered only a lane that
-/// lives. One no session of which is present by then is refused in a
-/// line naming its room and its hold, and the wait ends nothing: this
-/// node sees that room's sessions only as its link tells them, a
-/// table that holds so many and a link that may be down, and a node
-/// that merely can't see a lane must never end one that may live. An
-/// ask again under its name joins the start and waits again, and the
-/// cell ends it by the end the refusal names ([`ended`]).
+/// ([`Shared::proved`]), so its asker is answered only a lane that lives.
+/// One no session of which is present by then is refused in a line naming
+/// its machine and its hold, and the wait ends nothing: this node sees that
+/// machine's sessions only as its link tells them, a table that holds so
+/// many and a link that may be down, and a node that merely can't see a
+/// lane must never end one that may live. An ask again under its name joins
+/// the start and waits again, and the cell ends it by the end the refusal
+/// names ([`ended`]).
 ///
 /// The answer says the address that session is present as, where the
 /// sessions listed show one alone in the lane's hold, busy or idle,
 /// and none where they show more ([`Shared::its_own`]), whatever
-/// address the room's own answer came with: its asker is told whom
-/// it began, and which of two that say one hold is the lane's own
-/// can't be told here.
+/// address the machine's own answer came with: its asker is told whom it
+/// began, and which of two that say one hold is the lane's own can't be
+/// told here.
 ///
-/// What a room answers as its hold is that room's word, and that
+/// What a worker answers as its hold is that machine's word, and that
 /// refusal says it twice, once in a command it tells the cell to
 /// run. So the hold is an id a holder could have: one that is none
 /// never comes here, its start refused where it was answered

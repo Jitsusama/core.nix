@@ -2440,6 +2440,38 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyWaitingLanding;
   };
+  # Shaking that fall off where he landed (the same words of Joel's), sat as he fell,
+  # side on or facing: two drawings each, his head tossed a column toward his shoulder
+  # and then a column away, his eyes squeezed to a line, the ear on the side he tosses
+  # from flung out level and the other hanging, two tufts on his crown changing places,
+  # and his tail's knob and a tuft on his haunch a beat behind his head, his body and
+  # his feet still. In B the flung ear's tip or the knob's lies a column past his sit's
+  # ink, columns 4 to 27, which touches nothing. Landed, he sat up as if he hadn't
+  # fallen, where she shakes.
+  puppySettlingShakingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingShakingA;
+  };
+  puppySettlingShakingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppySettlingShakingB;
+  };
+  puppyWaitingShakingA = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingShakingA;
+  };
+  puppyWaitingShakingB = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaitingShakingB;
+  };
   puppySpringing = {
     glyph = nerd "f0a43";
     console = "d";

@@ -1,5 +1,5 @@
-//! A lane a room's session sprouts on a room beside its own: asked of
-//! that room through the link reaching it, to begin in a tree it cuts
+//! A lane a worker's session sprouts on a worker beside its own: asked of
+//! that machine through the link reaching it, to begin in a tree it cuts
 //! for the zone named, and refused where it names any other machine,
 //! a folder or no zone.
 
@@ -34,8 +34,8 @@ pub(in crate::node::worker) fn skiff_beside_machines(
 ) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (node_given, given) = sprouting(dir, &socket, None);
-    // Each room declares an agent fence beside the strict one, as a
-    // room's image does.
+    // Each machine declares an agent fence beside the strict one, as a
+    // worker's image does.
     declares_agent_fence(&node_given.declared, |_| {});
     let store = Memory::default();
     let mut own = presence("01a1", "4UHC5Q");
@@ -95,7 +95,7 @@ pub(in crate::node::worker) fn skiff_beside_machines(
 }
 
 /// Stands in `store` a session of the lane `machine` holds as `held`,
-/// as the link from that room tells one: present, or `parked`.
+/// as the link from that machine tells one: present, or `parked`.
 pub(super) fn lane_present(store: &Memory, machine: &str, held: &str, parked: bool) {
     let session = format!("lane-{machine}-{held}");
     let address = format!("{}{}", &machine[..1], &held[..5]).to_ascii_uppercase();
@@ -226,9 +226,9 @@ async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level
         Some(FenceKind::Fence),
         "declaring the agent fence, a lane's level on a room: {start:?}"
     );
-    // A sprout's own command, which a room can tell opens a new pi and
-    // so keeps the fence it declares for, its guard ending it where it
-    // would begin in that room's home.
+    // A sprout's own command, which a worker can tell opens a new pi and so
+    // keeps the fence it declares for, its guard ending it where it would
+    // begin in that machine's home.
     assert!(
         crate::sprout::is_a_sprouts(&start.command),
         "a sprout's own command, word for word: {start:?}"
@@ -269,7 +269,7 @@ async fn a_session_sprouts_a_lane_on_a_machine_beside_its_own_at_its_fence_level
         "kept as no sprout of a hold here, which a sweep would end with that hold"
     );
     // A machine keeping no record of what made it, as the person's own
-    // keeps none, holds no machine out as that one: the room asked is
+    // keeps none, holds no machine out as that one: the machine asked is
     // the judge.
     fs::remove_file(dir.path().join("state").join("made-by")).expect("the record goes");
     let asked = json!({"words": [words], "on": "kestrel", "zone": "areas/rows"});
@@ -467,12 +467,12 @@ async fn a_machine_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence
     );
 }
 
-// A room's image starts no session strict: its fence level is a lane's
-// there. So a seat's sprout below its own hold on a room declares
-// the agent fence. Where its node was started as any machine's is,
-// reads no maker and its machine says no word of a room, or the
-// agent fence opens something of the person's, it is strict as it
-// was; and a hold started strict sprouts strict whatever the machine.
+// A worker's image starts no session strict: its fence level is a lane's
+// there. So a session's sprout below its own hold on a worker declares the
+// agent fence. Where its node was started as any machine's is, reads no
+// maker and its machine says no word of a worker, or the agent fence opens
+// something of the person's, it is strict as it was; and a hold started
+// strict sprouts strict whatever the machine.
 #[tokio::test]
 async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -530,11 +530,11 @@ async fn a_sprout_below_its_hold_on_a_machine_begins_at_the_machines_fence_level
     );
 }
 
-// What a seat names is refused here, before any machine is asked: a
-// machine that is no room beside this one, by this node's own links
-// and records and its maker's word; a folder, which is within the
-// asking hold's tree and nowhere on another room; and anything but a
-// zone a cut may be given.
+// What a session names is refused here, before any machine is asked: a
+// machine that is no worker beside this one, by this node's own links and
+// records and its maker's word; a folder, which is within the asking hold's
+// tree and nowhere on another machine; and anything but a zone a cut may be
+// given.
 #[tokio::test]
 async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -592,8 +592,8 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
             "a zone here, where no tree is cut, is refused saying so: {refused}"
         );
     }
-    // Which machine made this one can't be read, so no room is told
-    // from it.
+    // Which machine made this one can't be read, so no worker is told from
+    // it.
     let made_by = dir.path().join("state").join("made-by");
     fs::remove_file(&made_by).expect("the record goes");
     fs::create_dir(&made_by).expect("a folder in its place");

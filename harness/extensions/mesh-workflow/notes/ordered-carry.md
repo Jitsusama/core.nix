@@ -2,18 +2,19 @@
 
 Besides the person's acts ([A Steer's Acts](steer-acts.md)), one
 act comes from elsewhere: `ordered-carry`, which the
-mycelium node writes once its own record shows the session
-asking orchestrates this one's hypha, with `by` and `from` both
-stamped as that orchestrator's address, `to` a machine and `why`
-its reason ([`ordered-carry.ts`](../ordered-carry.ts)). For a
+mycelium node writes with `by` and `from` stamped alike, `to` a
+machine and `why` its reason
+([`ordered-carry.ts`](../ordered-carry.ts)). For a
 carry the session asked of itself the node stamps both with the
 address the session goes by, its hypha's where it is on one and
-its own otherwise, and the session says it as its own asking,
-never as an order: it is known by lying in the inbox of the
+its own otherwise, and the session says it as its own asking:
+it is known by lying in the inbox of the
 address it names (`takenFrom`,
-[`lib/mesh/steer-who.ts`](../../../lib/mesh/steer-who.ts)),
-which an orchestrator's order, stamped with a hypha above,
-never does. The node
+[`lib/mesh/steer-who.ts`](../../../lib/mesh/steer-who.ts)).
+A session carries only itself, so one stamped with another
+session's address is turned down as it is taken, on screen
+alone: nothing is held, no run is ended and nothing is written,
+as the node refuses such an order before it steers one. The node
 also writes one for a carry it chose itself to ease its stalled
 machine, with `by` and `from` both `node@<machine>`, taken only
 as this machine's own node's name, exactly as written; while
@@ -38,8 +39,7 @@ conversation from under a window open as it looks. A window
 joined after its last look is carried from under, and the hold
 binds an honest node alone, since who chose a carry is the
 steer's own word.
-One the session asked of itself or an orchestrator ordered is
-held by no window. A steer may hold
+One the session asked of itself is held by no window. A steer may hold
 `takes`, a string: the line the room it goes to declared of
 its own pi-carry (`pi-carry takes`,
 [`lib/internal/carry/arrival-takes.ts`](../../../lib/internal/carry/arrival-takes.ts)),
@@ -149,9 +149,8 @@ next tick.
 
 On arrival, `pi-carry arrive --by --why` tells the session by a
 steer from the machine's pi-carry who carried it and why, never
-as the person, and a node's carry as that node's, never an
-orchestrator's: `--by` takes only the node of the machine it
-left. One given the session's own address, or the address of
+as the person, and a node's carry as that node's: `--by` takes
+only the node of the machine it left. One given the session's own address, or the address of
 the hypha it arrives for, is told it asked the carry itself.
 Presence says `fence` (`none`, `fence` or
 `strict`, as `PI_SANDBOX` asks), which the node matches against

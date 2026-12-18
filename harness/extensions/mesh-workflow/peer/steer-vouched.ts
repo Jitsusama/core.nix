@@ -166,7 +166,8 @@ export function steerAsks(
  * a file. So is an answer a node vouched for: which node, the one on
  * the session's `link` or the one at this machine's `socket`, when
  * and from which surface it proved the asking, none where it proved
- * his own login, and the talk the answer names.
+ * his own login, and the talk the answer names. Either entry names
+ * the approval an answer was given to, where it was given to one.
  */
 export function steerVouches(
 	m: Asking,
@@ -198,6 +199,8 @@ export function steerVouches(
 		const noTalk = answer !== undefined && answer.talk === undefined;
 		const vouching: Vouching =
 			link !== undefined && left && noTalk ? { kind: "no-talk" } : heard;
+		const approval = answer?.approval;
+		const toApproval = approval === undefined ? {} : { approval };
 		if (vouching.kind === "vouched") {
 			const { at, surface } = vouching.vouch;
 			if (answer !== undefined)
@@ -208,6 +211,7 @@ export function steerVouches(
 					at,
 					...(surface === undefined ? {} : { surface }),
 					...(answer.talk === undefined ? {} : { talk: answer.talk }),
+					...toApproval,
 				});
 			return vouching;
 		}
@@ -227,6 +231,7 @@ export function steerVouches(
 						? "unvouched"
 						: "by-name",
 			why: WHY[vouching.kind](asked.name),
+			...toApproval,
 		});
 		return vouching;
 	};

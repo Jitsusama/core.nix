@@ -1,19 +1,17 @@
 /**
- * A carry an orchestrator orders, or this machine's node chooses: the
- * steer `ordered-carry`. For an orchestrator, the mycelium node writes it
- * only once it has proved, from its own record, that the session asking
- * orchestrates this one's quest, stamping `by` with
- * the orchestrator's address (mycelium's PROTOCOL.md, A Carry an
- * Orchestrator Orders). The node also writes it for a carry it chose
- * itself to ease its stalled machine, stamping `by` with
+ * A carry this machine's node chooses, or the session asks of itself:
+ * the steer `ordered-carry`. The mycelium node writes it for a carry it
+ * chose itself to ease its stalled machine, stamping `by` with
  * `node@<machine>`, which this machine takes only as its own node's
  * name. A carry the session asked of itself is stamped with the address
- * it goes by (A Session Carrying Itself, there), and said as its own asking,
- * never as an order. It is never the person's Carry (pausing.ts), and
- * nothing that trusts the person's carry reads it: lib/mesh/steer.ts
- * keeps it apart from every act.
+ * it goes by (mycelium's PROTOCOL.md, A Session Carrying Itself), and
+ * said as its own asking. A session carries only itself: one stamped
+ * with another session's address is turned down as it is taken, on
+ * screen alone, as its node turns it down. It is never the person's
+ * Carry (pausing.ts), and nothing that trusts the person's carry reads
+ * it: lib/mesh/steer.ts keeps it apart from every act.
  *
- * ISXEG8 ruled on 15 November that an agent may order a carry on five
+ * ISXEG8 ruled on 15 November that an agent may ask a carry on five
  * conditions; this is the session's part of the fourth. It carries only
  * when nothing of its own would be lost: no background job out (a work
  * push moved to the background is one), no lease held by it or its
@@ -22,28 +20,27 @@
  * the order (lib/internal/carry/room-takes.ts), no message waiting, no
  * prompt open for the person, no ask of theirs lost where it lands,
  * no words typed and unsent, and, for a carry its node chose, no
- * window open on its conversation (peer/ordered-holds.ts).
- * Any of those refuses at once, the run under way untouched. A run under
- * way alone is let finish the turn it is on, as Pause does, and any other
- * run that starts meanwhile is ended; once it has ended, what holds is
+ * window open on its conversation (peer/ordered-holds.ts). Any of those
+ * refuses at once, the run under way untouched. A run under way alone
+ * is let finish the turn it is on, as Pause does, and any other run
+ * that starts meanwhile is ended; once it has ended, what holds is
  * looked at again, a run's own leases now counting too. A run that
  * doesn't end within {@link ORDERED_WAIT_MS} refuses, as does a carry
  * that fails. Every refusal says why, writes it where mycelium reads it
  * (lib/internal/carry/ordered.ts), is kept by the session
- * (peer/refusal-kept.ts), and leaves the session working: a run
- * it ended is taken up again, by an order taken since if one is, and
- * not while another carry takes the session. A person's Carry that
- * then fails leaves that run for the person, who pressed it, to start
- * again. A second carry while one is under way, or
- * while a refusal stamped as it was asked is being written, is said on
- * screen alone, leaving the refusal file to the carry before it.
+ * (peer/refusal-kept.ts), and leaves the session working: a run it
+ * ended is taken up again, by an order taken since if one is, and not
+ * while another carry takes the session. A person's Carry that then
+ * fails leaves that run for the person, who pressed it, to start again.
+ * A second carry while one is under way, or while a refusal stamped as
+ * it was asked is being written, is said on screen alone, leaving the
+ * refusal file to the carry before it.
  *
  * Carried, it closes as the person's Carry does, saying in its journal
- * who ordered, chose or asked it and why, only an order as an order,
- * and ends any run that starts before it has closed, leaving any
- * later order. Background commands that only wait
- * (lib/internal/priority/only-waits.ts) claim no lease, so they don't
- * refuse it: the close stops them, and a note written into the
+ * who chose or asked it and why, and ends any run that starts before it
+ * has closed, leaving any later order. Background commands that only
+ * wait (lib/internal/priority/only-waits.ts) claim no lease, so they
+ * don't refuse it: the close stops them, and a note written into the
  * conversation before it is carried names them, so it reads on arrival
  * what to start again.
  *
@@ -61,8 +58,7 @@
  * A stale context throws on every read. Whatever throws before an order
  * has said how it went, the hold taken included, refuses it; what
  * throws once it has, refused or carried, is only said. What is said on
- * screen, and the run taken up again, never stop a refusal being
- * written.
+ * screen, and the run taken up again, never stop a refusal being written.
  */
 
 import { readFile } from "node:fs/promises";
@@ -132,40 +128,45 @@ const ORDERED_LOOK_MS = 500;
 /** How long a refusal may take to write before it is given up. */
 export const REFUSE_WRITE_MS = 30_000;
 
+/** A carry in words, with why it is turned down as it is taken, where it is. */
+interface CarryWords {
+	readonly a: string;
+	readonly as: string;
+	readonly opens: string;
+	readonly turned: string | undefined;
+}
+
 /**
- * An ordered carry in words, by whoever chose it: an orchestrator's
- * order, or this machine's node's own choice or the session's asking,
- * marked so by its inbox or stamped `own`, neither said as an order.
+ * An ordered carry in words, by whoever chose it: the session's own
+ * asking, marked so by its inbox or stamped `own`, or a node's choice.
+ * Another session's is turned down, since a node began it for none.
  */
-export function wordsOf(
-	ordered: OrderedCarry,
-	own: string | undefined,
-): { readonly a: string; readonly as: string; readonly opens: string } {
-	if (ordered.itself || ordered.by.toUpperCase() === own) {
+export function wordsOf(ordered: OrderedCarry, own?: string): CarryWords {
+	const node = nodeMachine(ordered.by);
+	const itself = ordered.itself === true || ordered.by.toUpperCase() === own;
+	const turned =
+		ordered.refused ??
+		(itself || node !== undefined
+			? undefined
+			: "a session carries only itself, so no other session orders its carry");
+	if (itself) {
 		return {
 			a: `a carry to ${ordered.to} it asked of itself`,
 			as: "as it asked itself",
 			opens: `This session asked to be carried to ${ordered.to}`,
+			turned,
 		};
 	}
-	const node = nodeMachine(ordered.by);
-	if (node === undefined) {
-		return {
-			a: `an ordered carry to ${ordered.to} by ${ordered.by}`,
-			as: `as ${ordered.by} ordered`,
-			opens: `${ordered.by} ordered this session carried to ${ordered.to}`,
-		};
-	}
-	const whose = `the mycelium node on ${node}`;
+	const whose =
+		node === undefined ? ordered.by : `the mycelium node on ${node}`;
+	// Turned down as it was taken, it is only said to come from whom it names.
+	const came =
+		turned === undefined ? `that ${whose} chose` : `said to come from ${whose}`;
 	return {
-		// Turned down as it was taken, it may be no node's here, so it is
-		// only said to come from one.
-		a:
-			ordered.refused === undefined
-				? `a carry to ${ordered.to} that ${whose} chose`
-				: `a carry to ${ordered.to} said to come from ${whose}`,
+		a: `a carry to ${ordered.to} ${came}`,
 		as: `as ${whose} chose`,
-		opens: `The mycelium node on ${node} chose to carry this session to ${ordered.to}`,
+		opens: `${opening(whose)} chose to carry this session to ${ordered.to}`,
+		turned,
 	};
 }
 
@@ -307,7 +308,7 @@ export interface OrderedCarryHost {
 /** Ordered carries for one session. */
 export interface OrderedCarrying {
 	/**
-	 * A carry an orchestrator ordered or this machine's node chose:
+	 * A carry this machine's node chose or the session asked of itself:
 	 * settles once carried or refused, or once the seat is leaving to
 	 * start again first, where `back` puts the order where that start
 	 * takes it up, saying whether it ended a run to go.
@@ -682,10 +683,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			// machine's node reads its handover, where it could take a refusal
 			// of this one as its own carry's: said on screen alone, touching
 			// nothing a live carry or a refusal being written holds.
-			if (ordered.refused !== undefined) {
-				say(
-					`This session refused ${carryOf(ordered).a}: ${ordered.refused}. It stays here, working.`,
-				);
+			const { a, turned } = carryOf(ordered);
+			if (turned !== undefined) {
+				say(`This session refused ${a}: ${turned}. It stays here, working.`);
 				return;
 			}
 			// Said on screen alone: the node counts any refusal no older than

@@ -83,9 +83,9 @@ fn own_then_began(words: &[String], home: &Path, began: &Path) -> (bool, String,
 }
 
 // The trial above: the node named a folder for the lane that nothing
-// made. Here the room declares what makes one, so the launcher's
-// words end with the words that run it for this sprout, by its name,
-// and the lane's command begins in the folder it printed.
+// made. Here the machine declares what makes one, so the launcher's words
+// end with the words that run it for this sprout, by its name, and the
+// lane's command begins in the folder it printed.
 #[tokio::test]
 async fn a_machine_that_declares_how_has_a_lanes_own_folder_made_within_its_launcher() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -119,8 +119,8 @@ async fn a_machine_that_declares_how_has_a_lanes_own_folder_made_within_its_laun
         crate::sprout::is_sprout_id(name),
         "for this sprout, by a name the node made: {words:?}"
     );
-    // The program as a room's image has it: it makes the folder so
-    // named under its account's home and prints it alone.
+    // The program as a worker's image has it: it makes the folder so named
+    // under its account's home and prints it alone.
     crate::stand_in::program(
         &own,
         "#!/bin/sh\nmkdir -p \"$HOME/.local/state/mycelium-sprouts/$1\" || exit 1\n\

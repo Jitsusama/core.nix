@@ -44,6 +44,10 @@ fn shares(dir: &Path) -> Places {
 fn started_sharing(dir: &Path) -> Shared<Memory> {
     let mut given = worker_within(dir, Some(P4242));
     given.sharing = Some(shares(dir));
+    // A build's sandbox shows the folders above the fence as
+    // nobody's, 65534, whose word of a fence a node takes only where
+    // it is told to.
+    given.runs.declarers = vec![0, 65534];
     let fenced = given.held.join("5e551011.fenced");
     fs::write(&fenced, "\"fence\"").expect("wanted its fence said");
     // Each as a node leaves it, whatever this run's mask.

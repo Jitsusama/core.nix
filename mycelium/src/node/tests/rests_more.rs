@@ -1,6 +1,6 @@
 //! What more a node weighs before it says a link would rest: a start
-//! on its way to the room, a run the node handed on to it, a carry
-//! the node asked that has it in hand, and a room that says none of
+//! on its way to the machine, a run the node handed on to it, a carry the
+//! node asked that has it in hand, and an agents' machine that says none of
 //! its runs by a name apart from one with a run; with the whole the
 //! node says it weighs.
 
@@ -144,10 +144,10 @@ async fn a_machine_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run
     );
 }
 
-// A start the node placed on a room is on its way there before the
-// room shows it: nothing lives there yet, its node holds nothing, and
-// a link let rest then would strand the start. The node counts it
-// toward the room's load for a while; for as long, the room is kept.
+// A start the node placed on an agents' machine is on its way there before
+// the machine shows it: nothing lives there yet, its node holds nothing,
+// and a link let rest then would strand the start. The node counts it
+// toward the machine's load for a while; for as long, the machine is kept.
 #[tokio::test]
 async fn a_machine_a_start_is_on_its_way_to_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -239,9 +239,9 @@ async fn the_machines_a_carry_the_node_asked_names_are_kept_while_it_is_asked() 
     );
 }
 
-// Marks that can't be listed say nothing of which room a carry has in
-// hand, so every room reads as one that may: a node that can't read
-// its own folder says no link would rest.
+// Marks that can't be listed say nothing of which machine a carry has in
+// hand, so every machine reads as one that may: a node that can't read its
+// own folder says no link would rest.
 #[tokio::test]
 async fn a_node_that_cant_list_its_carries_keeps_each_machine_for_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");

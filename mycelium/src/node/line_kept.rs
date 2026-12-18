@@ -134,8 +134,8 @@ pub(super) struct JudgedBefore {
 }
 
 impl JudgedBefore {
-    /// Whether `found` holds a seat or a hold the judgement before
-    /// lacked; `found` is the one before from here on either way.
+    /// Whether `found` holds a place or a hold the judgement before lacked;
+    /// `found` is the one before from here on either way.
     fn anew(&self, found: Found) -> bool {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
         let anew = !found.present.is_subset(&last.present) || !found.holds.is_subset(&last.holds);
@@ -151,12 +151,11 @@ impl JudgedBefore {
 
 impl<S: Store> Shared<S> {
     /// Keeps the line of each hold here a session stands in, where
-    /// the judgement just set found a seat or a hold among `lying`
-    /// that the one before lacked, as this file opens by saying;
-    /// nothing is read or written otherwise. The log says once
-    /// what keeps a line from being kept, as at a look. What it
-    /// gives: a session found in a hold comes back after a boot
-    /// that falls before the minute's look.
+    /// the judgement just set found a place or a hold among `lying` that
+    /// the one before lacked, as this file opens by saying; nothing is read
+    /// or written otherwise. The log says once what keeps a line from being
+    /// kept, as at a look. What it gives: a session found in a hold comes
+    /// back after a boot that falls before the minute's look.
     pub(super) fn keep_sessions_lines(&self, lying: &[hold::Held]) {
         let inner = self.lock();
         let present = (inner.state.each_session())
@@ -327,9 +326,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// Keeps the line of each hold here one of `sessions` stands in,
-    /// where it differs from the one in `kept`; the holds so seated.
-    /// A hold two sessions stand in is no one's seat, and keeps what
-    /// it had, and a session a host runs seats none.
+    /// where it differs from the one in `kept`; the holds so placed. A hold
+    /// two sessions stand in is no one's place, and keeps what it had, and
+    /// a session a host runs places none.
     pub(super) fn session_holds(
         &self,
         lines: &Kept,
@@ -340,9 +339,9 @@ impl<S: Store> Shared<S> {
         self.session_where(lines, boot, sessions, kept, |_, _| true)
     }
 
-    /// Seats the holds as [`Self::session_holds`] does and answers the
-    /// same, keeping the line of a hold only where `keeps` says so
-    /// of it and the session seated in it.
+    /// Places the holds as [`Self::session_holds`] does and answers the
+    /// same, keeping the line of a hold only where `keeps` says so of it
+    /// and the session placed in it.
     fn session_where(
         &self,
         lines: &Kept,
@@ -385,8 +384,8 @@ impl<S: Store> Shared<S> {
         stood_in
     }
 
-    /// The session `hold` runs though nothing seats it there, among
-    /// the holds `lying` here and `sessions`: nobody of this machine stands in
+    /// The session `hold` runs though nothing places it there, among the
+    /// holds `lying` here and `sessions`: nobody of this machine stands in
     /// that hold, it is no view of a host's session, its command
     /// names exactly one session of this machine that stands in no
     /// hold and no host runs, by the very word and never by one
@@ -397,8 +396,8 @@ impl<S: Store> Shared<S> {
     /// neither's, since two lines of one session begin it by neither.
     ///
     /// What it gives: a session a shell runs, which the node can
-    /// seat by neither its process nor a wake file, still comes
-    /// back after a boot.
+    /// place by neither its process nor a wake file, still comes back after
+    /// a boot.
     fn resumed_alone<'a>(
         &self,
         hold: &hold::Held,
@@ -430,12 +429,11 @@ impl<S: Store> Shared<S> {
     /// `starter`, the cell the node's book names as starting that
     /// hold, held to the holds one session claims as a carry's line
     /// reads it, and where the book names none the one the line
-    /// before said; never what the seat's presence says of itself.
-    /// Who asked for its cell is who `naming`, what the book names
-    /// of that hold, held to the same holds, says, kept as its
-    /// starter is ([`maker::kept`]).
-    /// Nobody attends it where the book's line of that hold or the
-    /// line before says so.
+    /// before said; never what the place's presence says of itself. Who
+    /// asked for its cell is who `naming`, what the book names of that
+    /// hold, held to the same holds, says, kept as its starter is
+    /// ([`maker::kept`]). Nobody attends it where the book's line of that
+    /// hold or the line before says so.
     fn line_of(
         &self,
         boot: &str,

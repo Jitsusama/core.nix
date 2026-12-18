@@ -1,6 +1,6 @@
-//! The fence a room's lane is judged by for what its cell may sense.
-//! A lane's pi runs as another account, in a process namespace of its
-//! own, and the worker takes the owner out of the presence it says, so
+//! The fence an agents' machine's lane is judged by for what its cell may
+//! sense. A lane's pi runs as another account, in a process namespace of
+//! its own, and the worker takes the owner out of the presence it says, so
 //! no look at the machine's processes proves who owns its session.
 
 use super::super::worker::Holdings;

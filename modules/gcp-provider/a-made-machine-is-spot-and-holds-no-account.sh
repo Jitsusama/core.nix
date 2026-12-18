@@ -990,6 +990,25 @@ answered=$(grep -oP '^start answered\t\K[0-9]+$' "${ASKED}" | tail -n 1) || answ
   fail "its start kept ${started} as the second it ended in, the cloud answering in ${answered}"
 ((started >= answered && started <= $(date +%s))) ||
   fail "its start kept ${started} as the second it ended in, the cloud answering in ${answered}"
+# A dial in the minute after the start waits 6 s for sshd's greeting,
+# since a tunnel opened before sshd listens brings none and a bound of
+# 13 held each try to a machine coming up past its sshd's first second
+# (20JEF4 4b1f6f40); one dialled later, or under a start stamped ahead
+# of now, waits the 13 every other dial does.
+greets() {
+  : >"${ASKED}"
+  MYCELIUM_ASKER=Last-One "${provider}" run "${last}" -- true </dev/null ||
+    fail "its run of ${last} failed ($2)"
+  dialled=$(grep -P "^ssh(-master)?\t.*\tworker@${last}(\t|$)" "${ASKED}" || true)
+  [[ -n "${dialled}" ]] || fail "its run of ${last} dialled nothing ($2)"
+  ! grep -vqF "	-o	ConnectTimeout=$1	" <<<"${dialled}" ||
+    fail "its run of ${last} waited on sshd's greeting other than $1 s ($2)"
+}
+greets 6 'started this minute'
+printf '%s\n' "$(($(date +%s) - 61))" >"${places}/${last}/started"
+greets 13 'started past a minute ago'
+printf '%s\n' "$(($(date +%s) + 3600))" >"${places}/${last}/started"
+greets 13 'a start stamped ahead of now'
 refused_at_most Over-Three "beside a place started again" >/dev/null
 "${provider}" release "${last}" || fail "it released nothing"
 # Two makes asked at once, one short of the most, make one VM between

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::declared::Kind;
 use crate::facts::Machine;
-use crate::flow::{Crossing, Refusal};
+use crate::flow::Crossing;
 use crate::group::Pattern;
 use crate::placement::{Placement, Work};
 use crate::record::{Message, Session};
@@ -27,6 +27,8 @@ mod arrange;
 pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
+mod answer;
+pub use answer::Answer;
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -89,6 +91,7 @@ mod open;
 pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
 mod or_none;
 use or_none::{Keys, OrNone, once, text};
+pub mod passed;
 mod ran;
 pub use ran::Ran;
 mod reads_as;
@@ -168,9 +171,9 @@ pub enum Request {
     /// The builders this machine sends Nix builds to, which are no
     /// machines of the realm, each as it was last heard.
     Builders,
-    /// The cell this node's book says started each session held on this
-    /// machine under the ids given, for an end of a link to say beside
-    /// their presences, as one SSH started runs apart from the node.
+    /// The cell this node says started each session held here under the
+    /// ids given, its book's starter or else the cell its line keeps as asking
+    /// a start relayed here, for a link's end to say beside presences.
     StartedBy(Vec<String>),
     /// What this machine's node says of the return after a boot of
     /// each of its sessions named by its id, and of the holds each
@@ -746,6 +749,8 @@ pub enum Request {
     WasStarted(marked::Said<marked::WasStarted>),
     /// A link's end having its node mark a steer it carried ([`marked::SteerCrossed`]).
     SteerCrossed(marked::Said<marked::SteerCrossed>),
+    /// A link's end having its node pass on a pick it heard ([`passed::SteerPassed`]).
+    SteerPassed(marked::Said<passed::SteerPassed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -1155,34 +1160,6 @@ impl Secret {
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
-/// The node's answer to a request that may be refused by a flow: a
-/// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
-/// apart.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Answer {
-    /// Done, as a reply's `Ok` says it.
-    Ok(Response),
-    /// Failed, as a reply's `Err` says it.
-    Err(String),
-    /// Refused by a flow, and why.
-    Refused(Refusal),
-}
-
-impl From<Reply> for Answer {
-    fn from(reply: Reply) -> Self {
-        match reply {
-            Ok(response) => Self::Ok(response),
-            Err(why) => Self::Err(why),
-        }
-    }
-}
-
-impl From<Refusal> for Answer {
-    fn from(refusal: Refusal) -> Self {
-        Self::Refused(refusal)
-    }
-}
-
 /// What a request is answered with when it succeeds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Response {
@@ -1203,8 +1180,8 @@ pub enum Response {
     Machines(Vec<Machine>),
     /// The builders this machine sends Nix builds to.
     Builders(Vec<crate::builders::Builder>),
-    /// The starter of each held id asked about that the book names one
-    /// for, by held id; an id it names none for is left out.
+    /// The starter this node says of each held id asked about, by held
+    /// id, as [`Request::StartedBy`] tells; one it says none of is left out.
     StartedBy(BTreeMap<String, String>),
     /// What the node's row says of each session asked about, by its
     /// id; one whose row says neither word, and one it holds no row

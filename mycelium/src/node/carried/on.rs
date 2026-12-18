@@ -27,7 +27,7 @@ impl<S: Store> Shared<S> {
     /// bounded how often an agent could have that done to one
     /// session. A session's own carry asks it
     /// ([`Self::carry_its_own`]), and so does the carry a
-    /// program on a room's maker asks of its seat
+    /// program on an agents' machine's maker asks of its session
     /// ([`Self::carry_asked`]), each of the one session it names;
     /// the look ahead of a carry said ordered asks it of every
     /// session that carry would bring
@@ -113,17 +113,16 @@ impl<S: Store> Shared<S> {
     /// read. It is kept as carried by itself before it is told, as an
     /// ordered one is. What `going` holds is let go once the carry
     /// has ended. `kind` is the fence this node said it started the
-    /// hold of a room's seat in, where its worker socket proved the
-    /// seat by that hold ([`ForWhom::AHold`]), and none for a session
-    /// that asks on the node's own socket. Its caller holds the lock
-    /// carries are made under, so where the room it goes to is yet
-    /// to be asked this refuses and `first` says so
-    /// ([`Self::let_first`]). Vouched as an agent it is refused
-    /// first while the person's stop of agents' starts stands
-    /// ([`Self::own_starts_as_an_agent`]), at each judging, so a
-    /// stop made while its room was asked is seen before it is told,
-    /// and then where it ran here again after its most failed carries
-    /// this hour ([`Self::came_back_its_most`]).
+    /// hold of an agents' machine's session in, where its worker socket
+    /// proved the session by that hold ([`ForWhom::AHold`]), and none for a
+    /// session that asks on the node's own socket. Its caller holds the
+    /// lock carries are made under, so where the machine it goes to is yet
+    /// to be asked this refuses and `first` says so ([`Self::let_first`]).
+    /// Vouched as an agent it is refused first while the person's stop of
+    /// agents' starts stands ([`Self::own_starts_as_an_agent`]), at each
+    /// judging, so a stop made while its machine was asked is seen before
+    /// it is told, and then where it ran here again after its most failed
+    /// carries this hour ([`Self::came_back_its_most`]).
     pub(in crate::node) async fn carry_its_own(
         &self,
         (sessions, target, kind): (&[Session], &Session, Option<crate::declared::Kind>),

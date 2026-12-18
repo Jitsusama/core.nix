@@ -105,10 +105,10 @@ struct Back {
 /// what was opened, whatever its name is given to meanwhile.
 ///
 /// What it gives: on a machine whose sessions run as another
-/// account than its node's, as a room's do, no session says which
-/// session an old hold's id leads to by a file it wrote. Where
-/// both run as one account, as on the person's own machine, it
-/// tells nothing apart.
+/// account than its node's, as an agents' machine's do, no session says
+/// which session an old hold's id leads to by a file it wrote. Where both
+/// run as one account, as on the person's own machine, it tells nothing
+/// apart.
 fn own_alone(open: &impl AsFd) -> bool {
     let own = rustix::process::geteuid().as_raw();
     rustix::fs::fstat(open).is_ok_and(|found| found.st_uid == own && found.st_mode & 0o022 == 0)
