@@ -32,9 +32,10 @@
 //! asks reads none. What a quest's README says of its mark and its
 //! realm is read so too, where the README was written since it was
 //! last read for them ([`stood`]), and anew as a document of the
-//! quest is opened for its passage. One ask is answered at a time
-//! ([`Documents::chemosensed`]), and opens [`OPENED_MOST`] documents
-//! at the most for their passages.
+//! quest is opened for its passage. A folder of a quest is opened
+//! once an ask, however many documents lie in it ([`Opened`]). One
+//! ask is answered at a time ([`Documents::chemosensed`]), and opens
+//! [`OPENED_MOST`] documents at the most for their passages.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -42,22 +43,14 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
-use rustix::fs::{AtFlags, Dir, FileType};
 use rustix::io::Errno;
 use serde_json::Value;
 
-use super::folders::{file_in, folder_below, folder_in, if_there, root_at};
+use super::folders::{file_in, folder_in, root_at};
 use super::front::realm_of;
-use super::pieces::MOST_WHOLE;
-use super::{Documents, Missing, SLOW, Text, attached, marked_home, says_it_is_of};
-use super::{stood, text_within, words};
+use super::opened::{Opened, Stamp, text_of};
+use super::{Documents, Missing, SLOW, marked_home, says_it_is_of, stood, words};
 use crate::wire::{Chemosense, OneSaid, Row};
-
-/// The folder of a quest's journey, a file a day.
-const JOURNEY: &str = "attachments/journey";
-
-/// The most entries of a journey's folder looked at.
-const DAYS_MOST: usize = 4_096;
 
 /// The most bytes of documents one ask reads into the map. What is
 /// past it is read at the asks after, and counted unread until then.
@@ -70,16 +63,6 @@ const OPENED_MOST: usize = 16;
 /// What an ask is told that found another being answered for as long
 /// as it waits for a turn.
 const BUSY: &str = "this node answers one chemosense at a time; ask again";
-
-/// A document as last looked at: its length, and when it changed in
-/// nanoseconds since the epoch.
-type Stamp = (u64, i128);
-
-/// A time a file's stat says. The nanoseconds' type is each
-/// platform's own, so it is taken as whatever widens without loss.
-fn moment(seconds: i64, nanos: impl Into<i128>) -> i128 {
-    i128::from(seconds) * 1_000_000_000 + nanos.into()
-}
 
 /// What the map holds of one document.
 struct Doc {
@@ -259,66 +242,6 @@ fn quest_in((store, root): Root<'_>, id: &str) -> Result<Option<(fs::File, bool)
     Ok(Some((folder, home)))
 }
 
-/// The name of each document of the quest in `folder` a chemosense
-/// reads: those its hypha `record` names, and each day of its
-/// journey, by the name an ask for an attachment says.
-fn names_of(folder: &fs::File, record: &Value) -> Result<Vec<String>, Errno> {
-    let listed = record["documents"].as_array();
-    let mut names: Vec<String> = (listed.into_iter().flatten())
-        .filter_map(|document| document["name"].as_str().map(str::to_owned))
-        .collect();
-    if let Some(journey) = folder_below(folder, JOURNEY)?
-        && let Some(entries) = if_there(Dir::read_from(&journey))?
-    {
-        for entry in entries.take(DAYS_MOST) {
-            let Some(entry) = if_there(entry)? else { break };
-            let day = entry
-                .file_name()
-                .to_str()
-                .ok()
-                .map(|day| format!("{JOURNEY}/{day}"));
-            let sent = |day: &String| {
-                let marked = Path::new(day).extension().is_some_and(|kind| kind == "md");
-                marked && attached::names_one(day)
-            };
-            names.extend(day.filter(sent));
-        }
-    }
-    Ok(names)
-}
-
-/// The stamp of the document `name` of the quest in `folder`, or none
-/// where it is no regular file there now.
-fn stamp_of(folder: &fs::File, name: &str) -> Result<Option<Stamp>, Errno> {
-    let (within, file) = name
-        .rsplit_once('/')
-        .map_or((None, name), |(within, file)| (Some(within), file));
-    let below = match within {
-        Some(within) => folder_below(folder, within)?,
-        None => None,
-    };
-    if within.is_some() && below.is_none() {
-        return Ok(None);
-    }
-    let within = below.as_ref().unwrap_or(folder);
-    let Some(stat) = if_there(rustix::fs::statat(within, file, AtFlags::SYMLINK_NOFOLLOW))? else {
-        return Ok(None);
-    };
-    let regular = FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile;
-    let long = u64::try_from(stat.st_size).unwrap_or(0);
-    let stamp = (long, moment(stat.st_mtime, stat.st_mtime_nsec));
-    Ok(regular.then_some(stamp))
-}
-
-/// The text of the document `name` of the quest in `folder`, where an
-/// ask for it by name would be answered with it.
-fn text_of(folder: &fs::File, name: &str) -> Option<String> {
-    match text_within(folder, name, MOST_WHOLE) {
-        Ok(Text::Said(text)) => Some(text),
-        _ => None,
-    }
-}
-
 impl Map {
     /// Brings the map up to the store in `root`, whose index holds
     /// `records`: each document of a quest that keeps nothing home is
@@ -361,8 +284,9 @@ impl Map {
             if of_realm && said.ours {
                 looked.ours.insert(id.to_owned());
             }
-            for name in names_of(&folder, record)? {
-                let Some(stamp) = stamp_of(&folder, &name)? else {
+            let mut opened = Opened::of(&folder);
+            for name in opened.names(record)? {
+                let Some(stamp) = opened.stamp(&name)? else {
                     continue;
                 };
                 let key = (id.to_owned(), name);

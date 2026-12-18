@@ -44,8 +44,8 @@
 //! mark too, and the realm its README names, in [`leaves`], and
 //! what that judge answered is kept by its day in [`judged`]. Which
 //! quests say an ask's words is answered in [`chemosense`], on the
-//! terms a read is, and how often one asker is answered that is
-//! counted in [`paced`].
+//! terms a read is, of a quest's folders as [`opened`] finds them,
+//! and how often one asker is answered that is counted in [`paced`].
 
 use std::collections::VecDeque;
 use std::fs;
@@ -74,6 +74,7 @@ mod judged;
 mod leaves;
 mod marked;
 mod open;
+mod opened;
 mod paced;
 mod pieces;
 mod shapes;
