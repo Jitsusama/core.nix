@@ -33,6 +33,7 @@ mod cut;
 pub mod fields;
 mod made;
 mod records;
+mod rested;
 mod sent;
 mod shows;
 mod split;

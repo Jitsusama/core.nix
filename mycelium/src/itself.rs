@@ -764,6 +764,7 @@ mod tests {
             building.asked("session");
         }
         building.made("session", Duration::from_millis(40));
+        building.rests("session", Duration::from_secs(3));
         building.asked("machine");
         for _ in 0..2 {
             building.made("cell", Duration::from_micros(600));
@@ -776,15 +777,15 @@ mod tests {
                 json!({
                     "cell": {"asks": 2, "made": 2, "milliseconds": 1},
                     "machine": {"asks": 1, "made": 0, "milliseconds": 0},
-                    "session": {"asks": 4, "made": 1, "milliseconds": 40},
+                    "session": {"asks": 4, "made": 1, "milliseconds": 40, "rests_ms": 3000},
                 }),
                 json!({"session": {"asks": 1, "made": 1, "milliseconds": 80}}),
             ),
             "what each kind rose by in the minute, and nothing of before it"
         );
         let said = [
-            "watches' records built in the last minute: session 1 of 4 asks in 40 ms, \
-             cell 2 of 2 in 1 ms",
+            "watches' records built in the last minute: session 1 of 4 asks in 40 ms \
+             with rests of 3 s, cell 2 of 2 in 1 ms",
             "watches' records built unshared in the last minute: session 1 in 80 ms",
         ];
         assert_eq!(builds_said(), said, "a line for each, said the once");

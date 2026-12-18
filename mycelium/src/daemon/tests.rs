@@ -14,6 +14,7 @@ use super::*;
 mod cut;
 pub(super) mod held_back;
 mod paced;
+pub(super) mod rested;
 
 /// How long a test waits for what it needs before failing, far past
 /// anything a machine under load takes.

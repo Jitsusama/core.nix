@@ -34,6 +34,9 @@ pub struct Given {
     /// lack a change it was told of: it then asks again once that time
     /// passes, when a newer build may be made.
     pub behind: bool,
+    /// The moment a newer build may be made, where these may lack a
+    /// change.
+    pub until: Option<Instant>,
 }
 
 /// Each kind's records as built for the latest change its `told` says,
@@ -125,6 +128,7 @@ impl Built {
                 return Some(Given {
                     build,
                     behind: false,
+                    until: None,
                 });
             }
             if now < last.at + BETWEEN_SENDS {
@@ -132,6 +136,7 @@ impl Built {
                 return Some(Given {
                     build,
                     behind: true,
+                    until: None,
                 });
             }
         }
@@ -149,6 +154,7 @@ impl Built {
         Some(Given {
             build,
             behind: false,
+            until: None,
         })
     }
 }
@@ -163,6 +169,8 @@ mod tests {
     use tokio::sync::watch;
 
     use super::super::building::Building;
+    use super::super::rested::{RESTS, RESTS_AT_MOST};
+    use super::super::tests::rested::takes;
     use super::super::{Record, record};
     use super::*;
 
@@ -289,7 +297,7 @@ mod tests {
     }
 
     /// A daemon holding one record of the kind it is named for, which
-    /// it takes the time given to make.
+    /// it takes the processor time given to make.
     struct One(&'static str, Duration);
 
     impl Holds for One {
@@ -299,8 +307,8 @@ mod tests {
 
         fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
             (kind == self.0).then(|| {
-                // The time its making takes, which a build is to count.
-                std::thread::sleep(self.1);
+                // What its making takes, which a build is to count.
+                takes(self.1);
                 let one = Record::from(record(kind, "a", 1, json!({})));
                 BTreeMap::from([(format!("{kind}:a"), one)])
             })
@@ -337,6 +345,58 @@ mod tests {
         assert!(
             Duration::from_nanos(taken.nanoseconds) >= slow,
             "the build took the daemon's 2 ms at the least, and {taken:?} is counted"
+        );
+    }
+
+    // A node of 334 sessions built each of nine kinds about once a
+    // second, carries at 17 ms a build and networks at 13 ms, and its
+    // watches' builds took 3.7% of a core. A kind built is shared for
+    // as many times what its builds take as keeps them to one part in
+    // RESTS of a core, so what a kind costs is bounded whatever the
+    // realm's size, and a kind cheap to build is as fresh as it was.
+    // The builds here take their thread's processor time, which is
+    // what a rest is counted from, on a clock the test moves.
+    #[tokio::test(start_paused = true)]
+    async fn a_kind_whose_builds_are_costly_is_shared_until_it_has_rested() {
+        let kind = "rests-by-its-cost";
+        let (cost, holds) = (
+            Duration::from_millis(2),
+            One(kind, Duration::from_millis(2)),
+        );
+        let built = Built::default();
+        for told in 1..=3 {
+            let given = built.records(&holds, kind, told).expect("held");
+            assert!(
+                !given.behind,
+                "until three builds say what it costs, it is built anew each window"
+            );
+            tokio::time::advance(BETWEEN_SENDS).await;
+        }
+        let third = Instant::now() - BETWEEN_SENDS;
+        let resting = built.records(&holds, kind, 4).expect("held");
+        assert_eq!(
+            (asks_and_builds(kind), resting.behind),
+            (Some((4, 3)), true),
+            "a window after its third build of 2 ms it is shared, not built anew"
+        );
+        let until = resting.until.expect("the moment it may be built anew");
+        assert!(
+            (third + RESTS * cost..=third + RESTS_AT_MOST).contains(&until),
+            "which is 1,500 times 2 ms after that build at the least, and the longest rest \
+             at the most: {:?} after it",
+            until - third
+        );
+        tokio::time::advance(RESTS_AT_MOST).await;
+        let rested = built.records(&holds, kind, 4).expect("held");
+        assert_eq!(
+            (asks_and_builds(kind), rested.behind),
+            (Some((5, 4)), false),
+            "and once it has rested, the change it was asked at is built"
+        );
+        let rests = Building::of_process().taken()[kind].rests;
+        assert!(
+            (RESTS * cost..=RESTS_AT_MOST).contains(&rests),
+            "and the count says the rest its newest build set: {rests:?}"
         );
     }
 

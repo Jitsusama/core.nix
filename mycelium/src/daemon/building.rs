@@ -42,6 +42,17 @@ pub struct Taken {
     pub made: u64,
     /// How long those builds took in all, in nanoseconds.
     pub nanoseconds: u64,
+    /// How long its newest build rests it before it is built anew.
+    pub rests: Duration,
+}
+
+impl Taken {
+    /// How long its newest build rests it, in milliseconds, where
+    /// that is longer than every kind rests.
+    #[must_use]
+    pub const fn rests_ms(&self) -> Option<u64> {
+        None
+    }
 }
 
 /// What building each kind's records has taken since it began to
@@ -83,6 +94,12 @@ impl Building {
         });
     }
 
+    /// Notes that `kind`'s newest build rests it for `rests`, where
+    /// the kind has been counted.
+    pub fn rests(&self, kind: &str, rests: Duration) {
+        todo!("{kind} rests {rests:?} once built, by {self:?}")
+    }
+
     /// What each kind has taken so far.
     #[must_use]
     pub fn taken(&self) -> BTreeMap<String, Taken> {
@@ -117,6 +134,7 @@ pub fn rose(
             asks: now.asks.saturating_sub(before.asks),
             made: now.made.saturating_sub(before.made),
             nanoseconds: now.nanoseconds.saturating_sub(before.nanoseconds),
+            rests: Duration::ZERO,
         };
         (rose != Taken::default()).then(|| (kind.clone(), rose))
     });
@@ -178,7 +196,14 @@ mod tests {
             asks,
             made,
             nanoseconds: milliseconds * 1_000_000,
+            rests: Duration::ZERO,
         }
+    }
+
+    /// `taken`, of a kind its newest build rests for `milliseconds`.
+    const fn resting(taken: Taken, milliseconds: u64) -> Taken {
+        let rests = Duration::from_millis(milliseconds);
+        Taken { rests, ..taken }
     }
 
     /// What each of `kinds` took, by its name.
@@ -257,6 +282,57 @@ mod tests {
     fn a_minute_in_which_nothing_was_built_says_no_line() {
         assert_eq!(said(&by_kind([("session", took(3, 0, 0))])), None);
         assert_eq!(said(&BTreeMap::new()), None);
+    }
+
+    // A kind's rest is what its newest build set, not a sum: a minute's
+    // reading says the rest it stands at, and of a kind nothing asked
+    // for in the minute it says nothing.
+    #[test]
+    fn a_kinds_rest_is_the_one_its_newest_build_set_whatever_it_rose_by() {
+        let building = Building::default();
+        building.made("network", Duration::from_millis(7));
+        building.rests("network", Duration::from_secs(3));
+        building.rests("network", Duration::from_secs(5));
+        let now = building.taken();
+        assert_eq!(
+            now,
+            by_kind([("network", resting(took(1, 1, 7), 5_000))]),
+            "the newest rest stands beside what the kind took"
+        );
+        let before = by_kind([("cell", resting(took(4, 2, 9), 2_000))]);
+        let later = by_kind([
+            ("cell", resting(took(4, 2, 9), 2_000)),
+            ("network", resting(took(3, 2, 15), 5_000)),
+        ]);
+        assert_eq!(
+            rose(&before, &later),
+            by_kind([("network", resting(took(3, 2, 15), 5_000))]),
+            "a kind that rose is said with its rest, and one nothing asked for is left out"
+        );
+    }
+
+    // A kind built once a window is as every kind was, and its rest is
+    // not said; one that rests longer is what the line is read for.
+    #[test]
+    fn a_line_says_the_rest_of_each_kind_that_rests_longer_than_a_window() {
+        let rose = by_kind([
+            ("network", resting(took(96, 12, 172), 5_000)),
+            ("said", resting(took(45, 45, 43), 1_000)),
+            ("session", resting(took(222, 37, 52), 1_640)),
+        ]);
+        assert_eq!(
+            said(&rose).as_deref(),
+            Some(
+                "watches' records built in the last minute: network 12 of 96 asks in 172 ms \
+                 with rests of 5 s, session 37 of 222 in 52 ms with rests of 1.6 s, \
+                 said 45 of 45 in 43 ms"
+            ),
+        );
+        assert_eq!(
+            (rose["network"].rests_ms(), rose["said"].rests_ms()),
+            (Some(5_000), None),
+            "and its file is told the same, in milliseconds"
+        );
     }
 
     // A build made for one watch alone is an ask and a build both, so
