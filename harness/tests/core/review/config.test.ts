@@ -122,6 +122,26 @@ describe("reading a repo mapping", () => {
 		}
 	});
 
+	it("reads the machines asked for their rounds", () => {
+		const { config, problems } = parseReviewSection({
+			roundsFrom: ["kestrel", "osprey"],
+		});
+
+		expect(config.roundsFrom).toEqual(["kestrel", "osprey"]);
+		expect(problems).toEqual([]);
+	});
+
+	it("drops a list of machines that is not all names, and says so", () => {
+		for (const roundsFrom of ["kestrel", ["kestrel", 7], ["--on"]]) {
+			const { config, problems } = parseReviewSection({ roundsFrom });
+
+			expect(config.roundsFrom, "no machine is asked").toBeUndefined();
+			expect(problems).toEqual([
+				"review.roundsFrom should be a list of machines' names.",
+			]);
+		}
+	});
+
 	it("refuses a reference mapping with an unusable pattern", () => {
 		const { config, problems } = parseReviewSection({
 			references: [{ pattern: "(", provider: "github" }],
