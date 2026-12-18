@@ -40,7 +40,7 @@ fn skiff_sent_many(dir: &Path) -> (Shared<Memory>, Vec<String>) {
 /// The records `shared` answers a `get` of `keys` with on its daemon
 /// interface, in the order it answers them, spoken to as a client of
 /// its socket is once it has said hello.
-async fn got(shared: &Shared<Memory>, keys: &[String]) -> Vec<Value> {
+pub(super) async fn got(shared: &Shared<Memory>, keys: &[String]) -> Vec<Value> {
     let (ours, its) = tokio::io::duplex(1 << 20);
     let (reading, writing) = tokio::io::split(its);
     let Ok(hello) = daemon::read(r#"{"id":0,"ask":"hello"}"#) else {

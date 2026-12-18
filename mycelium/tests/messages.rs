@@ -7,6 +7,13 @@
 //! more, however the fields were written: in any order, one of them
 //! more than once.
 //!
+//! And what a node holds of the day's messages themselves. The ties
+//! are folded of who sent each, to whom, when and in answer to what,
+//! and a reader that wants one's words is handed the newest from
+//! memory and an older one from its file. So a message past those
+//! newest costs a node those few facts and none of its words,
+//! however much it says.
+//!
 //! ```sh
 //! nix develop -c cargo test --test messages -- --nocapture
 //! ```
@@ -19,6 +26,7 @@ use std::sync::{Mutex, PoisonError};
 
 use mycelium::mesh;
 use mycelium::record::Message;
+use mycelium::state::State;
 use serde_json::{Value, json};
 
 use counting::{HELD, PEAK, thread_time};
@@ -50,6 +58,19 @@ const IN_ORDER: &str = r#","heardFrom":"anchor","worker":"harbour""#;
 /// forty-eight, fifteen bytes of names and thirteen of words. That is
 /// 124, and the bar leaves twelve.
 const AT_MOST_FOR_TWO: usize = 136;
+
+/// How many characters each message of a node's day says: a long
+/// answer's, as the mesh carries many.
+const WORDS: usize = 2_000;
+
+/// The most bytes one more message of the day may cost a node that
+/// holds more of them than it hands a reader from memory: a place of
+/// 160 for what the ties read of it, the 75 bytes of its id, its
+/// time, its sender and its one group as said here, a place of 24
+/// for its groups, and its places in the node's order and among its
+/// ids, which double as they fill. That is under 300, and the bar
+/// leaves a third more; its words alone are 2,000.
+const AT_MOST_HELD: usize = 400;
 
 /// Held by a test from its start to its end, so one counts no bytes
 /// another takes or lets go.
@@ -134,6 +155,52 @@ fn read(what: &str, beside: &str) -> (Vec<Message>, usize) {
     });
     assert_eq!(read.len(), MESSAGES, "every message was read");
     (read, held)
+}
+
+/// The `nth` message of a day long past, sent that many milliseconds
+/// into it, saying [`WORDS`] characters.
+fn of_a_day(nth: usize) -> Message {
+    let mut file = file(None);
+    file["id"] = json!(format!("{}-KESTRL-4242-89abcdef", 1_793_905_200_000 + nth));
+    file["at"] = json!(format!(
+        "2026-11-18T04:00:{:02}.{:03}Z",
+        nth / 1000,
+        nth % 1000
+    ));
+    file["text"] = json!("word ".repeat(WORDS / 5));
+    mesh::message(&file).expect("a message made")
+}
+
+/// The bytes a node holds of a day of `many` messages once it has
+/// kept them all, as it does those it finds as it starts.
+fn kept_by_a_node(many: usize) -> usize {
+    let before = HELD.load(Ordering::Relaxed);
+    let mut state = State::default();
+    state.add_messages((0..many).map(of_a_day).collect());
+    let held = HELD.load(Ordering::Relaxed).saturating_sub(before);
+    eprintln!(
+        "a node holds {held} bytes of {many} messages of {WORDS} characters, {} each",
+        held / many
+    );
+    drop(state);
+    held
+}
+
+// A node held every message of its day whole, 128 MiB of some fifty
+// thousand, where only the ties' fold reads them all and it reads no
+// word. Ten thousand more messages, past any count a node hands a
+// reader from memory, are held to what the fold reads of each.
+#[test]
+fn a_message_past_the_newest_a_node_holds_costs_it_none_of_its_words() {
+    let _alone = READING.lock().unwrap_or_else(PoisonError::into_inner);
+    let fewer = kept_by_a_node(MESSAGES);
+    let more = kept_by_a_node(2 * MESSAGES);
+    let each = more.saturating_sub(fewer) / MESSAGES;
+    assert!(
+        each <= AT_MOST_HELD,
+        "one more message of the day costs a node {each} bytes, over {AT_MOST_HELD}: \
+         its words are held past those a reader is handed from memory"
+    );
 }
 
 #[test]

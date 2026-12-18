@@ -311,3 +311,65 @@ async fn a_fed_cells_own_watch_at_a_machines_door_is_sent_its_feeding() {
     .await
     .expect("the watcher's run");
 }
+
+/// More messages than a node holds whole, 4,096, so the oldest of a
+/// day of these is held without its words.
+const DAY: usize = 4_500;
+
+/// Lays in `machine`'s store a day of [`DAY`] messages KESTRL sent
+/// the lane beside this one, each a millisecond after the one before
+/// and the last two minutes ago, each saying its number, and has the
+/// node read them. Gives their ids, in the order they were sent.
+fn a_day(machine: &Shared<Memory>) -> Vec<String> {
+    let span = i64::try_from(DAY).expect("a small count");
+    let began = jiff::Timestamp::now().as_millisecond() - 120_000 - span;
+    let laid = |nth: usize| {
+        let at = began + i64::try_from(nth).expect("a small count");
+        let sent = jiff::Timestamp::from_millisecond(at).expect("a time of this age");
+        let id = format!("{at}-KESTRL-1-{nth:08x}");
+        let body = json!({"v": 1, "id": id, "at": sent.to_string(), "from": "KESTRL",
+            "to": ["@OTHER1"], "intent": "fyi", "text": format!("the words of {nth}"), "pid": 1});
+        machine.store.miss(&id, body);
+        id
+    };
+    let ids = (0..DAY).map(laid).collect();
+    machine.read_messages();
+    ids
+}
+
+/// What each of the latest `limit` messages of every group says, in
+/// their order, as a hold reads them at `machine`'s worker socket.
+async fn read_by_a_hold(machine: &Shared<Memory>, limit: usize) -> Vec<String> {
+    let mut reader = client_of(machine);
+    let asked = json!({"Messages": {"groups": ">", "limit": limit}});
+    let read = tokio::task::spawn_blocking(move || reader.ask(&asked));
+    let read = read.await.expect("the reader's run");
+    let latest = read["Ok"]["Messages"].as_array();
+    let latest = latest.unwrap_or_else(|| panic!("the hold reads the latest: {read}"));
+    let said = |one: &serde_json::Value| one["text"].as_str().map(str::to_owned);
+    latest.iter().filter_map(said).collect()
+}
+
+/// What the day's messages from the one numbered `first` on say, in
+/// the order they were sent.
+fn the_days_words(first: usize) -> Vec<String> {
+    (first..DAY)
+        .map(|nth| format!("the words of {nth}"))
+        .collect()
+}
+
+// And one whose file the store has let go, as a tidy does once it is
+// a week old, is left out of what the hold reads, which is no
+// refusal.
+#[tokio::test]
+async fn a_fenced_hold_on_a_machine_reads_no_message_whose_file_the_store_let_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let ids = a_day(&machine);
+    machine.store.lose_read_of(&ids[0]);
+    assert_eq!(
+        read_by_a_hold(&machine, DAY).await,
+        the_days_words(1),
+        "the oldest, whose words are nowhere, is left out, and every other is read whole"
+    );
+}

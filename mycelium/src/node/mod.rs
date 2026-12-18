@@ -24474,6 +24474,7 @@ mod tests {
     mod worded;
     // And a message got by its key, of those asked for alone.
     mod message_got;
+    mod words_stored;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
     // And that its node sends a scratch's parts there.
