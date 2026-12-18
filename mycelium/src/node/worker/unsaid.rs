@@ -1,5 +1,5 @@
-//! A seat whose program hung up and that nothing in its hold said
-//! again, told once to whoever leads it.
+//! A session whose program hung up and that nothing in its hold said again,
+//! told once to whoever leads it.
 //!
 //! On 8 December 2026 a room's harness quit a hub for a newly laid
 //! harness, and the start its holder made again found no record of the
@@ -9,9 +9,9 @@
 //! no cell knew, until a hand found it.
 //!
 //! The node starts no program again; a hold's holder does. What the
-//! node sees is a seat's connection close while its hold lives, and
-//! then what presents in that hold. So it keeps when each presence
-//! came to stand so ([`Closed`]), and tells, once a close:
+//! node sees is a session's connection close while its hold lives, and then
+//! what presents in that hold. So it keeps when each presence came to stand
+//! so ([`Closed`]), and tells, once a close:
 //!
 //! - one whose hold has run a program
 //!   [`judge::NOT_PRESENTING_AFTER`] with nothing presenting in it,
@@ -45,14 +45,13 @@
 //! its last presence names, where that reads as an address other
 //! than its own that another session answers to: the book is the
 //! node's own record and the orchestrator is the session's word, so
-//! no orchestrator a seat names keeps the book's cells untold.
-//! One judged not presenting is told to its own web beside them
-//! ([`web`]): each living session the book says it started, each
-//! that names it as its orchestrator and each of its own quest, and
-//! no group over many quests, so a session that names no
-//! orchestrator but itself is not one nobody hears of. Its notice
-//! is under [`notice::MOST`] characters and ends on a way.
-//! Where there is none of them, nobody is told, and the log says so.
+//! no orchestrator a session names keeps the book's cells untold. One
+//! judged not presenting is told to its own web beside them ([`web`]): each
+//! living session the book says it started, each that names it as its
+//! orchestrator and each of its own quest, and no group over many quests,
+//! so a session that names no orchestrator but itself is not one nobody
+//! hears of. Its notice is under [`notice::MOST`] characters and ends on a
+//! way. Where there is none of them, nobody is told, and the log says so.
 //! Where the reading came up short of some presence and no session
 //! it did read answers to the orchestrator named, that one is told
 //! unchecked, which the log and the notice say. The notice is a
@@ -65,19 +64,17 @@
 //! still, is apart ([`regrows`]).
 //!
 //! A reading of the presences that came up short says nothing of
-//! whom a seat last named, so the telling at the judgement waits
-//! for a look that reads it, for [`PACE`] more and no longer: one
-//! still unread then is told by the book. And such a telling
-//! no cell could be told, the store refusing each finding, is tried
-//! again whole once its hold's pace is over. What the store refused
-//! of any other telling, for one cell or for each, is owed to the
-//! cells it refused and told them once that pace is over, at the
-//! node's look or as the next finding of that hold comes, whichever
-//! is first, as written and saying it is told again and when it was
-//! written ([`Paces::owe`]), whatever that pace held back since,
-//! which is told beside it: so a starter or owner
-//! the store refused is not left out because the orchestrator a
-//! seat named was told.
+//! whom a session last named, so the telling at the judgement waits for a
+//! look that reads it, for [`PACE`] more and no longer: one still unread
+//! then is told by the book. And such a telling no cell could be told, the
+//! store refusing each finding, is tried again whole once its hold's pace
+//! is over. What the store refused of any other telling, for one cell or
+//! for each, is owed to the cells it refused and told them once that pace
+//! is over, at the node's look or as the next finding of that hold comes,
+//! whichever is first, as written and saying it is told again and when it
+//! was written ([`Paces::owe`]), whatever that pace held back since, which
+//! is told beside it: so a starter or owner the store refused is not left
+//! out because the orchestrator a session named was told.
 //!
 //! Once and the pace are read before the store is and written after
 //! the finding is said, with no lock held between. That is sound
@@ -97,32 +94,28 @@
 //! what the node before told.
 //!
 //! Known. A hold parked for quitting too often reads here as any
-//! park: its holder keeps why in the journal alone, so a seat whose
-//! last word was that it parked is kept parked and nothing is told.
-//! A session carried here names no orchestrator until its harness
-//! says one, and its arrival is booked on the machine it left, so it
-//! is said in the log alone. An orchestrator that has itself ended is
-//! told all the same while the store reads a presence of it, beside
-//! the book's cells. A cell the book names that the seat itself
-//! answered to is told as any other, and the log and the notice say
-//! which, on the session's word and as the finding is written, by
-//! the presence its connection said last and the first address it
-//! took: an address it answered to between is not named. What the
-//! store refused is told again once: refused then too, it is in the
-//! log alone, which says it is tried no more. One told again takes
-//! none of its hold's pace, so a cell the store refused may read two
-//! findings of one hold together. What is owed is kept in the
-//! node's memory alone, as a finding held back is, so a node that
-//! stops before it is told again tells it to nobody, which is why
-//! the log says it is told again if the node runs till then. A
-//! hold's starter
-//! and owner are told of each seat of it that is told, the at-once
-//! tellings among them, so one finding a hold in [`PACE`]
-//! reaches them where its seats name an orchestrator too. A seat
-//! that turns
-//! to another session of its own accord is told as one whose start
-//! came up as another. A finding still held back as the node stops
-//! is told to nobody, and one held back is told to the cells chosen
+//! park: its holder keeps why in the journal alone, so a session whose last
+//! word was that it parked is kept parked and nothing is told. A session
+//! carried here names no orchestrator until its harness says one, and its
+//! arrival is booked on the machine it left, so it is said in the log
+//! alone. An orchestrator that has itself ended is told all the same while
+//! the store reads a presence of it, beside the book's cells. A cell the
+//! book names that the session itself answered to is told as any other, and
+//! the log and the notice say which, on the session's word and as the
+//! finding is written, by the presence its connection said last and the
+//! first address it took: an address it answered to between is not named.
+//! What the store refused is told again once: refused then too, it is in
+//! the log alone, which says it is tried no more. One told again takes none
+//! of its hold's pace, so a cell the store refused may read two findings of
+//! one hold together. What is owed is kept in the node's memory alone, as a
+//! finding held back is, so a node that stops before it is told again tells
+//! it to nobody, which is why the log says it is told again if the node
+//! runs till then. A hold's starter and owner are told of each session of
+//! it that is told, the at-once tellings among them, so one finding a hold
+//! in [`PACE`] reaches them where its sessions name an orchestrator too. A
+//! session that turns to another session of its own accord is told as one
+//! whose start came up as another. A finding still held back as the node
+//! stops is told to nobody, and one held back is told to the cells chosen
 //! as it was written. And a machine whose sessions run as its node's
 //! own account has no connection to stand, so nothing here reads it.
 

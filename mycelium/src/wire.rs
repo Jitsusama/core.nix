@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::declared::Kind;
 use crate::facts::Machine;
-use crate::flow::{Crossing, Refusal};
+use crate::flow::Crossing;
 use crate::group::Pattern;
 use crate::placement::{Placement, Work};
 use crate::record::{Message, Session};
@@ -27,6 +27,8 @@ mod arrange;
 pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
+mod answer;
+pub use answer::Answer;
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -89,6 +91,7 @@ mod open;
 pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
 mod or_none;
 use or_none::{Keys, OrNone, once, text};
+pub mod passed;
 mod ran;
 pub use ran::Ran;
 mod reads_as;
@@ -107,7 +110,7 @@ pub use saying::Saying;
 pub mod sessions_on;
 pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod sprout;
-pub use sprout::{PersonsModel, Screen, Sprout};
+pub use sprout::{KindOfWork, PersonsModel, Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod start;
@@ -646,11 +649,11 @@ pub enum Request {
         #[serde(flatten)]
         onward: crate::take::Onward,
     },
-    /// Records that the session asking, as the kernel and pi's records
-    /// prove it, heads the orchestrating quest `heads` and orchestrates
-    /// `quests`, in place of what it said before; with neither, forgets
-    /// what it said. Only that session hands a quest it holds on, so
-    /// another claiming it is refused.
+    /// Says that the session asking heads the orchestrating quest
+    /// `heads` and orchestrates `quests`, or with neither that it does
+    /// no more. No node keeps who orchestrates what: it is answered
+    /// [`Response::Orchestrated`] to whoever asks, changing nothing,
+    /// for a harness from before this that says it.
     Orchestrates {
         /// The orchestrating quest it has loaded.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -693,13 +696,13 @@ pub enum Request {
     /// What the program that made a machine did to it, said once at
     /// the node's own socket ([`MadeSaid`]).
     MadeSaid(MadeSaid),
-    /// What the session asking, as the kernel and pi's records prove it,
-    /// orchestrates by the node's record, changing nothing. Its own
-    /// request, so a node too old to know it refuses it rather than
-    /// reading it as an `Orchestrates` naming nothing, which forgets.
+    /// What the session asking orchestrates, which no node keeps: it
+    /// is answered [`Response::Orchestrating`] naming none, to whoever
+    /// asks, for a harness from before this that asks it. Its own
+    /// request, never read as an `Orchestrates` naming nothing.
     Orchestrating,
-    /// Frees `quest` from the session holding it by the node's record of
-    /// orchestrations, taken only from the person's own login.
+    /// Asks `quest` freed from whichever session orchestrates it, which
+    /// no node keeps: answered [`Response::Orchestrated`], freeing none.
     Free {
         /// The quest to free.
         quest: String,
@@ -746,6 +749,8 @@ pub enum Request {
     WasStarted(marked::Said<marked::WasStarted>),
     /// A link's end having its node mark a steer it carried ([`marked::SteerCrossed`]).
     SteerCrossed(marked::Said<marked::SteerCrossed>),
+    /// A link's end having its node pass on a pick it heard ([`passed::SteerPassed`]).
+    SteerPassed(marked::Said<passed::SteerPassed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -1155,34 +1160,6 @@ impl Secret {
 /// The node's answer to one request.
 pub type Reply = Result<Response, String>;
 
-/// The node's answer to a request that may be refused by a flow: a
-/// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
-/// apart.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Answer {
-    /// Done, as a reply's `Ok` says it.
-    Ok(Response),
-    /// Failed, as a reply's `Err` says it.
-    Err(String),
-    /// Refused by a flow, and why.
-    Refused(Refusal),
-}
-
-impl From<Reply> for Answer {
-    fn from(reply: Reply) -> Self {
-        match reply {
-            Ok(response) => Self::Ok(response),
-            Err(why) => Self::Err(why),
-        }
-    }
-}
-
-impl From<Refusal> for Answer {
-    fn from(refusal: Refusal) -> Self {
-        Self::Refused(refusal)
-    }
-}
-
 /// What a request is answered with when it succeeds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Response {
@@ -1348,10 +1325,10 @@ pub enum Response {
     /// naming the machine it went to and each session started there.
     #[serde(deserialize_with = "words::word")]
     Carried(serde_json::Value),
-    /// The orchestrations asked for, recorded.
+    /// What a say of who orchestrates, or a free, is answered: none kept.
     Orchestrated,
-    /// What the session asking orchestrates by the node's record: the
-    /// quest it heads and those below it, or none where it claims none.
+    /// What the session asking orchestrates, as a node that keeps none
+    /// answers it: no quest it heads, and none below it.
     Orchestrating {
         /// The orchestrating quest it heads.
         #[serde(default, skip_serializing_if = "Option::is_none")]

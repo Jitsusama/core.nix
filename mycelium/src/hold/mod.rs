@@ -88,6 +88,7 @@ pub mod unheld;
 pub mod uses;
 pub mod viewers;
 mod went;
+pub mod words;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
 pub use named::{AGAIN_SAID, WAKE_SAID, again, name_next, name_own, name_resume, next, resume};

@@ -72,7 +72,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence", "persons_model", "kind"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -93,8 +93,9 @@ keyed, and costs its ask that word alone.
 | `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)) |
 | `{"BulkFared": {"quest", "session", "to"}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
-| `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
-| `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
+| `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, to whoever asks, nothing kept: answered for a harness from before this (A Node Tells a Session to Carry Itself) |
+| `"Orchestrating"` | `{"Orchestrating": {}}`, to whoever asks, as of a session that orchestrates none |
+| `{"Free": {"quest"}}` | `"Orchestrated"`, to whoever asks, nothing freed |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
@@ -143,6 +144,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
+| `{"SteerPassed": {"from", "address", "steer", "on", "checked", "dialled", "surface"?}}` | `{"Steered": {"machine"}}` once the machine `on` has the pick, from the end of the node's link with `from`, where the node vouches it (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "starts_named", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
@@ -3659,8 +3661,9 @@ time gone from it while the fault stands, and an hour leaves a day's
 log two dozen at most. Each process counts for itself, so a command
 run anew says a fault once a run. A node that orders a carry to this
 machine
-copies the line to the session it tells (A Carry an Orchestrator
-Orders). The program that empties a machine reads the line too: where
+copies the line to the session it tells (A Node Tells a Session to
+Carry Itself). The program that empties a machine reads the line too:
+where
 it is a JSON object whose `wants` is `true`, the machine's harness
 lays again, where a carried session lands, what that session has
 standing to the person; a line that is no such object, one whose
@@ -3825,7 +3828,8 @@ fence's `runs` in its `Machine` only where its own launcher takes them
 as a run there is judged. A fence
 missing a door, or of a kind this build doesn't know, is read as no
 fence, spoiling nothing else declared; a carry a node tells
-lands only where it says one (A Carry an Orchestrator Orders). Only
+lands only where it says one (A Node Tells a Session to Carry
+Itself). Only
 the machine's own built configuration writes it, as
 `~/.config/mycelium/declared.json` (or under `XDG_CONFIG_HOME`), and
 the machine enforces its own taints. A node started with
@@ -5577,12 +5581,13 @@ lives, or as long as the offer lives where the work doesn't say. It
 makes none where neither says, since no machine is made without an
 end. The program is told who asked in `MYCELIUM_ASKER`: the address
 of the session the kernel and pi's records prove asks, as a steer's
-orchestrator is proved, as that session's own presence says it; else
+asker is proved, as that session's own presence says it; else
 `person` for the person's own login; else `unknown`, as for an agent
 no session is proved for or a session whose presence says no address
 of letters and digits (told in capitals). On a Mac a session is
 proved by what the machine's tools list, which fences habit alone (A
-Carry an Orchestrator Orders). A session the person granted is told
+Node Tells a Session to Carry Itself). A session the person granted
+is told
 `person`
 instead, while its grant stands: `grants.json`, beside the node's book
 of makes, is a JSON list of `{"address", "said", "at", "until"}`, the
@@ -8275,6 +8280,42 @@ and of such a node, at either socket, asks once more without the
 key, saying on its error stream `mycelium sprout: the node here is
 from before a sprout said which models the person named, so it is
 asked once more without it: its session is told of none`.
+`kind` is the kind of work the sprout hands over, where its asker
+says one: one word of 1 to 32 lowercase letters, digits and dashes,
+a letter first, such as `build`. It is no hypha's kind and no
+document's: it is its asker's word for the work, and no more. A
+`kind` of any other shape is no request, and its reason opens
+``not a request: a sprout's kind is 1 to 32 of a-z, 0-9 and -, a
+letter first, which "Build" isn't; say one that is``, where
+`"Build"` is what was said: a string in its quotes, its first
+letters where it is long and a backtick among them as its code
+point, in no more than 40 characters, and any other value by what
+it is, as `a number` or `null`. A word read as another would hand
+a session a kind nobody said. The node lays it in the seed the
+session is given, as `kind` there (below), whatever that seed's `v`, and
+nowhere else: a `"Start"` has no such key, so a node a start is
+handed on to needs no word of it, and the hash a start says of its
+seed, of its words and link, stands as it was. That is all the node
+does with it. It lists no kinds, counts none, keeps none and judges
+nothing by one: which model does a kind of work on a machine is for
+the harness of the session that starts there to choose. Where the
+sprout names a `model` too, that model stands: the seed says no
+kind, and the node's log says by the sprout's id `the kind of work
+it hands over is left out of its seed, since it names the model its
+session runs on, and that model stands`. Where the seed is left
+out, the kind goes with it, and the log says `the kind of work it
+hands over goes with its seed, so its session is handed none`; the
+start goes on either way. `kind` goes beside `asker`, `quest` and
+`quest_as` alike. A node from before the key refuses a sprout that
+says it, as any field it doesn't know, naming the field, and begins
+nothing. A worker's session's sprout says it on these terms too
+(The Worker Socket). `mycelium sprout --kind WORD` says it to
+either socket; refuses a word of any other shape before a socket is
+asked, in the words above after `not a request:`; and of such a
+node, at either socket, asks once more without the key, saying on
+its error stream `mycelium sprout: the node here is from before a
+sprout said its kind of work, so it is asked once more without it:
+its session is handed none`.
 `fence` is the fence its session is declared, where its asker says
 one: `"strict"` alone, as a sprout at a worker socket says it (The
 Worker Socket). An agent's sprout that says it has its start declare
@@ -8396,7 +8437,10 @@ seed whose `v` is 1 and where the sprout names the id its quest is
 made under, which its harness makes the quest under;
 `persons_model`, a list as a sprout says it, only in a seed whose
 `v` is 1 and where the node kept the models its sprout said the
-person named; `from`, a
+person named; `kind`, a string, the kind of work the sprout hands
+over, no hypha's kind and no document's, as the sprout said it, in
+a seed of either `v`, only where the sprout said one and named no
+`model`; `from`, a
 string, only where
 `from` is an address, so its harness makes and ties the quest itself;
 and `id`, a string of at most 64 letters, digits, dots, dashes and
@@ -9398,7 +9442,8 @@ practice.
 `pause`, `resume`, `fill`, `stop`, `close`, `carry`, `ordered-carry`,
 `move`, `answer`, `park`, `again` or `laid`, a carry's `to`, the
 machine it goes to, with an
-ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
+ordered carry's `why` and `by` (as A Node Tells a Session to Carry
+Itself says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
@@ -9408,7 +9453,7 @@ steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
 `--steer` names, under a temporary name renamed to end in `.json`. An
 `ordered-carry` is the node's own line: said here it is refused and
-written nowhere (A Carry an Orchestrator Orders). A
+written nowhere (A Node Tells a Session to Carry Itself). A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
 it. A node wakes no session already parked for one dated no later
@@ -9897,6 +9942,9 @@ node answers `"Noted"` only where each of its own readings says so.
 No hold whose holder runs, parked ones among them, is the hold
 `held` or names the session by its arrival or by pi's resume of it:
 one that does may run it yet, whichever ask of its start began it.
+No start that reopens the session is in hand: one handed to the
+node holds its session as being reopened until it is answered, and
+between the two no hold names the session yet.
 Its record holds the session neither running nor parked to wake,
 no presence here does, and no pi host here woke it. No start of it
 waits its turn, as the turns stand once the node has looked at them:
@@ -9916,7 +9964,8 @@ Anything else fails saying which,
 yes; a node that can't read what it keeps says no. Of a hold that
 is the arrival's or names the session, WHY is `the hold ID here,
 running, is its arrival's or names it`, or `parked` for `running`
-where its holder is parked; a carry still waiting to see its start
+where its holder is parked, and of a start in hand `a start of it
+is in hand here`; a carry still waiting to see its start
 run reads a no that ends in the first as that the arrival still
 runs, and waits on (Carrying a Quest). It answers only
 the end of its link with `from`, by the proof a start that end
@@ -12132,7 +12181,8 @@ of a lend kept through a start, holds of a worker machine only once
 its node is started so. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
-land it (A Carry an Orchestrator Orders): placement is offered only
+land it (A Node Tells a Session to Carry Itself): placement is
+offered only
 this machine and those, each other one missed as `looser-ground`,
 `never`, saying why, which no `tolerates` lifts. Nor is it offered a
 machine whose launcher for its fence would refuse it: this one where
@@ -12418,7 +12468,8 @@ Session's Spawner). Otherwise the sessions of a host holding more
 than one, the person's, one a host holds on a Mac, where no host's
 record is read, and one asked from another machine are told none. A
 session no host holds on a Mac is proved by what the machine's tools
-list (A Carry an Orchestrator Orders). An agent's run is told the
+list (A Node Tells a Session to Carry Itself). An agent's run is
+told the
 `tmp` folder of its quest's scratch as its `TMPDIR`, made where it
 isn't yet, since pi-fence grants the scratch of the one quest that
 names, as it does a session's of that quest. A run naming no
@@ -12817,9 +12868,9 @@ there for whoever asks the name: what a cell on one machine needs
 done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
-seconds, "hyphae": [ids]}}`, a name being one to 64 small letters,
-digits and dashes, `does`, `apart_s` and `hyphae` each left out
-where the machine names none. The
+seconds, "hyphae": [ids], "hands": true}}`, a name being one to 64
+small letters, digits and dashes, `does`, `apart_s`, `hyphae` and
+`hands` each left out where the machine names none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
 and only where the first of an act's words is a whole path. It
@@ -12835,7 +12886,8 @@ row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
 read as an act held apart by nothing, and so is one that holds any
-key but `runs`, `does`, `apart_s` and `hyphae`: a key read past is
+key but `runs`, `does`, `apart_s`, `hyphae` and `hands`: a key read
+past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those two, once for
 what the row holds, again when that changes and again where the row
@@ -12844,7 +12896,8 @@ read, so it's left out: its "apart_s" holds <what it held>, and the
 seconds its runs are held apart are a whole number from 1 to
 4294967295, or the key is left out`, and as `the act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does", "apart_s" and "hyphae" and no other`, the first such
+"runs", "does", "apart_s", "hyphae" and "hands" and no other`, the
+first such
 key as
 they sort, said before its `apart_s` where both are so, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
@@ -12998,6 +13051,86 @@ against a node that says otherwise of its session, so no act is
 declared whose harm depends on who asked. A node from before the
 key leaves a row that says it out, above, so a row says it only
 once every node that reads it runs such a build.
+
+An act whose row says `"hands": true` hands its asker a file. An
+act answers in what it writes, a line of a link at a time, so what
+it has for its asker at any size, as a repository's bundle, crosses
+by the bulk road. Where a row says `hands`, its act's run is given a
+folder of its own, and the one file its program leaves there is sent
+to the machine that asked the act, into the scratch of its asker's
+hypha. The folder lies under the node's own state, its account's
+alone, and is named whole in `MYCELIUM_ACT_HANDS`, the one variable
+such a run has. The program names its file on the last line it
+writes to its standard output that holds anything: one JSON object
+of 1024 bytes at the most whose `file` is a plain name as a bulk
+stream's are, `bytes` how many bytes it holds and `sha256` their
+sum, any other key read past. Its asker hears all it writes, that
+line too. Where the run ends well the node sees that the file lies
+in the folder as named, a plain file of one name with those bytes
+and that sum, and takes it as a send ([A File an Act
+Hands](the-bulk-road.md#a-file-an-act-hands)); only then is the act
+said to have ended well. Whatever else lies in the folder goes with
+it: once the send is over, or at once where nothing is sent. A
+folder a node that ended left goes as the next such run's is made.
+
+Where the file goes is the node's word and nobody else's: the machine
+is the one whose own link brought the ask, and the hypha the one the
+node holds of the asking session on that machine, read as for `hyphae`
+above, so a filter and no proof. No word of the ask names either, and
+none of the program. What the node knows before the act runs refuses it
+then, with nothing run. One asked on the machine itself, as `<machine>
+hands <name>'s file to the machine that asked, and this ask was made on
+<machine> itself. Ask it from a session on another machine`. One
+another node handed on, which came from that node, `<through>`,
+whatever it says of where it was asked, as `<machine> hands <name>'s
+file only to the machine whose link asked, and <through> asked for
+another machine. Ask it from a session on <through>`. One whose asker,
+on `<from>`, the node holds no hypha of, the person among them, as
+`<machine> hands <name>'s file into the scratch of its asker's hypha on
+<from>, and the session that asked extends none. Ask it from a session
+that extends a hypha`. One asked from a machine, `<to>`, the node keeps
+no way to that carries a bulk stream, as `<machine>'s act <name> hands
+a file, and <machine>'s node keeps no way to <to> that carries a bulk
+stream, so it wasn't run. What mends it is a link between the two over
+SSH or a provider's program, which is for whoever keeps <machine> to
+bring about. No ask hands a file to <to> until then:` then the telling.
+One asked from a machine that doesn't declare `takes_bulk`, as
+`<machine>'s act <name> hands a file, and <to> doesn't declare that it
+lands a bulk stream ("takes_bulk"), so it wasn't run. What mends it is
+a build of mycelium on <to> that lands one, which is for whoever keeps
+<to> to bring about. No ask hands a file to <to> until then:` then the
+telling. One asked while the node has 64 sends in hand, in the bulk
+road's words for that. And one whose folder can't be made, as
+`<machine>'s act <name> hands a file, and it wasn't run, since its node
+couldn't make the folder its run leaves that file in: <why>. What mends
+it is the folder of the node's state letting the node's account make a
+folder in it, which is for whoever keeps <machine> to bring about:`
+then the telling.
+
+An act that ran and left nothing to send ends as one that didn't start
+does, 255 to its asker, in words: `<machine>'s act <name> ran and named
+no file it hands, so nothing was sent: an act that hands one ends its
+standard output on a line that is one JSON object of "file", a plain
+name of 64 bytes at the most, "bytes" and "sha256". What mends it is
+the program <machine> declares for <name> writing that line, which is
+for whoever keeps <machine> to bring about:` then the telling; and
+`<machine>'s act <name> ran and named <file> as the file it hands, and
+<why>, so nothing was sent. What mends it is the program <machine>
+declares for <name> leaving the file its line names, which is for
+whoever keeps <machine> to bring about:` then the telling, `<why>` one
+of `the folder of its run holds no such file`, `it is no plain file`,
+`it bears another name as well`, `it holds <n> bytes where the act's
+line says <n>`, `it hashes to another sum than the act's line says` and
+`it couldn't be read (<why>)`, the error's own words kept to 60 bytes.
+So is one whose file is handed by a name the node still sends for that
+hypha and machine, or that can't be counted among the machine's holds,
+in the bulk road's words. One that ends otherwise than well ends as it
+did, and nothing is sent. What the machine sent to refuses once the
+stream runs is said to no asker: the act ended well, and the file
+doesn't come. A node from before the key leaves a row that says it out,
+above, so a row says it only once no node that reads it is from before
+the key; and the machine sent to takes the file only where its own
+mycelium knows a handed file.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says

@@ -632,10 +632,11 @@ def states() -> list[dict[str, object]]:
 
 # The fields the portal asks a session's lines by (src/node.rs's LINES): its
 # three lines, what it did, what it points him at by a want or in its
-# presence, which no session here does, and the machine its presence says it
-# was relayed from, which none here says. Said whole, so an ask that changes is
-# answered as no lines at all and the walk says so, rather than passing on a
-# list nobody asked for.
+# presence, which no session here does, the machine its presence says it
+# was relayed from, which none here says, and what a to-do is read from, which
+# none here says either. Said whole, so an ask that changes is answered as no
+# lines at all and the walk says so, rather than passing on a list nobody
+# asked for.
 WANTS = [
     "kind",
     "since",
@@ -649,7 +650,20 @@ WANTS = [
     "panel",
 ]
 FIELDS = ["here", "presence.strip", "presence.looks", "events"]
-LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS), "presence.relayedFrom"]
+TO_DOS = [
+    "presence.toDos",
+    "presence.toDosHeld",
+    "presence.quest",
+    "presence.state",
+    "presence.ended",
+    "state",
+]
+LINES = [
+    *FIELDS,
+    *(f"wants.{field}" for field in WANTS),
+    "presence.relayedFrom",
+    *TO_DOS,
+]
 
 
 def listed(fields: object, *, needing: bool) -> list[dict[str, object]]:

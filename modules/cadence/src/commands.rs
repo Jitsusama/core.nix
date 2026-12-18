@@ -263,7 +263,7 @@ fn landed() -> Help {
 fn owe() -> Help {
     Help::new(
         "owe",
-        "files a must in the loop's ledger, or says one is met",
+        "files a must in the loop's ledger, says one is met, or withdraws a finding",
     )
     .example(
         "cadence owe K --axis safety --owner A --says WORDS",
@@ -282,6 +282,10 @@ fn owe() -> Help {
         "cadence owe --done K 'core #6000'",
         "the finding K fixed by core #6000, closing once its figure is back",
     )
+    .example(
+        "cadence owe --withdraw K 'a thin day read as a slowdown'",
+        "closes the finding K at once as no finding, counted as no fix",
+    )
     .argument("[key]", "the must's key")
     .option("--axis AXIS", "the axis it reads beside")
     .option("--owner ADDRESS", "who filed it, and closes it")
@@ -296,10 +300,16 @@ fn owe() -> Help {
         "--done KEY",
         "the must to close, or the finding, followed by the change or why it's expected",
     )
+    .option(
+        "--withdraw KEY",
+        "the finding of the day's to take back, followed by why it was no finding; its \
+         keeper's to run, where nothing was fixed or is expected",
+    )
     .exit(Exit::Usage, "a key, flag or value missing or wrong")
     .exit(
         Exit::NotFound,
-        "no open must or finding is filed as that key, or under it",
+        "no open must or finding is filed as that key, or under it, or no open finding \
+         to withdraw",
     )
     .exit(Exit::Failed, "the ledger couldn't be kept")
 }
@@ -523,6 +533,7 @@ mod tests {
             (&["fan-out", "--lead", "L"], "cadence fan-out --help"),
             (&["owe", "K", "--axis"], "cadence owe --help"),
             (&["owe", "--done"], "cadence owe --help"),
+            (&["owe", "--withdraw", "K"], "cadence owe --help"),
         ] {
             let ending = ran(words, crate::asked);
             assert_eq!(ending.exit, Exit::Usage, "{words:?}: {}", ending.stderr);

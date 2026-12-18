@@ -71,7 +71,9 @@ read. The cookie never crosses (`lib/core/web/at-home.ts`).
 - **Which hosts** is that machine's to say: its act's row lists
   them, its node refuses any other before anything runs, and the
   program the act runs, `scripts/pi-page-at-home.ts`, refuses any
-  other again.
+  other again. A row's `--under` words hold a host to addresses,
+  and the page leaves without its scripts, its hidden inputs'
+  values and its token meta tags.
 - **Never** for a strict session, the kind that reads a stranger's
   text, nor where a sign-in page was the page asked for, nor on a
   machine no machine made: each reads as before.

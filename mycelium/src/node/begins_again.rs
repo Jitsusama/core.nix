@@ -28,16 +28,15 @@
 //! reopened by hand first. A parked one is begun as the others are:
 //! the holder that would have woken it went with the boot.
 //!
-//! A session's return is no new seat: the start that begins it
-//! tolerates every mark this machine declares to keep new work off
-//! itself ([`marks`]). What says the machine could run no session
-//! now, as a feed it still lacks, holds every return back at
-//! that look and marks no line ([`held_now`]), so the look that
-//! finds it gone begins them. So does the machine's own record that
-//! this node is told of and that doesn't say what a session there
-//! would lack ([`Shared::unsaid`]): a boot empties the folder it is
-//! kept in and nothing orders its first write ahead of the node's
-//! first look, so a record that isn't there is no word that the
+//! A session's return is no new place: the start that begins it tolerates
+//! every mark this machine declares to keep new work off itself
+//! ([`marks`]). What says the machine could run no session now, as a feed
+//! it still lacks, holds every return back at that look and marks no line
+//! ([`held_now`]), so the look that finds it gone begins them. So does the
+//! machine's own record that this node is told of and that doesn't say what
+//! a session there would lack ([`Shared::unsaid`]): a boot empties the
+//! folder it is kept in and nothing orders its first write ahead of the
+//! node's first look, so a record that isn't there is no word that the
 //! machine lacks nothing.
 //!
 //! What a start came to is kept on its line with the boot it was

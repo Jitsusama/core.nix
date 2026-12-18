@@ -56,7 +56,7 @@ async fn the_second_session_of_a_carry_is_noted_before_its_node_turns_to_it() {
         "two are counted before the carry fails"
     );
     let failed = ("push".to_owned(), WHY.to_owned());
-    let orderer = ("KESTRL", None);
+    let orderer = "KESTRL";
     let ended = Err(Some(&failed));
     let failing = skiff.carried_on_ended(&skiff, &both, (QUEST, "tern"), orderer, began, ended);
     tokio::pin!(failing);

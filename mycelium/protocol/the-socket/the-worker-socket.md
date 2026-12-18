@@ -633,7 +633,14 @@ digits and `-_./` with neither `..` nor `//`, then any number of
 `--models`, `--provider` and `--thinking`, each with one word: a
 name of letters, digits and `._-/:` that opens with none of `-`,
 `/` and `.` and holds neither `..` nor `//`, or after `--models`
-such names parted by `,`, each of which may hold `*`. What the
+such names parted by `,`, each of which may hold `*`; and last, once,
+`--harness-tree` and a harness folder's whole path, a word that opens
+with `/` and is of letters, digits and `-_./` with neither `..` nor
+`//`, which the launcher a cloud machine's hold starts in takes from
+pi's words, loading that harness where its own readings of the folder
+hold, so a session reloaded onto a tree of its harness starts again on
+it. The node reads nothing at that path, and a launcher that doesn't
+take the flag hands it to pi, which refuses it. What the
 hold starts within was chosen for pi, and the node can't hold the
 asker to the hold's own pi, so a named `sh -c`, an `env` before it,
 pi by a path, a prompt, `-e` and `-a`
@@ -875,7 +882,8 @@ node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
 session's bare id or its record's whole path, then each of
 `--model`, `--models`, `--provider`
-and `--thinking` at most once, each with one word. A path names the
+and `--thinking` at most once, each with one word, and `--harness-tree`
+and its path last, at most once. A path names the
 session its file's name ends in after its last `_`, as pi writes
 `<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
 the command a hold keeps is read so too: the hold's own session
@@ -2265,8 +2273,8 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "quest_as"?, "typed"?,
-"behind"?, "unattended"?, "fence"?, "persons_model"?}}`, a
-lane sprouted below the hold the kernel shows the connection's
+"behind"?, "unattended"?, "fence"?, "persons_model"?, "kind"?}}`,
+a lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
@@ -2466,7 +2474,34 @@ lines of why the log says `the models its asker said the person
 named go with its seed, so its session is told of none`. A node
 from before the key refuses a sprout that says it and begins
 nothing, and `mycelium sprout --persons-model` then asks once more
-without it (`"Sprout"`). It
+without it (`"Sprout"`). It may say `kind`, the kind of work the
+sprout hands over, in the shape a sprout at the node's own socket
+says it in (`"Sprout"`): one word of 1 to 32 lowercase letters,
+digits and dashes, a letter first, no hypha's kind and no
+document's, and any other shape is no ask of this socket, its
+reason that socket's words after `not an ask of the worker
+socket:`. The node lays it in the seed the lane's command hands
+its session, as `kind` there,
+beside `quest_as` and `persons_model` where the lane says those
+too, and nowhere else: its start has no such key, and the node
+keeps no kind and judges nothing by one. Where the lane names a
+`model` too, that model stands and the seed says no kind: the log
+says `ADDRESS in HOLD sprouts a lane handed a seed: the kind of
+work it hands over is left out of its seed, since it names the
+model its session runs on, and that model stands`, `handed a seed`
+giving way to `naming an id for its hypha` where the lane names
+one, or else to `naming models the person named` where the node
+keeps some of those it said. A lane that names the
+`quest` it works is handed no seed to say it: the log says `ADDRESS
+in HOLD sprouts a lane and says the kind of work it hands over: its
+lane works a hypha the sprout names, and a session started so is
+handed no seed to hold it, so its session is handed none`, and the
+lane is the lane that said none. Where the seed is left out the
+kind goes with it, and among that lane's lines of why the log says
+`the kind of work it hands over goes with its seed, so its session
+is handed none`. A node from before the key refuses a sprout that
+says it and begins nothing, and `mycelium sprout --kind` then asks
+once more without it (`"Sprout"`). It
 names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its

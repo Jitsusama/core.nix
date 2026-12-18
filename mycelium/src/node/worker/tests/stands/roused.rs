@@ -65,7 +65,7 @@ pub(super) fn node_again(dir: &Path, before: &Shared<Memory>) -> (Shared<Memory>
     (again, holdings)
 }
 
-/// A node started on the room of `before` after it ended
+/// A node started on the machine of `before` after it ended
 /// ([`made_again`]), in a node's own order: it has judged its
 /// sessions, then read the lines its store holds, and the look that
 /// read asks has ended.

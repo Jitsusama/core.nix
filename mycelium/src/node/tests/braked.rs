@@ -1,6 +1,6 @@
-//! The tests of a room's brake: the mark beside its link that keeps it
-//! on the build it runs, laid and lifted by its node at the word of
-//! the machine that made it and of nobody else.
+//! The tests of an agents' machine's brake: the mark beside its link that
+//! keeps it on the build it runs, laid and lifted by its node at the word
+//! of the machine that made it and of nobody else.
 //!
 //! KP0L6A a64e853f, 7 December 2026: a build said to go onward went
 //! to every room in reach, seat rooms among them, and the one hold a

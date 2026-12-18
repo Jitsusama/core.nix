@@ -165,6 +165,33 @@ mod tests {
     }
 
     #[test]
+    fn a_line_closed_as_left_out_and_found_again_is_no_fix_that_came_back() {
+        let to = 1_797_548_403;
+        let mut ledger = ledger(to);
+        let teller = "pur3w9-asksh-q6msga-50782ed5.service";
+        close(&mut ledger, &BTreeMap::from([(to, read(&[teller], &[]))]));
+        let again = [found(&format!("failed:{teller}"))];
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        update(
+            &mut ledger,
+            &day("2026-12-19", to + 2 * DAY),
+            &again,
+            &owners,
+            &known,
+        );
+        assert_eq!(
+            (
+                ledger[0].open,
+                ledger[0].reopened,
+                ledger[0].fixed.as_deref()
+            ),
+            (true, 0, None),
+            "a line closed for a run the day left out didn't open when a later day found \
+             its unit, kept why it closed, or was counted as a fix that didn't hold"
+        );
+    }
+
+    #[test]
     fn a_run_that_also_failed_as_a_unit_or_a_day_unread_closes_nothing() {
         let to = 1_797_548_403;
         let mut ledger = ledger(to);

@@ -75,8 +75,8 @@
 //! that read short, which say nothing of the sessions they leave
 //! out.
 //!
-//! So a room, which every machine dials, told its sessions nothing
-//! of a line its link held back. The end of a link apart knows how
+//! So an agents' machine, which every machine dials, told its sessions
+//! nothing of a line its link held back. The end of a link apart knows how
 //! each line fared, and says so to its node as it goes
 //! ([`Shared::fared`]): sent, there already, or held back. The node
 //! notes a line sent or there already as a link of its own notes

@@ -1258,18 +1258,14 @@ enum Action {
         /// The session's address.
         address: String,
     },
-    /// Records which hyphae a session orchestrates.
+    /// Says which hyphae a session orchestrates, kept by no node.
     ///
-    /// Run by an orchestrator's session, from its own process, as it loads
-    /// the orchestrating hypha HEADS and whenever the hyphae below it
-    /// change; the node proves which session runs it and records the
-    /// claim, refusing a hypha another session holds. Bare, it prints
-    /// what the session claims, changing nothing; `--forget` forgets it,
-    /// as the session unloads or concludes.
-    ///
-    /// `--free QUEST`, from the person's own login, frees a hypha from
-    /// the session holding it, such as one another session took while its
-    /// orchestrator was away.
+    /// Kept for a harness from before this, which runs it as a session
+    /// loads the orchestrating hypha HEADS and whenever the hyphae below
+    /// it change. The node answers whoever asks, proves nothing and
+    /// records nothing. Bare, it prints what the session orchestrates,
+    /// which is none; `--forget` and `--free QUEST` are answered too,
+    /// and change nothing.
     #[command(
         after_help = "Example:\n  mycelium orchestrates --heads QEST-20261007-WCJQSG \
                       QEST-20261108-OSPHT4 QEST-20261115-HARBOR"
@@ -1281,10 +1277,10 @@ enum Action {
         /// The hyphae it orchestrates.
         #[arg(conflicts_with_all = ["free", "forget"])]
         quests: Vec<String>,
-        /// Forgets what the session claimed.
+        /// Says the session orchestrates no more.
         #[arg(long, conflicts_with = "free")]
         forget: bool,
-        /// A hypha to free from whichever session holds it, as the person.
+        /// A hypha to free, which no node holds for any session.
         #[arg(long)]
         free: Option<String>,
     },
@@ -4836,7 +4832,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(trees),
         hosts: place::hosts(),
-        orchestrations: state.join("orchestrations.json"),
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),
@@ -10409,9 +10404,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed`, `--behind`, `--quest-as` and `--persons-model` say goes with it, and
-/// where the node is from before it took one and refuses the ask for it, the ask goes
-/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind`, `--quest-as`, `--persons-model` and `--kind` say goes with
+/// it, and where the node is from before it took one and refuses the ask for it, the ask
+/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10524,8 +10519,8 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks and that it was typed there, its name or its hypha's id, and that
-/// node is from before a sprout said so, it refuses the ask as one it
+/// surface asks and that it was typed there, its name, its hypha's id or its kind of work,
+/// and that node is from before a sprout said so, it refuses the ask as one it
 /// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).
 /// No other refusal is asked again, nor this one of an ask that said no such word.

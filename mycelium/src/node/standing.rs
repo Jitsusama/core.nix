@@ -11,6 +11,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::link::stubs::RELAYED_FROM;
 use crate::record::{Session, State};
 use crate::store;
 
@@ -117,15 +118,21 @@ pub fn parked(dir: &Path) -> HashSet<String> {
 /// is still said to run.
 /// Where the boot's start isn't known, nothing ended is closed, and a
 /// session elsewhere runs, or is parked, however long ago it was heard.
+/// A stub's row (`session_made::stubs`) is heard of this boot whatever
+/// time it says: its time is when its session began to ask, which may
+/// be before this machine's boot, and its stub was told by a link.
 pub fn standing(
     session: &Session,
     here: bool,
     parked: &HashSet<String>,
     boot: &Boot,
 ) -> Option<&'static str> {
+    let relayed = !here && session.presence.get(RELAYED_FROM).is_some();
     let this_boot = || {
-        boot.began
-            .is_some_and(|began| changed(session).is_some_and(|at| at >= began))
+        relayed
+            || boot
+                .began
+                .is_some_and(|began| changed(session).is_some_and(|at| at >= began))
     };
     match session.state {
         State::Ended if here && parks(session, parked, boot) => Some("parked"),

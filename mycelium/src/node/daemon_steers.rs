@@ -8,7 +8,10 @@
 //! of its own, apart from one the node read as a steer and couldn't
 //! tell, which may be told once it is asked again. One of those the
 //! node handed nowhere, its session's machine out of reach, is
-//! answered by another code of its own ([`super::unsteered`]).
+//! answered by another code of its own ([`super::unsteered`]). The
+//! node's own socket answers each refusal in words alone, with no
+//! code, so a client that must tell them apart and says which of
+//! the person's surfaces asks says both here.
 
 use serde_json::{Map, Value};
 
@@ -19,15 +22,38 @@ use crate::steer::Steer;
 use crate::store::Store;
 use crate::wire::{Response, Tell};
 
+/// Why a steer whose `surface` is neither a word a surface is named
+/// by nor `null` is no ask.
+const NO_SURFACE: &str = "a steer's `surface` is one word of 1 to 32 lowercase letters, \
+                          and this is none";
+
 impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     fn not_a_steer(&self, address: &str, said: &Value) -> Option<String> {
         not_a_steer(address, said)
     }
 
-    async fn steer(&self, address: &str, said: &Value) -> Result<String, daemon::Refusal> {
-        // The daemon interface's client says no link proved it.
-        match Shared::steer(self, &Tell::to(address, said.clone())).await? {
-            Response::Steered { machine, .. } => Ok(machine),
+    async fn steer(
+        &self,
+        address: &str,
+        said: &Value,
+        surface: Option<&Value>,
+    ) -> Result<daemon::Steered, daemon::Refusal> {
+        // Judged as a mark's is, by the one function that does, so a
+        // client that says its word wrongly reads so at once, where
+        // a word dropped unread would only show as a pick turned
+        // back later.
+        let surface = crate::wire::marked::surface(surface)
+            .map_err(|_| daemon::Refusal::NotAnAsk(NO_SURFACE.to_owned()))?;
+        // The daemon interface's client says no link proved it, and
+        // the surface it says is proved as the own socket's is.
+        let told = Tell {
+            surface,
+            ..Tell::to(address, said.clone())
+        };
+        match Shared::steer(self, &told).await? {
+            Response::Steered {
+                machine, surface, ..
+            } => Ok(daemon::Steered { machine, surface }),
             other => Err(daemon::Refusal::Refused(format!(
                 "its machine answered {other:?}, not that it was steered"
             ))),

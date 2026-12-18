@@ -344,6 +344,10 @@ id, and with no words after `--`, no `--host` and no
 WORKER of a build from before the word, which runs nothing. It is a
 worker machine's word and no person's, so `attach --help` doesn't list
 it, and under a pinned key it is refused as no ask a key makes.
+The words a node says open a session it lists of a relayed stub
+say `--through-here` too, to the machine whose node told the stub,
+over whatever way the node's link says runs a command there ([The Daemon
+Interface](the-socket/the-daemon-interface.md#the-daemon-interface)).
 
 WORKER opens none where it lacks one of three. The first is its
 maker's key: the asker's is pinned to a name that isn't the machine
@@ -510,7 +514,22 @@ hold at all it asks nothing and says so. The cell this node's book
 of starts names as the starter
 of a start held here ends it as its starter, and the log says whose
 start it was: a hold whose program parked before any session ran has
-no session to end it. No other session ends a hold, whatever it
+no session to end it. Before the node that holds it ends a hold for
+its starter, asked at its own socket or over a link, it says one
+question to the session that runs in the hold: the ask a session
+ending with its hypha is said, for what it learnt and what it leaves
+undone, written as a line of its reply that opens `necromass:`. The
+hold ends once that session's presence says a turn ended since the ask,
+or 120 s on, the node looking as its sessions change and each second
+all the same, and a node that asked the end over a link waits that
+much longer on its answer. Nothing is asked where no session runs
+in the hold, where the hold began under 600 s ago and its session's
+presence lists no landing, or where the question can't be said; the
+log says which. The person's end asks
+nothing, nor does a session's end of its own hold, nor an end the
+worker socket's `EndStarted` asks of a lane held here, which a
+harness says only of a lane whose hypha has ended.
+No other session ends a hold, whatever it
 leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
 ends <held> for the session that runs in it or the cell that started

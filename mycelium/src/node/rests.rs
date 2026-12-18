@@ -16,36 +16,34 @@
 //! ([`super::business`]); the machine's own word of itself is fresh
 //! and says its node holds no program running, which counts a fenced
 //! session no presence does, and its harness no heavy run in hand,
-//! running or waiting, which the pool places on the very rooms no
-//! session lives on, where a room that says none of its runs is
-//! kept by a name of its own; it declares no leaving it means
-//! ([`crate::handover::leaving`]), which its handover and its maker
-//! read over the link; it tells the node of no session on a room
-//! beside it that the node links no machine of, whose rows hang on
-//! its link ([`crate::link::shown::Shown`]); no start this node
-//! placed is on its way there, no run it handed on runs there or
-//! is on its way, and no carry it asked has the room in hand
-//! ([`Marks`]); and a room
-//! beside it names it as one its own link stands with
-//! ([`Machine::stands`]), so the node still hears that the room is
-//! there by another road than the link it lets rest. Of the rooms
-//! nothing on them keeps, named or not, the few with the most room
-//! are kept linked as ground ([`GROUND`]) before any name is read,
-//! so that work placed from here always has a room whose word is
-//! fresh.
+//! running or waiting, which the pool places on the very machines no
+//! session lives on, where a machine that says none of its runs is kept by
+//! a name of its own; it declares no leaving it means
+//! ([`crate::handover::leaving`]), which its handover and its maker read
+//! over the link; it tells the node of no session on a machine beside it
+//! that the node links no machine of, whose rows hang on its link
+//! ([`crate::link::shown::Shown`]); no start this node placed is on its way
+//! there, no run it handed on runs there or is on its way, and no carry it
+//! asked has the machine in hand ([`Marks`]); and a machine beside it names
+//! it as one its own link stands with ([`Machine::stands`]), so the node
+//! still hears that the machine is there by another road than the link it
+//! lets rest. Of the machines nothing on them keeps, named or not, the few
+//! with the most room are kept linked as ground ([`GROUND`]) before any
+//! name is read, so that work placed from here always has a machine whose
+//! word is fresh.
 //!
-//! A word another room passes on decides nothing here but whether a
-//! link would rest: no session, readiness or fact of the room named
-//! is read from the room that names it. The namer is one this node
-//! links itself and reaches as its worker, since only such a room's
-//! way in is this node's own, and its word counts only while the
-//! node hears it ([`HEARD_WITHIN`]): a room unheard for minutes may
-//! have dropped each link it named.
+//! A word another machine passes on decides nothing here but whether a link
+//! would rest: no session, readiness or fact of the machine named is read
+//! from the machine that names it. The namer is one this node links itself
+//! and reaches as its worker, since only such a machine's way in is this
+//! node's own, and its word counts only while the node hears it
+//! ([`HEARD_WITHIN`]): a machine unheard for minutes may have dropped each
+//! link it named.
 //!
-//! Only a room whose own link is kept, and heard, names another: for
-//! what is on it, or as ground. A room that would itself rest takes
-//! its word with its link, so two empty rooms that name only each
-//! other are both kept. One that declares its leaving names still,
+//! Only an agents' machine whose own link is kept, and heard, names
+//! another: for what is on it, or as ground. A machine that would itself
+//! rest takes its word with its link, so two empty machines that name only
+//! each other are both kept. One that declares its leaving names still,
 //! until it goes: what it named is judged again on each ask.
 //!
 //! A quest shared with a room keeps no link while nothing of it
@@ -56,18 +54,17 @@
 //!
 //! A row is said as soon as its link holds its machine's claim,
 //! which may be before that machine's sessions are heard
-//! ([`super::business`]): a room linked for the first time may read
-//! as one to rest for the moment before it says who lives there, so
+//! ([`super::business`]): an agents' machine linked for the first time may
+//! read as one to rest for the moment before it says who lives there, so
 //! whatever acts on a verdict asks again first.
 //!
 //! Not weighed yet, and named as such by [`Rest::WEIGHS`] leaving
 //! them out and by the line a person reads: a carry asked back of
-//! the room, whose handover is marked as taken home; a lend that
-//! goes through the room; a program the room's node holds parked,
-//! which its count of those running leaves out; and the room's own
-//! load, since its harness's count holds only the runs that went
-//! through its door. No node is to be started letting links rest
-//! until those are.
+//! the machine, whose handover is marked as taken home; a lend that goes
+//! through the machine; a program the machine's node holds parked, which
+//! its count of those running leaves out; and the machine's own load, since
+//! its harness's count holds only the runs that went through its door. No
+//! node is to be started letting links rest until those are.
 
 use std::collections::BTreeMap;
 

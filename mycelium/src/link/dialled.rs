@@ -87,6 +87,17 @@ pub(super) enum Dialled {
 }
 
 impl Dialled {
+    /// Whether this dial held the far end to the name it said by a
+    /// host key told beside that name, before it said one: only a
+    /// line of the SSH file that names its machine
+    /// ([`Self::Named`]). It is what a node vouches a pick passed
+    /// on over (`asks/passed_on.rs`), and no other dial is: a bare
+    /// word pins no key, a line that names nothing holds no name,
+    /// and a program's way is its provider's word.
+    pub(super) const fn holds_to_a_key_named(self) -> bool {
+        matches!(self, Self::Named)
+    }
+
     /// What the log says once as a link opens of `other`, a far end
     /// that said a name this node was given before any hello,
     /// whether or not the dial holds it to that name ahead, so the

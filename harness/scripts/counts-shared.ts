@@ -95,6 +95,44 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"kept-home",
 		"another-realm",
 	],
+	"readings-day": [
+		// Its columns: a day's sayings of a session's own record, the bars
+		// they are held to, and the day's ends by each session's last one.
+		"kind",
+		"day",
+		"readings",
+		"sessions",
+		"cells",
+		"landing",
+		"idle",
+		"said-elsewhere",
+		"said-unchanged",
+		"landings-fell",
+		"fell-not-judged",
+		"unstated-told",
+		"stated-within-a-day",
+		"ends",
+		"ended",
+		"ended-never-told",
+		"ended-with-work-open",
+		"ended-open-for-a-cell",
+		"ended-undelivered-only",
+		"holds",
+		// A row that names a cell: a fall of its landings, or its end.
+		"cell",
+		"from",
+		"to",
+		"undelivered",
+		"open",
+		"hours-since-told",
+		// Whether the day's ends were read, and whether its bars hold.
+		"read",
+		"not-kept",
+		"yes",
+		"no",
+		// A cell under an address of other than six characters.
+		"another cell",
+	],
 	"runs-by-pair": [
 		// Its columns.
 		"kind",

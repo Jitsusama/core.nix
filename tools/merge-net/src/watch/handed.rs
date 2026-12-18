@@ -26,9 +26,18 @@
 //! The file is written as a round ends, before its head becomes the
 //! base, and stands until the next round ends. A round cut short, as
 //! by a restart, is begun again with the whole of what it was handed,
-//! so nothing is taken as judged that didn't end. A build from before
-//! 18 December left no file, and its state is taken up as it stands,
-//! with nothing handed.
+//! so nothing is taken as judged that didn't end. A round no builder
+//! took a test in ends as any other does and hands that test on, so
+//! no round is looked at again at its own head while main moves on.
+//!
+//! A state may hold reds no round was handed. A build from before 18
+//! December left no file, and the first build that wrote one handed
+//! on nothing of what the rounds before it had left red, so each
+//! stayed broken in `green.json` with no round to run it. The first
+//! round to find no file, or one that doesn't say it was done, is
+//! handed each test kept there as failed twice or unheard
+//! (`green::left_red`), once: the file says so from then on
+//! (`seeded`).
 //!
 //! Not handed: a test that stalled twice, which runs again once what
 //! it builds changes, since a builder that hangs on it would hang
@@ -143,9 +152,10 @@ fn path(state: &State) -> PathBuf {
     state.root.join("handed.json")
 }
 
-/// What the file holds, as `written` there: none where a part of it
-/// reads as anything but what `keep` writes.
-fn held(written: &str) -> Option<Handed> {
+/// What the file holds, as `written` there, and whether it says a
+/// round was handed what `green.json` kept as broken: none where a
+/// part of it reads as anything but what `keep` writes.
+fn held(written: &str) -> Option<(Handed, bool)> {
     let kept: Value = serde_json::from_str(written).ok()?;
     let word = |of: &Value, key: &str| of[key].as_str().map(str::to_owned);
     let test = |one: &Value| {
@@ -173,44 +183,97 @@ fn held(written: &str) -> Option<Handed> {
         })
     };
     let each = |key: &str| kept[key].as_array().map(|listed| listed.iter());
-    Some(Handed {
+    let handed = Handed {
         tests: each("tests")?.map(test).collect::<Option<_>>()?,
         behind: each("behind")?.map(behind).collect::<Option<_>>()?,
         gates: each("gates")?.map(gate).collect::<Option<_>>()?,
-    })
+    };
+    Some((handed, kept["seeded"] == true))
 }
 
-/// What the round before left in the file: nothing where it left no
-/// file. A file that doesn't read hands nothing either, which is said,
-/// since a red it held then runs again only once a merge moves it.
-pub(super) fn read(state: &State) -> Handed {
-    let unread = |why: &str| {
+/// Say that the file doesn't read, in the log and as a finding at
+/// `head`, the round's: what it held is handed to no round. The tests
+/// it held are broken in `green.json` and handed from there (`seed`),
+/// but nothing else keeps a name left unpassed of a folder's gate, so
+/// a main that leaves the folder as it stands can pass without it.
+fn unread(state: &State, head: &str, why: &str) {
+    let says = format!(
+        "handed.json doesn't read ({why}), so the round at {} is handed what green.json \
+         keeps as broken and no name the round before left unpassed of a folder's gate: \
+         such a name is owed again by the first main that moves its folder, and a merge \
+         that moves it is the way to have it run",
+        short(head)
+    );
+    state.say(&says);
+    let finding = json!({
+        "kind": "handed-unread", "test": "net", "commit": head, "why": why,
+        "says": says, "at": now(),
+    });
+    if let Err(error) = state.find(&finding) {
         state.say(&format!(
-            "this round runs only what main moved, and nothing the round before left red: \
-             handed.json doesn't read ({why}); a test left red runs again at the first \
-             head a merge moves it at, and green.json keeps it as broken until then"
+            "the finding that handed.json doesn't read couldn't be written, so the log \
+             alone says it: {error}"
         ));
-        Handed::default()
-    };
-    match fs::read_to_string(path(state)) {
-        Ok(text) => held(&text).unwrap_or_else(|| unread("it isn't what the net writes there")),
-        Err(error) if error.kind() == ErrorKind::NotFound => Handed::default(),
-        Err(error) => unread(&error.to_string()),
     }
+}
+
+/// Hand the round each test `green.json` keeps as failed twice or
+/// unheard that it isn't `handed` already, which is said: a red no
+/// round was handed runs nowhere until a merge moves it, and keeps
+/// every head from green meanwhile. One kept as failed has had its
+/// search, and one unheard is searched for from the head it is kept
+/// at.
+fn seed(state: &State, handed: &mut Handed) {
+    let known = |name: &str| {
+        handed.test(name).is_some() || handed.behind.iter().any(|test| test.name == name)
+    };
+    let kept = crate::green::left_red(state).into_iter();
+    let fresh: Vec<Test> = kept
+        .filter(|(name, ..)| !known(name))
+        .map(|(name, since, red)| Test { name, since, red })
+        .collect();
+    if fresh.is_empty() {
+        return;
+    }
+    let names: Vec<&str> = fresh.iter().map(|test| test.name.as_str()).collect();
+    state.say(&format!(
+        "this round runs what green.json keeps as broken and no round was handed, beside \
+         what main moves: {}; one that passes at the round's head is mended, and one that \
+         fails there is handed on until it passes or main lists it",
+        names.join(", ")
+    ));
+    handed.tests.extend(fresh);
+}
+
+/// What the round at `head` is handed: what the round before left in
+/// the file, and beside it, where the file doesn't say that was done,
+/// what `green.json` keeps as broken (`seed`). No file is nothing
+/// left. A file that doesn't read hands nothing of its own either,
+/// which is said and told (`unread`).
+pub(super) fn read(state: &State, head: &str) -> Handed {
+    let (mut handed, seeded) = match fs::read_to_string(path(state)) {
+        Ok(text) => held(&text).unwrap_or_else(|| {
+            unread(state, head, "it isn't what the net writes there");
+            (Handed::default(), false)
+        }),
+        Err(error) if error.kind() == ErrorKind::NotFound => (Handed::default(), false),
+        Err(error) => {
+            unread(state, head, &error.to_string());
+            (Handed::default(), false)
+        }
+    };
+    if !seeded {
+        seed(state, &mut handed);
+    }
+    handed
 }
 
 /// Keep what the round that ended at `head` hands the next, in the
-/// place of what it was handed itself: no file where it hands nothing.
+/// place of what it was handed itself. A round that hands nothing
+/// writes the file too: a round ended here, so what `green.json` kept
+/// as broken before it was handed (`seed`).
 pub(super) fn keep(state: &State, head: &str, handed: &Handed) -> Result<(), String> {
     let kept = path(state);
-    if handed == &Handed::default() {
-        return match fs::remove_file(&kept) {
-            Err(error) if error.kind() != ErrorKind::NotFound => {
-                Err(format!("letting go of {}: {error}", kept.display()))
-            }
-            _ => Ok(()),
-        };
-    }
     let tests: Vec<Value> = handed
         .tests
         .iter()
@@ -227,7 +290,8 @@ pub(super) fn keep(state: &State, head: &str, handed: &Handed) -> Result<(), Str
         .map(|gate| json!({ "folder": gate.folder, "since": gate.since, "names": gate.names }))
         .collect();
     let written = json!({
-        "from": head, "tests": tests, "behind": behind, "gates": gates, "at": now(),
+        "from": head, "tests": tests, "behind": behind, "gates": gates, "seeded": true,
+        "at": now(),
     });
     let whole = serde_json::to_string_pretty(&written).map_err(|error| error.to_string())?;
     if !(tests.is_empty() && gates.is_empty()) {
@@ -285,7 +349,7 @@ pub(super) fn taken(
     head: &str,
     (moved, kept_out): (&[String], &[String]),
 ) -> Result<Handed, String> {
-    let handed = read(state);
+    let handed = read(state, head);
     let mut tests: Vec<Test> = handed.tests;
     tests.retain(|test| !(test.red && moved.contains(&test.name)));
     let mut behind = Vec::new();

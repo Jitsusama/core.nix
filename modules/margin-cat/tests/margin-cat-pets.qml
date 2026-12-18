@@ -30,6 +30,7 @@ QtObject {
         sits(expect);
         drops(expect);
         shakes(expect);
+        winds(expect);
         smiles(expect);
         strokes(expect);
         rests(expect);
@@ -126,6 +127,21 @@ QtObject {
         expect("shaking a fall off, his head tosses a column each way and his feet stay",
             ["puppySettling", "puppyWaiting"].map(shaken),
             [[[1, true, false], [-1, true, false]], [[1, true, false], [-1, true, false]]]);
+    }
+
+    // Winding up before his first stride with his pack on (the same words of Joel's; the
+    // jump's squat held there read as a nod): his eyes are on his stand's row, his back and
+    // the bag on it two rows down, and his feet two columns forward, so laid two pixels
+    // back he draws back over feet that stay where he stood.
+    function winds(expect) {
+        const his = name => Drawings.poses[name];
+        const reads = [name => his(name).findIndex(row => /w/.test(row)),
+            name => his(name).findIndex(row => /%/.test(row)),
+            name => his(name)[31].search(/[^.]/)];
+        expect("winding up to go, his head stays, his back sinks two rows and his feet are planted",
+            ["Posting", "Bearing"].map(worn => reads.map(read =>
+                read(`puppy${worn}Gathering`) - read(`puppy${worn}Wag`))),
+            [[0, 2, -2], [0, 2, -2]]);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,
@@ -308,12 +324,13 @@ QtObject {
         expect("over the windows held and falling, then by its landing, then its seat",
             [MarginCat.inFront({ holds: true, seat: tiled }),
                 MarginCat.inFront({ falls: true, landed: tiled }),
+                MarginCat.inFront({ rowFalls: true, seat: tiled }),
                 MarginCat.inFront({ landed: tiled, seat: floating }),
                 MarginCat.inFront({ landed: floating, seat: tiled }),
                 MarginCat.inFront({ landed: null, seat: floating }),
                 MarginCat.inFront({ seat: floating, leaving: true }),
                 MarginCat.inFront({ seat: tiled, leaving: true, aboard: true })],
-            [true, true, false, true, true, false, true]);
+            [true, true, true, false, true, true, false, true]);
         expect("its scruffed drawing hangs whole, as wide as it sits",
             [Drawings.poses.scruffed?.length, Drawings.poses.scruffed?.every(row =>
                 row.length === Drawings.poses.sitting.length)],

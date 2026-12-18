@@ -553,12 +553,11 @@ async fn a_session_whose_bringing_back_a_stop_cut_short_comes_back_at_the_look_a
     );
 }
 
-// What a look asks after is one thing: a carry kept as failed at its
-// answer step whose session rests closed. One failed at its start
-// step may have an ask out that begins a session yet; one whose
-// session a hold here names runs here or is about to; and an end
-// that doesn't say it carries the ask can't read one. Each is asked
-// nothing, as before there was an ask.
+// What a look asks after is a failed carry whose session rests
+// closed and whose start nothing can begin yet. One failed at its
+// start step inside the wait that start was asked with may have an
+// ask out still; one a hold here names runs here or is about to; an
+// end that doesn't say it carries the ask can't read one.
 #[tokio::test]
 async fn a_look_asks_after_no_carry_failed_at_its_start_or_held_here_nor_of_an_older_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -568,7 +567,7 @@ async fn a_look_asks_after_no_carry_failed_at_its_start_or_held_here_nor_of_an_o
     let (mut lines, _writing) = carried(&skiff, &terns_end()).await;
     assert!(
         a_look_hands_nothing(&skiff, &mut lines).await,
-        "a carry failed at its start step is asked after by none"
+        "a carry failed at its start step is asked after by none inside its start's wait"
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _) = failed_at_its_answer(dir.path(), "tern").await;
@@ -1131,5 +1130,6 @@ async fn a_machine_paces_together_what_it_answers_past_the_arrivals_it_remembers
 // Kept apart for this file's length, each said in `unbegun/README.md`.
 mod carried_from;
 mod ends_arrival;
+mod failed_start;
 mod still_arriving;
 mod turn_over;
