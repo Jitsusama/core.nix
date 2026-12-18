@@ -12,7 +12,11 @@
 // session raised as its want, as a cloud room's does, read back as a look
 // (LookWants.js), with the drawer's words for a room's file held to those
 // shipped, For You's own copied beside this file as on.json and read by
-// tests/lib/Beside.js. How For You weighs a look is for-you.qml's.
+// tests/lib/Beside.js; and a want's page naming a place of the launcher's
+// read as a look of that place (LookPlaces.js), its places held to the
+// handler's own, copied beside this file as places.txt, with what such a
+// look's session is told where its place couldn't be shown. How For You
+// weighs a look is for-you.qml's.
 // Long because a want's look is read from the records the cell cases
 // build, in the one run of the files its check copies; a want's cases are
 // the first to go to a file of their own if it grows past this.
@@ -20,6 +24,7 @@ import QtQuick
 import "Beside.js" as Beside
 import "ForYou.js" as ForYou
 import "LookCopies.js" as LookCopies
+import "LookPlaces.js" as LookPlaces
 import "LookStands.js" as LookStands
 import "LookWants.js" as LookWants
 import "Looks.js" as Looks
@@ -741,6 +746,74 @@ QtObject {
                 health === null || footprint === null ? null
                     : LookWants.saysOf(health) === LookWants.saysOf(footprint)],
             [true, "footprint", false]);
+        // The places the launcher reads are the handler's own list, line for line, so a
+        // place added to one and not the other fails here; only a want's look goes to
+        // its place inside the launcher; and a place is said by its steps, in the
+        // vocabulary's words but for the address, id or name its link gave.
+        expect("the places a want's look may name are those the handler lists, in its order",
+            LookPlaces.PLACES, Beside.text(Qt.resolvedUrl("places.txt")).split("\n")
+                .filter(line => line !== ""));
+        expect("only a want's look of a place goes to it inside the launcher: never a "
+            + "file's of the same link, nor a want's page off the web",
+            [LookPlaces.goesTo(health), LookPlaces.goesTo({ kind: "page", place: "health",
+                target: "mycelium:health", file: "h.json" }),
+                LookPlaces.goesTo(carrying({ kind: "page", title: "Hull",
+                    target: "https://example.com" })), LookPlaces.goesTo(null)],
+            [true, false, false, false]);
+        const vocabulary = { agents: "Agents", cells: "Cells", health: "Health",
+            footprint: "Footprint", node: "The Node Itself", quests: "Hyphae",
+            spend: "AI Spend" };
+        const places = ["", "health", "footprint", "footprint/node", "cell/TIDE01/page",
+            "quest/QEST-1-ABCDEF", "budget/claude"];
+        expect("a place is said by its steps, outermost first, a cell's, a hypha's and a "
+            + "budget's ending on what its link named, and never on the link's own words",
+            places.map(place => LookPlaces.saidOf(place, vocabulary)),
+            ["Agents", "Agents \u203a Health", "Agents \u203a Footprint",
+                "Agents \u203a Footprint \u203a The Node Itself",
+                "Agents \u203a Cells \u203a TIDE01", "Hyphae \u203a QEST-1-ABCDEF",
+                "AI Spend \u203a claude"]);
+        expect("and which kind of thing it names by a step says whose words his foot uses",
+            places.map(place => LookPlaces.namingOf(place)),
+            ["", "", "", "", "cell", "quest", "budget"]);
+        // What a look's session is told where its place couldn't be shown: what
+        // happened at his press, why, and what mends it, each kind its own, with a
+        // title quoted so a title's words are never read as the line's.
+        const away = (place, how) => LookPlaces.awayTold("Say \"Hull\"", place, how,
+            vocabulary);
+        const opening = "The launcher couldn't show the place of your look "
+            + "\"Say \\\"Hull\\\"\" when the person pressed it: ";
+        const stood = " He was shown nothing at that press, and the look stayed on his list "
+            + "unseen; a later press of his tries it again. ";
+        const his = "his machine's to mend and nothing of your look's: put it to the "
+            + "network as a need, with what this line says.";
+        expect("Agents' top not read yet is said as its top, and is the machine's to mend "
+            + "where no later press shows it", away("", "unlisted"),
+            `${opening}its Agents hasn't read its top from the agents daemon yet.${stood}It `
+                + "reads it by itself, and then a press shows it with nothing done; if none "
+                + `does, that is ${his}`);
+        expect("a part inside one is said by its steps under Agents",
+            away("footprint/node", "unlisted").slice(opening.length).split(" from ")[0],
+            "its Agents hasn't read Footprint \u203a The Node Itself");
+        expect("a walk that stopped short is the machine's to mend, whatever it named",
+            ["health", "cell/TIDE01/page", "quest/QEST-1-ABCDEF", "budget/claude"]
+                .map(place => away(place, "short")),
+            ["Agents \u203a Health", "Agents \u203a Cells \u203a TIDE01",
+                "Hyphae \u203a QEST-1-ABCDEF", "AI Spend \u203a claude"].map(place =>
+                `${opening}it stopped on the way to ${place}.${stood}That is ${his}`));
+        expect("a cell, a hypha and a budget not listed each say what of the look mends it",
+            ["cell/TIDE01/page", "quest/QEST-1-ABCDEF", "budget/claude"].map(place =>
+                away(place, "unlisted")),
+            [`${opening}no session his machine lists goes by TIDE01.${stood}Where that cell `
+                + "has ended, no press shows it: lay the look at something that stands, its "
+                + "hypha or a page on the web, or say it in your reply. Where it runs still, "
+                + "his machine lists it again by itself, and a later press shows it.",
+                `${opening}its Hyphae lists no hypha QEST-1-ABCDEF, and one that has ended is `
+                + `listed only once searched for.${stood}Where the hypha has ended or its id `
+                + "is another, no press shows it: lay the look at a hypha that grows or a "
+                + "page on the web, or say it in your reply.",
+                `${opening}its AI Spend lists no budget claude just now.${stood}Where claude `
+                + "isn't a budget's name as AI Spend says it, no press shows it: lay the look "
+                + "again with the budget's own name, or say it in your reply."]);
         // A room's file whose want carries its words is a look here, which a copy of them
         // written on this machine opens: it was a row of choices with nothing to read them
         // against (WCJQSG, 2026-12-10).

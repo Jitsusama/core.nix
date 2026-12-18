@@ -180,7 +180,8 @@ in
   # to it in Qt's own engine, with For You's own words copied beside it as
   # on.json, the drawer's words for a room's file being held to those shipped,
   # and the places a look may name by a link as places.txt, each of which a
-  # want's page naming it is read as.
+  # want's page naming it, whole and untrimmed, is read as, and nothing near
+  # it, LookPlaces.js's own list being held to that file's lines.
   a-look-leads-to-its-cell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -192,6 +193,7 @@ in
       cp ${../launcher/ForYou.js} ForYou.js
       cp ${../launcher/LookCopies.js} LookCopies.js
       cp ${../launcher/LookForm.js} LookForm.js
+      cp ${../launcher/LookPlaces.js} LookPlaces.js
       cp ${../launcher/LookStands.js} LookStands.js
       cp ${../launcher/LookWants.js} LookWants.js
       cp ${../launcher/Shows.js} Shows.js
