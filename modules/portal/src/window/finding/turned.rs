@@ -22,7 +22,7 @@
 use terminal_kit::layout::one_line;
 use terminal_kit::local::Local;
 
-use crate::looks::{Kind, Look};
+use crate::looks::Look;
 
 /// How many to-dos are kept at once: the oldest gives way.
 const MOST: usize = 32;
@@ -114,7 +114,8 @@ impl Turned {
     /// that it was, over what else it says of itself and a line
     /// apart from it.
     pub(super) fn said_on(&self, looks: &mut [Look], clock: impl Fn(i64) -> Option<Local>) {
-        for look in looks.iter_mut().filter(|look| look.kind == Kind::ToDo) {
+        // No look's key is a to-do's (looks/todos.rs, `named`).
+        for look in looks {
             let Some(kept) = self.0.iter().find(|kept| kept.key == look.key) else {
                 continue;
             };
