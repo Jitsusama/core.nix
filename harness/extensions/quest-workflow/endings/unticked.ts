@@ -60,30 +60,71 @@ interface UntickedLine {
 	readonly holder?: string;
 }
 
-/** What a hypha leaves unticked, and the cell its record says asked for it. */
+/**
+ * What the whole autolyse of the loaded hypha leaves unticked, and
+ * the cell its record says asked for it: no `asker` where it names
+ * none by its address, and no line where every box is ticked.
+ */
 export interface Unticked {
 	readonly quest: string;
 	readonly questDir: string;
-	readonly asker: string;
+	readonly asker?: string;
 	readonly lines: readonly UntickedLine[];
 }
 
-/** How a line says the cell that holds it, at its end: `(held by ADDRESS)`. */
-const HELD_BY = /\(held by ([A-Za-z0-9]{6,8})\)\s*$/iu;
+/** The front-matter keys a seal that put its lines keeps, for a reader of open work. */
+const PUT_KEYS = [
+	"unticked-put-to",
+	"unticked-put-as",
+	"unticked-put-at",
+	"unticked-count",
+];
+
+/** `extra` with what an earlier seal kept of its put taken off. */
+function withoutPut(
+	extra: Readonly<Record<string, unknown>> | undefined,
+): Record<string, unknown> {
+	return Object.fromEntries(
+		Object.entries(extra ?? {}).filter(([key]) => !PUT_KEYS.includes(key)),
+	);
+}
+
+/**
+ * Take off the record under `questDir` what an earlier seal kept of
+ * its put: a hypha grown again and sealed with nothing put would else
+ * read as put, by the seal before.
+ */
+function forgetPut(questDir: string): void {
+	mutateQuestFrontMatter(questDir, (fm) =>
+		PUT_KEYS.some((key) => fm._extra?.[key] !== undefined)
+			? { ...fm, _extra: withoutPut(fm._extra) }
+			: undefined,
+	);
+}
+
+/**
+ * How a line says the cell that holds it, at its end: `(held by
+ * ADDRESS)`, the address in capitals as the mesh writes one, so a
+ * name or a word of its length is no holder.
+ */
+const HELD_BY = /\(held by ([A-Z0-9]{6,8})\)\s*$/u;
 
 /** The cell `words` say holds their line, where they name one by its address. */
 function holderIn(words: string): string | undefined {
 	const address = HELD_BY.exec(words)?.[1];
-	return address !== undefined && isAddress(address)
-		? address.toUpperCase()
-		: undefined;
+	return address !== undefined && isAddress(address) ? address : undefined;
 }
 
-/** The markdown files of `folder`, by name, in order; none where it can't be listed. */
+/**
+ * The markdown files of `folder`, by name, in order; none where it
+ * can't be listed. Only a file of its own is read: a link may lead
+ * out of the hypha's folder.
+ */
 function documentsIn(folder: string): string[] {
 	try {
-		return readdirSync(folder)
-			.filter((name) => name.endsWith(".md"))
+		return readdirSync(folder, { withFileTypes: true })
+			.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+			.map((entry) => entry.name)
 			.sort();
 	} catch {
 		// A hypha keeps no folder for a kind of document it never wrote.
@@ -120,10 +161,10 @@ function untickedIn(questDir: string): UntickedLine[] {
 /**
  * What the loaded hypha would leave unticked, as `params` ask to
  * autolyse it whole: its unticked lines and the cell its record names
- * as asker, by its own line or by the cell its work split from.
- * Nothing for any other call, for a hypha the person asked for or
- * whose record names no cell by its address, and for one with no line
- * unticked.
+ * as asker, by its own line or by the cell its work split from; no
+ * asker for a hypha the person asked for or whose record names no
+ * cell by its address. Nothing for any other call, and for a hypha
+ * its record on disk says is sealed already, as by another session.
  */
 export function untickedAtSeal(
 	state: QuestState,
@@ -143,17 +184,25 @@ export function untickedAtSeal(
 	) {
 		return undefined;
 	}
-	const read = askerRead(discoverQuests(state.questsRoot).index, quest);
-	if (read === undefined || read.asker === FROM_PERSON) return undefined;
-	if (!isAddress(read.asker)) return undefined;
-	const lines = untickedIn(questDir);
-	if (lines.length === 0) return undefined;
-	return { quest, questDir, asker: read.asker.toUpperCase(), lines };
+	const { index } = discoverQuests(state.questsRoot);
+	if (index.quests.get(quest)?.doc.frontMatter.status === "concluded") {
+		return undefined;
+	}
+	const read = askerRead(index, quest);
+	if (
+		read === undefined ||
+		read.asker === FROM_PERSON ||
+		!isAddress(read.asker)
+	) {
+		return { quest, questDir, lines: [] };
+	}
+	const asker = read.asker.toUpperCase();
+	return { quest, questDir, asker, lines: untickedIn(questDir) };
 }
 
 /** The message that puts `unticked` to its asker, each line whole under its file. */
-function putText(state: QuestState, unticked: Unticked): string {
-	const { quest, asker, lines } = unticked;
+function putText(state: QuestState, unticked: Unticked, asker: string): string {
+	const { quest, lines } = unticked;
 	const named = state.questTitle ? `«${state.questTitle}» (${quest})` : quest;
 	const files = [...new Set(lines.map((line) => line.file))];
 	const under = files.map((file) =>
@@ -182,7 +231,12 @@ async function putTo(
 		`the mesh did not send them to ${asked} (${oneLine(said)})`;
 	try {
 		const went = await road({ to, text });
-		return went.sent ? went : unsent(went.said);
+		if (!went.sent) return unsent(went.said);
+		// A message the mesh took for an address no live cell answers to,
+		// as an asker's that has ended, is read by nobody.
+		return went.reached.length > 0
+			? went
+			: `the mesh took them for ${asked} and reached no cell by that address`;
 	} catch (error) {
 		return unsent(error instanceof Error ? error.message : String(error));
 	}
@@ -192,7 +246,9 @@ async function putTo(
  * Put what the hypha left `unticked` to its asker, once `sealed` says
  * the seal went on, and keep in its record that it did: the answer
  * `sealed` with what became of the lines said after it. Any other
- * answer, and a seal with nothing to put, is answered as it was.
+ * answer, and a seal with nothing to put, is answered as it was. The
+ * seal has gone on by now, so nothing here fails the call: what can't
+ * be sent or kept is said after the seal's own answer.
  */
 export async function untickedPut(
 	state: QuestState,
@@ -201,6 +257,29 @@ export async function untickedPut(
 	sealed: QuestResult,
 ): Promise<QuestResult> {
 	if (!sealed.ok || unticked === undefined) return sealed;
+	const { questDir, asker, lines } = unticked;
+	try {
+		if (asker === undefined || lines.length === 0) {
+			forgetPut(questDir);
+			return sealed;
+		}
+		return await putAndKept(state, bus, { ...unticked, asker }, sealed);
+	} catch (error) {
+		const why = oneLine(error instanceof Error ? error.message : String(error));
+		return {
+			...sealed,
+			message: `${sealed.message} Its record could not keep what became of its unticked lines (${why}).${asker === undefined ? "" : ` Read its Journey for whether they went, and say them to ${asker} by its address before this session ends where it does not say they did.`}`,
+		};
+	}
+}
+
+/** {@link untickedPut}, for lines there are and an asker to put them to. */
+async function putAndKept(
+	state: QuestState,
+	bus: Pick<EventBus, "emit"> | undefined,
+	unticked: Unticked & { readonly asker: string },
+	sealed: Extract<QuestResult, { ok: true }>,
+): Promise<QuestResult> {
 	const { questDir, asker, lines } = unticked;
 	const n = lines.length;
 	const its = `Its ${count(n, "unticked line")} ${verb(n, "was", "were")} put`;
@@ -211,12 +290,13 @@ export async function untickedPut(
 			`Unticked at the seal, held by ${line.holder} as its cell said: «${line.text}».`,
 		);
 	}
-	const went = await putTo(bus, asker, putText(state, unticked));
+	const went = await putTo(bus, asker, putText(state, unticked, asker));
 	if (typeof went === "string") {
+		forgetPut(questDir);
 		appendJourneyEntry(state, `${its} to nobody at the seal: ${went}.`);
 		return {
 			...sealed,
-			message: `${sealed.message} ${its} to nobody: ${went}. Say them to ${asker} with mesh_send before this session ends.`,
+			message: `${sealed.message} ${its} to nobody: ${went}. Say them to ${asker} by its address before this session ends.`,
 		};
 	}
 	const as = went.message === undefined ? "" : ` (${went.message})`;
@@ -224,7 +304,7 @@ export async function untickedPut(
 	const kept = mutateQuestFrontMatter(questDir, (fm) => ({
 		...fm,
 		_extra: {
-			...fm._extra,
+			...withoutPut(fm._extra),
 			"unticked-put-to": [...new Set([asker, ...holders])].join(", "),
 			...(went.message === undefined
 				? {}

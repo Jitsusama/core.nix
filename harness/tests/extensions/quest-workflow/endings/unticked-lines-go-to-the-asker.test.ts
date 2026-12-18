@@ -67,18 +67,20 @@ const WENT: NeedWent = {
 /**
  * A hypha made in a session the person wrote nothing in, whose record
  * names `asker` and whose README ends on `lines`; the mesh answers a
- * put with `went`, or the session has no road where it is `off`.
+ * put with `went` or throws it, or the session has no road where it
+ * is `off`.
  */
 async function made(
 	asker: string | undefined,
 	lines = LINES,
-	went: NeedWent | "off" = WENT,
+	went: NeedWent | Error | "off" = WENT,
 ) {
 	const pi = fakePi();
 	const puts: AddressPut[] = [];
 	if (went !== "off") {
 		announceAddressRoad(pi.events, () => async (put) => {
 			puts.push(put);
+			if (went instanceof Error) throw went;
 			return went;
 		});
 	}
@@ -156,24 +158,25 @@ describe("a hypha a cell asked for, autolysed with lines unticked", () => {
 	it("says a line the cell says another holds, and names that holder beside the asker", async () => {
 		const { act, id, readme, puts, front } = await made(
 			"SKIFF1",
-			`${LINES} (held by tern22)\n- [ ] Stow the oars (held by the harbour)`,
+			`${LINES} (held by TERN22)\n- [ ] Stow the oars (held by harbour)`,
 		);
 
 		succeeded(await act({ action: "conclude", id }));
 
 		expect(puts[0]?.text).toContain(
-			"- [ ] Check the ferry timetable (held by tern22)",
+			"- [ ] Check the ferry timetable (held by TERN22)",
 		);
 		expect(puts[0]?.text).toContain(
 			"A line that ends `(held by ADDRESS)` is one its cell said that cell holds.",
 		);
-		expect(front(), "words that name no cell").toContain(
+		expect(front(), "a word of an address's length").toContain(
 			"unticked-put-to: SKIFF1, TERN22\n",
 		);
 		expect(front()).toMatch(/^unticked-count: "?3"?$/mu);
 		expect(journeyOf(dirname(readme))).toContain(
-			"Unticked at the seal, held by TERN22 as its cell said: «Check the ferry timetable (held by tern22)».",
+			"Unticked at the seal, held by TERN22 as its cell said: «Check the ferry timetable (held by TERN22)».",
 		);
+		expect(journeyOf(dirname(readme))).not.toContain("held by HARBOUR");
 	});
 
 	it("seals all the same where the session has no road, says the lines went to nobody and writes no key", async () => {
@@ -187,7 +190,7 @@ describe("a hypha a cell asked for, autolysed with lines unticked", () => {
 
 		expect(state.questStatus).toBe("concluded");
 		expect(said).toContain(
-			"Its 2 unticked lines were put to nobody: this session is off the mesh, so it has no road to SKIFF1, the cell its record says asked for its work. Say them to SKIFF1 with mesh_send before this session ends.",
+			"Its 2 unticked lines were put to nobody: this session is off the mesh, so it has no road to SKIFF1, the cell its record says asked for its work. Say them to SKIFF1 by its address before this session ends.",
 		);
 		expect(front()).not.toContain("unticked-");
 		expect(journeyOf(dirname(readme))).toContain(
@@ -207,6 +210,46 @@ describe("a hypha a cell asked for, autolysed with lines unticked", () => {
 		expect(said).toContain(
 			"Its 2 unticked lines were put to nobody: the mesh did not send them to SKIFF1, the cell its record says asked for its work (Not sent: SKIFF1 names no peer on this mesh.).",
 		);
+		expect(front()).not.toContain("unticked-");
+	});
+
+	it("says they went to nobody where the mesh took them and reached no cell", async () => {
+		const { act, id, front } = await made("SKIFF1", LINES, {
+			...WENT,
+			reached: [],
+		});
+
+		const said = succeeded(await act({ action: "conclude", id })).message;
+
+		expect(said).toContain(
+			"Its 2 unticked lines were put to nobody: the mesh took them for SKIFF1, the cell its record says asked for its work and reached no cell by that address.",
+		);
+		expect(front()).not.toContain("unticked-");
+	});
+
+	it("seals all the same where the road throws", async () => {
+		const { state, act, id } = await made(
+			"SKIFF1",
+			LINES,
+			new Error("the node hung up"),
+		);
+
+		const said = succeeded(await act({ action: "conclude", id })).message;
+
+		expect(state.questStatus).toBe("concluded");
+		expect(said).toContain("(the node hung up)");
+	});
+
+	it("takes off what an earlier seal kept where this one's lines went to nobody", async () => {
+		const { act, id, front } = await made(
+			"SKIFF1\nunticked-put-to: K3STRL\nunticked-count: 9",
+			LINES,
+			"off",
+		);
+
+		succeeded(await act({ action: "conclude", id }));
+
+		expect(front()).toMatch(/^asker: SKIFF1$/mu);
 		expect(front()).not.toContain("unticked-");
 	});
 });
@@ -229,6 +272,35 @@ describe("a hypha autolysed as it was", () => {
 		const { act, id, puts } = await made(undefined);
 
 		succeeded(await act({ action: "conclude", id }));
+
+		expect(puts).toEqual([]);
+	});
+
+	it("puts nothing where the person asked for it", async () => {
+		const { act, id, puts, front } = await made("person");
+
+		await act({ action: "conclude", id });
+
+		expect(puts).toEqual([]);
+		expect(front()).not.toContain("unticked-");
+	});
+
+	it("puts nothing where it is regressed", async () => {
+		const { state, act, id, puts, front } = await made("SKIFF1");
+
+		succeeded(
+			await act({ action: "retire", id, reason: "The ferry stopped running." }),
+		);
+
+		expect(state.questStatus).toBe("retired");
+		expect(puts).toEqual([]);
+		expect(front()).not.toContain("unticked-");
+	});
+
+	it("puts nothing where a dry run only says what would change", async () => {
+		const { act, id, puts } = await made("SKIFF1");
+
+		await act({ action: "conclude", id, dryRun: true });
 
 		expect(puts).toEqual([]);
 	});

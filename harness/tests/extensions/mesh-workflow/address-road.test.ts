@@ -50,4 +50,19 @@ describe("the road a session on the mesh opens to one cell", () => {
 			id === undefined ? undefined : shortId({ id }),
 		);
 	});
+
+	it("sends nothing to what is no cell's address", async () => {
+		const { emit } = await besideLive();
+
+		const went = await findAddressRoad({ emit })?.({
+			to: "#harness",
+			text: TEXT,
+		});
+
+		expect(went).toMatchObject({ sent: false, reached: [] });
+		expect(went?.said).toContain("«#harness» is no cell's address");
+		expect(folderTransport(join(fixture.paths.mesh, "messages")).ids()).toEqual(
+			[],
+		);
+	});
 });

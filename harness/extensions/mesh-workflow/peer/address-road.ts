@@ -14,6 +14,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { isAddress } from "../../../lib/mesh/address.ts";
 import { announceAddressRoad } from "../../../lib/mesh/address-road.ts";
 import type { Local } from "../tools/local.ts";
 import { send } from "../tools/send.ts";
@@ -33,8 +34,17 @@ export function openAddressRoad(
 	announceAddressRoad(pi.events, () => {
 		const at = local();
 		if (at === undefined) return undefined;
-		return async (put) =>
-			wentAs(
+		return async (put) => {
+			// One cell by its address, and nothing else `to` can name: a
+			// group, a list, the person or a need has a road of its own.
+			if (!isAddress(put.to)) {
+				return {
+					sent: false,
+					reached: [],
+					said: `Not sent: «${put.to}» is no cell's address, and this road goes to one cell by its address.`,
+				};
+			}
+			return wentAs(
 				await send(at, {
 					to: put.to,
 					intent: "finding",
@@ -42,5 +52,6 @@ export function openAddressRoad(
 					answersNothing: true,
 				}),
 			);
+		};
 	});
 }

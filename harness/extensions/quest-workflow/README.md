@@ -1407,12 +1407,15 @@ while it waits its turn leaves without running.
   of open work: `unticked-put-to` (the asker's address, then
   each holder's, comma-separated), `unticked-put-as` (the
   message), `unticked-put-at` and `unticked-count`; its Journey
-  says it in a line. A line its cell ended `(held by ADDRESS)`
+  says it in a line. A line its cell ended `(held by ADDRESS)`,
+  the address in capitals as the mesh writes one,
   before sealing is that cell's word of who holds it: it goes
   to the asker as written, is said in a Journey line of its
   own, and its holder is named in `unticked-put-to`.
-  Where the lines go nowhere, as from a session off the mesh,
-  the hypha is sealed all the same, no key is written, and the
+  Where the lines go nowhere, as from a session off the mesh
+  or to an address no live cell answers to,
+  the hypha is sealed all the same, no key is written, what an
+  earlier seal kept of its put is taken off, and the
   Journey and the answer say they were put to nobody and why. A
   hypha the person asked for, one whose record names no cell,
   one closed by id from another session and one with nothing
