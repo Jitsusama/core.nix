@@ -30,6 +30,7 @@ use crate::facts::Readiness;
 use crate::guarded::Guarded;
 use crate::wire::{Reply, Request, Response};
 
+mod above;
 mod attached;
 mod landing;
 mod named;
@@ -129,6 +130,11 @@ pub struct Reached {
     /// The attachments past a reader's size that were counted.
     #[serde(flatten)]
     pub heavy: attached::Heavy,
+    /// The READMEs of the hyphae above that the machine, a worker
+    /// given a session, holds another copy of than this end's, by
+    /// key: none of them waited for or counted among `files`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub above_behind: Vec<String>,
 }
 
 impl Reached {
@@ -151,6 +157,7 @@ impl Reached {
             larger_than: None,
             cut: named::Cut::default(),
             heavy: attached::Heavy::default(),
+            above_behind: Vec::new(),
         }
     }
 }
@@ -395,6 +402,7 @@ pub fn reach(
             larger_than,
             cut: cut.clone(),
             heavy: counted.heavy.among(here),
+            above_behind: Vec::new(),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
@@ -788,6 +796,7 @@ mod tests {
 
     use super::*;
 
+    mod above_behind;
     mod attached;
     mod cut_there;
     mod kept_no_longer;
