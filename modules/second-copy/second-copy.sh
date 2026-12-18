@@ -57,12 +57,16 @@
 # a file is left out, and a folder is taken apart as far down as the
 # settings say, losing only the entries themselves past the bound. A
 # copy takes along the list of what it carried and left out, with the
-# bytes of each, which `status` says and the keeper is never told. A
+# bytes of each, which `status` says. The keeper is told no name of the
+# home: not of those, nor what tar couldn't read, nor a restore's. A
 # full is made anew where the roots are chosen otherwise than when the
 # last was made (chosen_by).
 #
 # serve ends 0 when it answered, 1 when something is wrong and 64 when
 # asked in words it doesn't take; check ends 1 while something is wrong.
+#
+# Long because it is one command's script, which its package reads
+# whole, and a quarter of its lines say why the lines beside them are so.
 
 shopt -s inherit_errexit
 
@@ -159,7 +163,8 @@ trap 'exit 1' TERM
 if jq -e --arg copy "^${copy}\\z" 'select((.name | test($copy) | not)
     or (.kind != "full" and .kind != "differential")
     or (.sha256 | test("^[0-9a-f]{64}\\z") | not)
-    or (.bytes | type != "number") or (.at | type != "number"))' "${kept}" >/dev/null 2>&1 ||
+    or (.bytes | type != "number") or (.at | type != "number")
+    or ([.rootMost // 0, .rootDepth // 0] | map(type) != ["number", "number"]))' "${kept}" >/dev/null 2>&1 ||
   ! jq -e . "${kept}" >/dev/null 2>&1 && [[ -s ${kept} ]]; then
   say "${kept} holds a line no ask of this wrote; nothing is answered until it is put right or removed"
   exit 1
@@ -234,14 +239,17 @@ resting() {
 # and less the two that close every archive, so it is what the root adds
 # to a copy, and what the patterns leave out whole measures nothing. The
 # name is taken as it is spelled, a backslash in it being no escape.
-# What tar can't read, or an entry gone since it was listed, ends
-# nothing here: the copy's own tar fails on what it can't read.
+# Each name of a file linked twice is weighed as a file of its own, the
+# most tar writes for it, so the entries of a folder sum to the folder.
+# Where tar fails and weighs nothing, as on a folder it can't open or
+# one gone since it was listed, this says nothing and ends nothing: the
+# root is carried unweighed, and the copy's own tar fails on it.
 measured() {
-  local written
-  written=$(tar --create --file=/dev/null --totals --blocking-factor=1 --no-unquote --anchored \
-    --exclude-from="${work}/without" --directory="${home}" -- "$1" 2>&1 |
-    sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p') || true
-  echo "$((${written:-1024} - 1024))"
+  local said ended=0 written
+  said=$(tar --create --file=/dev/null --totals --blocking-factor=1 --no-unquote --anchored \
+    --hard-dereference --exclude-from="${work}/without" --directory="${home}" -- "$1" 2>&1) || ended=$?
+  written=$(sed -n 's/^Total bytes written: \([0-9]*\).*/\1/p' <<<"${said}")
+  ((ended > 1 && ${written:-1024} <= 1024)) || echo "$((${written:-1024} - 1024))"
 }
 
 # One root and its bytes, as the lists of what a copy carried and left
@@ -316,7 +324,7 @@ weigh() {
   local root=$1 bytes left=0
   bytes=$(measured "${root}")
   # Nothing of it would be written: the patterns leave it out whole.
-  ((bytes > 0)) || return 0
+  [[ ${bytes} != 0 ]] || return 0
   if ((bytes > root_most)); then
     if ((root_depth == 0)) || [[ ! -d ${home}/${root} || -L ${home}/${root} ]]; then
       left_out "${root}" "${bytes}"
@@ -359,7 +367,7 @@ gather() {
     weigh "${root}"
   done
   if [[ -s ${work}/left-out ]]; then
-    say "left out $(wc -l <"${work}/left-out") entries past a root's bound of ${root_most}, $(summed <"${work}/left-out") bytes in all, which status on ${machine} names"
+    say "left out $(wc -l <"${work}/left-out") entries past a root's bound of ${root_most}, $(summed <"${work}/left-out") bytes in all, which status on ${machine} names once ${keeper} holds the copy"
   fi
   echo "${total}" >"${work}/total"
 }
@@ -399,14 +407,14 @@ count_pending() {
   kind=$(of_pending .kind)
   if [[ ${kind} == full ]]; then
     keep=empty
-    mv "${pending}.snar" "${state}/full.snar"
+    [[ ! -e ${pending}.snar ]] || mv "${pending}.snar" "${state}/full.snar"
   fi
   jq -c "${keep}" "${kept}" >"${work}/kept"
   jq -c . "${pending}.json" >>"${work}/kept"
   while read -r old; do
     grep -qF "\"${old}\"" "${work}/kept" || rm -f "${state}/signatures/${old}.sig"
   done < <(jq -r .name "${kept}")
-  mv "${pending}.sig" "${state}/signatures/${name}.sig"
+  [[ ! -e ${pending}.sig ]] || mv "${pending}.sig" "${state}/signatures/${name}.sig"
   # What status says of the newest copy is this one's from here on, laid
   # before the copy is listed, so a run stopped between the two lays
   # them again. A copy an older second-copy made took no lists along,
@@ -516,7 +524,7 @@ owed() {
 # and its signature for the asks that follow. The keeper reads the sum
 # for itself and takes the copy only where the signature is over it.
 fetch() {
-  local name=$1 list=${work}/list.snar rate recipient total room sha bytes key written passed
+  local name=$1 list=${work}/list.snar rate recipient total room sha bytes key written passed said
   local -a seal=(age --encrypt) pace=(cat) past=() ended
   if [[ $(of_pending .name) != "${name}" || -n $(of_pending .sha256) ]]; then
     say "${name} is not the copy owed; ask owed again"
@@ -586,7 +594,13 @@ fetch() {
   # always has; the copy holds the file as it was read.
   if ((ended[0] > 1)) || [[ ${ended[*]:1} != "0 0 0 0" ]]; then
     forget_pending
-    say "the copy's stream failed (tar, zstd, age, pace, tee ended ${ended[*]}): $(tail -n 3 "${work}/tar.err" | tr '\n' ' ')"
+    said="the copy's stream failed (tar, zstd, age, pace, tee ended ${ended[*]}), so no copy is made"
+    # What tar says names paths of the home, so it is kept for check,
+    # where tar failed with the rest of the stream whole, and not said.
+    [[ ${ended[*]} != "2 0 0 0 0" ]] ||
+      wrong fetch "${said}; second-copy check on ${machine} says what tar couldn't read" \
+        "tar said: $(tail -n 3 "${work}/tar.err" | tr '\n' ' ')"
+    say "${said}"
     exit 1
   fi
   sha=$(cut -d' ' -f1 "${work}/sum.out")
@@ -620,10 +634,11 @@ signature() {
 }
 
 # What a restore came to, where status reads it, and the ask is over.
+# The keeper hears $2, which names no path of the home.
 restored() {
   jq -cn --arg said "$1" --argjson at "$(date +%s)" '{said: $said, at: $at}' >"${state}/restored.json"
   rm -f "${state}/wanted.json"
-  say "$1"
+  say "$2"
 }
 
 # Unpacks the path $2 into the folder $3 out of the sealed copy in the
@@ -639,7 +654,7 @@ unpacked() {
   : >"${work}/age.err"
   : >"${work}/tar.err"
   "${open[@]}" <"$1" 2>"${work}/age.err" | zstd -dc 2>/dev/null |
-    tar --extract --file=- --directory="$3" -- "$2" 2>"${work}/tar.err"
+    tar --extract --file=- --no-unquote --directory="$3" -- "$2" 2>"${work}/tar.err"
 }
 
 # Reads the path a restore asked for out of the kept copy on the input,
@@ -672,13 +687,13 @@ bring() {
     [[ $(sha256sum <"${brought}" | cut -d' ' -f1) != "${sha}" ]]; then
     say "${name} as ${keeper} brought it is not as it was sent; nothing of it is opened"
   elif ! unpacked "${brought}" "${path}" "${into}.part"; then
-    say "${name} doesn't both open and hold ${path}: $(tail -qn 1 "${work}/age.err" "${work}/tar.err" | tr '\n' ' ')"
+    say "${name} doesn't both open and hold what the restore asked for"
   elif [[ -e ${into} ]]; then
-    say "${into} is there now, so ${path} is not read over it"
+    say "the folder the restore reads into is there now, so nothing is read over it"
   else
     mv "${into}.part" "${into}"
     rm -f "${brought}"
-    restored "read ${path} out of ${name} into ${into}"
+    restored "read ${path} out of ${name} into ${into}" "read what the restore asked for out of ${name}"
     echo restored
     return 0
   fi
@@ -691,7 +706,8 @@ bring() {
   cp "${work}/wanted" "${state}/wanted.json"
   if [[ $(jq -rs --slurpfile wanted "${state}/wanted.json" \
     'map(.name) - $wanted[0].tried | length' "${kept}") == 0 ]]; then
-    restored "no kept copy both opens and holds ${path}; nothing was read into ${into}"
+    restored "no kept copy both opens and holds ${path}; nothing was read into ${into}. The last one tried said: $(tail -qn 1 "${work}/age.err" "${work}/tar.err" | tr '\n' ' ')" \
+      "no kept copy both opens and holds what the restore asked for"
     echo none
   else
     echo next

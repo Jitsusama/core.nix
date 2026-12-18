@@ -59,7 +59,9 @@
 # of them together past `fullMost` and no copy is made, which the hourly
 # look then fails on. Where the settings that choose the roots change,
 # the next copy is a full, since a differential passes by a file the
-# settings newly bring in. The keeper is told no name of what is copied.
+# settings newly bring in. The keeper is told no name of the home: what
+# a copy left out, what tar couldn't read and the path a restore asks
+# for are said by `status` and `check` on the machine alone.
 #
 # No command of it is on the path. On the machine copied,
 # `systemctl --user cat second-copy` names the program and its settings,
@@ -143,7 +145,7 @@ let
         # The one host key the machine is taken by, so the keeper asks it
         # or nothing: ahead of what the account adds for the machine,
         # since ssh keeps the first value it is given of each setting, so
-        # that can name no other file of known hosts and no laxer check.
+        # that can replace none of these three.
         ssh =
           keep.ssh
           ++ [
@@ -479,9 +481,12 @@ in
                 What that ssh is asked with beside, for this machine alone:
                 the account it copies, where that is named otherwise than
                 this one, or the kind of address that reaches it. It
-                follows the machine's host key and the check of it, and
-                ssh keeps the first value of a setting, so it names no
-                other file of known hosts and no laxer check.
+                follows the machine's host key, and ssh keeps the first
+                value of a setting, so it replaces neither the one file
+                of known hosts nor the strict check of it. Whatever else
+                ssh can take a host key by, as a command or a record of
+                the name's, is not said here and so is this list's to
+                leave unsaid.
               '';
               type = lib.types.listOf lib.types.str;
               default = [ ];

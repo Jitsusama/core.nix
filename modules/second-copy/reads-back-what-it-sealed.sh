@@ -8,11 +8,14 @@
 # older differential goes only once a newer is counted, a folder past a
 # root's bound is taken apart as far down as the settings say, so it is
 # carried less only what is itself past the bound, however that is
-# spelled, an old file in a folder moved into it since the full is held,
-# status names what the newest copy carried and left out with the bytes
-# of each and the keeper is told no name of them, a full is made anew
-# once the roots are chosen otherwise, so a file the settings newly
-# bring in is held, a forged copy is refused by both ends, a copy signed by
+# spelled and under however many names it lies, an old file moved into
+# it since the full is held, in a folder the copy left out or onto a
+# name it left out, status names what the newest copy carried and left
+# out with the bytes of each, the keeper is told no name of the home,
+# not of those, nor what tar couldn't read, nor a restore's path, a full
+# is made anew once the roots are chosen otherwise, so a file the
+# settings newly bring in is held, a count stopped part way goes on, a
+# forged copy is refused by both ends, a copy signed by
 # another key is not kept, a call rests the copy and a silent machine
 # stands the keeper down, a stale copy fails the check, a line of either
 # list no run wrote and an ask in other words reach no shell, a machine
@@ -50,6 +53,7 @@ ssh-keygen -q -t ed25519 -N '' -f "${here}/another"
 
 echo "a letter kept nowhere else" >"${home}/Documents/deep/letter.txt"
 echo "a note at the top of the home" >"${home}/note.txt"
+echo "a note named with a mark tar reads as an escape" >"${home}/notes\\today"
 echo "a picture" >"${home}/Pictures/one.jpg"
 echo "a key" >"${home}/.keys/id"
 echo "fetched again" >"${home}/.browser/Cache/blob"
@@ -62,7 +66,15 @@ echo "held by a remote" >"${home}/checkouts/code"
 # once a full is made: the files in it are older than that full.
 echo "old, in a folder moved since the full" >"${home}/checkouts/stash/old.txt"
 head -c 300000 /dev/urandom >"${home}/checkouts/stash/large"
+# And a file as old, moved since the full onto the name of one that
+# full left out.
+echo "old, and under the bound" >"${home}/checkouts/older"
+# Files past a root's bound: at the top of the home, and in a folder
+# under two names, which tar writes whole once, so the folder weighs
+# less than the two of them.
+head -c 300000 /dev/urandom >"${home}/film"
 head -c 300000 /dev/urandom >"${home}/big/film"
+ln "${home}/big/film" "${home}/big/film-again"
 # A folder past a root's bound that holds small things beside large ones,
 # one, two and three folders down.
 echo "small, beside something large" >"${home}/mixed/small.txt"
@@ -75,8 +87,10 @@ for large in mixed mixed/within mixed/within/deep; do
   head -c 300000 /dev/urandom >"${home}/${large}/large"
 done
 # And large ones named in marks tar reads as its own: a pattern's, which
-# would leave out the small files beside it, and the end of a line.
+# would leave out the small files beside it, an escape's, and the end of
+# a line.
 head -c 300000 /dev/urandom >"${home}/mixed/s*"
+head -c 300000 /dev/urandom >"${home}/mixed/a\\nb"
 head -c 300000 /dev/urandom >"${home}/mixed/within/two"$'\n'"lines"
 # tar keeps the time of its list to the second, and copies again whatever
 # was written within that second, so the files age past one before a copy.
@@ -164,9 +178,11 @@ keeps_with "${here}/signer" 4000000
 full=$(find "${far}" -name '*-full.tar.zst.age')
 [[ -n ${full} && -s ${full}.sig ]] || fail "the full copy or its signature is missing: $(ls "${far}")"
 ! grep -q "a letter kept nowhere else" "${full}" || fail "the full copy holds a file's words unsealed"
-grep -q "left out 6 entries past a root's bound of 200000, 1804800 bytes in all, which status on a-machine names" "${here}/said" ||
+grep -q "left out 9 entries past a root's bound of 200000, 2706432 bytes in all, which status on a-machine names once its-keeper holds the copy" "${here}/said" ||
   fail "the run didn't say how much it left out past a root's bound: $(<"${here}/said")"
-! grep -qE "film|large|lines|s\*" "${here}/said" || fail "the run told the keeper a name of what it left out: $(<"${here}/said")"
+for told in film large lines 's*' 'a\nb'; do
+  ! grep -qF -- "${told}" "${here}/said" || fail "the run told the keeper a name of what it left out: $(<"${here}/said")"
+done
 
 # Status names what that copy carried and what it left out, each with
 # its bytes as tar writes it: a folder past a root's bound is taken
@@ -175,15 +191,17 @@ grep -q "left out 6 entries past a root's bound of 200000, 1804800 bytes in all,
 # whole, and what the settings leave out is neither.
 said_of_it() { "${program}" status "${settings}"; }
 says() { grep -qxF -- "$1" <<<"$(said_of_it)"; }
-says "The newest copy carried 7 roots of 13312 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
+says "The newest copy carried 8 roots of 14336 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
   fail "status doesn't count the roots the copy carried and their bytes: $(said_of_it)"
-for carried in "Documents (2048 bytes)" "note.txt (1024 bytes)" ".keys (1536 bytes)" \
-  ".browser (1536 bytes)" "Pictures (1536 bytes)" "big (512 bytes)" "mixed (5120 bytes)"; do
+for carried in "Documents (2048 bytes)" "note.txt (1024 bytes)" 'notes\today (1024 bytes)' \
+  ".keys (1536 bytes)" ".browser (1536 bytes)" "Pictures (1536 bytes)" "big (512 bytes)" \
+  "mixed (5120 bytes)"; do
   says "  ${carried}" || fail "status doesn't name ${carried} among what the copy carried: $(said_of_it)"
 done
 says "Left out of the newest copy, each past a root's bound of 200000 bytes; a folder past it is taken apart 2 deep and no further:" ||
   fail "status doesn't say what was left out, or how far down a folder is taken apart: $(said_of_it)"
-for left_out in "big/film (300544 bytes)" "mixed/large (300544 bytes)" "mixed/s* (300544 bytes)" \
+for left_out in "film (300544 bytes)" "big/film (300544 bytes)" "big/film-again (300544 bytes)" \
+  "mixed/large (300544 bytes)" "mixed/s* (300544 bytes)" 'mixed/a\nb (300544 bytes)' \
   "mixed/within/large (300544 bytes)" "mixed/within/two?lines (300544 bytes)" \
   "mixed/within/deep (302080 bytes)"; do
   says "  ${left_out}" || fail "status doesn't name ${left_out} among what was left out: $(said_of_it)"
@@ -196,44 +214,49 @@ done
 # The same day nothing more is owed.
 [[ $(fetches) == 0 && $(copies) == 1 ]] || fail "a second run the same day fetched a copy or failed: $(<"${here}/said")"
 
-# A day on, with a file changed and a folder moved into one that is
-# taken apart, a differential joins the full.
+# A day on, with a file changed, a folder moved into one that is taken
+# apart, and an old file moved onto the name of one the full left out,
+# a differential joins the full.
 days_pass 2
 echo "a letter, written again" >"${home}/Documents/deep/letter.txt"
 mv "${home}/checkouts/stash" "${home}/mixed/stash"
+mv "${home}/checkouts/older" "${home}/mixed/large"
 [[ $(fetches) == 0 ]] || fail "the differential's run failed: $(<"${here}/said")"
 [[ $(copies) == 2 ]] || fail "after a differential the keeper holds $(copies) copies, not two"
 says "  mixed/stash/large (300544 bytes)" ||
   fail "status doesn't name what is past the bound in a folder moved since the full: $(said_of_it)"
+! says "  mixed/large (300544 bytes)" || fail "status names a file left out that is now under the bound: $(said_of_it)"
 
 # Each file reads back as it is once the keeper brings its copies: the
-# changed one out of the differential, and with it the file that moved
-# unchanged, which no differential holds where tar is handed it by name;
-# the others out of the full, and nothing the settings leave out.
+# changed one out of the differential, and with it the files that moved
+# unchanged, which no differential holds where tar is handed them by
+# name; the others out of the full, and nothing the settings leave out.
+# The keeper is told no path a restore asks for.
 asks_back() {
   rm -rf "${here}/back"
   [[ $(ends "${program}" restore "${settings}" "$1" "${here}/back") == 0 ]] || fail "a restore of $1 couldn't be asked for: $(<"${here}/said")"
   [[ $(fetches) == 0 ]] || fail "the run that brings the copies for $1 failed: $(<"${here}/said")"
+  ! grep -qF -- "${1%%$'\n'*}" "${here}/said" || fail "the keeper was told the path a restore asked for: $(<"${here}/said")"
 }
 read_back() {
   asks_back "$1"
   cmp -s "${home}/$1" "${here}/back/$1" || fail "$1 read back other than it is: $(<"${here}/said")"
-  "${program}" status "${settings}" | grep -q "read $1 out of .*$2" || fail "$1 was read out of another copy than the $2 one: $("${program}" status "${settings}")"
+  [[ $(said_of_it) == *"read $1 out of "*"$2"* ]] || fail "$1 was read out of another copy than the $2 one: $(said_of_it)"
 }
 read_back Documents/deep/letter.txt -on-
 read_back mixed/stash/old.txt -on-
+read_back mixed/large -on-
+read_back 'notes\today' -full
 read_back note.txt -full
 read_back .keys/id -full
 read_back .browser/Bookmarks -full
 read_back mixed/small.txt -full
 read_back mixed/.hidden -full
 read_back mixed/within/small.txt -full
-asks_back "mixed/odd"$'\n'"name"
-cmp -s "${home}/mixed/odd"$'\n'"name" "${here}/back/mixed/odd"$'\n'"name" ||
-  fail "a file named over two lines read back other than it is: $(<"${here}/said")"
-for kept_out in .browser/Cache/blob .browser/Draft checkouts/code big/film mixed/large "mixed/s*" \
-  mixed/within/large "mixed/within/two"$'\n'"lines" mixed/within/deep/small.txt \
-  mixed/within/Cache/blob mixed/stash/large; do
+read_back "mixed/odd"$'\n'"name" -full
+for kept_out in .browser/Cache/blob .browser/Draft checkouts/code film big/film big/film-again \
+  "mixed/s*" 'mixed/a\nb' mixed/within/large "mixed/within/two"$'\n'"lines" \
+  mixed/within/deep/small.txt mixed/within/Cache/blob mixed/stash/large; do
   asks_back "${kept_out}"
   [[ ! -e ${here}/back ]] || fail "${kept_out} is in a copy, though the settings leave it out"
   "${program}" status "${settings}" | grep -q "no kept copy" || fail "status doesn't say no copy holds ${kept_out}"
@@ -248,18 +271,18 @@ sleep 1
 echo "another picture" >"${home}/Pictures/two.jpg"
 echo "the note, written again" >"${home}/note.txt"
 # And the top of a home can hold more roots than a reader wants a line
-# each of: 45 more here, so 52, of which status names the 40 largest and
+# each of: 45 more here, so 53, of which status names the 40 largest and
 # sums the rest.
 for more in $(seq 45); do
   echo "one of many" >"${home}/many-${more}"
 done
 [[ $(fetches) == 0 ]] || fail "the second differential's run failed: $(<"${here}/said")"
 [[ $(copies) == 2 && ! -e ${first} ]] || fail "the older differential is still there, or more went than it: $(ls "${far}")"
-says "The newest copy carried 52 roots of 61952 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
+says "The newest copy carried 53 roots of 64000 bytes in all, each as tar writes it less what is left out of it, before it is packed and sealed:" ||
   fail "status doesn't count the roots of a home that holds many: $(said_of_it)"
-says "  and 12 smaller, of 11776 bytes between them" || fail "status doesn't sum the roots past the 40 it names: $(said_of_it)"
-[[ $(grep -c '^  .* ([0-9]* bytes)$' <<<"$(said_of_it)") == 47 ]] ||
-  fail "status names other than the 40 largest roots carried and the 7 left out: $(said_of_it)"
+says "  and 13 smaller, of 12800 bytes between them" || fail "status doesn't sum the roots past the 40 it names: $(said_of_it)"
+[[ $(grep -c '^  .* ([0-9]* bytes)$' <<<"$(said_of_it)") == 49 ]] ||
+  fail "status names other than the 40 largest roots carried and the 9 left out: $(said_of_it)"
 read_back many-45 -on-
 read_back Pictures/two.jpg -on-
 read_back note.txt -on-
@@ -304,6 +327,13 @@ days_pass 30
 [[ $(fetches) == 0 ]] || fail "the second full's run failed: $(<"${here}/said")"
 [[ $(copies) == 1 && ! -e ${full} ]] || fail "after a second full the keeper holds more than it: $(ls "${far}")"
 read_back Documents/deep/letter.txt -full
+
+# A count stopped part way, the copy's list and signature laid and the
+# copy not yet listed, goes on at the next ask.
+tail -n 1 "${here}/state/kept.jsonl" >"${here}/state/pending.json"
+: >"${here}/state/kept.jsonl"
+[[ $(fetches) == 0 && $(copies) == 1 ]] || fail "a count stopped part way didn't go on at the next ask: $(<"${here}/said")"
+[[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check fails after a count that went on: $(<"${here}/said")"
 
 # A full made by a second-copy from before a copy kept what chose its
 # roots, or took along what it carried, as the first one after this
@@ -364,7 +394,7 @@ grep -q "chosen otherwise than when ${owed} was owed" "${here}/said" ||
 made_anew "a full whose roots were chosen otherwise"
 says "Left out of the newest copy, each past a root's bound of 200000 bytes; a folder past it is taken apart 0 deep and no further:" ||
   fail "status doesn't say that no folder is taken apart: $(said_of_it)"
-says "  big (301056 bytes)" || fail "status doesn't name a root left out whole: $(said_of_it)"
+says "  big (601600 bytes)" || fail "status doesn't name a root left out whole: $(said_of_it)"
 ! grep -q "^  mixed/" <<<"$(said_of_it)" || fail "a root was taken apart though the settings say none is: $(said_of_it)"
 asks_back mixed/small.txt
 [[ ! -e ${here}/back ]] || fail "mixed/small.txt is in a copy, though its root is left out whole"
@@ -378,6 +408,12 @@ for list in "${here}/state/kept.jsonl" "${far}/kept.jsonl"; do
   [[ $(fetches) == 1 ]] || fail "a run went on over a line of ${list} no run wrote: $(<"${here}/said")"
   cp "${here}/true-kept" "${list}"
 done
+# Nor is a bound no run wrote said by status, which words what a copy
+# left out by it.
+cp "${here}/state/kept.jsonl" "${here}/true-kept"
+tail -n 1 "${here}/true-kept" | jq -c '.rootMost = "a bound of another hand"' >>"${here}/state/kept.jsonl"
+[[ $(ends "${program}" status "${settings}") == 1 ]] || fail "status went on over a bound no run wrote: $(<"${here}/said")"
+cp "${here}/true-kept" "${here}/state/kept.jsonl"
 [[ $(ends "${program}" status "${settings}") == 0 ]] || fail "status fails over the lists put right: $(<"${here}/said")"
 for words in "fetch x.tar.zst.age; touch laid-by-another" "owed; touch laid-by-another" "sh" ""; do
   [[ $(SSH_ORIGINAL_COMMAND=${words} ends "${program}" serve "${settings}") == 64 ]] || fail "serve answered '${words}': $(<"${here}/said")"
@@ -401,12 +437,29 @@ mv "${here}/state-lost" "${here}/state"
 [[ $(fetches) == 0 && $(copies) == 1 ]] || fail "the run after the list came back failed: $(<"${here}/said")"
 [[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check still fails with the list back: $(<"${here}/said")"
 
+# A folder tar can't open is not dropped from the copy unsaid: the copy
+# fails, the keeper is told that tar failed and no name, and the
+# machine's own check says what tar couldn't read, until a copy is kept.
+mkdir "${home}/locked"
+chmod 000 "${home}/locked"
+days_pass 2
+sleep 1
+[[ $(fetches) == 1 ]] || fail "a copy was made past a folder tar can't open: $(<"${here}/said")"
+grep -q "says what tar couldn't read" "${here}/said" || fail "the machine didn't say that tar failed: $(<"${here}/said")"
+! grep -q locked "${here}/said" || fail "the machine told the keeper what tar couldn't read: $(<"${here}/said")"
+[[ $(ends "${program}" check "${settings}") == 1 ]] || fail "the check passed with a copy tar failed on"
+grep -q "tar said: .*locked" "${here}/said" || fail "the check didn't say what tar couldn't read: $(<"${here}/said")"
+rmdir "${home}/locked"
+[[ $(fetches) == 0 && $(fetches) == 0 ]] || fail "the runs after the folder went failed: $(<"${here}/said")"
+[[ $(ends "${program}" check "${settings}") == 0 ]] || fail "the check still fails with a copy kept since: $(<"${here}/said")"
+
 # Roots past a full copy's bound are not sent: the keeper is told what
 # to set and no root's name, and the machine's own check names them.
 settings_with 100 0 '[]'
 days_pass 2
+held=$(copies)
 [[ $(fetches) == 1 ]] || fail "roots past the full's bound were sent: $(<"${here}/said")"
-[[ $(copies) == 1 ]] || fail "a refused copy changed what the keeper holds"
+[[ $(copies) == "${held}" ]] || fail "a refused copy changed what the keeper holds"
 grep -q "raise fullMost, with the keeper's room for it, or say what need not be copied in leaveOut or without" "${here}/said" ||
   fail "the machine didn't say what to set once the roots are past the bound: $(<"${here}/said")"
 ! grep -qE "Pictures|Documents" "${here}/said" || fail "the machine told the keeper a root's name: $(<"${here}/said")"
