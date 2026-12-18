@@ -201,10 +201,13 @@ run
 
 [ -e "$odd" ] || fail "--sweep took a carry whose folder's name holds a tab"
 
-# A machine whose key went: its rows of a, had and built, of b and of a
-# main merged before the hour begin «does not sign», and d it handed on
-# whole and waits for. Another machine's row of a stood, and its row of
-# c, which only holds those words further on, is waited for as any is.
+# A machine whose key went: its rows of a, had and built, of b, of e and
+# of a main merged before the hour begin «does not sign», and d it
+# handed on whole and waits for. Once a key was named again it handed on
+# for b, whose later row says a second and speaks for it. Another
+# machine's row of a stood, and its row of c, which only holds those
+# words further on, is waited for as any is. So a is put by the machine
+# that signs, b by the one whose key came back, and e by nobody.
 rm -rf "$work/carries"
 mkdir "$work/carries"
 five=$(carry east 20261218T100000Z)
@@ -216,18 +219,21 @@ gone="does not sign: this machine's nix signs nothing it builds; share-built: ha
   row "$b" $((now - 800)) 0 $((now - 600)) 0 0 east had x "$gone"
   row "$long_ago" $((now - 5000)) 0 $((now - 4000)) 0 0 east had x "$gone"
   row "$d" $((now - 700)) 0 $((now - 500)) 0 2 east had x x
+  row "$e" $((now - 750)) 0 $((now - 550)) 0 0 east had x "$gone"
+  row "$b" $((now - 800)) 0 $((now - 400)) $((now - 300)) 2 east had x x
 } > "$five"
 {
   row "$a" $((now - 900)) 0 $((now - 700)) $((now - 600)) 3 west had x x
   row "$c" $((now - 600)) 0 $((now - 500)) 0 1 west had x "the push said: does not sign"
 } > "$six"
 run
-put="newest-put: newest main put aaaaaaaaaaaa, merged 10:18:20Z, its outputs stood 10:23:20Z"
-hour="of 4 mains merged in the last hour that a row names, 1 put, 1 inside twenty minutes"
+put="newest-put: newest main put bbbbbbbbbbbb, merged 10:20:00Z, its outputs stood 10:28:20Z"
+hour="of 5 mains merged in the last hour that a row names, 2 put, 2 inside twenty minutes"
 out="; east does not sign what it builds: counted out of 2 of the hour's mains"
-[[ $said == "$put (300 s after its merge), 10 min ago; $hour, the middle lag 300 s$out" ]] ||
+[[ $said == "$put (500 s after its merge), 5 min ago; $hour, the middle lag 300 s$out" ]] ||
   fail "a row that begins «does not sign» was waited for, a main only such a machine handed on" \
-    "for was put, or the machine isn't named once with the hour's mains it was counted out of"
+    "for was put, one it handed on for since wasn't, or the machine isn't named once with the" \
+    "hour's mains it was counted out of"
 
 # Asked wrongly it ends 64.
 status=0
