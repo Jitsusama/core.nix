@@ -53,6 +53,7 @@
  * a time.
  */
 
+import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdtempSync,
@@ -71,9 +72,11 @@ import { passedOver, patchChanges } from "./changes.ts";
 import {
 	doneFileOf,
 	type HandedTree,
+	type Handover,
 	readHandover,
 	underHome,
 } from "./handover.ts";
+import type { LeftBy } from "./left-by.ts";
 import { whyTopElsewhere } from "./own-top.ts";
 import { ownSettingsAsideOnRoom, type RoomTrees } from "./room-git.ts";
 import {
@@ -174,6 +177,19 @@ export interface Settling {
 	 * file names it; left out, every tree the carry left.
 	 */
 	readonly tree?: string | undefined;
+	/**
+	 * What the carry took, where its asker holds it by this machine's
+	 * own word of that carry (left-by.ts): each tree is then judged
+	 * against that word, and neither the done file nor a patch in
+	 * `from`, where a fenced command writes, is read.
+	 */
+	readonly noted?: LeftBy | undefined;
+	/**
+	 * Whether the session arrived back here after the carry whose
+	 * done file says the time `leftAt` took it away: what that carry
+	 * left is then the session's again, whether or not a pi runs it.
+	 */
+	readonly cameBack?: ((leftAt: number) => boolean) | undefined;
 }
 
 /** A tree's path made whole under `home`, a closing slash aside. */
@@ -309,8 +325,13 @@ async function judgedAlone(
 
 /** Settles as {@link settle} does, and answers how it ended. */
 export async function settleTo(settling: Settling): Promise<SettleEnd> {
-	const { exec, from, session, say } = settling;
-	const done = readHandover(doneFileOf(from, session));
+	const { exec, from, session, say, noted } = settling;
+	const done:
+		| (Pick<Handover, "quest" | "trees"> & { cwd?: string; at?: unknown })
+		| undefined =
+		noted === undefined
+			? readHandover(doneFileOf(from, session))
+			: { quest: noted.quest, trees: noted.trees.map(({ tree }) => tree) };
 	if (done === undefined) {
 		say({
 			kind: "failed",
@@ -322,6 +343,13 @@ export async function settleTo(settling: Settling): Promise<SettleEnd> {
 		say({
 			kind: "failed",
 			why: `Session ${session} runs on this machine again, so its place here is still in use.`,
+		});
+		return "kept";
+	}
+	if (settling.cameBack?.(Date.parse(String(done.at)))) {
+		say({
+			kind: "failed",
+			why: `This machine has had session ${session} arrive back since the carry asked of left it, so what that carry left here is the session's again and nothing is let go; ask again once the session has next left this machine.`,
 		});
 		return "kept";
 	}
@@ -417,7 +445,7 @@ export async function settleTo(settling: Settling): Promise<SettleEnd> {
 	// One tree asked of leaves the folder the session began in, as it
 	// leaves the temporary folder, to a settle of the whole carry.
 	const lane =
-		asked === undefined
+		asked === undefined && done.cwd !== undefined
 			? await settling.lane?.({
 					folder: underHome(done.cwd, settling.home),
 					session,
@@ -572,7 +600,7 @@ async function judge(
 	}
 	const unseen = await passedOver(exec, folder);
 	if (unseen !== undefined) return { kind: "kept", why: unseen };
-	const changes = await sameChanges(exec, folder, tree, from);
+	const changes = await sameChanges(exec, folder, tree, from, settling.noted);
 	if (changes !== true) return { kind: "kept", why: changes };
 	if (own === undefined) return { kind: "whole", folder, gitDir: common };
 	// As the checks before the worktree's: one that holds more stays, as
@@ -585,6 +613,23 @@ async function judge(
 }
 
 /**
+ * The patch that went with `tree`, or nothing where none did: its
+ * bytes as they lie in `from`, or, where the carry is held by the
+ * machine's own word `noted`, their SHA-256 as that word says it,
+ * which no sum equals where it says none.
+ */
+function wentWith(
+	tree: HandedTree,
+	from: string,
+	noted: LeftBy | undefined,
+): Buffer | string | undefined {
+	const { patch } = tree;
+	if (patch === undefined) return undefined;
+	if (noted === undefined) return readFileSync(join(from, patch));
+	return noted.trees.find((one) => one.tree.patch === patch)?.changes ?? "";
+}
+
+/**
  * Whether the tree's uncommitted changes are the patch that went, byte
  * for byte, or none when none went; else why not.
  */
@@ -593,15 +638,13 @@ async function sameChanges(
 	folder: string,
 	tree: HandedTree,
 	from: string,
+	noted: LeftBy | undefined,
 ): Promise<true | string> {
 	const scratch = mkdtempSync(join(tmpdir(), "pi-carry-settle-"));
 	try {
 		const now = await patchChanges(exec, folder, scratch, "now");
 		if (now.kind === "refused") return now.reason;
-		const went =
-			tree.patch === undefined
-				? undefined
-				: readFileSync(join(from, tree.patch));
+		const went = wentWith(tree, from, noted);
 		const here =
 			now.kind === "patched"
 				? readFileSync(join(scratch, now.patch))
@@ -609,7 +652,9 @@ async function sameChanges(
 		const same =
 			went === undefined || here === undefined
 				? went === here
-				: went.equals(here);
+				: typeof went === "string"
+					? went === createHash("sha256").update(here).digest("hex")
+					: went.equals(here);
 		return same
 			? true
 			: "Its uncommitted changes differ from the ones carried.";

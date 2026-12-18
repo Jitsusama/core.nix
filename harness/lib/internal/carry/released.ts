@@ -187,8 +187,9 @@ export function dropReleased(
 /**
  * What a done file of `session` says of the trees it released here:
  * each noted release whose folder is none of `handed`, the trees it
- * hands on from `home`, since a tree cut again at a released place
- * goes with it; nothing where there is none, so a done file of a
+ * hands on from `home` or tried to, since a tree cut again at a
+ * released place goes with it or stays here as its own word says;
+ * nothing where there is none, so a done file of a
  * session that released nothing reads as it did.
  */
 export function releasedSaid(

@@ -59,6 +59,7 @@ import {
 } from "./handover.ts";
 import { folderNamed, heldOnce } from "./held-once.ts";
 import { lastCopiesOf, type Pins, pinsOf } from "./last-copy.ts";
+import { leftNoted, leftOf } from "./left-by.ts";
 import { SHARE_TAKES } from "./log-copy.ts";
 import {
 	filesOfLog,
@@ -301,7 +302,7 @@ async function carryAll(
 	};
 	const given = givenBackHere(asked);
 	const back =
-		given.length === 0
+		given === undefined
 			? undefined
 			: await watch.step("released", () => letGoGiven(asked, given));
 	const paths =
@@ -383,7 +384,8 @@ async function carryAll(
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
 		...neverAddedIn(trees, carrying.start?.kept),
-		...releasedSaid(session.id, handed, home),
+		// Held against each tree it tried: one refused stands here still.
+		...releasedSaid(session.id, [...handed, ...trees], home),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...filesOfLog(log),
@@ -391,6 +393,9 @@ async function carryAll(
 			...(scratch?.placed ?? []),
 		]),
 	};
+	// Summed where they are staged, as this carry wrote them, for the
+	// machine's own word of what it took (left-by.ts).
+	const left = await leftOf(handed, stage.folder);
 	let handover = said;
 	return {
 		// Placing is the done step's, so its time and any failure land there.
@@ -413,7 +418,11 @@ async function carryAll(
 				...timedAs("handover", watch.stop()),
 			};
 			handover = written;
-			return stage.placeLast((folder) => writeHandover(folder, written));
+			const placed = stage.placeLast((folder) =>
+				writeHandover(folder, written),
+			);
+			leftNoted(session.id, carrying.quest, written.at, left);
+			return placed;
 		}),
 		handover,
 		trees,

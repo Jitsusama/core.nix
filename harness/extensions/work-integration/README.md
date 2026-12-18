@@ -3358,15 +3358,26 @@ arrival refused, while an older one stood at its place, is then
 said by nobody. The machine the session comes back to reads that
 word as it arrives, outside every fence
 (`lib/internal/carry/given-back.ts`), and writes down each tree
-named of the very carry its own done file is of, with how that
-file and each tree's patch stood. Its next carry of the session
-reads only what the arrival wrote: while that done file and those
-patches stand as they did, each such tree the tree records name
-the session on, that the session didn't bring again and doesn't
-run in, is asked of that same settle, the one tree alone, and
-where it is let go it is carried no further. One holding anything
-since its carry, a checkout of the session's own, and one whose
-word names another carry are carried on as before. Not mended by
+named of the very carry this machine itself wrote down as the
+session's last from here: a carry writes in the machine's state,
+as it places its done file, each tree as it named it and the
+SHA-256 of each tree's patch (`lib/internal/carry/left-by.ts`).
+The session's next carry from here reads those two records and
+nothing in the handover, where a fenced command of the hypha
+writes for as long as the session is away: each such tree the tree
+records name the session on, that the session didn't bring again,
+doesn't run in and that holds no other tree the carry takes, is
+asked of that same settle, the one tree alone, held to the
+machine's own word of its branch, its commit and the sum of its
+changes, and where it is let go it is carried no further and the
+session is told so beside the trees that stay. One holding
+anything since its carry, a checkout of the session's own, one
+whose word names another carry and every tree of a carry an older
+harness made, which wrote no word, are carried on as before. The
+same record of the arrival keeps a settle its node asks from
+taking what a session that came back at rest stands in: where the
+session's last arrival here is later than its last carry from
+here, nothing is let go, whether or not a pi runs it. Not mended by
 this: a release is said only to the next machine and only of the
 session's last carry, so a copy on a third stands until its node
 settles it; until the session next leaves, its list here still
@@ -3376,9 +3387,13 @@ the carry knows
 it will go, so a carry refused after has still let them go; a file
 git ignores, written in such a tree since the session came back,
 goes with it; the session's own pi, asked in a seat, sees only
-its seat's processes; and a command that writes a done file
-before the share takes it, or before the arrival reads it, is
-still read as the carry's word.
+its seat's processes; a command that writes the other machine's
+done file before the arrival here reads it can say a tree was
+released that wasn't, and that tree is then let go where it stands
+exactly as it was carried; a patch is summed where it is staged,
+moments after git wrote it; and on a cloud room, where a session's
+commands write the machine's state, nothing here holds against
+them.
 
 ## What It Will Not Do
 

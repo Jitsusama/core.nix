@@ -10,17 +10,23 @@
  * orders and which runs outside every fence, writes down here what
  * it read as it read it: the carry it came by, each tree it took
  * with the name that carry's done file gave it, and the trees that
- * done file says the session gave back, with how this machine's own
- * done file of the session and each such tree's patch stood then
- * ({@link standingOf}). A file written or put in place since stands
- * otherwise, and nothing is then let go by it.
+ * done file says the session gave back of the carry this machine
+ * itself wrote down as the session's last from here (left-by.ts),
+ * each as that carry named it.
  *
  * One file a session, written whole by each arrival of it, so it
  * says the last one only. No fenced command writes under the
  * machine's state.
+ *
+ * When it was written says one thing more: that the session came
+ * back here after a carry took it away ({@link arrivedSince}). A
+ * session that lands at rest has no pi here until it is woken, so
+ * a settle of that earlier carry found no pi running it and let go
+ * each tree that stood as it left, under a session that would wake
+ * in it (settle-here.ts).
  */
 
-import { lstatSync, rmSync } from "node:fs";
+import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readPlain } from "../../core/work/plain-file.ts";
 import { stateDir } from "../paths.ts";
@@ -37,22 +43,12 @@ export interface Took {
 	readonly named: string;
 }
 
-/** A tree the session gave back where it came from, as this machine's own done file names it. */
-export interface GivenTree {
-	readonly path: string;
-	/** How its patch beside that done file stood ({@link standingOf}), where it names one. */
-	readonly patch?: string;
-}
-
 /** The trees an arrival was told the session gave back, of one carry from here. */
 export interface GivenBack {
-	/** This machine's own done file of the session, by its whole path. */
-	readonly file: string;
-	/** How that file stood as the arrival read it. */
-	readonly done: string;
-	/** The carry that file is of ({@link carryOf}). */
+	/** That carry, as this machine wrote it down ({@link carryOf}). */
 	readonly carry: string;
-	readonly trees: readonly GivenTree[];
+	/** Each tree's path, as that carry named it. */
+	readonly trees: readonly string[];
 }
 
 /** What one arrival of a session did here. */
@@ -78,21 +74,22 @@ export function arrivedDir(): string {
 }
 
 /**
- * How the plain file at `file` stands: which file it is, how many
- * bytes it holds and when it last changed in any way, as the disk
- * says. Writing to it, and putting another file in its place under
- * its name, each change one of them, and no command but the
- * machine's own keeper can set them back. Nothing where no plain
- * file is there.
+ * Whether `session`'s last arrival here was written down after
+ * `at`, a time by this machine's clock in milliseconds: both are
+ * this machine's, so no other's clock is held against it. Not
+ * where no arrival is written down, or `at` is no time.
  */
-export function standingOf(file: string): string | undefined {
+export function arrivedSince(
+	session: string,
+	at: number,
+	dir: string = arrivedDir(),
+): boolean {
+	if (!NAMED.test(session)) return false;
 	try {
-		const stood = lstatSync(file, { bigint: true });
-		if (!stood.isFile()) return undefined;
-		return `${stood.dev}:${stood.ino}:${stood.size}:${stood.ctimeNs}`;
+		return statSync(join(dir, `${session}.json`)).mtimeMs > at;
 	} catch {
-		// Not there, or not to be looked at: nothing stands to hold to.
-		return undefined;
+		// None written down: the session came back by no arrival known here.
+		return false;
 	}
 }
 
@@ -112,23 +109,10 @@ function tookIn(said: unknown): Took[] {
 
 function givenIn(said: unknown): GivenBack | undefined {
 	if (!isRecord(said)) return undefined;
-	const { file, done, trees } = said;
+	const { trees } = said;
 	const carry = carryOf(said.carry);
-	if (typeof file !== "string" || typeof done !== "string") return undefined;
 	if (carry === undefined || !Array.isArray(trees)) return undefined;
-	const given = trees
-		.filter(
-			(one): one is GivenTree =>
-				isRecord(one) &&
-				isPlace(one.path) &&
-				(one.patch === undefined || typeof one.patch === "string"),
-		)
-		.slice(0, MOST_ARRIVED)
-		.map(({ path, patch }) => ({
-			path,
-			...(patch === undefined ? {} : { patch }),
-		}));
-	return { file, done, carry, trees: given };
+	return { carry, trees: trees.filter(isPlace).slice(0, MOST_ARRIVED) };
 }
 
 /**

@@ -660,7 +660,7 @@ async function carriedOnceTold(
 	// as it was carried, and a skipped tree: on no branch, gone from
 	// here, or a snapshot whose checkout is gone; and of one that went,
 	// its other local branches that didn't.
-	const stayed = [...gathered.left, ...stayedOf(carried.trees)];
+	const stayed = [...gathered.left, ...stayedOf(carried)];
 	if (stayed.length > 0) {
 		const seen = saidOnScreen(ctx, to, stayed);
 		// A host's screen may have nobody at it, and it goes with the

@@ -46,8 +46,7 @@ export function layBeside(
 ): void {
 	aboveLaid(arriving, handover);
 	if (!asked) return;
-	const { from, home } = arriving;
-	noteArrival({ handover, from, home, took });
+	noteArrival({ handover, home: arriving.home, took });
 	scratchLaid(arriving, handover);
 	const left = treesLeftIn(handover);
 	if (left !== undefined) arriving.treesLeft?.(left, basename(arriving.from));

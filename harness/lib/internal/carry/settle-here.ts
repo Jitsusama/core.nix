@@ -29,13 +29,15 @@
  * checkout of its own stays for such an asker, which lets go
  * worktrees alone, and the process the session ran in before is no
  * holder of its tree, as the work tool counts none (holders.ts).
+ * Such an asker holds the carry by this machine's own word of it
+ * (left-by.ts), so no done file and no patch is read for it.
  */
 
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Exec } from "../../core/exec/index.ts";
-import { createTreeMemory } from "../../core/work/memory.ts";
+import { createTreeMemory, type TreeMemory } from "../../core/work/memory.ts";
 import {
 	isMachineName,
 	type NamesHere,
@@ -44,9 +46,12 @@ import {
 import { sessionRegistryDir } from "../quest/sessions/loaded.ts";
 import { roomShared } from "../room/place.ts";
 import { treeRecordDir } from "../work-records.ts";
+import { arrivedSince } from "./arrived-by.ts";
 import { doneFileOf, HANDOVER, handoverOf } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
+import { type LeftBy, leftBy } from "./left-by.ts";
 import { runsAgain } from "./quest-here.ts";
+import type { RoomTrees } from "./room-git.ts";
 import {
 	holderIn,
 	type ProcessCwd,
@@ -78,16 +83,31 @@ export interface SettleAsked {
 	 * Set by a carry of the session from this machine that asks of a
 	 * tree it released on the machine it came back from
 	 * (given-back.ts): the session runs here again, and that tree is
-	 * no place of its own, so its running here keeps nothing. Who
-	 * stands where on this machine is read into it once and kept for
-	 * the carry's next ask.
+	 * no place of its own, so its running here keeps nothing.
 	 */
-	readonly givenBack?: Standing;
+	readonly givenBack?: CarriedOn;
+	/** The room this machine is, where a test names one. */
+	readonly room?: RoomTrees | undefined;
 }
 
-/** Who stands where on this machine, once it is read, for the asks that share it. */
+/** What a carry of a session from this machine asks a tree's settle with. */
+export interface CarriedOn {
+	/** What that carry took, by this machine's own word of it (left-by.ts). */
+	readonly noted: LeftBy;
+	/** Read into once, and kept for the carry's next ask. */
+	readonly standing: Standing;
+}
+
+/**
+ * Who stands where on this machine and what the work tool's records
+ * hold, once each is read, for the asks that share it. One memory
+ * of the records serves them all: a fresh one for each tree, twice
+ * over, opened every record on the machine each time, on the one
+ * thread the session's pi runs its turns on.
+ */
 export interface Standing {
 	cwds?: Promise<ProcessCwd[]>;
+	memory?: TreeMemory;
 }
 
 /** Why a checkout of its own stays where a carry of its session asks. */
@@ -179,14 +199,23 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 	}
 	const { from, here } = found;
 	const { givenBack } = asked;
-	const standing: Standing = givenBack ?? {};
+	const standing: Standing = givenBack?.standing ?? {};
 	// With the session it asks for, where its own pi asks: the process
 	// it ran in before is then no holder of its trees.
-	const memory = () =>
-		createTreeMemory(
+	const memory = () => {
+		standing.memory ??= createTreeMemory(
 			treeRecordDir(),
 			givenBack === undefined ? {} : { own: () => session },
 		);
+		return standing.memory;
+	};
+	const sheds = shedsHere(workspaces, here);
+	// By this machine's own word of its last carry of the session where
+	// it wrote one, since a done file's time is a fenced command's to write.
+	const cameBack = (doneAt: number): boolean => {
+		const own = Date.parse(leftBy(session)?.carry ?? "");
+		return arrivedSince(session, Number.isNaN(own) ? doneAt : own);
+	};
 	const ended = await settleTo({
 		exec,
 		from,
@@ -207,10 +236,15 @@ export async function settledHere(asked: SettleAsked): Promise<number> {
 			}),
 		forget: (folder) => memory().forget(folder),
 		say,
-		room: roomShared(),
+		room: asked.room ?? roomShared(),
 		lane: asked.lane,
-		...shedsHere(workspaces, here),
-		...(givenBack === undefined ? {} : { seated: () => CARRIED_ON }),
+		...sheds,
+		// A checkout of its own, or its hypha's tree on a room, stays for
+		// a carry of the session to take, whoever else is seated here.
+		seated: givenBack === undefined ? sheds.seated : () => CARRIED_ON,
+		noted: givenBack?.noted,
+		// A carry of the session asks as it leaves: it is here, and says so.
+		cameBack: givenBack === undefined ? cameBack : undefined,
 	});
 	if (ended === "unnamed") return ASKED_WRONGLY;
 	return ended === "settled" ? 0 : 1;
