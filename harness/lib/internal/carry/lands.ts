@@ -52,8 +52,11 @@
  * hold, what its origin gives, a tree whose changes can only be told
  * from the carried ones with the carried ones in hand, a tree a
  * strict fence runs no git in, a submodule whose own folder holds
- * changes, a branch that moves between the ask and the arrival, and
- * time or disk that runs out. Where it can't tell, it says nothing
+ * changes, a branch that moves between the ask and the arrival, a
+ * branch that gives way by this machine's clock where the carry's
+ * own time, which the machine left writes by its clock, isn't after
+ * the session's last leaving of this one, and time or disk that
+ * runs out. Where it can't tell, it says nothing
  * of the tree and counts it ({@link Lands}): a git the guard
  * refused or that was stopped, a tree past the ask's time, and one
  * no record names the session on where another realm is kept. So a
@@ -89,7 +92,7 @@ import {
 	isHandedTree,
 	underHome,
 } from "./handover.ts";
-import { staysHere } from "./left-here.ts";
+import { branchStays } from "./left-here.ts";
 import { gitIn, type ViewGit } from "./origin-view.ts";
 import { type Room, standingAt } from "./room-tree.ts";
 import { aheadHere, stoodAgainst } from "./settle-tree.ts";
@@ -548,10 +551,11 @@ async function causeOf(
 	const local = await ahead(git);
 	if (local === undefined) return undefined;
 	// As the arrival asks before it refuses (settle-tree.ts), short of
-	// keeping the commit: no carry is made yet, so its time is this one.
+	// keeping the commit. No carry is made yet, so this machine's clock
+	// stands in for the time the machine left will write on one.
 	const { records, session, leftFrom, runsHere, working } = landing;
 	const carry = landing.now().toISOString();
-	const stays = staysHere(
+	const stays = branchStays(
 		{
 			trees,
 			runsHere,

@@ -109,10 +109,12 @@ export type GivesWay = (
 /**
  * Why a branch standing at `local` in the tree at `path` would stay
  * where the carried `tree` came, or nothing where it may give way.
- * It reads and writes nothing down, so a machine asked before a
- * carry is made asks it too ([`lands.ts`](lands.ts)).
+ * It reads this machine's done file, the work tool's records and
+ * git, and writes nothing: no ref, no note of a checkout and no
+ * record. So a machine asked before a carry is made asks it too
+ * ([`lands.ts`](lands.ts)).
  */
-export type StaysHere = (
+export type BranchStays = (
 	git: ViewGit,
 	tree: Pick<HandedTree, "branch">,
 	path: string,
@@ -277,12 +279,20 @@ async function keptBefore(
 		"for-each-ref",
 		"--points-at",
 		local,
-		"--format=%(refname)",
+		"--format=%(refname) %(symref)",
 		"refs/pi-aside/",
 	);
+	// A ref that names another ref keeps no commit: it moves with the
+	// branch it names, so one is never taken for the commit kept.
 	return listed
 		?.split("\n")
-		.find((ref) => LEFT.test(ref) && ref.startsWith(`refs/pi-aside/${day}T`));
+		.map((line) => line.split(" "))
+		.find(
+			([ref = "", names = ""]) =>
+				names === "" &&
+				LEFT.test(ref) &&
+				ref.startsWith(`refs/pi-aside/${day}T`),
+		)?.[0];
 }
 
 /**
@@ -291,10 +301,10 @@ async function keptBefore(
  * kept; nothing where the arrival knows no leaving of this machine
  * or writes no tree down, so every such branch stays.
  */
-export function staysHere(
+export function branchStays(
 	left: LeftArriving,
 	holding: Holding | undefined,
-): StaysHere | undefined {
+): BranchStays | undefined {
 	const { leftFrom } = left;
 	if (leftFrom === undefined || holding === undefined) return undefined;
 	const asked: LeftHere = { ...left, leftFrom, holding };
@@ -319,7 +329,7 @@ export function givesWay(
 	left: LeftArriving,
 	holding: Holding | undefined,
 ): GivesWay | undefined {
-	const judged = staysHere(left, holding);
+	const judged = branchStays(left, holding);
 	if (judged === undefined || holding === undefined) return undefined;
 	const notes = left.aside?.notes ?? join(stateDir("work"), ASIDE_CHECKOUTS);
 	const now = left.aside?.now ?? Date.now;

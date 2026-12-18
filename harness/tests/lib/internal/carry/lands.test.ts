@@ -83,10 +83,13 @@ type Left = Awaited<ReturnType<typeof leftAhead>>;
  * A machine the session left with its tree at `~/src/app` on `topic`,
  * as the work tool's records and its own done file say, asked a
  * moment later of that branch wound back by a commit: `back`, which
- * the machine holds.
+ * the machine holds. Nothing works in the tree.
  */
 async function leftAhead() {
-	const stood = await withApp({ now: () => new Date(Date.now() + 1000) });
+	const stood = await withApp({
+		now: () => new Date(Date.now() + 1000),
+		working: () => [],
+	});
 	const { here, tree } = stood;
 	recorded(here, tree, SESSION);
 	await leavesFrom(made, here.home, tree, here.leftFrom ?? "");
@@ -161,13 +164,13 @@ async function nestedIn(tree: string): Promise<string> {
 	return mark;
 }
 
-/** Writes the work tool's record that `session` holds the tree at `path`. */
-function recorded(here: Landing, path: string, session: string): void {
+/** Writes the work tool's record that `sessions` hold the tree at `path`. */
+function recorded(here: Landing, path: string, ...sessions: string[]): void {
 	createTreeMemory(here.records).remember({
 		identity: { key: "app", shareable: false },
 		path,
 		providerId: "git",
-		sessions: [session],
+		sessions,
 	});
 }
 
@@ -218,28 +221,42 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 	it.each([
 		[
 			"a commit was made on it here since the session left",
-			async ({ tree }: Left) => {
+			async ({ here, tree }: Left) => {
 				await commit(tree, "more.txt", "made here since\n");
-				return {};
+				return here;
 			},
 		],
 		[
 			"a pi here runs the session by now",
-			async () => ({ runsHere: () => true }),
+			async ({ here }: Left) => ({ ...here, runsHere: () => true }),
 		],
-		["something works in the tree", async () => ({ working: () => [4242] })],
+		[
+			"something works in the tree",
+			async ({ here }: Left) => ({ ...here, working: () => [4242] }),
+		],
 		[
 			"the work tool's records name another session on the tree too",
 			async ({ here, tree }: Left) => {
-				recorded(here, tree, "01a19222-other");
-				return {};
+				recorded(here, tree, SESSION, "01a19222-other");
+				return here;
 			},
+		],
+		[
+			"the machine is told no folder of its own leavings",
+			async ({ here: { leftFrom: _none, ...here } }: Left) => here,
+		],
+		[
+			"its clock reads a time before the session left it",
+			async ({ here }: Left) => ({
+				...here,
+				now: () => new Date(Date.now() - 60_000),
+			}),
 		],
 	])(
 		"says a branch there that the session left stays where %s",
-		async (_why, changes) => {
+		async (_why, shaped) => {
 			const left = await leftAhead();
-			const here = { ...left.here, ...(await changes(left)) };
+			const here: Landing = await shaped(left);
 
 			expect(await asks(here, app(left.origin, left.back))).toEqual([
 				"osprey: ~/src/app holds its branch with commits the one to carry lacks: take them in first, or carry to another machine.",

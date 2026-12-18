@@ -22,7 +22,11 @@ import {
 	type Arriving,
 	arrive,
 } from "../../../../lib/internal/carry/arrive.ts";
-import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
+import {
+	doneFileOf,
+	readHandover,
+} from "../../../../lib/internal/carry/handover.ts";
+import { landsRefusals } from "../../../../lib/internal/carry/lands.ts";
 import { tellGaveWay } from "../../../../lib/internal/carry/left-here.ts";
 import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
 import { standOnBranch } from "../../../../lib/internal/carry/settle-tree.ts";
@@ -551,6 +555,70 @@ describe("a session carried back to a machine it left", () => {
 		expect(await keptRefs(tree), "the earlier one stands its own days").toEqual(
 			[keptAs(madeHere), later],
 		);
+	});
+
+	it("keeps the commit under a ref of its own where a ref named as a kept one of that day only names the branch", async () => {
+		const { away, here, tree, madeHere, back } = await wentAndWoundBack();
+		const names = `refs/pi-aside/20261218T000000Z-left-${madeHere.slice(0, 12)}`;
+		await git(tree, "symbolic-ref", names, "refs/heads/topic");
+
+		const again = await arrives(here, away.from);
+
+		expect(again.trees).toMatchObject([
+			{ did: "fetched", gaveWay: keptAs(madeHere) },
+		]);
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(back);
+		expect(await git(tree, "rev-parse", keptAs(madeHere))).toBe(madeHere);
+	});
+
+	it.each([
+		{
+			refused: false,
+			said: "nothing of the branch it left there, which then gives way",
+		},
+		{
+			refused: true,
+			said: "it would refuse the branch it left there, which then stays, where a pi there runs the session",
+		},
+	])("is told, asked before it leaves again, $said", async ({ refused }) => {
+		// It comes back at the commit it first left with, which the
+		// landing holds: an ask can't judge a commit the machine lacks.
+		const away = await began();
+		await leaves(away.home, away.tree, away.from);
+		const here = landing();
+		await arrives(here, away.from);
+		const tree = join(here.home, "src", "app");
+		await commitsIn(tree, "here.txt");
+		const own = join(dirname(away.from), HERE);
+		await leaves(here.home, tree, own);
+		await leaves(away.home, away.tree, away.from);
+		const coming = readHandover(doneFileOf(away.from, SESSION))?.trees[0];
+		if (coming === undefined) throw new Error("the carry named no tree");
+		const { path, origin, branch, head } = coming;
+
+		const { refusals, unjudged } = await landsRefusals(
+			{
+				exec,
+				home: here.home,
+				trees: join(here.home, TREES),
+				records: here.records,
+				machine: HERE,
+				session: SESSION,
+				handover: away.from,
+				leftFrom: own,
+				runsHere: () => refused,
+				working: () => [],
+				now: () => new Date(Date.now() + 1000),
+			},
+			{ from: "kestrel", trees: [{ path, origin, branch, head }] },
+		);
+		const again = await arrives(here, away.from, { runsHere: () => refused });
+
+		expect(unjudged, "the ask judged the tree").toBe(0);
+		expect({
+			asked: refusals.length > 0,
+			arrived: again.trees[0]?.did === "refused",
+		}).toEqual({ asked: refused, arrived: refused });
 	});
 });
 
