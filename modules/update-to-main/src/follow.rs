@@ -27,7 +27,7 @@ use crate::follows::Followed;
 use crate::git;
 use crate::hosted;
 use crate::line::Line;
-use crate::tell::Telling;
+use crate::tell::{Telling, Told};
 use crate::update::NEEDS_HOLD;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -172,14 +172,37 @@ pub fn kept_runs(file: &Path) -> Option<Runs> {
     serde_json::from_str(&fs::read_to_string(file).ok()?).ok()
 }
 
-/// Keeps what the machine runs for the next follower, whole: written
-/// beside the file, then moved into place.
+/// Keeps what the machine runs for the next follower.
 pub fn keep_runs(file: &Path, runs: &Runs) -> Result<(), String> {
+    keep(file, runs)
+}
+
+/// Where a follower keeps the pause it told for the next one, beside
+/// what the machine runs (`runs_file`).
+pub fn told_file(runs_file: &Path) -> PathBuf {
+    runs_file.with_file_name("follower-told.json")
+}
+
+/// The pause the last follower kept as told: none when it kept none or
+/// the file can't be read, which costs one notice told again.
+pub fn kept_told(file: &Path) -> Option<Told> {
+    serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?
+}
+
+/// Keeps the pause told for the next follower, or that none is, since a
+/// pause kept as told after it ended would keep the next one untold.
+pub fn keep_told(file: &Path, told: Option<&Told>) -> Result<(), String> {
+    keep(file, &told)
+}
+
+/// Keeps `what` in `file` for the next follower, whole: written beside
+/// the file, then moved into place.
+fn keep<T: Serialize>(file: &Path, what: &T) -> Result<(), String> {
     let named = |e: std::io::Error| format!("{}: {e}", file.display());
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder).map_err(named)?;
     }
-    let text = serde_json::to_string(runs).map_err(|e| e.to_string())?;
+    let text = serde_json::to_string(what).map_err(|e| e.to_string())?;
     let making = file.with_extension("new");
     fs::write(&making, text)
         .and_then(|()| fs::rename(&making, file))
@@ -266,6 +289,20 @@ impl Follower {
             current: runs,
             ..Self::default()
         }
+    }
+
+    /// The same follower knowing the pause the last one told, as it kept
+    /// it (`kept_told`), so a pause that still stands isn't told as one
+    /// never told each time a switch, a login or a boot starts a follower.
+    #[must_use]
+    pub fn having_told(mut self, told: Option<Told>) -> Self {
+        self.telling = Telling::knowing(told);
+        self
+    }
+
+    /// The pause told, to keep for the next follower (`keep_told`).
+    pub fn told_kept(&self) -> Option<Told> {
+        self.telling.kept()
     }
 
     /// Counts whether main is a host's, as the config read last says.
@@ -3325,6 +3362,38 @@ pub(crate) mod tests {
             kept_runs(&file),
             None,
             "a file it can't read counted as something"
+        );
+    }
+
+    #[test]
+    fn the_pause_told_is_kept_for_the_next_follower() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = told_file(&dir.path().join("state/update-to-main/follower-runs.json"));
+        assert_eq!(kept_told(&file), None, "nothing kept read as a pause told");
+        let told = Told {
+            pause: crate::held::By {
+                uid: 1000,
+                at: 1_000,
+            },
+            at: 90_000,
+        };
+        keep_told(&file, Some(&told)).unwrap();
+        assert_eq!(
+            kept_told(&file),
+            Some(told),
+            "the pause kept as told didn't read back"
+        );
+        keep_told(&file, None).unwrap();
+        assert_eq!(
+            kept_told(&file),
+            None,
+            "a pause read back as told after none was kept"
+        );
+        fs::write(&file, "not json").unwrap();
+        assert_eq!(
+            kept_told(&file),
+            None,
+            "a file it can't read counted as a pause told"
         );
     }
 

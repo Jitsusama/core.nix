@@ -15,7 +15,7 @@ use crate::git;
 use crate::held;
 use crate::run::{self, Failure};
 use crate::system;
-use crate::update::{HELD_FOR, SYSTEM};
+use crate::update::{HELD_FOR, SYSTEM, THEN_DOES};
 use std::path::Path;
 
 /// Why `system` mustn't be switched to as built elsewhere, if it mustn't.
@@ -37,8 +37,9 @@ pub fn built_by_a_trusted_builder(config: &Config, system: &Path) -> Result<(), 
     }
     if !system.exists() {
         return Err(Failure::new(format!(
-            "{} isn't in this machine's store yet; ask again once it's copied here",
-            system.display()
+            "{} isn't in this machine's store yet{}again once it's copied here",
+            system.display(),
+            THEN_DOES[1]
         )));
     }
     let needs: &[&str] = match config.kind {
