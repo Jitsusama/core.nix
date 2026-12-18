@@ -15,7 +15,7 @@ fn made() -> Vec<Value> {
 }
 
 /// The row of `key`.
-fn row(rows: &[Value], key: &str) -> Value {
+pub(super) fn row(rows: &[Value], key: &str) -> Value {
     rows.iter()
         .find(|row| row["key"] == key)
         .cloned()
@@ -23,7 +23,7 @@ fn row(rows: &[Value], key: &str) -> Value {
 }
 
 /// What a row's side says, item by item.
-fn side(row: &Value) -> Vec<&str> {
+pub(super) fn side(row: &Value) -> Vec<&str> {
     row["side"]
         .as_array()
         .into_iter()
