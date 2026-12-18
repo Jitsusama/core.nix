@@ -56,10 +56,29 @@ would miss what another binds over it.
   runtime folder that the fence's root empties, or else a folder of
   pi's state the fence holds read-only, so no fenced command can plant
   code that node runs outside the fence.
-- **`compile-cache-sweep.ts`**: removes what node's cache in the
-  runtime folder holds that nothing read or wrote for a day, at most
-  once an hour, since each install adds a set of entries and that
-  folder is memory.
+- **`compile-cache-sweep.ts`**: keeps node's cache in the login's
+  runtime folder bounded, since that folder is memory every session
+  shares and nothing can write there once it is full: each install
+  adds a set of entries, and on a machine that is itself the fence so
+  does every node a session's command runs, for each file of each
+  tree. The rule: an entry neither read nor written for a day goes;
+  while the entries hold more than an eighth of that memory, or more
+  than 2 GiB, the least lately read or written go first until they
+  hold no more, but never one read or written within the hour; and a
+  version's folder whose every entry went as unused, or that stood
+  empty and unchanged for a day, goes whole. Only a plain file in the
+  cache's folder or a version's is taken: no link is followed or
+  removed, no folder below a version's entered, and a cache that is
+  a link or another account's is left whole. A miss costs a compile,
+  never a start. One pass runs on a machine at a time, by a hold in
+  the folder, an hour after the last began, 500,000 entries or 4 GiB
+  at the most, in a process of its own that a session starts as a
+  run of its ends (`scripts/age-compiled-code.ts`), on a machine
+  with a pi host or without: no start walks the cache.
+- **`compiled-code.ts`**: the caches of compiled code this machine's
+  pis share, the temporary folder's and the runtime folder's, each
+  with its pass, so the session that starts the passes and the
+  program that runs them look at the same folders.
 - **`compile-cache-aging.ts`**: removes what node's cache in pi's
   state holds that nothing read or wrote for a week, and a version's
   folder left empty and unchanged that long, at most once a day, or
@@ -81,7 +100,8 @@ would miss what another binds over it.
   whole. One pass runs on a machine at a time, by a hold in the
   folder, an hour after the last began, 20,000 files or 256 MiB at
   the most, in a process of its own that a session starts as a run
-  of its ends (`scripts/age-temp-code.ts`). node's folder there is
+  of its ends (`scripts/age-compiled-code.ts`), by the pass both
+  caches share (`files/least-used.ts`). node's folder there is
   left: it held 8.6 MB where jiti's held gigabytes.
 - **`fence-dev.ts`**: the session's own writable copies of dev's
   settings and git's global settings, one set for each pi process,
