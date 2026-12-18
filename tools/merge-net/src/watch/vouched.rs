@@ -49,8 +49,24 @@ pub struct Made {
 /// writes, saying it is the net's, for which branch and on which main.
 /// A branch's name too long for GitHub's description loses its end.
 fn asked(slug: &str, made: &Made) -> Vec<String> {
-    let _ = (slug, made, DESCRIBED);
-    Vec::new()
+    let whose = "the net's own: ";
+    let main = format!(", made on main {}", short(&made.main));
+    let room = DESCRIBED.saturating_sub(whose.chars().count() + main.chars().count());
+    let branch: String = made.branch.chars().take(room).collect();
+    [
+        "api",
+        "--method",
+        "POST",
+        &format!("repos/{slug}/statuses/{}", made.sha),
+        "-f",
+        "state=success",
+        "-f",
+        &format!("context={CONTEXT}"),
+        "-f",
+        &format!("description={whose}{branch}{main}"),
+    ]
+    .map(str::to_owned)
+    .to_vec()
 }
 
 /// Whether GitHub refused a merge only because it hadn't yet seen the
@@ -72,8 +88,9 @@ pub fn merged(
     gh: &dyn Fn(&[&str]) -> Result<String, String>,
     pause: &dyn Fn(),
 ) -> Result<(), String> {
-    let _unasked = asked(slug, made);
-    let unwritten: Option<String> = None;
+    let yes = asked(slug, made);
+    let yes: Vec<&str> = yes.iter().map(String::as_str).collect();
+    let unwritten = gh(&yes).err();
     let pr = pr.to_string();
     let merge = || {
         gh(&[

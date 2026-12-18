@@ -319,7 +319,8 @@ told to ask again (`tools/merge-net/src/ready/stands.rs`).
 
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
-fails. No rule asks for the status. Each ask reads the head's statuses
+fails. Since 12 December 2026 a rule on main lets GitHub merge only a head
+that bears the status. Each ask reads the head's statuses
 before it weighs the head, and says a yes it finds there. Where it then
 refuses the head, at a main that doesn't hold it, it writes a failure over
 that yes, so a head `ready` has since refused doesn't keep its yes; a head
@@ -2131,6 +2132,21 @@ that list from origin's main, so a branch can't quarantine its own failure:
 a quarantined test still runs, but its failure is said and blocks nothing.
 The net reads the list at its round's head and at main's newest head, so a
 test listed while a round runs is searched for and held no more.
+
+The net lands each listing as a change of its own, which no `ready` is asked
+of, so it writes the `merge-net/ready` status the rule on main asks for
+itself, before it asks GitHub for the merge. The status says the yes is the
+net's own, for the branch it pushed and the main that branch was made on,
+and it is written on one commit alone: the one the net cut, checked and
+pushed in that land, which the merge is then asked for by name. From
+12 December, when the rule came, until the net wrote it, GitHub refused
+each of the net's merges and three listings stood open and unmerged. What
+stands behind the net's yes is less than `ready` weighs: the listing's
+checks passed on the commit it cut, or failed only as main's did, and
+main's newest head was merged in after with no check run again. A write
+that fails stops no merge, and a refusal that still comes is said in the
+net's finding in GitHub's words, with why the yes wasn't written after them
+where it wasn't (`tools/merge-net/src/watch/vouched.rs`).
 
 The net lists a test by the subtests that failed, under `subtests`, and an
 entry naming them excuses only a run whose failed subtests are all among
