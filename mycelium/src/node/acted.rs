@@ -291,7 +291,8 @@ impl<S: Store> Shared<S> {
     /// `with` and feeding it its input where it is fed, and answers
     /// what it says as it goes. Its row judges the word and the
     /// bytes its ask says follow, each before anything runs, and
-    /// the words it runs are kept in `started`.
+    /// the words it runs are kept in `started`, with when this node
+    /// saw the line of the person's that let it, where one did.
     ///
     /// # Errors
     ///
@@ -317,6 +318,8 @@ impl<S: Store> Shared<S> {
         (self.lets_its_hypha(&declared, name, (cell.as_deref(), by), started))
             .inspect_err(|why| refused(why))?;
         let dialled = asking.lent.is_some();
+        // Where a line of the person's let it, the record keeps when
+        // this node saw that line.
         self.lets_its_line(&declared, name, (cell.as_deref(), by), (started, dialled))?;
         // Judged before anything runs, by the machine whose row
         // names what its word may be, and handed on as the last.

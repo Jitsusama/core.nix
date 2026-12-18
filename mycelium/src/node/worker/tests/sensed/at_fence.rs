@@ -227,7 +227,11 @@ async fn a_wait_whose_hold_is_said_strict_while_it_stands_is_answered_as_a_stric
             .collect();
         // A fifth is refused once the four stand, which is how this
         // knows they do, each begun in a hold said fenced. It is asked
-        // so many times and no more, however long each ask takes.
+        // as many times as fill PATIENCE at the pause after each and no
+        // more, however long each ask takes, so a loaded machine that
+        // is slow to stand them is waited for as long as an answer is.
+        let pause = Duration::from_millis(20);
+        let most = PATIENCE.as_millis() / pause.as_millis();
         let mut asked = 0;
         loop {
             let fifth = lane.asks().ask(&wait(0));
@@ -236,8 +240,8 @@ async fn a_wait_whose_hold_is_said_strict_while_it_stands_is_answered_as_a_stric
                 break;
             }
             asked += 1;
-            assert!(asked < 1_000, "the four waits never stood: {fifth}");
-            std::thread::sleep(Duration::from_millis(20));
+            assert!(asked <= most, "the four waits never stood: {fifth}");
+            std::thread::sleep(pause);
         }
         lane.says(Kind::Strict);
         let lines = [line(TERN, "draft", "no"), line(KESTREL, "draft", "no")];

@@ -68,7 +68,9 @@ read a cell's records. Each module beside it keeps one part apart:
   the receptors' folder, mode 0600: who shut it, at which fence and
   to how strict a cell. Written as it moves, with no wait on the disk.
 - `here.rs`: which units held a reading made on this machine said,
-  and when, apart from what the machine that made this one told.
+  and when, apart from what the machine that made this one told, and
+  which a lane alone last moved that a parked cell senses, which only
+  that machine's word of the same may wake the cell for.
 
 - `unsensed.rs`: a unit nothing sensed, as narrowly as what comes
   to sense it, since a receptor last said it, told to no new asker

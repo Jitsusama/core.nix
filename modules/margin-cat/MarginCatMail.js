@@ -33,7 +33,7 @@ const DRAWN = {
     gallops: ["puppyBoltingA", "puppyBoltingB", "puppyBoltingC", "puppyBoltingD"],
     canters: ["puppyBoltingA", "puppyBoltingUpright", "puppyBoltingC", "puppyBoltingD"],
     carries: strides("puppyCarrying"),
-    stands: "puppyStanding",
+    stands: "puppyStanding", faced: "puppyFacing",
     lowers: ["puppyLoweringA", "puppyLoweringB"],
     crouches: ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"],
     noses: ["puppyNosingA", "puppyNosingB"],
@@ -290,11 +290,11 @@ function turns(to, beat, goes) {
     const [first, square, last] = goes.map((on, nth) => x + (nth + 1 + on) * faces);
     show(to, HELD.veers, beat, { puppy: posed(veer, first, "afoot", faces),
         held: carrying ? jaws(first, CARRIED, faces) : null });
-    // Square on to him for the one drawing between, never held (Joel,
-    // 2026-12-15: "he just starees at me").
+    // Stood square on to him for the one drawing between, never held or
+    // sat (Joel, 2026-12-15: "he just starees at me").
     show(to, HELD.turns, beat, carrying
         ? { puppy: posed(DRAWN.fronts, square, "afoot", faces), held: fronts(square) }
-        : { puppy: posed(DRAWN.turned, square) });
+        : { puppy: posed(DRAWN.faced, square, "afoot", faces) });
     show(to, HELD.veers, beat, { puppy: posed(veer, last, "afoot", -faces),
         held: carrying ? jaws(last, CARRIED, -faces) : null });
     const stood = x + (TURNS + goes[2]) * faces;

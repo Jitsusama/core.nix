@@ -364,7 +364,18 @@ Pieces, so a change to one piece touches that piece's note.
     were put to and who took them, whether the person had their
     say), a file a UTC day under the state folder's `fallow/`,
     beside the readings that told it. A session on no hypha holds
-    nothing a record names and closes at once.
+    nothing a record names and closes at once, but for one told
+    the person has their say first that then put its hypha down:
+    the telling is the session's, so its next call is answered
+    that the say still holds it, naming the hypha, and that it
+    extends the hypha again and calls with `undelivered`, or once
+    a row is laid, calls to read it (`lib/mesh/told-put-down.ts`).
+    On 18 December two sessions so told each put their hypha down
+    seconds on, and the one that called again was closed with no
+    row laid. Putting a hypha down is never refused. The hold is
+    over for good once another session extends the hypha, and
+    holds nothing where the hypha is concluded or retired or the
+    machine holds no record of it.
   - A session that ends for good by a choice, by this, by a
     Close, by its hypha's end or by a quit asked at its window,
     takes back the acts it holds for its person's word

@@ -4030,8 +4030,7 @@ impl<S: Store> End<S> {
             Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
-            // A patch is made whole as it was heard ([`Self::hear`]),
-            // so none comes.
+            // A patch is made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
             Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
@@ -4086,6 +4085,7 @@ impl<S: Store> End<S> {
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
             of @ (Frame::Settle { .. } | Frame::LayAhead(_)) => self.settle_or_lay(of),
+            Frame::SettleLanded(landed) => self.settle_landed(landed),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4315,7 +4315,7 @@ impl<S: Store> End<S> {
             // uses and which sessions run here are said to a machine that is the one it says.
             // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_)
+            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_) | Frame::SettleLanded(_)
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }

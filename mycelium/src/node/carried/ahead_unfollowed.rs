@@ -70,7 +70,7 @@ impl Drop for Taking {
 
 impl<S: Store> Shared<S> {
     /// This node's book of the passes laid ahead here.
-    fn ahead_book(&self) -> Book {
+    pub(super) fn ahead_book(&self) -> Book {
         Book::beside(&self.carries, &self.realm)
     }
 
@@ -290,6 +290,7 @@ impl<S: Store> Shared<S> {
             }
             Ok(_) => Some("its pi-carry answered no drop".to_owned()),
         };
+        let dropped = why.is_none();
         let kept = if let Some(why) = why {
             said!(
                 "{here} couldn't take away {of}, {} bytes as laid, which that session didn't \
@@ -309,6 +310,9 @@ impl<S: Store> Shared<S> {
             said!("{here} couldn't write down what came of taking away {of}: {why}");
         }
         running.answered(&reply);
+        if dropped {
+            self.let_go_held_for(&one.quest, &one.from).await;
+        }
         true
     }
 }

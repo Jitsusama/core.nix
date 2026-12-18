@@ -27,6 +27,7 @@ use crate::starts::{self, Keeping, Starts};
 use crate::starts_stopped;
 use crate::void;
 use crate::wants::kept::ungiven;
+use crate::wants::{Wants, rehearsed};
 
 /// What answers the daemon's own asks that no connection is asked of:
 /// the ask, and the surface a press of a row's is said to the node as
@@ -50,6 +51,9 @@ pub struct Presses {
     pub sites: Proof,
     /// Whether a connection is a portal's: asker/keyed.rs's `a_portal`.
     pub portal: Proof,
+    /// What rehearsals ask, which only a hand shown to be none of
+    /// those three answers (wants/rehearsed.rs).
+    pub rehearsals: Wants,
 }
 
 impl Presses {
@@ -62,7 +66,14 @@ impl Presses {
             shell: asker::the_shell,
             sites: asker::the_sites,
             portal: asker::keyed::a_portal,
+            rehearsals: Wants::default(),
         }
+    }
+
+    /// These, a hand's answer found among the asks `rehearsals` holds.
+    #[must_use]
+    pub fn rehearsing(self, rehearsals: Wants) -> Self {
+        Self { rehearsals, ..self }
     }
 }
 
@@ -353,22 +364,26 @@ pub fn sprouts_for_the_shell(
                 return Some(reads.answer(said, stream, &told, journal));
             }
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                // A page's words first, whatever they say of a key: the
-                // sites' server is never the shell.
-                let paged = by_page::on(said, || (presses.sites)(stream), journal);
-                // Then an answer a portal's key gave, the one press of
-                // a portal's that names its surface (asker/keyed.rs).
-                let ported =
-                    || asker::keyed::by_a_portal(said, || (presses.portal)(stream), journal);
-                let surface = paged.or_else(ported).or_else(|| {
-                    pressed_on(
-                        said,
-                        || (presses.shell)(stream),
-                        |ask, why| journal(unmarked(ask, why), why),
-                    )
+                // What a rehearsal asks is a hand's to answer, never his.
+                let hand = rehearsed::answer(&presses, said, stream, (node.as_deref(), &told));
+                return hand.or_else(|| {
+                    // A page's words first, whatever they say of a key:
+                    // the sites' server is never the shell.
+                    let paged = by_page::on(said, || (presses.sites)(stream), journal);
+                    // Then an answer a portal's key gave, the one press of
+                    // a portal's that names its surface (asker/keyed.rs).
+                    let ported =
+                        || asker::keyed::by_a_portal(said, || (presses.portal)(stream), journal);
+                    let surface = paged.or_else(ported).or_else(|| {
+                        pressed_on(
+                            said,
+                            || (presses.shell)(stream),
+                            |ask, why| journal(unmarked(ask, why), why),
+                        )
+                    });
+                    let answer = (presses.answers)(said, surface);
+                    answer.map(|answer| by_page::answered(answer, surface))
                 });
-                let answer = (presses.answers)(said, surface);
-                return answer.map(|answer| by_page::answered(answer, surface));
             }
             if said["ask"] == SHARING {
                 let who = asker::Process::of(stream).ok();

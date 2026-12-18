@@ -1,9 +1,11 @@
 /**
  * How this machine's nodes say sessions stand, for the sweep's pass
- * over session folders (`lanes-swept.ts`), and the line that pass says
- * to a living session.
+ * over session folders (`lanes-swept.ts`) and its pass over the trees
+ * of hyphae nobody will come back to (`ended-trees-swept.ts`), and the
+ * line the first says to a living session.
  *
- * A node's `ended` lets a folder go, so it is held to what the tree
+ * A node's `ended` lets a folder go, and its answering at all lets a
+ * hypha's tree go, so its word is held to what the tree
  * sweep holds a word that frees a tree to
  * (`extensions/work-integration/node-word-frees.ts`):
  *
@@ -15,7 +17,7 @@
  *   no realm, as a sweep the machine's timer runs has none
  *   (`lib/mesh/nodes-asked.ts`). The runner hands that check in as
  *   `frees`, since extensions don't import each other; with none
- *   handed in no word lets a folder go.
+ *   handed in no word lets anything go.
  * - An end counts only by the rules its node noted it by: all of
  *   `own`, `seen` and `leaving`, or, where sessions run as another
  *   account, both `seat` and `spoke`. An end by fewer, or by none, as
@@ -70,6 +72,9 @@ const SEATED_LEAVING: readonly string[] = ["seat", "spoke"];
 const SESSION_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Whether `id` is of a session's id's shape, so a node may be asked of it. */
+export const isSessionId = (id: string): boolean => SESSION_ID.test(id);
+
 /** How a node's word was asked for, as the check handed in reads it. */
 export interface WordAskedOf {
 	readonly reader: string | undefined;
@@ -82,7 +87,7 @@ export interface NodeSight {
 	readonly env: NodeJS.ProcessEnv;
 	/**
 	 * Why a word asked so lets nothing go, or nothing where it may: the
-	 * tree sweep's own check. Left out, no word lets a folder go.
+	 * tree sweep's own check. Left out, no word lets anything go.
 	 */
 	readonly frees?: (asked: WordAskedOf) => string | undefined;
 	/** The system's own reader, or nothing where its profile holds none. */
@@ -203,7 +208,7 @@ export async function nodeSays(
 		(() => "its runner handed in no check of how the node is asked");
 	const unsound = frees({ reader, sockets, own: nodeSockets(sight.env) });
 	if (unsound !== undefined) {
-		return `the node's word lets no folder go here: ${unsound}`;
+		return `the node's word lets nothing go here: ${unsound}`;
 	}
 	const exec = sight.exec ?? spawnExec({ timeoutMs: NODE_PATIENCE_MS });
 	const answers: Map<string, Standing>[] = [];
