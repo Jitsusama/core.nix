@@ -430,6 +430,20 @@ onLinux {
         mycelium = opening [ "calendar/work" ];
         google = declared;
       };
+      # One that names who sends a meeting's notes, sensing both.
+      noted = home {
+        mycelium = opening [
+          "calendar/work"
+          "mail/work"
+        ];
+        google = declared // {
+          summarySenders = [
+            "notes@meetings.example"
+            "more@meetings.example"
+          ];
+        };
+      };
+      told = of: at: (services at)."sense-reader-${of}".Service.Environment;
       strayed = home {
         mycelium = opening [
           "mail/work/threads"
@@ -479,6 +493,12 @@ onLinux {
         "its reader isn't told the account alone, or runs outside the daemons' slice" =
           round.Service.Environment == [ "MYCELIUM_ACCOUNT=someone@work.example" ]
           && round.Service.Slice == "background.slice";
+        "one naming who sends a meeting's notes doesn't tell the mail's reader them, or tells the calendar's" =
+          told "mail" noted == [
+            "MYCELIUM_ACCOUNT=someone@work.example"
+            "MYCELIUM_SUMMARY_SENDERS=notes@meetings.example,more@meetings.example"
+          ]
+          && told "calendar" noted == [ "MYCELIUM_ACCOUNT=someone@work.example" ];
         "its rounds don't come a minute after the last ended" =
           timer.Timer.OnUnitInactiveSec == "60s" && lib.elem "timers.target" timer.Install.WantedBy;
         "one opening units of the mail outside its word isn't warned of exactly those" =
@@ -495,7 +515,8 @@ onLinux {
   # The table a machine that senses the mail gives its node, handed to
   # the node of the mycelium locked here, started on it, with each line
   # as google-senses hands one (the inbox with mail waiting and with
-  # none, a conversation waiting, quiet and not held; src/sense/mail.rs)
+  # none, each sort of it as a part, a conversation waiting, quiet and
+  # not held; src/sense/mail.rs)
   # and a line of every shape with every field senses-mail.json says,
   # plain and at the longest id and time and the largest count written
   # here, as the calendar's are handed above and for its reasons. A line
@@ -541,6 +562,17 @@ onLinux {
           waiting = 1;
           latest = plain.time;
         })
+        (said "inbox/direct" {
+          waiting = 1;
+          latest = plain.time;
+          thread = plain.id;
+        })
+        (said "inbox/list" { waiting = 0; })
+        (said "inbox/notice" { waiting = plain.count; })
+        (said "inbox/summary" {
+          waiting = 1;
+          latest = plain.time;
+        })
         (said "threads/19B2C3D4E5F60719" (conversation "waiting" "other"))
         (said "threads/19B2C3D4E5F6071A" (conversation "quiet" "him"))
         (said "threads/19B2C3D4E5F6071B" { state = "none"; })
@@ -557,6 +589,10 @@ onLinux {
         (builtins.toJSON {
           unit = "mail/work/senders/19B2C3D4E5F60718";
           fields.messages = 1;
+        })
+        (builtins.toJSON {
+          unit = "mail/work/inbox/planted";
+          fields.waiting = 1;
         })
         (builtins.toJSON {
           unit = "mail/work/threads/19b2c3d4e5f60718";
