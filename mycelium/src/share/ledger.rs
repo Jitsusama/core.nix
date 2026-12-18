@@ -1352,7 +1352,7 @@ impl Ledgers {
         // can't be told keeps a quest from being taken up, never has a
         // ledger taken away on a guess.
         let marked = || matches!(self.unshared_mark(quest).try_exists(), Ok(true));
-        if !is_quest(quest) || !marked() {
+        if !is_quest(quest) || !self.stop_recalled(quest) {
             return Ok(false);
         }
         let held = self.hold(quest)?;
