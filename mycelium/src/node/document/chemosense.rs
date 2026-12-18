@@ -29,7 +29,10 @@
 //! ask by name sends on a document's terms. A document is read again
 //! only where its length or its time changed, [`READ_A_LOOK`] bytes
 //! an ask at the most, the rest at the asks after; a node nobody
-//! asks reads none. One ask is answered at a time
+//! asks reads none. What a quest's README says of its mark and its
+//! realm is read so too, where the README was written since it was
+//! last read for them ([`stood`]), and anew as a document of the
+//! quest is opened for its passage. One ask is answered at a time
 //! ([`Documents::chemosensed`]), and opens [`OPENED_MOST`] documents
 //! at the most for their passages.
 
@@ -37,7 +40,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use rustix::fs::{AtFlags, Dir, FileType};
 use rustix::io::Errno;
@@ -47,7 +50,7 @@ use super::folders::{file_in, folder_below, folder_in, if_there, root_at};
 use super::front::realm_of;
 use super::pieces::MOST_WHOLE;
 use super::{Documents, Missing, SLOW, Text, attached, marked_home, says_it_is_of};
-use super::{text_within, words};
+use super::{stood, text_within, words};
 use crate::wire::{Chemosense, OneSaid, Row};
 
 /// The folder of a quest's journey, a file a day.
@@ -169,8 +172,9 @@ impl Documents {
             .words
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let looked = map.look((store, &root), &records)?;
-        let ours = asked.of_realm.then(|| Ours::among(store, &records));
+        let mut looked = map.look((store, &root), &records, asked.of_realm)?;
+        let said = std::mem::take(&mut looked.ours);
+        let ours = asked.of_realm.then(|| Ours::among(store, said));
         let mut said = map.read((store, &root), &records, asked, ours.as_ref());
         let waits = |quest: &&String| ours.as_ref().is_none_or(|ours| ours.said.contains(*quest));
         let pending = looked.pending.iter().filter(waits).count();
@@ -201,6 +205,9 @@ struct Looked {
     open: usize,
     /// The quest of each document that waits to be read.
     pending: Vec<String>,
+    /// The quests that say they are of the realm of the node that
+    /// keeps the store, where the look was asked which do.
+    ours: BTreeSet<String>,
 }
 
 /// The quests an ask that says `of_realm` is read: those whose
@@ -216,16 +223,15 @@ struct Ours<'store> {
 }
 
 impl<'store> Ours<'store> {
-    /// Those among the quests `records` name, in `store`.
-    fn among(store: &'store Path, records: &[Value]) -> Self {
-        let mut ours = Self {
+    /// The quests of `store` that `said` so to the look that
+    /// brought the map up to it ([`Map::look`]), which read each
+    /// README once for its mark and its realm.
+    fn among(store: &'store Path, said: BTreeSet<String>) -> Self {
+        Self {
             store,
             realm: realm_of(store),
-            said: BTreeSet::new(),
-        };
-        let ids = records.iter().filter_map(|record| record["id"].as_str());
-        ours.said = ids.filter(|id| ours.says(id)).map(str::to_owned).collect();
-        ours
+            said,
+        }
     }
 
     /// Whether `quest` says so now, read anew.
@@ -249,7 +255,7 @@ fn quest_in((store, root): Root<'_>, id: &str) -> Result<Option<(fs::File, bool)
     let Some(readme) = file_in(&folder, "README.md")? else {
         return Ok(None);
     };
-    let home = marked_home(store, readme).unwrap_or(true);
+    let home = marked_home(store, &readme).unwrap_or(true);
     Ok(Some((folder, home)))
 }
 
@@ -319,22 +325,42 @@ impl Map {
     /// read where its stamp moved, [`READ_A_LOOK`] bytes at the most,
     /// and what the store holds no more is let go. How many quests
     /// keep their documents home, how many don't, and which
-    /// documents wait to be read.
-    fn look(&mut self, root: Root<'_>, records: &[Value]) -> Result<Looked, Errno> {
+    /// documents wait to be read; and, where `of_realm`, which
+    /// quests say they are of the realm of the store's node. Each
+    /// quest's README is read for those only where it was written
+    /// since it was last read ([`stood::asked_in`]).
+    fn look(
+        &mut self,
+        (store, root): Root<'_>,
+        records: &[Value],
+        of_realm: bool,
+    ) -> Result<Looked, Errno> {
         let (mut looked, mut left) = (Looked::default(), READ_A_LOOK);
         let mut seen = BTreeSet::new();
+        let ids = records.iter().filter_map(|record| record["id"].as_str());
+        stood::only(store, &ids.collect());
+        // Read before any README is looked at, so one written after
+        // its look is never taken for one that stood.
+        let now = SystemTime::now();
         for record in records {
             let Some(id) = record["id"].as_str() else {
                 continue;
             };
-            let Some((folder, home)) = quest_in(root, id)? else {
+            let Some(folder) = folder_in(root, id)? else {
                 continue;
             };
-            if home {
+            let Some(said) = stood::asked_in((store, &folder), id, now)? else {
+                continue;
+            };
+            let said = said.said();
+            if said.home {
                 looked.kept_home += 1;
                 continue;
             }
             looked.open += 1;
+            if of_realm && said.ours {
+                looked.ours.insert(id.to_owned());
+            }
             for name in names_of(&folder, record)? {
                 let Some(stamp) = stamp_of(&folder, &name)? else {
                     continue;

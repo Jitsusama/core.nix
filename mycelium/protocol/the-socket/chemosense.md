@@ -139,7 +139,10 @@ text: for each word a small key, so two words of one key are taken as
 one, which costs a document opened for a passage it then doesn't hold
 and no more. A document is read into the map only where its length or
 its time changed since it was last read, 64 MiB an ask at the most,
-the rest at the asks after and counted `unread` until then. A node
+the rest at the asks after and counted `unread` until then. What a
+quest's README says of its mark and its realm is read to bring the
+map up only where the README was written since it was last read for
+them, and at each ask while it is less than two seconds old. A node
 nobody asks reads none. An ask is then answered from the map, and
 opens at most 16 documents for their passages: those that say the most
 of the words, the shorter first. Each is read anew and judged anew as

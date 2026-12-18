@@ -548,10 +548,10 @@ fn sent(
         return Ok(Sent::Record(record));
     };
     if View::named(name) == Some(View::Open) {
-        let home = marked_home(store, readme)?;
+        let home = marked_home(store, &readme)?;
         return Ok(open::view(&folder, home, record));
     }
-    if marked_home(store, readme)? {
+    if marked_home(store, &readme)? {
         return Ok(Sent::Home(record));
     }
     Ok(match text_asked(&folder, &record, name, MOST_SENT)? {

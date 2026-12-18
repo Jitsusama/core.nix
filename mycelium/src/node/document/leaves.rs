@@ -631,7 +631,7 @@ impl<S: Store> Shared<S> {
             if chosen {
                 (!names_another(readme, &self.realm)).then_some(Shown::Chosen)
             } else {
-                let named = realm_named(readme);
+                let named = realm_named(&readme);
                 (named.as_deref() == Some(self.realm.as_str())).then_some(Shown::ByQuest)
             }
         });
@@ -750,7 +750,7 @@ fn none_of(store: &Path, quest: &str, realm: &str) -> Option<Stays> {
 /// a machine it gave nothing only where the quest says so.
 pub(crate) fn says_it_is_of(store: &Path, quest: &str, realm: &str) -> bool {
     let named = opened(store, quest).ok();
-    let named = named.and_then(|(_, readme)| realm_named(readme));
+    let named = named.and_then(|(_, readme)| realm_named(&readme));
     let home = || super::readme_says_home(store, quest);
     named.as_deref() == Some(realm) && matches!(home(), Ok(super::OnDisk::Unmarked))
 }
@@ -763,22 +763,11 @@ fn kept_here(machine: &str, id: &str, why: &str, way: &str) -> String {
 }
 
 /// The realm `readme`, a quest's as [`opened`], names as the
-/// quest's: what follows `realm:` on the one line of its front
-/// matter that begins so, read to the letter. None where that
-/// can't be told for sure: a README that isn't text, one with no
-/// front matter on its first line or whose front matter doesn't
-/// close within what is read, and one that says the key on no
-/// line, on more than one, or with nothing after it. A word quoted
-/// or followed by a note is no realm's name, so it names none this
-/// node is.
-fn realm_named(readme: fs::File) -> Option<String> {
-    match realms_said(readme)? {
-        (said, true) => match &said[..] {
-            [one] if !one.is_empty() => Some(one.clone()),
-            _ => None,
-        },
-        (_, false) => None,
-    }
+/// quest's, where that can be told for sure: one word after
+/// `realm:` on one line of a front matter that closes within what
+/// is read ([`super::front::realm_in`]).
+fn realm_named(readme: &fs::File) -> Option<String> {
+    super::front::realm_in(&super::front::beginning(readme).ok()?)
 }
 
 /// Whether `readme`, a quest's as [`opened`], says a realm that is

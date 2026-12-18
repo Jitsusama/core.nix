@@ -47,11 +47,69 @@ pub(super) fn realm_of(store: &Path) -> Option<String> {
 /// Whether `readme`, as [`opened`] from `store`, keeps its quest's
 /// documents home: by its mark, or by naming a realm that isn't the
 /// one the node keeping `store` is of.
-pub(super) fn marked_home(store: &Path, readme: fs::File) -> Result<bool, Missing> {
+pub(super) fn marked_home(store: &Path, readme: &fs::File) -> Result<bool, Missing> {
+    let front = beginning(readme)?;
+    Ok(said_by(&front, realm_of(store).as_deref()).home)
+}
+
+/// The beginning of `readme`, as far in as its front matter is
+/// looked for.
+pub(super) fn beginning(readme: &fs::File) -> std::io::Result<Vec<u8>> {
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front)?;
-    let anothers = || realm_of(store).is_some_and(|realm| names_another(&front, &realm));
-    Ok(keeps_home(&front) || anothers())
+    Ok(front)
+}
+
+/// What a quest's README says to every answer of its store, to a
+/// node of one realm or of none ([`said_by`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Said {
+    /// Whether it keeps its quest's documents home: by its mark, or
+    /// by naming a realm that isn't the node's ([`marked_home`]).
+    pub(super) home: bool,
+    /// Whether it says its quest is of the node's realm: it names
+    /// that realm and no other ([`realm_in`]) and surely bears no
+    /// mark, as [`super::says_it_is_of`] reads one on the disk.
+    pub(super) ours: bool,
+}
+
+impl Said {
+    /// What a README that can't be read says: its quest's documents
+    /// stay home, and it is of no realm.
+    pub(super) const UNREAD: Self = Self {
+        home: true,
+        ours: false,
+    };
+}
+
+/// What a README of which `front` is the beginning says to a node
+/// of `realm`, or to one of none. One read tells both, so no
+/// answer that asks both reads a README twice.
+pub(super) fn said_by(front: &[u8], realm: Option<&str>) -> Said {
+    let marked = keeps_home(front);
+    let home = marked || realm.is_some_and(|realm| names_another(front, realm));
+    let named = || realm_in(front);
+    let ours = !marked && realm.is_some_and(|realm| named().as_deref() == Some(realm));
+    Said { home, ours }
+}
+
+/// The realm a README of which `front` is the beginning names as
+/// its quest's: what follows `realm:` on the one line of its front
+/// matter that begins so, read to the letter. None where that can't
+/// be told for sure: a README that isn't text, one with no front
+/// matter on its first line or whose front matter doesn't close
+/// within what is read, and one that says the key on no line, on
+/// more than one, or with nothing after it. A word quoted or
+/// followed by a note is no realm's name, so it names none a node
+/// is of.
+pub(super) fn realm_in(front: &[u8]) -> Option<String> {
+    match realms_in(front)? {
+        (said, true) => match &said[..] {
+            [one] if !one.is_empty() => Some(one.clone()),
+            _ => None,
+        },
+        (_, false) => None,
+    }
 }
 
 /// Whether a README of which `front` is the beginning says a realm
@@ -186,7 +244,7 @@ pub(crate) fn kept_home(store: &Path, quest: &str) -> bool {
 /// As [`kept_home`], saying too whether the quest's README was read
 /// for it: for a reader that counts what it reads.
 pub(crate) fn home_asked(store: &Path, quest: &str) -> Asked {
-    let unread = Asked::Unread(true);
+    let unread = Asked::Unread(Said::UNREAD);
     if !forage::is_quest_id(quest) {
         return unread;
     }
