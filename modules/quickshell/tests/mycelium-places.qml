@@ -1054,15 +1054,15 @@ ShellRoot {
             named(rows, "Go To").returns?.key, "verb:agent:switch");
         Expect.same("Landed on a page is Agents' own too", named(rows, "Landed").key,
             "agents:landed");
-        const footprint = named(rows, "Footprint");
+        const spend = named(rows, "AI Spend");
         Expect.same("a figure nothing reads yet does nothing, where the part holding it does",
-            [named(footprint.verbs(), "Traffic")?.idle, footprint.idle], [true, undefined]);
+            [named(spend.verbs(), "Its Own")?.idle, spend.idle], [true, undefined]);
         // Return on it is held still with why, by the launcher's own rule for a held row
         // (Arming.js's holdsStill: still, and no run), where it shut the launcher; the part
         // holding it, which Return steps into, is never held.
-        const traffic = named(footprint.verbs(), "Traffic");
+        const unread = named(spend.verbs(), "Its Own");
         Expect.same("so Return on it holds still and says there's nothing more",
-            [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
+            [unread?.still, unread?.stillWhy, typeof unread?.run, spend.still],
             [true, "nothing more here", "undefined", undefined]);
         const quest = named(named(rows, "Work").verbs(), "Hypha");
         Expect.same("a figure whose place the launcher holds none for copies, so it's no line",

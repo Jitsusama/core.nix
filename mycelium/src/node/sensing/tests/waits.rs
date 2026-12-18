@@ -236,6 +236,11 @@ async fn a_wait_is_answered_once_the_maker_shuts_a_unit_it_took() {
         [&json!("refused")],
         "a sense told taken and then refused is said refused to the cell that waits"
     );
+    assert_eq!(
+        moved[0]["shut"],
+        json!(true),
+        "as shut, since its maker may yet open it"
+    );
 }
 
 // A row of 10 December 2026: a cell's senses were let go and

@@ -4353,20 +4353,11 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "3.20 GB",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "Its Trees",
-            "said": "nothing reads it yet"
-          }
-        ],
-        "title": "Its Trees"
-      },
       "key": "row:cell/TIDE01:footprint:trees",
       "kind": "figure",
       "name": "Its Trees",
@@ -4375,7 +4366,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "3.20 GB"
         }
       ]
     }
@@ -4386,20 +4377,11 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "12.4 MB",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "Its Log",
-            "said": "nothing reads it yet"
-          }
-        ],
-        "title": "Its Log"
-      },
       "key": "row:cell/TIDE01:footprint:log",
       "kind": "figure",
       "name": "Its Log",
@@ -4408,7 +4390,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "12.4 MB"
         }
       ]
     }
@@ -4419,6 +4401,10 @@
     "row": {
       "acts": [
         {
+          "copy": "not counted",
+          "key": "verb:copy"
+        },
+        {
           "key": "verb:details",
           "step": "drawer"
         }
@@ -4428,7 +4414,7 @@
         "facts": [
           {
             "name": "Traffic",
-            "said": "nothing reads it yet"
+            "said": "nothing on its machine counts one cell's traffic apart"
           }
         ],
         "title": "Traffic"
@@ -4441,7 +4427,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "not counted"
         }
       ]
     }
@@ -7321,20 +7307,11 @@
     "row": {
       "acts": [
         {
-          "key": "verb:details",
-          "step": "drawer"
+          "copy": "work trees 820 GB · the store 290 GB · session logs 56.0 GB · the rest 74.0 GB",
+          "key": "verb:copy"
         }
       ],
       "depth": 1,
-      "drawer": {
-        "facts": [
-          {
-            "name": "What Holds Disk",
-            "said": "nothing reads it yet"
-          }
-        ],
-        "title": "What Holds Disk"
-      },
       "key": "row:machine/heron:footprint:holds",
       "kind": "figure",
       "name": "What Holds Disk",
@@ -7343,7 +7320,7 @@
       "place": "machine/heron",
       "side": [
         {
-          "said": "…"
+          "said": "work trees 820 GB · the store 290 GB · session logs 56.0 GB · the rest 74.0 GB"
         }
       ]
     }

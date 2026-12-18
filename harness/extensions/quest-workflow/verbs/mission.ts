@@ -52,6 +52,12 @@
  * can't read the first, so holding it would keep what he asked a
  * cell to say; and what it is said into reads cold, so the next
  * change waits on a word like any other.
+ *
+ * And no statement is kept that holds such a name, a first one or
+ * one on a word alike: asked for again only once it was written, 39
+ * of the 365 missions live cells stated on 18 December held one. It
+ * holds no cell from its work, which goes on with no mission, and
+ * the refusal says which half and what kind, and to say each thing.
  */
 
 import { readFileSync } from "node:fs";
@@ -73,8 +79,10 @@ import {
 } from "../../../lib/internal/quest/fields/mission.ts";
 import {
 	coinedByHalf,
+	coinedIn,
 	coinedSaid,
 	readsCold,
+	SAID_PLAINLY,
 } from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
@@ -86,6 +94,7 @@ import {
 } from "../../../lib/mesh/own-flow.ts";
 import { count } from "../../../lib/ui/count.ts";
 import type { QuestState } from "../state.ts";
+import { cellsKnown } from "../window-place.ts";
 import { type Address, addressOf } from "./address.ts";
 import {
 	ok,
@@ -95,7 +104,7 @@ import {
 } from "./shared.ts";
 
 /** How one is stated, said wherever none reads. */
-const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+const HOW = `To state one: \`note\` what its cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end; ${SAID_PLAINLY}.`;
 
 /**
  * What a create answers the session it puts on the quest it made:
@@ -106,7 +115,7 @@ const HOW = `To state one: \`note\` what its cell is for, in one sentence of at 
  * asked for «in a few words»: asked for «as short», a cell on 17
  * December gave the word short as what ends it.
  */
-export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end.`;
+export const STATE_IT_FIRST = `It states no mission yet. State it now, before other work: \`hypha mission\` with \`note\` what this cell is for, in one sentence of at most ${MISSION_MOST_BYTES} bytes and in the words of who asked for it where they said it so, and \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end; ${SAID_PLAINLY}.`;
 
 /** How one that stands is stated anew, said wherever one is read. */
 const ANEW =
@@ -130,10 +139,16 @@ const given = (said: string | undefined) =>
 const whoOf = (by: Mission["by"]) =>
 	by === "cell" ? "its cell" : "its starter";
 
-/** The session a mission is stated from: its id, and its log, where a cell's new word is looked for. */
+/**
+ * The session a mission is stated from: its id, its log, where a
+ * cell's new word is looked for, and the cells known by address,
+ * which are those of its machine's mesh where none are given and
+ * are asked only where a mission is stated.
+ */
 export interface StatedFrom {
 	readonly session?: string;
 	readonly log: readonly unknown[];
+	readonly known?: () => ReadonlySet<string>;
 }
 
 /**
@@ -168,9 +183,10 @@ export function mission(
 				);
 	}
 	if (alone) return read(target);
-	const said = saidOf(note, until, role);
+	const known = (from.known ?? cellsKnown)();
+	const said = saidOf(note, until, role, known);
 	if ("refused" in said) return refuse(said.refused);
-	return stateIt(target, said, by, word);
+	return stateIt(target, said, by, word, known);
 }
 
 /** The session that states a mission: whether the quest is the one it has loaded, and its id. */
@@ -217,19 +233,23 @@ type ChangedOn =
  * nothing where the change waits on a word. Only a cell changing
  * what a cell stated waits; it is let on the word it quotes, or on
  * saying a mission that held a coined name in words that read cold.
- * Any other change is free, and let on neither.
+ * Any other change is free, and let on neither. `known` are the
+ * cells known by address.
  */
 function changedOn(
 	before: Mission | undefined,
 	stated: Stated,
 	by: Mission["by"],
 	word: Word,
+	known: ReadonlySet<string>,
 ): ChangedOn | "free" | undefined {
 	if (before?.by !== "cell" || by !== "cell") return "free";
 	if (word.quote !== undefined) {
 		return { on: "word", from: wordCameIn(word.log, before.at, word.quote) };
 	}
-	return !readsCold(before) && readsCold(stated) ? { on: "cold" } : undefined;
+	return !readsCold(before, known) && readsCold(stated, known)
+		? { on: "cold" }
+		: undefined;
 }
 
 /**
@@ -249,14 +269,17 @@ function heldSaid(id: string, held: Mission) {
  * asked for. It names one half, the purpose first: a cell asked to
  * say its mission again cold that left a coined name in a half was
  * told only that it lacked a word, and could not tell what was wrong.
+ * A half given now is refused before this for what it holds, so the
+ * half named here is one the cell left unsaid.
  */
 function stillCoinedSaid(
 	id: string,
 	held: Mission,
 	stated: Stated,
+	known: ReadonlySet<string>,
 ): string | undefined {
-	if (readsCold(held)) return undefined;
-	const still = coinedByHalf(stated);
+	if (readsCold(held, known)) return undefined;
+	const still = coinedByHalf(stated, known);
 	const [kinds, half, giving] =
 		still.purpose.length > 0
 			? [still.purpose, "its purpose", "note"]
@@ -285,11 +308,30 @@ interface Said {
 	readonly end?: MissionEnd;
 }
 
-/** What `note`, `until` and `role` say, each as a statement keeps it, or why not. */
+/**
+ * Why the half `text`, said now, can't be kept for the coined names
+ * it holds, `half` opening the sentence; nothing where it reads cold.
+ */
+function coinedRefused(
+	half: string,
+	text: string,
+	known: ReadonlySet<string>,
+): string | undefined {
+	const held = coinedIn(text, known);
+	return held.length === 0
+		? undefined
+		: `${half} can't be kept: it holds ${coinedSaid(held)}, which nobody outside this cell can read. Say it again in plain words: what each thing is, not its name.`;
+}
+
+/**
+ * What `note`, `until` and `role` say, each as a statement keeps it,
+ * or why not; `known` are the cells known by address.
+ */
 function saidOf(
 	note: string | undefined,
 	until: string | undefined,
 	role: string | undefined,
+	known: ReadonlySet<string>,
 ): Said | { readonly refused: string } {
 	if (until !== undefined && role !== undefined) {
 		return {
@@ -317,6 +359,10 @@ function saidOf(
 			refused: `What ends it can't be kept: ${when.refused}.`,
 		};
 	}
+	const coined =
+		(purpose && coinedRefused("The purpose", purpose.line, known)) ||
+		(when && coinedRefused("What ends it", when.line, known));
+	if (coined) return { refused: coined };
 	const end = when
 		? { when: when.line }
 		: role
@@ -335,13 +381,15 @@ function saidOf(
  * has it loaded or the quest's record names it as one of its
  * sessions: a cell that put its quest down for one call is its cell
  * still, and would otherwise change its mission as its own starter.
- * A cell's change to its own waits on `word`.
+ * A cell's change to its own waits on `word`. `known` are the cells
+ * known by address.
  */
 function stateIt(
 	target: Address,
 	said: Said,
 	stating: Stating,
 	word: Word,
+	known: ReadonlySet<string>,
 ): QuestResult {
 	let before: Mission | undefined;
 	let held: Mission | undefined;
@@ -368,7 +416,7 @@ function stateIt(
 		if (next === undefined) return undefined;
 		// A mission that stands is read for no stretch, so none lies on.
 		if ("standing" in end) delete next[STRETCH_FIELD];
-		on = changedOn(before, stated, by, word);
+		on = changedOn(before, stated, by, word, known);
 		if (on === undefined) {
 			held = before;
 			return undefined;
@@ -395,7 +443,7 @@ function stateIt(
 	if (held !== undefined) {
 		const still =
 			word.quote === undefined
-				? stillCoinedSaid(target.questId, held, stated)
+				? stillCoinedSaid(target.questId, held, stated, known)
 				: undefined;
 		return refuse(still ?? heldSaid(target.questId, held));
 	}

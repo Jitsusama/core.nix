@@ -224,7 +224,7 @@ session's `seat`: prose and what is shown say machine and session.
 | mesh | how sessions on one machine message each other | | `mesh_send` |
 | node | mycelium's program on a machine, carrying its mesh to the machines it links with | | `mycelium node` |
 | link | two machines' nodes joined, carrying the mesh's messages and sessions between them | | `mycelium link`, `jitsusama.mycelium.links` |
-| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
+| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing but the one word an act may say it takes | root command | `jitsusama.mycelium.acts`, `mycelium act` |
 | realm | a set of machines whose nodes link, such as Joel's work or personal ones, with nothing crossing between realms | | `jitsusama.mycelium.realm` |
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
@@ -237,6 +237,9 @@ session's `seat`: prose and what is shown say machine and session.
 | lately | the cells Joel last spoke to, went to or answered, newest first, twenty at most and none older than seven days | | the third group of `cells` |
 | at rest | of a list of cells or of networks, those with nothing moving, stuck or waiting on Joel, folded under one row | | a row of kind `fold` |
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
+| its trees | what the work trees a cell's session holds take on disk, as its machine last measured them; a floor, said with a plus, where the measure was cut short | | `uses.trees` |
+| its log | the size of a cell's session log, as its machine's node says it | | `uses.log_bytes` |
+| what holds disk | the parts that hold a machine's disk, as its machine last measured them: work trees, session logs, the store and the rest; each measured part a floor, said with a plus, where the measure was cut short | | a machine record's `disk_uses` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
 | desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
@@ -483,7 +486,7 @@ screens themselves are the machine's, in Machine.
 | to propose | to offer an answer to an ask for Joel to confirm with his Return, which leaves the ask open where a plain reply, as omni's message new sends, would close it | answer for Joel | `omni ask answer`, mycelium's `send --proposes` |
 | if you do nothing | what happens if Joel leaves a look as it is: what its session writes, else that it expires into History at its time where it has one, or goes quiet into History three days after it came | | a look's `ifNothing` |
 | to look at | a look For You holds in its row of them, one that neither blocks a session nor is due | | `for-you:kind:look` |
-| to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, its session withdraws it, or a day from when it landed | | |
+| to try | a landing whose line asks Joel to try something and whose session didn't say it only happened, kept in For You from when what its merge changed runs on the machine, the system for most and the harness his sessions run for a change to the harness, until he opens or clears it, its session withdraws it, or a day from when it landed | | |
 | to read | a look that asks nothing of Joel, only to be seen, kept in For You's last row 24 hours and then put in History as expired | | `for-you:kind:read` |
 | Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's; a row stands in For You while one of its own notices is critical, unread and off the screen, so Mail's never does, and stays there until the launcher next opens unless it comes to hold nothing | | |
 | What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date he set for it; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
@@ -555,7 +558,7 @@ off.
 | swap | memory set aside out of the way, compressed first, then in the swap file | swapfile | zswap |
 | memory pressure | how long programs are waiting for memory | | PSI |
 | memory standstill | how much of the busy processors' time stood still because every program on them was waiting for memory | | PSI's `full` |
-| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited and the programs whose memory grew | | the collector's `memory stalls in app.slice` |
+| stall | a run of seconds in which Joel's apps waited for memory at all, however briefly, kept with what moved beside it: the kinds of wait the kernel counted in it and in the seconds before, the app that waited, though its run ended inside the stall, and the programs whose memory grew, the machine's told from the account's | | the collector's `memory stalls in app.slice` |
 | processor pressure | how long programs are waiting for the processor | | PSI's `cpu` |
 | disk pressure | how long programs are waiting for the disk, not how full it is | | PSI's `io` |
 | lag | how long the desktop takes to answer a key or a click, and what made it wait | slow, jank, stutter | `lag-watch` |
@@ -578,7 +581,7 @@ off.
 | gate | a commit's changed checks run on a machine that keeps the pass a merge reads; a Mac, with no way to the builders, asks another machine for one through mycelium | gate run | `nix-offload ask`, `nix-offload answer` |
 | key gate | the places whose processes the TPM agent holding Joel's keys refuses, the agents' slices among them, read again at each connection; the agent's config and journal call it its gate, which never means a gate run there | | `modules/ssh-tpm-agent/gate.conf`, `SSH_TPM_AGENT_GATE` |
 | slice | a share of the machine's processor, memory and disk that a group of programs runs in | | a systemd `.slice` |
-| agents' slice | the slice agents' sessions run in, beside Joel's programs rather than among them | | `agents.slice` |
+| agents' slice | the slice agents' sessions run in, beside Joel's programs rather than among them | | `agents.slice`; what it takes is a machine record's `agents_slice` |
 | power profile | how hard the processor and firmware run: performance, balanced or power saver | thermal mode, platform profile | power-profiles-daemon |
 | chosen | of a setting's choices, the one it's at, whoever picked it: Joel, the charger or a profile | | |
 | in use | held by a program, as a camera Chrome has open or a microphone in a call | | |

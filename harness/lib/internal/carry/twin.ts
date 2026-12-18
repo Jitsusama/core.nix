@@ -11,7 +11,8 @@
  * folder above that, and in each one's own folder of the tree's name.
  * Of those, the one changed last is looked at first, and where a place
  * holds more folders than are looked at by name, the few changed last
- * are looked at too. A session's trees arrive one after another, so
+ * are looked at too. A session's trees that are cloned arrive one
+ * after another (cut-beside.ts says which don't), so
  * the tree made a moment before is the twin of the next: it lends the
  * rest of a session's trees what the first took from origin, however
  * many other trees share the folder, where an older twin would leave

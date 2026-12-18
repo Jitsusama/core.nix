@@ -1,6 +1,6 @@
-# Where a machine says its sessions' harness keeps its work (home.nix's
+# Where a machine says its sessions' harness keeps its work (../home.nix's
 # `harnessState`), and the warning at the switch where the node it is
-# said to doesn't read the word. units.nix says it to each node, in its
+# said to doesn't read the word. ../units.nix says it to each node, in its
 # environment. It changes only when what a machine names for the folder
 # does, apart from how a node is run.
 {

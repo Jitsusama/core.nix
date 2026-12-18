@@ -1,11 +1,69 @@
 /**
  * mesh_sense's own words: what it says of itself before and after it
  * is loaded, the line a refused want ends on, and what it says of a
- * wait that names its time. Kept apart from the tool so the words a
- * person asks in are read in one place.
+ * wait that names its time and of one whose time passed. Kept apart
+ * from the tool so the words a person asks in are read in one place.
  */
 
-import { WAIT_MOST_SECONDS } from "../../../lib/mesh/sensed.ts";
+import { passedOver, WAIT_MOST_SECONDS } from "../../../lib/mesh/sensed.ts";
+import { count } from "../../../lib/ui/count.ts";
+
+/** What a wait that read in its node's place says beside what it came to. */
+export const READ_INSTEAD =
+	" This machine's node keeps the tray and can't wait on it yet, so the tray was read every quarter minute in its place.";
+
+/** What a cell does while no tray answers on its machine. */
+export const LOOK_YOURSELF =
+	"Until one does, no word of it will come: read what it names yourself, as review_see checks with watch does for a change's checks.";
+
+/**
+ * The seconds a carried wait says its cell asked it for, or nothing
+ * where it says none readable: another version or a spoiled file may
+ * have written it.
+ */
+export function askedIn(value: unknown): number | undefined {
+	return typeof value === "number" && value >= 1 && value <= WAIT_MOST_SECONDS
+		? Math.floor(value)
+		: undefined;
+}
+
+/** How a wait was laid, as the line it says when its time passes needs it. */
+export interface Laid {
+	/** The seconds its cell asked it for, where it named a time. */
+	readonly asked?: number;
+	/** Whether this process took it up from a move or a start again. */
+	readonly taken?: true;
+}
+
+/**
+ * What a wait says when its time passed with nothing to say, `seconds`
+ * after this process began it.
+ *
+ * A wait taken up after a move, or by the pi its session started
+ * again as, runs on to the time it was to end at, and counted only
+ * the seconds left as it was taken up: one asked for 900 seconds,
+ * carried through a start 84 seconds before its end, said "No word
+ * in 84 seconds". On 18 December 2026 a cell read four such lines as
+ * waits cut short, laid a second wait for the rest each time, and so
+ * woke 20 to 28 minutes apart where it had asked for 15. So a wait
+ * taken up says the seconds it was asked for, where its carry said
+ * them, and that it ended when it was due.
+ */
+export function noWord(
+	seconds: number,
+	passed: number,
+	{ asked, taken }: Laid = {},
+): { summary: string } {
+	const since = `${count(seconds, "second")} after this session started again`;
+	const lapsed = !taken
+		? `No word in ${seconds} seconds of what this cell wants.`
+		: asked === undefined
+			? `No word of what this cell wants by the time its wait was due, ${since}: the wait ran its whole time.`
+			: `No word in ${asked} seconds of what this cell wants: the wait ran its whole time and ended when it was due, ${since}.`;
+	return {
+		summary: `${lapsed} Its senses still stand: carry on, or wait again with mesh_sense; leave seconds out and the wait stands until word comes, its time passing starting no turn.${passedOver(passed)}`,
+	};
+}
 
 /**
  * What a refusal ends on: where a unit is opened, and how the cell
@@ -18,8 +76,35 @@ import { WAIT_MOST_SECONDS } from "../../../lib/mesh/sensed.ts";
  * need the same level of access?!", and before it "you cannot be the
  * funnel". So it names the table, and the network finds its keeper.
  */
-const OPENED =
-	"A unit is opened to a realm's cells in the table of senses a machine's node starts with, a cloud machine's as the person's own, and no cell holds a watch in another's place. First check the unit is spelt as this tool's words spell it: its second part is the word the machine's table gives the source, never a realm's name. If it is, and a cell of this realm should be told of it, say so once to the network as a need (mesh_send to need, about `table of senses` and the unit's source), naming the unit and this machine, so whoever keeps that table opens it. Until it is open, read what the unit names yourself when its news is needed.";
+const OPENS =
+	"A unit is opened to a realm's cells in the table of senses a machine's node starts with, a cloud machine's as the person's own, and no cell holds a watch in another's place. First check the unit is spelt as this tool's words spell it: its second part is the word the machine's table gives the source, never a realm's name.";
+
+/** The way on of a refusal its node doesn't say can pass, its want lowered. */
+const OPENED = `${OPENS} If it is, and a cell of this realm should be told of it, say so once to the network as a need (mesh_send to need, about \`table of senses\` and the unit's source), naming the unit and this machine, so whoever keeps that table opens it. Until it is open, read what the unit names yourself when its news is needed.`;
+
+/** `units` as a sentence names them. */
+const named = (units: readonly string[]) => units.join(" and ");
+
+/**
+ * The way on of wants that stand refused for now, of `units` whose
+ * need was never told: the need is said for a unit once, at its first
+ * refusal, since the want stands and its node asks again by itself. A
+ * cell told at each try sent a need at each.
+ */
+export const needOnce = (units: readonly string[]) =>
+	`${OPENS} One misspelt is dropped, and said again as spelt. If it is spelt so, and a cell of this realm should be told of it, say so to the network as a need, once for each unit and never again (mesh_send to need, about \`table of senses\` and the unit's source), naming ${named(units)} and this machine, so whoever keeps that table opens it. Until it is open, read what it names yourself when its news is needed.`;
+
+/** The same of `units` whose need was told at an earlier refusal. */
+export const needTold = (units: readonly string[]) =>
+	`The need to have ${named(units)} opened in this machine's table of senses was told when the node first refused it: send none again. Until it is open, read what it names yourself when its news is needed.`;
+
+/**
+ * What a want says where its node refuses `said` for now, `why` being
+ * the node's reason: the want stands as `id`, and how its cell learns
+ * that the node took it.
+ */
+export const standsRefused = (id: string, said: string, why: string) =>
+	`Wanted as ${id}: ${said}. The node refuses it for now${why}. It stands in this cell's presence all the same, one of the 64 a cell may hold: the node judges it again by itself, at each gathering and as its machine's table of senses is taken again, and takes it once its unit is open. This cell is told once when it does, as the word of a wait (action wait) or at its next read, and of what the unit holds from then on as of any want taken; the same refusal said again wakes nothing. So say it no more, and drop it only once it is no longer wanted.`;
 
 /**
  * The way on, set after what is said of `records` where the node

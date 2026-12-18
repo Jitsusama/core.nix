@@ -77,6 +77,11 @@ export const NONE = "none";
 export interface HomeStart {
 	/** Whether this machine is a room, whose launcher fences its sessions. */
 	readonly room: boolean;
+	/**
+	 * Whether this machine says pi fences itself: its node refuses a pi
+	 * started in the fence by name, so the default would start nothing.
+	 */
+	readonly fencesItself: boolean;
 	/** Whether it starts on this machine. */
 	readonly here: boolean;
 	/** Whether it starts a fresh pi: no reopen, and pi alone. */
@@ -87,8 +92,9 @@ export interface HomeStart {
  * `declaration` for a start an agent's spawn makes: where nobody
  * declared a fence and it would run none, a fresh pi on the person's
  * own machine declares the fence, as its spawn's own word. A room, a
- * start on another machine, a reopen and a command that isn't pi stay
- * as they were, and so does anything declared or strict.
+ * machine that says pi fences itself, a start on another machine, a
+ * reopen and a command that isn't pi stay as they were, and so does
+ * anything declared or strict.
  */
 export function defaultedAtHome(
 	declaration: FenceDeclaration,
@@ -97,7 +103,8 @@ export function defaultedAtHome(
 	if (declaration.from !== "default" || declaration.kind !== "none") {
 		return declaration;
 	}
-	return start.room || !start.here || !start.fresh
+	const fencedAlready = start.room || start.fencesItself;
+	return fencedAlready || !start.here || !start.fresh
 		? declaration
 		: { kind: "fence", from: "spawn" };
 }

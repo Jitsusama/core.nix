@@ -1149,6 +1149,16 @@
     "heron": {
       "heard": 1797249597000,
       "here": false,
+      "disk_uses": {
+        "at": "2026-12-14T11:50:00Z",
+        "whole": true,
+        "parts": [
+          { "name": "trees", "bytes": 820000000000 },
+          { "name": "store", "bytes": 290000000000 },
+          { "name": "logs", "bytes": 56000000000 },
+          { "name": "rest", "bytes": 74000000000 }
+        ]
+      },
       "name": "heron",
       "node": {
         "since": 1797076800,
@@ -1215,6 +1225,21 @@
     "osprey": {
       "heard": 1797249597000,
       "here": false,
+      "agents_slice": {
+        "at": "2026-12-14T11:59:57Z",
+        "cpu_usec": 86400000000,
+        "memory_bytes": 14200000000
+      },
+      "disk_uses": {
+        "at": "2026-12-14T11:50:00Z",
+        "whole": false,
+        "parts": [
+          { "name": "trees", "bytes": 12000000000 },
+          { "name": "store", "bytes": 9000000000 },
+          { "name": "logs", "bytes": 1000000000 },
+          { "name": "rest", "bytes": 8000000000 }
+        ]
+      },
       "name": "osprey",
       "node": {
         "since": 1797076800,
@@ -1639,7 +1664,13 @@
         "memory_peak_bytes": 4500000000,
         "read_bytes": 802000000,
         "written_bytes": 1601000000,
-        "processes": 31
+        "processes": 31,
+        "log_bytes": 48000000,
+        "trees": {
+          "at": "2026-12-14T11:58:00Z",
+          "bytes": 41000000000,
+          "whole": false
+        }
       },
       "s-nets01": {
         "at": "2026-12-14T12:00:00Z",
@@ -1649,7 +1680,8 @@
         "memory_peak_bytes": 3000000000,
         "read_bytes": 300000000,
         "written_bytes": 500000000,
-        "processes": 12
+        "processes": 12,
+        "log_bytes": 5100000
       },
       "s-tide01": {
         "at": "2026-12-14T12:00:00Z",
@@ -1659,7 +1691,13 @@
         "memory_peak_bytes": 3500000000,
         "read_bytes": 601000000,
         "written_bytes": 1200250000,
-        "processes": 19
+        "processes": 19,
+        "log_bytes": 12400000,
+        "trees": {
+          "at": "2026-12-14T11:58:00Z",
+          "bytes": 3200000000,
+          "whole": true
+        }
       },
       "s-lamp01": {
         "at": "2026-12-14T12:00:00Z",

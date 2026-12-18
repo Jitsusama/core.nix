@@ -355,6 +355,27 @@ impl Onces {
         }
     }
 
+    /// Whether a start asked under the word `said` is held at `at`,
+    /// whoever asked it: one landing, one that landed or went to a
+    /// machine that answered nothing within the hour before. An ask
+    /// under that word may be its asker's own again, which is
+    /// answered that start ([`Self::join`]), so what would refuse the
+    /// session that start began leaves the ask to its join.
+    pub fn holds(&self, said: &str, at: i64) -> bool {
+        let held = |one: &Held| one.ended().is_none_or(|ended| at - ended < LANDED_FOR);
+        let book = self.lock();
+        (book.held.iter()).any(|(name, one)| name.said == said && held(one))
+    }
+
+    /// Whether `line`, a start the node's book keeps, landed under
+    /// the word `said` within the hour before `at`: what a node
+    /// started again, which holds no name, still answers an ask
+    /// under that word by ([`super::starts::Starts::landed`]).
+    pub fn landed_under(line: &super::starts::Kept, said: &str, at: i64) -> bool {
+        let under = line.once.as_deref() == Some(said) && at - line.at < LANDED_FOR;
+        under && line.machine.is_some() && line.held.is_some()
+    }
+
     fn lock(&self) -> MutexGuard<'_, Book> {
         // Each change is one insert or remove, so a panic leaves the map
         // whole.

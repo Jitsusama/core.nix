@@ -521,7 +521,7 @@ describe("what a leaving session is told of what stays only for its size", () =>
 		const sized = { names: ["labs/model.bin"], more: 2 };
 
 		expect(said({ ...there, names: [".env"], more: 0, sized })).toContain(
-			`outside its handover: 1 entry a carry takes none of: ".env"; and 3 entries past what one archive takes, which go where the carry sends the scratch in parts and stay where it doesn't, as the session is told where it arrives: "labs/model.bin" and 2 more\n`,
+			`outside its handover: 1 entry a carry takes none of: ".env"; and 3 entries past what one archive takes, which go where the carry sends the scratch in parts and stay where it doesn't, as the carry's done file says with the bytes of each and the session is told where it arrives, of a mebibyte or more, by a harness that tells of what stayed, but for a folder that takes the scratch past 500000 entries, which stays whole either way unless it is packed as one file in the scratch first: "labs/model.bin" and 2 more\n`,
 		);
 	});
 
@@ -529,7 +529,7 @@ describe("what a leaving session is told of what stays only for its size", () =>
 		const sized = { names: ["labs/model.bin"], more: 0 };
 
 		expect(said({ ...there, names: [], more: 0, sized })).toContain(
-			`outside its handover: 1 entry past what one archive takes, which goes where the carry sends the scratch in parts and stays where it doesn't, as the session is told where it arrives: "labs/model.bin"\n`,
+			`outside its handover: 1 entry past what one archive takes, which goes where the carry sends the scratch in parts and stays where it doesn't, as the carry's done file says with the bytes of each and the session is told where it arrives, of a mebibyte or more, by a harness that tells of what stayed, but for a folder that takes the scratch past 500000 entries, which stays whole either way unless it is packed as one file in the scratch first: "labs/model.bin"\n`,
 		);
 	});
 });
