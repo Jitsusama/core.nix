@@ -63,6 +63,7 @@ import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
 import {
+	scratchAheadSaid,
 	scratchGzippedSaid,
 	scratchHiddenNamesSaid,
 	scratchPartsAwaitedSaid,
@@ -111,6 +112,23 @@ export interface Lays extends AlsoGoes {
 	readonly parts?: string | undefined;
 	/** Whether it unzips an archive that crossed gzipped. */
 	readonly gzipped?: boolean | undefined;
+	/**
+	 * The pass ahead its scratch follows, where one stands at the
+	 * machine it goes to and that machine places one
+	 * (scratch-ahead-packed.ts): the machine it leaves and the one it
+	 * goes to, by name, and the pass's number.
+	 */
+	readonly ahead?: AheadStands | undefined;
+}
+
+/** A pass ahead that stands at the machine a carry goes to. */
+export interface AheadStands {
+	/** The machine the carry leaves. */
+	readonly from: string;
+	/** The machine it goes to, where the pass stands. */
+	readonly to: string;
+	/** The number of the pass that stands there whole. */
+	readonly pass: number;
 }
 
 /** What of a carry the packing of its scratch reads. */
@@ -141,7 +159,7 @@ interface Disk {
 }
 
 /** What the packing is held to; a test names its own. */
-interface Limits {
+export interface Limits {
 	/** The one archive's bounds. */
 	readonly one: Bounds;
 	/** The bounds a scratch that goes in parts is walked on. */
@@ -197,7 +215,8 @@ const PART_ENDS = ".tar";
 /** Why a file stays that ended before the size it was opened at. */
 const SHORTENED = "it was shortened while it was packed";
 
-const LIMITS: Limits = {
+/** What a carry's packing is held to. */
+export const LIMITS: Limits = {
 	one: BOUNDS,
 	wide: WIDE,
 	part: PART_BOUNDS,
@@ -215,13 +234,18 @@ const LIMITS: Limits = {
  * comes on would call each one missing. A hidden name below the
  * top: where that machine's own word says its arrival lays one. Its
  * one archive gzipped: where that word says its arrival unzips one.
- * No word stands in for another.
+ * After a pass ahead: where its node's order numbers the pass that
+ * stands at that machine and the machine's own word says its
+ * arrival places one. No word stands in for another.
  */
 export function laysFor(going: GoingTo, machine: string): Lays {
 	const lays =
 		scratchPartsSaid(going.takes) && scratchPartsAwaitedSaid(going.takes);
+	const { to, ahead: pass } = going;
+	const places = pass !== undefined && scratchAheadSaid(going.takes);
 	return {
 		...(going.bulk === true && lays ? { parts: machine } : {}),
+		...(places ? { ahead: { from: machine, to, pass } } : {}),
 		...(scratchHiddenNamesSaid(going.takes) ? { hiddenGoes: true } : {}),
 		...(scratchGzippedSaid(going.takes) ? { gzipped: true } : {}),
 	};
@@ -355,7 +379,10 @@ function fitsOne(going: readonly Going[], bounds: Bounds): boolean {
  * or before the entry that would take it past its bytes, so a file
  * larger than a part lies alone in one.
  */
-function splitOf(going: readonly Going[], part: Limits["part"]): Going[][] {
+export function splitOf(
+	going: readonly Going[],
+	part: Limits["part"],
+): Going[][] {
 	const parts: Going[][] = [];
 	let bytes = END;
 	for (const one of going) {
@@ -382,7 +409,7 @@ function splitOf(going: readonly Going[], part: Limits["part"]): Going[][] {
  * its line, or a link where their folder is to lie. Makes the
  * folder where nothing refuses.
  */
-async function whyNoParts(
+export async function whyNoParts(
 	scratch: string,
 	machine: string,
 	split: readonly (readonly Going[])[],
@@ -419,11 +446,13 @@ async function diskAt(folder: string): Promise<Disk> {
 }
 
 /** Where a session's parts lie, and whose they are. */
-interface Names {
+export interface Names {
 	readonly folder: string;
 	readonly session: string;
 	/** The machine left, which the folder is named for. */
 	readonly machine: string;
+	/** The name of part `n`, where they are named as no carry's are. */
+	readonly part?: (n: number) => string;
 }
 
 /** Takes out each part of the session's own that lies in its folder. */
@@ -437,7 +466,7 @@ async function ownTakenOut({ folder, session }: Names): Promise<void> {
 }
 
 /** What was written of a scratch in parts. */
-interface Wrote {
+export interface Wrote {
 	readonly files: number;
 	readonly bytes: number;
 	readonly parts: readonly Part[];
@@ -458,7 +487,7 @@ class Unwritten extends Error {}
  * carry's taken out first, naming in `plan.stayed` each file that
  * can't be read or isn't what the walk found.
  */
-async function written(
+export async function written(
 	names: Names,
 	plan: { readonly within: readonly Going[]; readonly stayed: Stayed[] },
 	scratch: string,
@@ -472,7 +501,8 @@ async function written(
 	let files = 0;
 	let bytes = 0;
 	for (const going of splitOf(plan.within, held.part)) {
-		const file = scratchPartOf(names.session, parts.length + 1);
+		const n = parts.length + 1;
+		const file = names.part?.(n) ?? scratchPartOf(names.session, n);
 		const part = await opened(join(folder, file));
 		try {
 			for (const one of going) {

@@ -78,6 +78,33 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else,
+`scratch-ahead.ts` for a scratch sent ahead of any carry to the
+machine its session would land on, in passes that each hold what
+changed since the last one that landed, named by a file of their
+own in the handover (`<session>.ahead.json`: a done file's
+`scratch.parts`, and under `ahead` the pass, the pass it follows,
+the machine it is for and the paths gone since),
+`scratch-ahead-packed.ts` for the packing of a pass and of a
+carry's last one, its one archive, which holds only what changed
+since the pass its node's order numbers (`ahead`) and goes only to
+a machine whose word says its arrival places one (`scratchAhead` in
+`arrival-takes.ts`), `scratch-ahead-laid.ts` for the laying of a
+pass in a folder of the harness's own beside the scratch
+(`bulk/<the machine left>/<session>.ahead/`),
+`scratch-ahead-placed.ts` for the arrival that counts that folder
+against its done file and places it as the scratch,
+`scratch-counted.ts` for the sum it is counted by, kept in the
+arrival's record as `scratch.counted` (files, bytes and the
+SHA-256 of each path with its size), where whoever turns the
+machine left down reads that every file its carry named stands
+where it landed, `scratch-ahead-held.ts` for the hold that lets one
+process at a time pack or lay a session's passes, and
+`scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
+pass packed, kept as landed, or laid, and what a landing named
+ahead and not taken holds taken away (`--dropped`); a session's
+trees hang on the same asks, named in the ahead file under `trees`
+and cut once the pass is laid, and a session whose scratch is worth
+no pass is sent one that holds nothing of it (`ahead.bare`),
 `above-left.ts`, `above-realm.ts` for whether the README of a hypha
 above the carried one names the node's realm, asked before it leaves
 a machine nothing made,
