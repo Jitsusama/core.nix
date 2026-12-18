@@ -40,7 +40,6 @@ import {
 	raiseKeptRows,
 	restingAsks,
 	restRows,
-	rowsHoldPark,
 	tellHeldThrough,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
@@ -58,7 +57,6 @@ import { rowsAt } from "../../support/heard-wants.ts";
 
 const NOON = 1_800_000_000_000;
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
 
 const SESSION = {
 	ui: { notify: () => {} },
@@ -244,19 +242,6 @@ describe("a row held for the person's word, through a park of its session", () =
 		expect(restingAsks(SESSION), "it was named on").toEqual([]);
 	});
 
-	it("holds the next park no longer for a park taken back", () => {
-		const { wants } = rows();
-		holdsClose(wants);
-		clock = NOON + 12 * HOUR + MINUTE;
-		parks();
-
-		raiseKeptRows(SESSION, { wants, now: () => clock });
-
-		const ask = { session: "s-1", refusals: [] as string[] };
-		rowsHoldPark(SESSION, () => clock + MINUTE)(ask);
-		expect(ask.refusals, "it held the session half a day more").toEqual([]);
-	});
-
 	it("is named beside each other row of its session, under one want and by its own count", () => {
 		const { wants, standing } = rows();
 		holdsClose(wants);
@@ -304,25 +289,6 @@ describe("a row held for the person's word, through a park of its session", () =
 		parks();
 
 		expect(parks()).toEqual([nameOf(was)]);
-	});
-
-	it("is lowered by no ask to park, which only says whether the session may", () => {
-		const { wants, standing } = rows();
-		holdsClose(wants);
-		const was = standing();
-		const asked = (at: number) => {
-			const ask = { session: "s-1", refusals: [] as string[] };
-			rowsHoldPark(SESSION, () => at)(ask);
-			return ask.refusals;
-		};
-
-		expect(asked(NOON + HOUR), "an hour on").toEqual([
-			"an act waits on a row for the person's word",
-		]);
-		expect(asked(NOON + 12 * HOUR), "half a day on").toEqual([]);
-
-		expect(standing(), "an ask that parked nothing lowered it").toEqual(was);
-		expect(restingAsks(SESSION)).toEqual([]);
 	});
 
 	// A file goes once nothing wrote to it in thirty days, and a start

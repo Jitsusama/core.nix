@@ -195,8 +195,12 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(JSON.stringify(stub.sent.at(-1))).not.toContain("nothing else");
 	});
 
-	it("keeps its session from parking while the row stands", async () => {
-		const { offer, picks, stub } = await over([62], HEADLESS);
+	// Until every reader of presences kept the row of a parked session
+	// a row under half a day old refused its park, and a session with
+	// no window stayed up for one: the park names the row now, and
+	// their pick wakes the session (wanted-rests-through-a-park).
+	it("lets its session park while the row stands", async () => {
+		const { offer, stub } = await over([62], HEADLESS);
 		const parks = () => {
 			const ask = {
 				session: HEADLESS.sessionManager.getSessionId(),
@@ -208,10 +212,7 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(parks(), "with nothing held").toEqual([]);
 		await offer(62, "close");
 
-		expect(parks()).toEqual(["an act waits on a row for the person's word"]);
-
-		picks("Leave It");
-		expect(parks(), "once the row was answered").toEqual([]);
+		expect(parks(), "a row a minute old held the session up").toEqual([]);
 	});
 
 	// A session started again on a new harness is another process, and

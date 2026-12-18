@@ -34,7 +34,6 @@ import {
 	noteWanted,
 	raiseKeptRows,
 	restRows,
-	rowsHoldPark,
 	tellHeldThrough,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
@@ -108,13 +107,6 @@ const holdsMerge = (wants: ReturnType<typeof createWants>) =>
 		wants,
 		now: () => clock,
 	});
-
-/** Ask `session` to park at `at`, answering what refuses it. */
-function parkAsked(at: number, session = SESSION): string[] {
-	const ask = { session: "s-1", refusals: [] as string[] };
-	rowsHoldPark(session, () => at)(ask);
-	return ask.refusals;
-}
 
 beforeEach(() => {
 	forgetWanted(SESSION);
@@ -243,19 +235,6 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toContain("Conclude It");
 	});
 
-	it("holds a park for half a day from the start that raised it, however long it waited before", () => {
-		holds(rows().wants);
-		clock = NOON + 13 * HOUR;
-		const { standing } = startsAgain();
-		const started = clock;
-
-		expect(parkAsked(started + MINUTE), "it parked minutes on").toEqual([
-			"an act waits on a row for the person's word",
-		]);
-		expect(parkAsked(started + 12 * HOUR), "it waited on").toEqual([]);
-		expect(standing(), "an ask to park lowered it").toBeDefined();
-	});
-
 	it("stays in its file, lowered by a park, while another act of its session is let go", () => {
 		const { wants } = rows();
 		holds(wants, "seal:conclude:H1", NOON - HOUR);
@@ -351,15 +330,6 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(standing()).toBeUndefined();
 		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toBeDefined();
 		expect(yesTo(SESSION, "merge:a#1", clock)).toBeDefined();
-	});
-
-	it("keeps its session from parking again, as before the start", () => {
-		holds(rows().wants);
-		startsAgain();
-
-		expect(parkAsked(clock)).toEqual([
-			"an act waits on a row for the person's word",
-		]);
 	});
 });
 

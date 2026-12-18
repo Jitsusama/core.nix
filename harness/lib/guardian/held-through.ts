@@ -25,11 +25,10 @@
  * start that follows raises it, where it used to lose it from the
  * next process's first record.
  *
- * A session with a row that has stood less than half a day still
- * refuses a park nothing wakes at once ({@link rowsHoldPark}): the
- * row of a parked session stays on the person's list only once their
- * daemon reads the names, and until it is live on their machine the
- * refusal is all that keeps a younger row there through such a park.
+ * A row refuses no park: until the person's daemon read the names
+ * a session with a row under half a day old stayed up for it, and
+ * with the names read on their machines the row of a parked session
+ * stays on their list and their pick wakes it.
  */
 
 import type {
@@ -41,7 +40,6 @@ import { onHeldAsksDue, sayHeldAsks } from "../internal/session/held-asks.ts";
 import {
 	isParking,
 	isParkUndone,
-	PARK_ASK,
 	PARK_UNDONE,
 	PARKING,
 } from "../internal/session/park.ts";
@@ -50,7 +48,6 @@ import {
 	raiseKeptRows,
 	restingAsks,
 	restRows,
-	rowsHoldPark,
 	tellHeldThrough,
 } from "./wanted.ts";
 
@@ -60,8 +57,8 @@ const HELD_ANSWERED = "review-held-answered";
 /**
  * Keep the rows of each session `pi` runs through its starts and its
  * parks. Answers what a start of a session calls with its context:
- * the bus hands a handler the event and nothing else, and what a park
- * is refused for is read from the session's context.
+ * the bus hands a handler the event and nothing else, and which
+ * session a load serves is read from the session's context.
  */
 export function heldRowsThrough(
 	pi: ExtensionAPI,
@@ -95,10 +92,6 @@ export function heldRowsThrough(
 	let own: string | undefined;
 	// Whether its park is under way: its rows rest until the wake.
 	let parking = false;
-	// A session doesn't park while a row of its holds an act for the
-	// person's word, until every reader keeps the row of a parked one.
-	let holdPark: ((ask: unknown) => void) | undefined;
-	pi.events.on(PARK_ASK, (data: unknown) => holdPark?.(data));
 	// The park itself: each row is named, and then says no more.
 	pi.events.on(PARKING, (data: unknown) => {
 		if (!isParking(data) || data.session !== own) return;
@@ -128,7 +121,6 @@ export function heldRowsThrough(
 	return (ctx) => {
 		own = sessionKeyOf(ctx);
 		parking = false;
-		holdPark = rowsHoldPark(ctx);
 		// A row held before this start stands again, as it stood: a
 		// session started again is another process, which holds none, and
 		// the person's list would lose a row no key of theirs answered.
