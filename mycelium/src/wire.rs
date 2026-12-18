@@ -420,10 +420,10 @@ pub enum Request {
     },
     /// End the session held here as `held` for good, as the node of the
     /// linked machine `from` asks for `cell`, whose start it is by that
-    /// node's book: only where this node's own book let that start go
-    /// ahead as an agent's relayed from `from`, and landed here. Only
-    /// this node's own process, or one judged the person's, as a link's
-    /// end is, asks it.
+    /// node's book: only where this node's own book took it as relayed
+    /// from `from`, or as an arrival that left started by `cell`, heard
+    /// on `from`. Only this node's own process, or one judged the
+    /// person's, as a link's end is, asks it.
     EndStart {
         /// Its held id, as `holds` lists it.
         held: String,

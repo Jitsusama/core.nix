@@ -35,6 +35,7 @@ mod ends_with;
 mod gives;
 mod lanes;
 pub(super) mod maker;
+mod moved_on;
 mod placed;
 pub(super) mod regrow;
 mod repository;

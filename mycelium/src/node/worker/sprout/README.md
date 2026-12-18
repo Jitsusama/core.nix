@@ -58,6 +58,10 @@ What `../sprout.rs` keeps apart from itself for its length:
   which is no worker beside it: asked of that machine with no
   repository and strict, whatever fence its asker's hold runs in,
   and refused a folder, a zone or a machine no link reaches.
+- `moved_on.rs`: where a lane a cell sprouted stands once a carry
+  moved its session, as this node hears the sessions its book keeps
+  of the lane's start, so the end its starter asks goes to the
+  machine and the hold the lane runs in now.
 - `placed.rs`: where a sprout that names no machine, no folder and
   no zone begins, from a hold that stands in its sessions' home
   on a cloud machine: where the node places it among this machine

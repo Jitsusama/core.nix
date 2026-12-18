@@ -629,7 +629,10 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// asked, plain and bounded as a refusal passed on is, and what the
 /// link to that room says where no answer came is said as this
 /// node's ([`crate::node::ended::Unended::to_a_session`]), the
-/// words the node's own socket answers a session in.
+/// words the node's own socket answers a session in. A lane whose
+/// session a carry moved is asked to end where this node hears it
+/// stand now ([`super::moved_on::stands_now`]), and answered of the
+/// id asked and the machine it ended on.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -691,7 +694,8 @@ async fn end_started<S: Store>(
              only the person ends it, from a machine they work on"
         ));
     }
-    if on == shared.machine {
+    let moved = super::moved_on::stands_now(shared, &sessions, (&on, held));
+    if on == shared.machine && moved.is_none() {
         let ending = super::ends_with::for_its_starter(shared, (&address, &below), held).await?;
         let held = held.to_owned();
         return Ok(Ended {
@@ -700,9 +704,10 @@ async fn end_started<S: Store>(
             ending,
         });
     }
-    said!("{address} in {below} asks {on} to end {held}, whose start it is");
+    let (on, ends) = moved.unwrap_or_else(|| (on, held.to_owned()));
+    said!("{address} in {below} asks {on} to end {ends}, whose start it is");
     let by = Asker::Starter(address.clone());
-    match shared.ask_end(&on, held, by).await {
+    match shared.ask_end(&on, &ends, by).await {
         Ok(Response::Ended {
             machine,
             held: ended,
@@ -711,11 +716,11 @@ async fn end_started<S: Store>(
             // An end this node relayed is no loss to tell its cell of:
             // the one it asked, where its machine answers of that hold. Its
             // word of another hold is noted of neither.
-            if !shared.lost.end_answered((&on, held), (&machine, &ended)) {
-                said!("{on} answered {address} in {below} of another hold than {held}, refused");
-                return Err(crate::node::ended::answered_another(&on, held));
+            if !shared.lost.end_answered((&on, &ends), (&machine, &ended)) {
+                said!("{on} answered {address} in {below} of another hold than {ends}, refused");
+                return Err(crate::node::ended::answered_another(&on, &ends));
             }
-            said!("{on} ended {held} for {address} in {below}, {ending:?}");
+            said!("{on} ended {ends} for {address} in {below}, {ending:?}");
             Ok(Ended {
                 machine: on,
                 held: held.to_owned(),
@@ -724,12 +729,12 @@ async fn end_started<S: Store>(
         }
         // Nothing else is answered as an end ([`Shared::ask_end`]).
         Ok(_) | Err(Unended::NoEnd) => {
-            said!("{on} answered the end of {held} for {address} with no end");
-            Err(Unended::NoEnd.to_a_session(&on, held))
+            said!("{on} answered the end of {ends} for {address} with no end");
+            Err(Unended::NoEnd.to_a_session(&on, &ends))
         }
         Err(why) => {
-            let told = why.to_a_session(&on, held);
-            said!("{on} didn't end {held} for {address}: {told}");
+            let told = why.to_a_session(&on, &ends);
+            said!("{on} didn't end {ends} for {address}: {told}");
             Err(told)
         }
     }

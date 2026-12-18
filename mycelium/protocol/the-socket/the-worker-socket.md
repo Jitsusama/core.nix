@@ -3229,10 +3229,15 @@ landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
-the start go ahead as relayed from this one. It answers
+the start go ahead as relayed from this one. Where a carry moved
+the lane's session, and the node hears the sessions its book keeps
+of that start all standing in one hold on a machine that is
+neither the one the start landed on nor its own, it asks the
+machine and the hold it hears in place of those, and that machine's node ends it as a lane a carry brought
+there, for the starter it left with (A Held Session). It answers
 `{"Ok": {"Ended": {"machine", "held", "ending"}}}`, the machine
-and the hold this node asked or ended here, by whatever name that
-machine answered, and `ending` as it said or as it ended here,
+this node asked or ended on and the hold the cell asked by, by
+whatever name that machine answered, and `ending` as it said or as it ended here,
 `gently` or `killed`; or
 `{"Err": "why"}`, one line. Where that machine answers of another
 hold it is refused so, in this node's words, naming the hold asked

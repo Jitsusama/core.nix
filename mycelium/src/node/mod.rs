@@ -19012,12 +19012,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// The `starter` a carry's line keeps of a session leaving the
-    /// hold `held` here: the cell this node's book names as starting
-    /// it, and nothing where it names none, as of one the person
-    /// started or one two sessions claim.
+    /// hold `held` here: the cell this node's book says started it
+    /// ([`starts::Said`]), one that asked a start relayed here too,
+    /// and nothing of one the person started or two sessions claim.
     fn starter_of(&self, held: &str) -> Option<(String, serde_json::Value)> {
         let sessions = self.lock().state.sessions();
-        let starters = self.starts.starters().but_shared(claims(&sessions));
+        let starters = self.starts.said().but_shared(claims(&sessions));
         let starter = starters.of(&self.machine, held)?;
         Some(("starter".to_owned(), starter.into()))
     }
