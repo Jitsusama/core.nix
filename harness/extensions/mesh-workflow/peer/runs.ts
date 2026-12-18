@@ -271,8 +271,8 @@ export function onRuns(
 		// this settle has been said, never from within it, and a carry that
 		// waited on the run goes on then too, not at its next look.
 		setImmediate(() => {
-			m.ordering.settled();
 			try {
+				m.ordering.settled();
 				m.pausing.settled();
 			} catch {
 				// Out of a bare setImmediate it would end the process. A

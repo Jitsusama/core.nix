@@ -517,13 +517,18 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 	/** Waits for the run under way to end, answering whether it did. */
 	const runEnds = async () => {
 		const until = now() + waitMs;
+		let look: Promise<void> | undefined;
 		while (!host.idle()) {
 			if (now() >= until) return false;
-			// Woken by the run's settle; the look is for one nothing said.
+			// Woken by the run's settle; the look is for one nothing said,
+			// and keeps its time where a settle finds the run still going.
+			look ??= sleep(lookMs).then(() => {
+				look = undefined;
+			});
 			const woken = new Promise<void>((done) => {
 				wake = done;
 			});
-			await Promise.race([sleep(lookMs), woken]);
+			await Promise.race([look, woken]);
 			wake = undefined;
 		}
 		return true;

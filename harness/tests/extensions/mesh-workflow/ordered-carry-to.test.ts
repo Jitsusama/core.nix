@@ -2,7 +2,8 @@
  * What an ordered carry does with the machine it would go to: it asks
  * what holds the session of that machine, before its run is touched and
  * again once it has ended, so a machine that wouldn't take what it
- * holds refuses the carry while the session still runs here; and once
+ * holds refuses the carry while the session still runs here, and once
+ * alone of a session at rest, which has no run to end; and once
  * carried, it hands its window to the session there before it closes.
  */
 

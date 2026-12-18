@@ -10,6 +10,7 @@ import {
 	createOrderedCarrying,
 	type OrderedCarryHost,
 } from "../../../extensions/mesh-workflow/ordered-carry.ts";
+import { createOrderStanding } from "../../../extensions/mesh-workflow/peer/order-stands.ts";
 
 const ORDER = {
 	to: "tern",
@@ -18,13 +19,20 @@ const ORDER = {
 	itself: true as const,
 };
 
-/** A running session whose looks come only when `look` is called. */
-function running(over: Partial<OrderedCarryHost> = {}) {
+/**
+ * A running session whose looks come only when `look` is called, its
+ * orders taken by `made`: the carrying itself, or the one a session
+ * holds, which keeps an order that stands (peer/order-stands.ts).
+ */
+function running(
+	made: typeof createOrderedCarrying = createOrderedCarrying,
+	over: Partial<OrderedCarryHost> = {},
+) {
 	const did: string[] = [];
 	const refused: string[] = [];
 	const looks: (() => void)[] = [];
 	const at = { idle: false };
-	const ordering = createOrderedCarrying({
+	const ordering = made({
 		session: () => "s-ordered",
 		idle: () => at.idle,
 		abort: () => did.push("abort"),
@@ -89,7 +97,8 @@ describe("an ordered carry waiting on a run", () => {
 		one.ordering.settled();
 		await settle();
 		expect(one.did, "nothing is carried from under a run").toEqual([]);
-		expect(one.waiting(), "it waits on a look again").toBe(2);
+		// A second look begun here would come later than the first was due.
+		expect(one.waiting(), "it waits on the look it had").toBe(1);
 
 		one.at.idle = true;
 		one.ordering.settled();
@@ -116,10 +125,27 @@ describe("an ordered carry waiting on a run", () => {
 		const ordering = one.ordering.order(ORDER);
 		await settle();
 
-		expect(one.did, "an earlier settle wakes no later wait").toEqual([]);
+		expect(one.waiting(), "an earlier settle passes no later look").toBe(1);
 		one.at.idle = true;
 		one.look();
 		await ordering;
+		expect(one.did).toEqual(["carry to tern", "close"]);
+	});
+
+	// A session holds the carrying that keeps an order which stands,
+	// and its settle is said to that one.
+	it("is woken through the carrying a session holds", async () => {
+		const one = running((host) =>
+			createOrderStanding({ ...host, kept: () => undefined }),
+		);
+		const ordering = one.ordering.order(ORDER);
+		await settle();
+		expect(one.waiting(), "it waits on a look").toBe(1);
+
+		one.at.idle = true;
+		one.ordering.settled();
+		await ordering;
+
 		expect(one.did).toEqual(["carry to tern", "close"]);
 	});
 });

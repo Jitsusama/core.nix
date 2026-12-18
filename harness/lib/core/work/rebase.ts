@@ -731,17 +731,26 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 		// abandon refuse to work at the exact moment they are needed.
 		//
 		// Both asked of one git, a line each: a carry asks this of every
-		// tree a session holds before it may leave.
-		const said = await ask(exec, treePath, [
+		// tree a session holds before it may leave. A git that doesn't
+		// answer is asked once more, since no answer reads as no rebase
+		// and a resting session is asked this once before it leaves.
+		const both = [
 			"rev-parse",
 			"--git-path",
 			"rebase-merge",
 			"--git-path",
 			"rebase-apply",
-		]);
+		];
+		const said =
+			(await ask(exec, treePath, both)) ?? (await ask(exec, treePath, both));
 		if (said === undefined) return false;
-		return said
-			.split("\n")
+		// Two paths under one git folder, so each is half the lines: that
+		// folder's own path may hold a line's end.
+		const lines = said.split("\n");
+		const half = Math.ceil(lines.length / 2);
+		const paths = [lines.slice(0, half), lines.slice(half)];
+		return paths
+			.map((path) => path.join("\n"))
 			.some(
 				(path) =>
 					path !== "" &&
