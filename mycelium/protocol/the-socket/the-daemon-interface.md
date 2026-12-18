@@ -65,13 +65,9 @@ to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session this node holds only as a relayed stub (`Presence`, see
 The Store) is listed too once its stub says `wants` or `looks`,
-and never before. Known wrong: no node as built lists one. The
-listing, the word a watch is given of such a row, and the passing
-on of a pick for one are switched off together, and stand so until
-a desk gives a row's choices back. It is listed as a session of
-the machine its `relayedFrom` names, never `here`, under the first
-name it lists that is an address or, where none is, its id. Its
-row says its
+and never before. It is listed as a session of the machine its
+`relayedFrom` names, never `here`, under the first name it lists
+that is an address or, where none is, its id. Its row says its
 `title`; its `state`, which is `unreachable` once the stub is
 marked out of reach, `ended` where it lives no more or says it
 parked, `busy` where it says so and `idle` otherwise; its
@@ -2087,12 +2083,19 @@ again: the process had gone, or the node's own read failed, which
 its log says with the error as the connection is taken up, once an
 hour for each socket and error with how many more went unsaid; a
 node still short of files reads the next no better. A process's
-name fails no such read, whatever bytes it holds. Where the node
-reads no start, as on a Mac, the number is taken at its word. Where
+name fails no such read, whatever bytes it holds. A Mac's kernel
+tells no start of a process. There the node reads the number the
+kernel gave that process alone, as it takes the connection up and
+again once the asker is judged, and holds the asker to it as to a
+start. The process keeps that number through each program it takes
+up, and no other bears it while the machine runs. Where a kernel
+tells neither, the process's number is taken at its word. Where
 a listing tells a machine's processes, as on a Mac, no fence's mark
 is read, so a process an agent left behind, below no pi and claimed
-by no session, is answered there as the person is, as its `carry`
-is; and a listing that told nothing refuses the person's own login
+by no session, is told from the person's only by the job it runs
+in (The Socket), and is answered as the person is where the kernel
+tells no job of the node's own process, as its `carry` is; and a
+listing that told nothing refuses the person's own login
 too, as of a `carry`, the refusal saying so and that asking again
 mends it where the listing that failed is the one read for a
 session's claim. `sessions` names 1 to 64 of them, each once, as
@@ -2171,8 +2174,10 @@ connection up, as the person's own `recall`'s must, and one that
 can't be is refused before any reader is run: in that recall's words
 for it, or, where no person works and it couldn't be as the asker
 was judged, in the one line above, since such a one speaks for no
-link there. Where the node reads no start, as on a Mac, and a person
-works, the number is taken at its word, as for that recall.
+link there. On a Mac the kernel's own number for the process stands
+in a start's place, as for that recall; where the node reads
+neither and a person works, the process's number is taken at its
+word.
 It is answered
 `{"Recalled": {"recalled", "unread", "unread_why"}}` by this machine's
 reader alone, in the shape and

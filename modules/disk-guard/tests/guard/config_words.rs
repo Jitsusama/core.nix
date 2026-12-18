@@ -116,3 +116,27 @@ fn a_declared_word_with_no_slash_is_taken_whatever_else_it_holds() {
         "a class's and a kind's names are read as declared"
     );
 }
+
+// A class's part is a word a reader sums the classes by, knowing none
+// of their paths: one word of the letters a to z, or none.
+#[test]
+fn a_class_s_part_is_one_word_of_small_letters_or_refused_naming_it() {
+    let taken = Config::parse(&class_saying(r#""part": "trees""#)).expect("a part of one word");
+    assert_eq!(taken.account.classes["a"].part, "trees", "as declared");
+    let unsaid = Config::parse(&class_saying(r#""for": "showing""#)).expect("a class of no part");
+    assert_eq!(
+        unsaid.account.classes["a"].part, "",
+        "none where none is declared"
+    );
+    for word in ["Trees", "work trees", "trees/kept", "tree-1", "tr\u{e9}es"] {
+        let config = class_saying(&format!(r#""part": "{word}""#));
+        let refused = Config::parse(&config).expect_err("a part that is no such word");
+        let named = format!("{word:?}");
+        for said in [r#"the part of the class "a""#, named.as_str(), "a to z"] {
+            assert!(
+                refused.contains(said),
+                "the refusal of {word} doesn't say {said}: {refused}"
+            );
+        }
+    }
+}

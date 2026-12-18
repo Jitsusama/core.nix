@@ -2084,9 +2084,17 @@ The lines are:
    spawn opens one: `pi` alone or `sh -c pi`, after at most `env` and
    `PI_SANDBOX` set to `fence` or `strict`, `PI_FENCE_DECLARED=1`,
    `PI_SCREEN=none`, a
-   `QUEST_WORKFLOW_FIRST_TEXT` reading as a prompt past any space, and
+   `QUEST_WORKFLOW_FIRST_TEXT` reading as a prompt past any space,
    `QUEST_WORKFLOW_AUTOLOAD_ID` and `QUEST_WORKFLOW_FIRST_WORDS` set to
-   a plain word. It reopens nothing, so no strict run of a session can
+   a plain word, `PI_FENCE_STAGE` set to an id as pi writes one, 32
+   lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 with a
+   dash between, `PI_REALM_CHOSEN_BY` set to a starter's word, a
+   lowercase letter and at most 31 more of lowercase letters, digits
+   and dashes, and `PI_SESSION_STAYS` set to one JSON object holding
+   `why`, a string on one line of 1 to 240 UTF-16 units with a letter
+   in it, at most `by` beside it, a string of 6 to 8 letters and
+   digits that is neither `person` nor `machine`, and no other key.
+   It reopens nothing, so no strict run of a session can
    come back looser through it; any other bare `pi` starts strict,
    since the login finds it on a path a session there may write. A
    carried session's arrival is told too, where it is word for word
@@ -2252,7 +2260,11 @@ The lines are:
     with the word as it was said and wakes no session, and a parked
     session's holder there wakes it for none of them. A far end from
     before `no_turn` keeps only the fields it knows, so there the
-    words take a turn as any do. A steer may be heard ahead of the
+    words take a turn as any do. Words that claim the person lose the
+    field at the socket that takes their steer (The Socket), so a far
+    end meets it on such words only where a node from before this
+    handed them on, and drops it there, its log counting it. A steer
+    may be heard ahead of the
     shares said before it, where nothing said between them keeps its
     place (see `Machine`), and an end pacing what it shares sends one
     ahead of the files it has yet to send (see `Want`). So a steer
@@ -2653,7 +2665,11 @@ The lines are:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. When a done file was written is the time it
+    wrote a refusal since. A machine another made says `timed` too of
+    a carry its node carried on that has ended: what the carry took,
+    as that node's timings keep it, in at most 768 bytes (Carrying a
+    Quest, How Long Each Act Took).
+    When a done file was written is the time it
     says, its `at`, where it names the session it is filed as and that
     time is no more than two seconds ahead of this machine's clock;
     one saying no such time, as an older harness writes it, was
@@ -3743,8 +3759,13 @@ The lines are:
     one of a unit whose cell `fences` says runs in `"strict"`, or says
     nothing of, only where its table opens it to every cell, however
     fenced, so a cell that reads strangers' text is told no more on
-    a worker machine than at home. A unit whose source says, under
-    `stays`, the unit's first part after its source is opened so
+    a worker machine than at home. A unit of `cells` or `machines`,
+    which the node lists of itself and no list names, is told
+    whatever `fences` says of it, as it is open to every cell at
+    home; a node from before this names one in `shut` where
+    `fences` says `"fence"` or `"none"`, and tells it where
+    `fences` says `"strict"` or nothing. A unit whose source says,
+    under `stays`, the unit's first part after its source is opened so
     too, and a line of it is told only where the node's judge of
     what leaves its machine shows each session the unit's second
     part names to be the realm's work
@@ -5686,7 +5707,28 @@ Three seams shape a link:
   dropped, and its machine leaves the realm's machines, the sessions it
   carried with it, since nothing names it to come back, until a line
   put back links it again; blank
-  lines and lines starting `#` are passed over, a last line with no
+  lines and lines starting `#` are passed over, all but a line's
+  note: a line starting `#` straight under a line is that line's
+  note where the second word after its `#` is `started` or
+  `stopped`, as `# NAME started WHEN`. A line with a note is named
+  afresh as its note changes, is laid or is taken away, and by no
+  other change to its file, so a file may keep a stopped machine's
+  line, its note saying so, and no change to another line dials it;
+  a line with no note is named afresh at any change to the file. A
+  comment under a line that says neither word is no note, as the
+  one a node's own file lays above the next machine's way. A line
+  the file says twice under two notes has none, and a note a read
+  caught part-way reads as a note changed. A note whose word is
+  `stopped`, as `# NAME stopped` and whatever its writer likes
+  after, says its line's machine is stopped, and a line found under
+  one isn't dialled: no `the links file FILE names WAY, dialled
+  now` is said of it, and the read that found it says once, for all
+  it found so, `the links file FILE notes N of the ways it names as
+  stopped, so each is left undialled until the note under its line
+  changes, a take names its machine or that machine's start is
+  said`; a note that comes to say `stopped`, or that says it with
+  other words after, does not name its line afresh, so nothing is
+  dialled at a stop. A last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
   or anyone may write, or that isn't a plain file, is refused, since
@@ -5800,10 +5842,12 @@ Three seams shape a link:
   book, so a node started again before its time dials it again, and a
   start it alone would take has it started again, as a start says. One a
   `--vias-file` line names is dialled again at the first read that
-  finds the file changed in any way, and one given by `--via` once the
+  finds the note under its line changed, or, where its line has no
+  note, the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line, or it reads stopped until the node starts again
-  or a take names it.
+  rewrites its note or its line, or says the start at the node's
+  own socket (a maker's word, The Socket), or the machine reads
+  stopped until the node starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. Either is dialled once more as a take asked of
@@ -5824,7 +5868,9 @@ Three seams shape a link:
   standing aside: once each is, no dial is on its way. A take the
   node passes on by itself is no such take, and dials none. While
   its way in goes on saying stopped, such a machine is dialled by no
-  ask but a take of it, and by no clock but the one wait after a
+  ask but a take of it, by no word but a start its provider's
+  program says of it at the node's own socket (a maker's word, The
+  Socket), and by no clock but the one wait after a
   node's start, below, which a way waits again where a rest of its
   machine's link ends with the way's word of it kept; a way whose
   word was not kept, as one given by `--via`, is dialled at once as
@@ -5879,15 +5925,29 @@ Three seams shape a link:
   afresh. A node that starts again and finds one kept doesn't dial
   that way as it starts, ahead of worker machines that are up. Its
   log says `WAY said earlier that its machine
-  is stopped (WORDS), which is kept, so it isn't dialled until the text
-  of the file that names it changes, a take names its machine or N
-  seconds on, whichever is first`, `gone` for one gone, with no word of
+  is stopped (WORDS), which is kept, so it isn't dialled until the note
+  under its line changes, or its file's text where the line has none,
+  a take names its machine or N seconds on, whichever is first`, `gone`
+  for one gone, with no word of
   a take, and says it so too of a way that waits this wait again as a
   rest of its machine's link ends, with the node never stopped;
   one said stopped reads stopped from then on the words kept. It is
   dialled once it is named afresh, as a take names it where it was
   said stopped, or N seconds on, 300 to 600 by its way so that such
-  ways are dialled one after another:
+  ways are dialled one after another, except that a way whose
+  line's note says its machine is stopped (above) waits no N
+  seconds and has no such log line: a node that starts leaves it
+  undialled, whatever its way said earlier, until its note says
+  something else, a take names its machine or that machine's start
+  is said at the node's own socket (a maker's word, The Socket). It
+  reads stopped meanwhile where a link over its way named its
+  machine before, on the words `the note under its line in the
+  links file says its machine is stopped`. What that gives up is
+  the dial below for such a line: a machine a hand starts while its
+  note says stopped is not dialled as a node starts, so that hand
+  says the start (`mycelium made --by WORDS -- PLACE started`) or
+  waits for whoever writes the file to change its note. Of the N
+  seconds:
   it may have been started again by a hand that left what names it
   as it was, and until that dial such a machine reads stopped though
   it runs. A stop nothing kept reads out of reach. A stop is ended by

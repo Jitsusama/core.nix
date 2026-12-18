@@ -2,13 +2,14 @@
 //! the machine's holds its session, joins it or tends it, and what
 //! that hold says of the window it is in and the terminals joined to
 //! it; and, on a list of the sessions, what that hold's scope uses
-//! and the bytes its session's log holds.
+//! and the bytes its session's log and work trees hold.
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
-use super::Shared;
 use super::asker::Processes;
+use super::{Shared, spares};
 use crate::record::Session;
 use crate::store::Store;
 use crate::{hold, mesh, store};
@@ -18,7 +19,8 @@ impl<S: Store> Shared<S> {
     /// a copy of each, and on each of this machine's that a hold of
     /// its own keeps, what that hold's scope uses as the kernel
     /// counts it ([`hold::uses::lay`]), with the bytes of its
-    /// session's log. It is read
+    /// session's log, and beside it what its work trees hold
+    /// ([`Self::trees_laid`]). It is read
     /// once the node's lock is let go and laid on the copies alone,
     /// so no session held, and nothing a watch or a link is told,
     /// ever bears it. A machine that tells no control group of a
@@ -27,6 +29,7 @@ impl<S: Store> Shared<S> {
         let mut sessions = self.lock().state.sessions();
         if let Processes::Folder(procs) = self.processes.kernel() {
             self.uses_laid(&mut sessions, procs);
+            self.trees_laid(&mut sessions);
         }
         sessions
     }
@@ -50,6 +53,19 @@ impl<S: Store> Shared<S> {
         hold::uses::lay(sessions, &self.machine, holds, procs, logged);
     }
 
+    /// Lays on each of `sessions` that says what its hold uses what
+    /// its work trees hold on this machine's disk, as its disk guard
+    /// last counted them ([`hold::uses::trees::lay`]): the trees the
+    /// broker's records name it a holder of, read and believed as a
+    /// judging of a run reads them ([`spares::recorded`]), on the
+    /// thread a reading is made on and only where one is made. No
+    /// tree is walked.
+    fn trees_laid(&self, sessions: &mut [Session]) {
+        let (runs, machine) = (Arc::clone(&self.runs), self.machine.clone());
+        let recorded = move || spares::recorded(&runs.trees, &machine);
+        hold::uses::trees::lay(sessions, &self.runs.trees.records, recorded);
+    }
+
     /// What each session `named` uses, by its id, as a list of the
     /// sessions says it ([`Self::sessions_listed`]): of this
     /// machine's that a hold of its own keeps alone, so a session
@@ -61,6 +77,7 @@ impl<S: Store> Shared<S> {
         sessions.retain(|session| named.contains(&session.id));
         if let Processes::Folder(procs) = self.processes.kernel() {
             self.uses_laid(&mut sessions, procs);
+            self.trees_laid(&mut sessions);
         }
         let used = |session: Session| Some((session.id, *session.uses?));
         sessions.into_iter().filter_map(used).collect()

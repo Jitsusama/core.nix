@@ -39,7 +39,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** The hosted repo the checkout maps onto, as a provider would claim it. */
-const world: RepoLocator = { key: "elsewhere:quay/world" };
+const wharf: RepoLocator = { key: "elsewhere:quay/wharf" };
 
 /** A body that satisfies the PR section conventions. */
 const BODY = composePrBody({
@@ -103,7 +103,7 @@ function recordingProvider(
 	const provider = stubProvider({
 		id: "elsewhere",
 		priority: 50,
-		claimRepo: () => world,
+		claimRepo: () => wharf,
 		capabilities: { authoring: { ...CAN_ONLY_PROPOSE, ...can } },
 		facets: {
 			...(diff === undefined
@@ -125,7 +125,7 @@ function recordingProvider(
 							provider: "elsewhere",
 							repo: request.repo,
 							id: "1",
-							label: "quay/world#1",
+							label: "quay/wharf#1",
 						},
 						title: request.title,
 						body: request.body,
@@ -207,7 +207,7 @@ describe("proposing through the tool", () => {
 		await offer(proposal);
 
 		expect(asked).toHaveLength(1);
-		expect(asked[0]?.repo.key).toBe(world.key);
+		expect(asked[0]?.repo.key).toBe(wharf.key);
 	});
 
 	it("still hands over the hosted repo on a call after the first", async () => {
@@ -222,7 +222,7 @@ describe("proposing through the tool", () => {
 		await offer(proposal);
 
 		expect(asked).toHaveLength(2);
-		expect(asked[1]?.repo.key).toBe(world.key);
+		expect(asked[1]?.repo.key).toBe(wharf.key);
 	});
 
 	// show_person keeps a session's own changes off the person's look list
@@ -351,7 +351,7 @@ describe("proposing through the tool", () => {
 
 			const answer = JSON.stringify(await offer(proposal));
 
-			expect(answer).toContain("quay/world#1");
+			expect(answer).toContain("quay/wharf#1");
 			expect(answer).toContain("size: 20 program, 100 test");
 			expect(answer).not.toContain(ASKED);
 		});
@@ -421,7 +421,7 @@ describe("proposing through the tool", () => {
 				priority: 50,
 				claimRepo: () => {
 					claims += 1;
-					return world;
+					return wharf;
 				},
 			}),
 		);
@@ -547,7 +547,7 @@ describe("proposing through the tool", () => {
 		await offer(proposal);
 
 		expect(asked).toHaveLength(1);
-		expect(asked[0]?.repo.key).toBe(world.key);
+		expect(asked[0]?.repo.key).toBe(wharf.key);
 	});
 });
 
@@ -645,7 +645,7 @@ describe("proposing before our own council has read it", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(
 			packageConfigPath(),
-			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
+			JSON.stringify({ sections: { review: { own: ["quay/wharf"] } } }),
 		);
 		const { provider, asked } = recordingProvider();
 		registerReviewProvider(provider);
@@ -675,7 +675,7 @@ describe("proposing before our own council has read it", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(
 			packageConfigPath(),
-			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
+			JSON.stringify({ sections: { review: { own: ["quay/wharf"] } } }),
 		);
 		const { provider, asked } = recordingProvider();
 		registerReviewProvider(provider);
@@ -718,7 +718,7 @@ describe("proposing before our own council has read it", () => {
 			packageConfigPath(),
 			JSON.stringify({
 				sections: {
-					review: { own: [{ repo: "quay/world", paths: ["home/corner"] }] },
+					review: { own: [{ repo: "quay/wharf", paths: ["home/corner"] }] },
 				},
 			}),
 		);
@@ -740,7 +740,7 @@ describe("proposing before our own council has read it", () => {
 		mkdirSync(dirname(packageConfigPath()), { recursive: true });
 		writeFileSync(
 			packageConfigPath(),
-			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
+			JSON.stringify({ sections: { review: { own: ["quay/wharf"] } } }),
 		);
 		const { provider, asked } = recordingProvider({
 			reviewersAt: "creation",

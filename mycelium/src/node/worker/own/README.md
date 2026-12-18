@@ -6,6 +6,24 @@ What `../own.rs` keeps apart from itself:
   the machine it left is still heard to say it: that word is let
   go, where the hold its process runs in and the node's book of
   starts say that machine relayed the arrival.
+- `first.rs`: one hold of a machine follows a newly laid harness
+  first. Of the holds that ask their start at once under one lay
+  only the first is named; the rest are refused with a mark,
+  `lay`, as waiting until its session is present from a program
+  begun since, and as stopped where it didn't come back. A first
+  that didn't come back is begun again on the harness laid before,
+  and no session names a harness in the node's store for itself.
+- `launched.rs`: what bounds a command a session names for its
+  own hold: the fence its node said of the hold, and its holder's
+  own words, read where the kernel shows them, which must tell it
+  a launcher and the login shell as a node's own start does. A
+  hold a hand began with its launcher in its command is named
+  none.
+- `lay.rs`: what the node keeps of the harness laid for its
+  sessions, beside its holds: which one its link names, which it
+  named before, held against nix's collection by a root of the
+  node's own, and the hold that went first on it with what became
+  of it.
 - `marks.rs`: the person's marks at a worker socket. A line is
   said typed only on the connection that holds its session's
   presence, marked unfenced always; a steer's mark is answered

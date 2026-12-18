@@ -728,6 +728,19 @@ Provider {
         };
     }
 
+    // A step into the desktop's or Slack's list marks every notice he missed as seen, with
+    // no key or click of his on any of them. Each mark made so is said in the journal,
+    // by what was marked and what did it, so an hour counts them until its road is cut
+    // (O3RDTN's design, 2026-12-18: nothing is marked by where he rests); the others
+    // are the keys staying in a session's window (keysMoved's reader) and an answer
+    // shown under the field (Agents.qml's talking).
+    function noticesSteppedInto(key) {
+        if (Notices.missed > 0)
+            console.info("Now: marked seen with no key or click of his: "
+                + `${Presented.quoted(key)} by the step into its list`);
+        Notices.seen();
+    }
+
     function waitingSaid(id, fill) {
         return filledIn((Words.of("on:waiting").said ?? {})[id] ?? id, fill);
     }
@@ -1945,7 +1958,7 @@ Provider {
             console.warn(`Now: no session held for look ${JSON.stringify(one.id)} to go to:`
                 + ` cell ${JSON.stringify(one.cell ?? null)}`
                 + ` (led by ${JSON.stringify(Looks.cellNamed(one))}),`
-                + ` quest ${JSON.stringify(one.quest ?? null)},`
+                + ` hypha ${JSON.stringify(one.quest ?? null)},`
                 + ` session ${JSON.stringify(one.session ?? null)}, the daemon says`
                 + ` ${JSON.stringify(Looks.cellGoes(one, cellsDaemon.held))},`
                 + ` ${moved ? "moved on" : "gone"}, heard by: ${heard}`);
@@ -2396,7 +2409,7 @@ Provider {
         if (told === null) {
             console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
                 + ` address ${Presented.quoted(one.address ?? null)},`
-                + ` quest ${Presented.quoted(one.quest ?? null)}`);
+                + ` hypha ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers,
                 { [one.id]: keeping({ failed: "nobody" }) });
             return;
@@ -2709,6 +2722,12 @@ Provider {
     function lookRow(one, now) {
         const say = forYouSaid(now);
         const waits = one.state === "waiting";
+        // One raised as a want that asks, or names a whole file with no words, ends with
+        // Put It Off (inside); the rest of those only show him something and end as he
+        // opens them, which dd on one says (ForYouClears.js).
+        const putsOff = waits && one.want !== undefined
+            && (one.asks || one.whole && one.text === "");
+        const shown = one.want !== undefined && !putsOff;
         const choices = lookChoices(one, now);
         const opens = lookOpens(one);
         // answerLook refuses an answer from outside in its own words and
@@ -2782,9 +2801,8 @@ Provider {
             stays: true,
             run: () => provider.settleLook(one, "cleared", waitingSaid("clearedHow", {}))
         }, Words.ending("verb:on:look:clear")))] : [],
-            waits && one.want !== undefined && (one.asks || one.whole && one.text === "")
-                ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
-                    ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
+            putsOff ? [putOffWant(one.want.address, `on:look:${one.id}`, one.besides
+                ? ForYouHolds.knownBeside(one) : Sessions.wantKnown(one.want.address))] : []),
             Words.verb(opens)));
         const row = member(Object.assign({
             thing: true,
@@ -2798,7 +2816,7 @@ Provider {
             drawer: () => provider.lookDrawer(one),
             verbs: inside,
             targets: inside
-        }, returns));
+        }, shown ? { unended: "shown" } : {}, returns));
         return row;
     }
 
@@ -4772,6 +4790,9 @@ Provider {
             key: key,
             // Only to read, a session's, as :filter reads it.
             forYou: { kind: "read", source: "sessions" },
+            // Its own Return clears it and nothing here is an ending, so d
+            // says which key does (ForYouClears.js).
+            unended: "returned",
             name: one.name,
             glyph: Words.glyph("on:waiting:ungiven"),
             hue: "muted",
@@ -5272,6 +5293,11 @@ Provider {
                 return;
             const there = ForYouKeys.windowsOwner(
                 Sessions.running.concat(Sessions.parked), moved.left);
+            // No key or click of his on its row brings it back, so the journal says
+            // each (noticesSteppedInto's reason).
+            if (cells.includes(there) || putOff.includes(there))
+                console.info("Now: marked back with no key or click of his: "
+                    + `${Presented.quoted(there)} by the keys staying in its window`);
             if (cells.includes(there))
                 provider.cellVisited(there, moved.at);
             if (putOff.includes(there))
@@ -6169,7 +6195,7 @@ Provider {
             operands: () => provider.latelyOperands(from, row),
             verbs: listed,
             targets: listed,
-            stepped: () => Qt.callLater(() => Notices.seen()),
+            stepped: () => Qt.callLater(() => provider.noticesSteppedInto(row.key)),
             // The desktop's lists the notices the screen shows, so the arrival
             // line steps aside while it's open (NoticeLine.js's up), each in
             // one place; Slack's, standing in while its daemon doesn't answer,
@@ -6214,7 +6240,7 @@ Provider {
             thing: true,
             verbs: listed,
             targets: listed,
-            stepped: () => Qt.callLater(() => Notices.seen()),
+            stepped: () => Qt.callLater(() => provider.noticesSteppedInto(row.key)),
             gathers: true,
             run: () => provider.launcher?.enter(row)
         });

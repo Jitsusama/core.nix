@@ -60,6 +60,7 @@
 import qs
 import Quickshell
 import QtQuick
+import "../HeardOf.js" as HeardOf
 import "Interfaces.js" as Interfaces
 // Bytes as decimal to three digits, "12.3 GB", as what's told to a session
 // says them; it's the launcher's one such reading, kept there for networks.
@@ -475,8 +476,7 @@ Provider {
         // The folder as the guard names it, "~/src/reef/target", as Joel reads it too.
         const about = (talk.said?.about ?? "").replace("{path}", holder.name || holder.path)
             .replace("{size}", HomeNetwork.bytes(holder.bytes, settings));
-        for (const session of Holders.owners(Sessions.running.concat(Sessions.parked),
-            holder)) {
+        for (const session of Holders.owners(Sessions.takingWords(), holder)) {
             const sided = Holders.talkSide(session.title,
                 agents?.standingOf(session.address)?.doing ?? "");
             // Its talk shows under the field as Agents' Talk shows one.
@@ -491,14 +491,14 @@ Provider {
                 state: () => provider.talked,
                 talks: talking?.talks,
                 heard: talking?.heard,
-                given: words => {
-                    const said = `${words.trim()} ${about}`;
-                    if (words.trim() !== "" && Sessions.talk(session.address, said)) {
-                        talking?.said(said);
-                        provider.talked = (talk.said?.sent ?? "")
-                            .replace("{name}", session.title);
-                    }
-                }
+                given: words => HeardOf.given(words, {
+                    talk: () => Sessions.talk(session.address, `${words.trim()} ${about}`),
+                    went: () => {
+                        talking?.said(`${words.trim()} ${about}`);
+                        provider.talked = (talk.said?.sent ?? "").replace("{name}", session.title);
+                    },
+                    stayed: () => { provider.talked = agents?.keptOnFoot(session.address) ?? ""; }
+                })
             }));
         }
         if (holder.ours) {

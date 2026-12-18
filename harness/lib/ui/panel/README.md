@@ -14,7 +14,11 @@ so its person may answer it from their list, but for a gate its
 guard keeps to its session's window, whose row offers no choice.
 And whose a panel is: it comes down once the call that asked is
 stopped, and an approval stands in its session's list until then,
-for its session to take back (`panel-standing.ts`). And what an
+for its session to take back, and is told to a call that may move
+to the background, so its job says what it waits on
+(`panel-standing.ts`). The approvals standing as a session ends are
+kept as its panels are closed, for the record a cut leaves of what
+its calls waited on (`stood-at-end.ts`). And what an
 approval leaves behind it: one entry in its session's file as it
 settles, saying which gate, how long it stood and by which road it
 was answered (`panel-answered.ts`).

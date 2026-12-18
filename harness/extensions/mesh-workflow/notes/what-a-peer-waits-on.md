@@ -40,7 +40,22 @@ ask. An ask raised over it is a want begun anew, with a start and an
 `id` of its own, and the answer is said again as it was once that
 ask ends; a session that asks anything else says that one first. An
 older harness, and a session reloaded onto this code and not yet
-restarted, says an answer with no `answer`. Each kind stands until it is
+restarted, says an answer with no `answer`.
+
+`unanswered`, present only as `true` and only on an `approval`
+that offers no `ask`, says the panel this want stood for went
+unanswered and was taken back: it marks the session and asks
+nothing new. Its session refuses calls that need a yes until the
+person is seen there, so a launcher lists the session as wanting
+them and rings nothing for the mark. It comes up under the `id`
+and `since` the panel's ask was said under and says no count,
+and it ends once the person is seen. An older harness, and a
+session reloaded onto this code and not yet restarted, says such
+a mark with no `unanswered`, as any approval; a reader that names
+an ask by its want and its count together then takes it under
+another name than the panel's.
+
+Each kind stands until it is
 settled, and while more than one stands, presence holds the
 one that has stood longest. The field is absent when nothing
 waits. The desktop reads it to mark a session that wants Joel, and

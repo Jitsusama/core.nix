@@ -312,7 +312,8 @@ const WHY_TONES = {
     heldEnded: "alert",
     disowned: "alert", startedDisowned: "alert", untaken: "alert", unbegun: "alert",
     startedUntaken: "alert", unowned: "alert", hosted: "alert", hostless: "alert",
-    unnamed: "alert", unworded: "alert", unviewable: "alert", unviewableHost: "alert"
+    unnamed: "alert", unworded: "alert", unviewable: "alert", unviewableHost: "alert",
+    holderUnlisted: "alert", holderUnplaced: "alert"
 };
 
 // Whether the foot says `why` plainly, as of a viewer opening or viewed;

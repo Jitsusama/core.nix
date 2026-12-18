@@ -89,6 +89,11 @@ a start waiting on one it couldn't take up under another id.
 support/supervised-children.ts is their fake units, roster and
 children, each child's traits set by the test that starts it; its
 children listen under the run's temp folder too, by their short names.
+child-spares.test.ts has the host keeping a warm spare, and
+child-spares-leaving.test.ts one leaving untaken: said with the why it
+gives, counted toward giving spares up unless it grew, and replaced;
+both share support/kept-spares.ts, a supervisor keeping spares on
+short clocks.
 child-policy.test.ts checks the policy file read as it changes: one
 named, all, a missing file and an unreadable one each moving nothing.
 child-hosting.test.ts puts the routes, supervisor and policy together

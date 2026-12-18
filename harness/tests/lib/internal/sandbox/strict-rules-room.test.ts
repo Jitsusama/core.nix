@@ -135,7 +135,7 @@ describe("the strict profile on a room", () => {
 			expect(beside, never.slice(top.length)).not.toContain(never);
 		}
 
-		// A grant of the folder above both, as World nodes grant /wharf,
+		// A grant of the folder above both, as Wharf nodes grant /wharf,
 		// splits the repository it holds (round 000022, A).
 		mkdirSync(join(trees, "a,b"));
 		const world = { ...place, grants: { read: [], write: [top] } };

@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
+use crate::guard::Guard;
+
 /// One package pi loads, and where it comes from.
 #[derive(Debug, Clone)]
 pub struct Package {
@@ -23,6 +25,9 @@ pub struct Package {
     /// The ref whose commit is installed in place of the branch's head,
     /// when the package follows one (follows.rs).
     pub follows: Option<String>,
+    /// What a swap of it waits on and is read by after, when the
+    /// package is guarded (guard.rs).
+    pub guard: Option<Guard>,
 }
 
 /// Whether `named` is a ref said whole: `refs`, then two names or more
@@ -97,6 +102,7 @@ impl Package {
             key,
             folder: None,
             follows: None,
+            guard: None,
         })
     }
 
@@ -214,6 +220,12 @@ impl Config {
                             "{other} is no ref for {url} to follow: say one whole, as text"
                         ));
                     }
+                };
+                // A guard that can't be read whole is refused, as a ref
+                // is: read as none, every swap would go unasked.
+                found.guard = match &package["guard"] {
+                    Value::Null => None,
+                    guard => Some(Guard::from_json(guard).map_err(|why| format!("{url}: {why}"))?),
                 };
                 Ok(found)
             })

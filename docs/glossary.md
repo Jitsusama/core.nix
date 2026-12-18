@@ -218,6 +218,7 @@ session's `seat`: prose and what is shown say machine and session.
 | Needs You For | what a session wants of Joel, said on it: an answer, a yes or an unblock | | `agents:wants` |
 | waiting mark | the person with a clock, in the alert's hue, that a session's row wears in place of its own mark while it waits on Joel, so a row cut narrow still says so | | `standing.rs`'s `glyph` and `hue`, `waitsOnJoel` |
 | put off | a want Joel set aside for an hour with Put It Off: it rings for nothing and leaves For You, and its session keeps the waiting mark in its own hue, lighting nothing above it, until the hour is up | | `putOff`, wants.rs's `PutOff` |
+| saved for later | a want Joel set aside with no hour: put off until he brings it back or it asks something new, whatever the clock says and however long its session is unheard; at most 64 at once, another being refused | | `later`, wants.rs's `NotNow` |
 | raising | one time a session asks Joel a thing: its harness counts each on, so an ask raised again is told from the one before it, from one raised over it and from one come up from beneath it, whatever the daemon names it | | `raised`, WantRaisings.js's `wantTold` |
 | turn | one round of a session's work, from the message or key that starts it to the answer it ends on | | `attention: "turn"`, for a mesh message that starts one at once |
 | peer | another session on the same machine, reached over the mesh | instance, swarm | |
@@ -277,6 +278,9 @@ session's `seat`: prose and what is shown say machine and session.
 | scratch folder | a hypha's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
+| package guard | the commands an account says of one pi package, which pi-packages asks before it moves the package's current version: whether the move restarts something the person meets, what it waits on, and how it went once made; not the disk guard | | `jitsusama.pi-packages.guards` |
+| host generation | the number a harness version names for the pi host its conversations can run in: a move between two versions that name the same one goes in with the person at the machine, where its hosts wait for them to leave before they restart, and one across two waits for that itself | host epoch, protocol version | `harness/host/generation` |
+| turned back | a pi package's current version put back where it was because its guard read the move as bad; the commit, and each that holds it, is taken by no update until one names it | rolled back, reverted | `turned-back/<commit>` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
 | background command | a command a session runs without waiting on it | background job | the `jobs` tool |
 | background work | a session's background commands, fleets and review rounds together | | `/jobs` |
@@ -698,6 +702,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | speed test | eero measuring the most the internet carries each way, from the gateway node | speedtest | `speedtest` |
 | traffic | how much data the machine's link, the home network, a node, a profile or a device moved | data usage | `usage`, `data_usage`, `wifi:carried` |
 | tally | the firewall's count of the machine's traffic by kind, each way: TCP, UDP, ICMP, other and forwarded, adding up to all a link carries, with what went through a VPN beside them | | `tally`, `/run/tally/counters.json` |
+| slice tally | the firewall's count of what each slice's programs sent and received, and each scope's or unit's in a slice, by the control group of each packet's socket: on a link that leaves the machine and, apart, here, on one that never does | | `slice-tally`, `/run/slice-tally/counters.json` |
 | read | one figure taken of a link at a moment, of those a spark draws, as WARP's Reads count and the internet's Last Read says when, apart from mail read | | `WarpSeen.js`'s samples |
 | profile | a group of devices eero lets through or holds off together | | `profiles` |
 | light | a node's status light, on or off and how bright | | eero's `led_on`, `led_brightness` |
@@ -728,6 +733,7 @@ now, and keep or stop keeping a folder.
 | store's holder | a kind of root that keeps paths in the Nix store from a collection, as a machine declares it, with who makes it and what for; never a holder alone, which is a folder | | `account.store.holders`, an account's `store`, a walk of step `store` |
 | disk's account | where a filesystem's room is, as the disk guard says it: its size and free room as read from the disk at the ask, and what each class holds, what keeps the store and what it's held to from what both guards kept; said in full wherever a person's account on a machine could be meant | | `disk-guard account`; a record of kind `disk-account`, keyed `disk-account:<mount>`, which the `disk-account` daemon serves |
 | class | a named share of a disk's account, counted by what only it holds and what it shares: a kind of folder a machine declares, with who makes it and what for, or one of the two the disk guard names itself, swap files and what is in no class | | `account.classes`; `classes` in what `disk-guard account` answers |
+| part of a disk | which share of a machine's disk a class says it is, by one word its machine declares, so a reader that knows none of the machine's paths sums the classes by it; Omnipotus's part is another thing | | a class's `part`, `account.json` |
 | ledger | the disk guard's record of what held each filesystem over two days, so a holder says how much it grew | history | `ledger.json`, a holder's `grew` |
 | keep | Joel telling the disk guard never to clear a folder, with his reason | pin, protect, exclude | `disk-guard keeps` |
 | clear | the disk guard removing builds, caches and waste it may, as a band allows or at once when Joel asks | purge, wipe | `disk-guard clear` |
@@ -823,6 +829,7 @@ The words core.nix is built from. Never a launcher place.
 | terminal kit | the library every Rust command builds on for its shared flags, ink, layout, help, errors and exit codes | | `modules/terminal-kit/` |
 | subject hubs | the library cadence and pain-points read the mycelium's hubs through, each a subject's cells, and keep each need they put to one | | `modules/subject-hubs/` |
 | crate reach | which of core's Rust crates read which, by their manifests' paths, so merge-net and a gate's replay judge alike what main moved beside a change | | `modules/crate-reach/` |
+| crate source | the files one of core's Rust crates is built from, cut from `modules/` so each crate it reads by path lies where its manifest says, said once for every crate's package | | `modules/crate-source/` |
 | colour | what a colour means in the theme, such as the accent, apart from a screen's colours | colour role | `jitsusama.theme.colours`, a theme file's `[colours]` |
 | face | one of the theme's typefaces, named by its kind: mono, sans, serif or script | typeface | `jitsusama.theme.font` |
 | serif face | the theme's serif: italic, the desktop's voice, what the launcher says to Joel; upright, the words to read beside a mono name | voice face | `jitsusama.theme.font.serif`, `Theme.serif` |

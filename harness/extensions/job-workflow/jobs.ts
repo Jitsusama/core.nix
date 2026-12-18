@@ -40,6 +40,17 @@ export interface JobEntry {
 	readonly startedAt: number;
 }
 
+/**
+ * The state a job whose work is under way is said in: what it waits
+ * on, where its call stands at an approval panel, and `running`
+ * otherwise. A registry carried from older code holds specs that say
+ * nothing of what they wait on.
+ */
+export function runningState(spec: JobSpec): string {
+	const waits = typeof spec.waitsOn === "function" ? spec.waitsOn() : undefined;
+	return waits ?? "running";
+}
+
 /** A running job handed to another process, as that process takes it up. */
 export interface CarriedJob {
 	readonly id: string;

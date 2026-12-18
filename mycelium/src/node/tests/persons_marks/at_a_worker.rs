@@ -182,6 +182,22 @@ async fn a_connection_that_holds_no_presence_lays_no_mark_and_is_told_none_of_a_
     assert_eq!(answer, none_of("WasTyped"), "wanted no mark laid by it");
 }
 
+// That the person's keys went to a cell is a word of the node's own
+// socket alone, which the portal says on the machine the person sits
+// at: a session on a worker machine can't vouch for itself with it.
+#[tokio::test]
+async fn keys_said_handed_to_a_cell_are_no_word_of_a_worker_socket() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = skiff_worker_machine(dir.path(), &Memory::default());
+    let ask = json!({"Keyed": {"address": SESSION.1, "machine": "skiff"}});
+    let answer = asked_alone(&machine, ask).await;
+    let why = answer["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with("not an ask of the worker socket"),
+        "wanted keys said handed on read as no word of a worker socket: {answer}"
+    );
+}
+
 // The link's half is its end's: a steer the person asks at home
 // crosses the link to the machine its session runs on, and that
 // link's end writes it into the inbox, apart from the node. So the

@@ -395,7 +395,11 @@ fn may_merge_with(
         return ExitCode::FAILURE;
     }
     let said = &ready::writers::lent::beside(said);
-    let merges = |marked| ready::stands::merges(commit, files, said, marked);
+    let merges = |marked| {
+        let answer = ready::stands::merges(commit, files, said, marked);
+        ready::pull::beside(commit, main, files);
+        answer
+    };
     let yes = |marked| ready::pull::host::then(commit, || merges(marked));
     ready::stands::yes(commit, &|| draft.then(&own, &yes))
 }

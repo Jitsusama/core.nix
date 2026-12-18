@@ -11,7 +11,7 @@
  * registry is shared across independently-loaded extension
  * packages: guardians registered from `agentic-harness.pi`
  * and from downstream packages (e.g. a personal package's
- * World guardians) all show up in one panel.
+ * own guardians) all show up in one panel.
  *
  * Hosted outcomes are kept in session slots, so one conversation never
  * displays another's last invocation. They survive reload and are released

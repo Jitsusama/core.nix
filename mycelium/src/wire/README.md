@@ -44,6 +44,9 @@ What `../wire.rs` keeps apart from itself for its length:
   the node's answer.
 - `draft.rs`: a message as a client writes it, for the node to give
   its id and time.
+- `end.rs`: a held session ended for good, as whoever may end it
+  asks a node, and as the node of its starter's machine asks for
+  that cell.
 - `end_orphan.rs`: what a client from before asks to end a held
   session for the cell that led its ended starter, read and refused.
 - `entries.rs`: what is asked of a session's entries and of a recall,
@@ -56,9 +59,9 @@ What `../wire.rs` keeps apart from itself for its length:
   its sessions are stuck on.
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
-- `hypha.rs`: a quest as the node that holds it answers an ask for
-  it, and as a node's own socket says one a machine beside it
-  answered; one document of it as that answer says it, whole, kept
+- `hypha.rs`: a quest as a node is asked for it, as the node that
+  holds it answers, and as a node's own socket says one a machine
+  beside it answered; one document of it as that answer says it, whole, kept
   or a piece, the ask for a piece, and who asked over a link with
   how that is read; where a node keeps the quests it shares, as it
   says among the folders it was started with; and the hyphae a node
@@ -106,6 +109,8 @@ What `../wire.rs` keeps apart from itself for its length:
   wire's own such an ask names its view by.
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
+- `orchestrates.rs`: what a session says it orchestrates, which a
+  node answers and keeps nothing of.
 - `passed.rs`: a pick passed on: what the end of a node's link
   with the machine a pick was made on hands that node, for a
   session living on another machine again, read whatever its shape
@@ -145,8 +150,16 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
-- `sensed_within.rs`: what a cell asks to be told once a record of
-  its own has moved, or once its wait has passed.
+- `sense.rs`: what a receptor found its units hold, and what a
+  place that is no cell asks to sense of the node itself.
+- `sensed_within.rs`: what a cell asks to be told of what it
+  senses: at once, once a record of its own has moved, or once its
+  wait has passed.
+
+- `secret.rs`: a secret's value on its way to the one command the
+  person approved for it, and the bounds it is held to.
+- `senseable.rs`: the ask for what may be sensed on a machine, and
+  the session that asks it, where one does.
 - `sessions_on.rs`: a machine's own sessions as its node says them
   to another machine's, each cut to who it is, how it stands, kinds
   and instants, the word said in place of what no reader takes, the
@@ -160,7 +173,8 @@ What `../wire.rs` keeps apart from itself for its length:
   said in a terminal, and the ask a node takes to ask it of another
   machine.
 - `start.rs`: a program to start held, and where, as a client or a
-  node asks it of a node, and the title a start may name.
+  node asks it of a node, the title a start may name, and a start
+  as the node that placed it relays it to the machine it starts on.
 - `started.rs`: a program started held, as a node answers the start
   that began it, the words a link's end opens with where a
   carried session's arrival started nothing, and what a node's book
@@ -170,6 +184,8 @@ What `../wire.rs` keeps apart from itself for its length:
   such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
+- `take.rs`: a signed build a machine is asked to take, as a client
+  or the end of a link asks it of a node.
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.

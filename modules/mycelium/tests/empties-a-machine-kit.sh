@@ -67,12 +67,22 @@ cat "$node" >>"$WORK/bin/mycelium"
 chmod +x "$WORK/bin/sleep" "$WORK/bin/mycelium"
 
 # A clock a case may put ahead: asked the second, it answers that of
-# the true clock and as many more as `ahead` holds; asked anything
-# else it is the true clock.
+# the true clock and as many more as `ahead` holds. The millisecond
+# clock between looks stands still unless a case says how much time
+# passed by the asking of a particular carry. Other reads are real.
 clock=$(command -v date)
 printf '#!%s\n' "$BASH" >"$WORK/bin/date"
 cat >>"$WORK/bin/date" <<EOF
-if [[ "\$*" == "-u +%s" && -s "\$WORK/ahead" ]]; then
+if [[ "\$*" == "-u +%s%3N" ]]; then
+	millis=10000
+	if [[ -s "\$WORK/between" ]]; then
+		read -r quest spent <"\$WORK/between"
+		if [[ -d "\$WORK/arrivals/\$quest" ]]; then
+			millis=\$((millis + spent))
+		fi
+	fi
+	echo "\$millis"
+elif [[ "\$*" == "-u +%s" && -s "\$WORK/ahead" ]]; then
 	now=\$("$clock" -u +%s)
 	ahead=\$(cat "\$WORK/ahead")
 	echo \$((now + ahead))

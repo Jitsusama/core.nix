@@ -56,6 +56,20 @@ export const GUARDS = {
 		defaultMode: "redirect",
 		groups: ["git"],
 	}),
+	// The list is the machine's, told in its config, and a machine that
+	// tells none never has this fire. Where it tells one, a commit it
+	// lets through is refused at the push or lands on a public remote
+	// holding what the list names, so no mode set for a session, a group
+	// or every guard lifts it: the machine's config alone takes it away.
+	publicCommit: declare({
+		name: "public-commit",
+		class: "form",
+		description:
+			"Refuses a commit bound for a remote its machine says is public for what the machine's list names in its message, the lines it adds or its paths",
+		defaultMode: "block",
+		groups: ["git"],
+		pinned: true,
+	}),
 	history: declare({
 		name: "history",
 		class: "safety",
@@ -91,8 +105,8 @@ export const GUARDS = {
 		name: "world-push-hooks",
 		class: "form",
 		description:
-			"Refuses a push of World with --no-verify, which skips dev's pre-push checks",
-		// A push reaches everyone on World, and there is one right form:
+			"Refuses a push of a heavy checkout with --no-verify, which skips its pre-push checks",
+		// A push reaches everyone on that checkout, and there is one right form:
 		// the same push without the flag.
 		defaultMode: "block",
 		groups: ["git"],

@@ -20,8 +20,8 @@ import {
 	createOrderedCarrying,
 	type OrderedCarry,
 	type OrderedCarrying,
-	refuseInHandover,
 } from "../../../extensions/mesh-workflow/ordered-carry.ts";
+import { refuseInHandover } from "../../../extensions/mesh-workflow/peer/refusal-written.ts";
 import { isAutomatedText } from "../../../lib/internal/automated.ts";
 import { handoverOf } from "../../../lib/internal/carry/handover.ts";
 import { refusedFileOf } from "../../../lib/internal/carry/ordered.ts";

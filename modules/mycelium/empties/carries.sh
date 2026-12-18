@@ -34,6 +34,11 @@ arriving_within=3600
 out=()
 declare -A out_address=() out_quest=() out_began=() out_before=()
 declare -A out_waited=() out_bound=() out_under=()
+
+# The end of the last look in milliseconds, and the carries asked
+# since then, whose own waits began later.
+look_ended=""
+declare -A newly_out=()
 # The quests whose carry was asked with no gift: one that ended,
 # which this machine shares no longer (a-machine.sh). No arrival's
 # file comes here of such a quest, so its sessions are read back by
@@ -133,6 +138,7 @@ asks_carry() {
 # it was asked.
 goes_out() {
 	out+=("$1")
+	newly_out[$1]=1
 	out_address[$1]=$2 out_quest[$1]=$3 out_before[$1]=$4 out_began[$1]=$5
 	out_waited[$1]=0 out_bound[$1]=$within out_under[$1]=""
 	out_until[$1]="" out_said[$1]="" out_why[$1]=""
@@ -318,6 +324,27 @@ rests() {
 	fi
 }
 
+# Giving and asking more carries can take the whole time between
+# looks. Wait only what remains, or the full pace before the first
+# look and where the clock went back.
+wait_for_look() {
+	local pace=$1 spent=0 now left delay
+	if [[ -n "$look_ended" ]]; then
+		now=$(date -u +%s%3N)
+		spent=$((now - look_ended))
+	fi
+	if ((spent <= 0)); then
+		sleep "$pace"
+		newly_out=()
+	else
+		left=$((pace * 1000 - spent))
+		if ((left > 0)); then
+			printf -v delay '%d.%03d' "$((left / 1000))" "$((left % 1000))"
+			sleep "$delay"
+		fi
+	fi
+}
+
 # One look at each carry out, and at each kept for an order that
 # stands: after a second while one of those out has been looked at
 # for under two minutes, and after five else. The
@@ -329,12 +356,20 @@ looks() {
 	for id in "${out[@]+"${out[@]}"}"; do
 		((out_waited[$id] >= 120)) || pace=1
 	done
-	sleep "$pace"
+	wait_for_look "$pace"
 	listed=$(listed sessions 2>/dev/null)
 	look_judged="" look_back=" "
 	for id in "${out[@]+"${out[@]}"}" "${standing[@]+"${standing[@]}"}"; do
-		looks_at "$id" "$pace" "$listed"
+		# An early look can find a new carry home, but the time
+		# before it was asked cannot spend its bound.
+		if [[ -n "${newly_out[$id]-}" ]]; then
+			looks_at "$id" 0 "$listed"
+		else
+			looks_at "$id" "$pace" "$listed"
+		fi
 	done
+	newly_out=()
+	look_ended=$(date -u +%s%3N)
 }
 
 # One look at the carry of an id, a pace of seconds after its last,
@@ -471,7 +506,7 @@ ends_one() {
 	fi
 	whole="not read, since no folder of arrivals was named"
 	if [[ -n "${ungiven[$quest]-}" ]]; then
-		whole="none comes of a quest this machine shares no longer, so it is read back"
+		whole="none comes of a hypha this machine shares no longer, so it is read back"
 		whole+=" by the list alone"
 		brought=(ended)
 	elif [[ -n "$arrivals" ]]; then
@@ -559,7 +594,7 @@ ends_one() {
 	ended)
 		# Nothing of it is one that may be needed: a quest's end takes
 		# its scratch away where it ended, so none was there to stay.
-		say "of $address's scratch no row is kept: its quest ended, which takes its" \
+		say "of $address's scratch no row is kept: its hypha ended, which takes its" \
 			"scratch away where it ended"
 		;;
 	*)

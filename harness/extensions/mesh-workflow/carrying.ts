@@ -88,6 +88,7 @@ import {
 } from "../../lib/internal/carry/current-code.ts";
 import { fenceKindOf } from "../../lib/internal/carry/fence.ts";
 import { handoverOf, readHandover } from "../../lib/internal/carry/handover.ts";
+import { leavingHere } from "../../lib/internal/carry/leaving-here.ts";
 import { tellOfBehind } from "../../lib/internal/carry/left-behind.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
 import {
@@ -135,6 +136,7 @@ import {
 	stopwatch,
 	timedAct,
 } from "../../lib/internal/carry/timings.ts";
+import { treeHands } from "../../lib/internal/carry/tree-hand.ts";
 import {
 	type CarryHold,
 	carryNeverLeft,
@@ -602,23 +604,13 @@ async function carriedOut(
 		from,
 	);
 	if (late !== undefined) throw new Error(`${late}.`);
-	// Before its log is carried, so the session reads it where it arrives,
-	// and taken back where the carry doesn't go or is found never to have left.
+	// Read as its trees pack and said before its log goes, so it is read
+	// where it arrives; taken back where the carry is found not to have gone.
 	return toldWhatStays(
-		{
-			exec: spawnExec(),
-			trees: goesWith(gathered),
-			start: gathered.start,
-			room: roomShared(),
-			to,
-			here: thisMachine(),
-			folder: ctx.sessionManager.getCwd(),
-			loose: places.loose,
-			scratch: scratchHere(quest, going.takes),
-		},
+		leavingHere(gathered, going, quest, ctx.sessionManager, places.loose),
 		places.note,
-		async (didntGo) => ({
-			file: await carriedOnceTold(ctx, going, places, gathered, handover),
+		async (didntGo, tell) => ({
+			file: await carriedOnceTold(ctx, going, places, gathered, handover, tell),
 			didntGo,
 		}),
 		await tellOfMoved(gathered, leavingFrom(places).home, places.note),
@@ -626,9 +618,9 @@ async function carriedOut(
 }
 
 /**
- * The rest of a carry, once its session is told what stays unsaid:
- * what else it is told, its work carried and written, and what stayed
- * said on its screen.
+ * The rest of a carry, once what stays unsaid is being read: what else
+ * its session is told, its work carried and written, what stays said by
+ * `tell` before its log goes, and what stayed said on its screen.
  */
 async function carriedOnceTold(
 	ctx: CarriedContext,
@@ -636,6 +628,7 @@ async function carriedOnceTold(
 	places: CarryingPlaces,
 	gathered: Gathered,
 	handover: Act,
+	tell: () => Promise<void>,
 ): Promise<string> {
 	const { to } = going;
 	const { id, quest } = gathered;
@@ -658,7 +651,7 @@ async function carriedOnceTold(
 	const carried = await timedAct(
 		Date,
 		(timed) => keepTiming(WHO, handover, timed),
-		(watch) => carryWatched(ctx, gathered, places, watch, going, harness),
+		(watch) => carryWatched(ctx, gathered, places, watch, going, harness, tell),
 	);
 	// What stays now: its quest's trees left here, one of those refused
 	// as it was carried, and a skipped tree: on no branch, gone from
@@ -746,7 +739,8 @@ interface Gathered extends Pick<Along, "left" | "placed"> {
 
 /**
  * Carries the session `id` into `quest`'s handover with the trees and
- * notes gathered for it, each step on `watch`, naming `harness` if any.
+ * notes gathered for it, each step on `watch`, naming `harness` if any,
+ * what stays said by `tellsFirst` once its trees are packed.
  */
 async function carryWatched(
 	ctx: CarriedContext,
@@ -755,6 +749,7 @@ async function carryWatched(
 	watch: Stopwatch,
 	going: Going,
 	harness: RanBehind | undefined,
+	tellsFirst: () => Promise<void>,
 ) {
 	const sessions = ctx.sessionManager;
 	const file = sessions.getSessionFile();
@@ -778,6 +773,7 @@ async function carryWatched(
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
 		room: roomLeftFor(going.to, roomShared()),
+		hands: treeHands(spawnExec()),
 		...laysFor(going, thisMachine()),
 		...rollsFor(sessions, going.to, going.takes),
 		// A snapshot git reads no tree in stays here and keeps nothing back.
@@ -792,6 +788,7 @@ async function carryWatched(
 		// saying why.
 		whole: true,
 		watch,
+		tellsFirst,
 		...(places.notBefore === undefined ? {} : { notBefore: places.notBefore }),
 	});
 }

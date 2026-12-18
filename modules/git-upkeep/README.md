@@ -53,9 +53,11 @@ can make it, is passed by too, which is a night lost and not yet mended.
 A build there is a cargo, a rustc, a `nix build`, the lock of what keeps a Mac's node
 up, or any `nix` command root runs, which is how a machine's own update shows to the
 account. That last is wider than a build, as a deletion from the store is one too, and
-it has no bound in time. A bar met part way through a night ends the rest of it with
-no later try, so a root's nix that runs often cuts nights short: the nights' lines
-say `barred by` and after how many repositories, which is the figure to watch.
+it has no bound in time. A bar met part way through a run ends that run, and the job is
+taken up again at the next of the night's tries still due, as night-shift does on
+Linux: the repositories already kept need nothing then, so it goes on from where the
+bar met it. One met after the last try at 05:49 ends the night. Each run's line says
+`barred by` and after how many repositories, which is the figure to watch.
 
 ## Reading a Night
 

@@ -22,10 +22,13 @@
 //! session's machine out of reach, is answered there
 //! (`steer_asked/unreached.rs`). And what a steer asked there bears
 //! of the surface its client says asks it (`steer_asked/surfaced.rs`).
+//! And what a cleared answer bears and grants as it is told
+//! (`steer_asked/cleared.rs`).
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
+mod cleared;
 mod no_steer;
 mod passed;
 mod surfaced;
@@ -450,6 +453,44 @@ async fn a_line_the_persons_own_login_says_typed_bears_the_word_as_the_node_lays
         line.get("from"),
         Some(&json!("joel")),
         "wanted the steer's own words left as they were said beside it"
+    );
+}
+
+// A typed line claims the person, so a `no_turn` a program put
+// beside it changes nothing: the node drops the field, lays the
+// word and who asked as it does of any typed line, and its log
+// counts the field under the surface it proved.
+#[tokio::test]
+async fn a_typed_line_saying_no_turn_is_told_typed_without_it_and_the_log_names_its_surface() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let mut said = typed_words();
+    said["no_turn"] = json!(true);
+    let answer = answered_telling(&skiff, ADDRESS, Some("launcher"), said).await;
+    assert_eq!(
+        answer,
+        json!({"Ok": {"Steered": {"machine": "skiff", "surface": "launcher"}}}),
+        "wanted the typed line told, its surface proved"
+    );
+    let line = line_told(&dir);
+    assert_eq!(
+        (
+            line.get("no_turn"),
+            line.get("typed"),
+            &line["asked"]["surface"]
+        ),
+        (None, Some(&json!(true)), &json!("launcher")),
+        "wanted the line typed, asked by the launcher and saying nothing of no turn: {line}"
+    );
+    let dropped = format!(
+        "`no_turn` dropped from words that claim the person: a steer to {ADDRESS}, asked by \
+         launcher, keeps its turn and its waking"
+    );
+    assert_eq!(
+        crate::lines::said_holding("`no_turn` dropped"),
+        [dropped],
+        "wanted the log to count the field once, naming the surface that asked"
     );
 }
 

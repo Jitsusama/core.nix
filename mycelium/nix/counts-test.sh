@@ -678,6 +678,13 @@ trees
 now_put src/b.rs "// On 1 December 2026 it held."
 was_put src/a.rs "// On 1 December 2026 it held."
 against passes "" "and one only moved passes, held to main's"
+# The pages a person reads, whose time words and long lines are held
+# as sums to main's pages: cases of their own, in a file of their own,
+# and then those of the pages' reader, under this bash and this awk.
+# shellcheck source=nix/counts-pages-cases.sh
+source "$(dirname "${BASH_SOURCE[0]}")/counts-pages-cases.sh"
+"${shell}" "$(dirname "${BASH_SOURCE[0]}")/pages-test.sh" "$(dirname "${counts}")/pages.sh" \
+  "${shell}" || failed=1
 # A suppression's count above main's: refused where the tree's reader
 # is main's own, as the gate refuses it, and where the tree brings no
 # reader; said and left to the gate where the tree brings another,

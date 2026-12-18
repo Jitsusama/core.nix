@@ -13,7 +13,12 @@
 //! the unit a machine declares is that label, and the asker is
 //! proved the process launchd itself started under it
 //! ([`launchds_job`]), which a process another left behind can't
-//! be, though launchd is given it and it runs the same program.
+//! be, though launchd is given it and it runs the same program;
+//! and the one launchd itself says it runs as that label, which a
+//! job begun under another label can't be, whatever label was laid
+//! in its memory. Its program is told there by the name the kernel
+//! gives its file, which for a file a store keeps under two names
+//! may be the store's own link to it ([`names_its_program`]).
 //!
 //! One word of a sprout's is proved by less: `command`, which the
 //! `mycelium sprout` command says where the person asks and no
@@ -30,9 +35,10 @@
 //! holds can set itself in that unit and run that program.
 
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use super::unit::job;
+use super::unit::{job, launchd};
 use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
@@ -332,6 +338,31 @@ fn same_program(found: &Path, leads: &Path, proves: &ProvesSurfaces) -> Result<(
     ))
 }
 
+/// The folder a store keeps one name in for each file it holds, so
+/// that files alike are one file under two names.
+const LINKS: &str = ".links";
+
+/// That `found`, the name a Mac's kernel gives the file an asker
+/// runs, names the file `leads` does; else both.
+///
+/// A file with two names is told by whichever the kernel last found
+/// it by, so the declared program may be named as the store's own
+/// link to it. That name is taken only where it lies in a folder
+/// [`LINKS`] of a folder the program lies under and is the same
+/// file: a name anywhere else is one the asker could have laid
+/// where its own program was, after it began.
+fn names_its_program(found: &Path, leads: &Path, proves: &ProvesSurfaces) -> Result<(), String> {
+    let kept = |folder: &Path| found.parent() == Some(&folder.join(LINKS));
+    let one_file = || match (fs::symlink_metadata(found), fs::metadata(leads)) {
+        (Ok(found), Ok(leads)) => found.dev() == leads.dev() && found.ino() == leads.ino(),
+        _ => false,
+    };
+    if leads.ancestors().skip(1).any(kept) && one_file() {
+        return Ok(());
+    }
+    same_program(found, leads, proves)
+}
+
 /// Why a word is dropped of an asker the kernel tells nothing of.
 const UNTOLD: &str = "this machine's kernel tells nothing of its asker, as it tells nothing of a \
                       process that has ended";
@@ -341,12 +372,15 @@ const LABEL_LONGEST: usize = 255;
 
 /// That process `pid` is the job `proves` names, on a machine whose
 /// kernel keeps no control groups and tells what [`job`] reads, its
-/// tools under `root`: it runs the declared program; its own memory
+/// tools under `root`: it runs the declared program, by either name
+/// a store keeps of it ([`names_its_program`]); its own memory
 /// holds the declared label, read only once the program is proved,
-/// since a process writes its own; and launchd itself started it,
-/// which no process another left behind can say. All three are told
-/// of one process, the kernel's own number for it read again after
-/// them. Else why it isn't.
+/// since a process writes its own; launchd itself started it, which
+/// no process another left behind can say; and launchd itself names
+/// it as the process it runs as that label, which no job begun
+/// under another can say. All four are told of one process, the
+/// kernel's own number for it read again after them. Else why it
+/// isn't.
 fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), String> {
     let declared = &proves.unit;
     let told = job::told(root, pid).ok_or(UNTOLD)?;
@@ -354,7 +388,7 @@ fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), St
     let found = told.program.as_deref().ok_or(
         "the program its asker runs couldn't be read: this machine's kernel tells nothing of it",
     )?;
-    same_program(found, &leads, proves)?;
+    names_its_program(found, &leads, proves)?;
     let said = |label: &&str| {
         (1..=LABEL_LONGEST).contains(&label.len())
             && label.chars().all(|letter| letter.is_ascii_graphic())
@@ -388,6 +422,21 @@ fn launchds_job(root: &Path, pid: i32, proves: &ProvesSurfaces) -> Result<(), St
                  asker"
                     .to_owned(),
             );
+        }
+    }
+    match launchd::runs(root, declared) {
+        Some(runs) if runs == pid => {}
+        Some(_) => {
+            return Err(format!(
+                "its asker holds launchd's label {declared}, which this machine declares as \
+                 proving its surfaces, but launchd runs another process as that label"
+            ));
+        }
+        None => {
+            return Err(format!(
+                "launchd names no process that it runs as {declared}, which this machine \
+                 declares as proving its surfaces"
+            ));
         }
     }
     let again = job::told(root, pid).map(|again| again.unique);

@@ -31,10 +31,15 @@ shopt -s inherit_errexit
 # says of that machine, keeping beside it (`told`) what the node
 # asked says of that session's carry, which alone says why one was
 # refused. Where that machine no longer answers, nothing is read.
+# With a session id after `sessions`, only its hypha is wanted.
 listed() {
-	local list key=Sessions there=""
+	local list there
 	if [[ "$1" == machines ]]; then
-		key=Machines
+		if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
+			! jq -e '.Ok.Machines | type == "array"' >/dev/null 2>&1 <<<"$list"; then
+			say "the node's list of $1 can't be read, so nothing more is asked" >&2
+			return
+		fi
 	else
 		if ! there=$("${asks[@]}" sessions --on "$from" -o json </dev/null) ||
 			! jq -e '.Ok.SessionsOn | type == "array"' >/dev/null 2>&1 <<<"$there"; then
@@ -42,21 +47,29 @@ listed() {
 				"so nothing more is asked" >&2
 			return
 		fi
-	fi
-	if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
-		! jq -e --arg key "$key" '.Ok[$key] | type == "array"' \
-			>/dev/null 2>&1 <<<"$list"; then
-		say "the node's list of $1 can't be read, so nothing more is asked" >&2
-		return
-	fi
-	if [[ -n "$there" ]]; then
-		list=$(jq -cn --arg from "$from" '
-			input as $told | input.Ok.SessionsOn as $there
-			| ($told.Ok.Sessions | map(select(.machine? == $from))) as $cut
-			| $told | .Ok.Sessions = (.Ok.Sessions - $cut) + [$there[] | objects | . as $one
-				| .told = {carry: ([$cut[] | select(.id == $one.id)
-					| (try .presence.carry catch null)][0] // null)}]' \
-			<<<"$list"$'\n'"$there")
+		# Read both answers together to parse the realm's list once. Keep
+		# the session's current hypha on every machine and the id itself:
+		# a carry may have been heard of before its hypha was.
+		if ! list=$(
+			{
+				printf '%s\n' "$there"
+				"${asks[@]}" "$1" -o json </dev/null
+			} | jq -ces --arg from "$from" --arg id "${2-}" '
+				select(length == 2 and (.[1].Ok.Sessions | type == "array"))
+				| .[0].Ok.SessionsOn as $there | .[1]
+				| (.Ok.Sessions | map(select(.machine? == $from))) as $cut
+				| .Ok.Sessions = ((.Ok.Sessions - $cut) + [$there[] | objects | . as $one
+					| .told = {carry: ([$cut[] | select(.id == $one.id)
+						| (try .presence.carry catch null)][0] // null)}])
+				| if $id == "" then .
+					else [$there[] | objects | select(.id == $id) | .quest] as $kin
+						| .Ok.Sessions |= map(select(.id == $id or
+							(.quest as $quest | any($kin[]; . == $quest))))
+					end'
+		); then
+			say "the node's list of $1 can't be read, so nothing more is asked" >&2
+			return
+		fi
 	fi
 	printf '%s\n' "$list"
 }
@@ -268,10 +281,10 @@ judged() {
 		# those still there to carry being `$kin`; nothing where nothing
 		# of its own does.
 		def alone($kin):
-			if .quest == null then "it has no quest, and a carry names a quest"
+			if .quest == null then "it has no hypha, and a carry names a hypha"
 			elif (there | not) then "it ended and waits for no start, so a carry would find none of it"
 			elif any($kin[]; apart)
-			then "its quest has a session on a second machine"
+			then "its hypha has a session on a second machine"
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
 			elif .window != null then "a terminal is joined to it"
@@ -295,10 +308,10 @@ judged() {
 		| (if (named | not) then ["pass", "not named"]
 			elif $own != "" then ["pass", $own]
 			elif $unnamed != null
-			then ["pass", "its quest goes whole, and \($unnamed.address) of it on this "
+			then ["pass", "its hypha goes whole, and \($unnamed.address) of it on this "
 				+ "machine isn'"'"'t named: name it too"]
 			elif $barred != null
-			then ["pass", "its quest goes whole, and \($barred.address) of it is passed "
+			then ["pass", "its hypha goes whole, and \($barred.address) of it is passed "
 				+ "over: \($barred.why)"]
 			else ["ask", ""] end) as $judged
 		| [$judged[0], .id, .address, (.quest // "-"),
@@ -340,7 +353,7 @@ asked_lately() {
 # own what the session says of its carry in that same list.
 judged_now() {
 	local anew again
-	anew=$(listed sessions 2>/dev/null)
+	anew=$(listed sessions "$1" 2>/dev/null)
 	if [[ -z "$anew" ]]; then
 		return
 	fi

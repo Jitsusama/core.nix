@@ -105,10 +105,23 @@ describe("a carried pi's naming, its launcher's program asked for real", () => {
 		programThat(`echo "$*" >> '${asked}'\nsleep 2\necho '${tree}'`);
 		const { names, heard } = namer();
 
-		const began = performance.now();
-		names.runs(carried());
-		const held = performance.now() - began;
-		await until("it is named", () => heard.named.length === 1, 8_000);
+		// A tick each 50 ms through the whole ask: the longest gap between
+		// two says how long the thread was held, wherever in the naming the
+		// program is asked, and not only in what runs before its first wait.
+		let last = performance.now();
+		let held = 0;
+		const ticks = setInterval(() => {
+			const now = performance.now();
+			held = Math.max(held, now - last);
+			last = now;
+		}, 50);
+		try {
+			names.runs(carried());
+			held = Math.max(held, performance.now() - last);
+			await until("it is named", () => heard.named.length === 1, 8_000);
+		} finally {
+			clearInterval(ticks);
+		}
 
 		expect(heard.named).toEqual([
 			["pi", "--session", SESSION, "--model", "kestrel/large"],
@@ -117,9 +130,10 @@ describe("a carried pi's naming, its launcher's program asked for real", () => {
 		expect(readFileSync(asked, "utf8")).toBe(`begins --session ${SESSION}\n`);
 		expect(
 			held,
-			"the start went on at once: waited on as a seat waits, it would have been held the program's two seconds",
+			"the thread went on throughout: waited on as a seat waits, it would have been held the program's two seconds",
 		).toBeLessThan(1_000);
-	});
+		// Longer than the wait for its naming, so that wait's own words show.
+	}, 12_000);
 
 	it("names none where the program says it begins elsewhere", async () => {
 		programThat("echo /trees/another");

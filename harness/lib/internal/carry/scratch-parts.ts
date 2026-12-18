@@ -83,20 +83,34 @@ export function partsNamedIn(
 	handover: Handover,
 ): readonly Part[] | string | undefined {
 	const { scratch } = handover;
-	if (!isRecord(scratch) || scratch.parts === undefined) return undefined;
-	const { parts } = scratch;
-	if (!Array.isArray(parts)) return "its done file names parts in no list";
+	if (!isRecord(scratch)) return undefined;
+	const named = (n: number) => scratchPartOf(handover.session, n);
+	return partsListed(scratch.parts, named, "its done file");
+}
+
+/**
+ * `parts` as the list of parts `file` says, in their order, each
+ * under the name `named` gives its place counted from one; or why
+ * the list is none a carry writes; or nothing where it names none.
+ */
+export function partsListed(
+	parts: unknown,
+	named: (n: number) => string,
+	file: string,
+): readonly Part[] | string | undefined {
+	if (parts === undefined) return undefined;
+	if (!Array.isArray(parts)) return `${file} names parts in no list`;
 	if (parts.length === 0) return undefined;
 	if (parts.length > PARTS_MOST) {
-		return `its done file names ${parts.length} parts, and a carry writes ${PARTS_MOST} at most`;
+		return `${file} names ${parts.length} parts, and a carry writes ${PARTS_MOST} at most`;
 	}
-	const named: Part[] = [];
+	const listed: Part[] = [];
 	for (const [at, said] of parts.entries()) {
-		const part = partIn(said, scratchPartOf(handover.session, at + 1));
+		const part = partIn(said, named(at + 1));
 		if (part === undefined) {
-			return `its done file names part ${at + 1} as no carry writes one`;
+			return `${file} names part ${at + 1} as no carry writes one`;
 		}
-		named.push(part);
+		listed.push(part);
 	}
-	return named;
+	return listed;
 }

@@ -5,15 +5,9 @@
 rustPlatform.buildRustPackage rec {
   pname = "bluetooth-links";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ./..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [ ../terminal-kit/Cargo.toml ];
   };
   sourceRoot = "${src.name}/bluetooth-links";
   cargoLock.lockFile = ./Cargo.lock;

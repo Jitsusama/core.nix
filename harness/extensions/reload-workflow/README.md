@@ -63,6 +63,24 @@ loads the install and the install is `main`.
       a node that refuses), the session is told why as a turn,
       since it ended its run to be started again. A run its person
       stopped drops it.
+    - Neither away mode nor a job's result begins a run under it.
+      From the end of the run that asked until its node has answered, the
+      seat says in the reload's slot that a start waits
+      (`lib/internal/reload/start-asked.ts`): away mode writes its
+      send-back into the log and starts no job, and the pi the
+      start makes sends it on (away-workflow's `held-back.ts`). A
+      job's result that would start a turn stays unsent over the
+      same stretch, and one whose end is not yet said keeps no such
+      start: the quit writes it in the log and the start says it,
+      as for a result a start for a harness laid goes ahead of. So
+      a send-back's job from before the ask is no hold either, and
+      away mode takes it back as the pi ends. A session whose
+      person was away had each such start refused for a run under
+      way and a job out (3Y8S66, counted 18 December 2026). Where
+      the seat stays, the result and the send-back go as they
+      would have. Not held: a command out still keeps the seat, as
+      for any start on a room, and a message from a peer that
+      lands in that stretch still begins a run.
     - The pi the start makes says, as a turn, that it runs the
       tree, or that its launcher did not take it and why, by the
       two variables the launcher sets (`PI_ROOM_HARNESS_TREE`,
@@ -559,6 +577,28 @@ loads the install and the install is `main`.
     that went can't say whether another came. It writes none where
     it began before the ask, as the pi that asked did, or where the
     entry is answered or says the session stayed.
+    A start takes seconds: of 197 in one worker machine's logs on
+    18 December 2026, 193 came up within eight, and the other four
+    took from 145 seconds to ten minutes. That day a session that
+    quit at 08:50 had no pi until 11:27, and its first turn opened
+    on its command's result with two cells' questions under it, as
+    if no time had passed. So a mark made two minutes or more after
+    the ask keeps the milliseconds between (`downMs`), and the pi
+    that writes it tells its session once, in a message that starts
+    no turn (`lib/internal/reload/long-down.ts`): when it went,
+    when this pi came up, how long between, the harness asked for
+    and the one it runs, that what started it is not known to it,
+    and that whatever peers sent meanwhile waited as long, to be
+    said to each it answers. It is laid before the start waits on
+    git, ahead of what other extensions hand the session as it
+    comes up; into a turn already under way it is put as that turn
+    runs. A start inside the two minutes is told nothing, and its
+    mark is as it was; a log that asked for no start, as one moved
+    or reopened, is told nothing either. Known wrongs: a start in
+    place over links or a grown process (`start-over.ts`) names no
+    harness, so it writes no mark and is told nothing however late;
+    a pi that ends between its mark and the message leaves it
+    unsaid; and nothing counts `downMs` yet.
     `scripts/restarts-came-up.ts` counts a machine's logs by the
     two, for each harness laid: starts begun, came up, and what
     became of the rest, with the starts asked onto a tree counted

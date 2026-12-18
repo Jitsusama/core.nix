@@ -22,6 +22,7 @@ import {
 } from "../../lib/core/observability/recorder.ts";
 import type { RunRecord } from "../../lib/core/observability/types.ts";
 import { count as grouped } from "../../lib/core/result/counts.ts";
+import { summarizeStreamActivity } from "../../lib/subagent/activity.ts";
 import { ReviewerArtifactsStore } from "../../lib/subagent/artifacts.ts";
 import { UNFINISHED } from "../../lib/subagent/reviewer-error.ts";
 import type {
@@ -45,7 +46,6 @@ import {
 	type FleetProgressEntry,
 	NULL_FLEET_PROGRESS,
 	safelyNotify,
-	summarizeFleetActivity,
 } from "./progress.ts";
 
 /** One subagent's assignment inside a fleet run. */
@@ -268,7 +268,7 @@ async function runOneAssignment(
 			runId: opts.runId,
 			signal: registration.signal,
 			onEvent: (event) => {
-				const activity = summarizeFleetActivity(event);
+				const activity = summarizeStreamActivity(event);
 				if (activity === null) return;
 				safelyNotify(
 					() => progress.subagentActivity?.(assignment.spec.id, activity),

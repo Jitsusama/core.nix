@@ -45,7 +45,8 @@ describe("roles as models", () => {
 	it("registers nothing, and hears no session's start, on a pi with no virtual models", () => {
 		const pi = fakePi({ registerVirtualModel: undefined as never });
 		expect(() => registerWorkRoles(pi)).not.toThrow();
-		expect([...pi.recorded.handlers.keys()]).toEqual([]);
+		// Its end alone, to take its listener off the bus a kind is said on.
+		expect([...pi.recorded.handlers.keys()]).toEqual(["session_shutdown"]);
 	});
 
 	it("loads on a pi with no bus to hear a kind on", () => {
@@ -53,9 +54,12 @@ describe("roles as models", () => {
 		expect(() => registerWorkRoles(pi)).not.toThrow();
 	});
 
-	it("listens for a session's start alone, so no session pays for it at each turn", () => {
+	it("listens for a session's start and its end alone, so no session pays for it at each turn", () => {
 		const { pi } = session([FABLE]);
-		expect([...pi.recorded.handlers.keys()]).toEqual(["session_start"]);
+		expect([...pi.recorded.handlers.keys()]).toEqual([
+			"session_shutdown",
+			"session_start",
+		]);
 	});
 });
 

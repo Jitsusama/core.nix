@@ -81,7 +81,7 @@ joined=$(session tern kestrel Q-ONE '{"window":"w1"}')
 listing "$skiff" "$joined"
 run --all
 ends 0 "$case"
-says "passes over skiff: its quest goes whole, and tern of it is passed over: a terminal is \
+says "passes over skiff: its hypha goes whole, and tern of it is passed over: a terminal is \
 joined to it" "$case"
 says "passes over tern: a terminal is joined to it" "$case"
 asked_nothing "$case"
@@ -99,7 +99,7 @@ done >"$WORK/state/asked.tsv"
 run --all
 ends 0 "$case"
 says "passes over tern: this program asked it 30 times inside thirty minutes" "$case"
-says "passes over skiff: its quest goes whole, and this program asked tern of it 30 times \
+says "passes over skiff: its hypha goes whole, and this program asked tern of it 30 times \
 inside thirty minutes" "$case"
 asked_nothing "$case"
 
@@ -181,10 +181,10 @@ later tern '{"window":"w1"}' >"$WORK/after-share.Q-ONE"
 run --all
 ends 0 "$case"
 ordered "share Q-ONE" "$case"
-says "passes over tern: a terminal is joined to it, read again once its quest was given" \
+says "passes over tern: a terminal is joined to it, read again once its hypha was given" \
 	"$case"
-says "passes over skiff: its quest goes whole, and tern of it is passed over: a terminal is \
-joined to it, read again once its quest was given" "$case"
+says "passes over skiff: its hypha goes whole, and tern of it is passed over: a terminal is \
+joined to it, read again once its hypha was given" "$case"
 never_says "asks the carry of" "$case"
 
 # One of a quest gone from the list once its quest was given: the
@@ -197,8 +197,8 @@ run --all
 ends 0 "$case"
 ordered "share Q-ONE" "$case"
 says "passes over tern: it no longer stands on kestrel by the list" "$case"
-says "passes over skiff: its quest goes whole, and a session of it fits no more, read again \
-once its quest was given" "$case"
+says "passes over skiff: its hypha goes whole, and a session of it fits no more, read again \
+once its hypha was given" "$case"
 
 # A session of its quest that came to the machine since the list was
 # first read: the quest has others than those gathered, so none is
@@ -210,9 +210,9 @@ printf '.Ok.Sessions += [%s]\n' "$wren" >"$WORK/after-first-list"
 run --all
 ends 0 "$case"
 asked_nothing "$case"
-says "passes over skiff: its quest has other sessions on kestrel than it had, read again \
+says "passes over skiff: its hypha has other sessions on kestrel than it had, read again \
 before its asking" "$case"
-says "passes over tern: its quest has other sessions on kestrel than it had, read again \
+says "passes over tern: its hypha has other sessions on kestrel than it had, read again \
 before its asking" "$case"
 
 # Those asked after the others, as one of them is, are asked while a
@@ -276,7 +276,7 @@ told nothing" "$case"
 says "moved skiff to osprey" "$case"
 never_says "passes over skiff" "$case"
 never_says "moved tern to osprey" "$case"
-says "passes over tern: the node told it nothing of its quest's carry, which took skiff, and \
+says "passes over tern: the node told it nothing of its hypha's carry, which took skiff, and \
 it is still on kestrel" "$case"
 closes "still on kestrel by the list: tern" "$case"
 
@@ -291,7 +291,7 @@ ends 0 "$case"
 ordered "share Q-ONE carry Q-ONE share Q-ONE carry Q-ONE" "$case"
 before "moved skiff to osprey" "gives Q-ONE to osprey for tern" "$case"
 says "moved tern to osprey" "$case"
-never_says "its quest has a session on a second machine" "$case"
+never_says "its hypha has a session on a second machine" "$case"
 closes "went round 2 times, a minute apart, and asked 2 carries" "$case"
 closes "still on kestrel by the list: none" "$case"
 
@@ -303,7 +303,7 @@ there=$(session tern osprey Q-ONE)
 listing "$skiff" "$there"
 run --all
 ends 0 "$case"
-says "passes over skiff: its quest has a session on a second machine" "$case"
+says "passes over skiff: its hypha has a session on a second machine" "$case"
 asked_nothing "$case"
 
 # A carry whose answer says the node handed those asked, in whatever

@@ -23,9 +23,11 @@ import {
  * tool reads no other declaration that names them. It rose by 400 on
  * 18 December for the fence a fresh session starts in on the person's
  * own machine: its starter says none before the start, so what that
- * fence refuses there is said where the start is asked.
+ * fence refuses there is said where the start is asked. It rose by 35
+ * the same day for the machine a `host` starts a session on: a caller
+ * that reads only «the shared pi host» names this machine beside it.
  */
-const MOST_DECLARED = 6_920;
+const MOST_DECLARED = 6_955;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
@@ -64,6 +66,16 @@ describe("the quest tool's declaration", () => {
 	it("says a reclassify to a ramus takes its leading hypha", () => {
 		expect(said("leading")).toContain(
 			"germinate, reclassify: a ramus's leading hypha.",
+		);
+	});
+
+	// A cell that wanted a session on its own machine with no window read
+	// «attended or background, in the shared pi host», named the machine
+	// beside it and was refused: 5 times in 5 sessions on one machine in
+	// the day to 18 December 2026.
+	it("says a host is this machine's and takes no other machine", () => {
+		expect(said("host")).toBe(
+			"inoculate: attended or background, in this machine's shared pi host; takes no other machine.",
 		);
 	});
 

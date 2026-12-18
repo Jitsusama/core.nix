@@ -267,6 +267,11 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		if (id !== undefined && sessionLeft(id)) return;
 		starts += 1;
 		const mine = starts;
+		// Said by the pi its session asked its node for, and by no other;
+		// before any wait, so the mark stands whatever the start then says
+		// or runs, and a session long down is told so ahead of what reached
+		// it meanwhile, which other extensions hand it as git answers.
+		sayCameUp(pi, ctx, running.root);
 		// A room's seat asks its node where its hold was begun while git
 		// says what runs, so its follower knows from its first look.
 		const socket = hosted() ? undefined : workerSocket();
@@ -278,9 +283,6 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// meanwhile follows nothing: entering the follower now would stop
 		// the live runtime's and take its place.
 		if (mine !== starts) return;
-		// Said by the pi its session asked its node for, and by no other;
-		// first, so the mark stands whatever the start then says or runs.
-		sayCameUp(pi, ctx, running.root);
 		// A start its session asked for, on a tree or back on the harness
 		// laid, is answered by the pi that start made.
 		sayStartedOnto(pi, ctx, running);

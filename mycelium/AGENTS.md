@@ -52,18 +52,26 @@ says what crosses between machines and how clients speak to a node.
 - A head merges when its checks pass and is read where it landed; a
   finding is a row for its writer's next head and holds nothing.
   Asked of the lead before a push: a refusal taken away and a new
-  line of `tests/old-words-kept.txt`. Asked of the words desk before
-  a push: a new sentence a model or the person reads, and a new name
-  on the wire that the node reads or says. A line that says a
-  push, a merge, a run's end or a green names the lead never, and by
-  address only a cell whose work it changes.
+  line of `tests/old-words-kept.txt`. A writer shapes its own
+  sentences by the lines below and by the standing sentence most
+  like its own, and asks nobody. Asked of the words desk before a
+  push, once a head and in one question: a new name on the wire
+  that the node reads or says, and a sentence with no standing
+  sentence like it. A term that changes a sentence gives its words.
+  A line that says a push, a merge, a run's end or a green names
+  the lead and the words desk never, and by address only a cell
+  whose work it changes.
 - No row is put off to a day the person did not pass in. A known
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
 - A page of `protocol/` says what is so now: no date, no person, no
-  incident. An older node is «a node from before this», and a head
-  that changes what a page describes changes the page with it.
+  incident, and no word of before or after («still», «yet»,
+  «already», «then», «no longer»). An older node is «a node from
+  before this», and a head that changes what a page describes
+  changes the page with it.
 - A page's prose wraps at 72; a link or a code line may run past.
+  The gate refuses a head that adds a time word or a prose line
+  past 72 to a page (`nix/counts.sh`).
 - A refusal is under 240 characters, names its machine first and
   ends on a way that works.
 - A row in a table many heads add to goes where its subject stands,

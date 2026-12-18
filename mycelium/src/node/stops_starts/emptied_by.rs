@@ -333,11 +333,13 @@ impl<S: Store> Shared<S> {
     }
 
     /// Says in `here`, this machine as it is measured, what its node
-    /// says of who acts: that it looks, where it does, and the node
-    /// the machine takes as its emptier.
+    /// says of who acts: that it looks, where it does, the node the
+    /// machine takes as its emptier, and how many sessions it carried
+    /// a node that would stop it is to wait on.
     pub(in crate::node) fn says_who_acts(&self, here: &mut facts::Machine) {
         here.stops_and_starts = self.stops_starts.said();
         here.emptied_by = self.emptied_by();
+        here.carried_unwhole = self.carried_unwhole();
     }
 
     /// Refuses a program's carry asked from `from` while this

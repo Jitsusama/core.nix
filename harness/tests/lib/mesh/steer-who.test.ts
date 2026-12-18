@@ -143,6 +143,35 @@ describe("a carry an orchestrator ordered or a node chose", () => {
 		}
 	});
 
+	// Its node numbers, where one stands, the pass of its scratch sent
+	// ahead that stands at the machine it goes to, which lets its carry
+	// bring only what changed since
+	// (lib/internal/carry/scratch-ahead-packed.ts): only a whole number
+	// from one up is a pass.
+	it("keeps the pass its node says stands at the machine, where that numbers one", () => {
+		const ordered = {
+			act: "ordered-carry",
+			to: "tern",
+			why: "skiff is to be emptied",
+			by: "WCJQSG",
+			from: "WCJQSG",
+		};
+		const standing = (ahead: unknown) =>
+			steerFrom(JSON.stringify({ ...ordered, ahead }), "f")?.ordered;
+
+		expect(standing(3)).toEqual({
+			to: "tern",
+			why: "skiff is to be emptied",
+			by: "WCJQSG",
+			ahead: 3,
+		});
+		for (const ahead of [0, -1, 1.5, "3", true, null, { pass: 3 }, 2 ** 60]) {
+			expect(standing(ahead), JSON.stringify(ahead)).not.toHaveProperty(
+				"ahead",
+			);
+		}
+	});
+
 	// The order gains the time its file was put and, where the session
 	// asked the carry of itself, that mark: the word stays through both.
 	it("keeps that word beside the time its file was put and the mark of its own asking", () => {

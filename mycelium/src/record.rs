@@ -16,10 +16,12 @@ mod as_said;
 pub mod bidding;
 mod landing;
 pub(crate) mod letters;
+mod rest;
 pub mod stuck;
 mod want;
 
 pub use landing::Landing;
+pub use rest::Rest;
 pub use want::{
     Ask, CHOICES_MOST, Choice, DESCRIPTION_MOST, NAME_MOST, PANEL_BODY_MOST, Panel, RAISED_MOST,
     Want,
@@ -84,7 +86,7 @@ pub struct Message {
     /// Only the unanswered index reads one, `proposes`, and none crosses
     /// a realm.
     #[serde(flatten, deserialize_with = "as_said::rest")]
-    pub rest: serde_json::Map<String, Value>,
+    pub rest: Rest,
 }
 
 /// What a message asks of those who hear it, in the mesh's words.

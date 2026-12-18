@@ -65,6 +65,37 @@
 # when it opens with mycelium's own arrive, and pi-in-session runs the
 # same steps itself, checking each word's kind.
 #
+# The node's pass that lays a session's scratch ahead, where it would
+# land before any carry is ordered, comes as the login shell's six
+# words and then PROGRAM ahead QUEST --session SESSION --from MACHINE,
+# PROGRAM pi-carry or a path to it, with --dropped last where the
+# landing was dropped, and no word before PROGRAM: its temporary
+# folder is told by the run's environment (PGL4Y4 12367bed; its
+# sender, mycelium's node, is not on main as this is written, so
+# these are the words its writer gave). It runs in the fence, which
+# can write a scratch and no tree, so the session's trees were still
+# cut at its arrival, most of a move's seconds. So where the level
+# declares a program that cuts a session's trees ahead (treeAhead),
+# the launcher runs it first, as worker by the unfenced run, as a
+# start's cut is: with the three names and, for a drop, the word
+# `dropped`, and nothing else of the asker's, neither its input nor
+# the folder it stands in, which a fenced session chooses and writes.
+# What the program says goes to the journal and never to the asker,
+# and its end isn't read, so it fails no pass; then the pass runs as
+# it came, fenced.
+#
+# The pass waits for the program, which is the cost: no stop of the
+# node's reaches what sudo began, and the program is in no scope of
+# the run's, so a stop that falls while it runs ends the launcher and
+# leaves the program to end itself. So it is run under timeout, as
+# worker, and ends 150 seconds in whatever it does (aheadWithin), as
+# does the pass's wait on it. The door is taken by position, as an
+# arrival's is, so any run with those words reaches it, a session's
+# own too, as often as it likes: the program reads each name as a
+# claim and bounds what it leaves (VTE40Q 16cb303b, PUR3W9 1def50dc).
+# A level that declares none runs the pass as any command, and the
+# beside launcher never takes it.
+#
 # A run the node bounds as a room beside's, asked by a room for another
 # room's door, comes through the level's declared `runs_beside`, whose
 # words end `--beside --` (DU4LUY 0e9dafcf, KP0L6A 6ed7477d). Such a run
@@ -83,7 +114,9 @@
 # Given by nixos.nix, beside this: sudo, the setuid wrapper; level, the
 # program run as worker; cut, the unfenced run, for a zone's cut;
 # treeCut, the one program that cut may run; treeOwn, the one program
-# that makes a sprout's own folder by it; session and sessionLevel,
+# that makes a sprout's own folder by it; treeAhead, the program that
+# cuts a session's trees ahead, empty where the level has none;
+# session and sessionLevel,
 # pi-as-worker and its level, empty for the unfenced level, whose pi
 # runs as any command, and for the beside launcher; besideOnly, 1 for
 # the beside launcher; stops, the folder the person's stops are kept
@@ -92,7 +125,8 @@
 # systemdRun, which makes a run's scope; cgroups, where the kernel's
 # control groups are mounted; runtimes, which holds each account's
 # runtime folder, its user manager's socket in it; sleep, which waits
-# out a stop's grace; say, which writes a line to the journal; and
+# out a stop's grace; timeout, which ends the program that cuts trees
+# ahead; say, which writes a line to the journal; and
 # mycelium, the node's own, which marks a hold begun with no tree.
 #
 # A hold marked as begun with no tree comes with MYCELIUM_STOOD set by
@@ -456,6 +490,40 @@ if [[ -n "${session-}" ]] || ((beside)); then
       ((${#carried[@]} == 8)) || arrival+=("--by=${carried[8]}" "--why=${carried[9]}")
       besideRefuses
       alongside "${sudo:?}" -n -u root -- "${session}" "${sessionLevel:?}" "${arrival[@]}" -- "${carried[7]}"
+    fi
+  fi
+  if ((beside == 0 && at == 0 && command == 7)) && [[ "${2}" == -lc && -n "${treeAhead-}" ]]; then
+    passed=("${@:command}")
+    ahead=()
+    if ((${#passed[@]} == 7)); then
+      ahead=("${passed[2]}" "${passed[4]}" "${passed[6]}")
+    elif ((${#passed[@]} == 8)) && [[ "${passed[7]}" == --dropped ]]; then
+      ahead=("${passed[2]}" "${passed[4]}" "${passed[6]}" dropped)
+    fi
+    # Each name is one plain word, so none is read as a flag or a path
+    # by the program, which still takes all three as a claim. Each
+    # letter is spelt out, since a range takes in whatever the node's
+    # locale sorts between its ends: so a name is ASCII's alone, and
+    # its 128 characters are its bytes.
+    plain=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
+    plain="^[${plain}][${plain}._-]{0,127}\$"
+    # Past what the program gives itself: two minutes for its gits
+    # (the harness's trees-ahead-asked.ts) and its own start.
+    aheadWithin=150
+    if ((${#ahead[@]} > 0)) &&
+      [[ "${passed[0]}" == pi-carry || "${passed[0]}" == */pi-carry ]] &&
+      [[ "${passed[1]}:${passed[3]}:${passed[5]}" == ahead:--session:--from ]] &&
+      [[ "${ahead[0]}" =~ ${plain} && "${ahead[1]}" =~ ${plain} && "${ahead[2]}" =~ ${plain} ]]; then
+      aheadEnded=0
+      (
+        cd /
+        "${sudo:?}" -n -u worker -- "${cut:?}" "${timeout:?}" --kill-after=5 "${aheadWithin}" \
+          "${treeAhead}" "${ahead[@]}" </dev/null 2>&1 | "${say:?}" -t run-as-worker-ahead
+        exit "${PIPESTATUS[0]}"
+      ) >/dev/null 2>&1 || aheadEnded=$?
+      aheadEnded="cutting ${ahead[1]}'s trees ahead ended ${aheadEnded}"
+      [[ "${aheadEnded}" == *' ended 0' ]] ||
+        "${say:?}" -t run-as-worker -- "${aheadEnded}" 2>/dev/null || :
     fi
   fi
   if ((command > 0)) && [[ "${!command-}" == env ]]; then

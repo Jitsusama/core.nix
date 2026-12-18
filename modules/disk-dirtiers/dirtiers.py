@@ -6,7 +6,7 @@ slice. A page is dirtied by the task that wrote to it, though, and the kernel sa
 it happens: dirtied.bt counts those by the task's cgroup id and its command's name, for a
 few minutes, as root. This turns its counts into the one file an account reads: pages by
 cgroup and command name, most first. Nothing here or there reads a file's name, an argument
-or what was written.
+or what was written: of a file synced, the index's count keeps the number of its folder.
 
 A count is one dirtying, of a page or of a folio of several where a filesystem keeps its
 pages so, and a page dirtied twice before it is written is written once. So the counts say
@@ -15,10 +15,14 @@ each dirtier's share of the whole, and no bytes.
 No task's write dirties a block of a filesystem's index, though, and on Btrfs, which copies
 each block of it before changing it, that is most of what the disk is sent. So index.bt
 counts beside it who made each block be copied, and where its counts are given the file
-says those too, under `index`: blocks copied by tree, cgroup and command, blocks copied
-again before their commit ended, data extents landed, syncs asked, and the tree blocks
-sent down by device, by sender, by whether the root cgroup was charged and by whether the
-write was a synced one, a commit's or a sync's, or the flusher's ahead of the commit.
+says those too, under `index`: blocks copied by tree, cgroup and command, the same blocks
+summed by tree alone and by maker alone (the list of every way the three met left a fifth
+of a laptop's copies among rows too small to name), blocks copied again before their
+commit ended, data extents landed, syncs asked, the same syncs by the folder the file was
+in (its tree and the folder's number there, which whoever may read the folder turns into
+its path: one daemon syncs many kinds of file), and the tree blocks sent down by device,
+by sender, by whether the root cgroup was charged and by whether the write was a synced
+one, a commit's or a sync's, or the flusher's ahead of the commit.
 
 dirtiers-as-root.sh runs it twice, as its unit's only work:
 
@@ -58,6 +62,7 @@ INDEXED = re.compile(
     r"|^@again\[(\d+), (true|false)\]: (\d+)$"
     r"|^@extents\[(\d+)\]: (\d+)$"
     r"|^@syncs\[(\d+), (.{0,15})\]: (\d+)$"
+    r"|^@synced\[(\d+), (\d+), (\d+), (.{0,15})\]: (\d+)$"
     r"|^@sent\[(\d+), (true|false), (true|false), (.{0,15})\]: (\d+)$"
     r"|^@commits: (\d+)$",
     re.MULTILINE | re.DOTALL,
@@ -188,6 +193,7 @@ def indexed(said: str, names: dict[int, str]) -> dict[str, object]:
     again: Counter[tuple[object, ...]] = Counter()
     extents: Counter[tuple[object, ...]] = Counter()
     syncs: Counter[tuple[object, ...]] = Counter()
+    folders: Counter[tuple[object, ...]] = Counter()
     sent: Counter[tuple[object, ...]] = Counter()
     commits = 0
     found, unread = counts_in(said, INDEXED)
@@ -206,6 +212,9 @@ def indexed(said: str, names: dict[int, str]) -> dict[str, object]:
                 extents[names.get(int(cgroup)),] += int(count)
             case "syncs", [cgroup, command]:
                 syncs[names.get(int(cgroup)), command] += int(count)
+            case "synced", [of, folder, cgroup, command]:
+                key = (tree(int(of)), int(folder), names.get(int(cgroup)), command)
+                folders[key] += int(count)
             case "sent", [device, root, synced, command]:
                 number = int(device)
                 where = f"{number >> MINOR_BITS}:{number & ((1 << MINOR_BITS) - 1)}"
@@ -213,12 +222,20 @@ def indexed(said: str, names: dict[int, str]) -> dict[str, object]:
             case _:
                 # What is left of the shapes: the commits ended, a count of nothing else.
                 commits += int(count)
+    trees: Counter[tuple[object, ...]] = Counter()
+    makers: Counter[tuple[object, ...]] = Counter()
+    for (of, _, cgroup, command), blocks in copied.items():
+        trees[of,] += blocks
+        makers[cgroup, command] += blocks
     return {
         "commits": commits,
         "copied": most_first(copied, ("tree", "node", "cgroup", "command"), "blocks"),
+        "trees": most_first(trees, ("tree",), "blocks"),
+        "makers": most_first(makers, ("cgroup", "command"), "blocks"),
         "again": most_first(again, ("tree", "node"), "blocks"),
         "extents": most_first(extents, ("cgroup",), "extents"),
         "syncs": most_first(syncs, ("cgroup", "command"), "syncs"),
+        "folders": most_first(folders, ("tree", "folder", "cgroup", "command"), "syncs"),
         "sent": most_first(sent, ("device", "root", "synced", "command"), "blocks"),
         "unread": unread,
     }

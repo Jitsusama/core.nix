@@ -918,7 +918,7 @@ mod tests {
 
     /// A `pi-carry` in `dir` running `body`, after writing down each time
     /// what it was given, a line each, in the file it answers beside it.
-    fn stand_in(dir: &Path, body: &str) -> (PathBuf, PathBuf) {
+    pub(super) fn stand_in(dir: &Path, body: &str) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let text = dir.join("pi-carry.sh");
         let program = dir.join("pi-carry");

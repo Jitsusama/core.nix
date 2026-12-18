@@ -15,6 +15,12 @@ config that can't be read.
 - **`ledger-tools.test.ts`**: the tools a place adds that the
   ledger counts by name: a relay and the argument that names what it
   ran, and the retrieval tools added to the package's own.
+- **`public-commits.test.ts`**: the remotes a machine says are
+  public and the rules a commit bound for one is refused by, read
+  from the home folder's own config, and the shapes left unread.
+- **`made-up-list.ts`**: a made-up list for commits bound for a
+  public remote and a home folder whose config tells it, for the
+  tests here and those of the two roads that ask the reading.
 - **`hidden-cases.json`**: the table `hidden.test.ts` runs, a row
   for each config it reads or refuses, kept as data so a case is
   added without touching the test.
