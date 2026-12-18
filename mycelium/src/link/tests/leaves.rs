@@ -20,6 +20,7 @@
 //! of 16 December 2026, a5da35c5: without that every such line
 //! stopped at each machine that is dialled).
 
+mod apart;
 mod proved;
 mod struck;
 

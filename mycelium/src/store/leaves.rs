@@ -361,4 +361,54 @@ mod tests {
         assert_eq!(listed, [("b".to_owned(), false)], "what is still kept");
         assert!(marks.keep("a", false), "marked again, it is news");
     }
+
+    /// The line `id`, saying that its sender was proved.
+    fn saying_proved(id: &str) -> Value {
+        let mut body = json!({"id": id, "from": "TIDE01", "text": "a line"});
+        body[FROM_PROVED] = json!(true);
+        body
+    }
+
+    // What a link took as proved is another machine's node's word,
+    // and a far end sends as many such lines as it likes. They are
+    // kept in a share of their own, so none pushes out a line this
+    // node proved itself, and past that share's most the oldest
+    // taken reads as a line nobody proved.
+    #[test]
+    fn lines_taken_as_proved_push_out_none_this_node_proved_itself() {
+        let marks = Marks::default();
+        marks.prove("own", &saying_proved("own"));
+        for nth in 0..=MOST {
+            let id = format!("far{nth}");
+            let _ = marks.taken(&id, saying_proved(&id), true);
+        }
+        let says = |id: &str| {
+            let handed = marks.as_proved(id, saying_proved(id));
+            handed.get(FROM_PROVED).cloned()
+        };
+        let proved = Some(json!(true));
+        assert_eq!(says("own"), proved, "the node's own proof stands");
+        assert_eq!(says("far0"), None, "the oldest taken was let go");
+        assert_eq!(says("far1"), proved, "and the next taken stands");
+    }
 }
+
+    // A line a link took that this node then proves itself is its
+    // own from then: it is kept among those the node proved, where
+    // no line taken after it pushes it out.
+    #[test]
+    fn a_line_taken_that_this_node_then_proves_is_kept_as_its_own() {
+        let marks = Marks::default();
+        let _ = marks.taken("both", saying_proved("both"), true);
+        marks.prove("both", &saying_proved("both"));
+        for nth in 0..MOST {
+            let id = format!("far{nth}");
+            let _ = marks.taken(&id, saying_proved(&id), true);
+        }
+        let handed = marks.as_proved("both", saying_proved("both"));
+        assert_eq!(
+            handed.get(FROM_PROVED),
+            Some(&json!(true)),
+            "the line this node proved was let go for lines taken"
+        );
+    }
