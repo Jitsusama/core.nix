@@ -27,7 +27,7 @@ import {
 	journalCommand,
 	sayInJournal,
 } from "../../lib/internal/session/journal.ts";
-import { noPersonHere } from "../../lib/internal/session/no-person.ts";
+import { reachesNoPerson } from "../../lib/internal/session/rehearsal.ts";
 import { doneLine, ring, spokenName } from "./ring.ts";
 import { dingLine, heardAt, rings } from "./when.ts";
 
@@ -47,8 +47,9 @@ export default function doneChimeWidget(pi: ExtensionAPI) {
 
 	pi.on("agent_settled", async (event, ctx) => {
 		const run = {
-			// A session started with no person has nobody to ring for.
-			attended: ctx.hasUI && !noPersonHere(),
+			// A session started with no person has nobody to ring for, and
+			// a rehearsal rings for none.
+			attended: ctx.hasUI && !reachesNoPerson(),
 			...(heard !== undefined ? { heardAt: heard } : {}),
 			at: Date.now(),
 			aborted: event.aborted,

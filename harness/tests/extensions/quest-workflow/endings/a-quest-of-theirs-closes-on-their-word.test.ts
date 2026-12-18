@@ -28,6 +28,10 @@ import {
 	forgetNoPerson,
 	learnNoPerson,
 } from "../../../../lib/internal/session/no-person.ts";
+import {
+	forgetRehearsal,
+	learnRehearsal,
+} from "../../../../lib/internal/session/rehearsal.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import {
 	keepProposed,
@@ -50,6 +54,7 @@ const refusal = (result: Awaited<ReturnType<typeof handle>>) =>
 aHomeEachCase("quest-word-");
 afterEach(() => {
 	forgetNoPerson();
+	forgetRehearsal();
 	vi.restoreAllMocks();
 	clearReviewProviders();
 });
@@ -582,6 +587,21 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		expect(sealed.message).toContain("autolysed anyway");
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "a row was raised that nobody reads").toBeUndefined();
+	});
+
+	it("concludes as before in a session its node says is a rehearsal", async () => {
+		const { state, plans, concludes, row } = await quest();
+		await plans("- [ ] open item");
+		await learnRehearsal(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+
+		const sealed = succeeded(await concludes());
+
+		expect(sealed.message).toContain("autolysed anyway");
+		expect(state.questStatus).toBe("concluded");
+		expect(row(), "a row was raised in a rehearsal").toBeUndefined();
 	});
 });
 

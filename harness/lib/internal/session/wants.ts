@@ -95,8 +95,8 @@ import { scrubSecrets } from "../secrets/secrets.ts";
 import { createAsksSaid } from "./asks-said.ts";
 import { firstSinceOf, marksOf, type WantMarks } from "./first-since.ts";
 import type { FromAway, GivenAnswer } from "./given.ts";
-import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
+import { type Rehearsed, saidOfStart } from "./rehearsal.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
 import { type Took, tookAs, UNNAMED, UNREAD } from "./took.ts";
 import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
@@ -120,7 +120,7 @@ export type WantKind = "question" | "approval" | "blocked" | "secret-ask";
  * first-since.ts says each, or one kind ended.
  */
 export type WantEvent =
-	| (Readonly<WantMarks> & {
+	| (Readonly<WantMarks & Rehearsed> & {
 			readonly kind: WantKind;
 			/** When it started, as an ISO time. */
 			readonly since: string;
@@ -883,11 +883,11 @@ export function createWants(from = Date.now()): Wants {
 	const standing = new Map<WantKind, Standing>();
 	let bus: EventBus | undefined;
 	const asks = createAsksSaid();
-	// A session started with no person says no want, since none reads
-	// it; one ending is still said, for a want from before that was learnt.
+	// Said as its session's start has it: to nobody where it has no
+	// person, and marked where it is a rehearsal (rehearsal.ts).
 	const say = (event: WantEvent) => {
-		if (event.said !== null && noPersonHere()) return;
-		bus?.emit(SESSION_WANTS, event);
+		const said = saidOfStart(event);
+		if (said !== undefined) bus?.emit(SESSION_WANTS, said);
 	};
 	const sayStanding = (kind: WantKind, want: Standing) => {
 		const now = saidBy(want);

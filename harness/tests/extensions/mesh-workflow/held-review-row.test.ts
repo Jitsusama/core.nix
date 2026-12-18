@@ -32,6 +32,11 @@ import {
 	learnNoPerson,
 	NO_PERSON,
 } from "../../../lib/internal/session/no-person.ts";
+import {
+	forgetRehearsal,
+	learnRehearsal,
+	REHEARSAL,
+} from "../../../lib/internal/session/rehearsal.ts";
 import { askFrom } from "../../../lib/internal/session/wants.ts";
 import { looksIn, pointAt, refusalOf } from "../../../lib/mesh/looks/looks.ts";
 import { bound } from "./support/looks.ts";
@@ -67,6 +72,7 @@ afterEach(() => {
 	forgetLookTeller();
 	forgetLookEnder();
 	forgetNoPerson();
+	forgetRehearsal();
 });
 
 describe("what answers an ask to show a held review", () => {
@@ -87,6 +93,15 @@ describe("what answers an ask to show a held review", () => {
 		);
 
 		expect(await asked(keeping)).toEqual({ laid: false, why: NO_PERSON });
+	});
+
+	it("lays no row in a session started as a rehearsal", async () => {
+		await learnRehearsal(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+
+		expect(await asked(keeping)).toEqual({ laid: false, why: REHEARSAL });
 	});
 
 	it("lays no row where this pi keeps no look list", async () => {

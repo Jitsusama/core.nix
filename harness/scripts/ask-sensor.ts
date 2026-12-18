@@ -71,6 +71,12 @@
  * The kinds of decision of those that went on are said too. One of
  * the first six kinds there is the first to read.
  *
+ * A session started as a rehearsal runs the road an ask takes and
+ * reaches nobody (lib/internal/session/rehearsal.ts): its log says so
+ * before its first ask, in a `session-rehearsal` entry. None of its
+ * asks is in any count above; `rehearsal` counts them apart, those
+ * raised and those held first together.
+ *
  * Both readings are high-precision patterns, as the convention sensor's
  * are: a trend that bends is the goal, not a census. What it gets
  * wrong, known: an `answered` ask may have been one he answered while
@@ -165,6 +171,8 @@ export interface DayCount {
 	wentOn: number;
 	/** Asks said again by the run a carry's landing began, which the aim is none of. */
 	saidAgain: number;
+	/** Asks of sessions started as a rehearsal, which reached nobody: in no other count. */
+	rehearsal: number;
 	/** The kind of decision of those that went on. */
 	readonly wentOnByKind: Record<DecisionKind, number>;
 	readonly byHow: Record<AskHow, number>;
@@ -211,6 +219,7 @@ export function tally(
 			heldFirst: 0,
 			wentOn: 0,
 			saidAgain: 0,
+			rehearsal: 0,
 			wentOnByKind: zeroes(KINDS),
 			byHow: zeroes(HOWS),
 			byOutcome: zeroes(OUTCOMES),
@@ -220,6 +229,14 @@ export function tally(
 		});
 	}
 	for (const read of reads) {
+		if (read.rehearsal) {
+			// Nothing it asked reached him: counted apart, and nowhere else.
+			for (const { at } of [...read.asks, ...read.heldFirst]) {
+				const row = days.get(dayOf(at));
+				if (row) row.rehearsal += 1;
+			}
+			continue;
+		}
 		for (const ask of read.asks) {
 			const row = days.get(dayOf(ask.at));
 			if (!row) continue;
@@ -322,6 +339,7 @@ export function renderReport(days: readonly DayCount[]): string {
 			(day) => day.wentOnByKind,
 		),
 		`- Asks said again at a carry's landing: ${days.reduce((total, day) => total + day.saidAgain, 0)}`,
+		`- Asks of rehearsals, which reached nobody and are in no count above: ${days.reduce((total, day) => total + day.rehearsal, 0)}`,
 	].join("\n")}\n`;
 }
 
@@ -382,6 +400,7 @@ const READ_HEADS: readonly string[] = [
 	'"customType":"harness-typed"',
 	'"customType":"away-ask-taken-back"',
 	'"customType":"away-settle-first"',
+	'"customType":"session-rehearsal"',
 	'"customType":"mesh-look-picked"',
 ];
 
@@ -488,7 +507,9 @@ export function readSessions(
 function samplesOf(reads: readonly SessionRead[]): string {
 	const cut = (said: string) =>
 		said.replace(/\s+/g, " ").slice(0, SAMPLE_CHARS);
-	const asked = reads
+	// A rehearsal's asks reached nobody, so none is a sample of his.
+	const his = reads.filter((read) => !read.rehearsal);
+	const asked = his
 		.flatMap((read) => read.asks)
 		.map((ask) => ({
 			at: ask.at,
@@ -502,7 +523,7 @@ function samplesOf(reads: readonly SessionRead[]): string {
 			],
 		}));
 	// An ask held first: its line, then the answering run's last line.
-	const held = reads
+	const held = his
 		.flatMap((read) => read.heldFirst)
 		.map((one) => ({
 			at: one.at,

@@ -547,12 +547,16 @@ export function tiesText(
  * The peers waiting on their person, so none is waited on as though it
  * were free to answer (see want.ts), and under a heading of their own
  * those whose person has answered: each ask reads as answered from
- * their line until its session's reply settles it.
+ * their line until its session's reply settles it. A rehearsal's want
+ * is left out: it waits on no person.
  */
-function wantsText(present: readonly Presence[]): string {
+export function wantsText(present: readonly Presence[]): string {
 	const said = (title: string, done: boolean): string => {
 		const lines = present.flatMap((one) =>
-			one.wants && one.addresses[0] && answered(one.wants) === done
+			one.wants &&
+			!one.wants.rehearsal &&
+			one.addresses[0] &&
+			answered(one.wants) === done
 				? [
 						`${one.addresses[0]}: ${wantSaid(one.wants, (at) => clock({ at }))}: ${one.wants.said}`,
 					]

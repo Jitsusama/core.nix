@@ -21,11 +21,11 @@ import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
 import { ambientSession, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { askAuthored } from "../../lib/internal/session/authored.ts";
-import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
 import {
 	NOTICE_KIND_WORDS,
 	SAID_NOTICE_KINDS,
 } from "../../lib/internal/session/notice-kind.ts";
+import { unreachedRefusal } from "../../lib/internal/session/rehearsal.ts";
 import { findJobHost } from "../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../lib/jobs/take-up.ts";
 import {
@@ -184,7 +184,7 @@ export function registerTools(
 			_onUpdate?: unknown,
 			ctx?: ExtensionContext,
 		) => {
-			const none = person && noPersonRefusal(person, params);
+			const none = person && unreachedRefusal(person, params);
 			if (none) return answer(none);
 			const at = local();
 			if (!at) {

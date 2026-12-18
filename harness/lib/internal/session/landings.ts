@@ -23,6 +23,7 @@ import { isRecord } from "../record.ts";
 import { saysNothing } from "./landing-line.ts";
 import { wrongSaid } from "./landing-wrong.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
+import { rehearsalHere } from "./rehearsal.ts";
 import { oneLine } from "./wants.ts";
 
 /** Said on the bus when something lands. */
@@ -369,6 +370,11 @@ export function landingFrom(
  * Say on `bus` that `ref` landed now, answering the landing as said.
  * An approval taken back is said again at the time it was first said,
  * so it reads as the same landing.
+ *
+ * A session started as a rehearsal says none: a landing is listed for
+ * its person whatever line it bears, and nothing a rehearsal lays
+ * reaches a list of theirs (rehearsal.ts). What landed is still in
+ * the plan or the pull request it came from.
  */
 export function sayLanded(
 	bus: Pick<EventBus, "emit">,
@@ -376,6 +382,7 @@ export function sayLanded(
 	now: number = Date.now(),
 ): Landing {
 	const landing = landingFrom(landed, now);
+	if (rehearsalHere()) return landing;
 	try {
 		bus.emit(SESSION_LANDED, landing);
 	} catch {

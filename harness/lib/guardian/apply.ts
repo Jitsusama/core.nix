@@ -11,6 +11,7 @@ import { sessionSlot } from "../core/session/index.ts";
 import { hold, isAway } from "../internal/away/state.ts";
 import { noPersonGate, noPersonHere } from "../internal/session/no-person.ts";
 import { CANT_ASK_HERE, drawsNothing } from "../internal/session/no-screen.ts";
+import { rehearsalGate, rehearsalHere } from "../internal/session/rehearsal.ts";
 import { guardMode } from "./policy.ts";
 import { OVERRIDE_HINT, reportGuard } from "./report.ts";
 import type { GuardianResult } from "./types.ts";
@@ -272,7 +273,9 @@ export function asksUnder(
  *   the call is held for their return and what happens then. In a
  *   session started with no person nothing is held, since nobody
  *   returns to it: the reason says so, to take no other way round,
- *   and who to tell.
+ *   and who to tell. In one started as a rehearsal nothing is held
+ *   either, and no want is said: a yes releases something, which a
+ *   rehearsal's want never does (internal/session/rehearsal.ts).
  */
 export type Approval =
 	| { readonly kind: "ask"; readonly asked: AskInTime }
@@ -334,6 +337,9 @@ export function approvalUnder(
 	if (!asksUnder(guard, title, body)) return GO;
 	if (noPersonHere()) {
 		return { kind: "held", reason: noPersonGate(title), nobody: true };
+	}
+	if (rehearsalHere()) {
+		return { kind: "held", reason: rehearsalGate(title), nobody: true };
 	}
 	if (!isAway()) {
 		return {

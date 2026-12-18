@@ -22,6 +22,7 @@ import { SETTLE_FIRST_ENTRY } from "../extensions/away-workflow/settle-first.ts"
 import { isAutomatedText } from "../lib/internal/automated.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import { blockedLine, endingOf } from "../lib/internal/session/ending.ts";
+import { REHEARSAL_ENTRY } from "../lib/internal/session/rehearsal.ts";
 import {
 	type DecisionKind,
 	kindOfDecision,
@@ -140,7 +141,9 @@ export type LogEvent =
 			/** The ask's line as the entry kept it, where it kept one. */
 			readonly asked?: string;
 	  }
-	| { readonly is: "picked"; readonly at: number; readonly text: string };
+	| { readonly is: "picked"; readonly at: number; readonly text: string }
+	/** Its log says the session was started as a rehearsal (rehearsal.ts). */
+	| { readonly is: "rehearsal" };
 
 /** A call to one of the tools that put something before him. */
 export interface ToolCall {
@@ -196,6 +199,7 @@ export function eventOf(entry: unknown): LogEvent | undefined {
 		if (entry.customType === "away-ask-taken-back")
 			return { is: "taken-back", at };
 		if (entry.customType === SAID_AGAIN_ENTRY) return { is: "said-again", at };
+		if (entry.customType === REHEARSAL_ENTRY) return { is: "rehearsal" };
 		if (entry.customType === SETTLE_FIRST_ENTRY) {
 			const asked = isRecord(entry.data) ? entry.data.asked : undefined;
 			return typeof asked === "string" && asked !== ""
@@ -284,6 +288,11 @@ export interface SessionRead {
 	readonly saidAgain: number[];
 	/** Lines he said to it, of any kind. */
 	readonly lines: number;
+	/**
+	 * Set where its log says it was started as a rehearsal: nothing it
+	 * asked reached him, so its asks are counted apart from every other.
+	 */
+	readonly rehearsal?: true;
 }
 
 /** An ask still standing, with what ends it. */
@@ -314,6 +323,8 @@ export function sessionReader(
 	// The ask held first whose answering run has yet to end.
 	let answering: HeldFirst | undefined;
 	let lines = 0;
+	// Whether its log said it was started as a rehearsal.
+	let rehearsal = false;
 	// Marks of typed messages whose user message is yet to be saved: one
 	// typed while a run worked is saved once the run reaches it.
 	const typed: number[] = [];
@@ -484,6 +495,11 @@ export function sessionReader(
 				typed.push(event.chars);
 				return;
 			}
+			// Said once a session, perhaps before the span: read whenever.
+			if (event.is === "rehearsal") {
+				rehearsal = true;
+				return;
+			}
 			const mark = event.is === "said" ? typed.indexOf(event.text.length) : -1;
 			if (mark >= 0) typed.splice(mark, 1);
 			// A time no date holds is before any span.
@@ -540,7 +556,8 @@ export function sessionReader(
 			]) {
 				ask.outcome = now - ask.at >= DAY_MS ? "unanswered" : "open";
 			}
-			return { asks, sentBack, heldFirst, saidAgain, lines };
+			const read = { asks, sentBack, heldFirst, saidAgain, lines };
+			return rehearsal ? { ...read, rehearsal: true } : read;
 		},
 	};
 }

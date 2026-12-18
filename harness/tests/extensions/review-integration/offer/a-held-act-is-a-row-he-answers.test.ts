@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 import { takeBackWanted } from "../../../../lib/guardian/wanted.ts";
 import { learnNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { PARK_ASK } from "../../../../lib/internal/session/park.ts";
+import { learnRehearsal } from "../../../../lib/internal/session/rehearsal.ts";
 import { ROLLOVER_RECORD } from "../../../../lib/internal/session/rollover.ts";
 import { answerWant, wantId } from "../../../../lib/internal/session/wants.ts";
 import { link, session, told, WINDOW } from "../../support/asked-review.ts";
@@ -329,5 +330,20 @@ describe("an act on another's change, held for the person's word", () => {
 
 		expect(refused).not.toContain(ON_A_ROW);
 		expect(row(), "a row was said for nobody").toBeUndefined();
+	});
+
+	// A row held for their word releases its act on a yes: none is
+	// promised, and none is said, marked or not.
+	it("promises no row where the session was started as a rehearsal", async () => {
+		await learnRehearsal(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+		const { offer, row } = await over([59], HEADLESS);
+
+		const refused = await offer(59, "close");
+
+		expect(refused).not.toContain(ON_A_ROW);
+		expect(row(), "a row was said in a rehearsal").toBeUndefined();
 	});
 });

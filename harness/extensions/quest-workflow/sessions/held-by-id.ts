@@ -48,7 +48,7 @@ import type {
 import { unmarked } from "../../../lib/core/quest/verbs/shared.ts";
 import { heldElsewhere, heldOnRow } from "../../../lib/guardian/wanted.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
-import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
+import { reachesNoPerson } from "../../../lib/internal/session/rehearsal.ts";
 import {
 	sessionWants,
 	type Wants,
@@ -124,7 +124,7 @@ async function heldEach(
 ): Promise<HeldForWord[]> {
 	const { index } = discoverQuests(state.questsRoot);
 	const closed = action === "conclude" ? "concluded" : "retired";
-	const asks = !noPersonHere() && wantsShown();
+	const asks = !reachesNoPerson() && wantsShown();
 	const here = currentSessionId(session, undefined);
 	const held: HeldForWord[] = [];
 	for (const id of new Set((params.id ?? "").split(",").map((t) => t.trim()))) {

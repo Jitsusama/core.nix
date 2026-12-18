@@ -32,6 +32,10 @@ import {
 	noPersonHere,
 } from "../../../lib/internal/session/no-person.ts";
 import {
+	REHEARSAL,
+	rehearsalHere,
+} from "../../../lib/internal/session/rehearsal.ts";
+import {
 	type Look,
 	looksToWithdraw,
 	type Pointing,
@@ -193,9 +197,9 @@ function standsYet(
 /**
  * Answer each ask on `bus` to show a held review: lay its row for the
  * session `local` speaks for, or say why not, as where the session
- * was started with no person, this pi keeps no look list, the row's
- * words can't cross to the person's machine, or the row for the same
- * review still stands on their list.
+ * was started with no person or as a rehearsal, this pi keeps no
+ * look list, the row's words can't cross to the person's machine,
+ * or the row for the same review still stands on their list.
  * Returns a disposer.
  */
 export function showHeldReviews(
@@ -205,6 +209,7 @@ export function showHeldReviews(
 ): () => void {
 	return answerShown(bus, async (review, ctx, signal) => {
 		if (noPersonHere()) return { laid: false, why: NO_PERSON };
+		if (rehearsalHere()) return { laid: false, why: REHEARSAL };
 		const at = local();
 		if (!at?.looks) return { laid: false, why: "this pi keeps no look list" };
 		at.peer.refresh();

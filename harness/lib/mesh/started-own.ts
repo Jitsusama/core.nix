@@ -631,3 +631,39 @@ export async function startUnattended(
 	if ("silent" in kept) return undefined;
 	return "said" in kept && unattendedIn(kept.said);
 }
+
+/**
+ * Whether what a node answered `StartedOwn` says the start is a
+ * rehearsal: `rehearsal`, a word of its own beside who asked and
+ * beside `unattended`, never inside either, said only as `true`. A
+ * node leaves it out of every other start, so a node from before it
+ * said this says of every start that it is none.
+ *
+ * What it is worth: the node's word about a start it counted, as
+ * `unattended` is. A session says nothing of this for itself, since
+ * one that could would keep its own asks from its person.
+ */
+export function rehearsalIn(answer: unknown): boolean {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	return isRecord(started) && started.rehearsal === true;
+}
+
+/**
+ * Ask the node at `socket` whether the start of the hold this process
+ * runs in is a rehearsal, as {@link startUnattended} asks whether it
+ * has no person: a start still going is asked of again unless it says
+ * the word already, an answer that doesn't say so is a start like any
+ * other, and a node that gives no answer says nothing, so the asker
+ * may ask again.
+ */
+export async function startRehearsal(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<boolean | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs, rehearsalIn);
+	if ("silent" in kept) return undefined;
+	return "said" in kept && rehearsalIn(kept.said);
+}

@@ -887,6 +887,31 @@ anyone. `PI_SETTLE_FIRST=off` leaves it on. It is not said while the
 person's own machine says they are away, when a run is sent back as
 any other is.
 
+A session its node says was started as a rehearsal runs the road an
+ask takes to you and reaches nobody. It is none of your sessions:
+whoever proves how asks reach you starts one, and its node says so
+at the start, as it says a start has no person; no tool, flag or
+variable makes a session one, and where the word can't be learnt
+the session asks as any other does. Such a session asks as any
+does, so everything above holds for it: its `Needs you:` line is
+sent back once, then said. Three things differ.
+
+- A question, an answer kept to be read and a run ended `Blocked:`
+  are each said with `rehearsal: true` on the want, which your own
+  machine reads to keep the want off every list, bell and count of
+  yours.
+- What releases something is refused as it is laid and never said:
+  an approval gate and a secret's ask, each in a sentence that says
+  to take no other way round. A look, a to-do, a landing, the done
+  chime, a seal held for your word and a review held for it are
+  refused or left out as they are where a start has no person.
+- Its log says so in a `session-rehearsal` entry, written once a
+  session and before its first ask, and the session is told once,
+  in a message of the same name. Its `away-settle-first`,
+  `away-ask-carried` and `away-blocked-unwoken` entries each say
+  `rehearsal: true`, so the ask sensor counts a rehearsal's asks
+  apart from those that reached you.
+
 ## When an Approval Panel Goes Unanswered
 
 An approval panel waits for you, and the session behind it does

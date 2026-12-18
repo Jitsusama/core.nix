@@ -405,7 +405,11 @@ steer, or nothing. What the answer is read as:
   names and the `approval` it was given to, where it was given to
   one; never what it answered. So a pick taken as his is read from
   an entry, not from the log's silence. It says the answer was read
-  as his, not which ask took it.
+  as his, not which ask took it. In a session started as a
+  rehearsal an answer given to no approval says `rehearsal: true`
+  too: it answered a rehearsal's want, which the person's machine
+  lets only the rehearsal's own hand answer, and that is all the
+  session can tell of whose hand it was.
 - **Nothing**, from a node that knows the word: its words reach the
   session under the harness's header, as a writer's nobody vouches
   for, and its act is not taken; the session is told which act lay

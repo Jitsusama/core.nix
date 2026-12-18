@@ -84,6 +84,25 @@ describe("tally", () => {
 		expect(rows[5]).toMatch(/^\| all \| 3 \| 2 \| 67% \| 1 \|/);
 	});
 
+	// A rehearsal's asks reached nobody: counted apart, in no other count.
+	it("counts a rehearsal's asks apart, those raised and those held first", () => {
+		const both = tally(
+			[read, { ...read, rehearsal: true }],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-12T01:00:00Z"),
+		);
+
+		expect(both.map((day) => day.rehearsal)).toEqual([2, 3, 0]);
+		expect(
+			both.map(({ rehearsal: _apart, ...rest }) => rest),
+			"every other count as with no rehearsal",
+		).toEqual(days.map(({ rehearsal: _apart, ...rest }) => rest));
+		expect(days.map((day) => day.rehearsal)).toEqual([0, 0, 0]);
+		expect(renderReport(both)).toContain(
+			"- Asks of rehearsals, which reached nobody and are in no count above: 5\n",
+		);
+	});
+
 	it("says how many asks were said again at a carry's landing", () => {
 		expect(days.map((day) => day.saidAgain)).toEqual([0, 1, 0]);
 		expect(renderReport(days)).toContain(
@@ -154,5 +173,40 @@ describe("readSessions", () => {
 			Date.parse("2026-12-10T14:00:00Z"),
 		);
 		expect(alone[0]?.asks[0]?.outcome).toBe("open");
+	});
+
+	it("reads from a session's log that it was started as a rehearsal, said before the span or in it", () => {
+		const folder = mkdtempSync(join(tmpdir(), "ask-sensor-"));
+		mkdirSync(join(folder, "cwd"));
+		const rehearsed = join(folder, "cwd", "2026-12-09T11-00-00-000Z_abc.jsonl");
+		const plain = join(folder, "cwd", "2026-12-10T11-00-00-000Z_def.jsonl");
+		const entry = line("e1", {
+			type: "custom",
+			customType: "session-rehearsal",
+			timestamp: "2026-12-09T11:00:00Z",
+			data: { rehearsal: true },
+		});
+		// The message that tells the session so is no entry of its start.
+		const told = line("e2", {
+			type: "custom_message",
+			customType: "session-rehearsal",
+			timestamp: "2026-12-10T11:00:00Z",
+			content: "This session's node says it was started as a rehearsal",
+		});
+		writeFileSync(rehearsed, `${entry}\n${reply}\n`);
+		writeFileSync(plain, `${told}\n${reply}\n`);
+
+		const reads = readSessions(
+			[rehearsed, plain],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-10T14:00:00Z"),
+		);
+
+		expect(
+			reads.map((one) => [one.asks.length, one.rehearsal ?? false]),
+		).toEqual([
+			[1, true],
+			[1, false],
+		]);
 	});
 });

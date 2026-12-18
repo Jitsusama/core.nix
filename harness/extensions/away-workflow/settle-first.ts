@@ -64,8 +64,23 @@
  * nothing silences a second ask by rule (VV0WMB, the same day).
  */
 
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { rehearsed } from "../../lib/internal/session/rehearsal.ts";
+
 /** The log entry that says an ask was sent back before it reached its person. */
 export const SETTLE_FIRST_ENTRY = "away-settle-first";
+
+/**
+ * Say in the log through `pi` that the ask `asked` was sent back
+ * before it reached its person: its line, and that its session was
+ * started as a rehearsal where it was (`rehearsal: true`).
+ */
+export function sentBackSaid(
+	pi: Pick<ExtensionAPI, "appendEntry">,
+	asked: string | undefined,
+): void {
+	pi.appendEntry(SETTLE_FIRST_ENTRY, rehearsed({ asked }));
+}
 
 /** The most of an ask's line that is said back to its session. */
 const MAX_ASKED = 400;
@@ -84,7 +99,8 @@ export function freshSettleFirst(): SettleFirstMemory {
 /**
  * The log entry that says a settling held an earlier reply ended on
  * an ask while its last reply said nothing of it: its data is a
- * {@link CarriedAsk}.
+ * {@link CarriedAsk}, with `rehearsal: true` beside it where its
+ * session was started as a rehearsal.
  */
 export const EARLIER_ASK_ENTRY = "away-ask-carried";
 

@@ -89,13 +89,13 @@ import {
 	takeBackDoor,
 } from "../../lib/guardian/wanted.ts";
 import { takenBackOf } from "../../lib/internal/session/approvals.ts";
-import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
 	type Behind,
 	type NoneBehind,
 	noneBehindSaid,
 	personBehind,
 } from "../../lib/internal/session/person-behind.ts";
+import { reachesNoPerson } from "../../lib/internal/session/rehearsal.ts";
 import { wantsShown } from "../../lib/internal/session/wants.ts";
 import { biddenFor, spelled } from "./bidden/bidden-for.ts";
 import { type HeldRow, NOBODY_BID, rowFor } from "./bidden/held-row.ts";
@@ -336,7 +336,7 @@ function heldForYes(
 	}
 	if (!fresh && leftOnItsRow(session, key)) return ` ${LEFT}`;
 	const door = takeBackDoor(key);
-	if (noPersonHere() || !wantsShown()) {
+	if (reachesNoPerson() || !wantsShown()) {
 		return window ? ` ${typed} ${door}` : "";
 	}
 	const yes = own ? ROW_YES.own : ROW_YES.shared;
