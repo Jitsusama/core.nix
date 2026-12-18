@@ -171,6 +171,60 @@ async fn a_machine_takes_the_scratch_a_carry_left_as_the_machine_it_landed_on_as
     );
 }
 
+/// What a stand-in answers that takes one entry and says last what
+/// its machine's record keeps of the session: whole on tern.
+const RECORDS: &str = r#"echo '{"kind":"scratch","path":"runs","did":"let go","bytes":4096}'
+echo '{"kind":"record","session":"s-harbour","to":"tern","whole":true,"lacks":[]}'"#;
+
+// A machine whose sessions were all carried off may be stopped only
+// where each is said whole elsewhere, and a taking that ends on a
+// record line says so of its carry as a settling does: the node
+// keeps that line. One that says no record says nothing of the
+// carry, so it keeps none: a line with no word would stand as the
+// carry's newest and unsay what an earlier run said of it.
+#[tokio::test]
+async fn a_taking_keeps_what_it_says_of_its_carry_and_no_line_where_it_says_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = skiff_left_its_scratch(dir.path(), TAKES_ONE);
+    assert_eq!(
+        asked_to_take(&machine, of_harbours_scratch()).await,
+        Ok(one_taken()),
+        "a taking that says no record of the session answers its rows"
+    );
+    assert!(
+        !dir.path().join("carried-whole.jsonl").exists(),
+        "and keeps no line of its carry, whole or not"
+    );
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(1),
+        "so the carry, which no run said whole, is counted as it was"
+    );
+    stands_in(dir.path(), &fed_then(dir.path(), RECORDS));
+    let row = json!({"path": "runs", "did": "let go", "bytes": 4096});
+    assert_eq!(
+        asked_to_take(&machine, of_harbours_scratch()).await,
+        Ok(json!({"Settled": {"trees": [], "scratch_left": [row], "let": 0}})),
+        "a taking that ends on a record line answers its row, and no row of the record"
+    );
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "and the carry it said whole on tern is counted no more"
+    );
+    stands_in(dir.path(), &fed_then(dir.path(), TAKES_ONE));
+    assert_eq!(
+        asked_to_take(&machine, of_harbours_scratch()).await,
+        Ok(one_taken()),
+        "a later taking that says no record answers its rows"
+    );
+    assert_eq!(
+        machine.counts_carried_unwhole(),
+        Some(0),
+        "and leaves the carry said whole, keeping no line over the one that says so"
+    );
+}
+
 /// Asks `machine` what is said amiss, each refused before any carry
 /// is read: a session past its bound, an arrival past its own, and
 /// an arrival that doesn't say it was laid whole.
