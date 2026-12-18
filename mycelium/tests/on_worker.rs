@@ -459,10 +459,10 @@ fn a_machine_named_is_asked_of_the_worker_socket_too() {
     );
 }
 
-// A session on a room could have its node name its hold's next program
-// only by speaking the worker socket itself, since the held folder
+// A session on an agents' machine could have its node name its hold's next
+// program only by speaking the worker socket itself, since the held folder
 // there is the node's alone: no command asked it, so a person at a
-// room's shell couldn't, and each harness had to.
+// machine's shell couldn't, and each harness had to.
 #[test]
 fn a_session_names_its_own_holds_next_program_by_a_command() {
     let home = tempfile::tempdir().expect("a home");
@@ -772,10 +772,10 @@ fn any_other_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &M
     assert_eq!(taken(asked), [""; 0], "and the worker socket is asked none");
 }
 
-// A seat starts no node, so where its node was started before it
-// took a seat's share, the refusal names no call: it says the build
-// that node wants and who to tell of it. The node's own answer is
-// said back in quotes, with no backtick left in it.
+// A session starts no node, so where its node was started before it took a
+// session's share, the refusal names no call: it says the build that node
+// wants and who to tell of it. The node's own answer is said back in
+// quotes, with no backtick left in it.
 #[test]
 fn a_sessions_share_asked_of_a_node_started_before_it_took_one_says_who_to_tell() {
     let quest = "QEST-20261210-MADE01";

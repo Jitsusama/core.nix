@@ -1015,7 +1015,7 @@ fn a_join_waiting_for_a_window_joins_once_its_holds_record_says_one_is_joined() 
 
 // A carry starts its session's arrival on the machine it goes to
 // before the session leaves the one it runs on, and may fail after:
-// the seat then still runs where it was. A store refuses a second
+// the session then still runs where it was. A store refuses a second
 // machine's word of an id while the first's stands (its own tests
 // hold that), so a node should never list the arrival; but each
 // session's change is said by itself, and should one say the id on
@@ -1142,12 +1142,11 @@ fn a_node_lists_a_session_on_one_machine_alone() {
 // A node says each session's change by itself, so the arrival a
 // carry started may be said on the machine it goes to in one write
 // and the hold's own session in the next: a join that followed at
-// the first would have left a seat that still runs where it was.
-// Nothing here follows inside the time a move must stand, half a
-// minute in this case, so the session's end said next ends the hold
-// as it always did, naming no other program for it. (A join that
-// read both writes together would pass this whatever it waited; the
-// writes are two, a channel apart.)
+// the first would have left a session that still runs where it was. Nothing
+// here follows inside the time a move must stand, half a minute in this
+// case, so the session's end said next ends the hold as it always did,
+// naming no other program for it. (A join that read both writes together
+// would pass this whatever it waited; the writes are two, a channel apart.)
 #[test]
 fn a_join_waiting_for_a_window_follows_no_session_said_in_its_hold_again_a_write_later() {
     let home = short_home();
@@ -2998,11 +2997,10 @@ fn a_join_with_a_window_open_follows_a_session_carried_on_to_where_its_carries_l
     );
 }
 
-// A session carried to kestrel and back runs on skiff. A seat on
-// kestrel that says its id has the node judge the carry away as
-// arrived and the one back as back, since it judges each from the
-// listing: the newest takes the session nowhere, and its window
-// stays.
+// A session carried to kestrel and back runs on skiff. A session on kestrel
+// that says its id has the node judge the carry away as arrived and the one
+// back as back, since it judges each from the listing: the newest takes the
+// session nowhere, and its window stays.
 #[test]
 fn a_join_with_a_window_open_follows_no_session_its_carries_brought_back() {
     let carries = serde_json::json!([
@@ -3061,11 +3059,10 @@ fn a_join_with_a_window_open_follows_its_session_only_where_its_carries_lead() {
 }
 
 // A session carried to kestrel and on to tern is listed on kestrel
-// again where a seat left there says its id, and the node then
-// judges the carry on as ordered. A window is moved at once only
-// to where its carries end, never to a machine they led it
-// through: one whose session has yet to leave kestrel follows it
-// by the slower roads.
+// again where a session left there says its id, and the node then judges
+// the carry on as ordered. A window is moved at once only to where its
+// carries end, never to a machine they led it through: one whose session
+// has yet to leave kestrel follows it by the slower roads.
 #[test]
 fn a_join_with_a_window_open_follows_its_session_to_no_machine_its_carries_led_it_through() {
     let carries = serde_json::json!([

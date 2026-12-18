@@ -1,7 +1,7 @@
-//! A room's starts, as `mycelium starts ACT ROOM` asks this machine's
-//! node to have the room stop, resume or list them: the ask reaches
-//! the node as said, and each way it ends is one word on stdout and a
-//! status of its own, with why on one line of stderr.
+//! An agents' machine's starts, as `mycelium starts ACT ROOM` asks this
+//! machine's node to have the machine stop, resume or list them: the ask
+//! reaches the node as said, and each way it ends is one word on stdout and
+//! a status of its own, with why on one line of stderr.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
