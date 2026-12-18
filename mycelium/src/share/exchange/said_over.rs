@@ -12,6 +12,30 @@ use std::collections::BTreeMap;
 
 use super::{Exchange, Ledger, Say, Standing, State, Version};
 
+/// What a link keeps of the other end's word, a worker's, of its
+/// files, to say this end's own copies over.
+#[derive(Default)]
+pub(super) struct Over {
+    /// The version the worker last said of each file whose copy this
+    /// end then held alike or settled against its own, by quest and
+    /// file: whatever this end says of the file to that worker is
+    /// said over it ([`Exchange::over_theirs`]), the counts of other
+    /// machines among them, which no ledger takes of a worker, so one
+    /// holding a count this end's lacks reads this end's copy newer
+    /// and takes it. Forgotten as the worker says the file again,
+    /// until that copy is settled too, so nothing it wrote and hasn't
+    /// sent is said over; but kept on where it says a copy this end
+    /// sent it before ([`Exchange::held_alike`]).
+    pub(super) versions: BTreeMap<String, BTreeMap<String, Version>>,
+}
+
+impl Over {
+    /// Forgets all that is kept of quest `id`, as it is renamed.
+    pub(super) fn forget(&mut self, id: &str) {
+        self.versions.remove(id);
+    }
+}
+
 impl Exchange {
     /// Forgets the version kept of each of `files` of quest `id` as the
     /// other end, a worker, says it again, since what it holds now may
@@ -39,7 +63,7 @@ impl Exchange {
         let reads = !self.undeclared && !self.writes(id);
         let mut again = BTreeMap::new();
         for (key, theirs) in files {
-            let kept = self.settled.get_mut(id);
+            let kept = self.settled.versions.get_mut(id);
             let said = kept.and_then(|kept| kept.remove(key));
             let alike = theirs.hash.is_some()
                 && ledger.files.get(key).is_some_and(|ours| {
@@ -78,7 +102,8 @@ impl Exchange {
         theirs: &Version,
     ) -> bool {
         let own = theirs.of(&self.other);
-        let said = self.settled.get(id).and_then(|kept| kept.get(key));
+        let said = self.settled.versions.get(id);
+        let said = said.and_then(|kept| kept.get(key));
         ours.holds(&own) || said.is_some_and(|said| said.holds(&own))
     }
 }

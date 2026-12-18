@@ -3632,17 +3632,9 @@ pub struct Exchange {
     /// is a worker let go, said then, once, where something refused
     /// still stands ([`Self::says_let_go`]).
     waited: BTreeSet<String>,
-    /// The version the other end, a worker, last said of each file whose
-    /// copy this end then held alike or settled against its own, by
-    /// quest and file: whatever this end says of the file to that worker
-    /// is said over it ([`Self::over_theirs`]), the counts of other
-    /// machines among them, which no ledger takes of a worker, so one
-    /// holding a count this end's lacks reads this end's copy newer and
-    /// takes it. Forgotten as the worker says the file again, until that
-    /// copy is settled too, so nothing it wrote and hasn't sent is said
-    /// over; but kept on where it says a copy this end sent it before
-    /// ([`Self::held_alike`]).
-    settled: BTreeMap<String, BTreeMap<String, Version>>,
+    /// What this end keeps of the other end's word, a worker's, of its
+    /// files, to say its own copies over ([`Self::over_theirs`]).
+    settled: said_over::Over,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
     /// added against ([`Self::journey_base`]). Kept with the link, so a
@@ -4657,7 +4649,7 @@ impl Exchange {
             full: BTreeMap::new(),
             long: BTreeMap::new(),
             waited: BTreeSet::new(),
-            settled: BTreeMap::new(),
+            settled: said_over::Over::default(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             whole_refused: BTreeSet::new(),
@@ -5882,6 +5874,7 @@ impl Exchange {
     fn settle_over(&mut self, id: &str, key: &str, theirs: &Version) {
         if self.worker && theirs.names_within(SAID_OVER.0, SAID_OVER.1) {
             self.settled
+                .versions
                 .entry(id.to_owned())
                 .or_default()
                 .insert(key.to_owned(), theirs.clone());
@@ -5898,12 +5891,12 @@ impl Exchange {
     /// it whatever it holds, and nothing the worker said is entered or
     /// said to any other machine.
     fn over_theirs(&self, mut says: Vec<Say>) -> Vec<Say> {
-        if self.settled.is_empty() {
+        if self.settled.versions.is_empty() {
             return says;
         }
         let over = |quest: &str, file: &str, state: &mut State| {
-            let kept = self.settled.get(quest).and_then(|kept| kept.get(file));
-            if let Some(theirs) = kept {
+            let kept = self.settled.versions.get(quest);
+            if let Some(theirs) = kept.and_then(|kept| kept.get(file)) {
                 state.version = state.version.joined(theirs);
             }
         };
