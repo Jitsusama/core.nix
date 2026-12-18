@@ -633,7 +633,14 @@ digits and `-_./` with neither `..` nor `//`, then any number of
 `--models`, `--provider` and `--thinking`, each with one word: a
 name of letters, digits and `._-/:` that opens with none of `-`,
 `/` and `.` and holds neither `..` nor `//`, or after `--models`
-such names parted by `,`, each of which may hold `*`. What the
+such names parted by `,`, each of which may hold `*`; and last, once,
+`--harness-tree` and a harness folder's whole path, a word that opens
+with `/` and is of letters, digits and `-_./` with neither `..` nor
+`//`, which the launcher a cloud machine's hold starts in takes from
+pi's words, loading that harness where its own readings of the folder
+hold, so a session reloaded onto a tree of its harness starts again on
+it. The node reads nothing at that path, and a launcher that doesn't
+take the flag hands it to pi, which refuses it. What the
 hold starts within was chosen for pi, and the node can't hold the
 asker to the hold's own pi, so a named `sh -c`, an `env` before it,
 pi by a path, a prompt, `-e` and `-a`
@@ -875,7 +882,8 @@ node's to tell. One naming marks nothing: the hold's own session
 again and nothing more, word for word `pi`, `--session`, that
 session's bare id or its record's whole path, then each of
 `--model`, `--models`, `--provider`
-and `--thinking` at most once, each with one word. A path names the
+and `--thinking` at most once, each with one word, and `--harness-tree`
+and its path last, at most once. A path names the
 session its file's name ends in after its last `_`, as pi writes
 `<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
 the command a hold keeps is read so too: the hold's own session
