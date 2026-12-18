@@ -104,8 +104,7 @@ impl Steer {
             .collect();
         answering::keep_showing(said, &mut body);
         // What only its node lays, an asker's word of it passed over.
-        let an_order = body.get("act").and_then(Value::as_str) == Some(ordered::ACT);
-        node_lays::passed_over(&mut body, an_order);
+        node_lays::passed_over(&mut body);
         let text = body.get("text").and_then(Value::as_str).unwrap_or("");
         let act = body.get("act").and_then(Value::as_str);
         if act.is_some_and(|act| act != WAKE && !ACTS.contains(&act)) {
