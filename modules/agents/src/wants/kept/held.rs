@@ -23,9 +23,10 @@
 //! his, saying and showing what the kept one did, is that one said
 //! again (`Stood::said_anew_in`): the kept one takes the record, and
 //! it is served ringing nothing for as long as that raising stands,
-//! one bell being all an ask has. What stays wrong: its row is named
-//! and aged by the new start, which only its session can say
-//! otherwise.
+//! one bell being all an ask has. Its row is named by the new start,
+//! and aged by it too unless its session says when the ask first
+//! stood (`firstSince`, wants.rs), which only it can: the counted
+//! line says which, so the rows whose age moved can be told apart.
 //!
 //! Both ends are counted in the journal, a line each, where its
 //! session is known to have begun again: said again, or left.
@@ -33,7 +34,8 @@
 use serde_json::{Value, json};
 
 use super::{BACK_FOR_MS, HELD_AT_MOST_MS, Kept, Stood, capitals, left, quoted, same};
-use super::{shows_alike, sums_alike};
+use super::{first_asked, shows_alike, sums_alike};
+use crate::clock;
 
 /// The key an entry of the file bears where the raising its ask
 /// stands at was said after its session began again, in place of one
@@ -188,10 +190,12 @@ impl Stood {
     /// said under another start: one said again under its own start
     /// before any making heard it without stood through nothing, and
     /// a harness laid anew would write a line for every such ask
-    /// (KP0L6A, 2026-12-18). The hold ends. A raising other than the
-    /// one kept rings nothing where it is said after such a start and
-    /// says and shows what that one did, and as its record says
-    /// otherwise.
+    /// (KP0L6A, 2026-12-18). Under another start the line says whether
+    /// the ask is aged from that start too, or as it was, its session
+    /// saying it first stood no later than what was kept did
+    /// (`aged_as`). The hold ends. A raising other than the one kept
+    /// rings nothing where it is said after such a start and says and
+    /// shows what that one did, and as its record says otherwise.
     pub(super) fn said_from_hold(&mut self, record: &Value, now_ms: i64) -> Option<String> {
         let was = std::mem::take(&mut self.hold);
         let alike = sums_alike(&self.record, record) && shows_alike(&self.record, record);
@@ -207,11 +211,24 @@ impl Stood {
         if start == now {
             return Some(line);
         }
-        Some(format!(
-            "{line}, named and aged from now by the start its session says, {}",
-            quoted(now.as_str().unwrap_or(""))
-        ))
+        let said = quoted(now.as_str().unwrap_or(""));
+        Some(if aged_as(&self.record, record) {
+            format!(
+                "{line}, named from now by the start its session says, {said}, and aged as \
+                 it was"
+            )
+        } else {
+            format!("{line}, named and aged from now by the start its session says, {said}")
+        })
     }
+}
+
+/// Whether `record`, said in place of `kept`, has waited on him as
+/// long as that one had: each says when it was first asked
+/// (`first_asked`), and `record` says a time no later.
+fn aged_as(kept: &Value, record: &Value) -> bool {
+    let first = |one: &Value| first_asked(one).and_then(|at| clock::ms_of(&json!(at)));
+    matches!((first(kept), first(record)), (Some(was), Some(now)) if now <= was)
 }
 
 impl Kept {
@@ -302,6 +319,18 @@ mod tests {
         kept.runs(&[], &skiff());
         let on = kept.heard(&[], |_| Heard::Without, NOON + 5_000 + BACK_FOR_MS);
         let start = "2026-12-15T12:00:38.000Z";
+        let mut first = asks("SKIFF", start, "aa");
+        first["firstSince"] = json!(AT);
+        let aged = held_at_five().heard(&[first], |_| Heard::Without, NOON + 38_700);
+        assert_eq!(
+            aged,
+            vec![format!(
+                "{}, named from now by the start its session says, {start}, and aged as it was",
+                held(SAID, 33)
+            )],
+            "the lines as an ask is said again under another start by a session that says \
+             it first stood when the kept one did"
+        );
         let mut again = asks("SKIFF", start, "aa");
         again["answers"]["raised"] = json!(9);
         let said = kept.heard(

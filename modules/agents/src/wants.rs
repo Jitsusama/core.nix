@@ -1383,18 +1383,23 @@ pub fn records(
     wanting.into_iter().map(|(_, record)| record).collect()
 }
 
-/// When a question was first asked, where its session says it asks
-/// the same thing again (the harness's `firstSince`, written on a
-/// question his own line ended and its session asked again inside the
-/// hour): a time, as text, earlier than this asking's start. Anything
-/// else under that name says nothing, and none is read on another
-/// kind, since a presence is another program's writing and what is
-/// served here orders and ages his list.
+/// When a question or an approval was first asked, where its session
+/// says it asks the same thing again (the harness's `firstSince`,
+/// written on a question his own line ended and its session asked
+/// again inside the hour, and on an approval its session raises again
+/// once its harness began again inside the call that asked it): a
+/// time, as text, earlier than this asking's start. An approval said
+/// again so was served by its new start alone, and one he had left 83
+/// minutes read a minute old (2026-12-18). Anything else under that
+/// name says nothing, and none is read on another kind, since a
+/// presence is another program's writing and what is served here
+/// orders and ages his list.
 pub(crate) fn first_since(wants: &Value) -> Option<&str> {
     let first = wants["firstSince"].as_str()?;
     let since = wants["since"].as_str().map(|since| json!(since))?;
     let earlier = clock::ms_of(&json!(first))? < clock::ms_of(&since)?;
-    (wants["kind"] == "question" && earlier).then_some(first)
+    let said_again = matches!(wants["kind"].as_str(), Some("question" | "approval"));
+    (said_again && earlier).then_some(first)
 }
 
 /// When a line of Joel's own reached a question's session, where the
@@ -2411,9 +2416,10 @@ mod tests {
     /// A session whose ask his own line ended, and which asks the same
     /// thing again inside the hour, says when it first asked beside the
     /// new asking's start (the harness's `firstSince`, on a question
-    /// alone). Served by its new start alone, the ask he had left for
-    /// an hour stood in For You as a minute old, under asks that had
-    /// waited less. The record carries the first asking, and the records
+    /// or an approval alone). Served by its new start alone, the ask
+    /// he had left for an hour stood in For You as a minute old, under
+    /// asks that had waited less. The record carries the first asking,
+    /// and the records
     /// come by it; who the ask is, its sum and the want an answer names
     /// are of the new asking still, so the bell and a row he put off
     /// read what they did.
@@ -2468,7 +2474,8 @@ mod tests {
             (json!(1_797_380_400_000_i64), "question", "a number"),
             (json!(""), "question", "nothing"),
             (Value::Null, "question", "null"),
-            (at("00:20"), "approval", "on an approval"),
+            (at("00:20"), "blocked", "on a block"),
+            (at("01:10"), "approval", "an approval's own start"),
         ] {
             assert_eq!(
                 said(first, kind),
@@ -2476,6 +2483,11 @@ mod tests {
                 "a first asking that is {why} isn't dropped"
             );
         }
+        assert_eq!(
+            said(at("00:20"), "approval"),
+            Some(at("00:20")),
+            "an approval said again doesn't say when it was first asked"
+        );
         let lead = json!({"kind": "approval", "said": "Run it",
             "since": "2026-12-16T00:50:00.000Z"});
         let beside = served(&[asking_all(
