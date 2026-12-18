@@ -1340,8 +1340,8 @@ of the session from that machine, and is left out where the record
 can't be read. Whoever asked the carry reads there, by the
 session's id, that it failed and at which step, where the word
 alone says of a session that carry closed only `unknown`. It
-changes no word: whoever purges reads `is` as before and purges on
-no `carry`.
+changes no word: whoever purges reads `is` alone and purges on no
+`carry`.
 A `carry` that is no object of those three, or holds a word past
 its bound, reads as none said and fails no answer, and a node from
 before this reads the word alone.
@@ -1369,7 +1369,7 @@ passes on what came back of the ids asked alone, an id left out as
 reaches under that name, which chose each word of it: whoever purges
 purges on none of it, and a node goes by it in one thing alone, a
 turn it lets go on a `carry` said there (a `carry` said with `why`,
-below), which takes that word unproved. It is passed
+below), taking that word unproved. It is passed
 on whole or not at all, so a word longer than 128 bytes or one a log
 line would escape, an `ended` judged by more than eight rules and an
 answer to anything else each pass on nothing. A `carry` that holds
@@ -1976,8 +1976,9 @@ asks that machine once how the sessions it carried on stand
 thirty seconds at the most. A `carry` that machine says of one of
 them, to the machine the turn's carry goes to, lets the turn go:
 the log says whose word did, and the ask is made as any is. The
-word is taken unproved, and gains its sayer only a carry asked of
-it again, which it judges by its own rules. Its node kept the order
+word is taken unproved, and gains its sayer only that it is asked
+the carry again, which it judges by its own rules. Its node kept
+the order
 before it answered, so the `carry` it says after is of that order
 or a later one. Where that machine can't be asked, answers nothing
 in time or says no such `carry`, the refusal stands, said once that
