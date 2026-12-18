@@ -449,6 +449,7 @@ fn a_command_s_help_at_length_lists_every_option_it_takes() {
         "--typed",
         "--behind",
         "--persons-model",
+        "--kind",
         "--quest",
         "--unattended",
         "--join",

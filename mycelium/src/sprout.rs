@@ -5393,9 +5393,10 @@ pub(crate) mod tests {
     mod guard;
 
     // A place no manifest names, the quest a sprout's session works,
-    // what it tolerates and the cell it says asks it, in files of
-    // their own for this one's length.
+    // what it tolerates, the cell it says asks it and the kind of
+    // work it hands over, in files of their own for this one's length.
     mod asker;
+    mod kind;
     mod made_as;
     mod named;
     mod quest;
