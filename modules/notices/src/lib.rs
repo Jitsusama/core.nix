@@ -24,6 +24,8 @@
 //! - [`sender`]: who sent a notice, as its row and card sign it.
 //! - [`row`]: each notice's rows, in the launcher's one form.
 //! - [`search`]: the launcher's search of every notice, answered here.
+//! - [`served`]: what's served of the notices held, and what each
+//!   making moved of it.
 
 pub mod addressed;
 pub mod body;
@@ -39,5 +41,6 @@ pub mod posted;
 pub mod row;
 pub mod search;
 pub mod sender;
+pub mod served;
 pub mod store;
 pub mod words;

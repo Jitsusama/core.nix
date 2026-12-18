@@ -55,5 +55,9 @@
   is told of it, while what Joel does with a notice already kept, or its sender taking it back,
   is told first and kept after, so the row he pressed doesn't wait on the disk, what's handed
   while the history is being written being written once, the newest, nothing written where
-  nothing kept changed, and one let go still let go after a restart once it was kept
+  nothing kept changed, and one let go still let go after a restart once it was kept; and
+  each change hands the watches the records it moved and the keys that went and no others,
+  one let go among a history past both pages its own record and rows, one read the row each
+  page lets go and the counts beside, a change that moves nothing none, and one a day done
+  with its record's going, the rows no watch is served mended by the same moves
 ''
