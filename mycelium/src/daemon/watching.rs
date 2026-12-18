@@ -47,13 +47,14 @@ pub(super) struct Watching {
 /// once each rest however many watch it. Given such, the watch asks
 /// again once the rest is over, when a newer build may be made, so the
 /// last change of a stream still reaches it, within twice
-/// [`BETWEEN_SENDS`] or within its kind's rest where that is longer.
+/// [`BETWEEN_SENDS`] or a window past its kind's rest where that is
+/// longer ([`asks_again`]).
 ///
-/// A watch woken, or given such a build of a kind that rests no longer
-/// than [`BETWEEN_SENDS`], asks at the moment the daemon's watches
-/// woken before it wait for, of whatever kind, where that is still to
-/// come and no sooner than [`BETWEEN_SENDS`] after the moment it last
-/// asked at and sent ([`asks_at`]): the kinds they watch are then
+/// A watch woken, by a change or by its kind's rest being over, asks
+/// at the moment the daemon's watches woken before it wait for, of
+/// whatever kind, where that is still to come and no sooner than
+/// [`BETWEEN_SENDS`] after the moment it last asked at and sent
+/// ([`asks_at`]): the kinds they watch are then
 /// built one after another there, as of that moment, and none of them
 /// asks later than [`BETWEEN_SENDS`] after it was woken. Its window to
 /// ask runs from the moment it asked at and not from the end of its
@@ -103,14 +104,14 @@ pub(super) async fn keep_watching<H: Holds>(
     // for both, when its first answer went.
     let mut sent_at = Instant::now();
     let mut paced_from = sent_at;
-    let mut again = asks_again(holds.as_ref(), until, paced_from);
+    let (mut again, mut rested) = asks_again(holds.as_ref(), until, paced_from);
     loop {
         let owed = tokio::time::sleep_until(again.unwrap_or_else(Instant::now));
         // The moment it waited until, where it waited to one.
         let moment = tokio::select! {
             // While it owes a newer build, it asks for one then, reading
             // whatever `told` has counted to by that moment.
-            heard = told.changed(), if again.is_none() => {
+            heard = woken(&mut told, rested), if again.is_none() => {
                 if heard.is_err() {
                     return;
                 }
@@ -131,7 +132,7 @@ pub(super) async fn keep_watching<H: Holds>(
             return;
         };
         let asked = moment.unwrap_or_else(Instant::now);
-        again = asks_again(holds.as_ref(), now.until, asked);
+        (again, rested) = asks_again(holds.as_ref(), now.until, asked);
         let all = now.build.records();
         let within = cut.held(holds.as_ref(), &kind, all, keys.as_deref());
         let Some(answered) = sent.answer_within(
@@ -182,16 +183,43 @@ fn asks_at(holds: &impl Holds, asked: Instant) -> Instant {
     due.max(asked + BETWEEN_SENDS)
 }
 
-/// When a watch that asked at `asked` asks again of its own accord:
-/// where what it was given may lack a change it was told of, its kind
-/// resting `until` then, at the moment a watch woken now would
-/// ([`asks_at`]), which is no sooner than [`BETWEEN_SENDS`] after
-/// `asked` and which the watches woken meanwhile wait for with it, so
-/// its kind is built with theirs, or at `until` where that is later,
-/// as only then may a newer build be made; else never, as `told` wakes
-/// it for the next.
-fn asks_again(holds: &impl Holds, until: Option<Instant>, asked: Instant) -> Option<Instant> {
-    until.map(|until| asks_at(holds, asked).max(until))
+/// When a watch that asked at `asked` asks again of its own accord,
+/// or else when it is woken to though `told` counts nothing new: one
+/// of the two where what it was given may lack a change it was told
+/// of, its kind resting `until` then, and neither else, as `told`
+/// wakes it for the next. Where the rest is over by the moment a watch
+/// woken now would ask at ([`asks_at`]), it asks then, with the
+/// watches woken meanwhile. Where the kind rests longer it is woken
+/// once the rest is over, as a change would wake it, so it asks at
+/// the moment the watches woken then wait for: a kind asked at the end
+/// of its own rest would never again be built with the others, and a
+/// daemon makes for each kind alone what it makes once for the kinds
+/// built at one moment.
+fn asks_again(
+    holds: &impl Holds,
+    until: Option<Instant>,
+    asked: Instant,
+) -> (Option<Instant>, Option<Instant>) {
+    match until {
+        Some(until) if until > asked + BETWEEN_SENDS => (None, Some(until)),
+        Some(_) => (Some(asks_at(holds, asked)), None),
+        None => (None, None),
+    }
+}
+
+/// Waits until `told` counts a change, or, for a watch that owes a
+/// newer build of a kind that rests until `rested`, until then.
+async fn woken(
+    told: &mut watch::Receiver<u64>,
+    rested: Option<Instant>,
+) -> Result<(), watch::error::RecvError> {
+    match rested {
+        Some(until) => {
+            tokio::time::sleep_until(until).await;
+            Ok(())
+        }
+        None => told.changed().await,
+    }
 }
 
 /// `kind`'s records as `holds` holds them once its `told` has counted to
@@ -232,11 +260,8 @@ fn unshared<H: Holds>(holds: &H, kind: &str, moment: Option<Instant>) -> Option<
     let fresh = holds.records_at(kind, moment)?;
     let build = Arc::new(Build::after(shared(None, fresh), None));
     Building::unshared_of_process().made(kind, began.elapsed());
-    Some(Given {
-        build,
-        behind: false,
-        until: None,
-    })
+    let until = None;
+    Some(Given { build, until })
 }
 
 /// A watch's first answer, `records` whole, its fields in the order a

@@ -15,6 +15,10 @@
 //! What a build takes is its thread's processor time, not the time
 //! that passed: a core's share is what the rest bounds, and a build
 //! a busy machine kept waiting cost the node no more for the wait.
+//! It is the build as it fell, with whatever its daemon made in it
+//! for the kinds built beside it: the kind built first at a moment
+//! is charged a making the others are handed, and the middle of
+//! three builds passes over one such build in three and no more.
 
 use std::time::Duration;
 
@@ -26,8 +30,11 @@ use super::BETWEEN_SENDS;
 /// before it is built anew.
 pub const RESTS: u32 = 1_500;
 
-/// The longest a kind rests, however long its builds take.
-pub const RESTS_AT_MOST: Duration = Duration::from_secs(5);
+/// The longest a kind rests, however long its builds take. A watch
+/// then waits a window at the most for the moment the kinds are built
+/// at, so a change is built five seconds after it was made at the
+/// most: what a viewer looks at is no older.
+pub const RESTS_AT_MOST: Duration = Duration::from_secs(4);
 
 /// The processor time this thread has taken so far, as its kernel's
 /// clock of it says: what a build took is the difference of two.

@@ -50,22 +50,29 @@ pub struct Taken {
 
 impl Taken {
     /// How long its newest build rests it, in milliseconds, where
-    /// that is longer than every kind rests.
+    /// that is longer, to the tenth of a second, than every kind
+    /// rests.
     #[must_use]
     pub fn rests_ms(&self) -> Option<u64> {
-        let longer = self.rests > BETWEEN_SENDS;
+        let longer = self.tenths() > BETWEEN_SENDS.as_millis() / 100;
         longer.then(|| u64::try_from(self.rests.as_millis()).unwrap_or(u64::MAX))
     }
 
-    /// What a line says of how long its newest build rests it, to a
-    /// tenth of a second, or nothing where it rests as every kind
-    /// does.
+    /// How long its newest build rests it, in whole tenths of a
+    /// second: what a line says it to, and what says whether it rests
+    /// longer than every kind does.
+    const fn tenths(&self) -> u128 {
+        self.rests.as_millis() / 100
+    }
+
+    /// What a line says of how long its newest build rests it, or
+    /// nothing where it rests as every kind does.
     fn rests_said(&self) -> String {
-        let tenths = self.rests_ms().unwrap_or_default() / 100;
-        match (tenths / 10, tenths % 10) {
-            (0..=1, 0) | (0, _) => String::new(),
-            (seconds, 0) => format!(" with rests of {seconds} s"),
-            (seconds, tenth) => format!(" with rests of {seconds}.{tenth} s"),
+        let tenths = self.tenths();
+        match (self.rests_ms(), tenths / 10, tenths % 10) {
+            (None, ..) => String::new(),
+            (Some(_), seconds, 0) => format!(" with rests of {seconds} s"),
+            (Some(_), seconds, tenth) => format!(" with rests of {seconds}.{tenth} s"),
         }
     }
 }
@@ -164,9 +171,9 @@ pub fn rose(
 /// costliest first and those that took alike by name, [`KINDS_SAID`]
 /// of them, and the rest are counted; a kind asked for and never
 /// built is not named. A kind its newest build rests for longer than
-/// every kind rests says so, so a log shows which kinds are built
-/// less often for what they cost, and which stand at the longest
-/// rest.
+/// every kind rests says so, so a log shows which of the kinds it
+/// names are built less often for what they cost, and which stand at
+/// the longest rest; the node's file says it of every kind.
 #[must_use]
 pub fn said(rose: &BTreeMap<String, Taken>) -> Option<String> {
     line(rose, "watches' records built in the last minute", true)

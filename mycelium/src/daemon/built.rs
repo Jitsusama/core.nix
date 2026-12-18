@@ -29,19 +29,17 @@ struct Last {
     took: Took,
 }
 
-/// The records a watch is given, and whether they may lack a change it was
-/// told of.
+/// The records a watch is given, and when a newer build may be made
+/// where they may lack a change it was told of.
 #[derive(Default)]
 pub struct Given {
     /// The records.
     pub build: Arc<Build>,
-    /// Whether they were built at another count than the watch asked at,
-    /// shared from a build its kind still rests after, so may lack a
-    /// change it was told of: it then asks again once the rest is over,
-    /// when a newer build may be made.
-    pub behind: bool,
-    /// The moment the kind's rest is over and a newer build may be
-    /// made, where these may lack a change.
+    /// The moment the kind's rest is over, where they were built at
+    /// another count than the watch asked at, shared from a build its
+    /// kind still rests after, so may lack a change it was told of:
+    /// only then may a newer build be made, and the watch asks again
+    /// once it is.
     pub until: Option<Instant>,
 }
 
@@ -65,8 +63,9 @@ pub struct Given {
 /// times the processor time they take as [`Took::rests`] says, so what
 /// a kind costs its node is bounded however much the realm holds. A
 /// watch told of a change while its kind rests is given the resting
-/// build and the moment the rest is over, and asks again then, so no
-/// change is dropped and none waits longer than the rest.
+/// build and the moment the rest is over, and asks again once it is,
+/// with the watches woken then, so no change is dropped and none
+/// waits longer than a window past the rest.
 ///
 /// The watches woken of any kind ask at one moment ([`Built::due`]), so
 /// the kinds they watch are built one after another there, each of what
@@ -141,20 +140,14 @@ impl Built {
             let build = Arc::clone(&last.build);
             if last.told == told {
                 count.asked(kind);
-                return Some(Given {
-                    build,
-                    behind: false,
-                    until: None,
-                });
+                let until = None;
+                return Some(Given { build, until });
             }
             let until = last.at + last.took.rests();
             if now < until {
                 count.asked(kind);
-                return Some(Given {
-                    build,
-                    behind: true,
-                    until: Some(until),
-                });
+                let until = Some(until);
+                return Some(Given { build, until });
             }
             took = last.took;
         }
@@ -173,11 +166,8 @@ impl Built {
         builds.insert(kind.to_owned(), last);
         count.made(kind, now.elapsed());
         count.rests(kind, took.rests());
-        Some(Given {
-            build,
-            behind: false,
-            until: None,
-        })
+        let until = None;
+        Some(Given { build, until })
     }
 }
 
