@@ -22,7 +22,15 @@
  * arrival asks it ([`left-here.ts`](left-here.ts)), short of keeping
  * its commit under a ref. It reads git and the work tool's
  * records, writes nothing, git's own index included, and asks no
- * origin anything.
+ * origin anything. A branch held by the tree the session left where
+ * its hypha cut it is asked whether that tree would be let go, as
+ * the arrival asks it ([`left-placed.ts`](left-placed.ts)), short
+ * of letting it go: that one tree is judged as a settle judges it,
+ * by the room's own git and not the guard's, which writes the
+ * tree's changes as objects into its checkout's store and an index
+ * of its own in a temporary folder. It is held to the ask's time as
+ * every git here is: none of its gits starts past that time, and a
+ * judgement that ends past it is no yes.
  *
  * Another machine names the trees it reads and says whether their
  * session runs in a fence, and it runs as this machine's own account
@@ -93,6 +101,7 @@ import {
 	underHome,
 } from "./handover.ts";
 import { branchStays } from "./left-here.ts";
+import { leftWouldGo } from "./left-placed.ts";
 import { gitIn, type ViewGit } from "./origin-view.ts";
 import { type Room, standingAt } from "./room-tree.ts";
 import { aheadHere, stoodAgainst } from "./settle-tree.ts";
@@ -190,7 +199,8 @@ export function landsAskedOf(text: string): LandsAsked | { why: string } {
 }
 
 /** The machine asked, as its arrival would be handed it. */
-export interface Landing extends Pick<TreesArriving, "session" | "fenceFor"> {
+export interface Landing
+	extends Pick<TreesArriving, "session" | "fenceFor" | "seated"> {
 	readonly exec: Exec;
 	readonly home: string;
 	/** The work broker's trees here. */
@@ -323,6 +333,10 @@ interface Reading {
 	readonly searching: Exec;
 	/** Git for the room's own look, which puts a tree's settings aside itself. */
 	readonly roomed: Exec;
+	/** What judges a tree the session left (left-placed.ts): held to the ask's time alone. */
+	readonly judging: Exec;
+	/** Whether the ask's time is up. */
+	readonly late: () => boolean;
 	/** Whether each git run since this was last asked gave an answer. */
 	readonly answered: () => boolean;
 	/** The work tool's records, opened once for the whole ask. */
@@ -354,13 +368,14 @@ function readingOf(landing: Landing): Reading {
 	// Under the guard, so the guard's own git reads so too.
 	const reads: Exec = (command, args) =>
 		landing.exec(command, command === "git" ? [...READS_ONLY, ...args] : args);
+	const late = () => until !== undefined && landing.now().getTime() > until;
+	const stderr = "the ask's time was up before git was run";
 	const counted =
 		(exec: Exec, unanswering = TOLD_NOTHING): Exec =>
 		async (command, args) => {
 			if (command !== "git") return exec(command, args);
-			if (until !== undefined && landing.now().getTime() > until) {
+			if (late()) {
 				unanswered = true;
-				const stderr = "the ask's time was up before git was run";
 				return { code: EXIT_TIMED_OUT, stdout: "", stderr };
 			}
 			const ran = await exec(command, args);
@@ -375,6 +390,12 @@ function readingOf(landing: Landing): Reading {
 		roomed: counted((command, args) =>
 			reads(command, command === "git" ? notEntering(args) : args),
 		),
+		// A judgement cut short says the tree stays, which is an answer.
+		judging: async (command, args) =>
+			late()
+				? { code: EXIT_TIMED_OUT, stdout: "", stderr }
+				: landing.exec(command, args),
+		late,
 		answered: () => {
 			const was = !unanswered;
 			unanswered = false;
@@ -526,8 +547,15 @@ async function causeOf(
 				checkout === undefined
 					? undefined
 					: await holderOf(guarded, checkout, branch);
-			if (holder !== undefined && tree.own !== true) return "held";
-			if (checkout !== undefined && holder === undefined) {
+			const held = holder !== undefined && tree.own !== true;
+			// As the arrival lets the tree its session left there go first.
+			const exec = reading.judging;
+			const left = held
+				? await leftWouldGo({ ...landing, exec, memory }, branch, path, holder)
+				: undefined;
+			const freed = left !== undefined && "goes" in left && !reading.late();
+			if (held && !freed) return "held";
+			if (checkout !== undefined && (holder === undefined || freed)) {
 				// No tree stands there, so no branch is one its session left in it.
 				const local = await ahead(gitIn(guarded, checkout));
 				return local === undefined ? undefined : "ahead";

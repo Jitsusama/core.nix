@@ -359,7 +359,7 @@ fn served(more: &Value) -> Vec<Value> {
     );
     drawn(
         &mut records,
-        &launchers(),
+        (&launchers(), &str::to_owned),
         &HashMap::<&str, &str>::new(),
         &Carried::default(),
     );

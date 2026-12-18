@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 59] = [
+const KINDS: [(&str, Bears); 60] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -96,6 +96,16 @@ const KINDS: [(&str, Bears); 59] = [
     // A hypha's id, a session's and a fence's name, and whether a
     // landing is dropped: none of them a word a session wrote.
     ("LayAhead", Bears::Nothing),
+    // A session's arrival file, which its harness wrote on the
+    // machine it landed on: handed only where a carry of that
+    // session to the machine asked would take nothing unshown.
+    (
+        "SettleLanded",
+        Bears::Judged(
+            "node/carried/asks_landed.rs",
+            ".carry_takes_nothing_unshown(",
+        ),
+    ),
     // The person's own, released at their own login.
     ("Secret", Bears::Nothing),
     ("Take", Bears::Nothing),

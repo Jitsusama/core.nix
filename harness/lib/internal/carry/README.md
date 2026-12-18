@@ -283,7 +283,9 @@ archives),
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written
 for the machine it came to (the end of its hypha gives such a tree
-back, by `../quest/workspace/carried-here.ts`),
+back, by `../quest/workspace/carried-here.ts`, and the machine's
+sweep once its sessions have ended, by
+`../../core/work/carried-swept.ts`),
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
@@ -293,12 +295,20 @@ hypha put up, kept beside that folder, `waiting-along.ts` for what it
 has waiting on its person under every hypha, and `waiting-went.ts`
 for what the machine it left reads of those its carry named),
 where a start made again begins what arrived, or why no one folder is
-told (`begins.ts`), the folder and the fence an arrived session
+told (`begins.ts`), `begins-hand.ts` for that answer given to a
+room's launcher, which asks before every start of a session by its
+id, with pi-carry's program never loaded, the folder and the fence an arrived session
 starts in and under, as two verbs say them and as an arrival asked
 `--say` says them last (`arrived-says.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled,
+`stood-at.ts` for where a hypha's tree its carry named at a place
+of its own stood, as its done file says it (`pathLeft`), and that
+tree as the machine it left settles it,
+`left-placed.ts` for that tree on its session's way back before any
+settle, let go by the arrival where it holds only what went, so the
+place is cut anew, and asked of by a machine asked beforehand,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname

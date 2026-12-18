@@ -63,6 +63,19 @@
 # does. Each lane judges what fails in it as the whole run would, and
 # ends on the two lines above for what it ran. A gate takes a head for
 # one that knows its lanes by this file naming that variable.
+#
+# Such a gate tells the rest lane, in LENT_CHECK_HOSTED, where its
+# host lane has started test:host beside it on a runtime. The rest
+# then leaves test:host's own files out of the process tests the
+# change reaches, the folders `pnpm test:host` names in package.json
+# (scripts/lent-check-left.ts), and says how many of them the change
+# reaches: test:host runs every one of them, so they ran twice at a
+# time until 18 December 2026, 1,904 s of one gate's rest for 652 s
+# of test:host. The rules still run whole. No other run is told so,
+# and the word is read in the rest lane alone: where test:host isn't
+# owed, has no runtime or is kept elsewhere, the rest runs what it
+# always ran. A gate takes a head for one that can be told so by this
+# file naming that variable too.
 set -euo pipefail
 
 base=${1:?lent-check-run.sh BASE}
@@ -124,6 +137,38 @@ fi
 # `many` alone sets the counts a run carries, so one of either name in
 # the shell reaches no run.
 unset at_once unit_at_once
+
+# What the rest lane leaves to a test:host its gate started beside it:
+# the words that leave each folder test:host names out of a run, into
+# `leaves`, and none for any other run. How many process files the
+# change reaches under them is said for the gate's line, which a
+# reader of its log sees; a list vitest can't make leaves the count
+# unread and the files out all the same.
+leaves=()
+if [[ $lane == rest && -n ${LENT_CHECK_HOSTED:-} ]]; then
+  globs=$(node scripts/lent-check-left.ts)
+  if [[ -z $globs ]]; then
+    echo "lent-check-run: 0 process files this change reaches are left to test:host, which its gate runs beside this lane: none, since package.json's test:host names no folder of tests" >&2
+  else
+    mapfile -t left_globs <<< "$globs"
+    for glob in "${left_globs[@]}"; do leaves+=(--exclude "$glob"); done
+    if listed=$(pnpm exec vitest list --project process --filesOnly --changed "$base" 2> /dev/null); then
+      left=0
+      while read -r lane_of file; do
+        [[ $lane_of == "[process]" ]] || continue
+        for glob in "${left_globs[@]}"; do
+          if [[ $file == "${glob%\*\*}"* ]]; then
+            left=$((left + 1))
+            break
+          fi
+        done
+      done <<< "$listed"
+    else
+      left="an unread count of"
+    fi
+    echo "lent-check-run: $left process files this change reaches are left to test:host, which its gate runs beside this lane: ${left_globs[*]}" >&2
+  fi
+fi
 
 # The lanes of vitest's a run takes: both, but for the run of what the
 # change reaches where this is one lane of a gate's two, which takes
@@ -346,7 +391,7 @@ judge_files() {
 }
 
 projects=("${reached[@]}")
-judge head --changed "$base"
+judge head --changed "$base" ${leaves[@]+"${leaves[@]}"}
 if [[ $lane != unit ]]; then
   projects=("${both[@]}")
   echo "lent-check-run: running every test under tests/package and tests/core/package" >&2

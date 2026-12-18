@@ -1411,7 +1411,7 @@ it, and her yarn lying where it comes to lie fades.
   back leave it lying"
 - Held by `margin-cat-letters.qml`: "so the puppy sat by his bag keeps his place whatever she
   does"
-- Held by `margin-cat-letters.qml`: "the puppy's visit at play waits while he's by his mail,
+- Held by `margin-cat-scenes.qml`: "the puppy's visit at play waits while he's by his mail,
   since there is one puppy"
 - Held by `margin-cat-games.qml`: "so nothing it plays with lands on a letter: its yarn comes
   from the other side"

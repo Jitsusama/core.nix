@@ -169,13 +169,16 @@ impl<Out: Write> Window<Out> {
     /// shown, the answer is what that cell
     /// points him at (finding/pointing.rs), read once; and where
     /// he asked for the answers to what that cell asks, it is
-    /// those (finding/asking.rs).
+    /// those (finding/asking.rs); and where the row is to name
+    /// them, it is those again, after what the cell points him at
+    /// (finding/picks.rs).
     fn gathered(&mut self, sessions: Option<Vec<Value>>) {
         let shown = |address: Option<String>| address.as_deref() == Some(&self.cell.address);
         let came = shown(self.beheld.came.take());
         let asks = shown(self.beheld.asks.take()) && self.sought().is_none();
+        let picks = self.beheld.picks.asked_of(&self.cell.address);
         let Some(sessions) = sessions else {
-            if asks {
+            if asks || picks == Some(true) {
                 self.asks_unsaid();
             }
             return;
@@ -188,6 +191,9 @@ impl<Out: Write> Window<Out> {
         }
         if came {
             self.sees_what_it_came_for(&sessions);
+        }
+        if let Some(keyed) = picks {
+            self.names_its_picks(&sessions, keyed);
         }
         if asks {
             self.floats_what_it_asks(sessions);

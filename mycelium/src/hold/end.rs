@@ -389,10 +389,9 @@ fn longer(dir: &Path, id: &str) -> Option<u64> {
 }
 
 /// Takes away the record and socket of the hold `id` in `dir`, and every
-/// file its program spoke through or its node said of it, which a holder
-/// that ended removed itself and one killed left: a wake written there
-/// after would land where nothing reads it. Each is tried, and every one
-/// that couldn't go is named.
+/// file its program spoke through or its node said of it or laid on it,
+/// which a holder that ended removed and one killed left: a wake written
+/// after would land where nothing reads it. Each is tried, each stuck named.
 fn take_away(dir: &Path, id: &str) -> io::Result<()> {
     let stuck: Vec<String> = [
         dir.join(format!("{id}.json")),
@@ -409,6 +408,7 @@ fn take_away(dir: &Path, id: &str) -> io::Result<()> {
         ending(dir, id),
         fenced(dir, id),
         super::stood::stood(dir, id),
+        super::holder::claimed::mark(dir, id),
         seat(dir, id),
         dir.join(format!(".{id}.seat")),
     ]

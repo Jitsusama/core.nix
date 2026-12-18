@@ -64,6 +64,7 @@ use std::path::Path;
 use rustix::fs::{Mode, OFlags};
 
 use super::super::demand::names_a_machine;
+use super::listed_by::{LISTED_BY_AT, Placers};
 
 /// Where the file that arms a node lies.
 pub(super) const ARMED_AT: &str = "/etc/mycelium/stops-and-starts";
@@ -149,6 +150,10 @@ pub(super) enum Armed {
     /// A file that isn't taken, or couldn't be read at this look,
     /// and why: the node acts on nothing.
     Untaken(String),
+    /// The file is taken and the one beside it that names the
+    /// placers isn't, and why ([`super::listed_by`]): the node acts
+    /// on nothing.
+    Unlisted(String),
     /// The machines the node may stop, none where it names none.
     On(May),
 }
@@ -177,7 +182,8 @@ impl Arming {
     pub(super) fn take(&mut self, read: Armed) -> (Option<May>, Option<String>) {
         let now = match read {
             Armed::Off => None,
-            Armed::Untaken(why) => Some(Err(why)),
+            Armed::Untaken(why) => Some(Err(format!("{ARMED_AT} isn't taken: {why}"))),
+            Armed::Unlisted(why) => Some(Err(format!("{LISTED_BY_AT} isn't taken: {why}"))),
             Armed::On(names) => Some(Ok(names)),
         };
         let may = now.as_ref().and_then(|now| now.as_ref().ok().cloned());
@@ -186,9 +192,7 @@ impl Arming {
         }
         let said = match &now {
             None => format!("acts on nothing by its looks any more: no file at {ARMED_AT} arms it"),
-            Some(Err(why)) => {
-                format!("acts on nothing by its looks: the file at {ARMED_AT} isn't taken: {why}")
-            }
+            Some(Err(why)) => format!("acts on nothing by its looks: the file at {why}"),
             Some(Ok(names)) => {
                 let more = names.len().saturating_sub(SAID_MOST);
                 let mut listed: Vec<String> = names.keys().take(SAID_MOST).cloned().collect();
@@ -214,17 +218,22 @@ impl Arming {
     /// node's log what differs from the look before: answering the
     /// machines the node may stop, none where it isn't armed, and
     /// what the file lets it start beside them, of which the log
-    /// is told only while it is armed. The look's loop is a long
+    /// is told only while it is armed. With them it answers the
+    /// placers root's second file names, read where this one arms
+    /// the node, which acts on nothing where that one isn't taken
+    /// ([`super::listed_by::read_with`]). The look's loop is a long
     /// file, so the reading and its telling are kept here, beside
     /// what they read.
-    pub(super) async fn reads(&mut self) -> (Option<May>, Lets) {
+    pub(super) async fn reads(&mut self) -> (Option<May>, Lets, Placers) {
         let (read, lets) = read().await;
+        let (read, placers) = super::listed_by::read_with(read).await;
         let (may, said) = self.take(read);
+        let lets = may.as_ref().map_or_else(Lets::default, |_| lets);
         let of_lets = may.as_ref().map(|_| self.lets(&lets));
         for said in said.into_iter().chain(of_lets.into_iter().flatten()) {
             said!("{said}");
         }
-        (may, lets)
+        (may, lets, placers)
     }
 }
 

@@ -57,6 +57,7 @@
 //! - `void`: a line said into the void, done by a program at his Return.
 //! - `feedback`: what Joel says of a landing, sent where it came from.
 //! - `wants`: what each session asks Joel, and his answer sent to it.
+//! - `rehearsal`: the journal's words while a rehearsal's ask is weighed.
 //! - `pained`: which of the daemon's lines are pains, each said so the
 //!   machine's count of its own pains hears it.
 //! - `inboxes`: each session's talks as the launcher shows them under
@@ -123,6 +124,7 @@
 //! - `uses`: what each held session uses of its machine, as its node says it.
 //! - `cell_uses`: what a cell uses, worded once for its page, row and drawer.
 //! - `cell_traffic`: what a cell's session carried over its machine's network.
+//! - `called`: what a machine is said as, the name its node says a person can say.
 
 pub mod acts;
 pub mod address;
@@ -135,6 +137,7 @@ pub mod asks;
 pub mod back_to_try;
 pub mod beside;
 pub mod by_page;
+pub mod called;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;
@@ -202,6 +205,7 @@ pub mod ready;
 pub mod realm;
 pub mod receipts;
 pub mod recent;
+pub mod rehearsal;
 pub mod rent;
 pub mod reopen;
 pub mod rested;

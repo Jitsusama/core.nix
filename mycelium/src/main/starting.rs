@@ -75,30 +75,21 @@ pub(super) fn start(socket: &Path, asked: Starting) -> io::Result<()> {
 /// The start `asked` asks the node for, its folder said as it stands
 /// under home.
 pub(super) fn start_asked(asked: Starting) -> io::Result<Start> {
+    // The command has no word for who attends it, so the start says
+    // nothing of that: the node says it of a start asked from a hold
+    // it keeps so.
     Ok(Start {
-        work: asked.work.into(),
         folder: said_within_home(asked.folder)?,
-        strict: false,
-        command: asked.command,
         may_cost: asked.may_cost,
-        carries: false,
-        none_joined: false.into(),
-        behind: false.into(),
         once: asked.once,
         title: asked.title,
         owner: asked.owner,
-        zone: None,
         made_by: match asked.made_by {
             Some(cell) => Some(mycelium::wire::Maker::Cell(cell)),
             None => asked
                 .made_by_person
                 .then_some(mycelium::wire::Maker::Person),
         },
-        asked: None,
-        starter: None,
-        arrival_kept: false.into(),
-        // The command has no word for it yet, so it says nothing:
-        // the node says it of a start asked from a hold it keeps so.
-        unattended: mycelium::wire::Unattended::Unsaid,
+        ..Start::bare(asked.work.into(), asked.command)
     })
 }

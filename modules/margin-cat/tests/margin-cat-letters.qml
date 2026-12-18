@@ -16,7 +16,6 @@ import "Ledge.js" as Ledge
 import "MarginCatDrawings.js" as Drawings
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
-import "MarginCatPlays.js" as Plays
 import "MarginCatPosts.js" as Posts
 import "MarginCatTrots.js" as Trots
 
@@ -775,7 +774,7 @@ QtObject {
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the
     // animals playing"): the ledge keeps its place whatever she does from
-    // her seat, and there is one puppy.
+    // her seat. That there is one puppy, margin-cat-scenes.qml holds.
     function plays(expect) {
         const home = { x: 388, y: 0 };
         const playing = { home, place: { x: 340, y: -2 }, sitting: false, departing: false,
@@ -786,22 +785,5 @@ QtObject {
         expect("so the puppy sat by his bag keeps his place whatever she does",
             Letters.lays({ laid: home, drawn: home, up: true }, playing),
             { laid: home, drawn: home, here: true });
-        // Every scene of a minute away, drawn over a spread of chances.
-        const visits = withMail => {
-            const names = new Set();
-            let state = 20261214;
-            const draw = () => {
-                state = (state * 1103515245 + 12345) % 2147483648;
-                return state / 2147483648;
-            };
-            for (let i = 0; i < 4000; i++)
-                names.add(Plays.scene("idle", draw, "",
-                    { restsIn: Plays.restsLeft({}, 0, withMail) }).name);
-            return names.has("puppy");
-        };
-        expect("the puppy's visit at play waits while he's by his mail, since there is one puppy",
-            [visits(true), visits(false), Plays.restsLeft({ puppy: 5000, yarn: 9000 }, 1000, true),
-                Plays.restsLeft({ yarn: 9000 }, 1000, false)],
-            [false, true, { puppy: 4000, yarn: 8000 }, { yarn: 8000 }]);
     }
 }

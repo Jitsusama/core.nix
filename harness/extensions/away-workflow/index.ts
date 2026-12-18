@@ -122,7 +122,7 @@ import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
 import { besideApprovals } from "./approval-stands.ts";
-import { endsAsks, standingAsks, standsText } from "./asks-stand.ts";
+import { endsAsks, endsHere, standingAsks, standsText } from "./asks-stand.ts";
 import {
 	askedNotice,
 	carryOnText,
@@ -131,7 +131,6 @@ import {
 	lastLine,
 	QUIET_MS,
 	shouldWait,
-	takeBackSaid,
 } from "./carry-on.ts";
 import {
 	absenceEnded,
@@ -202,7 +201,7 @@ import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
-import { ASKED_AGAIN_ENTRY, tellWritten } from "./written-to.ts";
+import { askLog } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -248,10 +247,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		taken: readTaken,
 		save: (session, wants, taken) =>
 			writeKept(session, raisings.onto(wants), undefined, taken),
-		// Said in the log, to explain a launcher that stayed quiet for an ask.
-		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
-		// Said with their line, in the turn that answers it (written-to.ts).
-		written: (ask) => tellWritten(pi, latest, ask),
+		// Its log of a line written to an ask, and what it is told with one.
+		...askLog(pi, () => latest, raisings.unsaid),
 		// A question kept under a look, or said beside some (folded.ts).
 		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
@@ -834,7 +831,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (!isAway()) {
 			if (settledAborted(event)) return stops.here(ctx, ran, whole);
 			// Before a bare wait is sent back, whose answer may be long coming.
-			takeBackSaid(pi, ran.lastText, wanting, carrying);
+			endsHere(pi, ran.lastText, wanting, carrying);
 			const finished = answerJobWait(ctx, ran);
 			if (!finished) return;
 			// An ask sent back to be settled first is not said to them, and

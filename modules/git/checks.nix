@@ -10,6 +10,22 @@
   ...
 }:
 onLinux {
+  # A code host drops a branch when its change ends, and a clone goes on
+  # tracking it until a fetch prunes, which git's own doesn't unasked. The
+  # declared settings ask, so a clone tracks what its remote holds and no
+  # sweep has to come for the rest. tests/a-fetch-drops-what-the-remote-dropped.sh
+  # fetches under them from a remote that dropped a branch.
+  a-fetch-drops-what-the-remote-dropped =
+    let
+      home = account (bareNixos [ self.nixosModules.workstation ]);
+    in
+    pkgs.runCommandLocal "a-fetch-drops-what-the-remote-dropped" { nativeBuildInputs = [ pkgs.git ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./tests/a-fetch-drops-what-the-remote-dropped.sh} \
+          ${home.home-files}
+        touch $out
+      '';
+
   # Programs change their own git settings with git config --global, which
   # fails on a file the store holds, and what's declared still has to win
   # over what they wrote. So the check runs the switch's own step, with the

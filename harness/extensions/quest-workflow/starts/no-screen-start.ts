@@ -304,7 +304,6 @@ function opening(
 			: {}),
 		...(first ? { first } : {}),
 		...(sprout ? { sprout } : {}),
-		...(env.QUEST_WORKFLOW_ORCHESTRATE === "1" ? { orchestrate: true } : {}),
 		...(carried ? { env: carried } : {}),
 	};
 }
@@ -349,7 +348,6 @@ const LEFT_BY_PLAIN = [
 	"QUEST_WORKFLOW_FIRST_WORDS",
 	"QUEST_WORKFLOW_FIRST_TEXT",
 	"QUEST_WORKFLOW_SPROUT",
-	"QUEST_WORKFLOW_ORCHESTRATE",
 ];
 
 /**

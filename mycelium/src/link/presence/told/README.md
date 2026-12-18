@@ -26,6 +26,11 @@ its own machine, a file for each part of it.
 - `left_out.rs`: what a link's log says of the sessions living
   elsewhere that its other end is left untold of: they are counted,
   and one line says how many and why.
+- `made_once.rs`: what links make of a session's body, the cut a
+  worker reads of it and what of that far ends take as news, kept
+  once for the links that read the body alike and not once by each
+  link, and held by the links alone, so one no link holds is let
+  go.
 - `moved_alone.rs`: the pass a change of presence wakes, which weighs
   only the sessions that moved where nothing else a link tells by
   has, and every one where anything has; what a whole pass keeps

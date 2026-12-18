@@ -24,6 +24,7 @@ let
       "WaitingOnYou.qml" = ../WaitingOnYou.qml;
       "Waiting.js" = ../Waiting.js;
       "WaitingAfar.js" = ../WaitingAfar.js;
+      "WaitingAsked.js" = ../WaitingAsked.js;
       "WaitingRises.js" = ../WaitingRises.js;
       "WaitingTurned.js" = ../WaitingTurned.js;
       "WaitingWord.js" = ../WaitingWord.js;
@@ -432,6 +433,55 @@ in
       touch $out
     '';
 
+  # The journal names the rows For You's head counts, whole once a shell
+  # and then at each change of them, by what each row is and where it came
+  # from and never by its words, as modules/quickshell/tests/rows-counted.qml
+  # holds launcher/RowsCounted.js to it in Qt's own engine.
+  the-journal-names-the-rows-for-you-counts =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-journal-names-the-rows-for-you-counts" { } ''
+      cp ${../tests/rows-counted.qml} rows-counted.qml
+      cp ${../launcher/RowsCounted.js} RowsCounted.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml rows-counted.qml
+      touch $out
+    '';
+
+  # Now hands the journal the rows its head's counts read, as they move: a
+  # to-do come is named whole under the figure that counts it and said let
+  # go once it is gone, and no line of the shell's says the to-do's title,
+  # with the agents' waiting list stood in
+  # (modules/quickshell/tests/now-head-rows.qml). Every case of the lines'
+  # words is the-journal-names-the-rows-for-you-counts'.
+  now-tells-the-journal-the-rows-it-counts = nowShown {
+    name = "now-tells-the-journal-the-rows-it-counts";
+    test = ../tests/now-head-rows.qml;
+    after = ''
+      head="Now: For You's head counts"
+      rest="0 to look at, 0 to try"
+      unheard="its rows with the to-dos and the looks not yet heard"
+      for wanted in \
+        "$head 1 to do, $rest, $unheard: to do =to-do:QEST-1:t3" \
+        "$head 0 to do, $rest, moved by these rows: to do 1>0 -to-do:QEST-1:t3"; do
+        if ! grep -a -F -- "$wanted" said.log; then
+          echo "the journal didn't say: $wanted"
+          echo "what it said of the head:"
+          grep -a -F -- "$head" said.log || true
+          exit 1
+        fi
+      done
+      if grep -a -F 'Call the bank' said.log; then
+        echo "the shell's log said the title of a to-do its head counts"
+        exit 1
+      fi
+    '';
+  };
+
   # Explain It asks the realm's node only what one session is, by its address
   # alone, and tells the quick model only what Joel knows the work by, as
   # modules/quickshell/tests/explain-it.qml holds launcher/Explaining.js to it
@@ -490,8 +540,10 @@ in
   # One he answered that waits again is told, rung or left silent, and
   # says why on its row, as modules/quickshell/tests/waiting-word.qml
   # holds WaitingWord.js and launcher/NeedsYou.js to. A to-do's notice is
-  # given as its row rises on his list, once, as
-  # modules/quickshell/tests/waiting-rises.qml holds WaitingRises.js to.
+  # given as its row rises on his list, once, and once more for each
+  # change of what one he never answered asks him to do, as
+  # modules/quickshell/tests/waiting-rises.qml holds WaitingRises.js and
+  # WaitingAsked.js to.
   # And an ask the agents
   # daemon serves that stands on no row of his list is said once past its
   # bound, as modules/quickshell/tests/ask-life.qml holds
@@ -569,11 +621,14 @@ in
   # doesn't ring, one that left his list, was forgotten and rises again
   # does, one said again while its row stands doesn't, and one its
   # session renamed doesn't, whose notice the stand-in for the notices
-  # is told stands. Every run is made before any is judged, so
-  # each case that fails is read on its own, but the second over the
-  # one state folder, which is not made where the first failed: it
-  # would be read over half a state. The journal's lines are held to
-  # their words after each.
+  # is told stands. Two runs more over one state folder hold one he
+  # never answered whose ask changes: its steps changing rings once and
+  # its row is told what changed, its deadline alone rings nothing, and
+  # retitled while no shell ran it rings as the next begins. Every run
+  # is made before any is judged, so each case that fails is read on
+  # its own, but the second over a state folder two share, which is not
+  # made where the first failed: it would be read over half a state.
+  # The journal's lines are held to their words after each.
   for-you-holds-to-dos-said-on-other-machines =
     let
       notifySend = pkgs.writeShellScript "notify-send" ''
@@ -615,6 +670,13 @@ in
       ${ran "left" "left"}
       ${ran "resaid" "resaid"}
       ${ran "renamed" "renamed"}
+      ${ran "changed" "changed"}
+      case "$failed" in
+      *changed*) echo "the restarted run wasn't made: the changed, whose state it is, failed" ;;
+      *)
+        ${ran "changed" "restarted"}
+        ;;
+      esac
       ${ran "state" "first"}
       case "$failed" in
       *first*) echo "the again run wasn't made: the first, whose state it starts over, failed" ;;
@@ -634,6 +696,10 @@ in
       ${said "renamed" "no notice was given for a to-do slack:house of this machine's folder, one row"}
       ${said "renamed" "renamed: it took the place of a to-do slack:home of this machine's folder and asks"}
       ${said "renamed" "a notice was given for a to-do slack:garden of this machine's folder, new on the"}
+      ${said "changed" "for a to-do slack:home of this machine's folder that stands unanswered"}
+      ${saidTimes "changed" 1 "unanswered, since what it asks the person to do changed: its steps"}
+      ${saidTimes "changed" 1 "what it asks the person to do changed"}
+      ${saidTimes "restarted" 1 "since what it asks the person to do changed: its title"}
       ${said "first" "heard here for the first time, and the 1 that stood is remembered as said"}
       ${said "first" "a notice was given for a to-do QEST-20261215-KTT752:review of the session KTT752,"}
       ${said "first" ":anew of the session KTT752, back under the person's done (a)"}

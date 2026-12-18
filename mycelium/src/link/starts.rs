@@ -252,14 +252,13 @@ pub(super) enum Asked {
     JoinBack(crate::wire::JoinBack),
     /// Say its own sessions, as its node says them to another's.
     Sessions,
-    /// Let go there the trees a carry left of `session`, which runs
-    /// here, or the one `tree` alone.
-    Settle {
-        session: String,
-        tree: Option<String>,
-    },
+    /// Let go there the trees a carry left of a session that runs
+    /// here, or one tree alone.
+    Settle(super::settle::Trees),
     /// Lay there the pass ahead of a session that runs here, or drop its landing.
     LayAhead(crate::wire::LayAheadAsked),
+    /// Take there the scratch a carry left of a session that runs here.
+    SettleLanded(super::settle::landed::Arrival),
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

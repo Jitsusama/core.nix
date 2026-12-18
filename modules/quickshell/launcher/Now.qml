@@ -55,6 +55,7 @@ import "Keeping.js" as Keeping
 import "PlaceRow.js" as PlaceRow
 import "ActsSaid.js" as ActsSaid
 import "Presented.js" as Presented
+import "RowsCounted.js" as RowsCounted
 import "SessionRow.js" as SessionRow
 import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
@@ -783,10 +784,13 @@ Provider {
     // What an item's note tells beyond its title, worked out apart from the
     // view (NeedsYou.js) from what this says in words: its times as the
     // clock says them, the machine it's done on, whether anything will see
-    // it done, and its side, so its note never says the side again.
+    // it done, and its side, so its note never says the side again; and
+    // which things one he never answered asks otherwise than when it
+    // first asked, each of which it rang for (WaitingOnYou.changedOf).
     // In For You, its side is the strongest reason it's there (`reason`).
     function toldOf(each, reason) {
         return {
+            changed: WaitingOnYou.changedOf(each)?.names ?? [],
             watched: WaitingOnYou.watched(each),
             side: (reason ?? "") !== "" ? reason : sideOf(each),
             ready: each.ready === true && !each.putOff,
@@ -833,13 +837,18 @@ Provider {
             { identifies: true }, under ? { words: true } : {});
         // One back under his word says why and when he gave it, before
         // its other facts: it is what tells this row from the one he
-        // answered (WaitingWord.js).
+        // answered (WaitingWord.js). One he never answered whose ask
+        // changed says what changed and when the last did, in their
+        // place: the two never stand together (O3RDTN, 2026-12-18).
         const back = each.back ?? null;
+        const changed = WaitingOnYou.changedOf(each);
         const facts = [
             fact("weight", ForYou.weightSaid(itemThing(each), now, say)),
             fact("back", NeedsYou.backWhy(back, say)),
             fact(back?.how === "done" ? "saidDone" : "putOff",
                 back === null ? "" : say.clock(back.at)),
+            fact("changed", NeedsYou.changedWhy(changed?.names, say)),
+            fact("changedAt", changed === null ? "" : say.clock(changed.at)),
             fact("due", owner.due),
             fact("set-for", owner.setFor),
             fact("takes", typeof each.minutes === "number"
@@ -5537,6 +5546,52 @@ Provider {
     readonly property int toTryCount: forYouBands.try.length + dueOf(forYouBands, "try")
     function dueOf(bands, kind) {
         return bands.due.filter(item => item.kind === kind).length;
+    }
+    // The rows each of those three figures counts, as words (RowsCounted.js's stood): each
+    // figure by the words the journal says it in, its count, and the rows it counts, read
+    // from the same bands the count is, so whoever changes what a figure counts changes
+    // its rows here. A critical notice is counted with no item, so it is named by its id.
+    // Words, so they move only as a counted row does.
+    readonly property string headRows: RowsCounted.stood([
+        { says: "to do", count: toDoCount, rows: forYouBands.now.filter(needsHim).concat(
+            forYouBands.agent.filter(needsHim),
+            criticalShown.map(notice => ({ is: `critical-notice:${notice.id}` }))) },
+        { says: "to look at", count: toLookAtCount, rows: forYouBands.look.concat(
+            forYouBands.due.filter(item => item.kind === "look")) },
+        { says: "to try", count: toTryCount, rows: forYouBands.try.concat(
+            forYouBands.due.filter(item => item.kind === "try")) }])
+    // The sources those rows come from that aren't heard yet, as the journal says them.
+    readonly property string headUnheard: RowsCounted.unheard(Sessions.heard,
+        WaitingOnYou.heardNow, looksWhole)
+    // How long the rows stand still, every source heard, before the journal's first line
+    // of them, and how long a source is waited for before it is said regardless, naming
+    // it unheard, in milliseconds. A case sets them, to wait on neither.
+    property int headQuiet: 3000
+    property int headBound: 60000
+    // The journal says which rows the head counts (RowsCounted.js's weighed): every one
+    // once as a shell's sources were first heard, then at each change of them what each
+    // figure gained and let go, one line for all that moved in a pass, and none while
+    // they stand. `headKept` is what the last weighing kept.
+    property var headKept: ({})
+    onHeadRowsChanged: Qt.callLater(provider.headWeighed)
+    onHeadUnheardChanged: Qt.callLater(provider.headWeighed)
+    function headWeighed() {
+        const weighed = RowsCounted.weighed(headKept, headRows, headUnheard,
+            { now: Date.now(), quiet: headQuiet, bound: headBound });
+        headKept = weighed.kept;
+        if (weighed.said !== null)
+            console.info(weighed.said);
+        if (weighed.due === null) {
+            headSettles.stop();
+            return;
+        }
+        headSettles.interval = Math.max(0, weighed.due);
+        headSettles.restart();
+    }
+    Timer {
+        id: headSettles
+
+        onTriggered: provider.headWeighed()
     }
     // For You's row's side, the bands as a run (ForYou.js's bandsRun): its
     // to-do count is Needs You's inside, the one count of what needs him.

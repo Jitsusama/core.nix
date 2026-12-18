@@ -2,8 +2,9 @@
   share-built hands its push command, once and not twice, the outputs a stand-in store built itself
   of what another of a main's checks builds on, a derivation between them included and what lies
   beneath that the record doesn't name, leaves out what was fetched, a download, what nothing
-  builds on and, counted in its line, an output past its largest size and one whose closure holds
-  such a one, hands on none where the store can't say what their closures hold, keeps at each
+  builds on and, counted in its line, an output past its largest size, one that bears no
+  signature and one whose closure holds either, hands on those two once the store signs the first,
+  hands on none where the store can't say what their closures hold, keeps at each
   run that holds what was handed on all that lies beneath its main and every output of that,
   each once at the last time named, with when it first and last ran for the main and once
   since when it keeps them, which a run that bounds then leaves, passes over a part its push

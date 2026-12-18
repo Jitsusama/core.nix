@@ -39,7 +39,9 @@
  *   or with the quest's rest, and a second copy would meet the first
  *   where it arrives. One named at that place, by such a done file
  *   or by a record of the leaving session's own, as it is once it
- *   comes back, stays and is said: it may hold work since. While
+ *   comes back, stays and is said: it may hold work since. One gone
+ *   from where it stood, as a settle leaves it, is said nothing of:
+ *   nothing lies there to push or to take. While
  *   one of them can't be read, what went can't be told, and none
  *   goes.
  * - Every other session of the quest, and every session the records
@@ -116,6 +118,7 @@ import { sessionBegan } from "./older-files.ts";
 import { treesListedHere } from "./quest-here.ts";
 import type { StartStays } from "./start-placed.ts";
 import { type StartTaken, startTakenBy, tellOfStart } from "./start-taken.ts";
+import { standing } from "./stays-here.ts";
 
 /** How long the reading of the tree records may take by default. */
 const READ_WITHIN_MS = 60_000;
@@ -382,6 +385,7 @@ export async function questTreesAlong(
 			listed.set(folder, tree);
 			continue;
 		}
+		if (standing(folder).kind === "gone") continue;
 		const lies =
 			liesNowhere(folder, places.home) ?? withinHome(folder, places.home);
 		const why = whyWentBefore(lies, withinHome(place, places.home));

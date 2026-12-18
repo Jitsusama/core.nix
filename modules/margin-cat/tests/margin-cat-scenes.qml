@@ -396,5 +396,24 @@ QtObject {
             Plays.ipcLock(true, "locked", ""), "{\"said\":\"locked\",\"read\":\"\"}");
         expect("and a file not yet read apart from one read empty",
             Plays.ipcLock(true, "", null), "{\"said\":\"\",\"read\":null}");
+        // There is one puppy (Joel, 2026-12-14: "i don't want to disable the
+        // animals playing").
+        // Every scene of a minute away, drawn over a spread of chances.
+        const visits = withMail => {
+            const names = new Set();
+            let state = 20261214;
+            const draw = () => {
+                state = (state * 1103515245 + 12345) % 2147483648;
+                return state / 2147483648;
+            };
+            for (let i = 0; i < 4000; i++)
+                names.add(Plays.scene("idle", draw, "",
+                    { restsIn: Plays.restsLeft({}, 0, withMail) }).name);
+            return names.has("puppy");
+        };
+        expect("the puppy's visit at play waits while he's by his mail, since there is one puppy",
+            [visits(true), visits(false), Plays.restsLeft({ puppy: 5000, yarn: 9000 }, 1000, true),
+                Plays.restsLeft({ yarn: 9000 }, 1000, false)],
+            [false, true, { puppy: 4000, yarn: 8000 }, { yarn: 8000 }]);
     }
 }

@@ -4,7 +4,8 @@
 {
   # share-built hands a push command the outputs this store built itself
   # of all that a kept main's derivations build on, each once and none
-  # past its largest size or with such a one in its closure, keeps what
+  # past its largest size, with no signature or with either such one in
+  # its closure, keeps what
   # each main names for a run that bounds, hands on the same way what
   # derivations a caller names make, and ends 0 with one line whatever
   # the push or the store does

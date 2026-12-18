@@ -425,7 +425,8 @@ impl Folder {
     }
 
     /// Sets when the plain file `name` in this folder was last written to
-    /// `at`, as the mesh reads when a session was last vouched for.
+    /// `at`, as the mesh reads when a session was last vouched for, and
+    /// when it was last read with it ([`retimed::retime`]).
     pub fn touch(&self, name: &str, at: SystemTime) -> io::Result<()> {
         if self.closed() {
             return self.touch_vouched(name, at);
@@ -437,7 +438,7 @@ impl Folder {
             Mode::empty(),
         )?);
         plain(&file, name)?;
-        file.set_modified(at)
+        retimed::retime(&file, at)
     }
 
     /// Takes `name` out of this folder, whatever it is but a folder; one
