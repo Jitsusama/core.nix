@@ -93,6 +93,25 @@ passes at the bar's edge, and no cheaper setting measured passed it,
 so nothing follows it in the row. The change that filled the
 row, #15044, says where the measure's records are.
 
+The shipped row for `find` names Opus 5.5 at high first and GPT-6.3
+Astra at high second. Finding out turns to building: of the eight
+sessions of one week whose starting words asked to find something
+out, $108 of their $181 went on work the `build` row is for, and the
+kind's own words take in a cause "even where its fix follows". The
+move up at a compaction, below, is what puts such a session on the
+`build` row's model, and it reaches only a session on the Anthropic
+messages API, since the harness's own summariser, which names the
+kind, writes for no other: a session started on Astra is never
+moved. Astra was marked higher at finding itself, 1.78 of 2 against
+Opus's 1.39 on the cause of a production fault over nine incidents
+and 2.00 against 1.84 on ten questions about code, and lower on a
+change read as a maintainer would, 6.7 of ten against 7.5 over six
+changes. So Opus is first, and Astra stays for a machine that can't
+ask Opus. A machine that has turned the move up off, or would have
+Astra's finding over the move, gives `find` a row of its own. The
+change that put Opus first, #15286, says where each measure's
+records are.
+
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort
 for, it keeps the level it was started at. The start's own effort wins

@@ -309,7 +309,17 @@ would miss what another binds over it.
   this machine's sessions alone: a presence that names an owner on
   another machine is left out and counted, whatever fence it names,
   unless that owner is shown to run on this boot, which is then
-  judged as a session here.
+  judged as a session here. A pi of its own is read by its
+  environment; a host's conversation never is (`fence-census-hosted.ts`).
+- **`fence-census-hosted.ts`**: a host's conversation that runs no
+  command, judged by its own fence: claimed where its host's record
+  (`lib/core/session/registry.ts`) names the fence its shell and file
+  guard told, unfenced where the record says its commands run as they
+  are, names no fence for it or can't be read. A host lays the fence
+  round each command inside a process that asks none for itself, so
+  its environment says nothing of any one conversation. The stage is
+  read by the conversation's own id and the host its presence names,
+  so one begun with no fence is left out with its why.
 - **`fence-census-text.ts`**: the census as a person reads it, its
   counts first and then a line for each session not proven and each
   kind of presence left out.
@@ -438,9 +448,30 @@ would miss what another binds over it.
   can't keep is left out and said while the rest stand, a store's
   missing code is made empty before a command could make it, and a
   place that hands no keeps is read the machine's.
+- **`fence-kept-git.ts`**: what the agent fence lays in each of those
+  git folders besides, so no command makes a `commondir` there that
+  sends git outside to settings of its own: the top bound read-only,
+  what a commit and a fetch write and its `worktrees` bound back, and
+  each worktree's `commondir`, `gitdir` and `config.worktree`
+  read-only with its folder pinned. A writer of a session on such a
+  machine reads there what that costs a fenced git: in a kept store's
+  own top `HEAD`, `index`, `packed-refs`, `FETCH_HEAD` and `shallow`
+  are refused, so a commit in its main checkout and a fetch run in the
+  store itself fail (run them from a worktree); deleting any branch
+  or tag, packed or not, and packing refs fail (the work tool does
+  them); no fenced git tidies such a store, `git gc` dying on
+  `gc.pid.lock` while the fetch that set it off still ends 0;
+  removing a worktree that was already there takes its files and
+  fails on its git folder, and moving one moves the tree and fails to
+  write where it went, until a `git worktree repair` outside (give a
+  tree back through the work tool). Where a node starts a whole pi
+  inside one fence, the work tool's git is inside it and refused the
+  same. A store with more than 500 worktrees has `worktrees`
+  read-only whole.
 - **`fence-git-code.ts`**: a git folder's entries by what they are to
-  the fence: those that make git run code, kept read-only, and those a
-  commit writes, bound back writable in a repository kept whole.
+  the fence: those that make git run code, kept read-only, those a
+  commit writes, bound back writable in a repository kept whole, and
+  those of a worktree's own git folder that send git elsewhere.
 - **`fence-gcloud-ssh.ts`**: the session's copies of what gcloud's ssh
   writes in `~/.ssh`: its known hosts, bound writable and brought up to
   date before each command, and a stand-in for its private key, so

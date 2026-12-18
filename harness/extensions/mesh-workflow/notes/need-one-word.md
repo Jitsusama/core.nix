@@ -67,3 +67,48 @@ for by two words says both. A cell at rest still takes
 a need that shares two words with its title, however many cells work
 on each. And the line kept does not say a cell was passed by, so the
 measure reads such a need as lost, or as found by the list.
+
+## At Most One Cell by One Word Alone
+
+The rule above counts the cells the asker's node lists, and a short
+list holds no word six times. On 18 December 2026 a need about a
+refused send, said in nine words, was asked where the node listed 40
+cells: one worked on mesh, two on live and five on session, none on
+two of them, and the cell that held the work was on no list there. It
+went to the cell on mesh and then to each cell on live, a turn each,
+and all three said it was no work of theirs. Of the 19 needs that
+went by one word alone on 17 December, 18 were turned away. So a
+need walks at most one cell by one word alone, on a short list as on
+a long one (`onlyByTwoWords` in the same file).
+
+- **Which needs:** one sent on
+  ([A Need Sent On](need-sent-on.md)) once a cell it reached by one
+  word alone has said it is no work of its own. Its message carries
+  which cell that was and the word, as `alone`, on every sending
+  after, so the limit holds past a cell that cell named and past a
+  later one found by two words.
+- **Which cells:** every cell but the asker's that works on one word
+  of the need alone, as said and then as routing reads it. Each is
+  read as working on none of it.
+- **Going on:** to a cell that works on two words of it or more, by
+  the list of cells where no hub or tie reaches one. A cell the one
+  that turned it away names as its holder is still sent it, by no
+  word of routing.
+- **To a cell of its own:** where no cell works on two words of it,
+  it is lost as a need no cell works on is, the line kept naming who
+  turned it away in `notMine`, and starts a cell within the same
+  limits.
+- **What its asker is told:** that it was turned away by that cell,
+  which it reached by that word alone, and that no other cell shares
+  two words of it. A word cells work on alone of it is never said to
+  be one no cell works on.
+
+A need's first routing is as it was: one word still finds its first
+cell, unless six cells or more work on that word.
+
+What it costs: a holder that shares one word with a need, and was
+not the first cell found, is no longer reached by the walk. Such a
+need starts a cell where its holder was there, unless the cell that
+turned it away names the holder. And what it leaves: the holder of
+that day's need ran on another machine, whose cells the asker's node
+did not list, and no rule here finds a cell no list holds.

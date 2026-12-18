@@ -32,6 +32,7 @@ import {
 	journeyDayFilePath,
 	journeyFilePath,
 } from "../../../../lib/internal/quest/documents/journey.ts";
+import { linesSaidPath } from "../../../../lib/internal/quest/sessions/lines-said.ts";
 import { seatSessionsPath } from "../../../../lib/internal/quest/sessions/seat-sessions.ts";
 import {
 	keepOverlap,
@@ -68,6 +69,7 @@ function besideTheRecord(dir: string): string[] {
 		sharedRunsPath(dir, MACHINE),
 		sharedChangesPath(dir, MACHINE),
 		seatSessionsPath(dir, MACHINE),
+		linesSaidPath(dir, MACHINE),
 		overlapsPath(dir, MACHINE),
 		join(dir, LOOKS_KEPT, "0123456789ab-plan.md"),
 	];

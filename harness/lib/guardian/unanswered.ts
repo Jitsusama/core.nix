@@ -48,6 +48,11 @@
  * own (lib/core/exec/call-signal.ts) has nothing to follow, and its
  * panel stands as before.
  *
+ * And a panel is its person's to clear from their list, giving no yes
+ * and no no (lib/ui/panel/panel-cleared.ts): it comes down as one
+ * taken back does, and the call is refused in words that say they
+ * cleared it. A clearing never grants.
+ *
  * One act is one ask: a guard's act asked again while its first
  * asking stands is refused at once and shows no panel
  * (asked-already.ts). A panel standing is told to the call that
@@ -112,7 +117,7 @@ export interface Asking {
  * Why a call's panel isn't answered: it stood unanswered, the session
  * went away while it stood, the session was away already, nobody has
  * been here since another went unanswered, the call that asked was
- * stopped, or its session took it back.
+ * stopped, its session took it back, or its person cleared it.
  */
 type Cause =
 	| "unanswered"
@@ -120,7 +125,8 @@ type Cause =
 	| "gone"
 	| "nobody"
 	| "stopped"
-	| "withdrawn";
+	| "withdrawn"
+	| "cleared";
 
 /** What the panel's record says of each. */
 const VERDICT: Record<Cause, string> = {
@@ -130,6 +136,7 @@ const VERDICT: Record<Cause, string> = {
 	nobody: "taken back, nobody here since the last went unanswered",
 	stopped: "taken back, its call stopped",
 	withdrawn: "taken back by its session",
+	cleared: "cleared by the person, no yes and no no",
 };
 
 /** What the guard's report adds to the title for each, where anything. */
@@ -140,6 +147,7 @@ const REPORTED: Record<Cause, string> = {
 	nobody: ", not shown: nobody here since the last went unanswered",
 	stopped: ", its call stopped",
 	withdrawn: ", taken back by its session",
+	cleared: ", cleared by the person",
 };
 
 /** What the model is told happened, for each. */
@@ -154,6 +162,8 @@ const HAPPENED: Record<Cause, string> = {
 		"asked the person, and the call was stopped while its panel stood, so it was taken back",
 	withdrawn:
 		"asked the person, and this session took it back while its panel stood",
+	cleared:
+		"asked the person, and its panel was cleared by the person: no yes and no no, which grants nothing, so the call is refused",
 };
 
 export type { StandingAsk };
@@ -409,6 +419,7 @@ export function askInTime(asking: Asking): AskInTime {
 					else waitFor(TAKEN_BACK_AFTER_MS);
 				},
 				touched: () => waitFor(TAKEN_BACK_AFTER_MS),
+				cleared: () => takeBack("cleared"),
 			});
 			// An answer that crossed the taking back is not taken: nobody
 			// saw which came first, and a refusal can be asked again.
@@ -455,6 +466,8 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 		if (held !== undefined) return held;
 	}
 	const markdown = asking.guard !== undefined ? asking.body?.() : undefined;
+	// One the person cleared came down by its asker's closer, as its
+	// clock's does: a road from their list would say they answered it.
 	const road = cause === "stopped" ? "stop" : "closer";
 	const atWindow = keptToWindow(asking.guard ?? "");
 	const kept = atWindow ? { atWindow: true as const } : {};
@@ -474,13 +487,15 @@ function refusalFor(asking: Asking, cause: Cause, since?: number): string {
 /**
  * When a call refused for each may be made again, where that is not
  * once the person has been seen: the person was never missing where
- * the call was stopped or its session took the panel back.
+ * the call was stopped or its session took the panel back, and one
+ * they cleared is asked again only as another ask.
  */
 const AGAIN: Partial<Record<Cause, string>> = {
 	gone: "When the person is back, make the call again if it is still wanted and they will be asked.",
 	stopped: "If it is still wanted, make the call again and they will be asked.",
 	withdrawn:
 		"If it is still wanted, make the call again and they will be asked.",
+	cleared: "Make the call again only if what it asks changes.",
 };
 
 /** The longest a gate's title is said at in a refusal. */

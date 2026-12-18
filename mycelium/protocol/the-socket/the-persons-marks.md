@@ -256,9 +256,11 @@ to a session, for an act its row holds to their line
 (`typed_within_s`, The Socket), and nothing asks it of the node.
 It is laid in three ways and no other. For a steer the node took at
 its own socket, saw the person's own login say, laid `typed` on
-and proved the surface of, once that steer was written into an
+and proved the launcher asked, once that steer was written into an
 inbox here or answered as told by its link, and never at the check
-alone: for each session the steer was routed to, by the address the
+alone. No other surface's steer lays one, a page's among them, which
+writes words in the person's name and proves no key they pressed:
+for each session the steer was routed to, by the address the
 node lists that session under and the machine it stands on, never by
 a word the steer says. And for a `Typed` at its own socket that it
 marked `fenced`, by the address it lists that session under. And
@@ -292,11 +294,20 @@ process it judges the person's own, with no session, no agents'
 unit and no command's service above it; whose program, as the
 kernel names it, is the one the declared path leads to as the word
 is asked; and still the process that connected, by when it began.
+On a Mac, whose kernel keeps no folder of processes, the asker is
+told the person's own as the node tells one there (The Socket); its
+program is the one the kernel tells of the process, taken also by
+the name a store keeps of the declared file in the `.links` folder
+of a folder that file lies under, where that name is the same file,
+and by no other second name; and it is held to the process that
+connected by the number the kernel gave that process alone.
 The portal runs in no unit of its own, in the scope of whatever
-terminal the person opened it in, so no unit is asked of it. A
+terminal the person opened it in, so no unit is asked of it, and on
+a Mac no label of launchd's. A
 machine that declares none takes the word from nobody, and neither
 does one no person works on, whatever it declares, nor one whose
-kernel names no program of a process. The time is kept by the
+kernel names no program of a process, as a Mac's that tells
+nothing of the node's own process. The time is kept by the
 address and the machine the node lists the cell under, an address
 read in any case, and a cell it lists none of is refused with
 nothing kept. It is a word of the node's own socket alone: a
@@ -416,9 +427,12 @@ no line counts as one. The time it lays is up to `again_s` seconds
 older than the person's last key to that cell, which only refuses
 an act sooner. It vouches for every act held to the
 person's line that the cell asks within the seconds, not for one
-thing asked. A machine whose kernel names no program of a process,
-as a Mac's, takes none, so a cell is vouched there by a steer from
-a surface alone. And the node keeps nothing of it past its own
+thing asked. A machine whose kernel names no program of a process
+takes none, so a cell is vouched there by a steer from a surface
+alone. On a Mac the proof rests on less: the node tells the
+person's own there by fewer marks than on Linux (The Socket), and
+whatever it tells so that runs the declared program is taken as the
+portal. And the node keeps nothing of it past its own
 restart, so a cell is refused from then until the person's next key
 to it.
 

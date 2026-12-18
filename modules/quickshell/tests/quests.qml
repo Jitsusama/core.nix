@@ -328,12 +328,19 @@ ShellRoot {
     }
 
     // The first cases wait for the quests' rows and their count, and the
-    // machines, in whichever order they come.
+    // machines, in whichever order they come. They wait for the ended
+    // quests too, which the daemon hears on a follow of their own: the
+    // laptop's row counts its ended part only once that one has answered,
+    // and a case read a beat before it found none (18 December).
     readonly property bool machinesHeard: theQuests.machineKind?.answered ?? false
     onMachinesHeardChanged: read()
+    readonly property string laptopRow: "row:quests:QEST-20261001-LAPTOP"
+    function endedHeard() {
+        return theQuests.served.held[laptopRow]?.row?.held?.parts?.ended === 1;
+    }
     function read() {
         if (root.waiting === "the first reading" && theQuests.all.length === 3 && machinesHeard
-            && theQuests.counted() === "3 open, 1 apical")
+            && endedHeard() && theQuests.counted() === "3 open, 1 apical")
             Qt.callLater(root.first);
     }
 

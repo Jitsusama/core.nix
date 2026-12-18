@@ -35,7 +35,12 @@
 # run left, named as a run names its own, and nothing else. It goes on
 # past a repository git fails in, and fails. It folds a large store's small packs with git's
 # geometric repack, and one it was once stopped in under memory
-# pressure with git's incremental repack. It removes nothing where lsof
+# pressure with git's incremental repack. A shallow repository, one git
+# doesn't say is whole or one with a shallow file git can't read, it
+# has git only pack, by the tasks that take no object away, so that
+# everything a cut hid is still there after it, where git's own
+# clean-up and its geometric fold drop it all; and it counts them. It
+# removes nothing where lsof
 # can't see. It keeps
 # its line, and what it remembers, where no link can lead it, one laid
 # at its state folder's name as it runs too, and
@@ -178,6 +183,7 @@ holds "${kept}/.git" "1 packs, 0 loose" "behind a stale lock"
 says "stale locks removed: 1 (${kept}/.git's of ${day});" "the stale lock"
 says "repacked: 1 (${kept}/.git from 0 packs and 15002 loose to 1 and 0)" "the repack"
 says "past git's bars and not repacked: none;" "a repository git cleaned"
+says "shallow and only packed: 0;" "a repository with its whole history"
 lines=$(wc -l <"${state}/lines")
 [[ ${lines} == 1 ]] || fail "the state folder holds ${lines} lines after one run, not 1"
 grep -qF "repacked: 1 (" "${state}/lines" || fail "the state folder's line doesn't say what was repacked"
@@ -692,7 +698,9 @@ echo "full avg10=1.00 avg60=0.00 avg300=0.00 total=1" >>"${here}/pressure"
 UPKEEP_WHOLE_AT_MOST=1000 UPKEEP_PRESSURE=${here}/pressure run "${git}" "${state}" --keep "${root}" 2
 ended 0 "a large store"
 holds "${root}/store/.git" "1 packs, 0 loose" "a large store"
-# git's gc writes no index over the packs; its geometric fold does.
+# git 2.51's gc writes no index over the packs; the geometric fold does,
+# and on git 2.56 a plain run is that fold too, so there the run's own
+# words below are what tell the task was named.
 [[ -e ${root}/store/.git/objects/pack/multi-pack-index ]] || fail "a large store was packed by something other than git's geometric fold"
 says "so only its small packs are folded" "a large store"
 says "to 1 and 0, folding its small packs only)" "a large store"
@@ -746,6 +754,149 @@ run "${git}" "${state}" --keep "${root}" 2
 ended 0 "a store named through a link"
 says "on the small step: 0 (none);" "a store named through a link"
 state=${here}/state
+
+# A shallow repository is only packed, by the two tasks of git's that
+# take no object away, and counted. The clone here is one of 40 commits
+# cut to 5 as a typed `git fetch --depth` cut one, which hides 105
+# objects, with the pack that holds them 15 days old and 52 small packs
+# beside it: there git's own clean-up drops all 105, by its gc or by
+# its fold of every pack into one, which the large store's road is as
+# well. After the run each is still in the store, and with the shallow
+# file taken away the clone reads whole with no remote to ask.
+origin=${here}/shallow-origin
+"${git}" init -q -b main "${origin}"
+for number in {1..40}; do
+	seq "${number}" $((number + 400)) >"${origin}/file"
+	"${git}" -C "${origin}" add .
+	"${git}" -C "${origin}" -c maintenance.auto=false -c gc.auto=0 commit -q -m "Commit ${number}"
+done
+cut=${here}/shallow/cut
+mkdir -p "${cut%/*}"
+"${git}" -c maintenance.auto=false -c gc.auto=0 clone -q "file://${origin}" "${cut}"
+"${git}" -C "${cut}" cat-file --batch-all-objects --batch-check='%(objectname)' | sort >"${here}/shallow-all"
+"${git}" -C "${cut}" -c maintenance.auto=false -c gc.auto=0 fetch -q --depth 5 origin main
+"${git}" -C "${cut}" rev-list --objects --all --reflog | cut -d' ' -f1 | sort >"${here}/shallow-reached"
+comm -23 "${here}/shallow-all" "${here}/shallow-reached" >"${here}/shallow-hidden"
+hidden=$(wc -l <"${here}/shallow-hidden")
+held=$(wc -l <"${here}/shallow-all")
+[[ ${hidden} == 105 ]] || fail "the cut hid ${hidden} objects of the clone's ${held}, not 105"
+# The one pack the clone came with, which holds everything the cut hid.
+came_with=("${cut}"/.git/objects/pack/pack-*.pack)
+((${#came_with[@]} == 1)) || fail "the cut clone holds ${#came_with[@]} packs before any work in it, not the 1 it came with"
+hides=${came_with[0]##*/}
+hides=${hides%.pack}
+for number in {1..52}; do
+	seq "${number}" $((number + 300)) >"${cut}/more-${number}"
+	"${git}" -C "${cut}" add .
+	"${git}" -C "${cut}" -c maintenance.auto=false -c gc.auto=0 commit -q -m "More ${number}"
+	"${git}" -C "${cut}" -c maintenance.auto=false -c gc.auto=0 repack -q -d
+done
+# How many of the objects the cut hid a store still holds.
+hidden_left() {
+	"${git}" --git-dir="$1" cat-file --batch-check='%(objectname) %(objecttype)' <"${here}/shallow-hidden" |
+		grep -vc ' missing$' || true
+}
+# A copy of the cut clone, with the pack that holds what is hidden aged
+# last, since a copy and every write of an object it holds make it
+# young again.
+cut_clone() {
+	mkdir -p "${1%/*}"
+	cp -r "${cut}" "$1"
+	touch -d '15 days ago' "$1"/.git/objects/pack/"${hides}".*
+}
+# The run left every hidden object, and the clone whole without its
+# shallow file.
+kept_whole() {
+	local left
+	left=$(hidden_left "$1/.git")
+	[[ ${left} == "${hidden}" ]] || fail "$2: ${left} of the ${hidden} objects its cut hid are left"
+	rm -f "$1/.git/shallow"
+	"${git}" -C "$1" rev-list --objects --all >/dev/null 2>&1 ||
+		fail "$2: with its shallow file taken away it no longer reads whole"
+}
+root=${here}/shallow-kept
+cut_clone "${root}/cut"
+# What this proves the program against: git's own clean-up there, as
+# the program runs it in a repository with its whole history.
+cut_clone "${here}/shallow-gits-own/cut"
+"${git}" --git-dir="${here}/shallow-gits-own/cut/.git" maintenance run --auto >/dev/null 2>&1 ||
+	fail "git's own clean-up failed in a shallow clone"
+left=$(hidden_left "${here}/shallow-gits-own/cut/.git")
+[[ ${left} == 0 ]] || fail "git's own clean-up left ${left} of the ${hidden} objects a cut hid, so this case proves nothing"
+# A look counts it and changes nothing.
+run --look "${git}" "${state}" --keep "${root}" 2
+ended 0 "a look at a shallow repository"
+says "shallow and only packed: 1;" "a look at a shallow repository"
+holds "${root}/cut/.git" "53 packs, 0 loose" "a shallow repository after a look"
+run "${git}" "${state}" --keep "${root}" 2
+ended 0 "a shallow repository"
+says "shallow and only packed: 1;" "a shallow repository"
+says "repacked: 1 (${root}/cut/.git from 53 packs and 0 loose to " "a shallow repository"
+says ", only packed since it is shallow)" "a shallow repository"
+kept_whole "${root}/cut" "a shallow repository"
+# One too large for git's gc to rewrite whole gets no geometric fold.
+root=${here}/shallow-large
+cut_clone "${root}/cut"
+UPKEEP_WHOLE_AT_MOST=1000 run "${git}" "${state}" --keep "${root}" 2
+ended 0 "a large shallow repository"
+says "shallow and only packed: 1;" "a large shallow repository"
+says_not "so only its small packs are folded" "a large shallow repository"
+kept_whole "${root}/cut" "a large shallow repository"
+# One on the small step is counted as shallow too, and loses nothing.
+state_apart
+root=${here}/shallow-stepped
+cut_clone "${root}/cut"
+mkdir -p "${state}"
+echo "${root}/cut/.git" >"${state}/small-steps"
+run "${git}" "${state}" --keep "${root}" 2
+ended 0 "a shallow repository on the small step"
+says "on the small step: 1 (${root}/cut/.git); shallow and only packed: 1;" "a shallow repository on the small step"
+kept_whole "${root}/cut" "a shallow repository on the small step"
+state=${here}/state
+# One git doesn't say is whole counts as shallow, whether git fails at
+# the asking or doesn't answer in its time, and so does one with a
+# shallow file git can't read, of which git says it is whole. Each is
+# given the two tasks alone, which pack the loose objects and leave
+# them for the next run to drop.
+cat >"${here}/git-unsure-of-depth" <<EOF
+#!${BASH}
+case " \$* " in
+*" rev-parse "*)
+	[[ ! -e "${here}/depth-hangs" ]] || exec sleep infinity
+	exit 128
+	;;
+*" maintenance "*) echo "\$*" >>"${here}/depth-given" ;;
+*) ;;
+esac
+exec "${git}" "\$@"
+EOF
+chmod +x "${here}/git-unsure-of-depth"
+root=${here}/unsure-of-depth
+cluttered "${root}/unsaid"
+run "${here}/git-unsure-of-depth" "${state}" --keep "${root}" 2
+ended 0 "a repository git fails to say the depth of"
+says "shallow and only packed: 1;" "a repository git fails to say the depth of"
+holds "${root}/unsaid/.git" "1 packs, 15002 loose" "a repository git fails to say the depth of"
+: >"${here}/depth-hangs"
+root=${here}/unsure-of-depth-in-time
+cluttered "${root}/unanswered"
+UPKEEP_CONFIG_AT_MOST=1 run "${here}/git-unsure-of-depth" "${state}" --keep "${root}" 2
+ended 0 "a repository git doesn't say the depth of in its time"
+says "shallow and only packed: 1;" "a repository git doesn't say the depth of in its time"
+holds "${root}/unanswered/.git" "1 packs, 15002 loose" "a repository git doesn't say the depth of in its time"
+given=$(grep -cF -- "maintenance run --auto --task=loose-objects --task=incremental-repack" "${here}/depth-given" || true)
+calls=$(wc -l <"${here}/depth-given")
+[[ ${given} == 2 && ${calls} == 2 ]] ||
+	fail "git was given other than its two packing tasks in a repository it didn't say the depth of: $(<"${here}/depth-given")"
+root=${here}/closed-shallow-file
+cluttered "${root}/closed"
+: >"${root}/closed/.git/shallow"
+chmod a-rwx "${root}/closed/.git/shallow"
+run "${git}" "${state}" --keep "${root}" 2
+chmod u+rw "${root}/closed/.git/shallow"
+ended 0 "a repository with a shallow file git can't read"
+says "shallow and only packed: 1;" "a repository with a shallow file git can't read"
+holds "${root}/closed/.git" "1 packs, 15002 loose" "a repository with a shallow file git can't read"
 
 # A part-written pack that can't be removed is said and fails the run,
 # which still keeps the repository after it.
@@ -984,6 +1135,7 @@ case " \$* " in
 	sleep infinity &
 	wait
 	;;
+*" rev-parse "*) echo false ;;
 *) exit 1 ;;
 esac
 EOF
@@ -1029,6 +1181,7 @@ case " \$* " in
 	awaits read
 	exit 1
 	;;
+*" rev-parse "*) echo false ;;
 *) exit 1 ;;
 esac
 EOF

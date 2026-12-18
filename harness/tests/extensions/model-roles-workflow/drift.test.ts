@@ -63,6 +63,21 @@ describe("a session started on a role whose summary names building", () => {
 		},
 	);
 
+	// The table the package ships starts finding on Opus, so the move a
+	// session of it meets is from one model of a maker onto another.
+	it("is moved from Opus, where its start put it there, onto what building runs on here", async () => {
+		const { pi, moved, levels, name } = session([OPUS, FABLE], {
+			rows,
+			branch: [started("find", "anthropic/opus:high")],
+		});
+
+		await name("build", OPUS);
+
+		expect(moved, "the models it was moved onto").toEqual([FABLE]);
+		expect(levels, "the efforts it was set to").toEqual(["high"]);
+		expect(pi.recorded.entries, "what its log keeps").toEqual([movedUp()]);
+	});
+
 	it("tells a session with a screen where it was moved from and to, and why", async () => {
 		const { notices, name } = found();
 

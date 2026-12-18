@@ -1329,6 +1329,24 @@ is read ahead of any newer one a machine beside may hold; and a
 machine beside answers by its own word alone, so it may say a view of
 a quest it was never given, as it may a record.
 
+The node counts what it read so, from when it began: each view read
+from a copy by the machine whose copy it was, and each refused for
+want of one by why. The index's first page says the counts where it
+holds any, `{"Ok": {"Hyphae": {"copies": {"read", "refused"}}}}`:
+`read` a count by each machine's name, as `from` says it, and
+`refused` a count by each why. That is `askAgain` where a machine
+beside that was asked said to ask again, `noneHeld` where each one
+asked held none of the quest, `askedLately` where none was asked
+within the minute after such a round, and `noneAsked` where there was
+none to ask or this machine's record couldn't be looked at.
+`mycelium hyphae list` says them in its last line. So what a node did
+while the machine it hangs from was out of reach is read from it
+after, with no trial and no ask of any machine. Known wrong: the
+counts are kept in memory alone and begin again as the node does; a
+view read from the copy of a machine laid to keep them is counted in
+none; and a machine beside that answers a view's ask with no view is
+counted neither as read nor as refused.
+
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
 "document": "cell"}}`, how each cell of a machine stands, or the one

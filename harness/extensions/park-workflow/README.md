@@ -312,11 +312,21 @@ what follows. Its awake note says which:
   switched on awake, on 16 December. A flag beyond them, such as
   `--no-tools` or a second `--tools`, is its starter's, and holds
   the park.
-- **A sense it holds,** which the mesh refuses: its node wakes a
-  parked session each time what it senses moves, and that wake is a
-  turn, where the same word reaching it awake starts none. It holds
-  until a day's count says what those turns cost. One with a job out
-  stays awake as anywhere, so a job's report always finds it.
+- **A sense it holds that moves while what it watches is open,**
+  which the mesh refuses: its node wakes a parked session each time
+  what it senses moves, and that wake is a turn, where the same word
+  reaching it awake starts none. It holds until a day's count says
+  what those turns cost. A sense that moves only as a change ends
+  (one change's `state` alone, held to `merged` or `closed`) holds no
+  park: it wakes the session once, for the word it rests on. That
+  goes only where its node says a build that keeps a parked session's
+  senses (`lib/mesh/node-wakes.ts`, `sensesKeptNot`): an older node
+  let them go in the moment the session parked, and a made session
+  slept sixteen minutes past its change's close. On such a node, or
+  one that doesn't say its build, the sense holds the park and the
+  awake note says which. One with
+  a job out stays awake as anywhere, so a job's report always finds
+  it.
 - **A node that wouldn't wake it for a message**
   ([`node-wakes.ts`](../../lib/mesh/node-wakes.ts)): the session
   asks `mycelium machines <its machine> -o json` and stays awake

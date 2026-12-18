@@ -6,8 +6,10 @@
 //! may switch its fence on after its pi began, which its starting
 //! environment never says. So a fence missing from what a process shows
 //! proves nothing, and the node keeps the strictest it has seen, which
-//! no session can lower: a carry is judged by the strictest of what the
-//! session claims, what its process shows now and what was seen before.
+//! no session lowers of itself: a carry is judged by the strictest of
+//! what the session claims, what its process shows now and what was
+//! seen before. One seen in the agent fence by mistake is lowered only
+//! as its node is asked by an asker it shows unfenced ([`lowered`]).
 //!
 //! On a machine that tells of its processes by its tools, as a Mac
 //! does, nothing read off a process shows a fence, so the fence a held
@@ -31,6 +33,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use super::asker::{self, HoldStarted};
 use crate::declared::Kind;
+
+mod asked;
+mod lowered;
 
 /// The strictest fence each session was seen in, as kept in its file.
 pub struct Seen {

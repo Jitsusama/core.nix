@@ -6,6 +6,7 @@ use crate::facts::Machine;
 use crate::hold;
 use crate::lend::{Hands, Lend, Lent};
 use crate::link::asks::chemosense::Sought;
+use crate::link::asks::joins_back::JoinBack;
 use crate::link::asks::senses::Senses;
 use crate::link::hyphae::reader::Reader;
 use crate::link::membership::Hello;
@@ -48,8 +49,7 @@ pub enum Frame {
         /// its own session's word to an end that is no worker to it
         /// ([`End::path_of`]). An end older than this names none
         /// and passes one over, and what a later one writes in
-        /// another shape is read as no machine's name
-        /// ([`path_read`]).
+        /// another shape is read as no machine's name ([`path_read`]).
         ///
         /// [`End::path_of`]: crate::link::End::path_of
         #[serde(
@@ -455,6 +455,9 @@ pub enum Frame {
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
     },
+    /// Ask the other end, where it dialled this link, to join back a
+    /// window that waits here ([`JoinBack`]); [`Frame::Started`] answers.
+    JoinBack(JoinBack),
     /// Ask the other end of its machine's own sessions, as its node
     /// says them ([`crate::wire::SessionOn`]). Sent only to an end
     /// that said it `sessions`, and answered by [`Frame::Started`]
@@ -488,8 +491,7 @@ pub enum Frame {
         /// The value, and what runs with it.
         secret: Box<crate::wire::Secret>,
     },
-    /// Have the other end's machine take a signed build
-    /// ([`crate::take`]).
+    /// Have the other end's machine take a signed build ([`crate::take`]).
     Take {
         /// Which ask, so its answer finds it.
         ask: u64,
@@ -568,8 +570,7 @@ pub enum Frame {
         /// What to run.
         run: Run,
     },
-    /// What a run asked of this end's machine says as it goes, its end
-    /// last.
+    /// What a run asked of this end's machine says as it goes, its end last.
     Ran {
         /// Which ask.
         ask: u64,
@@ -728,8 +729,7 @@ pub enum Frame {
     Chemosense {
         /// Which ask, so what it answers finds it.
         ask: u64,
-        /// The words asked, who asked them and where its session
-        /// runs.
+        /// The words asked, who asked them and where its session runs.
         #[serde(flatten)]
         sought: Sought,
     },

@@ -11,8 +11,8 @@
 //! across two functions.
 
 use super::{
-    bidding, bulk_sent, carried, dial_turn, end_refused, ended, made_said, marks, recall, regrown,
-    sensed, turns,
+    bidding, bulk_sent, carried, dial_turn, end_refused, ended, joins, made_said, marks, recall,
+    regrown, sensed, turns,
 };
 use crate::wire::{Reply, Request};
 
@@ -55,7 +55,7 @@ pub(super) fn said(asked: &Request) -> Reply {
         // A spawner by `spawned`, a tender by `tends::be_tending`.
         Request::Spawned(_) | Request::Tends(_) => Err(BEFORE.to_owned()),
         Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
-        Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
+        Request::Stood(_) => Err("how a take went is answered by `stood`".to_owned()),
         Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
         Request::Unbegun(_)
         | Request::SettleAsked(_)
@@ -84,7 +84,9 @@ fn kept(asked: &Request) -> Reply {
         Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
         Request::BulkLanded(_) => Err(bulk_sent::LANDED_BY.into()),
         Request::EndOrphan(_) => Err(end_refused::ORPHANS_BY.into()),
-        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
+        Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) | Request::LowerFence(_) => {
+            bidding::elsewhere()
+        }
         Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
         Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
         Request::Typed(_)
@@ -96,7 +98,7 @@ fn kept(asked: &Request) -> Reply {
         | Request::Keyed(_) => Err(marks::ANSWERED_BY.into()),
         Request::DialTurn(_) => Err(dial_turn::AT_ITS_OWN.into()),
         Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
-        Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
+        of @ (Request::UsesOn(_) | Request::JoinBack(_)) => Err(joins::back::by(of).into()),
         Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
         Request::Turn { .. } | Request::TurnTold { .. } => Err(turns::ANSWERED_BY.into()),
         Request::Senseable(_) => Err(sensed::senseable::ANSWERED_BY.into()),

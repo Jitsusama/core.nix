@@ -105,6 +105,10 @@ impl Carries {
                 (Newer::Stands, crate::link::stands::AN_OLDER_LINK_CARRIES_NO)
             }
             Carried::Uses { .. } => (Newer::Uses, crate::wire::uses::AN_OLDER_LINK_CARRIES_NO),
+            Carried::JoinBack(_) => (
+                Newer::JoinsBack,
+                crate::wire::join_back::AN_OLDER_LINK_CARRIES_NO,
+            ),
             Carried::Sessions => (
                 Newer::Sessions,
                 crate::link::stands::sessions_here::AN_OLDER_LINK_CARRIES_NO,
@@ -172,7 +176,7 @@ mod tests {
 
     /// The word a link says each kind under, in the order it writes
     /// them after its machine.
-    const WORDS: [(&str, Newer); 26] = [
+    const WORDS: [(&str, Newer); 27] = [
         ("reopens", Newer::Reopening),
         ("hyphae", Newer::Hypha),
         ("senses", Newer::Senses),
@@ -199,6 +203,7 @@ mod tests {
         ("machine_moved", Newer::MachineMoved),
         ("sessions", Newer::Sessions),
         ("settles", Newer::Settles),
+        ("joins_back", Newer::JoinsBack),
     ];
 
     /// The line of a link that reaches osprey and carries nothing, as
@@ -211,7 +216,8 @@ mod tests {
         r#""uses":false,"stops":false,"starts_of":false,"#,
         r#""starts_named":false,"entries":false,"feeds":false,"#,
         r#""entries_as":false,"chemosense":false,"regrows":false,"#,
-        r#""machine_moved":false,"sessions":false,"settles":false}}"#,
+        r#""machine_moved":false,"sessions":false,"settles":false,"#,
+        r#""joins_back":false}}"#,
     );
 
     /// The line of a link that reaches osprey, each word of [`WORDS`] in
