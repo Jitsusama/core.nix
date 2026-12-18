@@ -149,16 +149,18 @@ impl<'a> Reads<'a> {
         matches!(self, Self::Said(table, _) if table.named(unit))
     }
 
-    /// What `line` holds, read as one of this source.
+    /// What `line` holds, read as one of this source, with why each
+    /// field a source the table says has none of was left out
+    /// ([`Sources::said`]). The node's own sources leave out nothing.
     ///
     /// # Errors
     ///
     /// When the line is none of its source's, as [`changes::said`] and
     /// [`Sources::said`] say.
-    pub(super) fn line(&self, line: &Value) -> Result<Said, String> {
+    pub(super) fn line(&self, line: &Value) -> Result<(Said, Vec<String>), String> {
         match self {
-            Self::Changes => changes::said(line),
-            Self::Kept => kept::said(line),
+            Self::Changes => changes::said(line).map(|said| (said, Vec::new())),
+            Self::Kept => kept::said(line).map(|said| (said, Vec::new())),
             Self::Said(table, source) => table.said(source, line),
         }
     }

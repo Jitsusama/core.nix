@@ -1340,8 +1340,8 @@ onLinux {
   # that node won't start on, as one saying a level it reads none of,
   # fails here and not on a machine, where it shuts every unit. And no
   # line of a branch deeper than the table says, of what is above every
-  # branch, of a ref the machine didn't name, or holding anything but a
-  # head is taken, the node still taking a sound line after
+  # branch, of a ref the machine didn't name, or holding no head is
+  # taken, the node still taking a sound line after
   # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
   # what the build's sandbox must allow).
   mycelium-says-the-refs-as-the-locked-node-takes-them =
@@ -1381,10 +1381,7 @@ onLinux {
         (at "judged/next")
         (at "heads/one/two/three/four/five")
         (said "heads/a-branch" { head = "planted words"; })
-        (said "heads/a-branch" {
-          inherit head;
-          branch = "a-branch";
-        })
+        (said "heads/a-branch" { branch = "a-branch"; })
         (builtins.toJSON {
           unit = "refs/archive/heads/a-branch";
           fields = { inherit head; };
