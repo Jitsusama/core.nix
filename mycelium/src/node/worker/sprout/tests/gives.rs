@@ -516,6 +516,26 @@ async fn a_lane_asked_again_under_its_name_is_given_nothing_twice_and_refused_no
     );
 }
 
+// A sprout that names a hypha and asks no gift is asked as it
+// stands: the hypha is told to its lane and given to no machine.
+#[tokio::test]
+async fn pin_that_a_lane_naming_a_ramus_that_asks_no_gift_is_begun_with_nothing_given() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    ramus_reads(&skiff);
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let mut asked = lane_given_on("tern");
+    asked.as_object_mut().expect("an ask").remove("give");
+    let sprouted = sprouts(&skiff, asked).await;
+    let sprouted = sprouted.expect("it sprouts on tern");
+    assert_eq!(sprouted.machine, "tern", "where it was asked");
+    assert_eq!(gives(&tern), Value::Null, "nothing is said given");
+    assert!(
+        !places_of(&skiff).given("tern", RAMUS),
+        "and tern is given nothing of it"
+    );
+}
+
 // The word asks that a machine be given the hypha the sprout names,
 // so it means nothing of a sprout that names none: refused before
 // its asker's hold is read, whole, and never read as not said.
