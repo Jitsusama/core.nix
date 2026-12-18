@@ -13,7 +13,7 @@ import {
 	type EndedTreesAsking,
 	endedTreesPass,
 	LISTED_FIRST_MS,
-} from "../../../../extensions/quest-workflow/trees/ended-trees-swept.ts";
+} from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
 import { unregisterTreeProvider } from "../../../../lib/core/tree/index.ts";
 import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";

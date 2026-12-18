@@ -27,7 +27,7 @@
  *
  * Whether a cell lives is read two ways, and a hypha is nobody's only
  * by both: this machine's own records, as every rule that asks reads
- * them (`../sessions/living-hyphae.ts`), and the cells present on its
+ * them (`living-hyphae.ts`), and the cells present on its
  * mesh, in every realm, which its node brings from every machine it
  * links. A cell that says it extends the hypha keeps its trees, the
  * hypha sealed or not, since a sealing may have been undone where this
@@ -84,11 +84,11 @@ import { sessionsAt } from "../../../lib/mesh/node.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import type { QuestTree } from "../../../lib/quest/index.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
-import { socketsHere } from "../sessions/lanes-node.ts";
+import { socketsHere } from "./lanes-node.ts";
 import {
 	hyphaeLastLiving,
 	type LivingSight,
-} from "../sessions/living-hyphae.ts";
+} from "./living-hyphae.ts";
 import { createQuestState, type QuestState } from "../state.ts";
 import { releaseTreesAtEnd } from "./trees-at-end.ts";
 

@@ -42,7 +42,7 @@ import { count, noun } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { inventoryWorktrees, logHarnessEntry } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
-import { NOBODYS, type OwnTree } from "../trees/own-tree.ts";
+import { NOBODYS, type OwnTree } from "../own-tree.ts";
 import {
 	currentSessionId,
 	ok,
@@ -174,7 +174,7 @@ export async function treeAdd(
  * never auto-prune it. This is the deliberate, explicit alternative
  * to scaffolding a fresh worktree; the act of running it is the
  * consent, so there is no inference and no silent binding. `own` says
- * the tree is one this session asked the work tool for (trees/own-tree.ts).
+ * the tree is one this session asked the work tool for (own-tree.ts).
  */
 export function treeAdopt(
 	state: QuestState,

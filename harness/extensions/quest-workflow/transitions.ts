@@ -67,7 +67,7 @@ import { extend } from "./sessions/one-at-the-tip.ts";
 import { lettingGo } from "./sessions/put-down.ts";
 import type { QuestState } from "./state.ts";
 import { tie, untie } from "./ties/tie.ts";
-import { ownTreeOf } from "./trees/own-tree.ts";
+import { ownTreeOf } from "./own-tree.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";

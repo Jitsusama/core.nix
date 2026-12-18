@@ -24,7 +24,7 @@
  * and force isn't taken for it, since either may discard work that
  * only this folder holds; what is said of one is at this file's end.
  * A sealing asks the same plain release of one
- * (`../trees/trees-at-end.ts`), as the machine's sweep does, and leaves
+ * (`../sessions/trees-at-end.ts`), as the machine's sweep does, and leaves
  * it standing, said with why, where its provider refuses.
  *
  * A tree whose folder is already gone leaves the quest's record of
