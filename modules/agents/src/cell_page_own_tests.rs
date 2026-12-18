@@ -197,7 +197,7 @@ fn taken(span: &str, within: &str) -> String {
 
 // A cloud cell's harness said $104 of today and $90 of the week and the
 // month, and its page said the three as counted: a week and a month
-// below the day they hold (optimus, 2026-12-18).
+// below the day they hold (a live machine, 2026-12-18).
 #[test]
 fn a_longer_span_says_no_floor_below_the_floor_of_a_span_inside_it() {
     let mut usage = counted(contract::now_ms() + 60_000);

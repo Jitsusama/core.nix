@@ -456,7 +456,7 @@ mod tests {
 
     // A cloud cell's harness said $104 of today and $90 of the week and
     // the month that hold it, and its page said each as counted: a week
-    // below its own day (optimus, 2026-12-18).
+    // below its own day (a live machine, 2026-12-18).
     #[test]
     fn a_span_never_says_a_floor_below_one_of_a_span_inside_it() {
         let at = |text: &str| clock::ms_of(&json!(text)).expect("a time");
