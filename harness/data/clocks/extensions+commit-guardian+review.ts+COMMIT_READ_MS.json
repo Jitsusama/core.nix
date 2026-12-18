@@ -1,0 +1,7 @@
+{
+	"name": "COMMIT_READ_MS",
+	"where": "extensions/commit-guardian/review.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long git may take to say what a commit bound for a public remote holds: its remotes, the paths it takes and the lines it adds. A commit waits on it, and each answer comes in well under a second in a repository of ordinary size; twenty allows a loaded machine and a large change. Past it the read ends as one git couldn't answer, and the commit runs unread, as it would where git can't say what is staged."
+}

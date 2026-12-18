@@ -25,6 +25,36 @@ export function isCommitCommand(command: string): boolean {
 	return isGitCommitCommand(command);
 }
 
+/** A commit's flag whose next word is its value: a message or its file. */
+const TAKES_NEXT = /^(?:--message|--file|-[A-Za-z]*[mF])$/;
+
+/** A commit's short flags that hold `a`, which stages every tracked change. */
+const STAGES_ALL = /^-[A-Za-z]*a[A-Za-z]*$/;
+
+/**
+ * The pathspecs whose every change a commit stages as it is made: none,
+ * naming the whole tree, where it stages all, names a path of its own
+ * or follows another command in its call, which may have staged
+ * anything. Undefined for a commit of what is staged before the call,
+ * which a reader reads from the index alone. A word it can't place
+ * counts as a path, so the reading errs toward the whole tree.
+ */
+export function commitStages(command: string): readonly string[] | undefined {
+	const line = tokenize(command);
+	const commit = findGitCommand(line, "commit");
+	if (!commit) return undefined;
+	const before = line.commands.slice(0, line.commands.indexOf(commit));
+	if (before.some((earlier) => earlier.argv[0]?.text !== "cd")) return [];
+	const argv = commit.argv.map((word) => word.text);
+	for (let i = argv.indexOf("commit") + 1; i < argv.length; i++) {
+		const word = argv[i] ?? "";
+		if (!word.startsWith("-") || word === "--") return [];
+		if (word === "--all" || STAGES_ALL.test(word)) return [];
+		if (TAKES_NEXT.test(word)) i++;
+	}
+	return undefined;
+}
+
 /**
  * The directory a commit runs in: the session's directory moved by
  * any `cd` before it, then by each `git -C` it carries, as git applies

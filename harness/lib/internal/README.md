@@ -61,7 +61,10 @@ no caller reads by.
   `guards.ts`, the catalogue every guard here is declared from; the
   last-outcome registry `/guards` reads; the commit hook and
   trailer; the entity review the commit, PR and issue guardians
-  share; and the session-backed store of violation signatures the
+  share; the reading of a commit bound for a public remote against
+  the list its machine tells, which the commit guardian and
+  `work record` both ask (`public-commit.ts`); and the
+  session-backed store of violation signatures the
   prose, section and Slack gates have already blocked.
 - **`install/`**: whether the installed dependencies and checkout
   are the ones on disk, and which builds the install skipped, for
@@ -224,7 +227,9 @@ no caller reads by.
   launcher's command that prints a host's key, the programs a
   fence's nest runs outside its Landlock, and the tools the ledger
   counts by name: those that run another tool by name and those
-  that retrieve (`ledger-tools.ts`). The package holds no place's
+  that retrieve (`ledger-tools.ts`), and which remotes are public
+  with what a commit bound for one may not hold
+  (`public-commits.ts`). The package holds no place's
   names, so a machine told nothing does without. The host, how its
   token is asked, the command, the programs and how a cloud machine
   is laid out (`room.ts`) are read from the home folder's own

@@ -9,6 +9,7 @@ import type {
 	ExtensionContext,
 	Theme,
 } from "@earendil-works/pi-coding-agent";
+import { spawnExec } from "../../lib/core/exec/index.ts";
 import { readCommitFile } from "../../lib/core/internal/guardian/commit-file.ts";
 import {
 	type CommitValidation,
@@ -32,12 +33,22 @@ import {
 	type GuardianResult,
 } from "../../lib/guardian/types.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
+import { publicCommitObjection } from "../../lib/internal/guardian/public-commit.ts";
 import { sessionGateDeps } from "../../lib/internal/guardian/session-deps.ts";
 import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import { currentVerificationFailure } from "../../lib/internal/verification/signal.ts";
-import { commitDirectory, extractMessage, isCommitCommand } from "./parse.ts";
+import { toldPublicCommits } from "../../lib/internal/workplace/public-commits.ts";
+import {
+	commitDirectory,
+	commitStages,
+	extractMessage,
+	isCommitCommand,
+} from "./parse.ts";
 
 const COMMIT_ACTIONS = [{ key: "r", label: "Reject" }];
+
+/** How long git may take to say what a commit holds. */
+const COMMIT_READ_MS = 20_000;
 
 /** How many problems are listed before the rest are counted. */
 const PROBLEMS_SHOWN = 10;
@@ -47,6 +58,14 @@ interface CommitParsed {
 	isAmend: boolean;
 	/** Where the commit runs; absent when it cannot be told. */
 	dir?: string;
+	/** The pathspecs whose changes it stages as it is made (`commitStages`). */
+	stages?: readonly string[];
+	/**
+	 * Whether its message can't be read here, as one git reuses or
+	 * reads from a pipe: it is read against its machine's list for
+	 * what it takes, and nothing else is reviewed of it.
+	 */
+	unsaid?: boolean;
 }
 
 /**
@@ -80,8 +99,22 @@ export function createCommitGuardian(
 			// An amend that keeps its message is still shown: with no
 			// message to read it once reached no review at all, and the
 			// report is the only place the person reads that it amends.
-			if (!message && !isAmend) return null;
-			return { message: message ?? "", isAmend, ...(dir ? { dir } : {}) };
+			const stages = commitStages(command);
+			// With no message to read there was nothing to review, until a
+			// machine told a list for commits bound for a public remote:
+			// what such a commit takes is read whatever words it carries.
+			const unsaid = !message && !isAmend;
+			if (unsaid) {
+				const told = toldPublicCommits();
+				if (told.value === undefined && told.unread === undefined) return null;
+			}
+			return {
+				message: message ?? "",
+				isAmend,
+				...(unsaid ? { unsaid } : {}),
+				...(dir ? { dir } : {}),
+				...(stages ? { stages } : {}),
+			};
 		},
 
 		async review(
@@ -89,6 +122,37 @@ export function createCommitGuardian(
 			ctx: ExtensionContext,
 			mode = "block",
 		): Promise<GuardianResult> {
+			// A commit bound for a remote its machine says is public is read
+			// against the machine's list first: what the list names is
+			// mended here by rewording, and after a push only by rewording
+			// commits already signed. A machine that tells no list asks git
+			// nothing. A list that can't be read holds no commit: the
+			// commit's result says it went unread.
+			const bound = await publicCommitObjection(
+				spawnExec({
+					timeoutMs: COMMIT_READ_MS,
+					...(ctx.signal ? { signal: ctx.signal } : {}),
+				}),
+				{
+					dir: parsed.dir,
+					message: parsed.message,
+					...(parsed.stages ? { stages: parsed.stages } : {}),
+				},
+			);
+			if (bound && "refusal" in bound) {
+				const refused = refusalUnder(
+					GUARDS.publicCommit.name,
+					{ block: true as const, reason: bound.refusal },
+					"Commit bound for a public remote",
+				);
+				if (refused) return refused;
+			}
+			const unread = bound && "unread" in bound ? bound.unread : undefined;
+			if (parsed.unsaid) {
+				if (unread) saying.set(parsed, () => unread);
+				return ALLOW;
+			}
+
 			// A commit while the tree it lands from has errors, checked
 			// now rather than remembered, is made, and its result names
 			// them. It was refused once and went through when sent again;
@@ -106,7 +170,12 @@ export function createCommitGuardian(
 					)
 				: {};
 			if (failing.refusal) return failing.refusal;
-			if (failing.say) saying.set(parsed, failing.say);
+			const { say } = failing;
+			if (say || unread) {
+				saying.set(parsed, () =>
+					[unread, say?.()].filter((line) => line).join("\n\n"),
+				);
+			}
 
 			// Prose violations in the message body. prose-standard governs
 			// commit body tone, spelling and punctuation even though
