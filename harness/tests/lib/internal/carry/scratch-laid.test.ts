@@ -6,7 +6,6 @@
 
 import { execFileSync } from "node:child_process";
 import {
-	existsSync,
 	lstatSync,
 	mkdirSync,
 	readdirSync,
@@ -17,7 +16,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { layScratch } from "../../../../lib/internal/carry/scratch-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import { folder, lies, removeAll } from "./support/machines.ts";
 import {
 	archiveOf,
 	blocksOf,
@@ -152,7 +151,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		expect(readdirSync(scratch)).toEqual(["handover"]);
 		expect(readdirSync(join(scratch, "handover", "skiff"))).toEqual([NAME]);
 		expect(readdirSync(outside)).toEqual([]);
-		expect(existsSync(join(scratch, "..", "outside.txt")), "laid").toBe(false);
+		expect(lies(join(scratch, "..", "outside.txt")), "laid").toBe("gone");
 	});
 
 	it("counts its entries and each file's bytes as it reads them", () => {

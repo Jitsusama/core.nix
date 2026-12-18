@@ -17,6 +17,7 @@ import {
 	tempsAsked,
 	tempsRun,
 } from "../../scripts/pi-sweep-temps.ts";
+import { readme } from "../lib/internal/quest/support/discovery-tree.ts";
 
 const DONE = "QEST-20261201-AAAAAA";
 const LIVE = "QEST-20261201-BBBBBB";
@@ -38,26 +39,7 @@ afterEach(() => {
 function hypha(store: string, id: string, status: string): void {
 	const dir = join(store, id);
 	mkdirSync(dir, { recursive: true });
-	writeFileSync(
-		join(dir, "README.md"),
-		[
-			"---",
-			`id: ${id}`,
-			"kind: quest",
-			"parent: null",
-			`status: ${status}`,
-			"priority: active",
-			"rank: 1",
-			"started: 2026-12-01",
-			"updated: 2026-12-01",
-			"aliases: []",
-			"sessions: []",
-			"---",
-			"",
-			"# A Hypha",
-			"",
-		].join("\n"),
-	);
+	writeFileSync(join(dir, "README.md"), readme(status, id));
 }
 
 describe("the sweeper's pass over sealed hyphae's temporary folders", () => {
