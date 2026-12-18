@@ -44,7 +44,10 @@
 # An act the account does may take one word from whoever asks, an
 # https address on a host the act names (`takes.https`): the node
 # refuses any other before anything runs and hands the word to the
-# command as its one last word, through no shell. One may be fed
+# command as its one last word, through no shell. Or its word is a
+# file's path from the root under a folder the act names
+# (`takes.path`), judged by its letters and handed on the same way.
+# One may be fed
 # its asker's input too, as its command's standard input, to the most
 # bytes the act names (`takes.input`). And one that must
 # reach the network names the hosts it reaches (`reaches`) and what
@@ -85,6 +88,23 @@ let
   under =
     path:
     path != "" && lib.all (part: part != "" && part != "." && part != "..") (lib.splitString "/" path);
+  # A folder a word may be under, as mycelium takes one: a path from
+  # the root, in a word's letters (printable ASCII with no space,
+  # quote or backslash, 2048 bytes at most), every part of it a name.
+  rooted =
+    path:
+    lib.hasPrefix "/" path
+    && builtins.stringLength path <= 2048
+    && builtins.match "[!-~]+" path != null
+    && !lib.any (mark: lib.hasInfix mark path) [
+      "\""
+      "'"
+      "`"
+      "\\"
+    ]
+    && under (lib.removePrefix "/" path);
+  # Whether an act takes a word, of either kind.
+  worded = act: act.takes.https != [ ] || act.takes.path != [ ];
   # Whether a path is a folder or something in it.
   within = folder: path: path == folder || lib.hasPrefix "${folder}/" path;
   # A name an act is told something under: a variable's, in capitals,
@@ -242,6 +262,28 @@ in
                   takes no word and its node refuses one. A node from
                   before the word leaves the whole act out, and runs
                   it for no one.
+                '';
+              };
+              takes.path = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ "/home/someone/notes" ];
+                description = ''
+                  The folders an asker's one word may be under, for an
+                  act the account does itself: the act then takes one
+                  word, a path from the root under one of these
+                  folders, every part of it a name and none `.` or
+                  `..`, and its node refuses an ask with none or with
+                  any other before anything runs. The command is
+                  handed the word as its one last word, through no
+                  shell. The node reads the word's letters and follows
+                  no link, so a link under a listed folder is opened
+                  wherever it leads: name only folders whose every
+                  writer may point the command anywhere. A file whose
+                  name holds a space, a quote, a backslash or a letter
+                  outside ASCII can't be named. An act names these or
+                  `takes.https`, never both. A node from before a
+                  word could be a path runs the act for no one.
                 '';
               };
               takes.input = lib.mkOption {
@@ -520,7 +562,7 @@ in
                   command = lib.escapeShellArgs config.command;
                   # The one word an act takes, as the node hands it:
                   # the program's own first, passed on whole.
-                  word = lib.optionalString (config.takes.https != [ ]) " \"$1\"";
+                  word = lib.optionalString (worded config) " \"$1\"";
                   # An act that is fed reads what the node feeds it;
                   # any other reads nothing.
                   input = lib.optionalString (config.takes.input == null) " </dev/null";
@@ -570,8 +612,18 @@ in
         message = "No act in jitsusama.mycelium.acts says it only reads on a Mac, which has no fence to hold it to that yet.";
       }
       {
-        assertion = lib.all (act: act.takes.https == [ ] || act.as == "account") (lib.attrValues cfg.acts);
+        assertion = lib.all (act: !worded act || act.as == "account") (lib.attrValues cfg.acts);
         message = "Each act in jitsusama.mycelium.acts that takes a word is one the account does itself: as = \"account\".";
+      }
+      {
+        assertion = lib.all (act: lib.all rooted act.takes.path) (lib.attrValues cfg.acts);
+        message = "Each folder a word may be under in jitsusama.mycelium.acts is a path from the root, at most 2048 bytes of printable ASCII with no space, quote or backslash, and no part of it is empty, `.` or `..`.";
+      }
+      {
+        assertion = lib.all (act: act.takes.https == [ ] || act.takes.path == [ ]) (
+          lib.attrValues cfg.acts
+        );
+        message = "No act in jitsusama.mycelium.acts takes an https address and a path both: its command is handed one word of one kind.";
       }
       {
         assertion = lib.all (act: act.takes.input == null || act.as == "account") (lib.attrValues cfg.acts);
@@ -654,11 +706,12 @@ in
     # act runs for go the same way: left out, the node runs it for any
     # session, and an empty list would run it for none. The hosts a
     # word may be on go so too: left out, the node takes no word for
-    # the act, and an empty list would run it for no ask. And the most
-    # input it is fed: left out, the node feeds the act nothing. The
-    # seconds since the person's line go as the seconds between runs
-    # do: left out, the node holds the act to no line. The most runs
-    # such a line lets go so too: left out, the node counts none.
+    # the act, and an empty list would run it for no ask. The folders
+    # a word may be under go as the hosts do. And the most input it
+    # is fed: left out, the node feeds the act nothing. The seconds
+    # since the person's line go as the seconds between runs do: left
+    # out, the node holds the act to no line. The most runs such a
+    # line lets go so too: left out, the node counts none.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -667,9 +720,10 @@ in
       }
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
       // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
-      // lib.optionalAttrs (act.takes.https != [ ] || act.takes.input != null) {
+      // lib.optionalAttrs (worded act || act.takes.input != null) {
         takes =
           lib.optionalAttrs (act.takes.https != [ ]) { inherit (act.takes) https; }
+          // lib.optionalAttrs (act.takes.path != [ ]) { inherit (act.takes) path; }
           // lib.optionalAttrs (act.takes.input != null) { inherit (act.takes) input; };
       }
       // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
