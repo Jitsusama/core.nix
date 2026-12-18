@@ -36,9 +36,12 @@ export interface ServerPolicy {
 	): Record<string, unknown>;
 	/**
 	 * Whether calling the tool changes state and should pass through a write
-	 * gate. The surface manager doesn't read it: it takes effect only where
-	 * the server's frontend gates by it, in a wrap of its own, as the tool
-	 * gateway's does, or handed to `makeDefaultWrap` or `defaultResolved`.
+	 * gate. The surface manager gates nothing by it: it takes effect as a
+	 * gate only where the server's frontend gates by it, in a wrap of its
+	 * own, as the tool gateway's does, or handed to `makeDefaultWrap` or
+	 * `defaultResolved`. The manager reads it for one thing: a tool it calls
+	 * a write is never asked again after a connection lost mid-call, whatever
+	 * the server hints (`asked-again.ts`).
 	 * Handed over, it takes the place of `defaultWriteSignal`, so compose
 	 * the two (`(tool) => defaultWriteSignal(tool) || named(tool)`) to keep
 	 * a server's other writes gated.

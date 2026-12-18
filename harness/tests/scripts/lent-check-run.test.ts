@@ -32,6 +32,7 @@ import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when one of
 // them changes alone; the clone runs copies of them.
 import "../../scripts/lent-check-failed.ts";
+import "../../scripts/lent-check-left.ts";
 import "../../scripts/lent-check-run.sh";
 import "./lent-check-run-pnpm.sh";
 
@@ -42,8 +43,16 @@ const STAND_IN = join(import.meta.dirname, "lent-check-run-pnpm.sh");
 const COPIED = [
 	"scripts/lent-check-run.sh",
 	"scripts/lent-check-failed.ts",
+	"scripts/lent-check-left.ts",
 	"lib/internal/record.ts",
 ];
+/** A package.json whose test:host names two folders of tests. */
+const HOSTS_TWO = JSON.stringify({
+	scripts: {
+		"test:host":
+			"PI_HOST_REQUIRED=1 vitest run --project process tests/host/whole tests/host/soak",
+	},
+});
 /** The cores the clone's stand-in `nproc` says the machine has. */
 const CORES = 12;
 /** A case that fails, as a scenario names it. */
@@ -55,17 +64,18 @@ afterEach(() => {
 });
 
 /**
- * A clone at a change on its base, and a stand-in pnpm and nproc before
- * all else.
+ * A clone at a change on its base, which holds `packageJson`, and a
+ * stand-in pnpm and nproc before all else.
  */
-async function repository() {
+async function repository(packageJson = HOSTS_TWO) {
 	const origin = await bareOrigin(made);
 	const checkout = await cloneAt(origin, join(folder(made, "clone"), "h"));
 	for (const file of COPIED) {
 		mkdirSync(dirname(join(checkout, file)), { recursive: true });
 		copyFileSync(join(ROOT, file), join(checkout, file));
 	}
-	await git(checkout, "add", ...COPIED);
+	writeFileSync(join(checkout, "package.json"), packageJson);
+	await git(checkout, "add", "package.json", ...COPIED);
 	await git(checkout, "commit", "-q", "-m", "base");
 	const base = await git(checkout, "rev-parse", "HEAD");
 	writeFileSync(join(checkout, "change.txt"), "change\n");
@@ -89,6 +99,7 @@ async function repository() {
 async function judged(
 	stages: Record<string, string>,
 	given: NodeJS.ProcessEnv = {},
+	packageJson = HOSTS_TWO,
 ): Promise<{
 	code: number;
 	said: string;
@@ -97,8 +108,9 @@ async function judged(
 	workers: (stage: string) => string;
 	unitWorkers: (stage: string) => string;
 	commands: string[];
+	listed: string[];
 }> {
-	const on = await repository();
+	const on = await repository(packageJson);
 	for (const [stage, text] of Object.entries(stages))
 		writeFileSync(join(on.scenario, stage), text);
 	const env: NodeJS.ProcessEnv = {
@@ -144,6 +156,7 @@ async function judged(
 		workers,
 		unitWorkers,
 		commands: lines("commands"),
+		listed: lines("listed-asked"),
 	};
 }
 
@@ -580,6 +593,89 @@ describe("lent-check-run.sh", () => {
 				existsSync(join(on.scenario, "commands")),
 				"a check told a lane it doesn't know ran a command all the same",
 			).toBe(false);
+		});
+	});
+
+	// A room's gate tells the rest lane where test:host runs beside it
+	// on a runtime: the host's whole suites then ran twice at once, in
+	// the rest lane's process files and in test:host, 1,904 s of one
+	// gate's rest on 18 December for 652 s of test:host.
+	describe("told, as the rest lane, that test:host runs beside it", () => {
+		const REST = { LENT_CHECK_LANE: "rest", LENT_CHECK_HOSTED: "1" };
+		const LEFT = "--exclude tests/host/whole/** --exclude tests/host/soak/**";
+		/** What vitest lists the change as reaching: two files of test:host's. */
+		const listed =
+			"[process] tests/host/whole/a.test.ts\n" +
+			"[process] tests/host/soak/deep/b.test.ts\n" +
+			"[process] tests/host/service/c.test.ts\n" +
+			"[process] tests/host/whole-other/d.test.ts\n";
+
+		it("leaves the folders test:host names out of its first run, and says how many files the change reaches there", async () => {
+			const answered = await judged({ listed }, REST);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.asked("head")).toMatch(
+				new RegExp(`--changed [0-9a-f]{40} ${LEFT.replaceAll("*", "\\*")}$`),
+			);
+			expect(answered.said).toContain(
+				"lent-check-run: 2 process files this change reaches are left to test:host, which its gate runs beside this lane: tests/host/whole/** tests/host/soak/**",
+			);
+			expect(answered.listed).toEqual([
+				expect.stringMatching(
+					/^--project process --filesOnly --changed [0-9a-f]{40}$/,
+				),
+			]);
+		});
+
+		it("runs the rules whole all the same", async () => {
+			const answered = await judged({ listed }, REST);
+
+			expect(answered.ran).toEqual(["head", "package"]);
+			expect(answered.asked("package")).not.toContain("--exclude");
+		});
+
+		it("leaves them out of a run of every test again, after errors outside any test", async () => {
+			const answered = await judged({ listed, "head.errors": "1\n" }, REST);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.asked("head-errors")).toContain(LEFT);
+		});
+
+		it("says the count is unread where vitest can't list what the change reaches", async () => {
+			const answered = await judged({ "listed.fails": "" }, REST);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.asked("head")).toContain(LEFT);
+			expect(answered.said).toContain(
+				"lent-check-run: an unread count of process files this change reaches are left to test:host",
+			);
+		});
+
+		it("leaves nothing out, and says so, where package.json's test:host names no folder of tests", async () => {
+			const answered = await judged(
+				{ listed },
+				REST,
+				JSON.stringify({ scripts: { "test:host": "vitest run" } }),
+			);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.asked("head")).not.toContain("--exclude");
+			expect(answered.said).toContain(
+				"lent-check-run: 0 process files this change reaches are left to test:host, which its gate runs beside this lane: none, since package.json's test:host names no folder of tests",
+			);
+		});
+
+		it.each([
+			["the rest lane told nothing", { LENT_CHECK_LANE: "rest" }],
+			["the unit lane", { LENT_CHECK_LANE: "unit", LENT_CHECK_HOSTED: "1" }],
+			["a check told no lane", { LENT_CHECK_HOSTED: "1" }],
+		])("leaves nothing out as %s", async (_, given) => {
+			const answered = await judged({ listed }, given);
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(answered.asked("head")).not.toContain("--exclude");
+			expect(answered.said).not.toContain("left to test:host");
+			expect(answered.listed, "it listed what it never left").toEqual([]);
 		});
 	});
 

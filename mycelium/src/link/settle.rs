@@ -13,10 +13,14 @@
 
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
+
 use super::{End, Frame};
 use crate::client::Client;
 use crate::store::Store;
 use crate::wire::{Reply, Request, SettleAsked};
+
+pub(super) mod landed;
 
 /// What marks, in [`super::asks::older::cannot_carry`], an end that
 /// never said it hands the ask on: its asker is told in words of
@@ -35,10 +39,24 @@ const NO_NODE: u8 = 2;
 /// or by no whole path ([`SettleAsked::named_within`]).
 const NAMED_LONG: u8 = 4;
 
+/// Whose trees a settling is asked of, as a node says it to the
+/// link that carries its asks and as that link keeps it until it
+/// is sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trees {
+    /// The session whose carry left the trees, which runs on the
+    /// machine that asks.
+    pub session: String,
+    /// The one tree to let go, where the ask names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tree: Option<String>,
+}
+
 /// The frame that asks the other end, as its ask numbered `ask`, to
-/// let go the trees a carry of its machine left there of `session`,
-/// or the one `tree` alone.
-pub(super) fn asks(ask: u64, session: String, tree: Option<String>) -> Frame {
+/// let go the trees a carry of its machine left there `of` a
+/// session, or its one tree alone.
+pub(super) fn asks(ask: u64, of: Trees) -> Frame {
+    let Trees { session, tree } = of;
     Frame::Settle { ask, session, tree }
 }
 
@@ -62,27 +80,35 @@ pub(super) fn link_from_before(machine: &str) -> String {
     )
 }
 
-/// Hands the ask of the machine `from`, that the trees a carry left
-/// on `here` of `session` be let go now, or the one `tree` alone, to
-/// this machine's node at `node`, which judges for itself who hands
-/// it and answers what became of each tree. A node that couldn't be
-/// reached, or went before it answered, is said so: what it let go
-/// by then isn't known, and it may be asked again.
-async fn handed(node: PathBuf, here: String, asked: SettleAsked) -> Reply {
+/// What may have become of a carry's trees where the node asked to
+/// let them go went unheard, with the `error` of asking it.
+fn trees_unknown(error: &str) -> String {
+    format!("some trees may be gone and others kept: {error}; ask again")
+}
+
+/// Hands `asked`, the ask of the machine at the link's other end
+/// that the trees a carry left on `here` be let go now, or the
+/// scratch it left be taken, to this machine's node at `node`,
+/// which judges for itself who hands it and answers what became of
+/// each. A node that couldn't be reached, or went before it
+/// answered, is said so with what `unknown` says of the fault: what
+/// may have become of them, since what it let go by then isn't
+/// known, and that it may be asked again.
+async fn handed(node: PathBuf, here: String, asked: Request, unknown: fn(&str) -> String) -> Reply {
     let asking = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node)?;
-        client.ask(&Request::SettleAsked(asked))
+        client.ask(&asked)
     })
     .await;
     match asking {
         Ok(Ok(reply)) => reply,
         Ok(Err(error)) => Err(format!(
-            "{here}'s node couldn't be asked, or went before it answered, so some trees may \
-             be gone and others kept: {error}; ask again"
+            "{here}'s node couldn't be asked, or went before it answered, so {}",
+            unknown(&error.to_string())
         )),
         Err(error) => Err(format!(
-            "{here}'s ask of its node stopped, so some trees may be gone and others kept: \
-             {error}; ask again"
+            "{here}'s ask of its node stopped, so {}",
+            unknown(&error.to_string())
         )),
     }
 }
@@ -152,14 +178,14 @@ impl<S: Store> End<S> {
             }
         };
         let answering = self.answering.clone();
-        let asked = SettleAsked {
+        let asked = Request::SettleAsked(SettleAsked {
             session,
             tree,
             from: Some(self.other.clone()),
-        };
+        });
         let here = self.here.clone();
         tokio::spawn(async move {
-            let reply = handed(node, here, asked).await;
+            let reply = handed(node, here, asked, trees_unknown).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

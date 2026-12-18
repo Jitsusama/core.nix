@@ -15,15 +15,17 @@
 # as `--arrive` and its three names, who ordered it and why joined to
 # their flags where one did, then `--` and the word pi is told first,
 # its script never run, while the same words nine long or behind a
-# cut are a plain run; a session at rest's parked arrival, mycelium's
+# cut are a plain run; either arrival behind a sprout's guard, held
+# or not, is refused with 64 and one line saying so, and nothing
+# starts; a session at rest's parked arrival, mycelium's
 # nine words read by place and its script letter for letter, goes to
 # the session's program as root from a launcher told that program
 # lands one, as `--arrive`, its three names, who ordered it and why
 # and `--parked` last, with no `--` and no word for pi, and the
 # launcher ends as that program ended, while a word more or fewer, a
-# letter of the script off, another name, another shell, or a cut,
-# an owning or a sprout's guard before it is a plain run, the guard
-# as it came, today's arrival with `--parked` pasted on
+# letter of the script off, another name, another shell, or a cut
+# or an owning before it is a plain run, today's arrival with
+# `--parked` pasted on
 # is today's arrival, and a launcher not told so runs the nine words
 # as any command; the node's pass that lays a scratch
 # ahead has the level's program that cuts trees ahead run first, as
@@ -194,6 +196,16 @@ plainly() {
   gave as worker
   [[ ! -e session-given ]] || fail "started a session for ${which}"
 }
+# Fails unless the run just made was refused as an arrival behind a
+# sprout's guard: ended 64, said so in one line, and nothing ran, as
+# worker or as root; $1 says which run it was.
+refused() {
+  local which=$1
+  ((ended == 64)) || fail "ended ${ended}, not 64, at ${which}: $(<said)"
+  [[ "$(<said)" == "run-as-worker: mycelium starts no arrival behind a sprout's guard"* &&
+    "$(<said)" != *$'\n'* ]] || fail "said $(<said) of ${which}"
+  [[ ! -e as && ! -e session-given && ! -e level-given ]] || fail "started ${which}"
+}
 
 # A carried session's arrival goes to the session's program, as root:
 # `--arrive` and its three names, then `--` and the word pi is told
@@ -227,6 +239,13 @@ plainly "an arrival nine words long" "${ordered[@]:0:9}"
 from run elsewhere -- sh -c x cut "${here}/no-cut" name zone "${arrival[@]}"
 plainly "an arrival behind a cut" sh -c x cut "${here}/no-cut" name zone "${arrival[@]}"
 [[ ! -e cut-given ]] || fail "cut a tree for an arrival behind a cut"
+# Behind a sprout's guard, held or not, it is refused, and nothing
+# starts: mycelium never makes that shape, so it is neither the
+# arrival, whose guard would be dropped unrun, nor a plain run.
+from run elsewhere -- sh -c guard sprout "${arrival[@]}"
+refused "an arrival behind a sprout's guard"
+from run elsewhere -- sh -lic x mycelium r k sh -c guard sprout "${ordered[@]}"
+refused "a held, ordered arrival behind a sprout's guard"
 
 # A session at rest arrives parked: mycelium's nine words, from a
 # launcher told its session's program lands one, go to that program
@@ -293,15 +312,15 @@ plainly "a parked arrival by another shell" bash "${parked[@]:1}"
 from lands-parked elsewhere -- sh -c x cut "${here}/no-cut" name zone "${parked[@]}"
 plainly "a parked arrival behind a cut" sh -c x cut "${here}/no-cut" name zone "${parked[@]}"
 [[ ! -e cut-given ]] || fail "cut a tree for a parked arrival behind a cut"
-# Nor are they one behind a sprout's guard, held or not: the guard's
-# script is a check, which a parked arrival never needs and which is
-# never dropped unrun for one, so the whole run is worker's and the
-# guard runs as it came.
+# Behind a sprout's guard, held or not, they are refused as an
+# arrival is, whether or not the launcher is told its session's
+# program lands one: mycelium never makes that shape.
 from lands-parked elsewhere -- sh -c guard sprout "${parked[@]}"
-plainly "a parked arrival behind a sprout's guard" sh -c guard sprout "${parked[@]}"
+refused "a parked arrival behind a sprout's guard"
 from lands-parked elsewhere -- sh -lic x mycelium r k sh -c guard sprout "${parked[@]}"
-plainly "a held parked arrival behind a sprout's guard" sh -lic x mycelium r k sh -c guard \
-  sprout "${parked[@]}"
+refused "a held parked arrival behind a sprout's guard"
+from run elsewhere -- sh -c guard sprout "${parked[@]}"
+refused "a parked arrival behind a sprout's guard, its program landing none"
 # Nor behind a tree's owning, as an arrival isn't.
 from lands-parked elsewhere -- sh -c x own "${here}/no-own" name "${parked[@]}"
 plainly "a parked arrival behind an owning" sh -c x own "${here}/no-own" name "${parked[@]}"
@@ -462,6 +481,8 @@ from only-beside elsewhere --beside -- "${arrival[@]}"
 from only-beside-lands-parked elsewhere --beside -- "${parked[@]}"
 ((ended == 77)) || fail "ended ${ended}, not 77, at a room beside's parked arrival"
 [[ ! -e as ]] || fail "started a room beside's parked arrival"
+from only-beside-lands-parked elsewhere --beside -- sh -c guard sprout "${parked[@]}"
+refused "a room beside's parked arrival behind a sprout's guard"
 from only-beside elsewhere --beside -- echo hello
 ((ended == 0)) || fail "ended ${ended} at a room beside's run: $(<said)"
 gave level-given echo hello

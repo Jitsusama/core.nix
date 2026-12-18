@@ -80,11 +80,12 @@
 //! says whether the swap restarts something its person meets, and one
 //! that reads how the swap went and turns it back (guard.rs). They are
 //! asked once the version is built, so a swap that waits keeps it, and
-//! stand however an update runs, as a hold does. What became of each
-//! swap is kept beside the versions (moves.rs), one whose run ended
-//! before its reading as unread (owed.rs), and a commit turned back is
-//! taken by no update again, nor any commit that holds it, until one
-//! names it (turned.rs).
+//! stand however an update runs, as a hold does. A guarded swap is kept
+//! beside the versions first as one that goes, with whether anything
+//! turns it back, and then as what became of it (moves.rs), one whose
+//! run ended before its reading as unread (owed.rs), and a commit turned
+//! back is taken by no update again, nor any commit that holds it, until
+//! one names it (turned.rs).
 //!
 //! Versions were first kept in `releases/`, a word that names giving a
 //! tree back here. That folder is still read, so each version in it goes

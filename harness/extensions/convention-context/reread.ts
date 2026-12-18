@@ -13,11 +13,16 @@
  * Only a run a line of the person's started or joined is read again,
  * since a run a peer or a finished job woke writes to nobody waiting,
  * and only a reply of some length that closes on no line a harness
- * reads. When such a run comes to its end, the session is asked once,
- * in a message kept out of sight, to read its draft as its reader will
- * and write it again; the second reply is the one the person reads.
- * Until that reply is written no tool runs: the ask changes words and
- * nothing else.
+ * reads. Never in a hosted conversation, whose agent does not go on
+ * to the second reply: the ask stood there unanswered and the run
+ * settled as one that said nothing.
+ *
+ * When such a run comes to its end, the session is asked once, in a
+ * message kept out of sight, to read its draft as its reader will and
+ * write it again; the second reply is the one the person reads.
+ * Until that reply is written the session calls no tool: the ask
+ * changes words and nothing else. A script or job the session started
+ * earlier goes on calling its own.
  *
  * The draft is kept off the screen, since a reply that is read and
  * then changes is worse than one that takes longer. While a reply
@@ -225,6 +230,10 @@ export function registerReread(pi: ExtensionAPI, ids: SessionIds): void {
 		typedAt = undefined;
 		reader = undefined;
 		if (!READ_MODES.has(ctx.mode)) return;
+		// A host's agent ends the run where pi's would go on: on 18 December
+		// two asks in a hosted conversation got no second reply, and the
+		// run settled on no words, which kept an answered ask on a list.
+		if (hosted() !== undefined) return;
 		const named = noteSwitch(switchText(SWITCH), ids(ctx));
 		reader = named.reader;
 		const unread = named.unread;
@@ -247,8 +256,17 @@ export function registerReread(pi: ExtensionAPI, ids: SessionIds): void {
 			asked = draft.reached;
 		}
 		if (asked) {
-			if (draft !== undefined && blocks !== undefined && !replaced)
+			if (draft === undefined || blocks === undefined || replaced)
+				return undefined;
+			if (writingAgain(ctx)) {
 				replaced = takesPlace(pi, draft, blocks);
+				return undefined;
+			}
+			// A line of the person's or a peer's message came since the ask:
+			// this reply answers that, and the draft is no less a reply for it.
+			draft.id ??= lastReplyId(ctx);
+			showAfterAll(draft);
+			draft = undefined;
 			return undefined;
 		}
 		// The run went on past a draft with no ask made of it.
@@ -297,7 +315,11 @@ export function registerReread(pi: ExtensionAPI, ids: SessionIds): void {
 		};
 	});
 
-	pi.on("tool_call", (_event, ctx) => {
+	pi.on("tool_call", (event, ctx) => {
+		// A call another tool made is a script's or a job's, begun before
+		// the ask and no part of the turn it gave: on 18 December a
+		// background script's calls were refused here and its job died.
+		if (event.parentToolCallId !== undefined) return undefined;
 		// Asked to write its reply again, a session writes: one went back
 		// to work instead, and started a session, before any reply.
 		if (!asked || draft === undefined || !writingAgain(ctx)) return undefined;

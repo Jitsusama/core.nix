@@ -544,6 +544,7 @@ fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
             let called = survey
                 .machine(own(thing))
                 .map_or_else(|| thing.name.clone(), |one| survey::name_of(one).to_owned());
+            let called = survey.called(&called);
             ill.push((look.health, format!("{called} {}", look.side)));
         }
     }
@@ -606,6 +607,7 @@ fn links(survey: &Survey) -> (Option<Reading>, Option<String>) {
     };
     // A refusal on a machine in reach is another end saying its name.
     let refused = down().filter(|machine| machine["link"]["refused"].is_object());
+    // By its whole name, which its place is: none of them is said here.
     let refused: Vec<&str> = refused.map(|machine| survey::name_of(machine)).collect();
     let drops = |machine: &&Value| machine["link"]["dropped_last_day"].as_u64();
     let dropped: u64 = linked.iter().filter_map(drops).sum();
@@ -1122,6 +1124,16 @@ mod tests {
             json!("machine/skiff"),
             "the one refused is stepped in to"
         );
+        let called = machines_but(&|machine| {
+            if machine["name"] == "skiff" {
+                machine["declared"]["called"] = json!("gull");
+            }
+        });
+        assert_eq!(
+            to(&links_row(&called, here)),
+            json!("machine/skiff"),
+            "by its whole name, which its place is, whatever its node calls it"
+        );
         for state in ["stopped", "released"] {
             let meant = machines_but(&|machine| {
                 if machine["name"] == "skiff" {
@@ -1463,7 +1475,7 @@ mod tests {
         let machines = check(&made, "machines");
         assert_eq!(
             machines["side"],
-            json!([{"said": "tern nearly full disk, 3 GB free", "hue": "alert"}]),
+            json!([{"said": "petrel nearly full disk, 3 GB free", "hue": "alert"}]),
             "in system status's own words for it"
         );
         assert_eq!(machines["held"], json!({"health": "bad"}));

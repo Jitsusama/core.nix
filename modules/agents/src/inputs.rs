@@ -22,6 +22,7 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arranged_from::{ArrangedFrom, Unmoved};
 use crate::arrangement::{self, Arrangement, Desk};
+use crate::called::Called;
 use crate::carried::Carried;
 use crate::cell_spend;
 use crate::cells;
@@ -303,6 +304,9 @@ pub struct Inputs {
     /// began again, is told from one its session took back (its
     /// `keep_wants`).
     pub want_askers: HashMap<String, Vec<String>>,
+    /// What rehearsals ask, kept by the same keep over a file of its
+    /// own, none of it his (wants/rehearsed.rs).
+    pub rehearsals: wants::rehearsed::Rehearsals,
     /// The sessions elsewhere that could be joined from here as their
     /// machines were last in reach, by address (`joels::joined_still`).
     pub joined: HashSet<String>,
@@ -444,6 +448,9 @@ struct LandedFrom {
     fed_back: usize,
     read: Reading,
     carried: Carried,
+    /// How many times what a machine is called moved, which a
+    /// landing's drawer says.
+    renamed: u64,
     /// Each running or parked session's address, title, id and landings.
     live: Vec<(String, String, String, Value)>,
 }
@@ -462,6 +469,7 @@ impl LandedFrom {
             fed_back: inputs.fed_back.len(),
             read: inputs.read.clone(),
             carried: inputs.carried.clone(),
+            renamed: inputs.measured.renamed(),
             live: live.iter().map(said).collect(),
         }
     }
@@ -486,6 +494,7 @@ impl LandedFrom {
             && self.fed_back == inputs.fed_back.len()
             && self.read == inputs.read
             && self.carried == inputs.carried
+            && self.renamed == inputs.measured.renamed()
             && self.live.len() == live.len()
             && self.live.iter().zip(live.iter().copied()).all(same)
     }
@@ -795,6 +804,13 @@ impl Inputs {
             .find_map(|(_, one)| one["machine"].as_str().filter(|name| !name.is_empty()))
     }
 
+    /// What each machine the node lists is said as (called.rs): read
+    /// of every machine at once, since a name is short only where it
+    /// names one of them.
+    pub fn called(&self) -> Called {
+        self.measured.called()
+    }
+
     /// Every session there is to reopen, by the sessions running or
     /// parked here now, each worded as its row says it, with Sessions to
     /// Reopen's own record last while any is. One pi's host runs
@@ -848,10 +864,13 @@ impl Inputs {
         let returns = crate::returning::said(self.sessions.records().map(|(_, one)| one));
         crate::returning::passed_said(&returns.let_go(&mut offered));
         let there = |folder: &str| std::path::Path::new(folder).is_dir();
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let wording = reopen::Wording {
             words: &self.words,
             home: &self.home,
             there: &there,
+            called: &called,
         };
         let place = reopen::worded(&mut offered, &wording);
         returns.laid(&mut offered, &self.words.to_reopen);
@@ -908,7 +927,10 @@ impl Inputs {
                 .as_str()
                 .or_else(move || presence["quest"].as_str())
         };
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let shown = recent::Shown {
+            called: &called,
             addresses: live.iter().map(|one| one.address()).chain(listed).collect(),
             quests: live
                 .iter()
@@ -1003,8 +1025,8 @@ impl Inputs {
     /// Whether a time the rows wait for came due by `ms` on the wall's
     /// clock: the day they were made on ended, a landing left its day, a
     /// want's hour put off ended, an ask kept through its session's
-    /// silence is let go (wants/kept.rs), or a minute passed since they
-    /// were made.
+    /// silence is let go (wants/kept.rs), his or a rehearsal's, or a
+    /// minute passed since they were made.
     /// Reopen and Closed read whether a folder is still there, and a
     /// window its terminal's pid, from the disk, which no source says
     /// moved, so those are at most a minute old.
@@ -1015,6 +1037,7 @@ impl Inputs {
             || self.landed_due(ms) == Some(Duration::ZERO)
             || self.put_off.ended_between(wall(self.made_at), wall(ms))
             || self.kept_wants.wait(ms) == Some(Duration::ZERO)
+            || self.rehearsals.wait(ms) == Some(Duration::ZERO)
             || self.ride_ended(ms)
             || ms.saturating_sub(self.made_at) >= REMADE_WITHIN_MS
     }
@@ -1113,7 +1136,9 @@ impl Inputs {
         );
         landed::waiting_for_switch(&mut records, &self.carried);
         let titles = self.quest_titles();
-        landed::drawn(&mut records, &self.words, &titles, &self.carried);
+        let machines = self.called();
+        let called = |name: &str| machines.said(name).to_owned();
+        landed::drawn(&mut records, (&self.words, &called), &titles, &self.carried);
         if !self.fed_back.is_empty() {
             let talks: HashMap<String, Talk> = said
                 .iter()
@@ -1451,9 +1476,14 @@ impl Inputs {
             wants::records(&asking, joel_can, (&self.put_off, now_ms)),
             self.kept_wants.records(),
         );
+        let mut wants = self.kept_wants.served_with_held(wants);
+        // What rehearsals ask is served beside them, each a record of
+        // a kind of its own that no list of his reads.
+        let rehearsed = wants::rehearsed::records(&asking, now_ms);
+        wants.extend(self.rehearsals.served(rehearsed));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
-            .with_wants(self.kept_wants.served_with_held(wants))
+            .with_wants(wants)
             .with_starts(self.starts.records())
     }
 
@@ -1511,6 +1541,10 @@ impl Inputs {
         let by_lead = shape::by_lead(self.teams.records().map(|(_, team)| team));
         let shaped = |id: &str| by_lead.get(id).copied();
         let put_off = |one: Session| self.off(one, now_ms);
+        // Read of the machines when a row first says one: a row of a
+        // session here says none (row.rs's `noted`).
+        let machines = OnceCell::new();
+        let called = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let known = Known {
             joel_can: &joel_can,
             jobs: &jobs,
@@ -1524,6 +1558,7 @@ impl Inputs {
             put_off: &put_off,
             map: self.map.as_deref(),
             home: self.home(),
+            called: &called,
         };
         read(&known)
     }
@@ -1583,6 +1618,9 @@ impl Inputs {
         let trusted = OnceCell::new();
         let quiet =
             |id: &str| (trusted.get_or_init(|| cell_spend::quiet_of(self, now_ms))).contains(id);
+        // Read of the machines when a drawer first says one.
+        let machines = OnceCell::new();
+        let said_as = |name: &str| (machines.get_or_init(|| self.called()).said(name)).to_owned();
         let drawn = drawer::Known {
             needs: &needs,
             spend: self.spend.as_ref(),
@@ -1591,6 +1629,7 @@ impl Inputs {
             today: &today,
             now_ms,
             quiet: &quiet,
+            called: &said_as,
         };
         let called = |name: &str| session::called(sessions, name);
         sessions
@@ -1702,7 +1741,16 @@ mod tests {
         );
         inputs.sessions.took(&sessions(&json!("skiff")));
         assert_eq!(inputs.home(), Some("skiff"), "the one here names it");
+        // Its node calls tern petrel: the row of the one there says so,
+        // and what it asks still names the machine whole.
+        inputs.measured.machines.took(&json!({"records": [
+            {"key": "machine:tern", "name": "tern", "declared": {"called": "petrel"}}]}));
         let served = served(&inputs);
+        assert_eq!(
+            served.get("row:agents:A").expect("its row")["row"]["held"]["note"],
+            "on petrel",
+            "the row of a session elsewhere says its machine as its node calls it"
+        );
         let carries = |address: &str| -> Vec<Value> {
             served
                 .get(&format!("row:agents:{address}"))
@@ -2128,6 +2176,24 @@ mod tests {
         );
         inputs.carried = Carried::of(&[1]);
         remade(&mut was, &inputs, "what the system carries");
+        // A landing's drawer said its machine's whole name for as long
+        // as nothing else of Landed moved, where the node said what the
+        // machine is called after its first landing was heard.
+        let tern = |called: &str| {
+            json!({"records": [{"key": "machine:tern", "name": "tern",
+                "declared": {"called": called}}]})
+        };
+        let hear = |inputs: &mut Inputs, called: &str| {
+            let told = crate::measured::Told::Machines(tern(called));
+            inputs.measured.hear(told, std::time::Instant::now());
+        };
+        hear(&mut inputs, "petrel");
+        remade(&mut was, &inputs, "what a machine is called");
+        hear(&mut inputs, "petrel");
+        assert!(
+            Arc::ptr_eq(&was, &inputs.landed_at(now).0),
+            "a machine told again as it was called, yet the landings were made again"
+        );
         // Each step says the whole presence, which a change replaces, so
         // only the one field it names moves; titled by its quest, the
         // session's title doesn't follow its address.

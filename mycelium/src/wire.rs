@@ -37,8 +37,8 @@ mod business;
 pub use business::{Business, Linked};
 mod carried;
 pub use carried::{
-    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, Settled, SettledScratch,
-    SettledTree, Taking, TreeDid, Unbegun,
+    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, Settle, SettleAsked, SettleLanded, Settled,
+    SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
 };
 mod carry;
 pub use carry::{Carry, Newer};
@@ -439,6 +439,12 @@ pub enum Request {
     /// machine that asks, which says that machine as `from`, and
     /// only where it sees the session run on that machine itself.
     SettleAsked(SettleAsked),
+    /// That this node take the scratch a carried session's carry
+    /// left here, on the arrival file the machine it landed on
+    /// hands ([`SettleLanded`]), answered [`Response::Settled`]. A
+    /// node answers it as it answers [`Request::SettleAsked`]. A
+    /// variant of its own: a node from before it refuses it whole.
+    SettleLanded(SettleLanded),
     /// That the machine the session asking was carried from let go
     /// the trees its carry left there ([`Settle`]): this node asks
     /// that machine's over its link, for the session it reads
@@ -462,6 +468,8 @@ pub enum Request {
     /// [`Response::Noted`]. A node takes it only from the end of its
     /// link with that machine, and refuses one past its bounds whole.
     EndedFrom(relayed_ended::Told),
+    /// The moves this node holds, said to a machine it made ([`crate::moves::asked`]).
+    MovesFor(crate::moves::asked::Asked),
     /// A secret's value the person released at the machine that
     /// made this one, with the one command he approved for it
     /// ([`Secret`]). A node takes it only from the end of its link
@@ -587,15 +595,7 @@ pub enum Request {
     Recall(RecallFor),
     /// A session's entries, as [`Entries`]'s note says them.
     Entries(Entries),
-    /// Say the entries of the log a session on this machine writes,
-    /// as the node of the linked machine `from` asks for the person,
-    /// answered as [`Request::Entries`] is, by this machine's reader
-    /// alone: a node asks no other machine on. Only the end of the
-    /// link to `from` is to ask it. The request proves nothing of
-    /// who asks, so a node answers it only where it would answer a
-    /// recall asked in these words ([`Request::Recall`]): the
-    /// machine it reads as its maker, and no other. A variant of its
-    /// own: a node too old to know it refuses it whole.
+    /// Entries asked for the person by a linked machine ([`EntriesFor`]).
     EntriesFor(EntriesFor),
     /// Say the entries of the log a session on this machine writes,
     /// as the node of the linked machine `from` asks for the session

@@ -33,7 +33,8 @@ onLinux {
   # comes in behind it on its next workspace, as tests/margin-cat-comes.qml
   # holds it, and keeps its ground as windows change under it, as
   # tests/margin-cat-grounds.qml holds it, and is alive at rest, as tests/margin-cat-rests.qml holds
-  # it, in Qt's own engine.
+  # it, and where the letter in its jaws is drawn with its bag on, as
+  # tests/margin-cat-holds.qml holds it, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -49,6 +50,7 @@ onLinux {
           ./MarginCatFollows.js
           ./MarginCatGames.js
           ./MarginCatGrounds.js
+          ./MarginCatHolds.js
           ./MarginCatHops.js
           ./MarginCatLeaps.js
           ./MarginCatLedges.js
@@ -80,6 +82,7 @@ onLinux {
           ./tests/margin-cat-follows.qml
           ./tests/margin-cat-games.qml
           ./tests/margin-cat-grounds.qml
+          ./tests/margin-cat-holds.qml
           ./tests/margin-cat-journeys.qml
           ./tests/margin-cat-leaps.qml
           ./tests/margin-cat-letters.qml
@@ -170,6 +173,7 @@ onLinux {
         "Theme.qml"
         "MarginSays.qml"
         "Pixels.js"
+        "PixelCells.qml"
       ];
     in
     pkgs.runCommandLocal "the-ledge-plays-what-her-screen-hands-it" { } ''

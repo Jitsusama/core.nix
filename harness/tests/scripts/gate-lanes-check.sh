@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # scripts/lent-check-run.sh, as gate-lanes.test.ts commits it in the
 # change a gate judges on a room: one that names LENT_CHECK_LANE, so
-# the gate takes it for a check that knows its lanes. It says the lane
-# it was told, `whole` where none, what it ran at and against, and the
-# folders and counts it was given, and notes the lane in $FAKE_RUNS.
+# the gate takes it for a check that knows its lanes, and
+# LENT_CHECK_HOSTED, so the gate takes it for one whose rest lane
+# leaves test:host's files to test:host where it is told to. It says
+# the lane it was told, `whole` where none, what it ran at and
+# against, the folders and counts it was given and whether it was told
+# to leave those files, and notes the lane in $FAKE_RUNS. A rest lane
+# told so says how many it left, as the check does, but where the
+# commit holds lib/counts-none.ts. It reads that word
+# by how its name opens, so a case can commit this file without the
+# name, as a head cut before the word is.
 # Told a lane it waits until the other of the check's two is under way
 # too, and test:host where the commit holds a file hosts run, so a
 # gate that ran them in turn fails it. It fails where the commit holds
@@ -14,7 +21,12 @@
 lane=${LENT_CHECK_LANE:-whole}
 runs=${FAKE_RUNS:?gate-lanes.test.ts names where a run is noted}
 at=$(git rev-parse HEAD)
-echo "lane $lane at $at against $1 in $PWD, HOME $HOME, TMPDIR $TMPDIR, XDG_RUNTIME_DIR ${XDG_RUNTIME_DIR:-unset}, XDG_STATE_HOME ${XDG_STATE_HOME:-unset}, PI_HOST_WORKERS ${PI_HOST_WORKERS:-unset}, PI_UNIT_WORKERS ${PI_UNIT_WORKERS:-unset}, a lane's word ${HARNESS_GATE_LANE:-none}, a host's word ${HARNESS_GATE_HOSTED:-none}"
+told=no
+for name in "${!LENT_CHECK_HOST@}"; do told=${!name}; done
+echo "lane $lane at $at against $1 in $PWD, HOME $HOME, TMPDIR $TMPDIR, XDG_RUNTIME_DIR ${XDG_RUNTIME_DIR:-unset}, XDG_STATE_HOME ${XDG_STATE_HOME:-unset}, PI_HOST_WORKERS ${PI_HOST_WORKERS:-unset}, PI_UNIT_WORKERS ${PI_UNIT_WORKERS:-unset}, a lane's word ${HARNESS_GATE_LANE:-none}, a host's word ${HARNESS_GATE_HOSTED:-none}, left to test:host $told"
+if [[ $lane == rest && $told != no && ! -e lib/counts-none.ts ]]; then
+  echo "lent-check-run: 7 process files this change reaches are left to test:host, which its gate runs beside this lane: tests/host/whole/** tests/host/soak/**" >&2
+fi
 echo "$lane" >> "$runs"
 : > "$runs.started.$lane"
 if [[ $lane != whole ]]; then

@@ -8,6 +8,7 @@ as the lender's account what the lender would: its lines, the instance it lent a
 from __future__ import annotations
 
 import base64
+import json
 import shlex
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
@@ -309,6 +310,66 @@ def test_no_other_account_opens_the_standing_door(
     owner = lending.succeed(f"stat -c '%U %a' /run {DOOR}").split()
     assert owner == ["root", "755", "someone", "600"], owner
     lending.fail(f"runuser -u nobody -- {values['socat']} -u /dev/null UNIX-CONNECT:{DOOR}")
+
+
+# Root's door for what a lent builder built.
+BRING = "/run/nix-offload-bring.sock"
+# A path as a build's output is named, which nothing signed and no content names.
+BUILT = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-built"
+# How long root's copy of one small path over a link to this same machine may take.
+BRINGING = timedelta(minutes=2)
+
+
+def test_root_brings_back_what_a_lent_builder_built_though_nothing_signed_it(
+    lending: BaseMachine, lent: str, values: dict[str, Any]
+) -> None:
+    """The account asks root's door, and root copies a builder's unsigned path into the store.
+
+    The builder is this machine's own sshd under the lender's name, serving a store apart, and
+    root's unit reaches it with root's key, held to the host key the cloud gave for it.
+    """
+    lending.wait_for_unit("sshd.service")
+    lending.wait_for_unit("nix-offload-bring.socket")
+    owner = lending.succeed(f"stat -c '%U %a' {BRING}").split()
+    assert owner == ["someone", "600"], owner
+    lending.fail(f"runuser -u nobody -- {values['socat']} -u /dev/null UNIX-CONNECT:{BRING}")
+
+    store = values["builderStore"]
+    made = (
+        f"mkdir -p {store}/nix/store && echo built > {store}{BUILT} && "
+        f"printf '%s\\n\\n0\\n' {BUILT} | "
+        f"NIX_REMOTE='local?root={store}' nix-store --register-validity"
+    )
+    lending.succeed(f"runuser -u hook -- sh -c {shlex.quote(made)}")
+    info = f"nix --extra-experimental-features nix-command path-info --sigs {BUILT}"
+    lending.fail(info)
+    host_key = " ".join(lending.succeed("cat /etc/ssh/ssh_host_ed25519_key.pub").split()[:2])
+    asking = json.dumps(
+        {"lender": "nix-offload", "hostKey": host_key, "paths": [BUILT], "port": None}
+    )
+    ask = f"printf '%s\\n' {shlex.quote(asking)} | {values['socat']} -t120 - UNIX-CONNECT:{BRING}"
+    units = "journalctl -o cat -u 'nix-offload-bring@*'"
+    since = journal_cursor(lending.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
+    own = lending.succeed(f"cat {LENDER}/instance")
+    try:
+        write(lending, f"{LENDER}/instance", "a-builder-here a-zone\n")
+        vouched = f"nix-offload a-builder-here {host_key}"
+        lending.wait_until_succeeds(
+            f"grep -qxF {shlex.quote(vouched)} {ROOTS}/lent", timeout=COPYING
+        )
+        said = lending.succeed(f"runuser -u someone -- sh -c {shlex.quote(ask)}", timeout=BRINGING)
+    finally:
+        write(lending, f"{LENDER}/instance", own)
+        lending.wait_until_succeeds(
+            f'test "$(cat {ROOTS}/machines)" = {shlex.quote(lent)}', timeout=COPYING
+        )
+    ended = lending.succeed(f"journalctl --sync; {units} --after-cursor={shlex.quote(since)}")
+    assert said.splitlines()[-1:] == ["ok"], f"root's door said {said!r}, its unit: {ended}"
+    signed = lending.succeed(info).split()
+    assert signed == [BUILT], f"what came back is signed, or isn't what was asked for: {signed}"
+    assert "nix-offload: brought 1 path from nix-offload's builder" in ended.splitlines(), ended
+    assert "Failed with result" not in ended, f"the unit that brought it failed: {ended}"
+    lending.succeed(f"nix-store --delete {BUILT}")
 
 
 def test_nothing_lent_takes_the_lent_line_away(lending: BaseMachine, standing: str) -> None:

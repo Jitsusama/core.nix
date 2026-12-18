@@ -266,6 +266,8 @@ pub struct Wording<'a> {
     pub home: &'a str,
     /// Whether a folder is there.
     pub there: &'a dyn Fn(&str) -> bool,
+    /// What a machine is said as, by its whole name (called.rs).
+    pub called: &'a dyn Fn(&str) -> String,
 }
 
 /// Gives each record `offered` made its row as the launcher shows it,
@@ -390,7 +392,10 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
     let gone = machine.is_none() && !(wording.there)(cwd);
     let homely = from_home(cwd, wording.home);
     let side = match machine {
-        Some(machine) => words.machine.fill("on", &[("machine", machine)]),
+        Some(machine) => {
+            let machine = (wording.called)(machine);
+            words.machine.fill("on", &[("machine", &machine)])
+        }
         None if gone => words.reopen_one.fill("gone", &[("cwd", &homely)]),
         None => homely,
     };
@@ -399,10 +404,11 @@ fn row_of(record: &Value, wording: &Wording, ways: &mut Ways) -> Value {
     let (note, host) = match record["way"].as_str() {
         Some("carried") => {
             ways.carried += 1;
-            if !ways.machines.iter().any(|one| one == from) {
-                ways.machines.push(from.to_owned());
+            let from = (wording.called)(from);
+            if !ways.machines.contains(&from) {
+                ways.machines.push(from.clone());
             }
-            (words.to_reopen.fill("carried", &[("machine", from)]), "")
+            (words.to_reopen.fill("carried", &[("machine", &from)]), "")
         }
         Some("released") => {
             ways.released += 1;
@@ -458,6 +464,7 @@ mod tests {
             words: &words,
             home: "/home/skiff",
             there,
+            called: &|name| name.strip_prefix("provider-").unwrap_or(name).to_owned(),
         };
         worded(offered, &wording)
     }
@@ -470,9 +477,10 @@ mod tests {
         json!({"boot": "the-last", "sessions": [
             {"id": "01-kept", "cwd": "/home/skiff/harbour", "title": "Harbour"},
             {"id": "01-lost", "cwd": "/home/skiff/gone", "address": "GONEAW"},
-            {"id": "01-far", "cwd": "", "machine": "lighthouse", "address": "FARAWY",
+            {"id": "01-far", "cwd": "", "machine": "provider-lighthouse", "address": "FARAWY",
                 "title": "Far", "attach": ["mycelium", "attach", "FARAWY"]},
-            {"id": "01-ferried", "cwd": "/home/skiff", "carried": {"from": "far", "at": "1"}},
+            {"id": "01-ferried", "cwd": "/home/skiff",
+                "carried": {"from": "provider-far", "at": "1"}},
             {"id": "01-freed", "cwd": "/tmp", "title": "Freed",
                 "released": {"from": "attended", "at": "2"}}
         ]})
@@ -496,7 +504,8 @@ mod tests {
                 json!({"name": "01-ferried", "side": "~", "note": "carried from far",
                     "gone": false, "host": ""}),
             ],
-            "named by title, address or id; its folder from home, or gone; its machine; its way"
+            "named by title, address or id; its folder from home, or gone; its machine and \
+             the one it was carried from, each as its node calls it; its way"
         );
         assert_eq!(
             place,

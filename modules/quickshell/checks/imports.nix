@@ -84,6 +84,7 @@
     "launcher/Fading.js"
     "launcher/Rank.js"
   ];
+  "PixelCells.qml" = [ "Pixels.js" ];
   "PixelMark.qml" = [ "Pixels.js" ];
   "Polkit.js" = [ "QuestId.js" ];
   "PolkitCard.qml" = [ "Polkit.js" ];
@@ -457,6 +458,7 @@
     "launcher/Order.js"
     "launcher/PlaceRow.js"
     "launcher/Presented.js"
+    "launcher/RowsCounted.js"
     "launcher/SessionRow.js"
     "launcher/Showing.js"
     "launcher/Sprouting.js"
@@ -576,8 +578,11 @@
   ];
   "launcher/StartsLeft.qml" = [
     "Kept.js"
+    "When.js"
+    "launcher/ForYou.js"
     "launcher/ForYouKeys.js"
     "launcher/Openings.js"
+    "launcher/Presented.js"
     "launcher/Sprouting.js"
     "launcher/StartSaid.js"
     "launcher/StartsLeft.js"

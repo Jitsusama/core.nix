@@ -5,6 +5,7 @@
 use super::super::*;
 
 mod back;
+mod picked;
 
 /// What the node lists of the session `session`: `wants` is what
 /// it wants of him.

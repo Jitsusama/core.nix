@@ -9,13 +9,7 @@
  * pass that stands down.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { keptHere } from "../../../../extensions/quest-workflow/sessions/lanes-kept-go.ts";
@@ -44,6 +38,7 @@ import {
 	NOTE,
 	NOW,
 } from "../../../lib/internal/room/support/aside.ts";
+import { journeyOf } from "../_helpers.ts";
 import { writeHypha } from "../support/listed-hypha.ts";
 
 const { made, aside } = asides();
@@ -78,15 +73,7 @@ async function roomKept() {
 	const backAt = join(state, "sweep-lanes-back.json");
 	writeFileSync(backAt, JSON.stringify({ [join(trees, NAME)]: [ASKER] }));
 	/** The Journey of the folder's hypha, every entry this machine wrote. */
-	const journey = () => {
-		const at = join(quests, HYPHA, "attachments", "journey");
-		return lies(at) === "gone"
-			? ""
-			: readdirSync(at)
-					.filter((file) => file.endsWith(".md"))
-					.map((file) => readFileSync(join(at, file), "utf8"))
-					.join("\n");
-	};
+	const journey = () => journeyOf(join(quests, HYPHA));
 	/** A pass at `now` under the room's lock, and its lines. */
 	const passAt = (now: number, standsDown?: string) => {
 		const ask: LanesPassAsk = {
@@ -103,7 +90,7 @@ async function roomKept() {
 			asides: {
 				place: places[0] ?? "",
 				goes: async () => ({ went: false, came: "kept aside: never asked" }),
-				kept: keptHere(trees, places, kept, {
+				kept: keptHere(trees, work, {
 					questsRoot: async () => quests,
 					backAt,
 					now: () => now,
@@ -144,7 +131,7 @@ describe("a keep past its thirty days, at a machine's own sweep", () => {
 			`(1 past the 30 days they are kept for named now, which a pass a day or more after this one takes: ${at.keep.at}, `,
 		);
 		expect(within).toContain(
-			"1 named before, not yet through a day of this machine's running; 0 taken now",
+			"1 named before, not yet a day and 24 hourly passes ago; 0 taken now",
 		);
 		expect(said).toContain(
 			`The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, which a spawn made for session ${NOTE.session}, is past the 30 days it is kept for`,

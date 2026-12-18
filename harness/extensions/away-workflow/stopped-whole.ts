@@ -41,7 +41,8 @@ import type {
 import { hosted } from "../../lib/core/session/index.ts";
 import { endingOf, lastLineOf } from "../../lib/internal/session/ending.ts";
 import type { KeptKind } from "../../lib/internal/session/kept-wants.ts";
-import { type CarryOnMemory, takeBackSaid } from "./carry-on.ts";
+import { endsHere } from "./asks-stand.ts";
+import type { CarryOnMemory } from "./carry-on.ts";
 import type { HereWants } from "./here.ts";
 import {
 	type Absence,
@@ -183,7 +184,7 @@ export function stopJudge(by: StopJudgeBy): StopJudge {
 	return {
 		here(ctx, ran, whole) {
 			const before = stands();
-			if (whole) takeBackSaid(pi, ran.lastText, wanting, by.carrying);
+			if (whole) endsHere(pi, ran.lastText, wanting, by.carrying);
 			by.earlier(ctx, ran, false);
 			if (!whole) {
 				here.passed();

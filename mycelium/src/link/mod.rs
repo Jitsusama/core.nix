@@ -4030,8 +4030,7 @@ impl<S: Store> End<S> {
             Frame::Have { messages, living } => self.take_have(messages, living, writing).await?,
             Frame::Message { id, body, path } => self.take_message(id, body, path, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
-            // A patch is made whole as it was heard ([`Self::hear`]),
-            // so none comes.
+            // A patch is made whole as it was heard ([`Self::hear`]), so none comes.
             Frame::Patch { .. } => {}
             Frame::Entered { ask, entered } => self.runs.entered(ask, entered),
             Frame::Ended { session } if self.holds_ends() && self.kept_through(&session) => {
@@ -4081,11 +4080,12 @@ impl<S: Store> End<S> {
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
-            asked @ Frame::Regrow { .. } => self.regrow(asked),
+            of @ (Frame::Regrow { .. } | Frame::Moves { .. }) => self.of_its_node(of),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             of @ (Frame::Sessions { .. } | Frame::JoinBack(_)) => self.of_its_own(of),
             of @ (Frame::Settle { .. } | Frame::LayAhead(_)) => self.settle_or_lay(of),
+            Frame::SettleLanded(landed) => self.settle_landed(landed),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4304,18 +4304,18 @@ impl<S: Store> End<S> {
             // Judged as it's answered ([`Self::stood`]), by what proved
             // the link: a machine beside this one may ask as its maker may.
             | Frame::Stood { .. }
-            // Judged as it's answered ([`Self::unbegun`]), by what
-            // proved the link, and again by this machine's node: a
-            // machine asks it of an arrival its own carry asked here.
-            // And an arrival to weigh is judged as it's answered
-            // ([`Self::weigh`]), as the arrival itself would be.
+            // Judged as it's answered ([`Self::unbegun`]), by what proved the link, and again by
+            // this machine's node: a machine asks it of an arrival its own carry asked here. And
+            // an arrival to weigh is judged as it's answered ([`Self::weigh`]), as the arrival
+            // itself would be.
             | Frame::Unbegun { .. } | Frame::Weigh { .. }
             // Judged as they're answered ([`Self::stands`], [`Self::uses`],
             // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
             // uses and which sessions run here are said to a machine that is the one it says.
-            // As is an ask to settle a carry ([`Self::settle`]), and by the node.
+            // As is an ask to settle a carry ([`Self::settle`]) or of its moves, and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
-            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_)
+            | Frame::Settle { .. } | Frame::JoinBack(_) | Frame::LayAhead(_) | Frame::SettleLanded(_)
+            | Frame::Moves { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -6601,7 +6601,7 @@ impl<S: Store> End<S> {
         }
         if all && !self.held_back.is_empty() {
             self.held_back.judged = true;
-            let held = self.held_back.ids().cloned().collect();
+            let held = self.held_back.ids().map(str::to_owned).collect();
             return self.send_messages(held, writing, true).await;
         }
         self.send_held_back(whole_now, writing).await

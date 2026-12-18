@@ -277,6 +277,9 @@ pub enum Response {
     /// What came of a pass ahead asked laid on the machine asked
     /// ([`super::Request::LayAheadAsked`]).
     LaidAhead(LaidAhead),
+    /// The moves a node holds a line of, in the lines the command
+    /// prints ([`super::Request::MovesFor`]).
+    Moves(crate::moves::asked::Said),
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,
     /// or none where its maker said none ([`super::Request::HereMark`]).
