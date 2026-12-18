@@ -137,8 +137,9 @@ impl Built {
     /// to `told`. The build made at that count is shared by every watch
     /// asking at it; one the kind still rests after is shared too,
     /// though made at another count, saying so and when the rest is
-    /// over, as it may lack the change asked at. A daemon changes what it holds before it counts,
-    /// so records built at a count hold at least that change.
+    /// over, as it may lack the change asked at. A daemon changes what
+    /// it holds before it counts, so records built at a count hold at
+    /// least that change.
     pub fn records(&self, holds: &impl Holds, kind: &str, told: u64) -> Option<Given> {
         self.records_at(holds, kind, told, None)
     }

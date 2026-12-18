@@ -187,14 +187,20 @@ fn asks_at(holds: &impl Holds, asked: Instant) -> Instant {
 /// or else when it is woken to though `told` counts nothing new: one
 /// of the two where what it was given may lack a change it was told
 /// of, its kind resting `until` then, and neither else, as `told`
-/// wakes it for the next. Where the rest is over by the moment a watch
-/// woken now would ask at ([`asks_at`]), it asks then, with the
-/// watches woken meanwhile. Where the kind rests longer it is woken
-/// once the rest is over, as a change would wake it, so it asks at
-/// the moment the watches woken then wait for: a kind asked at the end
-/// of its own rest would never again be built with the others, and a
-/// daemon makes for each kind alone what it makes once for the kinds
-/// built at one moment.
+/// wakes it for the next. Where the rest is over a window after it
+/// asked, it asks when a watch woken now would ([`asks_at`]), no
+/// sooner than that, with the watches woken meanwhile. Where the
+/// rest ends later it is woken once the rest is over, as a change
+/// would wake it, so it asks at the moment the watches woken then
+/// wait for: a kind asked at the end of its own rest would never
+/// again be built with the others, and a daemon makes for each kind
+/// alone what it makes once for the kinds built at one moment. A
+/// kind that rests a window goes that way too where a first answer
+/// or a `when` asked again built it after this watch's moment: it
+/// asks a window later at the most, of a build that lacks nothing.
+/// Only an ask that waited shares the moment: a first answer or a
+/// `when` asked again, falling between a rest's end and that
+/// moment, builds the kind alone, once.
 fn asks_again(
     holds: &impl Holds,
     until: Option<Instant>,

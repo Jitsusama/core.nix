@@ -173,7 +173,9 @@ pub fn rose(
 /// built is not named. A kind its newest build rests for longer than
 /// every kind rests says so, so a log shows which of the kinds it
 /// names are built less often for what they cost, and which stand at
-/// the longest rest; the node's file says it of every kind.
+/// the longest rest; the node's file says it of every kind. A kind
+/// that rests so is built that long apart and up to a window more,
+/// as its watches then wait for the moment the kinds are built at.
 #[must_use]
 pub fn said(rose: &BTreeMap<String, Taken>) -> Option<String> {
     line(rose, "watches' records built in the last minute", true)
