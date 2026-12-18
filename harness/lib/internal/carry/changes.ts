@@ -16,7 +16,7 @@
  * `.writing` and renamed into place, so it is there whole or not at all.
  *
  * The add is told `--sparse`. In a tree standing in a sparse checkout,
- * as a heavy checkout's do, git's add otherwise passes over an edit to a tracked
+ * as World's do, git's add otherwise passes over an edit to a tracked
  * file the checkout leaves out and ends well, and refuses a file never
  * added there: the patch lacked the edit, the tree was said carried,
  * and letting it go deleted the file (run on git 2.56.1, 9 December,
@@ -244,7 +244,7 @@ const LOOKS_FROM = [2, 36] as const;
  * set", skipping the listing.
  *
  * What it gives: a sparse checkout of a large repository lists nearly
- * every file as skipped, and a heavy checkout's listing ran to 284,626,480
+ * every file as skipped, and World's listing ran to 284,626,480
  * characters on a cloud room, past the 134,217,728 one command may
  * say, so every such tree was kept at every settle.
  */

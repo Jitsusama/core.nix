@@ -13,7 +13,7 @@
  * this machine: a snapshot is cut again there when it is wanted. Refusing
  * them closed live sessions and failed whole carries on
  * 23 November, for 2, 11 and 87 such trees, and judging each one clean
- * took seconds a tree in a heavy checkout. One gone from this machine, whose record
+ * took seconds a tree in World. One gone from this machine, whose record
  * outlived it, is skipped too, as is a snapshot the work tool pinned
  * whose checkout is gone, which git reads no tree in
  * ({@link carryTreeAway}); one that can't be read, or any other that

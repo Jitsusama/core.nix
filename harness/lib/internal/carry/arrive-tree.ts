@@ -537,7 +537,7 @@ function unreadHead(
 const NO_CLONE = {
 	among:
 		"Its place lies among the checkouts a fence guards, whose git an arrival runs as its own, so no checkout is made there from an address this session's done file names. Where that checkout is yours to have here, clone it there yourself and arrive again.",
-	// Said before a clone that may be all of a heavy checkout is made and thrown away.
+	// Said before a clone that may be all of World is made and thrown away.
 	strict:
 		"Its session runs in a strict fence, which runs no command in a folder that holds its own git folder, as a clone does, so a tree cloned for it could be given no git: it isn't cloned. A strict session's tree arrives where it is cut from a checkout the fence guards, or from a room's store.",
 };

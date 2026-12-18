@@ -1,6 +1,6 @@
 /**
  * Finding a repository here with a carried tree's origin, through real
- * git: beside where the tree goes, in Wharf's trees/<name>/src layout,
+ * git: beside where the tree goes, in World's trees/<name>/src layout,
  * and never one that lacks what it left out.
  */
 
@@ -68,7 +68,7 @@ describe("the name an arrival clones a tree under", () => {
 });
 
 describe("a carried tree's twin", () => {
-	it("is a sibling tree's repository in Wharf's trees/<name>/src layout", async () => {
+	it("is a sibling tree's repository in World's trees/<name>/src layout", async () => {
 		const origin = await bareOrigin(made);
 		const home = folder(made, "home");
 		const sibling = await cloneAt(origin, join(home, "trees", "root", "src"));

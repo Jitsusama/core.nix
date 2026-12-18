@@ -2,7 +2,7 @@
  * A pi runtime's proof: what scripts/host-prove.ts writes once `pnpm
  * test:host` has passed on that runtime with no case skipped but, on a
  * Mac, one only Linux can run, and what a
- * host won't start without. A machine repository's bump writes it beside the runtime's
+ * host won't start without. World's bump writes it beside the runtime's
  * store path, core's host module refuses at evaluation a runtime the
  * proof doesn't name, and the host program checks it again as it starts.
  * Between them, no pi reaches a host unproven.

@@ -416,7 +416,7 @@ describe("a pain's signature", () => {
 	it("keeps nothing a call quoted, named by path or numbered", () => {
 		expect(
 			signatureWords(
-				'⊘ Tree expand failed: Zone "//libraries/javascript/ui" isn\'t a path inside Wharf',
+				'⊘ Tree expand failed: Zone "//libraries/javascript/ui" isn\'t a path inside World',
 			),
 		).toBe("⊘ Tree expand failed: Zone Q");
 		expect(

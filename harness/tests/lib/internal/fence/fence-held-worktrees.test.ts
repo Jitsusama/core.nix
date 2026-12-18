@@ -2,7 +2,7 @@
  * The worktrees a fenced session holds but doesn't stand in. An agent
  * cuts a tree with the work tool and works in it from a command started
  * in its session's folder, and on 15 November, inside the fence, git
- * there could write no index or FETCH_HEAD, a Wharf tree couldn't be
+ * there could write no index or FETCH_HEAD, a World tree couldn't be
  * written at all, and pi's write tool refused them all. Each held tree
  * is now written as the working one is: its files and its own folder in
  * its repository's `worktrees`, with what points it elsewhere read-only.
@@ -113,7 +113,7 @@ describe("a worktree the session holds but doesn't stand in", () => {
 	it("is writable under ~/wharf, for commands and pi's file tools alike, but its .git file", () => {
 		expect(
 			at("--bind", world.tree),
-			"the Wharf tree isn't bound back over world's read-only bind",
+			"the World tree isn't bound back over world's read-only bind",
 		).toBeGreaterThan(at("--ro-bind", `${home}/wharf`));
 		const refuses = (path: string) => fenceRefusesWrite(path, place, disk);
 		expect(
@@ -132,6 +132,6 @@ describe("a worktree the session holds but doesn't stand in", () => {
 		const bound = unheld.some(
 			(arg, index) => arg === "--bind" && unheld[index + 1] === world.tree,
 		);
-		expect(bound, "an unheld Wharf tree was bound writable").toBe(false);
+		expect(bound, "an unheld World tree was bound writable").toBe(false);
 	});
 });

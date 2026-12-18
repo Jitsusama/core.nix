@@ -193,7 +193,7 @@ describe("what the machine hands an arrival on a room", () => {
 	it("lists the tree that came in its quest's record for this machine, where the quest lists it on the machine it left", async () => {
 		const quests = folder(made, "quests");
 		const { tree, arrives, warned, here } = await returning(undefined, quests);
-		// Wharf names the folder its checkout's `src` stands in.
+		// World names the folder its checkout's `src` stands in.
 		const named = dirname(tree);
 		listsAs({ quests }, QUEST, [
 			{ path: named, providerId: "room-tree", host: "kestrel" },

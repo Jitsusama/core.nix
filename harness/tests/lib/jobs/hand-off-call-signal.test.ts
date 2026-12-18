@@ -2,7 +2,7 @@
  * A handed-off call's commands follow its job, not the call.
  *
  * A review provider is built once and runs its commands through an
- * exec that reads the call's signal when each command starts. A Wharf
+ * exec that reads the call's signal when each command starts. A World
  * cut a round began before its minute was up read the tool call's own
  * signal, so the cut was stopped when that fired after the round had
  * moved to a job, and the round reported the cut as failed.

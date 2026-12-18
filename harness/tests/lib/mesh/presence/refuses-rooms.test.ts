@@ -243,7 +243,7 @@ describe("what a peer's presence says of rooms", () => {
 	});
 
 	// A room makes such a tree in the trees its sessions share, so a quest
-	// working in Wharf's trees is one a mover may take.
+	// working in World's trees is one a mover may take.
 	it("is nothing of a Wharf tree of its hypha, which a room makes at that name", async () => {
 		const tree = treeAt("wharf", "trees", "app");
 		mkdirSync(join(tree, "src", ".git"), { recursive: true });

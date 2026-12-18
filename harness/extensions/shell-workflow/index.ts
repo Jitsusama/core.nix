@@ -160,7 +160,7 @@ type RoutedRefusal =
  * A fenced bash call's output with the route added where git couldn't
  * rewrite the read-only shared git folder's `packed-refs`, write the
  * own git folder of a tree the session doesn't hold, sign, or reach
- * a change host (`fence/fence-git-route.ts`), where a build couldn't
+ * World's Delta (`fence/fence-git-route.ts`), where a build couldn't
  * keep its pass, or where a write met a read-only mount
  * (`fence/fence-route.ts`), or where direnv refused an `.envrc`
  * (`fence/fence-direnv.ts`), counted in the
