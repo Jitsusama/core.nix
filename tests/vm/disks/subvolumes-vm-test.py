@@ -393,13 +393,13 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     # Enough files that a copy and the walk after it outlast many of the writer's rounds.
     many = "mkdir {0} && for i in $(seq 8000); do echo $i > {0}/f$i; done"
     as_account(moved, f"{many.format('ticked')} && {many.format('unticked')}")
-    as_account(moved, "systemctl --user start ticker.timer")
+    as_account(moved, "systemctl --user start ticker.timer ticker.path")
     ticks = f"test $(wc -l < {HOME}/ticks) -ge 4"
     as_account(moved, f"timeout 30 sh -c 'until {ticks}; do sleep 0.2; done'")
     # Untold of the writer, and alone, so the other's move holds the writer back from neither.
-    # The copy may meet the name beside the file as it's renamed away, and the move then fails
-    # at its copy rather than finds the file changed after it: the folder stays either way.
-    as_account(moved, f"systemctl --user restart {unit('unticked')} || true")
+    # Its copy starts the writer too, for as long as the copy is there (subvolumes.nix), so a
+    # write lands as it copies whether or not a tick of the timer does.
+    as_account(moved, f"systemctl --user restart {unit('unticked')}")
     # A look that catches the writer with its file open starts the waiter, whose move then finds
     # the file changed all the same, so the folder is read once neither runs any more.
     state = "systemctl --user show -P ActiveState"
@@ -411,7 +411,7 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     as_account(moved, f"timeout 60 sh -c 'while {busy}; do sleep 0.2; done'")
     told = said(moved, "unticked")
     assert inode(moved, f"{HOME}/unticked") != "256", "a folder rewritten as it was copied moved"
-    assert ", as it was copied, so" in told or "couldn't copy" in told, f"the move said: {told}"
+    assert ", as it was copied, so" in told, f"the untold move didn't say what changed: {told}"
     nothing_beside(moved, "unticked")
     # Told of it, the move holds every start the timer fires until it has ended, and says how
     # long that was.
@@ -424,7 +424,7 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     kept = moved.succeed(f"cat {HOME}/ticked.before-subvolume-*/stamp").strip()
     on = f"test $(cat {HOME}/ticked/stamp) != {kept}"
     as_account(moved, f"timeout 30 sh -c 'until {on}; do sleep 0.2; done'")
-    as_account(moved, "systemctl --user stop ticker.timer")
+    as_account(moved, "systemctl --user stop ticker.timer ticker.path")
 
 
 def test_a_writer_counts_as_running_by_whether_it_can_go_on_writing(moved: BaseMachine) -> None:
@@ -438,14 +438,14 @@ def test_a_writer_counts_as_running_by_whether_it_can_go_on_writing(moved: BaseM
     as_account(moved, "for folder in passed stood strayed; do mkdir $folder; done")
     as_account(moved, "systemctl --user start stander.service strayer.service")
     assert as_account(moved, "systemctl --user show -P SubState strayer").strip() == "exited"
-    # In one shell, so the round's four seconds aren't spent between two steps under load.
+    # The round ends only once the move has said it waits for it, so their order decides.
     runs = "test $(systemctl --user show -P ActiveState passer) = activating"
-    as_account(
-        moved,
-        "systemctl --user start --no-block passer.service"
-        f" && timeout 30 sh -c 'until {runs}; do sleep 0.1; done'"
-        f" && systemctl --user restart {unit('passed')}",
-    )
+    waits = f"journalctl --user -u {unit('passed')} -o cat | grep -q mid-run"
+    as_account(moved, "systemctl --user start --no-block passer.service")
+    as_account(moved, f"timeout 30 sh -c 'until {runs}; do sleep 0.1; done'")
+    as_account(moved, f"systemctl --user restart --no-block {unit('passed')}")
+    as_account(moved, f"timeout 30 sh -c 'until {waits}; do sleep 0.1; done'")
+    as_account(moved, f"touch passer-ends && systemctl --user start {unit('passed')}")
     assert inode(moved, f"{HOME}/passed") == "256", f"the move said: {said(moved, 'passed')}"
     # The move began while the round ran and ended only once the round had.
     show = "systemctl --user show -P {} {}"
