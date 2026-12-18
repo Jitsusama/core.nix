@@ -22,6 +22,14 @@
 //! the worst a tenth of those listed are started in an hour for a
 //! listing that takes none of them up.
 //!
+//! Over the brake stands what root's file lets: so many machines
+//! standing started for the lists at a time, listed or not
+//! ([`super::armed::LISTS`]). One counts from its asking until its
+//! record reads stopped again ([`super::needs::Asks::standing`]),
+//! in memory alone. A look whose reading asks at once starts none
+//! itself, so every start for the lists is one of these and is
+//! counted.
+//!
 //! The lists are those of the other machines this node holds, each
 //! taken as a look takes it ([`RunsListed::reached`]): a node that
 //! stops and starts machines reads no list of its own machine here.
@@ -32,7 +40,7 @@ use tokio::time::Instant;
 
 use super::needs::Asks;
 use crate::balance::Pack;
-use crate::facts::{self, RunsListed};
+use crate::facts::{self, Readiness, RunsListed};
 
 /// How many machines must be listed for each one that may stand
 /// started and named by no list: ten, so a listing that takes none
@@ -47,6 +55,26 @@ pub(super) struct Lists<'a> {
     named: BTreeSet<&'a str>,
     /// How many the reading says are listed.
     listed: usize,
+    /// The other machines this node holds, as their records say.
+    others: &'a [facts::Machine],
+}
+
+/// How many more machines may be asked started for the lists, by
+/// each of the two bounds on them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Spare {
+    /// By the brake: those that may yet stand named by no list.
+    pub(super) unlisted: usize,
+    /// By root's file: those that may yet stand started for the
+    /// lists.
+    pub(super) most: usize,
+}
+
+impl Spare {
+    /// How many more may be asked: the lesser of the two.
+    pub(super) fn least(self) -> usize {
+        self.unlisted.min(self.most)
+    }
 }
 
 impl<'a> Lists<'a> {
@@ -59,7 +87,18 @@ impl<'a> Lists<'a> {
         let named = RunsListed::reached(others).flat_map(each).collect();
         let listed = held.listed.unwrap_or(0);
         let listed = usize::try_from(listed).unwrap_or(usize::MAX);
-        Some(Self { named, listed })
+        Some(Self {
+            named,
+            listed,
+            others,
+        })
+    }
+
+    /// Whether `machine` reads stopped by the record this node holds
+    /// of it, none where it holds none.
+    fn stopped(&self, machine: &str) -> Option<bool> {
+        let held = self.others.iter().find(|one| one.name == machine);
+        held.map(|one| one.state == Readiness::Stopped)
     }
 
     /// Whether a list names `machine`.
@@ -68,14 +107,20 @@ impl<'a> Lists<'a> {
     }
 
     /// How many more machines may be asked started for the lists at
-    /// `now`: one in [`UNLISTED_ONE_IN`] of those listed, one at the
-    /// least, less those of `asks` held against them and less one
-    /// where a look's start is `settling`, which no list is known
-    /// to name.
-    pub(super) fn spare(&self, asks: &Asks, now: Instant, settling: bool) -> usize {
+    /// `now`, by each bound. By the brake: one in
+    /// [`UNLISTED_ONE_IN`] of those listed, one at the least, less
+    /// those of `asks` held against them. By root's file: `most`,
+    /// less those of `asks` that stand started for the lists
+    /// ([`Asks::standing`]). Each is less one where a look's start
+    /// is `settling`, which no list is known to name.
+    pub(super) fn spare(&self, asks: &Asks, now: Instant, settling: bool, most: usize) -> Spare {
+        let by_a_look = usize::from(settling);
         let unlisted = asks.unlisted(now, |one| self.name(one));
-        let unlisted = unlisted.saturating_add(usize::from(settling));
+        let standing = asks.standing(now, |one| self.stopped(one));
         let may = self.listed.div_ceil(UNLISTED_ONE_IN).max(1);
-        may.saturating_sub(unlisted)
+        Spare {
+            unlisted: may.saturating_sub(unlisted.saturating_add(by_a_look)),
+            most: most.saturating_sub(standing.saturating_add(by_a_look)),
+        }
     }
 }

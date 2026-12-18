@@ -28,6 +28,18 @@
 //! read at each look and kept by none, so taking it away, or a
 //! name out of it, ends the node's acts at the next look with no
 //! restart; and so does taking away the word it looks by.
+//!
+//! One line of it names no machine: [`LISTS`] and a count, `lists
+//! MOST`, one word of digits, [`NAMED_MOST`] at the most. It arms
+//! the node to start machines for what the realm's placers' lists
+//! lack ([`super::listing`]), MOST of them standing started so at
+//! a time. A start costs money, so no line is no such start: the
+//! node's readings then take no list ([`read_by`]) and it starts
+//! as it did before any machine said one, which its log is told
+//! once ([`Arming::lists`]). `lists` alone, or with a place and an
+//! asker, is a machine's line as any other. A node built before
+//! the line was read takes it as a machine's line that could be
+//! none, and so the whole file as not taken.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -53,6 +65,11 @@ const ARMED_HOLDS: u64 = 1 << 16;
 
 /// How many machines it names at most.
 pub(super) const NAMED_MOST: usize = 512;
+
+/// The word that opens the line arming starts for what the placers'
+/// lists lack: `lists MOST`, how many machines may stand started so
+/// at a time, [`NAMED_MOST`] at the most.
+pub(super) const LISTS: &str = "lists";
 
 /// How many machines a line of the log names at most; the rest are
 /// counted.
@@ -98,6 +115,10 @@ pub(super) struct Arming {
     /// What it was told: the names it may stop, or why it may stop
     /// none; nothing while no file was there and nothing was said.
     told: Option<Result<May, String>>,
+    /// What it was last told of starts for the placers' lists: how
+    /// many root's file lets stand, or that it arms none; nothing
+    /// until an armed look said either.
+    lists: Option<String>,
 }
 
 impl Arming {
@@ -145,43 +166,89 @@ impl Arming {
 
 impl Arming {
     /// Takes how many machines root's file lets stand started for
-    /// what the placers' lists lack, answering what the node's log
-    /// is told where that differs from the look before.
-    pub(super) fn lists(&mut self, _most: Option<usize>) -> Option<String> {
-        None
+    /// what the placers' lists lack at an armed look, `most`, none
+    /// where no line of it says: answering what the node's log is
+    /// told where that differs from the look before.
+    pub(super) fn lists(&mut self, most: Option<usize>) -> Option<String> {
+        let said = most.map_or_else(
+            || {
+                format!(
+                    "starts no machine for what the placers' lists lack: the file at \
+                     {ARMED_AT} has no line `{LISTS}` saying how many may stand started so"
+                )
+            },
+            |most| {
+                format!(
+                    "starts machines for what the placers' lists lack: root armed it to, \
+                     by the file at {ARMED_AT}, with {most} at the most standing started so"
+                )
+            },
+        );
+        if self.lists.as_ref() == Some(&said) {
+            return None;
+        }
+        self.lists = Some(said.clone());
+        Some(said)
     }
 }
 
-/// What the file at `file` says, taken only where the user `owner`
-/// owns it and its folder: the machines the node may stop, and how
-/// many it lets stand started for what the placers' lists lack.
-pub(super) fn taken_as(file: &Path, owner: u32) -> (Armed, Option<usize>) {
-    (armed_as(file, owner), None)
+/// What the file at [`ARMED_AT`] says at a look, taken only as
+/// root's: the machines the node may stop, and how many it lets
+/// stand started for what the placers' lists lack.
+pub(super) async fn read() -> (Armed, Option<usize>) {
+    let read = tokio::task::spawn_blocking(|| taken_as(Path::new(ARMED_AT), ROOT));
+    let unread = |error: tokio::task::JoinError| (Armed::Untaken(error.to_string()), None);
+    read.await.unwrap_or_else(unread)
 }
 
-/// `machines` as the readings of a node read them that root's file
-/// lets start `lists` machines for the placers' lists.
+/// What the file at `file` says, taken only where the user `owner`
+/// owns it and its folder, root but for a test, which can lay
+/// nothing as root: the machines the node may stop, and how many
+/// it lets stand started for what the placers' lists lack, none
+/// where no line of it says or it isn't taken.
+pub(super) fn taken_as(file: &Path, owner: u32) -> (Armed, Option<usize>) {
+    let said = match text_of(file, owner) {
+        Ok(None) => return (Armed::Off, None),
+        Ok(Some(text)) => named(&text),
+        Err(why) => Err(why),
+    };
+    match said {
+        Ok((names, lists)) => (Armed::On(names), lists),
+        Err(why) => (Armed::Untaken(why), None),
+    }
+}
+
+/// `machines` as the readings of a node take them that root's file
+/// lets start `lists` machines for the placers' lists: where it
+/// lets none, no line of it saying, each without the list it says
+/// ([`crate::facts::RunsListed`]), so no reading asks at once for
+/// what a list lacks and the node starts as it did before any
+/// machine said one. What a look passes is read before this, and
+/// keeps each machine a list names whatever the file says.
 pub(super) fn read_by(
-    machines: Vec<crate::facts::Machine>,
-    _lists: Option<usize>,
+    mut machines: Vec<crate::facts::Machine>,
+    lists: Option<usize>,
 ) -> Vec<crate::facts::Machine> {
+    if lists.is_none() {
+        for one in &mut machines {
+            one.runs_listed = None;
+        }
+    }
     machines
 }
 
-/// What the file at `file` says, taken only as root's.
+/// What the file at `file` says of machines, taken only as root's,
+/// as the cases ask it.
+#[cfg(test)]
 pub(super) fn armed(file: &Path) -> Armed {
     armed_as(file, ROOT)
 }
 
-/// What the file at `file` says, taken only where the user `owner`
-/// owns it and its folder: root, but for a test, which can lay
-/// nothing as root.
+/// What the file at `file` says of machines, taken only where the
+/// user `owner` owns it and its folder, as the cases ask it.
+#[cfg(test)]
 pub(super) fn armed_as(file: &Path, owner: u32) -> Armed {
-    match text_of(file, owner) {
-        Ok(None) => Armed::Off,
-        Ok(Some(text)) => named(&text).map_or_else(Armed::Untaken, Armed::On),
-        Err(why) => Armed::Untaken(why),
-    }
+    taken_as(file, owner).0
 }
 
 /// The text of `file` where `owner` owns it and its folder and no
@@ -287,22 +354,44 @@ fn outside(said: &str) -> Result<Outside, String> {
     })
 }
 
-/// The machines `text` names, or why it isn't taken: [`ARMED`] on
+/// How many machines a line whose first word is [`LISTS`] lets
+/// stand started for the placers' lists, `said` being its words
+/// after that one: none where they aren't one word of digits, and
+/// the line is then a machine's as any other.
+fn lists_most(said: &str) -> Option<Result<usize, String>> {
+    if said.is_empty() || !said.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let most = said.parse::<usize>().ok();
+    Some(most.filter(|most| *most <= NAMED_MOST).ok_or_else(|| {
+        format!("its line `{LISTS}` lets more than {NAMED_MOST} machines stand started")
+    }))
+}
+
+/// The machines `text` names and how many it lets stand started
+/// for the placers' lists, or why it isn't taken: [`ARMED`] on
 /// its first line, then a line a machine, the last line ended or
 /// not: a name that could be a machine's, alone or with a place
 /// and an asker after it ([`outside`]). A machine named twice is
-/// taken as its last line says.
-fn named(text: &str) -> Result<May, String> {
+/// taken as its last line says. A line [`LISTS`] and one word of
+/// digits after it names no machine ([`lists_most`]), and the last
+/// such line is the one taken.
+fn named(text: &str) -> Result<(May, Option<usize>), String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
     if lines.next() != Some(ARMED) {
         return Err(format!("its first line reads another word than {ARMED}"));
     }
-    let mut names = May::new();
+    let (mut names, mut lists) = (May::new(), None);
     for line in lines {
         let (name, said) = match line.split_once(' ') {
             Some((name, said)) => (name, Some(said)),
             None => (line, None),
         };
+        let most = said.filter(|_| name == LISTS).and_then(lists_most);
+        if let Some(most) = most {
+            lists = Some(most?);
+            continue;
+        }
         if !names_a_machine(name) {
             return Err("a line of it could be no machine's name".to_owned());
         }
@@ -311,5 +400,5 @@ fn named(text: &str) -> Result<May, String> {
             return Err(format!("it names more than {NAMED_MOST} machines"));
         }
     }
-    Ok(names)
+    Ok((names, lists))
 }

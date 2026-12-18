@@ -38,7 +38,7 @@ use tokio::time::Instant;
 
 use super::super::{Shared, rests};
 use super::acts::{ASKED_AGAIN_AFTER, Acting};
-use super::armed::May;
+use super::armed::{self, May};
 use super::left;
 use super::listing::Lists;
 use super::starts::{By, SETTLES_WITHIN, Starting, to_start};
@@ -107,6 +107,7 @@ struct Asked {
     started: BTreeMap<String, Instant>,
     for_lists: BTreeSet<String>,
     unlisted: BTreeMap<String, Instant>,
+    standing: BTreeMap<String, Instant>,
 }
 
 impl Asks {
@@ -131,6 +132,7 @@ impl Asks {
         asked.asking.remove(machine);
         if asked.for_lists.remove(machine) && well {
             asked.unlisted.insert(machine.to_owned(), now);
+            asked.standing.insert(machine.to_owned(), now);
         }
         let ended = if well {
             &mut asked.started
@@ -171,6 +173,25 @@ impl Asks {
             now.saturating_duration_since(*ended) < FORGOTTEN_AFTER && !done(machine)
         });
         asked.for_lists.len().saturating_add(asked.unlisted.len())
+    }
+
+    /// How many machines asked started for the placers' lists stand
+    /// started at `now`, listed or not: those under way, and those
+    /// that ended well and don't read `stopped` again. One that
+    /// reads stopped is let go once [`SETTLES_WITHIN`] is past, the
+    /// record of a machine just started saying its last stop until
+    /// it links; one this node holds no record of, where `stopped`
+    /// says nothing, once [`FORGOTTEN_AFTER`] is.
+    pub(super) fn standing(&self, now: Instant, stopped: impl Fn(&str) -> Option<bool>) -> usize {
+        let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.standing.retain(|machine, ended| {
+            let since = now.saturating_duration_since(*ended);
+            match stopped(machine) {
+                Some(stopped) => !stopped || since < SETTLES_WITHIN,
+                None => since < FORGOTTEN_AFTER,
+            }
+        });
+        asked.for_lists.len().saturating_add(asked.standing.len())
     }
 }
 
@@ -255,7 +276,7 @@ impl<S: Store> Shared<S> {
         held: (&Acting, &mut Starting),
         folder: &Path,
     ) {
-        let machines = self.as_heard(self.machines());
+        let machines = armed::read_by(self.as_heard(self.machines()), held.1.lists);
         let sessions = self.lock().state.sessions();
         let reading = balance::read(&machines, &sessions, Timestamp::now());
         self.starts_at_need(&reading, may, held, folder).await;
@@ -270,7 +291,8 @@ impl<S: Store> Shared<S> {
     /// way (`stopping`). Where the reading asks at once for what
     /// the placers' lists lack, a look's start so ended is one
     /// machine out and holds back no other, and no more are asked
-    /// than may stand named by no list ([`Lists::spare`]). Each
+    /// than may stand named by no list or root's file lets stand
+    /// started for the lists ([`Lists::spare`]). Each
     /// asking is begun here and ends by itself, its line kept in
     /// `folder`.
     pub(super) async fn starts_at_need(
@@ -294,7 +316,8 @@ impl<S: Store> Shared<S> {
         }
         let out = (starting.asks).out(now, |one| settled(one, pack, &others));
         let wanted = wanted.saturating_sub(out.saturating_add(usize::from(settling)));
-        let spare = |lists: &Lists| lists.spare(&starting.asks, now, settling);
+        let most = starting.lists.unwrap_or(0);
+        let spare = |lists: &Lists| lists.spare(&starting.asks, now, settling, most).least();
         let wanted = lists
             .as_ref()
             .map_or(wanted, |lists| wanted.min(spare(lists)));
