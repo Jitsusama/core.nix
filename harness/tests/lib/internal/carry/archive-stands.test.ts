@@ -335,11 +335,15 @@ describe("a file under the archive's name of another size than its done file giv
 		expect(earlierLaid(from), "the earlier carry's file was laid").toBe(false);
 	});
 
-	// A done file from before sizes were said gives nothing to hold a
-	// standing file to, so one is taken by its name alone, as it was.
-	it("is laid as the archive where its done file gives the archive no size", async () => {
+	// A done file from before sizes were said says no stamp either
+	// (archive-stamped.test.ts), and so gives nothing to hold a
+	// standing file to: one is taken by its name alone, as it was.
+	it("is laid as the archive where its done file gives the archive no size and no stamp", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
-		doneAnew(from, ({ sizes: _sizes, ...done }) => done);
+		doneAnew(from, ({ sizes: _sizes, scratch, ...done }) => {
+			const { stamp: _stamp, ...said } = scratch as Record<string, unknown>;
+			return { ...done, scratch: said };
+		});
 		earlierAt(from);
 		const clock = fakeClock();
 
