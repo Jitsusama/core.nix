@@ -2252,7 +2252,11 @@ The lines are:
     with the word as it was said and wakes no session, and a parked
     session's holder there wakes it for none of them. A far end from
     before `no_turn` keeps only the fields it knows, so there the
-    words take a turn as any do. A steer may be heard ahead of the
+    words take a turn as any do. Words that claim the person lose the
+    field at the socket that takes their steer (The Socket), so a far
+    end meets it on such words only where a node from before this
+    handed them on, and drops it there, its log counting it. A steer
+    may be heard ahead of the
     shares said before it, where nothing said between them keeps its
     place (see `Machine`), and an end pacing what it shares sends one
     ahead of the files it has yet to send (see `Want`). So a steer
@@ -2653,7 +2657,11 @@ The lines are:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. When a done file was written is the time it
+    wrote a refusal since. A machine another made says `timed` too of
+    a carry its node carried on that has ended: what the carry took,
+    as that node's timings keep it, in at most 768 bytes (Carrying a
+    Quest, How Long Each Act Took).
+    When a done file was written is the time it
     says, its `at`, where it names the session it is filed as and that
     time is no more than two seconds ahead of this machine's clock;
     one saying no such time, as an older harness writes it, was

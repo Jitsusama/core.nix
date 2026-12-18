@@ -2,7 +2,9 @@
 //! reads the clock, finds its machine's timings and its quests' scratch
 //! folders, and prints, so only this shows that the hour's carries it
 //! keeps and those a machine it made laid for it are said as one line
-//! and a line a move, and that an hour with none prints nothing.
+//! and a line a move, that an hour with none prints nothing, and that
+//! a carry a machine it made told its node of is said from the folder
+//! that node keeps what it is told in.
 
 use std::fs;
 use std::path::Path;
@@ -49,6 +51,25 @@ fn held(home: &Path, own: &Value, laid: &Value) {
         .join("outbox.from-skiff");
     fs::create_dir_all(&taken).expect("where skiff's outbox lands");
     fs::write(taken.join("carried.jsonl"), format!("{laid}\n")).expect("the file it laid");
+}
+
+/// Lays under `home`, where kestrel's node keeps what each machine
+/// told it of its carries, what skiff's told of the carry of
+/// `session` to tern, of a quest skiff began, asked `minutes` ago:
+/// the carry's line with what [`line`] says it took.
+fn told(home: &Path, session: &str, minutes: i64) {
+    let carried = line("skiff", "node@skiff", session, minutes);
+    let asked = &carried["sessions"][0]["asked"];
+    let said = json!([{
+        "at": asked, "by": "node@skiff", "session": session, "address": "7WRKR1",
+        "quest": "QEST-20261128-LAGOON", "from": "skiff", "to": "tern", "left": true,
+        "timed": {
+            "ms": carried["ms"], "steps": carried["steps"], "asked": asked,
+        },
+    }]);
+    let claims = home.join("state").join("claims");
+    fs::create_dir_all(&claims).expect("where what machines told is kept");
+    fs::write(claims.join("skiff.carries"), said.to_string()).expect("what skiff told");
 }
 
 /// What `mycelium timings --moves` prints of the last `hours` on the
@@ -117,6 +138,40 @@ fn the_hours_moves_are_said_in_one_line_and_a_line_a_move() {
             && lines[2].ends_with(" end=ok by=software landed=unknown"),
         "the move the machine it made laid: {}",
         lines[2]
+    );
+}
+
+// A quest a made machine began sends no outbox home, so its carry
+// to the machine beside it is said only by what its node told.
+#[test]
+fn a_move_a_made_machines_node_told_of_is_said() {
+    let home = tempfile::tempdir().expect("a folder");
+    held(
+        home.path(),
+        &line("kestrel", "7KX2QD", "01b2", 150),
+        &line("skiff", "node@skiff", "01b3", 90),
+    );
+    told(home.path(), "01b4", 10);
+
+    let lines = lines(&asked(home.path(), "1"));
+
+    assert_eq!(
+        lines.len(),
+        2,
+        "one line of the hour, then the move skiff's node told of: {lines:?}"
+    );
+    assert_eq!(
+        lines[0],
+        "1 move in the last hour, 1 begun by software and 0 asked: median 40.8 s, slowest \
+         40.8 s (QEST-20261128-LAGOON skiff to tern, its answer 32.0 s); 0 whole, 0 not, 1 not \
+         known",
+        "the hour's line counts it"
+    );
+    assert!(
+        lines[1].starts_with("clock kind=move of=01b4 at=")
+            && lines[1].ends_with(" end=ok by=software landed=unknown"),
+        "and its own line says it ran where it went: {}",
+        lines[1]
     );
 }
 

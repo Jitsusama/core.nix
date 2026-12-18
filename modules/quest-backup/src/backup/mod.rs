@@ -589,7 +589,7 @@ fn summarize(previous: &BTreeMap<String, String>, current: &BTreeMap<String, Str
         .iter()
         .filter(|(path, blob)| previous.get(*path).is_some_and(|before| before != *blob))
         .count();
-    format!("back up quest records: {added} added, {changed} changed, {removed} removed")
+    format!("back up hypha records: {added} added, {changed} changed, {removed} removed")
 }
 
 /// The bundles that wait for Joel to be away, the sign of him that holds

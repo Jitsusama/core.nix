@@ -14,7 +14,9 @@ so its person may answer it from their list, but for a gate its
 guard keeps to its session's window, whose row offers no choice.
 And whose a panel is: it comes down once the call that asked is
 stopped, and an approval stands in its session's list until then,
-for its session to take back (`panel-standing.ts`). And its
+for its session to take back, and is told to a call that may move
+to the background, so its job says what it waits on
+(`panel-standing.ts`). And its
 person's to clear from their list, giving no yes and no no, where
 its asker names what clears it: the panel comes down as a cancel
 does and its asker tells the call it was cleared, which grants

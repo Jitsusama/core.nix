@@ -473,7 +473,7 @@ describe("a queued git in a folder with no git at or above it", () => {
 });
 
 /**
- * World's push gate's lines, word for word as its program
+ * Wharf's push gate's lines, word for word as its program
  * (world-push-gate 0.1.0) says them; a gate that changes its words
  * changes these.
  */
@@ -503,7 +503,7 @@ function gatedPush(waits: string, goes: string) {
 	]);
 }
 
-describe("World's push gate's turn", () => {
+describe("Wharf's push gate's turn", () => {
 	it.each([
 		["its turn came", GATE.came],
 		["it gave up waiting", GATE.gaveUp],
@@ -515,7 +515,7 @@ describe("World's push gate's turn", () => {
 			EXIT_TIMED_OUT,
 		);
 		expect(result.stderr, "the run and the wait are said apart").toMatch(
-			/timed out after running 600 ms, besides waiting its turn at World's push gate for \d/,
+			/timed out after running 600 ms, besides waiting its turn at a heavy checkout's push gate for \d/,
 		);
 		expect(result.stdout).not.toContain("sent");
 	});

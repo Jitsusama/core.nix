@@ -10,17 +10,11 @@
 
 // How long a message heard may take to judge.
 import { JUDGE_MS } from "../../../lib/classifier/jev.ts";
-import { hosted } from "../../../lib/core/session/index.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { singleFlight } from "../../../lib/internal/process/single-flight.ts";
 import { lastRun, restingLine } from "../../../lib/internal/session/ending.ts";
 import { firstPromptPending } from "../../../lib/internal/session/first-prompt.ts";
-import {
-	askWake,
-	askWakeForMessage,
-	isParked,
-	parkedSessions,
-} from "../../../lib/internal/session/park.ts";
+import { askWake, isParked } from "../../../lib/internal/session/park.ts";
 import { settledWithin } from "../../../lib/internal/settled.ts";
 import {
 	attend,
@@ -70,11 +64,7 @@ import { isUnread, type Unread } from "../../../lib/mesh/message-file.ts";
 import { answeredByName, namedAmong } from "../../../lib/mesh/named-answer.ts";
 import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { ASK_AGAIN_MS, shortAgain } from "../../../lib/mesh/owed.ts";
-import {
-	parkedAmong,
-	wakeForCarriedIn,
-	wakeSteered,
-} from "../../../lib/mesh/parked.ts";
+import { wakeSteered } from "../../../lib/mesh/parked.ts";
 import {
 	joinRefused,
 	MOST_GROUPS,
@@ -98,6 +88,7 @@ import {
 import { dayOf, readEachOff } from "../../../lib/mesh/transport.ts";
 import { CATCH_UP_FAILED, NOTED } from "../delivery.ts";
 import { takenAtNextLook } from "../steer.ts";
+import { createElsewhere } from "./elsewhere.ts";
 import type { Handing } from "./handing.ts";
 import { hearLanding, landingConcern } from "./landing-heard.ts";
 import {
@@ -117,28 +108,8 @@ import {
 	vouchedSince,
 } from "./vouched.ts";
 
-/** Wakes kept to tell a later ask from a first, before they are let go. */
-const MOST_ASKED = 1000;
-
 /** Questions kept as answered, and messages as read for what they name, before they are let go. */
 const MOST_NAMED_KEPT = 1000;
-
-/**
- * The parked peers each message carried in was asked to wake, by any
- * hearing in this process: every running peer judges every arrival, and
- * a host runs many, whose holder would otherwise be asked the same wake
- * once a conversation.
- */
-const askedWakes = new Set<string>();
-
-/** Ask `session`'s holder to wake it for `messageId`, once a process. */
-function askWakeOnce(session: string, messageId: string): void {
-	const asked = `${session} ${messageId}`;
-	if (askedWakes.has(asked)) return;
-	askWakeForMessage(session, messageId);
-	if (askedWakes.size >= MOST_ASKED) askedWakes.clear();
-	askedWakes.add(asked);
-}
 
 /**
  * What a start's catch-up holds the read front with while it lists, an
@@ -161,6 +132,8 @@ interface Untaken {
 
 /** How this peer hears and routes what reaches it. */
 export function createHearing(m: MeshState, f: Handing) {
+	// What each landing is to the other peers here (elsewhere.ts).
+	const elsewhere = createElsewhere(m);
 	/**
 	 * The run end whose `Blocked:` or `Waiting:` line last woke this peer:
 	 * one wake a resting run, so news after it waits for a run to rest again.
@@ -606,6 +579,12 @@ export function createHearing(m: MeshState, f: Handing) {
 	 */
 	const take = (id: string, how = m.asWrittenNow): Message | undefined => {
 		if (!claim(id)) return undefined;
+		// Nobody's here by its name: passed by unread, and let go where the
+		// catch-up held it, as one read and found another's is below.
+		if (elsewhere.isNobodysHere(id)) {
+			if (heldUnread.delete(id)) letGo([id]);
+			return undefined;
+		}
 		// As it lies, since route asks the node to vouch for one under a
 		// receptor's name; until then it ends no hold and answers nothing.
 		const read = how(id);
@@ -808,7 +787,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		// running here. Not held to this peer's catch-up mark, since mail
 		// carried in late keeps its sender's older stamp: the parked peer's
 		// own marker passes over what it read, and the clock what lapsed.
-		if (message) wakeForElsewhere(message);
+		if (message) elsewhere.wakeFor(message);
 		// A landing said on any machine is kept as said, read or routed or not.
 		if (message) hearLanding(m, message);
 		// A hold this peer waits on can end in a message to a group it does
@@ -1131,6 +1110,7 @@ export function createHearing(m: MeshState, f: Handing) {
 	 * Every peer is listed once, off the thread, for each step that asks.
 	 */
 	const lookAround = async () => {
+		elsewhere.lookedAround();
 		const everyone = await m.presences.listed();
 		await countLive(everyone);
 		// Neither step, nor this session's inboxes, holds back another
@@ -1141,36 +1121,6 @@ export function createHearing(m: MeshState, f: Handing) {
 		// A parked peer told to close or carry is started again to do it.
 		if (m.paths.steer !== undefined) {
 			await wakeSteered(everyone, m.paths.steer, isParked, askWake);
-		}
-	};
-
-	/**
-	 * Wakes the parked peers here that a message carried in gives a turn.
-	 * It takes a peer running here to hear it land. On a machine whose
-	 * every session is parked nothing here hears it: that waits on the
-	 * node writing the wake as it carries the message in (KP0L6A's
-	 * mycelium change), and until then on the machine's next start.
-	 */
-	const wakeForElsewhere = (message: Message) => {
-		try {
-			wakeForCarriedIn(
-				message,
-				// A plain pi lists the markers and stats each parked peer's
-				// file; a host answers every presence from memory.
-				parkedAmong(
-					m.presences,
-					hosted() === undefined ? () => parkedSessions() : undefined,
-				),
-				// Kept parses, a stat a file (a host's mirror on a host).
-				() => m.presences.all(),
-				(id) => m.transport.read(id),
-				isParked,
-				askWakeOnce,
-				(addresses) => m.transport.lastRead(addresses),
-			);
-		} catch {
-			// Every running peer judges this arrival, so another may wake for
-			// it; unwoken, it is read at the parked peer's next start.
 		}
 	};
 

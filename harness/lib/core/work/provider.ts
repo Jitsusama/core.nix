@@ -6,7 +6,7 @@
  * documented as "built-ins live at 100; downstream
  * specialisations use smaller numbers to take over". The other
  * took the largest, documented as "higher-priority providers are
- * consulted first". Both downstream World providers were correct
+ * consulted first". Both downstream providers were correct
  * under their own broker while holding the same constant name at
  * 50 and at 100.
  *

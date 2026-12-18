@@ -41,18 +41,17 @@ pub use turns::ask_no_turn;
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
-/// `now` sends words into the turn under way, rather than after it,
-/// `no_turn` has them read with the next and take none ([`turns`]), and
-/// `by` and `why` say who ordered an orchestrator's carry and for what,
-/// `by` alone the program that wrote a steer from the machine
-/// ([`MACHINE`]), and `takes` and `bulk` what the node that tells an
-/// ordered carry lays of the machine it goes to ([`node_lays`]). An answer's
-/// `raised` is written beside them ([`answering::keep_showing`]), and
-/// who asked, which only the node lays, once it proved it
-/// ([`Steer::asked_by`]).
-const FIELDS: [&str; 16] = [
+/// `now` sends words into the turn under way, rather than after it, `no_turn`
+/// has them read with the next and take none, and is kept on no words that claim
+/// the person ([`turns`]), `cleared` clears an answer's ask and gives nothing, and `by`
+/// and `why` say who ordered an orchestrator's carry and for what, `by` alone the program
+/// that wrote a steer from the machine ([`MACHINE`]), and `takes` and `bulk` what the node
+/// that tells an ordered carry lays of the machine it goes to ([`node_lays`]).
+/// An answer's `raised` is written beside them ([`answering::keep_showing`]),
+/// and who asked, which only the node lays, once it proved it ([`Steer::asked_by`]).
+const FIELDS: [&str; 17] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
-    TAKES, BULK, "no_turn",
+    TAKES, BULK, "no_turn", "cleared",
 ];
 
 /// The stages that end a talk; after one, nothing more is followed.
@@ -104,9 +103,9 @@ impl Steer {
             .filter_map(|field| Some(((*field).to_owned(), said.get(*field)?.clone())))
             .collect();
         answering::keep_showing(said, &mut body);
+        turns::keep_the_persons(&mut body);
         // What only its node lays, an asker's word of it passed over.
-        let an_order = body.get("act").and_then(Value::as_str) == Some(ordered::ACT);
-        node_lays::passed_over(&mut body, an_order);
+        node_lays::passed_over(&mut body);
         let text = body.get("text").and_then(Value::as_str).unwrap_or("");
         let act = body.get("act").and_then(Value::as_str);
         if act.is_some_and(|act| act != WAKE && !ACTS.contains(&act)) {
@@ -767,6 +766,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 mod tests {
     mod again;
     mod asleep;
+    mod cleared;
     mod laid;
     mod no_turn;
     mod sends_parts;

@@ -1,7 +1,7 @@
 /**
- * The class a walk of World's objects carries to World's push gate.
+ * The class a walk of a heavy checkout's objects carries to its push gate.
  *
- * The gate, a pre-push hook taking pushes of World one at a time, ranks
+ * The gate, a pre-push hook taking pushes of a heavy checkout one at a time, ranks
  * the commands waiting on it by `WORLD_PUSH_CLASS`: 0 soonest, then 1,
  * then 2, and a command without one as 2. The queue gives the same
  * commands their turns before the gate sees them, so it reads the same
@@ -15,13 +15,13 @@ import type { Where } from "./heavy-walks.ts";
 import { markedStepsOf, valuesAtSteps } from "./step-variable.ts";
 import { heavyWalkSteps } from "./walk-steps.ts";
 
-/** A class World's push gate ranks by: 0 soonest, then 1, then 2. */
+/** A class a heavy checkout's push gate ranks by: 0 soonest, then 1, then 2. */
 export type PushClass = 0 | 1 | 2;
 
 /** The class of a walk that carries none, or one the gate can't read. */
 export const LAST_PUSH_CLASS: PushClass = 2;
 
-/** The variable a command sets to give World's push gate its class. */
+/** The variable a command sets to give a heavy checkout's push gate its class. */
 export const PUSH_CLASS_VARIABLE = "WORLD_PUSH_CLASS";
 
 /** Each value of {@link PUSH_CLASS_VARIABLE} the gate reads, as its class. */
@@ -31,7 +31,7 @@ const CLASSES: ReadonlyMap<string, PushClass> = new Map([
 	["2", 2],
 ]);
 
-/** Whether a value is a class World's push gate ranks by. */
+/** Whether a value is a class a heavy checkout's push gate ranks by. */
 export function isPushClass(value: unknown): value is PushClass {
 	return value === 0 || value === 1 || value === 2;
 }
@@ -48,7 +48,7 @@ export function pushClassOfJob(job: {
 }
 
 /**
- * The soonest class any of a command's walks of World's objects is
+ * The soonest class any of a command's walks of a heavy checkout's objects is
  * given, since the whole command waits for one turn before its first
  * walk starts and every walk after it runs on that turn: a push given
  * class 0 after a fetch that has none waits as class 0. A walk's class

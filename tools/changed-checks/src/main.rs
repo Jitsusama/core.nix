@@ -303,7 +303,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     match sent::elsewhere(options, &root, &base, &system).map_err(broke)? {
         Went::Ended(0) => return Ok(()),
         Went::Ended(code) => return Err(Failure::passed(code, "the run sent elsewhere failed")),
-        Went::TurnedAway(ended) | Went::Held(ended) => return Err(ended),
+        Went::TurnedAway(ended) | Went::Held(ended) | Went::Unsent(ended) => return Err(ended),
         Went::Nowhere => {}
     }
     // Asked to, or the far side's run, which runs where it was sent.
@@ -333,18 +333,13 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     }
     // The far side's runs share a builder made for them; this machine's
     // take turns (`turn.rs` says why).
-    let _turn =
-        if env::var_os(HERE).is_none() {
-            let lock = cache().join("changed-checks/evaluating-here.lock");
-            Some(turn::taken(&lock, || {
-            eprintln!(
-                "changed-checks: another run evaluates on this machine, so this waits its turn"
-            );
-        })
-        .map_err(broke)?)
-        } else {
-            None
-        };
+    // One that waited is asked again whether the machine holds sessions.
+    let _turn = if env::var_os(HERE).is_none() {
+        let lock = cache().join("changed-checks/evaluating-here.lock");
+        Some(sent::turn_here(&lock)?)
+    } else {
+        None
+    };
     let held = lands::beside(quarantine::on_main(&root, ORIGIN_MAIN), &root, ORIGIN_MAIN);
     let mut noted = Run::new(&base, &system);
     noted.aged(runs::committed(&root));

@@ -15,8 +15,10 @@
 //! than looks cost one reading a look.
 
 use std::fs;
+use std::path::Path;
 use std::time::SystemTime;
 
+use super::super::moved::writing;
 use super::{Gifts, Places};
 
 /// The file in this machine's state that its gifts are held by a
@@ -98,12 +100,24 @@ impl Places {
 }
 
 impl Gifts {
+    /// The gifts of the state `state`, held by the lock on `lock`
+    /// from now until this drops: no look of this process is
+    /// answered of a mark of that state from memory meanwhile
+    /// ([`writing`]), since what their holder writes it may ask of
+    /// at once, before any watch has told of it.
+    pub(super) fn held(lock: fs::File, state: &Path) -> Self {
+        Self(lock, writing(state))
+    }
+
     /// Says that the gifts moved now, to every look that reads when
     /// they last did ([`Looks::next`]): said while they are held
     /// still, so two that hold them one after the other say two
     /// times in their order. A time that can't be set leaves the
-    /// gift to the tenth look.
+    /// gift to the tenth look. Said once, as they are let go, and
+    /// with it every look of this process forgets what it
+    /// remembers of the marks.
     pub(super) fn moved(&self) {
         let _ = self.0.set_modified(SystemTime::now());
+        self.1.written();
     }
 }

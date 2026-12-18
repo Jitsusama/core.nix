@@ -107,9 +107,10 @@ pub enum Heard {
     /// The talks waiting in each session's inbox, all of them, as one
     /// lands or is taken (inboxes.rs).
     Inboxes(HashMap<String, Vec<Talk>>),
-    /// Joel puts off the want known so (wants.rs's `known`), which sums
-    /// so (its `sum`), at this moment in milliseconds, for an hour.
-    PutOffWant(String, String, u128),
+    /// Joel's Not Now on the want known so (wants.rs's `known`), which
+    /// sums so (its `sum`), at this moment in milliseconds, and what it
+    /// means: put off for an hour, saved for later, or brought back.
+    PutOffWant(String, String, u128, wants::NotNow),
     /// Joel answered what the session at this address asks while it is
     /// unheard, or while the node wouldn't hand its session the answer
     /// (unreached.rs), with this answer, at this moment in
@@ -648,6 +649,10 @@ impl Inputs {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
+        // Which asks kept he answered, read before any leaves, and only
+        // where one is saved for later, which then says how it left.
+        let saves = self.put_off.saves();
+        let answered = saves.then(|| self.kept_wants.answered_names());
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
         // The addresses a presence names a kept ask under as held for
         // its session's wake, and whether every such session is parked.
@@ -727,6 +732,13 @@ impl Inputs {
         // one entry the machine's count hears (pained.rs).
         let lines = self.kept_wants.heard(&made, stands, ms);
         pained::say(lines, &self.kept_wants.pained());
+        // An ask saved for later is let go once none made or kept is
+        // it (wants.rs's `PutOff`), judged only by a listing read
+        // whole: until the node has said its sessions, none asks.
+        if let Some(answered) = answered.filter(|_| whole) {
+            let there = |address: &str| heard.contains_key(address);
+            self.let_saves_go(&made, &answered, there, paths);
+        }
         // What is kept under an address left out for reach is kept
         // for reach, so a yes to its gate meets the raising the
         // person answered and no other (wants/kept/unreached.rs).
@@ -818,6 +830,36 @@ impl Inputs {
         }
         self.write_kept_wants(paths);
         true
+    }
+
+    /// Lets go each ask saved for later that none of `made` or of the
+    /// asks kept is now, saying each in the journal and writing what
+    /// is left where one went; `answered` names the kept asks he
+    /// answered, and `there` says whether an address is heard.
+    fn let_saves_go(
+        &mut self,
+        made: &[Value],
+        answered: &[String],
+        there: impl Fn(&str) -> bool,
+        paths: &Paths,
+    ) {
+        let standing = made.iter().chain(self.kept_wants.records());
+        let gone = self.put_off.let_go_unasked(standing, answered, there);
+        for line in &gone {
+            eprintln!("{line}");
+        }
+        if !gone.is_empty() {
+            self.write_put_off(paths);
+        }
+    }
+
+    /// Writes what he put off beside the daemon's other files, whole;
+    /// one that can't be written is said.
+    fn write_put_off(&self, paths: &Paths) {
+        let path = paths.kept.with_file_name(wants::PUT_OFF_FILE);
+        if let Err(why) = self.put_off.write(&path) {
+            eprintln!("agents: can't keep {}: {why}", path.display());
+        }
     }
 
     /// Writes the asks kept beside the daemon's other files, where they
@@ -1103,17 +1145,14 @@ impl Inputs {
             // they did; one it no longer says is no reading.
             Heard::Starts(stood) => return took(&mut self.stood, Some(stood)),
             Heard::StartsUnheard => return took(&mut self.stood, None),
-            Heard::PutOffWant(known, sum, now) => {
-                if let Some(line) = self.put_off.put(&known, &sum, now) {
+            Heard::PutOffWant(known, sum, now, how) => {
+                for line in self.put_off.heard(how, &known, &sum, now) {
                     eprintln!("{line}");
                 }
-                let path = paths.kept.with_file_name(wants::PUT_OFF_FILE);
-                if let Err(why) = self.put_off.write(&path) {
-                    eprintln!("agents: can't keep {}: {why}", path.display());
-                }
+                self.write_put_off(paths);
                 // One whose session is unheard is told here: no presence
-                // makes its record anew to say it is put off.
-                self.kept_wants.put_off(&known);
+                // makes its record anew to say it is put off, or is not.
+                self.kept_wants.put_off(&known, how);
                 self.write_kept_wants(paths);
             }
             Heard::KeptAnswer(..)
@@ -2694,7 +2733,7 @@ pub(crate) mod tests {
             Heard::Opened(String::new(), 0),
             Heard::KeepPlaces(KeptPlaces::default()),
             Heard::FedBack(said),
-            Heard::PutOffWant(String::new(), String::new(), 0),
+            Heard::PutOffWant(String::new(), String::new(), 0, wants::NotNow::Hour),
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
             Heard::UngivenRead,
@@ -2754,8 +2793,9 @@ pub(crate) mod tests {
         let paths = paths_in(&folder);
         let mut inputs = Inputs::default();
         let (known, sum) = ("SKIFF question-1", "00000000000000a1");
+        let off = wants::NotNow::Hour;
         let _ = inputs.hear(
-            Heard::PutOffWant(known.to_owned(), sum.to_owned(), 1_000),
+            Heard::PutOffWant(known.to_owned(), sum.to_owned(), 1_000, off),
             &paths,
         );
         let kept = wants::PutOff::read(&paths.kept.with_file_name(wants::PUT_OFF_FILE), 1_000);
@@ -3387,7 +3427,8 @@ pub(crate) mod tests {
         );
         let known = stood["known"].as_str().unwrap_or_default().to_owned();
         let sum = stood["sum"].as_str().unwrap_or_default().to_owned();
-        let off = Heard::PutOffWant(known, sum, u128::try_from(NOON + 1_500).unwrap_or(0));
+        let at = u128::try_from(NOON + 1_500).unwrap_or(0);
+        let off = Heard::PutOffWant(known, sum, at, wants::NotNow::Hour);
         let _ = heard_at(&mut inputs, &paths, off, NOON + 1_500);
         let put_off = skiff_want(&inputs, NOON + 1_500).expect("the ask he put off, kept on");
         let (read, _) = wants::kept::Kept::read(&paths.kept.with_file_name(wants::kept::FILE));
@@ -3400,6 +3441,139 @@ pub(crate) mod tests {
             ),
             (&json!(true), &json!(true), true),
             "an ask he put off while its session is unheard doesn't say so, or isn't kept so"
+        );
+    }
+
+    /// What he saves for later is put off with no hour: served put off
+    /// and saved a day on, ringing for nothing, and kept so through its
+    /// session's silence and a start of the daemon. Brought back, it
+    /// needs him from the next making, and its save is said to have
+    /// left by his word. Held for an hour at most, what he had saved
+    /// stood among what needs him again an hour on, and nothing took a
+    /// put-off back, so one he brought back stayed hidden for the rest
+    /// of its hour.
+    #[test]
+    fn an_ask_he_saves_for_later_is_put_off_until_he_brings_it_back() {
+        let folder = std::env::temp_dir().join(format!("agents-saved-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let said = Heard::Sessions(json!({"records": [skiff_asking()]}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON);
+        let stood = skiff_want(&inputs, NOON).expect("the ask SKIFF makes");
+        let known = stood["known"].as_str().unwrap_or_default().to_owned();
+        let sum = stood["sum"].as_str().unwrap_or_default().to_owned();
+        let not_now = |how, ms: i64| {
+            let at = u128::try_from(ms).unwrap_or(0);
+            Heard::PutOffWant(known.clone(), sum.clone(), at, how)
+        };
+        let says = |inputs: &Inputs, ms: i64| {
+            let want = skiff_want(inputs, ms).unwrap_or_default();
+            let said = ["putOff", "later", "rings", "unheard"];
+            said.map(|part| want[part].clone())
+        };
+        let later = not_now(wants::NotNow::Later, NOON + 1_000);
+        let _ = heard_at(&mut inputs, &paths, later, NOON + 1_000);
+        let day = 24 * 3_600_000;
+        let saved = [says(&inputs, NOON + 1_000), says(&inputs, NOON + day)];
+        let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+        let _ = heard_at(&mut inputs, &paths, gone, NOON + day);
+        let unheard = says(&inputs, NOON + day);
+        let file = paths.kept.with_file_name(wants::PUT_OFF_FILE);
+        let on = u128::try_from(NOON + 2 * day).unwrap_or(0);
+        let (read, _) = wants::PutOff::read_noting(&file, on);
+        let back = not_now(wants::NotNow::Back, NOON + day + 1_000);
+        let _ = heard_at(&mut inputs, &paths, back, NOON + day + 1_000);
+        let brought = says(&inputs, NOON + day + 1_000);
+        let (after, _) = wants::PutOff::read_noting(&file, on);
+        let _ = fs::remove_dir_all(&folder);
+        let (yes, no, none) = (json!(true), json!(false), Value::Null);
+        assert_eq!(
+            (saved, unheard, brought),
+            (
+                [
+                    [yes.clone(), yes.clone(), no.clone(), none.clone()],
+                    [yes.clone(), yes.clone(), no.clone(), none.clone()]
+                ],
+                [yes.clone(), yes.clone(), no.clone(), yes.clone()],
+                [no.clone(), none, no, yes]
+            ),
+            "whether SKIFF's ask says it is put off, saved for later, ringing and unheard: \
+             as he saves it and a day on; then with its session gone; then brought back"
+        );
+        let mut alone = wants::PutOff::default();
+        let _ = alone.save(&known, &sum, 0);
+        assert_eq!(
+            (read == alone, after == wants::PutOff::default()),
+            (true, true),
+            "whether the file keeps the save a day past it, as a daemon starting then reads \
+             it, and keeps nothing once he brought the ask back"
+        );
+    }
+
+    /// A save leaves only as its ask does: once SKIFF's session, there,
+    /// asks it no more or asks something else, the save is let go, so
+    /// the same words said after need him. While the node's list is no
+    /// reading, as before it first answers, nothing is read as asked
+    /// no more.
+    #[test]
+    fn a_save_is_let_go_only_once_its_session_asks_it_no_more() {
+        let folder = std::env::temp_dir().join(format!("agents-saved-left-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let asking = |words: &str| {
+            let mut session = skiff_asking();
+            session["presence"]["wants"]["said"] = json!(words);
+            Heard::Sessions(json!({"records": [session]}))
+        };
+        let quiet = || {
+            let mut session = skiff_asking();
+            session["presence"] = json!({"addresses": ["SKIFF"]});
+            Heard::Sessions(json!({"records": [session]}))
+        };
+        // SKIFF's ask saved, then what its session says next, a moment on.
+        let then = |next: Heard| {
+            let mut inputs = Inputs::default();
+            let _ = heard_at(&mut inputs, &paths, asking("Which tide?"), NOON);
+            let stood = skiff_want(&inputs, NOON).expect("the ask SKIFF makes");
+            let known = stood["known"].as_str().unwrap_or_default().to_owned();
+            let sum = stood["sum"].as_str().unwrap_or_default().to_owned();
+            let at = u128::try_from(NOON + 1_000).unwrap_or(0);
+            let later = Heard::PutOffWant(known, sum, at, wants::NotNow::Later);
+            let _ = heard_at(&mut inputs, &paths, later, NOON + 1_000);
+            let _ = heard_at(&mut inputs, &paths, next, NOON + 2_000);
+            let _ = heard_at(&mut inputs, &paths, asking("Which tide?"), NOON + 3_000);
+            let want = skiff_want(&inputs, NOON + 3_000).unwrap_or_default();
+            (inputs.put_off.saves(), want["putOff"].clone())
+        };
+        let stood = [
+            then(asking("Which tide?")),
+            then(quiet()),
+            then(asking("Which boat?")),
+        ];
+        // A daemon just started, the node yet to say its sessions.
+        let mut started = Inputs::default();
+        let _ = started.put_off.save("SKIFF question-1", "", 0);
+        started.keep_wants(NOON, &paths);
+        let unread = started.put_off.saves();
+        let _ = heard_at(&mut started, &paths, quiet(), NOON + 1_000);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            stood,
+            [
+                (true, json!(true)),
+                (false, json!(false)),
+                (false, json!(false))
+            ],
+            "whether a save stands, and whether the ask it was of is put off as its \
+             session says it again: where that session said it on, said nothing of it, \
+             and asked something else"
+        );
+        assert_eq!(
+            (unread, started.put_off.saves()),
+            (true, false),
+            "whether a save stands before the node has said its sessions, and once it \
+             says its session there asking nothing"
         );
     }
 

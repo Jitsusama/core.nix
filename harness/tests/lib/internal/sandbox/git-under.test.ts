@@ -39,7 +39,7 @@ function diskOf(paths: readonly string[], links: readonly string[] = []): Disk {
 	};
 }
 
-/** A World node's folder: its bare repository, the trees cut from it, and a file. */
+/** A Wharf node's folder: its bare repository, the trees cut from it, and a file. */
 const WORLD = [
 	"/wharf/wharf.git/HEAD",
 	"/wharf/wharf.git/config",
@@ -159,7 +159,7 @@ describe("the git folders a working folder holds", () => {
 		expect(namedBare(grants, disk)).toEqual(["/srv/mirror.git"]);
 	});
 
-	// World's node build refuses a grant of /wharf itself, so a node
+	// Wharf's node build refuses a grant of /wharf itself, so a node
 	// names world.git only through what it grants inside: its write list
 	// (world-node-git-keeps-its-config-from-the-fence) is all this has.
 	it("keeps world.git under a node's own write grants, though /wharf is planted to lift it", () => {

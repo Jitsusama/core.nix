@@ -231,7 +231,7 @@ mod start_behind;
 mod start_unread;
 mod starter_ends;
 mod steer_surface;
-use start_unread::start_taken;
+use start_unread::{start_taken, started_at};
 mod start_refused;
 use start_refused::{
     paced_for_an_agent, refused_as_admitted, stopped_for_an_agent, unbegun_as_admitted,
@@ -2246,15 +2246,6 @@ fn placed(by: By, connected: Option<(i32, u64)>, processes: &Processes, home: &P
         By::Agent(_) => Err(format!(
             "an agent's places are those on the disk as it sees it, and {unseen}"
         )),
-    }
-}
-
-/// When the process `pid` started, in clock ticks since boot, where the
-/// machine's processes can be read; none otherwise, as on a Mac.
-fn started_at(pid: Option<i32>, processes: &Processes) -> Option<u64> {
-    match (pid, processes.kernel()) {
-        (Some(pid), Processes::Folder(procs)) => asker::started(procs, pid),
-        _ => None,
     }
 }
 
@@ -14021,9 +14012,9 @@ impl<S: Store> Shared<S> {
     /// judged it, so an agent's process on such a connection is
     /// refused as an agent's: the cause may be the node's own
     /// failed read, which its log says, and only a new connection
-    /// is read afresh. Where
-    /// the node reads no start, as on a Mac, the number is taken at
-    /// its word. And where a listing tells a machine's processes,
+    /// is read afresh. Where the kernel tells neither a start nor,
+    /// as a Mac's does, its own number for a process, the number is
+    /// taken at its word. And where a listing tells a machine's processes,
     /// as on a Mac, no fence's mark is read, so a process an agent
     /// left behind, below no pi and claimed by no session, is
     /// answered as the person there, as its carry is. A listing
@@ -14090,7 +14081,7 @@ impl<S: Store> Shared<S> {
     /// asks couldn't be told.
     async fn held_to_its_asker(&self, pid: i32) -> Result<(), String> {
         let (began, processes) = (self.client_started, self.processes.clone());
-        if began.is_none() && worker::reads_starts(&processes) {
+        if began.is_none() && start_unread::tells_apart(&processes) {
             return Err(START_UNREAD.to_owned());
         }
         tokio::task::spawn_blocking(move || worker::still_the_asker((pid, began), &processes))
@@ -15067,7 +15058,7 @@ impl<S: Store> Shared<S> {
         asked: Option<String>,
     ) -> Result<Response, Unsteered> {
         let mut steer = Steer::new(address, said)?;
-        steer.seen(said, checked)?;
+        steer.taken(said, checked, asked.as_deref())?;
         // The person's words and acts are kept, and go with a talk, so
         // whether they were taken up and answered is its session's own
         // word; a park, which carries nothing else, is kept without one.
@@ -15138,7 +15129,7 @@ impl<S: Store> Shared<S> {
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
-                self.keep_told(&steer, &machine, unopened, person);
+                self.steer_told(&steer, &machine, unopened, (person, asked.is_some()));
             }
             return steered.map_err(Unsteered::from);
         }
@@ -15154,7 +15145,7 @@ impl<S: Store> Shared<S> {
         self.told_carry_may_go(&steer, said, &sessions).await?;
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
-        self.keep_told(&steer, &machine, None, person);
+        self.steer_told(&steer, &machine, None, (person, surface.is_some()));
         let carries_on = beside.is_some();
         if let Some(beside) = beside {
             self.carry_beside_on(beside, began);

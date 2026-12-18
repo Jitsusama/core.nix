@@ -282,6 +282,28 @@ def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> N
             ],
             "rest": {"rows": 0, "blocks": 0},
         },
+        "trees": {
+            "blocks": 950,
+            "most": [
+                {"tree": "log", "blocks": 600},
+                {"tree": "subvolume 257", "blocks": 290},
+                {"tree": "extent", "blocks": 50},
+                {"tree": "checksum", "blocks": 10},
+            ],
+            "rest": {"rows": 0, "blocks": 0},
+        },
+        "makers": {
+            "blocks": 950,
+            "most": [
+                {"cgroup": "/agents.slice", "command": "pi", "blocks": 600},
+                {"cgroup": "/build.slice", "command": None, "blocks": 200},
+                {"cgroup": "/build.slice", "command": "nix-daemon", "blocks": 90},
+                {"cgroup": "/", "command": "kworker", "blocks": 50},
+                {"cgroup": None, "command": None, "blocks": 6},
+                {"cgroup": "/agents.slice", "command": forged, "blocks": 4},
+            ],
+            "rest": {"rows": 0, "blocks": 0},
+        },
         "again": {
             "blocks": 65,
             "most": [
@@ -322,6 +344,14 @@ def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> N
     assert isinstance(syncs, dict), syncs
     assert len(syncs["syncs"]["most"]) == NAMED, syncs
     assert syncs["syncs"]["rest"] == {"rows": 2, "syncs": 3}, syncs
+    # One tree copied by more makers than a list names is still summed whole by tree: on
+    # a laptop a fifth of the copies fell among the rows no list named.
+    spread = "".join(f"@copied[2, false, {agents}, c{place:02}]: 1\n" for place in range(NAMED + 2))
+    whole = lay(program, root, before, dirtied, spread)["index"]
+    assert isinstance(whole, dict), whole
+    assert whole["copied"]["rest"] == {"rows": 2, "blocks": 2}, whole
+    assert whole["trees"]["most"] == [{"tree": "extent", "blocks": NAMED + 2}], whole
+    assert whole["trees"]["rest"] == {"rows": 0, "blocks": 0}, whole
 
 
 def what_it_cant_do_fails_and_prints_no_file(program: str, here: Path) -> None:

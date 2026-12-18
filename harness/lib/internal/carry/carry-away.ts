@@ -112,7 +112,12 @@ import {
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch, timedAs } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
-import { heldBackWith, packedInOrder, packsTogether } from "./trees-packed.ts";
+import {
+	heldBackWith,
+	packedAtOnce,
+	packedInOrder,
+	packsTogether,
+} from "./trees-packed.ts";
 import {
 	type StandingCarried,
 	type StandingHandover,
@@ -601,6 +606,7 @@ async function stageTrees(
 		() => packsTogether(room),
 		pack,
 		(one) => untilRefused && one.kind === "refused",
+		packedAtOnce(paths),
 	);
 	if (trees.some((one) => one.kind === "refused")) watch.fail("tree");
 	return trees;

@@ -43,11 +43,13 @@ import {
 	loadPackageConfig,
 } from "../../lib/internal/config/loader.ts";
 import { idleTools } from "./idle.ts";
+import { type Project, serversKnownHere } from "./known.ts";
 import { type LaidNames, laidNames } from "./laid-names.ts";
 import { loadable, loadableIndex, namedIn } from "./loadable.ts";
 import { changes, narrowed, narrowedSaid } from "./narrowed.ts";
 import {
 	serversRegistered,
+	serversThatCanReturn,
 	serversTheSessionHad,
 	untilServersReturn,
 } from "./servers.ts";
@@ -117,6 +119,20 @@ async function loadoutPlaces(): Promise<LoadoutSettings> {
 /** The package config section this extension reads. */
 const LOADOUT_SLUG = "loadout";
 
+/**
+ * Whether pi trusts the project `ctx` works in; `undefined` where it
+ * can't say, as a context from before pi asked, or a stale one, can't.
+ */
+function trusts(
+	ctx: { isProjectTrusted?: () => boolean } | undefined,
+): boolean | undefined {
+	try {
+		return ctx?.isProjectTrusted?.();
+	} catch {
+		return undefined;
+	}
+}
+
 /** What a test gives in place of the machine's own. */
 interface LoadoutOptions {
 	/** Names each skill as the prompt says it (laid-names.ts). */
@@ -142,7 +158,10 @@ export default function loadoutWorkflow(
 	pi.on("before_agent_start", async (event, ctx) => {
 		if (!waited) {
 			waited = true;
-			await serversBack(ctx?.sessionManager?.getBranch?.() ?? []);
+			await serversBack(ctx?.sessionManager?.getBranch?.() ?? [], {
+				cwd: ctx?.cwd ?? event.systemPromptOptions?.cwd,
+				trusted: trusts(ctx),
+			});
 		}
 		// pi offers every tool's snippet and rules here, declared or not.
 		// A tool placed elsewhere is left out of the index, though
@@ -169,12 +188,19 @@ export default function loadoutWorkflow(
 	});
 
 	/**
-	 * Wait for the MCP servers the branch had before this runtime. This
+	 * Wait for the MCP servers the branch had before this runtime, those
+	 * of them this pi has been given: one it hasn't can't come back, as
+	 * a server of the machine a carried session left can't. This
 	 * handler runs before pi's own MCP extension writes its section,
 	 * since pi loads its built-in extensions after the packages.
 	 */
-	async function serversBack(branch: readonly unknown[]): Promise<void> {
-		const wanted = serversTheSessionHad(branch);
+	async function serversBack(
+		branch: readonly unknown[],
+		project: Project,
+	): Promise<void> {
+		const had = serversTheSessionHad(branch);
+		if (had.length === 0) return;
+		const wanted = serversThatCanReturn(had, serversKnownHere(pi, project));
 		if (wanted.length === 0) return;
 		await untilServersReturn(wanted, () => serversRegistered(pi.getAllTools()));
 	}

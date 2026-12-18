@@ -20,7 +20,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WRITING } from "../../../lib/internal/write-whole.ts";
 import { ALL } from "../../../lib/mesh/group.ts";
-import type { Draft } from "../../../lib/mesh/message.ts";
+import { hearersOf } from "../../../lib/mesh/hearers.ts";
+import { type Draft, shortId } from "../../../lib/mesh/message.ts";
 import {
 	dayOf,
 	folderTransport,
@@ -576,6 +577,34 @@ describe("the folder transport", () => {
 		transport.markRead("7M6JKG", "200-A-1");
 
 		expect(transport.lastRead(["7M6JKG"])).toBe("300-A-1");
+	});
+
+	it("names in an id the addresses its message concerns, and nobody for one anyone may need", () => {
+		const transport = folderTransport(dir);
+
+		const asked = transport.send(
+			draft({ intent: "question", to: ["@LUQ49E", "@4U90K6"] }),
+		);
+		const answer = transport.send(
+			draft({ from: "LUQ49E", intent: "fyi", to: ["@WCJQSG"], re: asked.id }),
+		);
+		const toAll = transport.send(draft());
+
+		expect(hearersOf(asked.id)).toEqual(["LUQ49E", "4U90K6"]);
+		expect(hearersOf(answer.id), "whoever its question reached too").toEqual([
+			"WCJQSG",
+			"LUQ49E",
+			"4U90K6",
+		]);
+		expect(hearersOf(toAll.id), "a hold to the machine").toBeUndefined();
+		// Named or not, it is filed and read by its id, and a text names it
+		// by the eight hex digits it ends on.
+		expect(transport.read(asked.id)).toEqual(asked);
+		expect(transport.ids()).toEqual([asked.id, answer.id, toAll.id]);
+		expect(shortId(asked)).toMatch(/^[0-9a-f]{8}$/);
+		expect(asked.id, "ends on what a text names it by").toMatch(
+			new RegExp(`t${shortId(asked)}$`),
+		);
 	});
 
 	it("tells a watcher each message that arrives, until it stops", async () => {

@@ -62,8 +62,6 @@ Scope {
     // for an act's own row whose act it can't; its `unreturned` says the act left out was
     // Return's (SessionRow.js's worded).
     property var worded: null
-    // Tells the daemon he has read what the cell at an address answered him, `(address)`.
-    property var read: null
     // What the shell's report is told of a press as it's stamped, `(line)`, as Agents says
     // it (Pressed.reported); by default nothing is said.
     property var pressSaid: null
@@ -406,7 +404,6 @@ Scope {
                 places.foundAhead = near;
             });
         const served = foundDrawerHeld(key)?.drawer ?? null;
-        stays(row.key, served);
         return naming(Ready.drawerOf(served, Date.now(), cells.timeWords),
             typeof row.drawerActs === "function" ? row.drawerActs() : []);
     }
@@ -954,9 +951,6 @@ Scope {
         const drawn = one?.drawer;
         if (typeof drawn !== "function")
             return one;
-        // Its drawer as served, apart by its key or with its row.
-        const served = () => (typeof row.drawer === "string"
-            ? ready.held[row.drawer]?.drawer : row.drawer) ?? null;
         if (row.kind !== "cell")
             return Object.assign(one, { drawer: () => places.naming(drawn(), []) });
         // Named as its drawer is asked for, and by a cell found too, whose drawer comes
@@ -965,10 +959,7 @@ Scope {
             typeof returns === "function" ? returns(row, ready.actsOf(row)) : "");
         return Object.assign(one, {
             drawerActs: acts,
-            drawer: () => {
-                places.stays(one.key, served());
-                return places.naming(drawn(), acts());
-            }
+            drawer: () => places.naming(drawn(), acts())
         });
     }
     // An act's name as its row says it (ReadyRows.qml's actRow): the daemon's own where it
@@ -981,59 +972,11 @@ Scope {
         return drawer ? Object.assign({}, drawer, { acts: acts }) : drawer;
     }
 
-    // Keeping a cell's drawer under the cursor two seconds is reading what it answered him,
-    // which the daemon says in the talk's own file; one only passed over on the way down
-    // isn't read, as a window must stay before the sorter holds it (VKCF3Z, 2026-11-12, on
-    // #3547). The stay is counted from when the drawer shows what it holds, which comes a
-    // moment after it's asked for, and it is a stay on the answer the drawer says its
-    // glance leads with (`reads`, the daemon's drawer.rs), and on none where it names none:
-    // one asking him at length folds its talk, and a stay there told an answer read that
-    // was never drawn. So it begins again when a drawer comes to lead with an answer under
-    // a cursor that never left (a council, 2026-12-11). `key` is the row's, the launcher's
-    // name for what is selected, a cell's being its address after `cellKeyed`; the cursor
-    // may have left it by the time this runs, as keys come in a burst.
+    // A cell's drawer kept under the selection reads nothing of what it answered him, however
+    // long: only a key of his does, his Go To the cell or his Talk showing the answer (Joel,
+    // 2026-12-18: "some just hovering over them marks them as read"). What a cell's row is
+    // keyed by, its address after it.
     readonly property string cellKeyed: "cell:"
-    function stays(key, served) {
-        const reads = String(served?.reads ?? "");
-        if (served && (staying.key !== key || staying.reads !== reads))
-            Qt.callLater(() => {
-                if ((staying.key === key && staying.reads === reads)
-                    || String(places.maker.launcher?.selected?.key ?? "") !== key)
-                    return;
-                staying.key = key;
-                staying.reads = reads;
-                staying.restart();
-            });
-    }
-    Timer {
-        id: staying
-
-        property string key: ""
-        // The talk whose answer the drawer leads with, unread; "" where it leads with
-        // none, and no stay is counted.
-        property string reads: ""
-
-        interval: 2000
-        onTriggered: {
-            const launcher = places.maker.launcher;
-            if (reads !== "" && launcher?.open && String(launcher.selected?.key ?? "") === key
-                && typeof places.read === "function")
-                places.read(key.slice(places.cellKeyed.length));
-        }
-    }
-    // The cursor leaving the row ends the stay, so coming back counts two seconds afresh.
-    Connections {
-        target: places.maker?.launcher ?? null
-
-        function onSelectedChanged() {
-            if (staying.key !== ""
-                && String(places.maker.launcher?.selected?.key ?? "") !== staying.key) {
-                staying.stop();
-                staying.key = "";
-                staying.reads = "";
-            }
-        }
-    }
 
     // A row whose Return act the shell can't say, and left out, steps in among the acts it
     // has, as the right arrow does, so Return does none of the acts after it. Any other

@@ -225,7 +225,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 				// Under the run's own signal, whether or not it is handed off:
 				// git a handed-off run starts after the call returned would
 				// otherwise read past the ended call to the inherited one. A
-				// push waiting its turn at World's gate says so on the call's
+				// push waiting its turn at a heavy checkout's gate says so on the call's
 				// row, and in its hand-off, rather than standing silent.
 				run: (owned, update) =>
 					withCallTold(
@@ -251,7 +251,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
  * The actions that wait on git and the network, which a call hands off
  * once it has run a minute. A record is left out, since its gate can wait
  * on the person, and a panel left open behind a job answers nobody. A
- * branch from a remote's branch fetches it first, which on World held a
+ * branch from a remote's branch fetches it first, which on a heavy checkout held a
  * turn for two minutes on 19 November before the fetch ran out of time.
  */
 const WAITS_ON_GIT: ReadonlySet<string> = new Set([

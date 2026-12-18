@@ -670,9 +670,9 @@ function keep(index: string, stamp: string, links: readonly string[]): void {
 /**
  * The size an index is read ahead from, 4 MiB: the look lists a
  * smaller one in a few milliseconds, less than a reading ahead costs
- * the git that waits for it. World's index on a cloud room is hundreds
- * of megabytes and took over a second; on the desktop it is 1.5 MB
- * (council 000006 on #2675, F4, F13, F19, F23).
+ * the git that waits for it. A heavy checkout's index on a cloud room
+ * is hundreds of megabytes and took over a second; on the desktop it is
+ * 1.5 MB (council 000006 on #2675, F4, F13, F19, F23).
  */
 const LARGE = 4 * 1024 * 1024;
 

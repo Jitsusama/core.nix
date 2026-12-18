@@ -18,8 +18,14 @@
  * down, so the session may take it back itself. A prompt whose asker
  * does both and says why (`PromptCloser.listed`) is left to it. A
  * call with no signal of its own has nothing to follow.
+ *
+ * An approval standing is also told to the call that asked, where
+ * that call may move to the background (lib/core/exec/call-asks.ts),
+ * so its job says what it waits on and is not taken for hung.
  */
 
+import type { CallAsks } from "../../core/exec/call-asks.ts";
+import { callAsks } from "../../core/exec/call-signal.ts";
 import { callSignal, onCallEnded } from "../../core/exec/index.ts";
 import { sessionSlot } from "../../core/session/index.ts";
 import { OUTCOME_GLYPH } from "../outcome-glyphs.ts";
@@ -40,11 +46,36 @@ export interface Stood {
 	readonly ask: StandingAsk;
 	/** Take it back, answering whether that took it down. */
 	readonly takeBack: () => boolean;
+	/**
+	 * The act it asks a yes for, summed as a hold sums one, where a
+	 * guard asks it: the same act asked again while this stands is
+	 * refused (lib/guardian/asked-already.ts).
+	 */
+	readonly act?: string;
+	/** The note of the call that asked, where that call may move. */
+	readonly under?: CallAsks;
 }
 
 /** The panels standing in this session, in the order they were asked. */
 export function stood(): Stood[] {
 	return sessionSlot<Stood[]>("pi:approval-standing", undefined, () => []);
+}
+
+/**
+ * Stand `one` among `all`, its session's panels, and on the note of
+ * the call that asked, where it has one. Answers what takes it off
+ * both, whatever took the panel down.
+ */
+export function stand(all: Stood[], one: Stood): () => void {
+	const told = one.under?.standing;
+	all.push(one);
+	told?.push(one.ask);
+	return () => {
+		const at = all.indexOf(one);
+		if (at >= 0) all.splice(at, 1);
+		const said = told?.indexOf(one.ask) ?? -1;
+		if (said >= 0) told?.splice(said, 1);
+	};
 }
 
 /** What a prompt's record says of each way it is taken back here. */
@@ -97,14 +128,18 @@ export function standingBy(asked: Asked): Standing | undefined {
 	const callStopped = (): void => void takeBack("stopped");
 	call?.addEventListener("abort", callStopped, { once: true });
 	const unhearEnd = onCallEnded(callStopped);
-	// Read here, as the list is its session's: a taking back runs later.
-	const all = stood();
+	const under = callAsks();
 	const self: Stood = {
 		ask: { title: asked.title ?? UNTITLED, since: Date.now() },
 		takeBack: () => takeBack("withdrawn"),
+		...(under ? { under } : {}),
 	};
-	// A question is no approval, and is its asker's to take back.
-	if ((asked.want?.kind ?? "approval") === "approval") all.push(self);
+	// A question is no approval, and is its asker's to take back. The
+	// list is read here, as it is its session's: a taking back runs later.
+	const unstand =
+		(asked.want?.kind ?? "approval") === "approval"
+			? stand(stood(), self)
+			: undefined;
 	return {
 		closer: {
 			signal: closer
@@ -126,8 +161,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 			down = true;
 			call?.removeEventListener("abort", callStopped);
 			unhearEnd?.();
-			const at = all.indexOf(self);
-			if (at >= 0) all.splice(at, 1);
+			unstand?.();
 		},
 	};
 }

@@ -132,7 +132,7 @@ export function floorsWait(room: Room): boolean {
 export const MOST_MEMORY_PRESSURE = 10;
 
 /**
- * The MemAvailable, in GiB, under which a walk of World's objects waits:
+ * The MemAvailable, in GiB, under which a walk of a heavy checkout's objects waits:
  * the line the desktop's switch stops on. On 2 December 174 of 422 walks
  * were held on the machine's pressure, 25.7 hours in all and 26 given
  * up, while MemAvailable read 16 to 18 GB and the person's programs
@@ -142,13 +142,13 @@ export const LEAST_AVAILABLE_FOR_WALKS_GIB = 12;
 
 /**
  * How long the person's programs may all stall on memory (`full avg10`,
- * percent) before a walk of World's objects waits, the switch's other
+ * percent) before a walk of a heavy checkout's objects waits, the switch's other
  * line.
  */
 export const MOST_FLOORS_FULL_FOR_WALKS = 1;
 
 /**
- * Whether memory holds a walk of World's objects, as the switch's lines
+ * Whether memory holds a walk of a heavy checkout's objects, as the switch's lines
  * read: MemAvailable under {@link LEAST_AVAILABLE_FOR_WALKS_GIB}, or the
  * person's programs all stalling past {@link MOST_FLOORS_FULL_FOR_WALKS},
  * not the machine's pressure, which every agent's stall at its own limit
@@ -172,7 +172,7 @@ export function walkHeldByMemory(room: Room): boolean | undefined {
  * November builds waited 178.5 hours on memory to run 28.8, and at 00:40
  * on 23 November, with every heavy job held, the full stall read 13 to
  * 19% (1OGSE7, 0IM95G). Past this, the machine itself is what stalls,
- * and every heavy job waits. Walks of World's objects are held to one
+ * and every heavy job waits. Walks of a heavy checkout's objects are held to one
  * from needs.ts's far lower `ONE_WALK_FROM_PRESSURE`, since they evict
  * one another's page cache. Undoing the lane takes a newer rules
  * version, not a revert: a keeper on older rules yields to a newer one.
