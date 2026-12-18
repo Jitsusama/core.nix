@@ -91,6 +91,7 @@ mod let_words;
 mod owed;
 #[cfg(test)]
 mod pains;
+pub mod reached;
 mod seen;
 mod turned;
 mod unborne;
@@ -1207,10 +1208,14 @@ impl Kept {
             .position(|one| one.address == address && self::id(&one.record) == kept);
         let mut lines = Vec::new();
         let first = if let Some(at) = at {
+            let reached = self.asks[at].reached_as(record);
             lines.extend(self.asks[at].said_again(record, &mut busy, now_ms));
+            self.asks[at].reaches(reached, now_ms);
             at
         } else {
-            self.asks.push(Stood::new(address.clone(), record.clone()));
+            let mut stood = Stood::new(address.clone(), record.clone());
+            stood.reaches(None, now_ms);
+            self.asks.push(stood);
             self.asks.len() - 1
         };
         let mut at = 0;
@@ -1386,6 +1391,7 @@ impl Kept {
                     lost.says_lost(&mut record);
                 }
                 self.says_turned(&mut record);
+                self.says_reached(&mut record);
                 if quiet(&record) {
                     record["rings"] = json!(false);
                 }
