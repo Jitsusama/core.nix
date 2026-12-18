@@ -229,19 +229,11 @@ fn a_longer_span_says_no_floor_below_the_floor_of_a_span_inside_it() {
         "and each says last that it is today's count, which today's own drawer doesn't"
     );
     // A machine's sum over the cell reads the same floor.
-    let (week, month) = (
-        side_at(&low, "machine/harbour", "spend:week"),
-        side_at(&low, "machine/harbour", "spend:month"),
-    );
-    let plain = using("s-skif01", counted(contract::now_ms() + 60_000));
-    assert_ne!(
-        (week, month),
-        (
-            side_at(&plain, "machine/harbour", "spend:week"),
-            side_at(&plain, "machine/harbour", "spend:month")
-        ),
-        "its machine's week and month count $104 of it, not the $810 and $900 of \
-         a usage that says more"
+    assert_eq!(
+        ["spend:week", "spend:month"].map(|id| side_at(&low, "machine/harbour", id)),
+        ["about $135+", "about $199+"].map(|said| json!([{ "said": said }])),
+        "its machine's week and month count $104 of it over the $31 and $95 of its \
+         other cells, not the $90 its harness counts of each apart"
     );
     contract::page_caused(&low, "cell/SKIF01");
     // Where the watch says today and no longer span, the week and the

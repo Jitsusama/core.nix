@@ -1051,7 +1051,9 @@ On a cell's page as the daemon makes it today:
   Hour's, Week the greater of its own and Today's, and Month the
   greater of its own and Week's, or of its own and Today's where the
   week began before the month did (a week is seven days to its end,
-  a month as many as its last day's number). A span its harness
+  a month as many as its last day's number) or the month its
+  harness counts has ended, which says nothing of when this one
+  began. A span its harness
   counts nothing over or has no word of says the floor inside it
   too, where there is one. A floor so taken is still one, "about
   $104+", and its drawer says last whose count it is: "its harness

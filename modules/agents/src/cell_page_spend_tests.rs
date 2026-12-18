@@ -19,6 +19,35 @@ const FIGURES: [&str; 5] = [
     "spend:runs",
 ];
 
+// The watch's words were weighed where they were a bare amount, and
+// no case said what words that are none do.
+#[test]
+fn the_watchs_words_are_weighed_only_where_they_say_an_amount() {
+    assert_eq!(
+        [
+            "about $1,590",
+            "$7.88",
+            "$1,250.00",
+            "none",
+            "\u{2026}",
+            "$",
+            "about"
+        ]
+        .map(super::amount_of),
+        [
+            Some(1590.0),
+            Some(7.88),
+            Some(1250.0),
+            None,
+            None,
+            None,
+            None
+        ],
+        "an amount is read past its about and its commas, and words that say none \
+         are no amount, so a floor its harness counts stands against them"
+    );
+}
+
 /// The rows of `cell`'s page by the id of each.
 pub(super) fn page(inputs: &Inputs, cell: &str) -> impl Fn(&str) -> Value {
     let place = format!("cell/{cell}");

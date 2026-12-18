@@ -32,7 +32,8 @@
 //! of its own count and this hour's, the week the greater of its own
 //! and today's, and the month the greater of its own and the week's,
 //! or of its own and today's where the week began before the month
-//! did. A span its harness counts nothing over, or has no word of,
+//! did, or where the month it counts has ended and so says nothing of
+//! when this one began. A span its harness counts nothing over, or has no word of,
 //! says the floor inside it too, which is a figure in hand. Every
 //! reader takes a span through `over`, so a page, a sum and a lens
 //! say one floor of it, and `within` names the span a floor was
@@ -146,7 +147,7 @@ fn held(usage: &Value, span: &str, now_ms: i64) -> (Own, Option<&'static str>) {
     // alone.
     let inner = match span {
         TODAY => "hour",
-        "month" if week_in_month(usage) => "week",
+        "month" if week_in_month(usage, now_ms) => "week",
         "week" | "month" => TODAY,
         _ => return (own, None),
     };
@@ -164,13 +165,21 @@ fn held(usage: &Value, span: &str, now_ms: i64) -> (Own, Option<&'static str>) {
 /// as its last day's number, read thirteen hours before its end so a
 /// clock up to twelve hours either side of UTC reads that day. Each
 /// begins at a midnight, so half a day's slack takes in an hour a
-/// clock's change adds or drops. A usage that says no end of either
-/// says nothing to tell by, and the week is taken as begun before.
-fn week_in_month(usage: &Value) -> bool {
+/// clock's change adds or drops. A clock further ahead of UTC reads
+/// the day before, and takes a week begun on the month's first day
+/// as begun before it, which says the lesser floor and no wrong one.
+/// A usage that says no end of either says nothing to tell by, and
+/// the week is taken as begun before; so is one whose month has
+/// ended at `now_ms`, since the week it still counts may have begun
+/// in that month and not in the one that runs now.
+fn week_in_month(usage: &Value, now_ms: i64) -> bool {
     let ends = |span: &str| clock::ms_of(&usage[COST][span]["until"]);
     let Some((week, month)) = ends("week").zip(ends("month")) else {
         return false;
     };
+    if month <= now_ms {
+        return false;
+    }
     let last = date(month - 13 * HOUR_MS);
     let days = last.get(8..).and_then(|day| day.parse::<i64>().ok());
     days.is_some_and(|days| week - 7 * DAY_MS >= month - days * DAY_MS - DAY_MS / 2)
@@ -544,6 +553,51 @@ mod tests {
             ],
             [Own::Floor(5.0), Own::Floor(90.0)],
             "and is read the same by where its ends fall"
+        );
+        // A machine ten hours ahead of UTC does too.
+        let east = |now: &str, week: &str| {
+            let month = "2026-12-31T14:00:00.000Z";
+            let said = spans(at(now), [4.0, 1.0, 90.0, 5.0], week, month);
+            over(&said, "month", at(now))
+        };
+        assert_eq!(
+            [
+                east("2026-12-02T12:00:00.000Z", "2026-12-06T14:00:00.000Z"),
+                east("2026-12-09T12:00:00.000Z", "2026-12-13T14:00:00.000Z")
+            ],
+            [Own::Floor(5.0), Own::Floor(90.0)],
+            "and so is one whose midnight falls on UTC's day before"
+        );
+        // A month that has ended says nothing of when the one that runs
+        // now began: the week it counts beside it began in December.
+        let january = at("2027-01-02T12:00:00.000Z");
+        let over_the_end = spans(
+            january,
+            [4.0, 1.0, 90.0, 5.0],
+            "2027-01-04T00:00:00.000Z",
+            month,
+        );
+        assert_eq!(
+            (
+                over(&over_the_end, "month", january),
+                within(&over_the_end, "month", january)
+            ),
+            (Own::Floor(4.0), Some("today")),
+            "so January says today's floor, never the $90 of a week begun on 28 December"
+        );
+        // A month is as long as its own days: Monday 31 January 2028
+        // is inside a month of thirty-one days and before February's
+        // twenty-nine.
+        let leap = spans(
+            at("2028-02-02T12:00:00.000Z"),
+            [4.0, 1.0, 90.0, 5.0],
+            "2028-02-07T00:00:00.000Z",
+            "2028-03-01T00:00:00.000Z",
+        );
+        assert_eq!(
+            over(&leap, "month", at("2028-02-02T12:00:00.000Z")),
+            Own::Floor(5.0),
+            "a week begun the day before February says nothing of February"
         );
         // A week begun on the month's first day is inside it.
         let february = spans(
