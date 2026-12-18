@@ -1,7 +1,7 @@
-//! What cells sense, as a room asks it through the worker socket,
-//! where nothing but the node opens the node's own: a reader says what
-//! it found of a source, and a lane reads what its own cell was told,
-//! at once or waiting for it to move.
+//! What cells sense, as a worker asks it through the worker socket, where
+//! nothing but the node opens the node's own: a reader says what it found
+//! of a source, and a lane reads what its own cell was told, at once or
+//! waiting for it to move.
 //!
 //! Each is answered as the node's own socket answers it, so the one
 //! client speaks to either. What keeps all three shut everywhere else
@@ -277,14 +277,14 @@ impl<S: Store> Shared<S> {
     /// session that runs as the node's account could write what says
     /// its hold's fence, so there a hold tells nothing.
     ///
-    /// A session is a hold's seat by the node's own record, as a
-    /// seat that asks its own carry is proved ([`super::carry`]): the
-    /// node took its presence through the worker socket from a
-    /// process the kernel named in that hold, whatever hold the
-    /// presence names, or took up again by its own mark a presence
-    /// it kept for that hold while it was parked. The word is read
-    /// at each asking and never kept as a fence the session was seen
-    /// in, so it loosens nothing a look or a carry is held to.
+    /// A session is a hold's session by the node's own record, as a session
+    /// that asks its own carry is proved ([`super::carry`]): the node took
+    /// its presence through the worker socket from a process the kernel
+    /// named in that hold, whatever hold the presence names, or took up
+    /// again by its own mark a presence it kept for that hold while it was
+    /// parked. The word is read at each asking and never kept as a fence
+    /// the session was seen in, so it loosens nothing a look or a carry is
+    /// held to.
     ///
     /// One it can't tell is left out, so its cell is judged as one
     /// the look left out is, and the log says why, though not a line

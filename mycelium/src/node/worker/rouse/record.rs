@@ -1,16 +1,14 @@
-//! What a room's node settled for its seats, kept beside its holds
-//! for the node started after it ([`super`]): a floor, this
-//! node's clock as it last looked, and each seat's line that woke it
-//! or that it was read running long enough after. Beside it, in a
-//! file of its own that a build before this one never reads, is
-//! when this node woke each seat it counted in the last minute, so
-//! the count that bounds how fast seats start on a room outlasts a
-//! start.
+//! What a worker's node settled for its sessions, kept beside its holds for
+//! the node started after it ([`super`]): a floor, this node's clock as it
+//! last looked, and each session's line that woke it or that it was read
+//! running long enough after. Beside it, in a file of its own that a build
+//! before this one never reads, is when this node woke each session it
+//! counted in the last minute, so the count that bounds how fast sessions
+//! start on a worker outlasts a start.
 //!
-//! The files choose which seats the node after wakes, and how
-//! soon, so they are read and written only in a folder of holds
-//! that is the node's account's alone, as a wake file is
-//! ([`crate::wake::wake`]).
+//! The files choose which sessions the node after wakes, and how soon, so
+//! they are read and written only in a folder of holds that is the node's
+//! account's alone, as a wake file is ([`crate::wake::wake`]).
 
 use std::collections::{HashSet, VecDeque};
 use std::io;
@@ -19,7 +17,7 @@ use std::time::Duration;
 
 use crate::store::folder::Folder;
 
-/// The most seats' lines kept as settled, the newest.
+/// The most sessions' lines kept as settled, the newest.
 const SETTLED_MOST: usize = 1024;
 
 /// How far the floor moves before it alone is written again, in
@@ -29,7 +27,7 @@ const KEPT_EVERY: i64 = 60_000;
 /// The file, beside the holds, of what this node settled.
 const SETTLED: &str = "roused";
 
-/// The file, beside the holds, of when this node woke each seat it
+/// The file, beside the holds, of when this node woke each session it
 /// counted in the last minute: one line, each a time in
 /// milliseconds, oldest first.
 const WOKEN: &str = "woken";
@@ -39,7 +37,7 @@ pub(super) struct Record {
     /// This node's clock at its last look, in milliseconds, held
     /// back to the oldest line still owed.
     pub(super) floor: i64,
-    /// Each seat's line settled, as `session line`, oldest first.
+    /// Each session's line settled, as `session line`, oldest first.
     pairs: VecDeque<String>,
     known: HashSet<String>,
     /// The floor its file holds, where the file holds every pair.
@@ -47,7 +45,7 @@ pub(super) struct Record {
     /// Whether no node before left a floor, so the lines the store
     /// held as this one started are yet to be passed over.
     pub(super) first: bool,
-    /// When each seat counted in the last minute was woken, in
+    /// When each session counted in the last minute was woken, in
     /// milliseconds, oldest first: as the node before left them
     /// until this one counts its own.
     pub(super) woke: Vec<i64>,
@@ -60,9 +58,9 @@ impl Record {
     /// floor of now and nothing settled where there is none, as a
     /// node started for the first time reads, or it can't be read or
     /// opens with no floor, each of which is said. With it, when
-    /// the node before woke each seat it counted less than
-    /// `counted_for` before now: none where that can't be read, and
-    /// one that says a time after now as woken now.
+    /// the node before woke each session it counted less than `counted_for`
+    /// before now: none where that can't be read, and one that says a time
+    /// after now as woken now.
     pub(super) fn read(held: &Path, now: i64, counted_for: Duration) -> Self {
         let read = Self::folder(held).and_then(|folder| folder.read(SETTLED));
         let said = read.unwrap_or_else(|error| {
@@ -103,8 +101,8 @@ impl Record {
     }
 
     /// When the file beside the holds in `held` says the node
-    /// before woke each seat it counted less than `counted_for`
-    /// before `now`, oldest first.
+    /// before woke each session it counted less than `counted_for` before
+    /// `now`, oldest first.
     fn woke(held: &Path, now: i64, counted_for: Duration) -> Vec<i64> {
         let said = Self::folder(held).and_then(|folder| folder.read(WOKEN));
         let said = String::from_utf8_lossy(&said.ok().flatten().unwrap_or_default()).into_owned();
@@ -148,9 +146,9 @@ impl Record {
         }
     }
 
-    /// Takes `woke` as when each seat this node counts now was
-    /// woken, to be written at its next [`Self::keep`] where it
-    /// differs from what its file holds.
+    /// Takes `woke` as when each session this node counts now was woken, to
+    /// be written at its next [`Self::keep`] where it differs from what its
+    /// file holds.
     pub(super) fn count(&mut self, woke: Vec<i64>) {
         if self.woke != woke {
             self.woke = woke;
