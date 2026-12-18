@@ -22,7 +22,7 @@ use crate::holds;
 use crate::running;
 use crate::state::{State, now, short};
 use crate::subtests;
-use crate::watch::vouched::{self, Made};
+use crate::watch::vouched;
 use crate::watch::{
     Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, built, unasked,
     untaken,
@@ -559,17 +559,53 @@ impl Real {
         body: &str,
         change: &dyn Fn() -> Result<(), String>,
     ) -> Result<Merged, String> {
+        let slug = self.slug();
+        let checks = |base: &str, log: &Path| {
+            self.starts("changed-checks", &self.checkout)?
+                .args(["--base", base, FIRST])
+                .stdout(file(log)?)
+                .stderr(file(log)?)
+                .status()
+                .map(|ended| ended.code())
+                .map_err(|error| format!("running changed-checks: {error}"))
+        };
+        // The yes's write is given the twenty seconds `ready`'s is; the
+        // rest is waited on, as it was.
+        let gh = |asked: &[&str]| match asked.first() {
+            Some(&"api") => crate::pulls::gh_within(20, asked),
+            _ => run(Command::new("gh").args(asked)),
+        };
+        // GitHub takes a few seconds to see a push as the PR's head, and
+        // the merge names that head, so it's asked again after a pause
+        // rather than at once.
+        let pause = || std::thread::sleep(Duration::from_secs(10));
+        let outside = Outside {
+            closed: &|branch, tip| crate::pulls::closed_at(&slug, branch, tip),
+            checks: &checks,
+            gh: &gh,
+            pause: &pause,
+        };
+        self.lands(branch, (message, title, body), change, &outside)
+    }
+
+    /// [`Self::land`], with `outside` asked for all that lies outside
+    /// the checkout and origin: `said` is the commit's message, then
+    /// the change's title and its body.
+    fn lands(
+        &self,
+        branch: &str,
+        said: (&str, &str, &str),
+        change: &dyn Fn() -> Result<(), String>,
+        outside: &Outside,
+    ) -> Result<Merged, String> {
+        let (message, title, body) = said;
         let log = self
             .state
             .join("logs")
             .join(format!("land-{}.log", branch.replace('/', "-")));
         // Before the checkout is held, which the sweep needs nothing of:
         // what it couldn't end is said in the log and stops no land.
-        let slug = self.slug();
-        let ended = self.swept(branch, &|branch, tip| {
-            crate::pulls::closed_at(&slug, branch, tip)
-        });
-        for line in ended {
+        for line in self.swept(branch, outside.closed) {
             // `file` and not `append_line`, which writes on a log that is
             // there: this is the first a land says, and may make the log.
             if let Ok(mut said) = file(&log) {
@@ -583,46 +619,37 @@ impl Real {
         let sha = self.cut(branch, &cut_from, message, change)?;
         self.git(&["push", "--quiet", "--force", "-u", "origin", branch])?;
         let (main, sha) = self
-            .checked(branch, &log, &cut_from, sha, message, change)
-            .map_err(|why| self.given_up(branch, why))?;
+            .checked(branch, &log, (&cut_from, sha), (message, change), outside)
+            .map_err(|why| self.given_up(branch, &why))?;
         drop(moving);
         // The one commit the net's own yes is written on: this land cut
         // it, checked it and pushed it, and none comes from elsewhere.
-        let made = Made {
-            branch: branch.to_owned(),
-            sha,
-            main,
-        };
-        self.pull(title, body, &made)
+        let made = Made::by_land(branch, sha, main);
+        self.pull(title, body, &made, outside)
     }
 
     /// `branch`, pushed at `sha`, as `land` merges it: its changed checks
     /// passing on it, said in `log`, then main's newest head merged into
     /// it and pushed; main's head then, and the commit that left the
-    /// branch at.
+    /// branch at. `cut` is the main it was cut from and its commit,
+    /// `made` the commit's message and the change it holds.
     fn checked(
         &self,
         branch: &str,
         log: &Path,
-        cut_from: &str,
-        sha: String,
-        message: &str,
-        change: &dyn Fn() -> Result<(), String>,
+        cut: (&str, String),
+        made: (&str, &dyn Fn() -> Result<(), String>),
+        outside: &Outside,
     ) -> Result<(String, String), String> {
+        let ((cut_from, sha), (message, change)) = (cut, made);
         // The log is written on after the rounds before, so only what this
         // run says is read for whether it checked anything.
         let before = fs::metadata(log).map_or(0, |meta| meta.len());
-        let checked = self
-            .starts("changed-checks", &self.checkout)?
-            .args(["--base", cut_from, FIRST])
-            .stdout(file(log)?)
-            .stderr(file(log)?)
-            .status()
-            .map_err(|error| format!("running changed-checks: {error}"))?;
-        if let Some(why) = unchecked(checked.code(), lines_since(log, before), log) {
+        let ended = (outside.checks)(cut_from, log)?;
+        if let Some(why) = unchecked(ended, lines_since(log, before), log) {
             return Err(why);
         }
-        if !checked.success() {
+        if ended != Some(0) {
             // This run's failures alone: a round tried again writes after
             // the one before, whose failures would stand in for one of
             // this round's that names no check, and land it.
@@ -650,6 +677,80 @@ impl Real {
 /// and what an earlier build pushed for the reverts it then made.
 const OWN_BRANCHES: &str = "refs/heads/merge-net/*";
 
+/// The change of a branch of the net's own that closed unmerged with
+/// the commit named as its head, asked of GitHub by the branch and
+/// that commit (`pulls::closed_at`).
+type Closed<'a> = &'a dyn Fn(&str, &str) -> Result<Option<u64>, String>;
+
+/// A land's checks: `changed-checks` run in the checkout against the
+/// base named, all it says written on the log named, and what it ended
+/// with.
+type Checks<'a> = &'a dyn Fn(&str, &Path) -> Result<Option<i32>, String>;
+
+/// What a land asks of all that lies outside its checkout and origin,
+/// so a case can stand in for each and run a land whole.
+struct Outside<'a> {
+    /// Which branch's change closed unmerged, for the sweep.
+    closed: Closed<'a>,
+    /// The change's checks.
+    checks: Checks<'a>,
+    /// `gh`, asked, and what it said.
+    gh: &'a dyn Fn(&[&str]) -> Result<String, String>,
+    /// The wait before a merge GitHub wasn't ready for is asked again.
+    pause: &'a dyn Fn(),
+}
+
+pub use made::Made;
+
+/// A [`Made`], apart from the rest of this file so that nothing else
+/// in the crate can build one: its fields are this module's own, and
+/// its one maker is seen from this file alone, where `lands` calls it
+/// with the commit it cut, checked and pushed. The net's own yes is
+/// written on the commit a `Made` names (`watch/vouched.rs`), so it
+/// can go on no commit handed to the net.
+mod made {
+    /// A head the net made in the land that merges it.
+    pub struct Made {
+        branch: String,
+        sha: String,
+        main: String,
+    }
+
+    impl Made {
+        /// For a land alone: the `branch` it cut and pushed, the commit
+        /// `sha` it left that branch at and the `main` that commit
+        /// holds, each commit by its whole name.
+        pub(super) fn by_land(branch: &str, sha: String, main: String) -> Self {
+            Self {
+                branch: branch.to_owned(),
+                sha,
+                main,
+            }
+        }
+
+        /// One for a case, which no land runs in.
+        #[cfg(test)]
+        pub fn in_a_case(branch: &str, sha: &str, main: &str) -> Self {
+            Self::by_land(branch, sha.to_owned(), main.to_owned())
+        }
+
+        /// The branch the land cut and pushed.
+        pub fn branch(&self) -> &str {
+            &self.branch
+        }
+
+        /// The commit the land left that branch at, by its whole name.
+        pub fn sha(&self) -> &str {
+            &self.sha
+        }
+
+        /// Main's head that commit holds, by its whole name.
+        pub fn main(&self) -> &str {
+            &self.main
+        }
+    }
+}
+
 impl Real {
     /// What a land that ends at `why`, with `branch` pushed and nothing to
     /// merge from it, says once the branch is taken from origin, which
@@ -657,7 +758,7 @@ impl Real {
     /// a branch that goes. Nothing else ends a branch that never merges:
     /// the listings of 13 and 14 December stood on origin until a hand
     /// closed their changes on the 18th.
-    fn given_up(&self, branch: &str, why: String) -> String {
+    fn given_up(&self, branch: &str, why: &str) -> String {
         let gone = format!(":refs/heads/{branch}");
         match self.git(&["push", "--quiet", "origin", &gone]) {
             Ok(_) => format!(
@@ -676,11 +777,7 @@ impl Real {
     /// A branch is taken only as it stood when `closed` was asked, so one
     /// pushed to meanwhile stays; one with no change at all stays too,
     /// since a land between its push and its change looks no other way.
-    fn swept(
-        &self,
-        but: &str,
-        closed: &dyn Fn(&str, &str) -> Result<Option<u64>, String>,
-    ) -> Vec<String> {
+    fn swept(&self, but: &str, closed: Closed) -> Vec<String> {
         let held = match self.git(&["ls-remote", "origin", OWN_BRANCHES]) {
             Ok(held) => held,
             Err(why) => {
@@ -737,10 +834,16 @@ impl Real {
     /// net's merge of a quarantine a moment after its push, saying the
     /// head had moved, and the PR it left open made every later land of
     /// that test fail at opening one.
-    fn pull(&self, title: &str, body: &str, made: &Made) -> Result<Merged, String> {
+    fn pull(
+        &self,
+        title: &str,
+        body: &str,
+        made: &Made,
+        outside: &Outside,
+    ) -> Result<Merged, String> {
         let slug = self.slug();
-        let branch = made.branch.as_str();
-        let opened = run(Command::new("gh").args([
+        let branch = made.branch();
+        let opened = (outside.gh)(&[
             "pr",
             "create",
             "--repo",
@@ -753,17 +856,17 @@ impl Real {
             title,
             "--body",
             body,
-        ]));
+        ]);
         let pr = match opened {
             Ok(link) => {
                 pr_named(&link).ok_or_else(|| format!("gh made a PR it didn't name: {link}"))?
             }
             Err(why) => {
-                let pr = open_already(&why).ok_or_else(|| self.given_up(branch, why))?;
+                let pr = open_already(&why).ok_or_else(|| self.given_up(branch, &why))?;
                 // What the open PR says is of an earlier try; this one's
                 // body says what lands now, and failing to say it stops
                 // nothing.
-                let _ = run(Command::new("gh").args([
+                let _ = (outside.gh)(&[
                     "pr",
                     "edit",
                     &pr.to_string(),
@@ -773,21 +876,12 @@ impl Real {
                     title,
                     "--body",
                     body,
-                ]));
+                ]);
                 pr
             }
         };
-        // The yes's write is given the twenty seconds `ready`'s is; the
-        // merge is waited on, as it was.
-        let gh = |asked: &[&str]| match asked.first() {
-            Some(&"api") => crate::pulls::gh_within(20, asked),
-            _ => run(Command::new("gh").args(asked)),
-        };
-        // GitHub takes a few seconds to see a push as the PR's head, and
-        // the merge names that head, so it's asked again after a pause
-        // rather than at once.
-        let pause = || std::thread::sleep(Duration::from_secs(10));
-        vouched::merged(&slug, pr, made, &gh, &pause).map_err(|why| refused(pr, &why))?;
+        vouched::merged(&slug, pr, made, outside.gh, outside.pause)
+            .map_err(|why| refused(pr, &why))?;
         Ok(Merged { pr })
     }
 }
@@ -3649,7 +3743,7 @@ mod tests {
         net.git(&["push", "--quiet", "--force", "-u", "origin", branch])
             .unwrap();
         assert_eq!(
-            net.given_up(branch, "its checks failed, a.log".to_owned()),
+            net.given_up(branch, "its checks failed, a.log"),
             "its checks failed, a.log; the net took merge-net/quarantine-broken from origin, \
              since nothing lands from it, and cuts it again at its next try",
             "a land given up didn't say that its branch went with it"
@@ -3660,13 +3754,93 @@ mod tests {
             "a land given up left its branch on origin"
         );
         fs::rename(&origin, root.join("gone.git")).unwrap();
-        let kept = net.given_up(branch, "its checks failed, a.log".to_owned());
+        let kept = net.given_up(branch, "its checks failed, a.log");
         assert!(
             kept.starts_with(
                 "its checks failed, a.log; merge-net/quarantine-broken stays on origin, since \
                  git wouldn't take it away: "
             ),
             "a branch git couldn't take from origin wasn't said to stay there: {kept}"
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_land_writes_the_nets_yes_on_the_commit_it_cut_and_then_asks_the_merge_of_it() {
+        let (net, root) = a_net("lands", &json!([]));
+        let (main, origin) = (root.join("main"), root.join("origin.git"));
+        let other = net.checkout().join("other");
+        let change = || {
+            fs::write(&other, "o\n").unwrap();
+            net.git(&["add", "other"]).map(|_| ())
+        };
+        let branch = "merge-net/quarantine-flaky";
+        // Main moves while the change's checks run, so what merges is
+        // the commit that joins the two and not the one first cut.
+        let moved = std::cell::RefCell::new(String::new());
+        let checks = |_: &str, _: &Path| {
+            *moved.borrow_mut() = listed(&main, &json!([{"test": "meanwhile"}]));
+            git_in(&main, &["push", "-q", "origin", "HEAD:main"]);
+            Ok(Some(0))
+        };
+        let asked = std::cell::RefCell::new(Vec::new());
+        let gh = |words: &[&str]| {
+            // Where the branch stood on origin as each thing was asked.
+            let stood = git_in(&origin, &["rev-parse", branch]);
+            asked.borrow_mut().push((words.join(" "), stood));
+            Ok(match words.first() {
+                Some(&"pr") if words.get(1) == Some(&"create") => {
+                    "https://github.com/owner/name/pull/7".to_owned()
+                }
+                _ => String::new(),
+            })
+        };
+        let outside = Outside {
+            closed: &|_, _| Ok(None),
+            checks: &checks,
+            gh: &gh,
+            pause: &|| {},
+        };
+        let landed = net
+            .lands(
+                branch,
+                ("quarantine", "a title", "a body"),
+                &change,
+                &outside,
+            )
+            .map(|merged| merged.pr);
+        assert_eq!(landed, Ok(7), "a land whose checks passed didn't merge");
+        let cut = git_in(&origin, &["rev-parse", branch]);
+        let held = git_in(&origin, &["log", "--format=%s", &format!("main..{branch}")]);
+        assert!(
+            held.lines().last() == Some("quarantine")
+                && git_in(&origin, &["merge-base", "main", branch]) == *moved.borrow(),
+            "the branch on origin isn't the land's own commit with main's newest head \
+             joined: {held}"
+        );
+        let asked = asked.into_inner();
+        let said: Vec<&str> = asked.iter().map(|(words, _)| words.as_str()).collect();
+        let yes = format!("/statuses/{cut} -f state=success -f context=merge-net/ready ");
+        let named = format!("made on main {}", short(&moved.borrow()));
+        assert!(
+            matches!(
+                said[..],
+                [opened, written, merged]
+                    if opened.starts_with("pr create ")
+                        && written.starts_with("api --method POST repos/")
+                        && written.contains(&yes)
+                        && written.ends_with(&named)
+                        && merged.starts_with("pr merge 7 ")
+                        && merged.ends_with(&format!("--match-head-commit {cut}"))
+            ),
+            "a land didn't open its change, write the net's own yes on the commit it \
+             left its branch at, naming the main that commit holds, and only then ask \
+             the merge of that same commit ({cut}): {said:?}"
+        );
+        assert!(
+            asked.iter().all(|(_, stood)| *stood == cut),
+            "the branch moved on origin after GitHub was first asked of it, so the yes \
+             or the merge named a commit the land hadn't pushed: {asked:?}"
         );
         fs::remove_dir_all(&root).unwrap();
     }
