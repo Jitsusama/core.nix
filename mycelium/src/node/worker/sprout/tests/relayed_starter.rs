@@ -103,3 +103,53 @@ async fn a_machine_says_the_cell_a_worker_beside_relayed_a_lane_for_as_its_start
         "wanted the book to name no starter of it, so nothing weighs the word"
     );
 }
+
+/// A relay whose lane is said no starter: what it is, whether a key
+/// proved it, and how its line is left.
+type Unsaid = (&'static str, bool, fn(&mut Kept));
+
+/// A line as the relay left it.
+fn as_left(_: &mut Kept) {}
+
+/// `line`, saying no key proved its relay.
+fn unproven(line: &mut Kept) {
+    line.relay_proven = false;
+}
+
+/// `line`, saying its start brought the lane's session back.
+fn bringing_back(line: &mut Kept) {
+    line.resumes = Some(LANE.0.to_owned());
+}
+
+/// `line`, shaped as the arrival of a carried session.
+fn arriving(line: &mut Kept) {
+    line.arrives = true;
+}
+
+// The cell a line keeps as asking is said its hold's starter only
+// where the line holds that word proven and its start began new
+// work. A relay no key proved keeps nothing of who asked, a line
+// that says its relay unproven names a cell no machine vouched for,
+// and a start that brought a session back or in asked for no cell,
+// whoever its line names. Of each the machine says no starter.
+#[tokio::test]
+async fn a_machine_says_no_starter_of_a_relay_unproven_or_one_that_began_no_new_work() {
+    let start = sent_to_tern().await;
+    let cases: [Unsaid; 4] = [
+        ("a relay no key proved", false, as_left),
+        ("a line that says its relay unproven", true, unproven),
+        ("a line that brings a session back", true, bringing_back),
+        ("a line shaped as a carry's arrival", true, arriving),
+    ];
+    for (which, proven, kept) in cases {
+        let far = tempfile::tempdir().expect("a temporary folder");
+
+        let tern = tern_taking(far.path(), &start, proven, kept).await;
+
+        assert_eq!(
+            said_started(&tern),
+            (None, json!({"StartedBy": {}})),
+            "{which}: wanted no starter said of the lane's hold"
+        );
+    }
+}

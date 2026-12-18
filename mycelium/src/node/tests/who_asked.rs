@@ -602,3 +602,23 @@ async fn a_machine_says_the_cell_its_makers_node_says_asked_a_start_as_its_start
         "wanted the book to name no starter of the person's line"
     );
 }
+
+// Its maker's node says the person asked a start and no cell did, so
+// the machine it began on says no starter of its hold.
+#[tokio::test]
+async fn a_machine_says_no_starter_of_a_start_its_makers_node_says_the_person_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let persons = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    let said = saying_asked(&declaring_none(&fenced), &persons);
+
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), said).await;
+
+    assert_eq!(began, Ok("FENCED=fence"), "its maker's relay begins");
+    let (_, held) = landed_last(dir.path());
+    assert_eq!(
+        started_by_said(&link, &held),
+        json!({"StartedBy": {}}),
+        "wanted no starter said of a start the person asked"
+    );
+}
