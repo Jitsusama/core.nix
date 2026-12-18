@@ -163,7 +163,9 @@ let
   writtenIn = words: text: builtins.replaceStrings [ words ] [ "" ] text != text;
   # The provider's script with its waits on the cloud cut to seconds: a
   # make's own end `seconds` from its start, a create waited on forty,
-  # far past that end, and an ask a second after the last. So a check
+  # far past that end, an insert by the API four before the make answers
+  # with it running, a first link's wait on that insert three, and an
+  # ask a second after the last. So a check
   # sees a wait run to its end, and which end stopped it, in seconds,
   # and the provider keeps no setting a caller could shorten. Refused
   # when a wait is no longer written as it is here.
@@ -174,14 +176,20 @@ let
       written = [
         "create_within=120\n"
         "answer_within=240\n"
+        "insert_within=15\n"
+        "insert_runs_for=540\n"
+        "insert_every=10\n"
         "ask_every=5\n"
       ];
     in
     assert lib.assertMsg (lib.all (wait: writtenIn wait text) written)
-      "provider.sh no longer holds each wait the check hurries: create_within, answer_within and ask_every";
+      "provider.sh no longer holds each wait the check hurries: create_within, answer_within, insert_within, insert_runs_for, insert_every and ask_every";
     lib.replaceStrings written [
       "create_within=40\n"
       "answer_within=${toString seconds}\n"
+      "insert_within=4\n"
+      "insert_runs_for=3\n"
+      "insert_every=1\n"
       "ask_every=1\n"
     ] text;
   # The provider's script with the seconds a make gives a clone cut to
