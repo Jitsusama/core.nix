@@ -55,10 +55,10 @@ pub(in crate::node) struct Word<'a> {
     /// The hypha whose scratch it works in.
     pub quest: &'a str,
     /// The machine whose node asks it, which that hypha is shared
-    /// with; or none for a word whose hypha is held as one asked
-    /// here: one run for a session that stands on this machine, or
-    /// one whose caller holds what it touches to this node's own
-    /// record. Either is its caller's to have read: nothing here
+    /// with or whose writing of it this machine takes; or none for
+    /// a word whose hypha is held as one asked here: one run for a
+    /// session that stands on this machine, or one whose caller
+    /// holds what it touches to this node's own record. Either is its caller's to have read: nothing here
     /// looks at a session.
     pub from: Option<&'a str>,
     /// The word's own name, as `ahead`, and the session it is run
@@ -123,8 +123,9 @@ impl<S: Store> Shared<S> {
     /// fence on a machine whose sessions run as the node's account.
     /// Its temporary folder is the `tmp` of the hypha's scratch here,
     /// which is had only for a hypha shared with the machine that
-    /// asks, or one asked here where no machine does
-    /// ([`counts_here`]), and none for a word in no fence
+    /// asks or one this machine takes that machine's writing of, or
+    /// one asked here where no machine does ([`counts_here`]), and
+    /// none for a word in no fence
     /// ([`Self::scratch_for`]). It is fed what its word says
     /// ([`Word::stdin`]), past any profile its shell reads
     /// ([`run::fed::words`]).
@@ -193,7 +194,15 @@ impl<S: Store> Shared<S> {
     /// made where it isn't yet, and none for the person's, which
     /// keeps the node's own, or for one in no fence. Either way only
     /// for a hypha shared here with `from`, or one asked here where
-    /// that is none.
+    /// that is none. A ledger names no worker beside this machine,
+    /// so a hypha this machine takes `from`'s writing of
+    /// ([`takes_writing_of`]) counts as a machine beside's run
+    /// counts: shared here itself, not aside and not only as one
+    /// above another. Where that can't be read the ledger alone
+    /// says, and a refusal says besides that it couldn't be, so its
+    /// reader isn't sent after a share that may stand.
+    ///
+    /// [`takes_writing_of`]: crate::share::exchange::Places::takes_writing_of
     async fn scratch_for(
         &self,
         by: By,
@@ -203,13 +212,25 @@ impl<S: Store> Shared<S> {
         let (scratch, shares) = (self.scratch.clone(), self.shares.clone());
         let (quest, from) = (quest.to_owned(), from.map(str::to_owned));
         let told = tokio::task::spawn_blocking(move || {
-            let far = from.as_deref().map(|far| (far, false));
-            if matches!(by, By::Person | By::Agent(Kind::None)) {
-                return counts_here(shares.as_deref(), far, &quest)
+            let places = shares.as_deref();
+            let takes = |far: &str| places.map(|places| places.takes_writing_of(far, &quest));
+            let takes = from.as_deref().and_then(takes).transpose();
+            let far = from.as_deref();
+            let far = far.map(|far| (far, matches!(takes, Ok(Some(true)))));
+            let told = if matches!(by, By::Person | By::Agent(Kind::None)) {
+                counts_here(places, far, &quest)
                     .map(|()| None)
-                    .map_err(Untold::Quest);
+                    .map_err(Untold::Quest)
+            } else {
+                temporary_for(scratch.as_deref(), places, far, &quest).map(Some)
+            };
+            match (told, takes) {
+                (Err(Untold::Quest(why)), Err(unread)) => Err(Untold::Quest(format!(
+                    "{why}, and whether this machine takes that machine's writing of it \
+                     couldn't be read: {unread}"
+                ))),
+                (told, _) => told,
             }
-            temporary_for(scratch.as_deref(), shares.as_deref(), far, &quest).map(Some)
         });
         match told.await {
             Ok(Ok(temporary)) => Ok(temporary),

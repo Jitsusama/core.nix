@@ -318,13 +318,33 @@ impl Places {
         }
     }
 
+    /// Whether this machine takes what `from`, a worker beside it,
+    /// writes of hypha `id`, as things stand and making nothing: its
+    /// handover is marked as taken from `from` for a carry, it holds
+    /// the hypha on `from`'s own word, or it shares the hypha and
+    /// keeps the word of the machine that made it that `from` writes
+    /// it. Never where the names can't be a hypha's and a machine's.
+    ///
+    /// # Errors
+    ///
+    /// When what this machine keeps of the two can't be read.
+    pub fn takes_writing_of(&self, from: &str, id: &str) -> io::Result<bool> {
+        if !is_quest(id) || !sibling_name(from) {
+            return Ok(false);
+        }
+        if self.takes_carry(from, id)? || self.held_on_its_word(from, id)? {
+            return Ok(true);
+        }
+        let writes = self.beside_given(from)?.get(id) == Some(&true);
+        Ok(writes && self.ledgers().shares_surely(id)?)
+    }
+
     /// Whether this machine takes, or comes to take by this, the
     /// ahead file a session on `from`, a worker beside it, binds to
-    /// it of hypha `id`: its handover is marked as taken from `from`
-    /// for a carry, it holds the hypha on `from`'s own word, or it
-    /// shares the hypha and keeps the word of the machine that made
-    /// it that `from` writes it; and else, where it holds nothing of
-    /// the hypha, it comes to hold it on `from`'s own word here, by
+    /// it of hypha `id`: it takes `from`'s writing of the hypha
+    /// already ([`Self::takes_writing_of`]); and else, where it
+    /// holds nothing of the hypha, it comes to hold it on `from`'s
+    /// own word here, by
     /// the judging and the mark a lane `from` sprouts here is let on
     /// ([`super::Marking::on_its_word_alone`]), inside the same
     /// counts. The mark is made holding this machine's gifts, so
@@ -345,12 +365,7 @@ impl Places {
         let unread = |error: io::Error| {
             format!("what this machine keeps of {id} for {from} couldn't be read: {error}")
         };
-        let carried = self.takes_carry(from, id).map_err(unread)?;
-        if carried || self.held_on_its_word(from, id).map_err(unread)? {
-            return Ok(());
-        }
-        let writes = self.beside_given(from).map_err(unread)?.get(id) == Some(&true);
-        if writes && self.ledgers().shares_surely(id).map_err(unread)? {
+        if self.takes_writing_of(from, id).map_err(unread)? {
             return Ok(());
         }
         if self.maker().map_err(unread)?.is_none() {

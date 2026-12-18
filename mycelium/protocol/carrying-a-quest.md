@@ -3447,13 +3447,19 @@ arrived and no pass is laid ahead of it: send nothing ahead`, which
 refuses a drop too: a session that arrived holds its scratch as its
 own. That a session of that id ran here once and left refuses
 nothing, since it may land here again. And the hypha is shared here
-with `from`, else `HERE lays no pass ahead for FROM, whose hypha it
-doesn't hold as shared with it; send nothing ahead until it is
-shared: WHY`. The log says nothing of a refusal by who asks, by a
-name or by a session that stands, since whoever reaches the socket
-chooses how often it asks; it says each run it begins, `FROM's node
-asks that a pass ahead of its session be laid here` or `FROM's node asks
-that its session's landing here be dropped`.
+with `from`, or this machine shares it and takes `from`'s writing of
+it: its handover is marked as taken from `from` for a carry, it
+holds the hypha on `from`'s own word, as a `bind` leaves it, or it
+keeps the word of the machine that made it that `from` writes the
+hypha. A ledger names no worker beside this machine, so between two
+workers the second is what lets a pass be laid. Else `HERE lays no
+pass ahead for FROM, whose hypha it doesn't hold as shared with it;
+send nothing ahead until it is shared: WHY`. The log says nothing of
+a refusal by who asks, by a name or by a session that stands, since
+whoever reaches the socket chooses how often it asks; it says each
+run it begins, `FROM's node asks that a pass ahead of its session be
+laid here` or `FROM's node asks that its session's landing here be
+dropped`.
 
 The node keeps a book of the passes it laid ahead, one file beside
 its record of carries, `laid-ahead-REALM.json`, a list with one

@@ -18,10 +18,12 @@
 //! named; no session of that id stands here and no start of it is
 //! in hand, since one that does has arrived and its scratch is its
 //! own; and the hypha is shared here with the machine that asks,
-//! which is what lets the run into that hypha's scratch
-//! ([`Shared::runs_fixed`]). What it gives: a machine has a program
-//! run here only in the scratch of a hypha this machine shares with
-//! it, and only ahead of a session.
+//! or this machine takes that machine's writing of it, as a worker
+//! beside it that no ledger names is taken, which is what lets the
+//! run into that hypha's scratch ([`Shared::runs_fixed`]). What it
+//! gives: a machine has a program run here only in the scratch of a
+//! hypha this machine shares with it or takes its writing of, and
+//! only ahead of a session.
 //!
 //! The word runs as the session's own account, in the fence the
 //! asking node says the session runs in, never a looser one than
