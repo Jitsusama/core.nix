@@ -1586,8 +1586,19 @@ reach() {
     tag=l
   fi
   shared "${name}" "${rides}"
-  if ((${#sharing[@]} > 0)) && ! mastered "${persist}" "${fresh}" "${tag}" "${user}@${name}" "${pinned[@]}"; then
-    sharing=()
+  # A master that can't be had is dialled around alone, as a hung one
+  # is, but one whose own dial the machine never answered ends the call
+  # as ssh does: a dial alone after it opened a second tunnel to the
+  # same silent machine, failing as the first did in as long again
+  # (20JEF4 47096f1e).
+  local mastering=0
+  if ((${#sharing[@]} > 0)); then
+    mastered "${persist}" "${fresh}" "${tag}" "${user}@${name}" "${pinned[@]}" || mastering=$?
+    if ((mastering == 4)); then
+      echo "gcp-provider: ${name} didn't answer the dial of its master, so it isn't dialled again alone" >&2
+      exit 255
+    fi
+    ((mastering == 0)) || sharing=()
   fi
   exec ssh -F /dev/null "${terminal}" "${pinned[@]}" "${sharing[@]}" "${user}@${name}" "$@"
 }
@@ -1885,9 +1896,15 @@ master_start() {
     bound=${socket%/*}/$(printf '%x' "${now}")${tag:-${acct:0:1}}-${base%-*}
   done
   [[ ! -e "${bound}" && ! -L "${bound}" ]] || return 1
+  rc=0
   timeout --foreground -k 5 60 ssh -F /dev/null -f -N -o ServerAliveInterval=5 \
     -o ServerAliveCountMax=3 "${logs[@]}" "${@:2}" -o ControlMaster=yes \
-    -o "ControlPath=${bound}" -o "ControlPersist=${persist}" "$1" </dev/null >/dev/null 2>&1 || return 1
+    -o "ControlPath=${bound}" -o "ControlPersist=${persist}" "$1" </dev/null >/dev/null 2>&1 || rc=$?
+  # ssh ends 255 where the machine never answered its dial, which reach
+  # takes as the call's end; a dial still going at a minute is left as a
+  # hung master is.
+  ((rc != 255)) || return 4
+  ((rc == 0)) || return 1
   ln -sf "${bound##*/}" "${socket}.next" && mv -f "${socket}.next" "${socket}" || return 1
   answers "$1" "${socket}"
 }
