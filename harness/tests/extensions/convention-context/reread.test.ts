@@ -31,6 +31,7 @@ import {
 	REREAD_WRITES_ONLY,
 	rereadNote,
 } from "../../../lib/prose/reread.ts";
+import { installTestHost } from "../../support/session-host.ts";
 
 const ORIGINAL = process.env.XDG_STATE_HOME;
 let state: string;
@@ -673,6 +674,23 @@ describe("a reply left as it was", () => {
 		session.answers(LONG);
 
 		expect(session.ends()).toEqual({});
+	});
+
+	it("is one in a hosted conversation, whose agent writes no second reply", () => {
+		switchSays("all Ada\n");
+		const session = new Session();
+		// Installed once the session stands: a host hands an extension
+		// its session as it registers, which this stand-in does not.
+		const host = installTestHost();
+		try {
+			session.line();
+			session.answers(LONG);
+
+			expect(session.ends()).toEqual({});
+			expect(session.draws(LONG)).toBe(LONG);
+		} finally {
+			host.dispose();
+		}
 	});
 
 	it("is one in the first run of a pi not yet seen to settle a run", () => {
