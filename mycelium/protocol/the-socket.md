@@ -4458,10 +4458,12 @@ that asker: the mark says who labelled a machine, never who made it.
 A machine that bears the mark and that it wouldn't start is passed
 over: the program writes no line of it, names it on its error output
 with why, a line each, and ends well all the same, so one stray mark
-stops no start of the places that hold. A line that is no such place, a name that is no machine's and
-a machine said twice are each read as the program having failed, since
-the node counts from this one answer how many machines stand started
-by the mark.
+stops no start of the places that hold. The node counts and starts
+nothing by a machine so passed over, and its log says those lines
+once for as long as they stand. A line that is no such place, a name
+that is no machine's and a machine said twice are each read as the
+program having failed, since the node counts from this one answer how
+many machines stand started by the mark.
 
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
