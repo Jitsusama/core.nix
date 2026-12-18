@@ -1,7 +1,8 @@
 /**
- * A finding for a cell no presence holds goes on by itself: to the
- * other cells showing a presence on its hypha, or with none, to a need
- * about that hypha.
+ * A finding for a cell no presence holds, which a record says ended,
+ * goes on by itself: to the other cells showing a presence on its
+ * hypha, or with none, to a need about that hypha. One for a cell no
+ * record says ended is written to it and kept (send-kept.test.ts).
  *
  * On 18 December 2026 a finding for a cell that had ended was refused
  * with the way to take, a need, and its sender paid a second call with
@@ -13,8 +14,8 @@ import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cellOn, hypha } from "./support/known-cell.ts";
 import {
+	endedFrom,
 	fromElsewhere,
-	goneFrom,
 	peer,
 	sentOut,
 	startSession,
@@ -29,13 +30,6 @@ const ENDED = "QEST-20261217-ZQ7K2M";
 /** A finding for ZQ7K2M, the tag of a hypha no session extends. */
 const finding = (tools: Parameters<typeof sending>[0], to = "zq7k2m") =>
 	sending(tools, { to, intent: "finding", text: "the sweep left a tree" });
-
-/** The node's record that ZQ7K2M left kestrel in a carry to osprey just now. */
-function carriedOff(): void {
-	const since = new Date(Date.now() - 60_000).toISOString();
-	const carry = { state: "carrying", to: "osprey", at: since, since };
-	goneFrom("kestrel", "ZQ7K2M", Date.parse(since), carry);
-}
 
 describe("a finding for a cell no presence holds", () => {
 	it("goes to the live cell on its hypha, and says so", async () => {
@@ -59,7 +53,7 @@ describe("a finding for a cell no presence holds", () => {
 	});
 
 	it("is no error of the tool's once it went on", async () => {
-		hypha(ENDED);
+		hypha(ENDED, { status: "concluded" });
 		cellOn(ENDED, "XP2B6K");
 		const { tools } = await startSession();
 
@@ -136,7 +130,7 @@ describe("a finding for a cell no presence holds", () => {
 	});
 
 	it("answers no question the cell it went on to asked its sender", async () => {
-		hypha(ENDED);
+		hypha(ENDED, { status: "concluded" });
 		cellOn(ENDED, "XP2B6K");
 		const { sent, tools } = await startSession({}, { isIdle: () => true });
 		fromElsewhere({
@@ -155,7 +149,7 @@ describe("a finding for a cell no presence holds", () => {
 	});
 
 	it("goes to a need as it was written where no hypha's record is its own", async () => {
-		goneFrom("osprey", "ZQ7K2M", Date.now() - 10 * 60_000);
+		endedFrom("osprey", "ZQ7K2M", Date.now() - 10 * 60_000);
 		peer("session-c", ["5HJZ8Z"], []);
 		const env = await node(
 			[asker, { key: "cell:5HJZ8Z", title: "Sweep Trees" }],
@@ -176,7 +170,7 @@ describe("a finding for a cell no presence holds", () => {
 	// What went on beside a send written elsewhere could reach one cell
 	// twice, so such a send is answered as it was, the way said.
 	it("stays as it was answered where the send was written to a live peer too", async () => {
-		hypha(ENDED);
+		hypha(ENDED, { status: "concluded" });
 		cellOn(ENDED, "XP2B6K");
 		cellOn("QEST-20261021-5GV2AH", "P9R1KI");
 		const { tools } = await startSession();
@@ -190,7 +184,7 @@ describe("a finding for a cell no presence holds", () => {
 	});
 
 	it("stays refused where the send left out a second address", async () => {
-		hypha(ENDED);
+		hypha(ENDED, { status: "concluded" });
 		cellOn(ENDED, "XP2B6K");
 		const { tools } = await startSession();
 
@@ -204,7 +198,7 @@ describe("a finding for a cell no presence holds", () => {
 	it.each(["re", "supersedes"])(
 		"stays refused as one that names %s, which is no finding of its own",
 		async (names) => {
-			hypha(ENDED);
+			hypha(ENDED, { status: "concluded" });
 			cellOn(ENDED, "XP2B6K");
 			const { tools } = await startSession();
 
@@ -219,20 +213,6 @@ describe("a finding for a cell no presence holds", () => {
 			expect(sentOut()).toEqual([]);
 		},
 	);
-
-	it("stays refused while its cell is being carried", async () => {
-		hypha(ENDED);
-		cellOn(ENDED, "XP2B6K");
-		carriedOff();
-		const { tools } = await startSession();
-
-		const said = await finding(tools);
-
-		expect(said).toContain(
-			"Not sent: ZQ7K2M is being carried from kestrel to osprey",
-		);
-		expect(sentOut()).toEqual([]);
-	});
 
 	it("stays refused as an fyi, which is for the one cell named", async () => {
 		hypha(ENDED, { status: "concluded" });
