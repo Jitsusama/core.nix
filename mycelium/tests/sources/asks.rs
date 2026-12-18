@@ -1,8 +1,9 @@
-//! The asks a client makes of the node, each named where the node's
-//! plain answers are written: in `answer` of src/node/mod.rs or, where
-//! that file stands, in src/node/elsewhere.rs. The compiler holds an
-//! ask to an arm only within one `match`, so where the arms stand in
-//! more than one function this case fails on an ask given none.
+//! The asks a client makes of the node, each given one arm where the
+//! node's plain answers are written: in `answer` of src/node/mod.rs
+//! or in src/node/elsewhere.rs. The compiler holds an ask to one arm
+//! only within one `match`, so with the arms in more than one
+//! function these cases fail on an ask given none and on one given
+//! two.
 
 use std::collections::BTreeSet;
 
@@ -60,10 +61,51 @@ fn answer() -> String {
     written.join("\n")
 }
 
-/// Each ask `code` names in a line that runs, as `Request::` and the
-/// name after it.
-fn named(code: &str) -> BTreeSet<String> {
-    uncommented(code)
+/// Each ask `code` names in an arm's pattern, as `Request::` and the
+/// name after it, in the order of the names and once for each
+/// pattern that holds it. A pattern runs as far as its `=>`, and
+/// what the arm does from there to the comma or the closing brace
+/// that ends it at the arm's own depth of brackets, so a name in
+/// what an arm does is in no pattern. A string is passed over. A
+/// bracket or a quote held as a character, and a comment after code
+/// on its line, are read as code still: the source these tests read
+/// writes neither.
+fn named(code: &str) -> Vec<String> {
+    let code = uncommented(code);
+    let mut patterns = String::new();
+    // How deep in brackets the text read stands, and how deep the
+    // arm stood whose `=>` was read, while what it does runs on.
+    let (mut depth, mut does) = (0_usize, None);
+    let mut text = code.chars().peekable();
+    while let Some(read) = text.next() {
+        match read {
+            '"' => {
+                while let Some(within) = text.next() {
+                    match within {
+                        '\\' => {
+                            text.next();
+                        }
+                        '"' => break,
+                        _ => {}
+                    }
+                }
+            }
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth = depth.saturating_sub(1);
+                if does.is_some_and(|arm| depth < arm || (depth == arm && read == '}')) {
+                    does = None;
+                }
+            }
+            ',' if does == Some(depth) => does = None,
+            '=' if does.is_none() && text.peek() == Some(&'>') => does = Some(depth),
+            _ => {}
+        }
+        if does.is_none() {
+            patterns.push(read);
+        }
+    }
+    let mut names: Vec<String> = patterns
         .split("Request::")
         .skip(1)
         .map(|after| {
@@ -72,7 +114,23 @@ fn named(code: &str) -> BTreeSet<String> {
                 .take_while(char::is_ascii_alphanumeric)
                 .collect()
         })
-        .collect()
+        .collect();
+    names.sort();
+    names
+}
+
+/// Each ask given an arm in `answer` or in src/node/elsewhere.rs,
+/// once for each arm that names it.
+fn armed() -> Vec<String> {
+    let elsewhere = std::fs::read_to_string(src().join(ELSEWHERE)).unwrap_or_else(|err| {
+        panic!(
+            "src/{ELSEWHERE}, which holds the arms `answer` hands on to, couldn't be read: {err}"
+        )
+    });
+    let mut armed = named(&answer());
+    armed.extend(named(&before_its_tests(&elsewhere)));
+    armed.sort();
+    armed
 }
 
 #[test]
@@ -113,15 +171,7 @@ fn an_ask_given_two_arms_is_read_twice() {
 
 #[test]
 fn every_ask_is_named_where_the_nodes_plain_answers_are_written() {
-    let mut looked = vec![format!("`fn answer` of src/{ANSWERS}")];
-    let mut held = named(&answer());
-    let elsewhere = src().join(ELSEWHERE);
-    if elsewhere.exists() {
-        let text = std::fs::read_to_string(elsewhere).expect("a source");
-        held.extend(named(&before_its_tests(&text)));
-        looked.push(format!("src/{ELSEWHERE}"));
-    }
-    let looked = looked.join(" or in ");
+    let held = armed();
     let unnamed: Vec<String> = asks()
         .into_iter()
         .filter(|ask| !held.contains(ask))
@@ -129,7 +179,24 @@ fn every_ask_is_named_where_the_nodes_plain_answers_are_written() {
     assert!(
         unnamed.is_empty(),
         "each variant of `Request` in src/wire.rs is named, as `Request::` and its name, in \
-         {looked}, and these are not: {unnamed:?}. An ask with no arm of its own is told \
-         what the last arm there says, whatever answers it: give each an arm"
+         `fn answer` of src/{ANSWERS} or in src/{ELSEWHERE}, and these are not: {unnamed:?}. \
+         An ask with no arm of its own is told what the last arm there says, whatever \
+         answers it: give each an arm"
+    );
+}
+
+#[test]
+fn no_ask_is_given_two_arms_where_the_nodes_plain_answers_are_written() {
+    let held = armed();
+    let twice: BTreeSet<&String> = held
+        .windows(2)
+        .filter(|pair| pair[0] == pair[1])
+        .map(|pair| &pair[0])
+        .collect();
+    assert!(
+        twice.is_empty(),
+        "each variant of `Request` is given one arm across `fn answer` of src/{ANSWERS} and \
+         src/{ELSEWHERE}, and these are given more: {twice:?}. Only the first of an ask's \
+         arms answers it: take the others out"
     );
 }
