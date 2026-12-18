@@ -18,6 +18,7 @@ pub mod held;
 pub mod his_side;
 pub mod host;
 pub mod still;
+pub mod tools;
 
 use std::path::Path;
 
