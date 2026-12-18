@@ -70,9 +70,11 @@ async fn heron_heard_asking(skiff: &Shared<Memory>) -> Option<String> {
     taken
 }
 
-/// Has skiff take heron's node as the one that empties it
-/// ([`heron_heard_asking`]).
+/// Has skiff take heron's node as the one that empties it: root's
+/// file on skiff names heron ([`names_as_emptiers`]), and heron is
+/// heard asking ([`heron_heard_asking`]).
 async fn takes_heron_as_its_emptier(skiff: &Shared<Memory>) {
+    names_as_emptiers(skiff, &["heron"]);
     assert_eq!(
         heron_heard_asking(skiff).await.as_deref(),
         Some("heron"),

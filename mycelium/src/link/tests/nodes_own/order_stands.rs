@@ -1,5 +1,6 @@
-//! What a worker machine's end of its maker's link hands its own
-//! node of a program's carry: beside who asks and why, how long the
+//! What a worker machine's end of its maker's link, or of a link
+//! with a machine beside it held to its name, hands its own node
+//! of a program's carry: beside who asks and why, how long the
 //! order stands, or that it is taken back, each as it was said.
 
 use super::*;

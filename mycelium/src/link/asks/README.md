@@ -55,6 +55,9 @@ folder for each thing asked.
   each piece without waiting on it, and how a piece out of turn stops
   its run. The node's end of a link the other machine dialled says
   a run's pieces by the same saying (`../carried/feeds.rs`).
+- `from_beside.rs`: a program's carry asked by a machine beside
+  this one. When a worker's end lets it through to be judged, and
+  what holds such a machine to its name.
 - `given.rs`: a lane a worker machine beside this one sprouts here,
   of a quest its node says it gives this machine on its own word.
   When such a lane starts as any start of a machine beside does,

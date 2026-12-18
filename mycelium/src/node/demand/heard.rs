@@ -9,8 +9,9 @@
 //!
 //! The word is advice, as the mark is, and is believed only where
 //! three things hold. The machine named says in its own record that
-//! the sayer made it, so no node turns work from a machine that
-//! doesn't call it its maker. A link spoke of the sayer since this
+//! the sayer made it, or names the sayer there as the node that
+//! empties it ([`facts::Machine::emptied_by`]), so no node turns
+//! work from a machine that calls the sayer neither. A link spoke of the sayer since this
 //! node began, since a record outlives its node. And this node saw
 //! the sayer's word of when it last looked change inside
 //! [`HEARD_WITHIN`], by its own steady clock, so a node that looks no
@@ -56,8 +57,8 @@ impl Heard {
     /// store holds them at `now`, and gives in `tainted` the cordon's
     /// mark, which only prefers not, to each of them that a node
     /// believed says it cordons, beside what it holds there: one
-    /// whose own record says that node made it and that declares
-    /// something of itself. A node is believed where `spoke` says a
+    /// whose own record says that node made it, or names it as its
+    /// emptier, and that declares something of itself. A node is believed where `spoke` says a
     /// link spoke of it since this node began and its word of when
     /// it last looked was seen to change inside [`HEARD_WITHIN`]. A
     /// node that says the word no more, or whose record is held no
@@ -86,18 +87,24 @@ impl Heard {
             if !looks || said.cordons.is_empty() || !spoke(&sayer.name) {
                 continue;
             }
+            let its = Some(sayer.name.as_str());
             let cordoned = |one: &&facts::Machine| {
                 said.cordons.contains(&one.name)
-                    && one.made_by.as_deref() == Some(sayer.name.as_str())
+                    && (one.made_by.as_deref() == its || one.emptied_by.as_deref() == its)
                     && one.declared.is_some()
             };
             for one in machines.iter().filter(cordoned) {
                 let taints = tainted.entry(one.name.clone()).or_default();
                 if !taints.iter().any(|taint| taint.key == CORDONED) {
+                    let whose = if one.made_by.as_deref() == its {
+                        "which made it"
+                    } else {
+                        "which it names as its emptier"
+                    };
                     taints.push(Taint {
                         key: CORDONED.to_owned(),
                         effect: Effect::PreferNot,
-                        why: format!("{}'s node, which made it, empties it", sayer.name),
+                        why: format!("{}'s node, {whose}, empties it", sayer.name),
                     });
                 }
             }
