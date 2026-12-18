@@ -20,6 +20,7 @@ import {
 } from "./asks.ts";
 import type { BeingCut, TreeStanding } from "./being-cut.ts";
 import { asAnswered, cutAfresh, releaseCut, WHOLE } from "./cut-afresh.ts";
+import { FolderStands, folderStands } from "./folder-stands.ts";
 import {
 	GOING_WAIT_MS,
 	type GoingMark,
@@ -178,6 +179,12 @@ export type ReleaseOutcome =
 			 * snapshot, which is the kind two sessions hold at once.
 			 */
 			kept?: number;
+			/**
+			 * Set where the tree's provider was asked nothing, since another
+			 * removal held its record: only this session's hold went, that
+			 * removal is its owner's to finish, and the folder may stand.
+			 */
+			unasked?: true;
 	  }
 	/** Nothing here can remove it, so it is still there and still recorded. */
 	| {
@@ -689,7 +696,18 @@ export function createTreeBroker(
 				};
 			}
 
-			return await giveBack(held, () => releaseCut(owner, held, options));
+			// The folder is looked at once its provider answers, inside the
+			// removal, so one left standing keeps its records and our hold.
+			let asked = false;
+			const gone = await giveBack(held, async () => {
+				asked = true;
+				await releaseCut(owner, held, options);
+				if (folderStands(held.path)) {
+					throw new FolderStands(held.path, owner.id);
+				}
+			});
+			const ours = gone.kind === "released" && gone.kept === undefined;
+			return ours && !asked ? { ...gone, unasked: true } : gone;
 		},
 
 		setAside: (held, move) => moveAside(held, move),

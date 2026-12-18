@@ -329,7 +329,14 @@ shipped and tested.
   process, so the hypha's own record and the stop are read again
   once it has answered. A live hypha's `tree-release`, and a
   forced one, hand over `say` alone, and the built-in provider
-  reads neither. `tree-adopt`'s
+  reads neither. Once its provider has answered, a `tree-release`
+  looks at the tree's folder before the hypha's record goes
+  (`verbs/tree-ended.ts`): where it still stands the tree is
+  refused as not released, its record kept for a second release to
+  name it by and the release noted as blocked, and the answer says
+  what the folder holds at its top and which provider to tell. A
+  hypha's pruning at its end still takes the provider's answer as
+  the tree gone. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
