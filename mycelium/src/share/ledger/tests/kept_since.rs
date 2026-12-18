@@ -464,7 +464,7 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
 }
 
 #[test]
-fn lines_past_half_the_whole_are_written_into_it() {
+fn lines_past_the_wholes_own_size_are_written_into_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ledgers = Ledgers::in_state(dir.path());
     kept_notes(&ledgers, "one");
@@ -478,13 +478,70 @@ fn lines_past_half_the_whole_are_written_into_it() {
     let whole = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
     assert!(
         whole.contains("record/attachments/1999.md"),
-        "a change larger than half the whole, and than 64 KiB, is kept as no line"
+        "a change larger than the whole, and than 64 KiB, is kept as no line"
     );
     let anew = on_disk(dir.path(), QUEST);
     assert_eq!(
         (anew.files.len(), anew.files.get(NOTES)),
         (2_001, Some(&holding("two"))),
         "the whole holds it, and what the line before it held"
+    );
+}
+
+// A byte of line draws a byte of whole after it and no more: at
+// half the whole it drew two, and five workers' takes of a hypha of
+// 8,400 files wrote 22.6 MB where 14.3 MB holds the same.
+#[test]
+fn lines_up_to_the_wholes_own_size_stay_lines() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    let keys: Vec<String> = (0..4_000)
+        .map(|n| format!("record/attachments/{n}.md"))
+        .collect();
+    kept(&ledgers, |ledger| {
+        for key in &keys {
+            ledger.files.insert(key.clone(), holding("one"));
+        }
+    });
+    let length = |path: PathBuf| fs::metadata(path).map_or(0, |found| found.len());
+    let (whole, named) = (
+        length(whole_at(dir.path())),
+        journalled::whole_named(dir.path()),
+    );
+    assert!(
+        whole / 2 > 64 * 1024,
+        "half the whole, {whole} bytes, is the larger of the two bounds"
+    );
+    // Kept fifty files a line until the lines pass half the whole
+    // and stand well short of it.
+    let (two, mut changed) = (holding("two"), 0);
+    for some in keys.chunks(50) {
+        if length(journal_at(dir.path())) >= whole / 10 * 6 {
+            break;
+        }
+        kept(&ledgers, |ledger| {
+            for key in some {
+                ledger.files.insert(key.clone(), two.clone());
+            }
+        });
+        changed += some.len();
+    }
+    let lines = length(journal_at(dir.path()));
+    assert!(
+        (whole / 10 * 6..whole).contains(&lines),
+        "the lines, {lines} bytes, lie between half the whole's {whole} and all of them"
+    );
+    assert_eq!(
+        journalled::whole_named(dir.path()),
+        named,
+        "the whole was written again before its lines reached its own size"
+    );
+    let anew = on_disk(dir.path(), QUEST);
+    let read = anew.files.values().filter(|file| **file == two);
+    assert_eq!(
+        read.count(),
+        changed,
+        "a process that reads the ledger anew reads the whole and each line after it"
     );
 }
 

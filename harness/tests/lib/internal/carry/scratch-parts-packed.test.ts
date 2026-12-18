@@ -20,8 +20,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Part } from "../../../../lib/internal/carry/scratch-parts.ts";
 import { layParts } from "../../../../lib/internal/carry/scratch-parts-laid.ts";
 import {
+	laysFor,
 	packedWhole,
-	partsFor,
 } from "../../../../lib/internal/carry/scratch-parts-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, placesIn, wrote } from "./support/scratch-archive.ts";
@@ -306,7 +306,7 @@ describe("whether a carry may pack its scratch in parts", () => {
 	const lays = `${atOnce.slice(0, -1)},"scratchPartsAwaited":true}`;
 
 	it("is yes only where its node says its bulk road reaches and the landing says it lays parts that follow", () => {
-		expect(partsFor({ to: "tern", bulk: true, takes: lays }, MACHINE)).toEqual({
+		expect(laysFor({ to: "tern", bulk: true, takes: lays }, MACHINE)).toEqual({
 			parts: MACHINE,
 		});
 	});
@@ -316,7 +316,7 @@ describe("whether a carry may pack its scratch in parts", () => {
 		const notTrue = `${atOnce.slice(0, -1)},"scratchPartsAwaited":"yes"}`;
 		for (const takes of [atOnce, awaitedAlone, notTrue]) {
 			expect(
-				partsFor({ to: "tern", bulk: true, takes }, MACHINE),
+				laysFor({ to: "tern", bulk: true, takes }, MACHINE),
 				takes,
 			).toEqual({});
 		}
@@ -331,7 +331,7 @@ describe("whether a carry may pack its scratch in parts", () => {
 			{ to: "tern", bulk: true as const, takes: "unsaid" },
 			{ to: "tern", bulk: true as const, takes: `${lays.slice(0, -1)}` },
 		]) {
-			expect(partsFor(going, MACHINE), JSON.stringify(going)).toEqual({});
+			expect(laysFor(going, MACHINE), JSON.stringify(going)).toEqual({});
 		}
 	});
 });

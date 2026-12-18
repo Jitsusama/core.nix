@@ -6,40 +6,13 @@
 
 import { describe, expect, it } from "vitest";
 import { census } from "../../../lib/mesh/liveness.ts";
-import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	parkedPresence,
 	wakeParked,
 	wokenPresence,
 } from "../../../lib/mesh/parked.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
-
-const parked: Presence = {
-	session: "s-parked",
-	addresses: ["85PKB2", "8859FF67"],
-	groups: ["#quest/wcjqsg"],
-	worksOn: "The Harness, Part of the Machine",
-	owns: ["agentic-harness.pi"],
-	busy: false,
-	state: "parked",
-	at: "2026-11-06T16:00:00.000Z",
-};
-
-function message(over: Partial<Message> = {}): Message {
-	return {
-		v: 1,
-		id: "2-80ECO2-1-aaaa",
-		at: "2026-11-06T16:05:00.000Z",
-		from: "80ECO2",
-		to: ["@85PKB2"],
-		text: "by when can you land it?",
-		intent: "question",
-		pid: 7,
-		...over,
-	};
-}
-
-const nothing = () => undefined;
+import { message, nothing, parked } from "./support/parked.ts";
 
 describe("a presence its host speaks for", () => {
 	// What a child that crashed or was stopped leaves: busy, mid-step, its

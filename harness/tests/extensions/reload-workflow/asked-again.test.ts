@@ -46,8 +46,10 @@ function seat(branch: readonly unknown[] = []) {
 		meanwhile: undefined as (() => void) | undefined,
 		busy: false,
 		out: undefined as string | undefined,
-		/** Each start made: whether a run had ended, and whether its person keeps it. */
-		went: [] as [settled: boolean, own: boolean][],
+		/** Each start made: whether its person keeps it. */
+		went: [] as boolean[],
+		/** Whether a run had just ended, at each weighing. */
+		ended: [] as boolean[],
 		/** Whether its person at its window counted, at each weighing. */
 		weighed: [] as boolean[],
 	};
@@ -66,12 +68,13 @@ function seat(branch: readonly unknown[] = []) {
 		session: SESSION,
 		folder: () => FOLDER,
 		refuses: () => state.refuses,
-		holds: (_settled, own) => {
+		holds: (settled, own) => {
 			state.weighed.push(own);
+			state.ended.push(settled);
 			return state.holds;
 		},
-		go: async (settled, own) => {
-			state.went.push([settled, own]);
+		go: async (own) => {
+			state.went.push(own);
 			state.meanwhile?.();
 			// The follower says it is leaving just before its quit.
 			if (state.stays === undefined) asks.left();
@@ -94,9 +97,8 @@ describe("a seat asked to begin again", () => {
 		one.asks.ask(ASK);
 		await until("it to go", () => one.state.went.length > 0);
 
-		expect(one.state.went, "as no run's end, its person kept").toEqual([
-			[false, true],
-		]);
+		expect(one.state.ended, "weighed as no run's end").toEqual([false]);
+		expect(one.state.went, "its person kept").toEqual([true]);
 		expect(one.said).toEqual([
 			[
 				"85PKB2",
@@ -155,7 +157,8 @@ describe("a seat asked to begin again", () => {
 			{ is: "waits", why: COMMAND },
 			{ is: "leaving", session: SESSION, folder: FOLDER },
 		]);
-		expect(one.state.went, "as the run ended").toEqual([[true, true]]);
+		expect(one.state.ended.at(-1), "weighed as the run ended").toBe(true);
+		expect(one.state.went).toEqual([true]);
 	});
 
 	// A run gives way to a prompt, a command, a carry: the first the
@@ -417,8 +420,8 @@ describe("whose ask it is", () => {
 		person.asks.ask(PERSON);
 		await until("the person's to go", () => person.state.went.length > 0);
 
-		expect(cell.state.went).toEqual([[false, true]]);
+		expect(cell.state.went).toEqual([true]);
 		expect(person.state.weighed, "at each weighing").toEqual([true, false]);
-		expect(person.state.went, "their own order").toEqual([[false, false]]);
+		expect(person.state.went, "their own order").toEqual([false]);
 	});
 });

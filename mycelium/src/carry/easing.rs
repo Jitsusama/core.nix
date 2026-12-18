@@ -1761,9 +1761,9 @@ mod tests {
     }
 
     /// Each line skiff's node keeps of its looks at `sessions`, each
-    /// fenced, with skiff past its memory limit and a room, tern, with
-    /// room where a carried session starts, carrying at most `daily` a
-    /// day.
+    /// fenced, with skiff past its memory limit and an agents' machine,
+    /// tern, with room where a carried session starts, carrying at most
+    /// `daily` a day.
     fn looks_at(sessions: &[Session], daily: usize) -> Vec<Value> {
         let fences = sessions
             .iter()

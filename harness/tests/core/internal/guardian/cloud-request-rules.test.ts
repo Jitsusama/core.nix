@@ -2,31 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
 	type CloudRequest,
 	judgeCloudRequest,
-	type RequestJudgement,
 } from "../../../../lib/core/internal/guardian/cloud-request.ts";
+import { asks, judgementOf, request, SEATED } from "./support/cloud-request.ts";
 
-const SEATED = "pi-agents@acme-rooms.iam.gserviceaccount.com";
-
-const judgement: RequestJudgement = {
-	projects: [{ id: "acme-prod", number: "123456789012" }],
-	tokensFor: [SEATED],
-	buckets: new Map<string, string | undefined>([
-		["prod-backups", "acme-prod"],
-		["room-scratch", "acme-rooms"],
-	]),
-};
-
-/** A request from `METHOD host/path`, with a body where one is given. */
-function request(line: string, body?: unknown): CloudRequest {
-	const [method = "", url = ""] = line.split(" ");
-	const cut = url.indexOf("/");
-	return {
-		method,
-		host: url.slice(0, cut),
-		target: url.slice(cut),
-		...(body === undefined ? {} : { body: JSON.stringify(body) }),
-	};
-}
+const judgement = judgementOf([
+	["prod-backups", "acme-prod"],
+	["room-scratch", "acme-rooms"],
+]);
 
 function verdict(
 	line: string,
@@ -34,11 +16,6 @@ function verdict(
 	rest: Partial<CloudRequest> = {},
 ) {
 	return judgeCloudRequest({ ...request(line, body), ...rest }, judgement);
-}
-
-/** The verdict that asks about one change, for this reason. */
-function asks(production: boolean, why: string) {
-	return { pass: false, ask: [{ production, why }], recorded: [] };
 }
 
 /** The verdict that sends one change of `project`'s, and records it. */

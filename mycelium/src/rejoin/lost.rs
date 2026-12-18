@@ -35,7 +35,7 @@ impl Lost {
     /// The line's two rows: when the link was lost, then which try
     /// this is and what closes the window. As one row they are 84
     /// columns with a machine's name of five letters and wrapped in
-    /// most windows, and a room's name is 34: two rows on purpose
+    /// most windows, and a worker's name is 34: two rows on purpose
     /// read whole where a wrap breaks a word wherever the window
     /// ends.
     #[must_use]

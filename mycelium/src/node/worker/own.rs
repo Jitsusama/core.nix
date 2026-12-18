@@ -727,9 +727,11 @@ pub(super) fn hold_of(held: &Path, pid: i32, processes: &Processes) -> Result<St
 /// one read of `held` that found it gave it.
 fn record_of(held: &Path, pid: i32, processes: &Processes) -> Result<Held, String> {
     let holds = crate::hold::held(held);
-    let mut within = holds
-        .iter()
-        .filter(|one| super::super::runs_in(&holds, &one.id, pid, processes).is_ok());
+    // Read once and held against each hold's program: a machine
+    // holds tens of sessions, and this is asked on the node's thread.
+    let line = processes.lineage(pid);
+    let runs = |one: &&Held| one.program().is_some_and(|program| line.contains(&program));
+    let mut within = holds.iter().filter(runs);
     match (within.next(), within.next()) {
         (Some(one), None) => Ok(one.clone()),
         (None, _) => Err("this process runs in no hold here".to_owned()),

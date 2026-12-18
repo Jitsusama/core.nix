@@ -351,6 +351,7 @@ mod tests {
 
     use super::*;
 
+    mod shared;
     mod whole;
 
     // A document is another's words, a worker's among them, read from

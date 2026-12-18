@@ -45,6 +45,7 @@ use serde_json::Value;
 use self::known::Members;
 pub use self::known::{Known, known};
 use crate::forage;
+use crate::stimuli::speaks_as_node;
 
 mod known;
 
@@ -442,7 +443,8 @@ impl Lives {
     /// a group known nowhere, or to a peer known nowhere that, where
     /// the far end is a worker, a session it sent says it is reached
     /// by, or, over a link not a worker's, to any group, or it answers
-    /// a message, as `earlier` finds it, from a peer there, or answers
+    /// a message, as `earlier` finds it, from a peer there or from a
+    /// node its answers go there for ([`Self::node_said`]), or answers
     /// any and, where an answer follows its sender
     /// ([`Self::following`]), its own sender lives there. A worker is
     /// sent one for a peer's own group as it is one for that peer
@@ -522,11 +524,26 @@ impl Lives {
             let from = from.map(str::to_ascii_uppercase);
             if from.as_ref().is_some_and(|from| from.len() > MOST_FROM) {
                 // Too long to keep: judged by it this once.
-                return from.is_some_and(|from| there.lists(&from));
+                return from.is_some_and(|from| there.lists(&from) || self.node_said(&from));
             }
             aim.answers = Answers::From(from);
         }
-        matches!(&aim.answers, Answers::From(Some(from)) if there.lists(from))
+        matches!(&aim.answers, Answers::From(Some(from))
+            if there.lists(from) || self.node_said(from))
+    }
+
+    /// Whether `from`, who said a message another answers, is a node
+    /// whose answers go to the far end. No presence lists a node's
+    /// name, so an answer to a line a node said, as it says one for a
+    /// program that is no session, would go nowhere by its sender.
+    /// It goes to the machine whose node said the line, where the
+    /// program reads it; and, over a link not a worker's, to the far
+    /// end whichever machine's node said it, this machine's own among
+    /// them: that far end may pass it on to the node's machine, and
+    /// only keeps one said here, which costs it a copy.
+    fn node_said(&self, from: &str) -> bool {
+        let its_machine = from.split_once('@').map_or("", |(_, machine)| machine);
+        speaks_as_node(from, &self.there) || (!self.worker && speaks_as_node(from, its_machine))
     }
 }
 

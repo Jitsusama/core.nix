@@ -471,9 +471,10 @@ fn unjoined(head: &str, moved: &str, gate: &Path, kind: &join::Unjoined) -> Stri
             );
             refusal(head, moved, &why)
         }
-        // Council 000077, B: the word is at no fault and no run
-        // mends this, so neither is told: the one thing named to
-        // take out is what the why names.
+        // Council 000077, B: no run mends this, so none is told: the
+        // one thing named to take out is what the why names, and the
+        // word stays, with nothing said of its own fault (council
+        // 000081, P).
         join::Unjoined::Here(_) => owed(
             head,
             moved,

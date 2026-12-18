@@ -256,13 +256,15 @@ const CANT_BE_UNDONE = "History guard: this cannot be undone once it runs.";
  * How a refusal opens where the line would run with its commands
  * written another way: what to write comes first, since a session
  * reads a refusal's first words and sends the line again by them.
+ * It promises nothing of the line so written: one thing is said of
+ * each command, and another may still stand in its way.
  */
 function misplacedSaid(misplaced: readonly Misplaced[]): string {
 	const each = misplaced.map(
 		({ text, why, way }) =>
 			`\`${text}\` ${why}, so no step can go before it to keep a copy: ${way}.`,
 	);
-	return `History guard: nothing on this line ran. ${[...new Set(each)].join(" ")} Sent again so written, the line runs, the copy kept first.`;
+	return `History guard: nothing on this line ran. ${[...new Set(each)].join(" ")}`;
 }
 
 /**

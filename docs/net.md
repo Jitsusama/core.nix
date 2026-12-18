@@ -1679,10 +1679,14 @@ A test that failed before that merge too, or
 that didn't exist before it, as when a split moves a failing case under a
 new name, is a finding for its owner, and nothing is held. So is one
 that fails after a merge that didn't change it, since something outside the
-code broke it. So is one that passes at main's newest head, since a fix
-forward has landed: the net asks beside the search's first step, stops the
-search if it was, and asks again before it holds, running nothing at a head
-that builds the test unchanged.
+code broke it. So is one that passes at a main after the head it failed
+at, since a fix forward has landed. The net asks before a search and before
+each of its steps: first, with no build, whether it keeps a pass at a later
+main, as at the head of the round under way; then by a build at main's newest
+head, running nothing at a head that builds the test as it last failed. A
+pass ends the search, and the finding keeps the span's two ends, the main the
+failing round compared with (`since`) and the main the test passes at
+(`fixed_at`), with its breaker unsought. It asks again before it holds.
 
 A main that counts over a held figure holds nothing either.
 `ready` refuses a head whose rise fits no room at the main it weighs
