@@ -801,20 +801,34 @@ minutes begin again only while a start may still come up: once each
 start not seen to run has a pi that ended there, nothing that crosses
 is waited for, and the step fails when the minutes it has left run
 out, saying it ended.
-A carry the node carries on asks before it fails so: as those minutes
-run out with a start unseen whose pi hasn't ended there, it asks the
-node of that machine whether the arrival began no session there
-(`"Unbegun"`, The Socket), by the session and the hold its start was
-answered with. Where that node's no says a hold of its own that runs
-is that arrival's or names the session, the arrival still runs: the 5
-minutes begin again, and a `doing` line of `answer` says `NAMES still
-arriving on THERE, as THERE's node says of its own holds, so the wait
-to see each run there begins again`. It is that node's reading of its
-own holds, never the arrival's words. Any other answer, a yes, a
-parked hold, a refusal, a node too old for the ask, no link or no
-answer, leaves the step to fail as it does, and so does the four
-hours' end. A node that has stopped asks none, and a command's own
-carry, which has no link to ask by, asks none.
+A carry the node carries on asks as it waits: of each start unseen
+whose pi hasn't ended there, it asks the node of that machine whether
+the arrival began no session there (`"Unbegun"`, The Socket), by the
+session and the hold its start was answered with. It asks no sooner
+than 10 seconds after those minutes began or the last such ask was
+answered, and once more as they run out. An arrival that refuses what
+it was handed ends within seconds, and its session runs on neither
+machine for as long as it is waited for. So where that node says yes
+of any, the step fails at once, whatever else still arrives. Its line
+says of each such session `NAME started on THERE, but THERE's node
+says its arrival there began no session, so this wait is over; HERE's
+node starts it on HERE again once THERE's node says so to HERE's
+node`, of each other start unseen what it says of one never seen to
+run, and
+`"where": "there"`. The carry starts nothing itself: the node asks
+that machine after the carry as it keeps that failure, by no look, and
+brings the session back on the yes that ask is given (below).
+Where, as the minutes run out, that node's no says a hold of its own
+that runs is that arrival's or names the session, the arrival still
+runs: the 5 minutes begin again, and a `doing` line of `answer` says
+`NAMES still arriving on THERE, as THERE's node says of its own holds,
+so the wait to see each run there begins again`. It is that node's
+reading of its own holds, never the arrival's words. Any other answer
+as they run out, a parked hold, a refusal, a node too old for the
+ask, no link or no answer, leaves the step to fail as it does, and so
+does the four hours' end; while the minutes go on, each of those and
+a hold that runs change nothing. A node that has stopped asks none,
+and a command's own carry, which has no link to ask by, asks none.
 Where that machine is one asked each start first, which takes the
 quest's handover only once it let an arrival of the carry, an arrival
 that still runs so may have nothing whole to begin from: the machine
@@ -1259,7 +1273,11 @@ asking is woken as the wait of such a start ends, and as a link
 takes the asks of a machine a carry was asked after with none to
 reach it: that carry is asked after then, whatever is left of its
 wait, and no other, one of a machine and four at the most as at a
-look. A refusal, a node too
+look. It is woken too as the node keeps a carry failed at `answer`
+whose line says `"where": "there"`: that carry's own wait was told
+that an arrival began no session, so it is asked after then, by the
+same bounds, or, where a look's asks are out still, as those come
+in. A refusal, a node too
 old for the ask, no link and no answer are each no yes: the session
 rests closed as it did, and the log says once an ask what came
 back. On that node's yes alone, this node marks beside the

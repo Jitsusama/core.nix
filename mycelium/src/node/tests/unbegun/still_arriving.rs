@@ -3,6 +3,10 @@
 //! in still runs there. Nothing has said that such a carry failed:
 //! no refusal of that machine's, no end of the arrival, so it reads
 //! as carrying, by that machine's newest answer alone.
+//!
+//! And of one whose own wait heard that machine say its arrival
+//! began no session: its failed line says the failure arose where
+//! it went, and the node asks after it as it keeps that, by no look.
 
 use super::*;
 
@@ -108,4 +112,75 @@ async fn a_no_that_a_start_is_in_hand_starts_none_here_and_is_asked_after_again_
         !dir.path().join("given").exists(),
         "and asked after again, it is answered the same and nothing is started"
     );
+}
+
+/// Skiff's carry of HARBOR's session to tern that WCJQSG ordered
+/// fails at its answer step, its start marked beside its done file
+/// as begun on tern, as the task that carried it on ends it: told
+/// as the node itself, and failed as one whose starts were counted,
+/// its own failed line saying where the failure `arose`. With it,
+/// the node as it tells and when the carry began.
+async fn fails_at_its_answer_arisen(
+    dir: &Path,
+    arose: Option<crate::carry::Arose>,
+) -> (Shared<Memory>, jiff::Timestamp, LinkLines) {
+    let (mut skiff, session, began) = carried_on(dir, "WCJQSG");
+    harness_knows_unsent(&skiff);
+    fs::write(
+        handover_of(&skiff).join("s-harbour.started"),
+        "s-harbour\ntern\n0a1b\n",
+    )
+    .expect("its start is marked");
+    let link = carried(&skiff, &terns_end()).await;
+    let telling = skiff.clone();
+    let starts = Arc::new(CarryStarts::default());
+    starts.failed_arose(arose);
+    skiff.carry_starts = Some(starts);
+    let failed = ("answer".to_owned(), "HARBOR never ran on tern".to_owned());
+    let ended = Err(Some(&failed));
+    let sessions = std::slice::from_ref(&session);
+    skiff
+        .carried_on_ended(&telling, sessions, (QUEST, "tern"), "WCJQSG", began, ended)
+        .await;
+    assert_eq!(
+        stands_as(&telling),
+        (json!("failed"), json!("answer")),
+        "its carry stands failed at its answer step"
+    );
+    (telling, began, link)
+}
+
+/// The lines of tern's link with skiff, to read and to write.
+type LinkLines = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
+
+// A carry whose own wait was told by the machine it went to that
+// its arrival began no session fails at its answer step, its failed
+// line saying the failure arose there. Its session runs on neither
+// machine, and the node's looks come a minute apart. So the node
+// asks that machine after the carry as it keeps the failure, by no
+// look, and on that machine's yes runs the session here again.
+#[tokio::test]
+async fn a_carry_whose_failure_arose_where_it_went_is_asked_after_as_it_is_kept_by_no_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let there = Some(crate::carry::Arose::There);
+    let (skiff, began, (mut lines, mut writing)) =
+        fails_at_its_answer_arisen(dir.path(), there).await;
+    assert_eq!(
+        arose_kept(&skiff),
+        json!("there"),
+        "its failure is kept as arisen where it went"
+    );
+    assert!(
+        asks_out(&skiff),
+        "and tern is asked after its arrival with no look at the carries"
+    );
+    let asked = heard(&mut lines).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Unbegun": {"session": "s-harbour"}}),
+        "by its session"
+    );
+    let yes = json!({"ask": asked["ask"], "reply": {"Ok": "Noted"}});
+    said(&mut writing, &yes).await;
+    comes_back_unbegun(&skiff, dir.path(), began).await;
 }
