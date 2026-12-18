@@ -18,6 +18,7 @@
 //! now: only the machine knows who lays them. It's read from an absolute
 //! folder alone, so no tree can hold one that says so for the machine.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::away::Named;
@@ -51,7 +52,10 @@ pub fn holds_sessions(config: &Path) -> Option<Held> {
         return None;
     }
     let file = config.join(NAMED);
-    if !file.exists() {
+    // Only a file that isn't there says nothing: a link that leads
+    // nowhere, as the home module's is once its store path is gone, and
+    // a file that can't be asked after, are files gone wrong.
+    if matches!(file.symlink_metadata(), Err(error) if error.kind() == ErrorKind::NotFound) {
         return None;
     }
     let named = Named::of(&file);
@@ -163,6 +167,14 @@ mod tests {
                 "a file holding {text:?} didn't say the machine holds sessions"
             );
         }
+    }
+
+    #[test]
+    fn a_file_that_is_a_link_to_nothing_still_says_so() {
+        let config = config(None);
+        let gone = config.path().join("gone-from-the-store");
+        std::os::unix::fs::symlink(gone, config.path().join(NAMED)).expect("a link is made");
+        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
     }
 
     #[test]
