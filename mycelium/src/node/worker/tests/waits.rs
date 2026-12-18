@@ -1,7 +1,7 @@
-//! A wait a room's process is refused through the worker socket, as
-//! the node's log says it: by the hold the kernel names, or by none
-//! where the node can't tell the process from another, and never by a
-//! word of the ask.
+//! A wait a worker's process is refused through the worker socket, as the
+//! node's log says it: by the hold the kernel names, or by none where the
+//! node can't tell the process from another, and never by a word of the
+//! ask.
 
 use std::time::{Duration, Instant};
 

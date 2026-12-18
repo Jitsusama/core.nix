@@ -1,4 +1,4 @@
-//! A lane's own record, read through the worker socket by a room's
+//! A lane's own record, read through the worker socket by a worker's
 //! session: whole for its own, known by its hold's wake, and another
 //! lane's cut to who and where it is, shaped as the cell reader reads it.
 

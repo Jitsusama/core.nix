@@ -1,4 +1,4 @@
-//! A seat's share of a quest asked of a node that shares no quests:
+//! A session's share of a quest asked of a node that shares no quests:
 //! refused by what that node knows, which is that it shares none.
 
 use serde_json::json;

@@ -1,7 +1,7 @@
 //! A quest its node's store doesn't hold, read through the worker
-//! socket by a room's session: asked of the machine the node hangs
-//! from, over the link that machine dialled, and answered as that
-//! machine answers it.
+//! socket by a worker's session: asked of the machine the node hangs from,
+//! over the link that machine dialled, and answered as that machine answers
+//! it.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -18,10 +18,10 @@ use super::super::super::{Shared, document, hyphae, serve};
 use super::reads::{client_of, worker_machine};
 use crate::store::memory::Memory;
 
-/// A quest the room's own store holds.
+/// A quest the machine's own store holds.
 pub(super) const SKIFF: &str = "QEST-20261124-SKIFF1";
 
-/// A quest only the machine the room hangs from holds.
+/// A quest only the machine the worker hangs from holds.
 pub(super) const OSPREY: &str = "QEST-20261101-OSPREY";
 
 /// Another of them.
@@ -39,13 +39,13 @@ const TURN_WAITED: Duration = Duration::from_secs(1);
 /// a turn that never came would end the reader's own wait first.
 const NEVER_LAPSES: Duration = Duration::from_secs(600);
 
-/// The README of the room's own quest.
+/// The README of the machine's own quest.
 const README: &str = "---\nstatus: active\n---\n# Skiff Rows Out\n";
 
 /// How long a test waits on a line before it says none came.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Skiff as a room hanging from osprey, its node sharing a store that
+/// Skiff as a worker hanging from osprey, its node sharing a store that
 /// holds its own quest alone: the asking process in a hold its node
 /// started in the fence `said` names.
 pub(super) fn hanging(dir: &Path, said: &str) -> Shared<Memory> {
@@ -232,7 +232,7 @@ async fn a_quest_a_worker_machines_node_doesnt_hold_is_asked_of_the_machine_it_h
         "a record keyed as another quest's is refused: {refused}"
     );
 
-    // A quest the room's own store holds is its node's to answer, and
+    // A quest the machine's own store holds is its node's to answer, and
     // the link hears nothing of it: the next line it is handed is the
     // next quest asked of osprey.
     let own = asking(&machine, json!({"Hyphae": {"quest": SKIFF}})).await;

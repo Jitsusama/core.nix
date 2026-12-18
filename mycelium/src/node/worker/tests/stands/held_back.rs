@@ -1,8 +1,8 @@
-//! What a hold's pace held back of a seat nothing said again: the
-//! last finding held back of a hold is told as that hold's pace
-//! ends, at the node's look or as the next finding of the hold
-//! comes, the older first, saying from when it was held back and how
-//! many before it were told to nobody.
+//! What a hold's pace held back of a session nothing said again: the last
+//! finding held back of a hold is told as that hold's pace ends, at the
+//! node's look or as the next finding of the hold comes, the older first,
+//! saying from when it was held back and how many before it were told to
+//! nobody.
 
 use std::fs;
 use std::time::Duration;
@@ -150,8 +150,8 @@ async fn a_finding_held_back_is_told_before_the_next_that_comes() {
 
 // The finding this was written for: a hold that parks for quitting
 // too often inside the pace of a finding told of it. Its park is
-// held back and told as the pace ends, though the seat it is of was
-// let go as the park was seen.
+// held back and told as the pace ends, though the session it is of was let
+// go as the park was seen.
 #[tokio::test(start_paused = true)]
 async fn a_park_a_pace_held_back_is_told_as_the_pace_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");

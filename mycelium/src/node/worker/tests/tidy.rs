@@ -135,7 +135,7 @@ async fn said_of(words: &str, times: usize, patience: Duration) -> Vec<String> {
     .unwrap_or_else(|_| panic!("the node says {times} lines of {words:?}: {:?}", said()))
 }
 
-// On a room nothing but the harness's sweep moved a message out of the
+// On a worker nothing but the harness's sweep moved a message out of the
 // top or let go of one a week old, and the node, which writes most of
 // them there, left every one where a reader lists it. As it starts,
 // a node that serves workers moves each message six hours old into
@@ -265,7 +265,7 @@ async fn a_node_that_serves_workers_moves_old_messages_to_their_days_and_lets_a_
 // once both are six hours old. A hold whose end an earlier tidy moved
 // away is found ended among its holder's files in the day folders. Its
 // end is judged by who said it or by `endsHold`, never by the process
-// that wrote it: on a room every session's is numbered within its own
+// that wrote it: on a worker every session's is numbered within its own
 // hold, so two sessions share one.
 #[tokio::test]
 async fn a_standing_hold_and_its_thread_stay_at_the_top_until_it_ends() {
@@ -431,17 +431,16 @@ fn left(path: PathBuf, holds: &str, ago: i64) -> PathBuf {
 // The harness's sweep also lets go of a read marker once the message
 // it names is a week old, and of a write staged and never renamed into
 // place once it was last touched a week ago. Where the node tidies in
-// its stead those stayed for good: a marker for every address a room
-// ever held, and a staged file for every writer that died. The node
-// lets go of exactly those, a marker being the id its harness wrote
-// whole and nothing after it, a node's own id among them, whose
-// sender holds `@` and `_`: a marker naming a newer message stays, as
-// does one it can read no id in, which it says once and no more: one
-// holding a date, a count, a time in seconds or an id cut short holds
-// no id, where each read as a message sent in 1970 and so went. A
-// staged write goes by its own time alone, only a plain file in
-// `.writing` or one at the top ending `.tmp`, never a folder, never
-// through a link, and nothing else however old.
+// its stead those stayed for good: a marker for every address a worker ever
+// held, and a staged file for every writer that died. The node lets go of
+// exactly those, a marker being the id its harness wrote whole and nothing
+// after it, a node's own id among them, whose sender holds `@` and `_`: a
+// marker naming a newer message stays, as does one it can read no id in,
+// which it says once and no more: one holding a date, a count, a time in
+// seconds or an id cut short holds no id, where each read as a message sent
+// in 1970 and so went. A staged write goes by its own time alone, only a
+// plain file in `.writing` or one at the top ending `.tmp`, never a folder,
+// never through a link, and nothing else however old.
 #[tokio::test(start_paused = true)]
 async fn a_tidy_lets_go_of_a_weeks_old_marker_and_staged_write_and_nothing_else() {
     let dir = tempfile::tempdir().expect("a temporary folder");

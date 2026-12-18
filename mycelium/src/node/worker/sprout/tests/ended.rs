@@ -1,8 +1,8 @@
-//! A lane sprouted beside, once its room began it: its asker is
-//! answered when a session of it is present there, one not yet
-//! present is refused naming it and ended by nothing, and the cell
-//! that sprouted it ends it through the worker socket, from the hold
-//! it sprouted it from, which ends nothing else it names.
+//! A lane sprouted beside, once its machine began it: its asker is answered
+//! when a session of it is present there, one not yet present is refused
+//! naming it and ended by nothing, and the cell that sprouted it ends it
+//! through the worker socket, from the hold it sprouted it from, which ends
+//! nothing else it names.
 
 use super::super::super::super::Shared;
 use super::beside::{lane_present, skiff_beside_machines, sprouts};
@@ -278,8 +278,8 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     }
     assert_eq!(ended_for(&ends).len(), 1, "and tern is asked no more");
 
-    // Why its room refuses the end is said as that room's, after
-    // this node's words.
+    // Why its machine refuses the end is said as that machine's, after this
+    // node's words.
     let wren = machine
         .asks
         .ending_as("wren", "3e3e3e3e", Some("3e3e3e3e isn't held here"));
@@ -293,7 +293,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     );
     assert_eq!(ended_for(&wren).len(), 1, "asked of wren once");
 
-    // What a room answers as its hold is that room's word. One that is
+    // What a worker answers as its hold is that machine's word. One that is
     // no id, a second line in it here, is refused where it is answered
     // and booked as no lane, so its sprout is refused, naming none of
     // it; and it is ended by no name, so it goes to no link as one.
@@ -387,7 +387,7 @@ async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
     let ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&machine, asked).await.expect("it sprouts on tern");
-    // The rooms' fixture stands the lane's own session on tern.
+    // The machines' fixture stands the lane's own session on tern.
     twin_claims_it(&machine);
     answers_to(&machine, "4UHC5Q");
     let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
@@ -406,7 +406,7 @@ pub(super) const SHARED: &str = "7e7e7e7e is held on tern, and more than one ses
                       ended: only the person ends it, from a machine they work on";
 
 /// Stands a second session on tern in the hold of the lane sprouted
-/// there, beside the one the rooms' fixture stands.
+/// there, beside the one the machines' fixture stands.
 fn twin_claims_it(machine: &Shared<Memory>) {
     let mut twin = presence("lane-twin", "TWIN01");
     twin[crate::mesh::HELD_AS] = json!("7e7e7e7e");

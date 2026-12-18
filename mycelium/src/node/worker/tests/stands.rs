@@ -222,9 +222,9 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 
-    // The node's look itself, over a room of its own: a held folder
-    // that can't be read ends nothing, since every hold would read as
-    // gone, and one read without the hold ends what stood for it.
+    // The node's look itself, over a worker of its own: a held folder that
+    // can't be read ends nothing, since every hold would read as gone, and
+    // one read without the hold ends what stood for it.
     let machine = tempfile::tempdir().expect("a temporary folder");
     let shared = super::reads::worker_machine(machine.path(), None);
     let holdings = Holdings::default();
@@ -480,12 +480,12 @@ async fn a_connection_whose_process_cant_be_told_is_below_no_hold() {
 // it: the hold's program is now that session, so the one before it
 // has gone, and the name it answered to is free. And one that hangs
 // up beside a living session of its hold is let go as it was: the
-// harness's worker says only its seat's own program presents, though
-// a program that seat starts by hand may present as a session of its
-// own, which no hold starts again. The node can't tell the two apart,
-// so of two that close it is the last that stands, whichever it is.
-// A hold whose holder runs no longer has ended, its record still
-// there, and what stood for it goes.
+// harness's worker says only its session's own program presents, though a
+// program that session starts by hand may present as a session of its own,
+// which no hold starts again. The node can't tell the two apart, so of two
+// that close it is the last that stands, whichever it is. A hold whose
+// holder runs no longer has ended, its record still there, and what stood
+// for it goes.
 #[tokio::test]
 async fn another_session_presenting_in_the_hold_ends_the_one_that_stood() {
     let dir = tempfile::tempdir().expect("a temporary folder");

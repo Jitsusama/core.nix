@@ -1,7 +1,7 @@
-//! The networks a room's node guards, read through the worker socket
-//! by a seat on it: answered as the node's own socket answers them,
-//! to a hold that reads the realm and no other. A seat's command
-//! judges a machine by them, and has no other socket to ask.
+//! The networks a worker's node guards, read through the worker socket by a
+//! session on it: answered as the node's own socket answers them, to a hold
+//! that reads the realm and no other. A session's command judges a machine
+//! by them, and has no other socket to ask.
 
 use super::*;
 use crate::guarded::Guards;

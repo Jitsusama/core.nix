@@ -1,7 +1,7 @@
-//! What the telling of a seat nothing said again left for its reader
-//! to guess: who answers an orchestrator a seat names, whom a notice
-//! is told beside its reader and why, and what the log says of a
-//! reading of the presences that came up short.
+//! What the telling of a session nothing said again left for its reader to
+//! guess: who answers an orchestrator a session names, whom a notice is
+//! told beside its reader and why, and what the log says of a reading of
+//! the presences that came up short.
 
 use serde_json::json;
 
@@ -62,8 +62,8 @@ async fn one_told_in_place_of_a_lead_nobody_answers_to_is_told_which_and_why() {
 }
 
 /// Has session 0b17 answer to LEAD01 by a presence the store then
-/// refuses to read, so the reading comes up short, and has the seat
-/// name LEAD01 and list it as its own.
+/// refuses to read, so the reading comes up short, and has the session name
+/// LEAD01 and list it as its own.
 fn short(shared: &Shared<Memory>, holdings: &Holdings) {
     shared
         .store
@@ -273,9 +273,9 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_alone_as_an
     );
 }
 
-// A notice says of its reader's address that the seat's own
-// connection answered to it only where it did: one told to cells
-// the seat never answered to says nothing of it, nor does the log.
+// A notice says of its reader's address that the session's own connection
+// answered to it only where it did: one told to cells the session never
+// answered to says nothing of it, nor does the log.
 #[tokio::test(start_paused = true)]
 async fn a_notice_to_cells_the_session_never_answered_to_says_nothing_of_its_connection() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -359,9 +359,9 @@ async fn a_session_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_t
     );
 }
 
-// The notice says so of each address the seat's connection answered
-// to, a later one of its presence as its first: a starter the seat
-// listed second read nothing of it.
+// The notice says so of each address the session's connection answered to,
+// a later one of its presence as its first: a starter the session listed
+// second read nothing of it.
 #[tokio::test(start_paused = true)]
 async fn a_notice_names_a_cell_told_that_the_session_listed_after_its_first_address() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -386,9 +386,9 @@ async fn a_notice_names_a_cell_told_that_the_session_listed_after_its_first_addr
 }
 
 // And of the first address its connection took, which a later
-// presence of the seat no longer lists: a seat that connected as
-// its hold's starter and then took another address had that
-// starter told of nothing.
+// presence of the session no longer lists: a session that connected as its
+// hold's starter and then took another address had that starter told of
+// nothing.
 #[tokio::test(start_paused = true)]
 async fn a_notice_names_a_cell_told_that_was_the_first_address_the_session_took() {
     let dir = tempfile::tempdir().expect("a temporary folder");
