@@ -1,5 +1,6 @@
 //! What an end that runs apart from its node says of that node's
-//! sessions as the node goes, and as it answers again.
+//! sessions as the node goes, and as it answers again; and what
+//! it weighs at a word of one session while the node stands.
 
 use super::node_away::{goes, node_that};
 use super::*;
@@ -92,6 +93,17 @@ fn named_away(said: &[Frame]) -> Vec<Vec<String>> {
         _ => None,
     };
     said.iter().filter_map(named).collect()
+}
+
+/// The presence of `session` as kestrel's node keeps it, which
+/// says the `title`.
+fn kept_titled(session: &str, title: &str) -> Value {
+    json!({"session": session, "byNode": true, "title": title})
+}
+
+/// Whether `frame` is a presence that says the `title`.
+fn says_title(frame: &Frame, title: &str) -> bool {
+    matches!(frame, Frame::Presence { body, .. } if body["title"] == title)
 }
 
 /// Kestrel's link with skiff standing over the store `kestrel`,
@@ -285,6 +297,37 @@ async fn a_far_end_that_reads_no_away_is_said_each_end_at_once_as_the_node_goes(
         said.iter().filter(of_its_node).count(),
         0,
         "kestrel said its node gone or back to an end that reads neither: {said:?}"
+    );
+}
+
+// A worker's link with a worker beside it runs, at one of its two
+// ends, apart from its node, and that end passed over every session
+// it tells at each word of one: it may owe word of its node's going.
+// While its node stands and no session's end waits unsaid it owes
+// none, and weighs the one session that moved, as an end its node
+// keeps does.
+#[tokio::test(start_paused = true)]
+async fn an_end_apart_from_a_node_that_stands_weighs_the_one_session_that_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kestrel = Memory::default();
+    let sessions = ["lane01", "lane02", "lane03", "lane04"];
+    for session in sessions {
+        kestrel.start_here(session, kept_titled(session, "a title"), true);
+    }
+    let (_node, mut lines, _far) =
+        linked_having_presented(&kestrel, dir.path(), &sessions, true).await;
+    // A word of one waits out no pace from here on.
+    time_passes(paced::PACE).await;
+    built::taken("weighed");
+
+    kestrel.start_here("lane01", kept_titled("lane01", "another title"), true);
+    said_until(&mut lines, |frame| says_title(frame, "another title")).await;
+
+    let weighed = built::taken("weighed");
+    assert_eq!(
+        weighed, 1,
+        "one of four sessions moved while kestrel's node stood, and its end weighed \
+         {weighed} to say it"
     );
 }
 
