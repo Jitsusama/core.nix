@@ -45,9 +45,9 @@ impl<S: Store> Shared<S> {
         }
         if let Some(nth) = asked.iter().position(|one| !StartedOn::asks_of(one)) {
             return Err(format!(
-                "what was asked of in place {} of {} is no address, which is 1 to 255 letters \
-                 and digits, so none is answered: ask again, each as `{{\"StartedOn\": \
-                 [\"ADDRESS\"]}}`",
+                "what stands in place {} of the {} asked of is no address, which is 1 to 255 \
+                 letters and digits, so none is answered: ask again with an address in each \
+                 place, as `{{\"StartedOn\": [\"ADDRESS\"]}}`",
                 nth + 1,
                 asked.len()
             ));
