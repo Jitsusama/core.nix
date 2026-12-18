@@ -649,6 +649,8 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
+# Later that day repeated lines are held at main's own count, 36547,
+# with no room: a head that adds a repeated line takes one out.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -663,7 +665,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36600;
+    duplicated-lines = 36547;
     suppressions = 715;
     vm-test-lines = 52293;
   };
