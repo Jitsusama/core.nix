@@ -31,7 +31,7 @@ export async function orOfNode(
 			: here;
 	}
 	if (params.action === "conclude" || params.action === "retire") {
-		return closeFar(state, params, here, undefined, signal);
+		return closeFar(state, params, here, signal);
 	}
 	if (here.ok || !asksNode(state, params.id)) return here;
 	switch (params.action) {
