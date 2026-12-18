@@ -186,7 +186,6 @@ describe("the sequence of 18 December: held, the process begun again, a yes type
 		const before = told.length;
 
 		yes();
-		await offer(105, { ...MERGE });
 
 		expect(await offer(105, { ...MERGE })).toContain(
 			"The person left it undone on its row",
@@ -465,6 +464,23 @@ describe("a typed yes that an act held cannot take", () => {
 		expect(tellings()).toEqual([
 			"The person typed a plain yes in this session's window while merging Harbour/wharf#97 was held for their word, and it takes nothing: they had left it undone on its row, and a typed yes does not take that answer back. Tell them so once, in this reply: what holds it, and that a line of theirs that asks for it is the road. Don't try it on this yes.",
 		]);
+	});
+
+	it("says an act they left as left in the refusal that follows, naming no steward and laying nothing", async () => {
+		const { offer, yes, picks, row } = await begun([115]);
+		await offer(115, { ...MERGE });
+		expect(picks("Leave It"), "their Leave It is on its row").toBe(true);
+		yes();
+		const before = told.length;
+
+		const refused = await offer(115, { ...MERGE });
+
+		expect(refused).toMatch(REFUSED);
+		expect(refused).toContain("The person left it undone on its row");
+		expect(refused).not.toContain(TO_THE_STEWARD);
+		expect(refused).not.toContain("a plain yes the person typed");
+		expect(row(), "a row rose for what they left").toBeUndefined();
+		expect(told, "they were told of it anew").toHaveLength(before);
 	});
 
 	it("sends the session to the person's steward in the refusal that follows, and lays no row", async () => {

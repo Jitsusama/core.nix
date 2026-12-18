@@ -491,6 +491,12 @@ it(
 			existsSync(join(scratch, done, "clone", ".git")),
 			"the finished hypha's scratch still stands",
 		).toBe(true);
+		expect(
+			journal,
+			"a sweep makes the pass over sealed hyphae's temporary folders",
+		).toContain(
+			"pi-sweep: temporary folders: this machine keeps none apart from its hyphae's scratch folders",
+		);
 	},
 	CASE_MS,
 );
@@ -532,6 +538,31 @@ async function askedIn(
 		};
 	}
 }
+
+everywhere(
+	"given --temp-folders=list, makes the pass over temporary folders alone and takes none",
+	async () => {
+		const { home } = freshHome();
+		const folder = join(
+			home,
+			".cache",
+			"pi",
+			"agentic-harness.pi",
+			"quest-temp",
+			"QEST-20261201-AAAAAA",
+		);
+		mkdirSync(folder, { recursive: true });
+
+		const { code, journal } = await askedIn(home, ["--temp-folders=list"]);
+
+		expect(code, "the code it exited with").toBe(0);
+		expect(journal, "the pass's line and no sweep's").toBe(
+			"pi-sweep: temporary folders: this machine took none, since this run is told no store its hyphae's scratch folders lie in, so no record of a carry from this machine can be read; a pass once its run is told that store judges them.\n",
+		);
+		expect(existsSync(folder), "the folder still stands").toBe(true);
+	},
+	CASE_MS,
+);
 
 // The listing asks nothing of the machine's processes but who holds a
 // record, so it runs where a sweeper can't.

@@ -1160,12 +1160,99 @@ def test_words_for_a_session_come_to_live_on_another_machine_stay_where_they_wer
         rows = into_page(shell, "Afield Quest")
         assert "Talk" not in rows, rows
         assert ("Go To opens it" in foot) == ("Go To" in rows), (foot, rows)
+        # Its row goes as this case ends, and words kept for it would stand in Agents with
+        # no row, before every case after: they are let go here, from its page.
+        forgotten_once_asked(shell, words, "AFIELD", "Afield Quest")
     finally:
         for one in inbox.glob("*.json"):
             one.unlink()
         (PRESENCE / "afield.json").unlink(missing_ok=True)
         shell.close_launcher()
         left_the_node("s-afield")
+
+
+def test_words_kept_for_a_far_session_whose_row_goes_stand_on_a_row_of_their_own(
+    shell: Shell,
+) -> None:
+    """Words kept for a session on another machine are read and forgotten once its row is gone.
+
+    They hung on its row: marked there, read and let go on its page. A row goes, as its
+    session ends or its machine does, and they sat kept with no key of his reaching them
+    (#15392's first known wrong). They stand then on a row of their own after Agents' parts,
+    Your Words, which holds a row for each such session, named by the title its row last
+    gave, and that row what its page held: each piece, and Forget Your Words, asked first.
+    The journal says once that they came to stand so, for whom and how many, never a word
+    typed. Once forgotten, Agents lists its parts alone again, which every case after this
+    one opens on (DM2UB0's ruling, 2026-12-18). Which addresses stand so and what is said of
+    each are tests/drafts.qml's and tests/heard-of.qml's.
+    """
+    stands = {"state": "listening", "busy": False}
+    words = "ease the sheet before she gybes"
+    lay("ABEAM", "Abeam Quest", stands)
+    try:
+        assert "Talk" in into_page(shell, "Abeam Quest")
+        shell.down_to("Talk")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["asking"])
+        shell.send_chars(words)
+        shell.launcher_until(lambda shown: shown["typed"] == words)
+        lay("ABEAM", "Abeam Quest", {**stands, "relayedFrom": "kestrel"})
+        lives = {"error": "ABEAM lives on kestrel: only its choices can be picked from here"}
+        deadline = time.monotonic() + 10
+        while (told := followed(shell, "talkTo", "ABEAM", quiet=False)) != lives:
+            assert time.monotonic() < deadline, told
+            time.sleep(0.1)
+        shell.send_key("ret")
+        kept = "your words are kept \u00b7 ABEAM lives on kestrel"
+        shell.launcher_until(lambda shown: kept in foot_said(shown))
+        drafts_keep(words, [len(words)])
+        shell.close_launcher()
+        since = shell.mark()
+        (PRESENCE / "abeam.json").unlink()
+        left_the_node("s-abeam")
+        stood = (
+            "launcher: words of the person's kept for a session on another machine, ABEAM on "
+            '"kestrel", stand though its row is gone (1 pieces)'
+        )
+        deadline = time.monotonic() + 10
+        while stood not in (logged := launcher_on_niri.logged_since(shell, since)):
+            assert time.monotonic() < deadline, shell.tail()
+            time.sleep(0.1)
+        worded = [one for one in logged.splitlines() if words in one and "report[" not in one]
+        assert not worded, f"the journal said the words typed: {worded}"
+        read_under_your_words(shell, words)
+        forgotten_once_asked(shell, words, "ABEAM", "Abeam Quest")
+        assert launcher_on_niri.logged_since(shell, since).count(stood) == 1, shell.tail()
+        # Opened again, Agents lists its parts alone: the row went with the last of them.
+        shell.close_launcher()
+        opened(shell)
+    finally:
+        (PRESENCE / "abeam.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-abeam")
+
+
+def read_under_your_words(shell: Shell, words: str) -> None:
+    """Open Agents and step to `words`, kept for Abeam Quest, by the row that stands for them.
+
+    Your Words is listed after Agents' parts and says for how many sessions words stand; in
+    it Abeam Quest's row says where it was and how many are kept, and holds what its page did.
+    """
+    shell.as_account(shell.ipc("collection", "agents"))
+    shell.launcher_ready()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents"] and shown["rows"] == [*TOP, "Your Words"]
+    )
+    shell.down_to("Your Words")
+    assert shell.showing()["selected"]["side"] == "for 1 session now gone", shell.showing()
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"] == ["Abeam Quest"])
+    shown = shell.showing()
+    assert shown["held"] == ["agents", "Your Words"], shown
+    assert shown["selected"]["side"] == "was on kestrel \u00b7 1 kept", shown["selected"]
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"] == ["Your Words", "Forget Your Words"])
+    assert shell.showing()["selected"]["side"] == words, shell.showing()["selected"]
 
 
 def test_words_the_node_refuses_for_a_session_come_to_live_elsewhere_are_laid_back_then_let_go(
@@ -1186,8 +1273,8 @@ def test_words_the_node_refuses_for_a_session_come_to_live_elsewhere_are_laid_ba
     the drafts keep are tests/heard-of.qml's and tests/drafts.qml's.
     """
     words = "sound the bar before the ebb"
-    # A session of its own: the case before leaves its words as AFIELD's draft, as it must,
-    # and a field opened on them would hold more than is typed here.
+    # A session of its own: a field opened on one a case before typed for would hold more
+    # than is typed here, were its words still kept.
     lay("ASTERN", "Astern Quest", {"state": "listening", "busy": False})
     inbox = STEER / "ASTERN"
     try:
@@ -1211,7 +1298,7 @@ def test_words_the_node_refuses_for_a_session_come_to_live_elsewhere_are_laid_ba
         assert rows[-2:] == ["Your Words", "Forget Your Words"], rows
         shell.down_to("Your Words")
         assert shell.showing()["selected"]["side"] == words, shell.showing()["selected"]
-        forgotten_once_asked(shell, words)
+        forgotten_once_asked(shell, words, "ASTERN", "Astern Quest")
         # Opened again, its page lists neither: the rows shown gone were the last of them.
         shell.close_launcher()
         rows = into_page(shell, "Astern Quest")
@@ -1255,12 +1342,13 @@ def refused_then_laid_back(shell: Shell, words: str) -> None:
     drafts_keep(words, [len(words)])
 
 
-def forgotten_once_asked(shell: Shell, words: str) -> None:
-    """Forget the words kept for ASTERN from its page: an ending, asked in words of its own.
+def forgotten_once_asked(shell: Shell, words: str, address: str, title: str) -> None:
+    """Forget the words kept for a session from the rows that read them, asked in its own words.
 
-    Return writes the line Forget Your Words is, a second asks whose words go, and a third
-    lets them go: the page shows its rows as gone, where they left, as it does any row that
-    leaves while he reads it, the drafts keep none and the journal says how many.
+    Those rows are its page's, or its row's under Your Words once its own is gone. Return
+    writes the line Forget Your Words is, a second asks whose words go, and a third lets
+    them go: the rows show as gone, where they left, as any row that leaves while he reads
+    it does, the drafts keep none and the journal says how many.
     """
     shell.down_to("Forget Your Words")
     shell.send_key("ret")
@@ -1273,14 +1361,14 @@ def forgotten_once_asked(shell: Shell, words: str) -> None:
         shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["takesAnswer"])
     asking = shell.showing()
-    assert asking["question"] == "Forget Your Words for Astern Quest?", asking
+    assert asking["question"] == f"Forget Your Words for {title}?", asking
     shell.send_key("ret")
-    shell.launcher_until(lambda shown: "your words for Astern Quest are gone" in foot_said(shown))
+    shell.launcher_until(lambda shown: f"your words for {title} are gone" in foot_said(shown))
     shell.launcher_until(lambda shown: gone_from(shown, "fact:agent:kept:0"))
     assert gone_from(shell.showing(), "verb:agent:forget"), shell.showing()
     drafts_keep(words, [])
     assert (
-        "launcher: words of the person's kept for a session on another machine, ASTERN "
+        f"launcher: words of the person's kept for a session on another machine, {address} "
         'on "kestrel", were deleted at the person\'s own key (1 pieces)'
     ) in launcher_on_niri.logged_since(shell, since), shell.tail()
 

@@ -298,13 +298,16 @@ describe("which calls ask a change's host", () => {
 		expect(host.asked, "a host was asked of a settled change").toEqual([]);
 	});
 
-	it("asks nobody at a conclude that only says what it would do", async () => {
-		const { concludes, host, proposes } = await quest({ 51: "OPEN" });
+	// A dry run of its own hypha's close says what would refuse it, so
+	// it reads the change where the close would, and seals nothing.
+	it("asks GitHub once at a conclude that only says what it would do, as the conclude would", async () => {
+		const { state, concludes, host, proposes } = await quest({ 51: "OPEN" });
 		proposes(pull(51));
 
 		await concludes({ dryRun: true });
 
-		expect(host.asked).toEqual([]);
+		expect(host.asked.length).toBe(1);
+		expect(state.questStatus).toBe("active");
 	});
 
 	it("asks nobody at a retire", async () => {

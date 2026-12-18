@@ -21,7 +21,9 @@
   on another machine sent nowhere and left whole in their field, the foot saying they're
   kept and where it lives, its page holding no Talk after, and words the node refuses for
   one whose row then says it lives there stood in their field again, its row saying words
-  are kept, its page reading them and letting them go only once asked; a cell asking him
+  are kept, its page reading them and letting them go only once asked, and words kept
+  for one whose row then goes stood on a row of their own after Agents' parts, read and
+  let go there once asked, the journal saying once that they stand; a cell asking him
   is gone to on one
   Return with its question in sight, says all of a long ask in its drawer, and a Talk to
   it shows its ask and answers it from Return; Cells' Ended holds the sessions to reopen,

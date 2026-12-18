@@ -30,7 +30,10 @@
  * nobody and why, so a record that says they were put is never wrong.
  * A hypha the person asked for, one whose record names nobody and one
  * with nothing unticked are sealed as they were, with what an earlier
- * seal kept of its put taken off.
+ * seal kept of its put taken off. A ramus whose record names the
+ * person is read as its close reads it, as the hypha that leads it
+ * while that stands (../fields/ramus-leading.ts), and its lines go
+ * there.
  *
  * The hypha extension's dispatcher reads this before the seal and
  * puts after it (extensions/quest-workflow/transitions.ts).
@@ -46,8 +49,8 @@ import type { NeedWent } from "../../../mesh/need-road.ts";
 import { oneLine } from "../../../mesh/one-line.ts";
 import { count, verb } from "../../../ui/count.ts";
 import { discoverQuests } from "../discovery/discovery.ts";
-import { askerRead } from "../fields/asker.ts";
 import { mutateQuestFrontMatter } from "../fields/mutate.ts";
+import { askerAtClose } from "../fields/ramus-leading.ts";
 import { outlineOf, splitAtBody } from "./body-edits.ts";
 
 /** One unticked box: the file that holds it, its words whole, and who holds it. */
@@ -212,7 +215,7 @@ export function untickedAtSeal(
 	if (index.quests.get(quest)?.doc.frontMatter.status === "concluded") {
 		return undefined;
 	}
-	const read = askerRead(index, quest);
+	const read = askerAtClose(index, quest);
 	if (
 		read === undefined ||
 		read.asker === FROM_PERSON ||

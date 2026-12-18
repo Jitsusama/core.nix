@@ -462,6 +462,8 @@ Provider {
         function onHeardChanged() {
             if (!Sessions.heard)
                 return;
+            // Only now is a session with no row one whose row is gone (keptMoved).
+            provider.keptMoved(true);
             const early = places.remade();
             if (early > 0)
                 Report.say(`rows let go as the sessions were heard: ${early}`);
@@ -800,8 +802,10 @@ Provider {
     // is it catching up: Agents opened just after sessions ended and one
     // began showed the ended dimmed on top and the one begun last.
     catchesUp: true
-    // Its rows are the daemon's eight alone (the seam's top), so Quests, Queue, Runs, AI
-    // Spend, Budgets and Spec are found by typing here, never listed after them.
+    // Its rows are the daemon's eight (the seam's top), so Quests, Queue, Runs, AI
+    // Spend, Budgets and Spec are found by typing here, never listed after them. The one
+    // row of the shell's own after them is his words that stand with no row, while any
+    // do (keptStanding).
     partsListed: false
     LazyLoader {
         id: rowsLink
@@ -1379,8 +1383,12 @@ Provider {
     // Reads what is kept for sessions that live on such a machine again, as the words
     // kept change or, `rows`, the sessions' rows do: each address that reads far while
     // words are kept for it is named so beside them, and never aged out (Drafts.qml's
-    // livesFar), and a row whose mark comes or goes is wrapped again. What he types in
-    // a field moves no address, and reads nothing.
+    // livesFar), with the title its row gives, and a row whose mark comes or goes is
+    // wrapped again. Once the sessions have been heard, and never before, when a shell
+    // starting holds no row at all, the words kept for an address so named that no row
+    // holds are said to stand with no row (keptStanding), once in the journal as they
+    // come to, never a word of his. What he types in a field moves no address, and
+    // reads nothing.
     function keptMoved(rows) {
         const drafts = launcher?.drafts ?? null;
         if (drafts === null)
@@ -1390,7 +1398,13 @@ Provider {
         if (!rows && keys === keptKeys)
             return;
         keptKeys = keys;
-        drafts.livesFar(key => Sessions.livesOn(key));
+        drafts.livesFar(key => Sessions.livesOn(key), key => String(heldAt(key)?.title ?? ""));
+        if (Sessions.heard) {
+            for (const key of drafts.rowsGone(key => heldAt(key) !== null)) {
+                console.info(HeardOf.stoodGone(key, String(drafts.state.far[key] ?? ""),
+                    drafts.held(key).length, Sessions.wordsShown));
+            }
+        }
         const marked = Object.keys(drafts.state.far ?? {})
             .filter(key => keptFor(key).length > 0);
         const moved = marked.concat(keptMarks === "" ? [] : keptMarks.split(" "))
@@ -1418,13 +1432,14 @@ Provider {
             provider.keptMoved(false);
         }
     }
-    // He let go of the words kept for `session`, by his own key on its page: every
-    // piece goes, the foot says so and the journal says for whom and how many, never
-    // a word of his.
+    // He let go of the words kept for `session`, by his own key on its page, or on the
+    // row that stands for it once its own is gone (keptStanding): every piece goes, the
+    // foot says so and the journal says for whom and how many, never a word of his.
+    // It tells no session and sends nothing.
     function forgetKept(session) {
         const to = String(session.address).toUpperCase();
-        const pieces = keptFor(to).length;
-        const on = livesOn(to);
+        const pieces = (launcher?.drafts?.held(to) ?? []).length;
+        const on = livesOn(to) || String(launcher?.drafts?.state.far?.[to] ?? "");
         launcher?.drafts?.letGo(to);
         told = (Words.of("verb:agent:forget").said?.done ?? "")
             .replace("{name}", () => session.title);
@@ -1433,10 +1448,11 @@ Provider {
     }
     // Each piece kept for `session` as a row of its page: named as a fact is, the
     // words at its right and read whole in its drawer, Return and y copying it, which
-    // leaves it kept, since a clipboard forgets (DM2UB0's ruling, 2026-12-18).
-    function keptRows(session) {
+    // leaves it kept, since a clipboard forgets (DM2UB0's ruling, 2026-12-18). `pieces`
+    // are those of a session with no row, which reads far by none.
+    function keptRows(session, pieces) {
         const name = Words.name("agents:kept");
-        return keptFor(session.address).map((words, at) => copyRow({
+        return (pieces ?? keptFor(session.address)).map((words, at) => copyRow({
             key: `fact:agent:kept:${at}`,
             name,
             side: words.replace(/\s+/gu, " "),
@@ -1445,6 +1461,71 @@ Provider {
             drawer: () => ({ eyebrow: name, title: session.title,
                 facts: [{ label: name, value: words, words: true }] })
         }));
+    }
+
+    // His words kept for sessions on other machines whose rows have gone, as a session
+    // ends or its machine does: they hung on those rows, so no key of his reached them
+    // (#15392's first known wrong). One row after Agents' parts while any stand, named
+    // as each piece is and found by that name from home, its side saying for how many
+    // sessions. A step in holds a row for each, named by the title its row last gave
+    // and saying where it was and how many are kept, and that row holds what its page
+    // did: each piece, read whole and copied, which leaves it kept, then Forget Your
+    // Words, asked first and never d's. A session whose row comes back holds its words
+    // on its page again. It is no row of his list: For You, the bar's count and the
+    // head never hold it, and it rings and notifies nothing, as it comes to be and as
+    // a shell starts alike (DM2UB0's ruling; the words are Y2YBTS's, 2026-12-18).
+    //
+    // The sessions it holds a row for, as one text, null where it isn't listed: those
+    // words stand for, and a session's row he stands in, offered until he leaves it
+    // though its words went under him, so the rows he reads show gone where they left
+    // (HeardOf.js's stoodListed). The row is kept while this says the same, as each
+    // of Agents' own rows is, so a step in or out while the words stand makes none.
+    readonly property string keptListed: JSON.stringify(HeardOf.stoodListed(
+        launcher?.drafts?.standing() ?? [], (launcher?.held ?? []).map(step => ({
+            key: String(step.row?.key ?? ""), name: String(step.row?.name ?? "") }))))
+    readonly property var keptStanding: readNow ? ownKept("keptStanding",
+        [Words.all, provider.weight, keptListed], keptStandingMade) : madeBefore("keptStanding")
+    onKeptStandingChanged: {
+        changedWhy = "its own rows";
+        changed();
+        changedWhy = "";
+    }
+    function keptStandingMade() {
+        const listed = JSON.parse(keptListed);
+        if (listed === null)
+            return null;
+        const stood = listed.filter(one => one.pieces.length > 0);
+        const words = Words.of("agents:kept");
+        const name = Words.name("agents:kept");
+        const gone = String(Words.of("verb:agent:forget").said?.done ?? "");
+        // The session a row stands for, as far as the acts of its page ask: whose
+        // words go, and by what name the ask and the foot say it.
+        const session = one => ({ address: one.address, title: HeardOf.stoodName(one) });
+        const of = one => {
+            const items = HeardOf.stoodSide(words.said, one.machine, one.pieces.length);
+            return thingRow(Object.assign({
+                key: HeardOf.stoodKey(one.address),
+                name: HeardOf.stoodName(one),
+                side: items.map(item => item.said).join(" \u00b7 "),
+                glyph: Theme.glyph.agent,
+                // A place stepped into however little it holds (Held.js's offers), so
+                // one whose words went as he read them keeps its rows, each gone.
+                empty: gone.replace("{name}", () => HeardOf.stoodName(one))
+            }, items.length > 1 ? { sideItems: items } : {}),
+                () => (one.pieces.length === 0 ? [] : keptRows(session(one), one.pieces)
+                    .concat([sessionAct(session(one), "forget")])));
+        };
+        return thingRow({
+            key: HeardOf.STOOD,
+            name,
+            side: stood.length === 0 ? "" : HeardOf.standsFor(words.said, stood.length),
+            drawer: () => ({
+                eyebrow: (Words.field.drawer ?? {}).place ?? "",
+                title: name,
+                body: (words.tells ?? {}).holding ?? ""
+            }),
+            glyph: Theme.glyph.agent
+        }, () => listed.map(of));
     }
 
     // How a session stands as its row serves it, its name and how the
@@ -4866,7 +4947,7 @@ Provider {
         }, () => place.axes());
     }
 
-    things: [toReopen, landed, budgets, spec, startNewWork]
+    things: [toReopen, landed, budgets, spec, startNewWork, keptStanding]
         .filter(row => row !== null)
 
     // Asked while they aren't wanted, as a step into Agents asks before it's
@@ -4878,7 +4959,10 @@ Provider {
     function everything() {
         // Read so what binds to its rows hears a change in a place a step holds too.
         void places.moved;
-        return opened() ? places.rows() : [];
+        // His words that stand with no row are listed after the daemon's parts, the
+        // one row here the shell alone holds, and only while any stand.
+        return opened() ? places.rows().concat(keptStanding !== null ? [keptStanding] : [])
+            : [];
     }
     // The names its row says after its own, the top's parts in the
     // daemon's order, read from its records, never from what's made of

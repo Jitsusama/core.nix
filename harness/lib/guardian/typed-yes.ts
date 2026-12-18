@@ -37,7 +37,9 @@
  * ({@link afterTheirYes}) lays no row and asks them nothing again:
  * their yes is asked for once, so the session puts the act to the
  * person's steward. That is said once: a try after it is held as
- * any other. Each yes that met an act held is written in its
+ * any other. An act they left is no such act: it is said as left,
+ * theirs to ask for, since that road would have what they declined
+ * put to be done for them. Each yes that met an act held is written in its
  * session's log with what it did ({@link TYPED_YES}), so the yeses
  * no gate took are counted from the record and never guessed from
  * what was said around them.
@@ -405,7 +407,8 @@ const TO_THE_STEWARD =
  * became of the yes, and the one road from here, with nothing held
  * anew on it. Said once: the yes is kept no longer, so a try after
  * this one is held as any other, and nothing where the act it
- * could not take is held no more.
+ * could not take is held no more, or is one they left on its row:
+ * that one is said as left, by the refusal that says so of any.
  */
 export function afterTheirYes(
 	session: ExtensionContext,
@@ -417,6 +420,8 @@ export function afterTheirYes(
 	state.met.delete(key);
 	const held = heldActs(session).some((act) => act.key === key);
 	if (met.did !== "took" && !held) return undefined;
+	// What they declined is not put to their steward to be done.
+	if (met.why === "left") return undefined;
 	const typed = `a plain yes the person typed at ${met.at}`;
 	if (met.did === "answered-another-ask") {
 		return `It waits on its row still: ${typed} was read as their answer to what this session asked them after it held this ("${met.asked}"), and took no held act. Say so to them once where the reply to that line did not; the answer on its row is the road, so don't try it again on that yes and ask them nothing more.`;

@@ -18,6 +18,14 @@
 // however old its words are. They go only as he sends them, once it can be
 // typed to again, or lets them go himself (letGo), his copy of one leaving
 // it kept (DM2UB0's ruling, 2026-12-18).
+//
+// Those words hang on their session's row, which marks them and whose page
+// reads them. A row goes, as its session ends or its machine does, and the
+// words stay: so `titles` keeps the title each such row last gave, and
+// `gone` names each address named far that no row holds (rowsGone), for the
+// launcher to stand them on a row of their own, read and let go there as on
+// its page (standing), and to say once that they came to stand so (cameGone).
+// A row that comes back holds them again.
 
 // How long a draft is given back for, so one left a week ago doesn't
 // come back to a field asking something else.
@@ -25,7 +33,19 @@ const daysKept = 7;
 const keptFor = daysKept * 24 * 60 * 60 * 1000;
 
 function empty() {
-    return { drafts: {}, sending: {}, far: {} };
+    return { drafts: {}, sending: {}, far: {}, titles: {}, gone: {} };
+}
+
+// The most letters of a session's title that are kept: a title is its session's
+// word, and names a row.
+const TITLE_MOST = 120;
+
+// A state of these `drafts` and `sending` with what `state` keeps beside its words:
+// the machine each address named far lives on, the title its row last gave, and
+// which of them no row holds.
+function beside(state, drafts, sending) {
+    return { drafts, sending, far: state.far ?? {}, titles: state.titles ?? {},
+        gone: state.gone ?? {} };
 }
 
 // Whether words kept under `key` since `at` are still given back: those under a
@@ -57,7 +77,7 @@ function typed(state, key, field, now) {
     } else {
         drafts[key] = { text: field.text, caret: field.caret, at: now };
     }
-    return { drafts, sending: state.sending, far: state.far ?? {} };
+    return beside(state, drafts, state.sending);
 }
 
 // The state once Return sent `text` to `key`: the draft becomes words
@@ -67,7 +87,7 @@ function sent(state, key, text, now) {
     delete drafts[key];
     const sending = Object.assign({}, state.sending);
     sending[key] = (sending[key] ?? []).concat([{ text: text.trim(), at: now }]);
-    return { drafts, sending, far: state.far ?? {} };
+    return beside(state, drafts, sending);
 }
 
 // The state once words Return sent to `key` went nowhere and are laid back in
@@ -86,7 +106,7 @@ function gaveBack(state, key, field, now) {
     if ((sending[key] ?? []).length === 0) {
         delete sending[key];
     }
-    return typed({ drafts: state.drafts, sending, far: state.far }, key, field, now);
+    return typed(beside(state, state.drafts, sending), key, field, now);
 }
 
 // The state once a talk's `words` to `key` were refused by its session's node,
@@ -109,7 +129,7 @@ function refused(state, key, words, now) {
 function saidBeside(state, key, text, now) {
     const sending = Object.assign({}, state.sending,
         { [key]: (state.sending[key] ?? []).concat([{ text: text.trim(), at: now }]) });
-    return { drafts: state.drafts, sending, far: state.far ?? {} };
+    return beside(state, state.drafts, sending);
 }
 
 // The words kept for `key`, each piece whole: what's being typed, first, then
@@ -121,7 +141,8 @@ function held(state, key) {
 }
 
 // The state once he let go of every word kept for `key`, by his own key: none is
-// being typed to it or waits, and nothing is kept for it as far.
+// being typed to it or waits, and nothing is kept for it as far, its title and
+// that it stood with no row among that.
 function letGo(state, key) {
     const without = map => {
         const left = Object.assign({}, map);
@@ -129,27 +150,96 @@ function letGo(state, key) {
         return left;
     };
     return { drafts: without(state.drafts), sending: without(state.sending),
-        far: without(state.far ?? {}) };
+        far: without(state.far ?? {}), titles: without(state.titles ?? {}),
+        gone: without(state.gone ?? {}) };
+}
+
+// A session's title as it is kept: on one line, its controls each a space, and no
+// longer than a row's name runs. Asked by each letter's number, since Qt's engine
+// reads no class of controls in a pattern (HeardOf.js's controls).
+const SPACE = 0x20;
+const DELETE = 0x7f;
+const CONTROLS_END = 0x9f;
+function titleKept(title) {
+    const plain = one => {
+        const code = one.codePointAt(0);
+        return code < SPACE || (code >= DELETE && code <= CONTROLS_END) ? " " : one;
+    };
+    return Array.from(String(title ?? ""), plain).join("").replace(/ +/gu, " ").trim()
+        .slice(0, TITLE_MOST);
+}
+
+// Whether two maps of texts by address say the same.
+function alike(one, other) {
+    return Object.keys(one).length === Object.keys(other).length
+        && Object.keys(one).every(key => one[key] === other[key]);
 }
 
 // The state as the sessions' rows stand, `lives` giving the machine the session at
 // an address lives on where this machine only hears of it, else "": each address
 // words are kept for that reads far is named in `far` with its machine, and one
 // named there stays until no words are kept for it, though its session reads near
-// again or has no row. The same state, unchanged, where nothing moved.
-function livesFar(state, lives) {
+// again or has no row. Each so named keeps the title its row gives, as `titled`
+// says it, "" where its row gives none, which leaves the one kept; and only one so
+// named is kept as standing with no row. The same state, unchanged, where nothing
+// moved.
+function livesFar(state, lives, titled) {
     const before = state.far ?? {};
     const far = {};
+    const titles = {};
+    const gone = {};
     const keys = Object.keys(state.drafts).concat(Object.keys(state.sending));
     for (const key of keys) {
         const on = String(lives(key) ?? "") || before[key];
-        if (typeof on === "string" && on !== "") {
-            far[key] = on;
+        if (typeof on !== "string" || on === "") {
+            continue;
+        }
+        far[key] = on;
+        const title = titleKept(titled ? titled(key) : "") || state.titles?.[key];
+        if (typeof title === "string" && title !== "") {
+            titles[key] = title;
+        }
+        if (state.gone?.[key] === true) {
+            gone[key] = true;
         }
     }
-    const same = Object.keys(far).length === Object.keys(before).length
-        && Object.keys(far).every(key => far[key] === before[key]);
-    return same && state.far ? state : { drafts: state.drafts, sending: state.sending, far };
+    const same = state.far && state.titles && state.gone && alike(far, before)
+        && alike(titles, state.titles) && alike(gone, state.gone);
+    return same ? state : { drafts: state.drafts, sending: state.sending, far, titles, gone };
+}
+
+// The state as the sessions' rows stand once they have been heard, `listed` saying
+// whether a row holds the session at an address: each address named far that words
+// are kept for and no row holds is named in `gone`, and one a row holds again is
+// named there no more, its words read on its page again. A session whose machine is
+// out of reach while its row stands is held by that row, and is not gone. The same
+// state, unchanged, where nothing moved.
+function rowsGone(state, listed) {
+    const before = state.gone ?? {};
+    const gone = {};
+    for (const key of Object.keys(state.far ?? {})) {
+        if (held(state, key).length > 0 && !listed(key)) {
+            gone[key] = true;
+        }
+    }
+    return state.gone && alike(gone, before) ? state
+        : Object.assign(beside(state, state.drafts, state.sending), { gone });
+}
+
+// The addresses `after` names as standing with no row that `before` didn't: each
+// came to stand so between them, and is said once for it.
+function cameGone(before, after) {
+    return Object.keys(after.gone ?? {}).filter(key => before.gone?.[key] !== true);
+}
+
+// The words that stand with no row, for each address they were kept for: its
+// `machine`, the `title` its row last gave, "" where it gave none, and each of its
+// `pieces` whole, as its page read them (held).
+function standing(state) {
+    return Object.keys(state.gone ?? {})
+        .map(key => ({ address: key, machine: String(state.far?.[key] ?? ""),
+            title: String(state.titles?.[key] ?? ""), pieces: held(state, key) }))
+        .filter(one => one.pieces.length > 0);
 }
 
 // The state once the talks say what reached each address (Orchestrators'
@@ -170,7 +260,7 @@ function settled(state, talks) {
             sending[key] = waiting;
         }
     }
-    return changed ? { drafts: state.drafts, sending, far: state.far ?? {} } : state;
+    return changed ? beside(state, state.drafts, sending) : state;
 }
 
 // The keys of the drafts written in `text` that are a week old or older, which read
@@ -214,7 +304,9 @@ function read(text, now) {
             state.sending[key] = waiting;
         }
     }
-    // Only an address words are still kept for stays named as far.
-    return livesFar(Object.assign(state, { far: typeof far === "object" && far ? far : {} }),
-        () => "");
+    // Only an address words are still kept for stays named as far, and only one
+    // named far keeps a title or stands with no row.
+    const map = said => (typeof said === "object" && said ? said : {});
+    return livesFar(Object.assign(state, { far: map(far), titles: map(written?.titles),
+        gone: map(written?.gone) }), () => "");
 }

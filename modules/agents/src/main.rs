@@ -642,7 +642,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         keeps.0.clone(),
         (to.clone(), reads),
         (Arc::clone(&starts_told), words.starts.clone()),
-        Presses::by_the_shell(pressed).rehearsing(rehearsals.clone()),
+        Presses::by_the_shell(pressed).rehearsing(rehearsals.clone(), wants.clone()),
         args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());

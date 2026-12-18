@@ -15,5 +15,22 @@ copy files one at a time. Moving one rewrites every place that names it, so
 the folder is split into kinds at a quiet moment its owner chooses, not
 alongside other work.
 
+## The Rows For You's Head Counts
+
+The journal says which rows make each figure of For You's head, in lines
+that open `Now: For You's head counts` ([`RowsCounted.js`][rows-counted]).
+The first names every figure with each row it counts, once a shell's
+sessions, to-dos and looks were each heard and the rows stood still, or
+after a minute, naming what was not heard. From then each change of the
+counted rows writes one line: what each figure that moved counted before
+and now, the rows it gained and those it let go.
+
+A row is named by what it is and the id, address or key it is kept by, as
+`ask:ADDRESS:KIND` or `to-do:HYPHA:ID`, never by a word of it, since a
+title may hold what Joel typed. The lines read the rows `Now.qml`'s
+`headRows` hands them, the ones its three counts read, so a change to what
+the head counts changes those rows with it.
+
 [guide]: ../AGENTS.md
 [provider]: Provider.qml
+[rows-counted]: RowsCounted.js
