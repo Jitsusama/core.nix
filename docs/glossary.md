@@ -701,6 +701,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | speed test | eero measuring the most the internet carries each way, from the gateway node | speedtest | `speedtest` |
 | traffic | how much data the machine's link, the home network, a node, a profile or a device moved | data usage | `usage`, `data_usage`, `wifi:carried` |
 | tally | the firewall's count of the machine's traffic by kind, each way: TCP, UDP, ICMP, other and forwarded, adding up to all a link carries, with what went through a VPN beside them | | `tally`, `/run/tally/counters.json` |
+| slice tally | the firewall's count of what each slice's programs sent and received, and each scope's or unit's in a slice, by the control group of each packet's socket: on a link that leaves the machine and, apart, here, on one that never does | | `slice-tally`, `/run/slice-tally/counters.json` |
 | read | one figure taken of a link at a moment, of those a spark draws, as WARP's Reads count and the internet's Last Read says when, apart from mail read | | `WarpSeen.js`'s samples |
 | profile | a group of devices eero lets through or holds off together | | `profiles` |
 | light | a node's status light, on or off and how bright | | eero's `led_on`, `led_brightness` |
