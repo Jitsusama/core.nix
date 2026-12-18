@@ -17,8 +17,9 @@ import { takeBackDoor } from "../../guardian/wanted.ts";
 
 /**
  * What the refusal of the close `action`, held under `key`, says of
- * its row. `fresh` where this call raised the row or said it anew: a
- * call that did neither is told the row keeps the words it had.
+ * its row. `fresh` where this call raised the row or said it anew,
+ * or only reads what a call would be told: a call that did neither
+ * is told the row keeps the words it had.
  */
 export function heldCloseTold(
 	session: ExtensionContext,

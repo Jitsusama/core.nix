@@ -306,6 +306,9 @@ for the hypha's temporary folder, shed once its trees are settled,
 `stood-at.ts` for where a hypha's tree its carry named at a place
 of its own stood, as its done file says it (`pathLeft`), and that
 tree as the machine it left settles it,
+`left-placed.ts` for that tree on its session's way back before any
+settle, let go by the arrival where it holds only what went, so the
+place is cut anew, and asked of by a machine asked beforehand,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname

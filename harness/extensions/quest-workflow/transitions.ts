@@ -72,7 +72,7 @@ import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
 import { budgetSweep } from "./verbs/budget-sweep.ts";
-import { concludeOrRetire } from "./verbs/conclude.ts";
+import { concludeOrRetire, ownCloseRead } from "./verbs/conclude.ts";
 import { config } from "./verbs/config.ts";
 import {
 	checkedItem,
@@ -584,6 +584,9 @@ async function dispatch(
 		case "conclude":
 		case "retire": {
 			const { action } = params;
+			// A dry run of this session's own hypha's close reads it, whole.
+			const read = await ownCloseRead(state, pi, ctx, action, params, signal);
+			if (read) return read;
 			const taken = takenInLog(state, ctx, action, params);
 			if (typeof taken === "object") return taken;
 			const said = (result: QuestResult) =>

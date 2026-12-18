@@ -44,6 +44,7 @@ use terminal_kit::layout::cut;
 
 use super::newest::Wants;
 use crate::node::waited::line;
+use crate::record::talk::Writing;
 
 /// How long the node may say no whole line in the middle of an
 /// answer before it's taken to have stopped: it says a reader's
@@ -105,6 +106,9 @@ pub(super) struct Asked {
     /// The last entry said whole, which an answer that was cut is
     /// asked on after.
     pub(super) last: Option<String>,
+    /// What the reader last said its session writes now, or that
+    /// it writes that no more, where it said either.
+    pub(super) writing: Option<Writing>,
 }
 
 /// An ask the node is answering.
@@ -255,6 +259,11 @@ impl Wire {
             if said["type"] == "caught-up" {
                 asked.first = said["first"].as_str().map(str::to_owned);
                 asked.earlier = said["earlier"] == true;
+            }
+            // What its session writes now is no entry either, and
+            // the last of it said is all that stands.
+            if let Some(writing) = Writing::said(&said) {
+                asked.writing = Some(writing);
             }
             // That and the log's first line are no entry.
             let entry = &said["entry"];

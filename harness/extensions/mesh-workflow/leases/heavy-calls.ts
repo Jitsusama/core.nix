@@ -12,13 +12,20 @@
  * known only by a label cut short ("...") still claims, since what was
  * cut can't be read. The jobs judged waits by their whole command are
  * kept by call, so a carry names them as stopped though their labels
- * are cut. A lease is read on every peer's board, so the words it
+ * are cut. The jobs judged to only wait and ask their session's own
+ * carry (lib/internal/priority/asks-carry.ts) are kept by call too,
+ * each with the claim it took as any command does: the carry they
+ * asked for sets that claim aside (own-ask.ts). A lease is read on every peer's board, so the words it
  * takes from a command have its credentials put out of sight first;
  * the command itself is judged as typed.
  */
 
 import { homedir } from "node:os";
 import { sessionSlot } from "../../../lib/core/session/index.ts";
+import {
+	asksOwnCarry,
+	wholeAsk,
+} from "../../../lib/internal/priority/asks-carry.ts";
 import {
 	onlyWaits,
 	wholeWait,
@@ -68,6 +75,11 @@ function backgroundSubject(jobId: string, command: string): string {
 	return each.length > SUBJECT_MOST
 		? `${each.slice(0, SUBJECT_MOST - 3).join("")}...`
 		: each.join("");
+}
+
+/** The job a background command's claim names, or nothing for any other subject. */
+export function claimedJob(subject: string): string | undefined {
+	return /^background (\w+): /.exec(subject)?.[1];
 }
 
 /** A job's id as the job host names it, without the sentence's stop. */
@@ -174,12 +186,21 @@ export type TakenCall = readonly [
 export type WaitingCall = readonly [toolCallId: string, jobId: string];
 
 /**
+ * A background job judged by its whole command to only wait and ask
+ * its session's own carry, by the call that handed it off: the claim
+ * it took, which names its job.
+ */
+export type AskingCall = readonly [toolCallId: string, subject: string];
+
+/**
  * Heavy calls whose work is running, from `carried` on: the calls a
  * reload handed over from the runtime before, whose work runs on. The
  * jobs that only wait are kept in `waiting`, which the caller owns, so
  * a carry can read them. `heavyNow` says the machine's heavy builders
  * and checkouts as its config last told them, for a command taken up
- * with no time to ask.
+ * with no time to ask. The jobs that only wait and ask their session's
+ * own carry are kept in `asking`, the caller's too, each by the claim
+ * it still takes.
  */
 export function createHeavyCalls(
 	heavy: (event: LeaseEvent) => void,
@@ -187,13 +208,21 @@ export function createHeavyCalls(
 	carried: readonly HeavyCall[] = [],
 	waiting: Map<string, string> = new Map(),
 	heavyNow: () => Heavy = () => ({}),
+	asking: Map<string, string> = new Map(),
 ): HeavyCalls {
 	const calls = new Map<string, string>(carried);
 	// Each command running, until it answers or hands off.
 	const commands = new Map<string, string>();
-	const background = (toolCallId: string, jobId: string, command: string) => {
+	const background = (
+		toolCallId: string,
+		jobId: string,
+		command: string,
+		asks: boolean,
+	) => {
 		const subject = backgroundSubject(jobId, command);
 		calls.set(toolCallId, subject);
+		// Judged by all that is known of it: a label cut short hides what it runs.
+		if (asks) asking.set(toolCallId, subject);
 		// Quiet: two sessions running the same script share job ids and
 		// commands, and a note that both run at once would land in each
 		// conversation as words its person never said.
@@ -236,11 +265,15 @@ export function createHeavyCalls(
 			if (jobId === undefined) ended(toolCallId);
 			else if (!calls.has(toolCallId) && command !== undefined) {
 				if (waitsHere(command)) waiting.set(toolCallId, bareJob(jobId));
-				else background(toolCallId, jobId, command);
+				else {
+					const asks = asksOwnCarry(command, waitProgramHere);
+					background(toolCallId, jobId, command, asks);
+				}
 			}
 		},
 		finished(toolCallId) {
 			waiting.delete(toolCallId);
+			asking.delete(toolCallId);
 			ended(toolCallId);
 		},
 		closed(toolCallId) {
@@ -257,12 +290,16 @@ export function createHeavyCalls(
 			if (ofKind(toolCallId, label, heavyNow()) !== undefined) return;
 			if (wholeWait(label, waitProgramHere))
 				waiting.set(toolCallId, bareJob(jobId));
-			else if (!waiting.has(toolCallId)) background(toolCallId, jobId, label);
+			else if (!waiting.has(toolCallId)) {
+				const asks = wholeAsk(label, waitProgramHere);
+				background(toolCallId, jobId, label, asks);
+			}
 		},
 		clear: () => {
 			calls.clear();
 			commands.clear();
 			waiting.clear();
+			asking.clear();
 		},
 		held: () => [...calls],
 	};
@@ -324,6 +361,25 @@ export function parkWaitingCalls(waiting: ReadonlyMap<string, string>): void {
 /** Take the jobs that only wait a reload left, once. */
 export function takeWaitingCalls(): readonly WaitingCall[] {
 	return carriedWaits().splice(0);
+}
+
+/** Where a reload leaves the jobs that ask their session's own carry. */
+const carriedAsks = () =>
+	sessionSlot<AskingCall[]>(
+		"agentic-harness.mesh.asking-calls.v1",
+		undefined,
+		() => [],
+	);
+
+/** Leave the jobs that ask their session's own carry for the runtime a reload starts. */
+export function parkAskingCalls(asking: ReadonlyMap<string, string>): void {
+	const carried = carriedAsks();
+	carried.splice(0, carried.length, ...asking);
+}
+
+/** Take the jobs that ask their session's own carry a reload left, once. */
+export function takeAskingCalls(): readonly AskingCall[] {
+	return carriedAsks().splice(0);
 }
 
 /** Whether a session is ending only to reload, as pi's shutdown event says. */

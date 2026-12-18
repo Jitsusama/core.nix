@@ -436,7 +436,11 @@ whatever gap its pack left it until then, up to 240 pixels, and halted
 a second and a half after she sat. By what her plan said it's never within 62 pixels of
 her and stops no sooner than a quarter of a second after she sits;
 where that needs it, it stands and watches her go first, its tail
-wagging now and then. Once she has sat it gallops to 64 pixels short of
+wagging now and then. How long it stands is found by halving between
+none and her whole walk, each way made once (`Rests.fewest`, in
+`Follows.paces` and `Leaps.bides`): tried four frames at a time, a long
+slow walk of hers held the shell's main thread nine seconds on his
+laptop (2026-12-18), and two cases count the tries. Once she has sat it gallops to 64 pixels short of
 its stop, no pile lying there yet. It gallops once in a run: of closing
 first and of trotting till she sits, it takes the way that's there
 sooner. Her plan is only
@@ -1248,3 +1252,26 @@ launcher's card they go at once, as no frame of the slide is asked
 there; asleep, in the overview or on a workspace two screens share she
 is still held to the glass; and nothing rides in with the window she
 arrives on, where the puppy's following begins as it did.
+
+## What a Change of Drawing Costs
+
+Inside a walk of hers the shell's own thread ran at a fifth of a core on Joel's laptop, half
+of it under a frame's step, and his keys landed late (2026-12-18: a chord 55 ms behind his
+fingers). The step itself was not the cost. Each drawing was a `Repeater` whose model was the
+drawing's runs of one shade, a new list at each change, so Qt let go every rectangle and made
+them all again: 238 to 254 for a drawing of her walk, 177 to 231 for one of the puppy's, eight
+drawings to a stride, about a thousand rectangles a second. Run in Qt's engine over her eight
+walking drawings, a change cost 8 to 10.6 ms.
+
+Now a drawing that changes is a `PixelCells` (`modules/quickshell/PixelCells.qml`): it keeps
+the last twelve drawings it showed laid, each in a place of its own, and only shows one and
+hides the rest, 0.04 ms a change by the same run. A drawing is known by its rows' text, since
+a turned drawing is a new list each time it's turned, the laid bag's among them. Her own
+drawing, the yarn's, the butterfly's and the visiting puppy's are each one on her screen, and
+every drawing of the ledge's row is one (`MarginCatRow.qml`'s `Drawn`). Past twelve the one
+shown longest ago gives way (`Pixels.kept`), and is laid again when it next comes.
+
+Known wrong, and owed: it's not measured on his laptop yet; a drawing's first showing costs
+what every showing did; a dozen laid drawings to each thing is about 3,000 rectangles held for
+her and as many for her puppy; and what a frame's step still wakes that makes nothing (the
+ledge's `doing`, her report) is not cut by this.

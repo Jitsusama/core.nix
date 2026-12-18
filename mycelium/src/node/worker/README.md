@@ -52,6 +52,8 @@ What a session does with the hold it runs in:
   their ids.
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
+- `left_claimed.rs`: the presence a node kept for a parked hold, let
+  go once a carry of the session parked in it went through.
 - `unheld.rs`: the parks a harness marked whose holder runs no
   more, which the node says closed and names once in its log, those
   one reading finds in one line.

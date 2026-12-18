@@ -14,6 +14,7 @@ QtObject {
         try {
             cases();
             far();
+            rowless();
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message ?? String(error));
@@ -115,6 +116,115 @@ QtObject {
         Expect.same("another address's words are left as they were",
             Drafts.held(Drafts.letGo(Drafts.sent(marked, "DORY", "ahoy", now), "SKIFF"),
                 "DORY"), ["ahoy"]);
+    }
+
+    // Words kept for a far session whose row has gone, as its session ends or its
+    // machine goes: they hung on that row, so they sat kept with no key of his reaching
+    // them (#15392's first known wrong). They are named as standing with no row, with
+    // the title that row last gave, for a row of their own to read and let go from
+    // (DM2UB0's ruling, 2026-12-18).
+    function rowless() {
+        const none = Drafts.empty();
+        const lives = key => (key === "SKIFF" ? "kestrel" : "");
+        const titled = key => (key === "SKIFF" ? "Skiff Quest" : "");
+        const nowhere = () => "";
+        const words = Drafts.saidBeside(Drafts.refused(none, "SKIFF", "mind the reef", now),
+            "SKIFF", "and the tide", now);
+        const kept = Drafts.livesFar(words, lives, titled);
+        Expect.same("the title its row gives is kept beside its machine, none for a row "
+            + "that gives none, and none for an address that isn't far",
+            [kept.titles, Drafts.livesFar(words, lives, nowhere).titles,
+                Drafts.livesFar(words, lives).titles,
+                Drafts.livesFar(Drafts.sent(none, "DORY", "ahoy", now), lives, () => "Dory")
+                    .titles],
+            [{ SKIFF: "Skiff Quest" }, {}, {}, {}]);
+        Expect.expect("a row that gives no title any more leaves the one kept",
+            Drafts.livesFar(kept, nowhere, nowhere) === kept, "it was made anew");
+        Expect.same("and one that gives another is named by it",
+            Drafts.livesFar(kept, lives, () => "Skiff, Refitted").titles,
+            { SKIFF: "Skiff, Refitted" });
+        Expect.same("a title is kept on one line, at most 120 letters of it",
+            [Drafts.livesFar(words, lives, () => " Skiff\nQuest\u0007 ").titles.SKIFF,
+                Drafts.livesFar(words, lives, () => "s".repeat(200)).titles.SKIFF.length],
+            ["Skiff Quest", 120]);
+
+        const held = () => true;
+        const unheld = () => false;
+        Expect.expect("while a row holds its session nothing stands with no row, and "
+            + "nothing is written", Drafts.rowsGone(kept, held) === kept, "it was made anew");
+        const gone = Drafts.rowsGone(kept, unheld);
+        Expect.same("once no row holds it, its words stand with no row: whose they were "
+            + "for, by its title, where it lived and each piece whole",
+            [Drafts.standing(gone), Drafts.standing(kept)],
+            [[{ address: "SKIFF", machine: "kestrel", title: "Skiff Quest",
+                pieces: ["mind the reef", "and the tide"] }], []]);
+        Expect.same("it came to be so once: said as it does, and never again while it "
+            + "stands",
+            [Drafts.cameGone(kept, gone), Drafts.cameGone(gone, Drafts.rowsGone(gone, unheld)),
+                Drafts.rowsGone(gone, unheld) === gone],
+            [["SKIFF"], [], true]);
+        Expect.same("only the address no row holds stands so, each judged by its own row",
+            Drafts.standing(Drafts.rowsGone(Drafts.livesFar(
+                Drafts.sent(kept, "YAWL", "ease the sheet", now), () => "kestrel", titled),
+                key => key === "SKIFF")).map(one => [one.address, one.title, one.pieces]),
+            [["YAWL", "", ["ease the sheet"]]]);
+        Expect.same("words for an address that never read far hang on no row, and are "
+            + "never said to stand without one",
+            Drafts.standing(Drafts.rowsGone(Drafts.sent(none, "DORY", "ahoy", now), unheld)),
+            []);
+
+        const month = now + 30 * day;
+        const started = Drafts.read(JSON.stringify(gone), month);
+        Expect.same("a shell started a month on reads them standing as they did, aged "
+            + "out by nothing, and says none of them twice",
+            [Drafts.standing(started), Drafts.cameGone(started,
+                Drafts.rowsGone(started, unheld)), Drafts.agedOut(JSON.stringify(gone), month)],
+            [Drafts.standing(gone), [], []]);
+        const back = Drafts.rowsGone(gone, held);
+        Expect.same("a row that comes back holds them on its page again, and one that "
+            + "goes again is said again",
+            [Drafts.standing(back), back.gone, back.titles,
+                Drafts.cameGone(back, Drafts.rowsGone(back, unheld))],
+            [[], {}, { SKIFF: "Skiff Quest" }, ["SKIFF"]]);
+
+        // What he types, sends and is delivered elsewhere moves none of it.
+        const others = [
+            Drafts.typed(gone, "DORY", { text: "ahoy", caret: 4 }, now),
+            Drafts.sent(gone, "DORY", "ahoy", now),
+            Drafts.saidBeside(gone, "DORY", "ahoy", now),
+            Drafts.gaveBack(gone, "DORY", { text: "ahoy", caret: 4 }, now),
+            Drafts.refused(gone, "DORY", "ahoy", now),
+            Drafts.settled(Drafts.sent(gone, "DORY", "ahoy", now),
+                { DORY: [{ words: "ahoy", stage: "delivered" }] }),
+            Drafts.livesFar(gone, nowhere, nowhere)
+        ];
+        Expect.same("words typed, sent, laid back, refused and delivered for another "
+            + "address leave them standing, title and all",
+            others.map(state => Drafts.standing(state)),
+            others.map(() => Drafts.standing(gone)));
+
+        const forgot = Drafts.letGo(gone, "SKIFF");
+        Expect.same("his own key lets go every piece standing so, and with them the "
+            + "address's machine, its title and that it stood",
+            [Drafts.standing(forgot), forgot.far, forgot.titles, forgot.gone, forgot.sending],
+            [[], {}, {}, {}, {}]);
+        Expect.same("a file that says what it never wrote stands nothing by it: a title "
+            + "that is no text, a standing that isn't said true, an address no words "
+            + "are kept for",
+            [Drafts.standing(Drafts.read(JSON.stringify(Object.assign({}, gone,
+                { titles: { SKIFF: 7 }, gone: { SKIFF: "yes", YAWL: true } })), now)),
+                Drafts.read(JSON.stringify(Object.assign({}, Drafts.empty(),
+                    { far: { YAWL: "kestrel" }, titles: { YAWL: "Yawl" },
+                        gone: { YAWL: true } })), now)],
+            [[], Drafts.empty()]);
+        Expect.same("a file from before any of it reads as it did: its words kept, far "
+            + "and standing nowhere until its rows are heard",
+            [Drafts.standing(Drafts.read(JSON.stringify({ drafts: kept.drafts,
+                sending: kept.sending, far: kept.far }), month)),
+                Drafts.standing(Drafts.rowsGone(Drafts.read(JSON.stringify({
+                    drafts: kept.drafts, sending: kept.sending, far: kept.far }), month),
+                    unheld)).map(one => [one.address, one.machine, one.title])],
+            [[], [["SKIFF", "kestrel", ""]]]);
     }
 
     function cases() {
