@@ -93,8 +93,10 @@ gate_here_clear() {
 }
 
 # Removes what a run killed outright left: each checkout, each list of
-# changed paths (lent-check-gate.sh and host-gate.sh) and each copy
-# merge-gate.sh judges under the gate's home, and each scratch under
+# changed paths (lent-check-gate.sh and host-gate.sh), each folder
+# lanes run beside each other said how they ended in (gate-lanes.sh)
+# and each copy merge-gate.sh judges under the gate's home, and each
+# scratch under
 # /tmp, older than GATE_LEFT_AFTER_MINUTES, which no run under way is.
 # Then what the runs here said that no gate's word still needs
 # (gate_said_sweep).
@@ -105,7 +107,7 @@ gate_here_sweep() {
     chmod -R u+w "$each" 2> /dev/null || true
     rm -rf "$each" 2> /dev/null || true
   done < <(find "$gate_home" "$gate_home/scratch" /tmp -maxdepth 1 -user "$(id -u)" \
-    \( -path "$gate_home/tree.*" -o -path "$gate_home/listed.*" \
+    \( -path "$gate_home/tree.*" -o -path "$gate_home/listed.*" -o -path "$gate_home/lanes.*" \
     -o -path "$gate_home/scratch/merge-gate.*" -o -path '/tmp/gate.*' \) \
     -mmin "+$GATE_LEFT_AFTER_MINUTES" -print0 2> /dev/null)
   gate_said_sweep || true

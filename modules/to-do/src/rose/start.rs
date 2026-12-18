@@ -40,7 +40,7 @@ fn rests(was: &Entry, now: &Told) -> bool {
     let owed = was.rose.as_ref().is_some_and(|rose| rose.why == "owed");
     let word = was.word == entry.word || (owed && entry.word.as_deref() == Some("done"));
     let same = was.far == entry.far && was.raised == entry.raised && was.asks_as(entry);
-    entry.state != "now" && same && word && !now.anew && now.changed.is_empty()
+    entry.state != "now" && same && word && now.anew.is_none() && now.changed.is_empty()
 }
 
 /// Whether `was` is a far to-do the person had put off.
@@ -55,7 +55,7 @@ fn put_off(was: &Entry) -> bool {
 fn forgot(was: &Entry, now: &Told) -> bool {
     let entry = &now.entry;
     let same = entry.far && was.raised == entry.raised && was.asks_as(entry);
-    let bare = entry.word.is_none() && !now.anew && now.changed.is_empty() && !now.owed;
+    let bare = entry.word.is_none() && now.anew.is_none() && now.changed.is_empty() && !now.owed;
     put_off(was) && entry.state == "now" && same && bare && was.turned == entry.turned
 }
 

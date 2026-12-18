@@ -45,6 +45,11 @@
 # `{ "command": "bash .../scripts/merge-gate.sh", "minutes": 90 }`: the
 # check was about two minutes of a room for a small change on 4 December,
 # and host-gate.sh's run of test:host follows it in the same time.
+#
+# Where the room has the cores, that check runs as two lanes, its unit
+# tests and the rest, beside each other and beside test:host, and
+# host-gate.sh is handed the word that test:host passed
+# (gate-lanes.sh says how, and what puts them back in turn).
 set -euo pipefail
 
 # The changed paths are read whole with mapfile -d, which came in bash 4.4.
@@ -68,6 +73,8 @@ NO_KEEPER=69
 source "$here/gate-objects.sh"
 # shellcheck source=gate-here.sh
 source "$here/gate-here.sh"
+# shellcheck source=gate-lanes.sh
+source "$here/gate-lanes.sh"
 gate_objects lent-check-gate "$sha"
 # The commit as it was named, for a command a refusal prints, and as a
 # line says it: with the folder's own commit after it where the gate
@@ -81,7 +88,7 @@ sha+=$(gate_as)
 # is only ever this run's.
 gate_held=""
 listed=$(mktemp "$gate_home/listed.XXXXXX")
-trap 'gate_here_clear; rm -f "$listed"' EXIT
+trap 'gate_lanes_clear; gate_here_clear; rm -f "$listed"' EXIT
 # exec replaces this shell, so its EXIT trap would never run: the list
 # goes first. host-gate is given the commit judged here.
 hand_on() {
@@ -148,6 +155,16 @@ if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
   gate_tools_here
   said=$gate_said/$asked_id.lent-check.log
   echo "lent-check-gate: this room runs no keeper, so the check runs here at $sha against $base"
+  # Its lanes beside each other, and beside test:host, where they fit
+  # this room: that comes back only once every lane has passed.
+  cores=$(nproc 2> /dev/null || echo 2)
+  gate_lanes_fit "$cores"
+  if [[ -z $gate_lanes_why ]]; then
+    gate_lanes "$said" "$base" "$cores"
+    echo "lent-check-gate: the check passed here at $sha against $base"
+    hand_on
+  fi
+  echo "lent-check-gate: its lanes run in turn: $gate_lanes_why"
   set +e
   gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
     env LENT_CHECK_INSIDE=1 bash scripts/lent-check-run.sh "$base"

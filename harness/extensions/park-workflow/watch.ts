@@ -1166,7 +1166,6 @@ export function watch(
 			// the rest of its day; the park itself still goes ahead.
 		}
 	};
-	// Say it parks, to the mesh and in its marker, before its holder ends it.
 	const mark = (
 		goesOn: boolean,
 		afterMs: number | undefined,
@@ -1190,6 +1189,7 @@ export function watch(
 			sessionFile,
 			cwd: ctx.cwd,
 			addresses: parking.addresses,
+			...(parking.paused ? { paused: true } : {}),
 			...(parking.quest ? { quest: parking.quest } : {}),
 			parkedAt: new Date(now()).toISOString(),
 			// What it parked under, so a drain's wakes aren't the rule's churn.

@@ -41,7 +41,17 @@
  * not a snapshot the work tool pinned, which is weighed against its
  * owner's earlier carry. Those are packed by the carry itself, as
  * every tree is where fewer than four plain ones go (trees-packed.ts's
- * `HANDS_FROM`), since a hand takes half a second to start.
+ * `HANDS_FROM`), since a hand takes a third of a second to start.
+ *
+ * That start is all compiling: a session's node (22) compiles each
+ * file a hand loads at every start, and keeps none of it. So a hand
+ * is started on the packing alone: pi-carry loads this file for
+ * `packs-tree` and never its program (scripts/pi-carry.ts), and what
+ * this file reaches is kept small (tree-away.ts, fence-kind.ts).
+ * Loading the program a hand took 1.13 s to start and twenty at once
+ * 1.6 s; so started, 0.31 s and 0.49 s (18 December 2026, a machine
+ * of 48 cores at a load of 46).
+ * tests/package/shipping/a-hand-loads-little.test.ts holds both.
  */
 
 import { fileURLToPath } from "node:url";
@@ -55,12 +65,12 @@ import { codesShown, oneLine } from "../../mesh/one-line.ts";
 import { countUnlike } from "../../mesh/worker-unlike.ts";
 import { isRecord } from "../record.ts";
 import { BRANCHES_BUNDLE } from "./branches-along.ts";
-import { carryTreeAway, type TreeCarried } from "./carry-away.ts";
 import { nameFor } from "./handed-name.ts";
 import { isHandedTree, withinHome } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { timed } from "./origin-view.ts";
 import { ownSettingsAsideOnRoom, wholeOrNotRun } from "./room-git.ts";
+import { carryTreeAway, type TreeCarried } from "./tree-away.ts";
 import type { HandGiven, TreeHand } from "./trees-packed.ts";
 
 /** How long a hand has to pack its tree, in seconds. */

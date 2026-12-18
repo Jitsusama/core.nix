@@ -1272,10 +1272,12 @@ in a notice of its own, of a hold that runs a program, as it was held
 before or another, that stays parked under a session kept for it, or
 that the node reads no session of. Where the hold stays parked and
 no command started, the same notice goes to those who asked the
-questions the node wrote that park's wake for by the time of the
-failure. Only the node's own reading of the questions names them,
-never a file of the hold. A node that has forgotten the wake or one
-from before this adds nobody. It marks the `at` it told in
+questions the node wrote that park's wake for, and to those whose
+questions it settled against that wake, where the wake was written
+by the time of the failure. Only the node's own reading of the
+questions names them, never a file of the hold. A node that has
+forgotten the wake adds nobody, and one from before this adds at
+most those it wrote the wake for. It marks the `at` it told in
 `<id>.unstarted.told` beside the file, so a node started after it
 tells none twice, and the mark goes when the file does.
 `mycelium holds <id>` says it

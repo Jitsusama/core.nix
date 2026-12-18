@@ -165,7 +165,8 @@ is the ask that clears it, given the same way. Neither needs the
 launcher's words, so each is there with or without `acts`.
 
 `owed` is on the record of such a to-do while a done of his has not
-reached the session that says it for a minute ([Retries](#retries)):
+reached the session that says it for a minute ([Retries](#retries),
+[`src/acts/owing.rs`][owing]):
 `since`, when he gave it, and `machine`, where that session runs, left
 out where the node names none, and only on the saying his done stands
 on, in the words it stands on. The record reads as waiting again
@@ -199,7 +200,9 @@ error ([`src/acts.rs`][acts]).
 - With no `of`, the act is on the folder's to-do and is kept in
   `mission/settled.json`, whatever the key is told as at that moment.
   Where a session on another machine says that key just then, the
-  journal is told, once a run.
+  journal is told, once a run. His done there is owed the session
+  that says the to-do too
+  ([His Done on the Folder's](#his-done-on-the-folders)).
 - With `of` and `said`, as the record's ask gives both, the act is on
   the to-do that one says, as it says it now. A put-off is kept in the
   daemon's memory alone until the daemon starts again, and a done
@@ -238,7 +241,10 @@ the word:
 - `cleared` is his clear: `said`, `done`, `at` and `raised`, the same.
 
 A to-do raised anew since his word waits on him again, and its record's
-`joel` says `anew`. One that asks otherwise under the same raising
+`joel` says `anew`, but for a done no session is known to have taken
+([His Done on the Folder's](#his-done-on-the-folders)); beside `anew`
+it says `untold` where nobody could be told that done. One that asks
+otherwise under the same raising
 waits on him again too, and `joel` says `"current": false` and, as
 `changed`, what of its ask reads otherwise. Why it waits and how long
 it takes are not of its ask, so rewording those brings nothing back. A
@@ -481,6 +487,10 @@ finds unspent and remembers nothing. A rising is a to-do coming to
   and with `again` where it was renamed under his word.
 - `spent`: true once a surface said the rising noticed, and on every
   `renamed`; absent otherwise.
+- `untold`: true on an `again` of the folder's, raised anew after his
+  done, where nobody could tell its session that done
+  ([`src/rose/untold.rs`][untold]); absent otherwise. The row is back
+  for a thing he did, and this says why.
 
 | `why`        | The to-do                                             |
 | ------------ | ----------------------------------------------------- |
@@ -502,6 +512,11 @@ the key it had. `back` is also a far to-do he put off that its session
 says again under another count, raised when it was and asking the
 same, since his put-off is told only of the saying it was given on; a
 start that forgets that put-off is no rising, as below.
+An `again` that says `untold` is told the journal too, one line for
+each such return, which opens `the to-do <id> of <hypha> waits on the
+person again though the person marked it done`. A row back so that is
+not ready for a while and then is rises again under that raising,
+which is the return it was: the journal is told nothing more.
 `turnedBack` is said as its session turns a done back, each time, and
 never for the mark of an earlier turning that still stands on the
 record. `rose` does not move while the row stays under now, whatever
@@ -620,8 +635,12 @@ the daemon sends again by itself:
   to-do's record reads as waiting again and bears `owed`, which the
   launcher reads as his done kept: its row stays away. A done asked
   there sends it at once and counts anew.
-- At most 64 wait to be handed over. One more lets go the one given
-  longest ago: his done on it is forgotten and its to-do waits again.
+- At most 64 wait to be handed over. One more, given or borne on to
+  a saying, lets go the one given longest ago: his done on it is
+  forgotten and its to-do waits again.
+  Where a done on the folder's is among them, the longest owed of
+  those goes instead and stays done
+  ([His Done on the Folder's](#his-done-on-the-folders)).
 
 The sending ends once it is handed over, from when its session's word
 on it is awaited ([Taken or Turned Back](#taken-or-turned-back)), once
@@ -717,15 +736,152 @@ and says that it `stands though` a session says that to-do.
 
 What it does not do:
 
-- A to-do of the folder's is unchanged: marked done, it waits on him
-  again once its `raisedAt` is another, since nothing tells its session
-  his done.
+- A to-do of the folder's whose session nobody can tell is unchanged:
+  marked done, it waits on him again once its `raisedAt` is another
+  ([His Done on the Folder's](#his-done-on-the-folders)).
 - A done its session turned back stands turned back, also where it
   was turned back for crossing the saying said now on its way and that
   word was heard before the saying.
 - When a to-do was raised is not kept through a start of the daemon,
   so a done handed over before the start is not borne on after it.
 - The row that returns says nothing of why.
+
+## His Done on the Folder's
+
+His done on a to-do of this machine's folder is kept in
+`mission/settled.json`, which no harness reads: the session that said
+the to-do never heard it, went on waiting, and where it raised the
+to-do again the row came back for a thing he had done. So that done is
+owed the session that says the to-do, and stands through a raising
+until a session took it (DM2UB0, 2026-12-18: the two together, never
+the second without the first; [`src/acts/home.rs`][home]).
+
+- Sent as a far one's is ([Retries](#retries)): the node is asked to
+  steer the session by its address with his answer to the saying it
+  says now, again while refused; it rests while that session has
+  ended, with its row done, and goes to the session that has the
+  to-do's hypha loaded once one does, or to one that says the to-do
+  in the folder as its own under the count he answered, the file
+  moved to that session's raising first.
+- Only to a session the node says has the to-do's hypha loaded
+  ([`src/far/holds.rs`][holds]). A session takes a done only on a
+  to-do of the hypha it has loaded, and the folder keeps a to-do
+  under the session that raised it whatever that session has loaded
+  since: sent to one that runs with another hypha loaded, his done
+  would be turned back and leave the file, undone by nothing he did.
+  While its session runs without the hypha the file keeps the done,
+  its row done and its record bearing none of the marks below, and
+  the done is owed as the node next says that session has the hypha
+  loaded, which has the to-dos told again. The journal is told of
+  the first such in a run, in a line that opens `the done given on
+  "<hypha>:<id>" is not sent to the session`.
+- For a to-do of its own kind alone: a done on the folder's is borne
+  on, inherited and passed on only for a session that says the to-do
+  in the folder, and a far one's only for a session elsewhere. Where
+  a key changes hands between the two, the done ends unsent, the
+  file is left as it is and the other's row waits.
+- Owed by what the to-dos tell, never by the act: each to-do of the
+  folder's told done by his word, whose session gives an address and
+  a name and has its hypha loaded or has ended, is owed that done
+  for the saying it says now unless one is owed it already. So a
+  done given before the daemon started, or before it told any
+  session one, is owed as its to-do is next told.
+  One worded otherwise under the same count, asking the same, stays
+  owed as it was.
+- While no session is known to have taken it, the to-do said again
+  asking the same stays done, as a far one does
+  ([A Done Stands Through a Saying](#a-done-stands-through-a-saying)):
+  the file is moved to the raising said now before his word is read,
+  so the daemon's record never says it waits, the done is sent for
+  that saying, and the journal is told the same `stands though`
+  line. A done still owed is borne on so through a raising at
+  another time under the count he answered too, as a session that
+  numbers no saying raises one.
+- Its record says where the done stands as a far one's does, its row
+  done through each: `owed` a minute unsent, `resting` while its
+  session has ended and no session has its hypha loaded, `awaiting`
+  once handed over with no word of its session's yet. No surface
+  reads them on a to-do of the folder's yet: History shows such a
+  done as plain done by him.
+- One its session turns back leaves the file, so its row stands again
+  with `turnedBack`, and a done there sends it anew. One turned back
+  by a session the node says has the to-do's hypha loaded no longer
+  is no word of that session's on his done: the file keeps it, its
+  row stays done, the journal is told, and it is owed anew once a
+  session it can be told to has the hypha loaded.
+- The file is changed by one of the daemon's threads at a time, from
+  its read to its rename ([`src/settle.rs`][settle]), so a done moved
+  or dropped here never writes over his act given at that moment.
+- One the file holds no longer, or holds as given at another moment,
+  is sent no more. One still owed whose to-do left the folder is told
+  the journal, in a line that opens `the done given on "<hypha>:<id>"
+  is sent to the session` and ends on what stands in the file.
+- Where nobody can be told, the daemon following no node, the
+  to-do's session giving no address and name, or that session
+  running without the to-do's hypha loaded as the node says it,
+  nothing changes: a new raising brings the row back, and its
+  record's `joel` says `untold` beside `anew`. A done that stood
+  there would hide a session saying again what it can't know he did.
+
+What it does not do:
+
+- For You weighs the folder's rows itself, from the node's telling of
+  the folder and its own read of the file, and reads none of this
+  from the daemon's records. A raising reaches it by the node and
+  the moved file by the daemon, in no order: where the node's comes
+  first, the row shows and may ring for the moment until the file is
+  read again. And nothing the daemon says on a folder's record
+  reaches it: a row back `untold`, or turned back, reads there as
+  one never answered.
+- A session whose presence names no to-dos it holds, as a harness
+  from before it took a done names none, is never said to have a
+  hypha loaded, so it is told nothing and its row comes back on a
+  raising, `untold`. Of two sessions that say one hypha loaded, the
+  one the node's records put first is the one told.
+- `untold` is weighed as the row is told, by who can be told then: a
+  session that took his done, left the hypha, came back to it and
+  raised the to-do anew before the node said so has that return say
+  `untold` though it was told.
+- A session that leaves the hypha as a done reaches it turns the done
+  back before the node says it left: read as that session's word, the
+  done leaves the file and the row stands again.
+- The mark of a done turned back on a to-do of the folder's is kept in
+  memory alone, where a far one's is kept beside its to-do: a start of
+  the daemon drops it, and the row then waits with nothing on its
+  record saying his done was turned back. The journal's line from
+  before the start is what is left of it.
+- What a session took is not kept through a start of the daemon, nor
+  through a telling its to-do is missing from, as where its file is
+  read while it is replaced: each done that stands on a to-do still
+  listed is sent once more after either. A session that took a done
+  lists the to-do no longer, so one sent so is one no session took,
+  but for a send under way as the to-do went missing, which is then
+  sent twice: a harness tells its session of the second in words and
+  turns nothing back.
+- No more are owed at once than the sender holds, 64, and of the
+  folder's no more than 32 are laid to rest for sessions that had
+  ended, so those leave room for a done owed a session that runs;
+  one owed a session that ends after rests beyond that, as a far
+  one does. A done past either is owed at a later telling, the
+  journal told of the first in a run with which of the two kept it;
+  raised again before then, its row is back with nothing saying why.
+  A far done given or borne on while the sender is full lets the
+  folder's longest owed go, which the journal is told: it stays
+  done, and is owed again once fewer wait. A folder's own borne on
+  then is owed once fewer wait too, the file moved all the same.
+- One handed over, with no word of its session's yet, whose to-do is
+  raised at another time waits on him again. Where that raising
+  bears the count he answered, the send still awaits its session's
+  word, and turned back then the done leaves the file as any turned
+  back does; under another count the word is awaited no longer, and
+  the file keeps the done.
+- A file that refuses a move or a drop is told the journal once a
+  run, with why: the row then waits again where a move was refused,
+  and stays done, with nothing sending that done again, where a drop
+  was.
+- A writer of the file outside the daemon is not held off: his word
+  written there between the daemon's read and its rename is lost, as
+  it was for an act.
 
 ## Taken or Turned Back
 
@@ -786,6 +942,9 @@ What it does not do:
 [daemons]: ../../docs/daemons.md
 [turned]: src/acts/turned.rs
 [borne]: src/acts/borne.rs
+[holds]: src/far/holds.rs
+[home]: src/acts/home.rs
+[owing]: src/acts/owing.rs
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
@@ -804,4 +963,5 @@ What it does not do:
 [laid]: src/laid.rs
 [rose]: src/rose.rs
 [start]: src/rose/start.rs
+[untold]: src/rose/untold.rs
 [left]: src/history/left.rs
