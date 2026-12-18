@@ -172,8 +172,13 @@ it("an act on the house is asked as act home with net's own fields, and nothing 
     },
   ]);
   const unlock = reached();
-  const sure = { do: "set", device: "mac:02:00:00:00:00:0a", control: "bolt", to: "unlocked" };
-  actOnHouse("net", { ...sure, sure: true } as const, () => undefined, unlock.reaching);
+  const sure = {
+    do: "set",
+    device: "mac:02:00:00:00:00:0a",
+    control: "bolt",
+    to: "unlocked",
+  } as const;
+  actOnHouse("net", { ...sure, sure: true }, () => undefined, unlock.reaching);
   unlock.socket().onopen?.();
   assert.deepEqual(unlock.socket().sent[1], {
     id: 2,
