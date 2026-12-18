@@ -326,6 +326,12 @@ The harness mesh's messages and presence, carried between machines:
   900 seconds: a burst the next pass places asks for no machine.
   Nor do they where the lists said are short of no machine, however
   long a run has waited: it waits on what a machine more won't give.
+  `listed` is how many machines the placers' lists name, over the
+  lists of machines a link reaches, there only where one says a
+  list. Where it is there, `stale` isn't and `machines_short` is
+  two or more, the verdict is `one_more` at once, however short a
+  time a run has waited and whatever the cores come to: the placer
+  has counted already that its next pass places none of them.
   `cores_taken` stays what the machines weighed carry. No
   `one_fewer` is said while the longest has waited 900 seconds or
   more, or while a machine said it more than 600 seconds from now,
@@ -337,12 +343,14 @@ The harness mesh's messages and presence, carried between machines:
   largest weighed machine's cores, rounded up, one at the least,
   and never more than `unplaced.machines_short`, the sum of what
   machines say their placers' lists are short of, where any says
-  it: so it may be none. Where none says it the cores held
+  it: so it may be none. Where `one_more` is said at once by what
+  the lists lack, `more` is `unplaced.machines_short` itself. Where
+  none says it the cores held
   unplaced still ask for `one_more` and raise `more` by none: it
   counts what the weighed machines' own cores are short, since a
   word that names no list is a file any command of its machine's
   account may write. A node that acts on it starts one at a look
-  and reads again.
+  and reads again, and between two looks as many as `more` says.
   `waited` is the runs nodes SAY they turned away for want of cores
   or memory, summed as `runs`, `cores` and `for_memory` over each
   machine a reading counts that says it, weighed or not, with
@@ -588,7 +596,9 @@ The harness mesh's messages and presence, carried between machines:
   that is so: `asking` where an asking of it by the node is
   under way, a look's or a start at need; `started` where a start of
   it at need ended well inside ten minutes and no reading counts
-  it; `just-asked` where an asking of it ended inside twenty
+  it, or, where `one_more` is said at once by what the placers'
+  lists lack, no list names it yet; `just-asked` where an asking
+  of it ended inside twenty
   minutes, however it ended; `stop-unproved` where the node didn't
   stop it by a look and its provider's word of the stop is under
   twenty minutes old or says it runs still, and of one that left
@@ -599,7 +609,13 @@ The harness mesh's messages and presence, carried between machines:
   between two looks say one more, as a start at need asks of
   them; `settling` where one more is
   wanted and the starts that are out cover it, or a look's start
-  ended well inside ten minutes; `another` where more is wanted and
+  ended well inside ten minutes, which is one start out and no
+  more where `one_more` is said at once by what the lists lack;
+  `unlisted` where more is wanted at once by what the lists lack
+  and the machines the node started for them in the last hour that
+  no list names, and that don't read stopped again, are a tenth
+  of `unplaced.listed` rounded up, one at the least;
+  `another` where more is wanted and
   another machine is asked first, named under `of`; and `due` where
   it is the one a start would ask next. `due` says a start would be
   asked, by the readings between two looks or by a look whose watch

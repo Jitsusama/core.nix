@@ -74,6 +74,11 @@ What `../stops_starts.rs` keeps in files of their own:
   machines at once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
+- `listing.rs`: which machines the realm's placers list, as a
+  start at need reads them where a reading asks at once for
+  what the lists lack: that a started machine is out until a
+  list names it, and the brake on such starts, a tenth of those
+  listed standing started and named by no list.
 - `whys.rs`: why an armed node stops no machine at a look: for
   each machine root's file names, the one thing that keeps the
   node from stopping it then, read from the look's own line, its
