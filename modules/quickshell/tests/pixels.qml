@@ -96,15 +96,18 @@ QtObject {
         // again at every change, about a thousand rectangles a second of a
         // walk (Joel's laptop, 2026-12-18: half the shell's own thread).
         const stride = Array.from({ length: 8 }, (_, at) => [`@${".".repeat(at)}#`, ".oo"]);
+        // Three shades by name, as a rectangle says them back: no look of
+        // the shell's own, which the theme keeps.
+        const [red, lime, blue] = ["red", "lime", "blue"].map(name => `${Qt.color(name)}`);
         const cat = changing.createObject(null, {
             rows: stride[0],
-            tones: { "@": "#ff0000", "#": "#00ff00" },
-            other: "#0000ff",
+            tones: { "@": "red", "#": "lime" },
+            other: "blue",
             cell: 2
         });
         check("a drawing is its runs, each cell the size asked, in its shade or the other",
             shown(cat),
-            [[0, 0, 2, 2, "#ff0000"], [2, 0, 2, 2, "#00ff00"], [2, 2, 4, 2, "#0000ff"]]);
+            [[0, 0, 2, 2, red], [2, 0, 2, 2, lime], [2, 2, 4, 2, blue]]);
         const first = among(among(cat, "index").find(place => place.visible), "modelData")[0];
         const rounds = [];
         for (let round = 0; round < 5; round++) {
@@ -131,7 +134,7 @@ QtObject {
         cat.rows = stride[2];
         check("which is laid again when it's next shown", [cat.laid, shown(cat)],
             [Pixels.KEPT + 2,
-                [[0, 0, 2, 2, "#ff0000"], [6, 0, 2, 2, "#00ff00"], [2, 2, 4, 2, "#0000ff"]]]);
+                [[0, 0, 2, 2, red], [6, 0, 2, 2, lime], [2, 2, 4, 2, blue]]]);
         cat.destroy();
 
         if (failures.length > 0) {
