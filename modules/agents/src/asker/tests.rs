@@ -65,6 +65,7 @@ fn in_the_shells_unit(pid: u32, exe: &str) -> Seen {
         parent: 2_210,
         cgroup: format!("{SESSION}/quickshell.service\n"),
         exe: exe.to_owned(),
+        terminal: None,
     }
 }
 
@@ -118,11 +119,11 @@ const APPS: &str = "0::/user.slice/user-1000.slice/user@1000.service/app.slice";
 
 #[test]
 fn only_a_scope_named_for_a_terminals_window_is_a_window() {
-    for window in ["kitty-495074-0.scope", "kitty-7-12.scope"] {
+    for (window, terminal) in [("kitty-495074-0.scope", 495_074), ("kitty-7-12.scope", 7)] {
         assert_eq!(
             window_of(&format!("{APPS}/{window}\n"), 1000),
-            Some(Window::Own),
-            "{window} in the app slice is a window of their own terminal"
+            Some(Window::Own(terminal)),
+            "{window} in the app slice is a window of the terminal its scope names"
         );
     }
     let agents = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice";
@@ -174,14 +175,18 @@ fn only_a_scope_named_for_a_terminals_window_is_a_window() {
 
 const PORTALS: &str = "/nix/store/spp4qpnn-portal-0.1.0/bin/portal";
 
+/// What runs `exe` in `scope`, typed in a shell of terminal 495074.
 fn in_scope(scope: &str, exe: &str) -> Seen {
     Seen {
         pid: 495_194,
         parent: 495_100,
         cgroup: format!("{scope}\n"),
         exe: exe.to_owned(),
+        terminal: Some(495_074),
     }
 }
+
+mod terminal;
 
 #[test]
 fn only_the_portals_program_in_a_window_of_the_persons_is_a_portal() {
@@ -438,6 +443,7 @@ fn in_the_sites_unit(pid: u32, exe: &str) -> Seen {
         parent: 2_210,
         cgroup: format!("{BACKGROUND}/local-sites.service\n"),
         exe: exe.to_owned(),
+        terminal: None,
     }
 }
 
