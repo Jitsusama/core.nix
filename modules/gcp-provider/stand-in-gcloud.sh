@@ -35,7 +35,7 @@
 # $LIST_REFUSED is set and any format but `value(name,status,id)`, and
 # ending 124 once it has said them while $LIST_CUT_OFF is set, as a list
 # that `timeout` cut off part-way does. Asked that list as list.sh asks
-# it, as JSON of each VM's name, status, machine type, provisioning,
+# it, as JSON of each VM's name, id, status, machine type, provisioning,
 # labels, times and disks, it says those of every VM here, a VM a zone:
 # the labels its create and each add-labels gave it, the time in its
 # name as when it was made, when it last started once it has been, when
@@ -255,7 +255,7 @@ boot_of() {
 
 # What list.sh asks of every VM here, the one format but
 # `value(name,status,id)` that list is answered in.
-rented='json(name,status,zone,machineType,scheduling.provisioningModel,labels,creationTimestamp,lastStartTimestamp,lastStopTimestamp,lastSuspendedTimestamp,disks[].diskSizeGb)'
+rented='json(name,id,status,zone,machineType,scheduling.provisioningModel,labels,creationTimestamp,lastStartTimestamp,lastStopTimestamp,lastSuspendedTimestamp,disks[].diskSizeGb)'
 
 # The second $1 as Compute Engine says a time, with its offset.
 stamp() {
@@ -731,12 +731,15 @@ list)
       labels=$(tr '\n' ',' <"${beside}.labels")
       disks=$(tr '\n' ' ' <"${beside}.disks")
       while read -r zone; do
+        listed_id=${INSTANCE_ID:-}
+        [[ -n "${listed_id}" ]] || listed_id=$(instance_id "${vm}" "${zone}")
         jq -n --arg name "${vm}" --arg status "${status}" --arg zone "${zone}" \
           --arg type "$(<"${beside}.type")" --arg model "${model}" \
           --arg labels "${labels}" --arg made "${made_at}" \
           --arg started "${started}" --arg stopped "${stopped}" \
           --arg disks "${disks}" \
-          '{name: $name, status: $status,
+          --arg id "${listed_id}" \
+          '{name: $name, id: $id, status: $status,
             zone: "https://www.googleapis.com/compute/v1/projects/stand-in/zones/\($zone)",
             machineType: "https://www.googleapis.com/compute/v1/projects/stand-in/zones/\($zone)/machineTypes/\($type)",
             scheduling: {provisioningModel: $model},

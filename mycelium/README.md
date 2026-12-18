@@ -569,8 +569,35 @@ The harness mesh's messages and presence, carried between machines:
   for what the placers' lists lack, MOST of them standing started
   so at a time. With no such line it starts none for a list's
   count and reads no list, and its log says so once; `lists` alone,
-  or with a place and an asker, is a machine's line. A node built
-  before that line was read takes a file holding it as not taken.
+  or with a place and an asker, is a machine's line. A node from
+  before that line takes a file holding it as not taken.
+  Another line names no machine either: `mark WORD MOST ASKER`, a
+  mark of 1 to 32 of `a` to `z`, `0` to `9` and `-`, a count of
+  digits, 512 at the most, and whom the provider is told asks,
+  never the person. It arms the node to start, at need, stopped
+  machines that bear the mark, none of which the file names. Where
+  two readings together say one more and the machines the file
+  names give fewer than are wanted, the node asks its one provider
+  which places bear the mark, as `PROGRAM list --mark WORD`, and
+  asks the stopped ones started for ASKER, the last stopped first,
+  until MOST stand started. It counts from that one answer every
+  place bearing the mark that isn't stopped, whoever started it,
+  and keeps no count of its own, so a node begun again counts what
+  stands. The mark only starts: no machine is stopped, cordoned or
+  emptied for bearing it, and a mark taken off a machine stops
+  nothing. What vouches for a machine is its provider and never
+  the mark, which says who labelled a machine and not who made it:
+  the program says only places it would start for ASKER, and says
+  none where a machine bears the mark that it wouldn't. The node
+  passes over its own machine, one the file names and one cordoned
+  outright, and starts none while its taints file is unread. The
+  provider is asked before every such start, and after an answer
+  that began none no sooner than a minute on. A machine so started
+  is dialled as its start ends and filled as its link is let in,
+  for as long as the node keeps the way to it. `mark` alone, or
+  with a place and an asker, is a machine's line; one of its four
+  words that could be no mark, count or asker is a file not taken,
+  and so is a file holding the line to a node from before it.
   The word alone arms it for no machine, no
   file is off, and anything else is a file not taken, which is off.
   It is read at each look and kept by none, so the file taken away,
@@ -887,12 +914,14 @@ The harness mesh's messages and presence, carried between machines:
   it. A line is written as a start ends well and at no other
   time. It goes at the look that finds its machine in the file
   `stopped`, or read stopped on a word its way in said after
-  the line's second, or that the arming file doesn't name, or
-  held by the book: so a machine a hand stops stays dialled
-  until its record reads stopped, and a line goes up to a look
-  after its machine did. A look writes the file only where a
-  line goes, and the file keeps 128 machines at the most, the
-  first started let go past that. The file is followed only
+  the line's second, or that the arming file doesn't name while
+  it names no mark, or that its provider's last answer left out
+  of the places that bear the mark and that doesn't say itself,
+  as one released, or held by the book: so a machine a hand stops
+  stays dialled until its record reads stopped, and a line goes
+  up to a look after its machine did. A look writes the file only
+  where a line goes, and the file keeps 128 machines at the most,
+  the first started let go past that. The file is followed only
   where the folder is there as the node begins, so a node that
   has kept no look follows it from its next start; and
   until its first line is laid the node's log says once that
