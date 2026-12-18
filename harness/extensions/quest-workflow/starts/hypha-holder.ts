@@ -42,10 +42,15 @@ export interface HolderFacts {
 	readonly self?: string;
 }
 
-/** What a line's field may be: one word, so the line splits on spaces. */
-const WORD = /^\S+$/u;
+/**
+ * What a line's field may be: one plain word, so the line splits on
+ * spaces and no field reads as an option or carries a control
+ * character to whatever the launcher hands a session's id or a
+ * machine's name to.
+ */
+const WORD = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u;
 
-/** `said` where it is one word, else the dash a field says for unknown. */
+/** `said` where it is one plain word, else the dash a field says for unknown. */
 function field(said: string | undefined): string {
 	return said !== undefined && WORD.test(said) ? said : "-";
 }
@@ -55,7 +60,7 @@ function field(said: string | undefined): string {
  * at its tip. Where several are, as sessions that shared a tip before
  * one was the rule, a running one is named before a parked one, and
  * then the one whose presence has signed longest. A session whose id
- * is no single word is left out, since no line could name it.
+ * is no plain word is left out, since no line could name it.
  */
 export async function holderOf(
 	hypha: string,

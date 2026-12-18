@@ -582,6 +582,12 @@ describe("a start on a hypha a session holds", () => {
 		expect(
 			await started("attended", () => Promise.reject(new Error("unreadable"))),
 		).toEqual({ code: SPAWN_HOSTED, lines: open });
+		expect(
+			readFileSync(join(root, "state", "launched-spawns.log"), "utf8"),
+			"a read that failed is noted, so it isn't only a holder nobody hears of",
+		).toContain(
+			`start for ${QUEST} couldn't read who holds the hypha, so it went on as if nobody does: unreadable`,
+		);
 		expect(await started("off", async () => undefined)).toEqual({
 			code: SPAWN_STAYS,
 			lines: [],

@@ -405,15 +405,25 @@ export interface StartFacts extends Omit<HandFacts, "setting" | "dir"> {
 	readonly holder?: HolderAsked;
 }
 
-/** The session `asked` says holds `hypha`; nobody where it can't say. */
+/**
+ * The session `asked` says holds `hypha`; nobody where it can't say,
+ * which a start notes in `log`, so a judge that stops loading is read
+ * there and not only as holders nobody is told of.
+ */
 async function holderSaid(
 	hypha: string,
 	asked: HolderAsked | undefined,
+	log?: string,
 ): Promise<Holder | undefined> {
 	try {
 		return await asked?.(hypha);
-	} catch {
+	} catch (error) {
 		// Who holds it can't be read: the start goes on, and its pi says.
+		if (log !== undefined)
+			noteLine(
+				`start for ${hypha} couldn't read who holds the hypha, so it went on as if nobody does: ${error instanceof Error ? error.message : String(error)}`,
+				log,
+			);
 		return undefined;
 	}
 }
@@ -464,7 +474,7 @@ export async function decideStart(
 		}
 		return SPAWN_STAYS;
 	};
-	const holder = await holderSaid(start.questId, facts.holder);
+	const holder = await holderSaid(start.questId, facts.holder, log);
 	if (holder) {
 		say(heldLine(holder));
 		noteLine(

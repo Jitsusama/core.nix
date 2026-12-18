@@ -211,13 +211,29 @@ describe("the session that holds a hypha", () => {
 		expect(holder?.session).toBe("first");
 	});
 
-	it("says a dash for a field that is no single word, and leaves out a session no line can name", async () => {
+	it("says a dash for a field that is no plain word, and leaves out a session no line can name", async () => {
 		const holder = await holderOf(
 			HYPHA,
 			facts({
 				everyone: () => [
 					presence("two words"),
+					presence("--resume"),
+					presence("sess\u001b[2J"),
 					presence("sess", { addresses: ["A B"], machine: "" }),
+				],
+			}),
+		);
+
+		expect(holder && heldLine(holder)).toBe("held - - sess live");
+	});
+
+	// The launcher hands these on, so neither may read as an option.
+	it("says a dash for an address or a machine that opens as an option would", async () => {
+		const holder = await holderOf(
+			HYPHA,
+			facts({
+				everyone: () => [
+					presence("sess", { addresses: ["-A"], machine: "-oProxy=x" }),
 				],
 			}),
 		);

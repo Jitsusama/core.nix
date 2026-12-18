@@ -301,6 +301,15 @@ describe("a hypha a session holds", () => {
 			held,
 		);
 		expect(await decideWith(["--holder"], env), "asked only who").toEqual(held);
+		// The session that asks never holds a hypha against itself.
+		expect(
+			await decideWith(["--holder"], { ...env, PI_MESH_SESSION: "sess-there" }),
+			"asked by the holder itself",
+		).toEqual({ code: SPAWN_STAYS, out: "" });
+		expect(
+			await decideWith(["--holder"], { ...env, PI_MESH_SESSION: "sess-other" }),
+			"asked by another session",
+		).toEqual(held);
 	});
 
 	it("says a session running here by the address its presence signs with", async () => {
