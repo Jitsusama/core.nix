@@ -13,17 +13,10 @@
  * is its own tests' to hold.
  */
 
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import {
-	CARRY,
-	fencedHome,
-	fenceLaid,
-	lastLineOf,
-	QUIET,
-} from "./support/fenced.ts";
-import { removeAll } from "./support/machines.ts";
+import { describe, expect, it } from "vitest";
+import { CARRY, fencedHomes, fenceLaid } from "./support/fenced.ts";
 import { wrote } from "./support/scratch-archive.ts";
 import { ownIn } from "./support/sent-ahead.ts";
 
@@ -92,17 +85,15 @@ const kept = (scratch: string) =>
 const carrysIn = (state: string) =>
 	readdirSync(state).filter((name) => name.startsWith("carry"));
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
+const fencedHome = fencedHomes();
 
 /** A home, and what does a step in its scratch, fenced or not. */
 function home() {
-	const at = fencedHome(made, QUEST);
-	// Under the scratch's temporary folder, which no pass takes.
-	const program = join(at.scratch, "tmp", "steps.mjs");
-	writeFileSync(program, STEPS);
+	const at = fencedHome(QUEST);
+	// It lies under the scratch's temporary folder, which no pass takes.
+	const steps = at.program("steps.mjs", STEPS);
 	const does = (fenced: boolean, step: string, more = "") =>
-		lastLineOf(at.runs(fenced, [QUIET, program, step, at.scratch, more]));
+		steps(fenced, step, at.scratch, more);
 	return { ...at, does };
 }
 

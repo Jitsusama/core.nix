@@ -58,7 +58,6 @@ import {
 	closeSync,
 	fstatSync,
 	lstatSync,
-	mkdirSync,
 	openSync,
 	readdirSync,
 	rmdirSync,
@@ -81,6 +80,7 @@ import {
 	type HeldFolder,
 	heldUnder,
 	letGo,
+	madeEmptyIn,
 	nameIn,
 	pathOf,
 } from "./scratch-ahead-folders.ts";
@@ -242,15 +242,6 @@ export function partsHeld({ scratch, from }: Folder): HeldFolder | undefined {
 
 /** The name of the folder `session`'s passes are laid in, among its parts. */
 export const laidNameOf = (session: string): string => `${session}.ahead`;
-
-/**
- * Empties the folder `session`'s passes are laid in, in the parts'
- * folder `parts`, whatever stands at its name, and makes it.
- */
-function madeEmpty(parts: HeldFolder, session: string): void {
-	removeNamedIn(pathOf(parts), laidNameOf(session));
-	mkdirSync(nameIn(parts, laidNameOf(session)));
-}
 
 /**
  * Takes each of `gone`, paths of the folder at `folder`, out of it:
@@ -496,7 +487,7 @@ function laidFrom(
 		whole: false,
 		cut: said.pass,
 	});
-	if (whole) madeEmpty(parts, session);
+	if (whole) madeEmptyIn(parts, laidNameOf(session));
 	const kept = takenOut(into, said.gone);
 	const synced = syncedBy(laying.synced);
 	const laid = layParts({

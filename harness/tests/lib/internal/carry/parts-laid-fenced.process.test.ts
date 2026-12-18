@@ -12,17 +12,10 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import {
-	CARRY,
-	fencedHome,
-	fenceLaid,
-	lastLineOf,
-	QUIET,
-} from "./support/fenced.ts";
-import { removeAll } from "./support/machines.ts";
+import { describe, expect, it } from "vitest";
+import { CARRY, fencedHomes, fenceLaid } from "./support/fenced.ts";
 import { archiveOf, type RawEntry } from "./support/scratch-archive.ts";
 
 const LATE_PARTS = join(CARRY, "scratch-late-parts.ts");
@@ -40,8 +33,6 @@ const HELD: readonly (readonly RawEntry[])[] = [
 /**
  * A program that lays the parts named on its command line into the
  * scratch it runs in and prints what the laying said, one JSON line.
- * It lies in the scratch, which a fenced command reads where it
- * can't read a test's own folders.
  */
 const LAYS = `
 import { partsLaidLate } from ${JSON.stringify(LATE_PARTS)};
@@ -50,8 +41,7 @@ const landing = { machine: "kestrel", scratch, session, carry: "carry-1", now: D
 console.log(JSON.stringify(partsLaidLate(JSON.parse(parts), landing)));
 `;
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
+const fencedHome = fencedHomes();
 
 /**
  * A home of its own holding a hypha's scratch, the three parts
@@ -59,7 +49,7 @@ afterEach(() => removeAll(made));
  * through pi-fence as a node's run is, or as the account itself.
  */
 function landed() {
-	const { home, scratch, runs } = fencedHome(made, QUEST);
+	const { home, scratch, runs, program } = fencedHome(QUEST);
 	const into = join(scratch, "bulk", "kestrel");
 	mkdirSync(into, { recursive: true });
 	const parts = HELD.map((entries, at) => {
@@ -68,12 +58,9 @@ function landed() {
 		const sha256 = createHash("sha256").update(held).digest("hex");
 		return { file, bytes: held.length, sha256 };
 	});
-	const program = join(scratch, "lays.mjs");
-	writeFileSync(program, LAYS);
-	const lays = (fenced: boolean) => {
-		const asked = [QUIET, program, scratch, SESSION, JSON.stringify(parts)];
-		return lastLineOf(runs(fenced, asked));
-	};
+	const laying = program("lays.mjs", LAYS);
+	const lays = (fenced: boolean) =>
+		laying(fenced, scratch, SESSION, JSON.stringify(parts));
 	return { home, scratch, into, lays, runs };
 }
 

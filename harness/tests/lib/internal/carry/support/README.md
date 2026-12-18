@@ -15,9 +15,9 @@ committed and files never added, all through real git.
   its session's fence, the checkout they are asked of and a pack as
   one writes it, for the tests of what a carry takes of a fenced read
   and a fenced pack.
-- `fenced.ts`: a hypha's scratch in a home of its own and node run
-  there in the agent fence, as a node's run of the hypha is, or as
-  the account itself, for the tests of what a carry's programs write
+- `fenced.ts`: a hypha's scratch in a home of its own, and a program
+  written there and run in the agent fence, as a node's run of the
+  hypha is, or as the account itself, for the tests of what a carry's programs write
   where the harness's state can't be written.
 - `branches.ts`: a checkout of its own with other local branches,
   pushed and not, and the handover folder its carry writes into, for

@@ -6,14 +6,7 @@
  * or a name it made a link is refused.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -26,6 +19,7 @@ import {
 	NO_RECORD,
 } from "../../../../lib/internal/carry/scratch-ahead-record.ts";
 import { folder, removeAll } from "./support/machines.ts";
+import { wrote } from "./support/scratch-archive.ts";
 
 const SESSION = "01a19111-ahead";
 const QUEST = "QEST-20261218-KEPT";
@@ -41,14 +35,6 @@ function landing() {
 	if (record === undefined) throw new Error("no record is kept");
 	const records = join(scratch, "arrivals");
 	return { scratch, record, records, file: join(records, record.name) };
-}
-
-/** A folder of its own, and `scratch`'s records' folder made a link to it. */
-function linkedAway(scratch: string): string {
-	const elsewhere = folder(made, "elsewhere");
-	rmSync(join(scratch, "arrivals"), { recursive: true, force: true });
-	symlinkSync(elsewhere, join(scratch, "arrivals"));
-	return elsewhere;
 }
 
 describe("where a session's passes are remembered", () => {
@@ -116,8 +102,11 @@ describe("what is remembered of a session's passes", () => {
 	it("is none where its name was made a link, and what the link leads to stays", () => {
 		const { record, records, file } = landing();
 		mkdirSync(records);
-		const other = join(folder(made, "elsewhere"), "other.json");
-		writeFileSync(other, '{"pass":9}\n');
+		const other = wrote(
+			folder(made, "elsewhere"),
+			"other.json",
+			'{"pass":9}\n',
+		);
 		symlinkSync(other, file);
 
 		expect(aheadRead(record, 64)).toBeUndefined();
@@ -127,10 +116,10 @@ describe("what is remembered of a session's passes", () => {
 	});
 
 	it("is neither read, kept, taken away nor held through a folder made a link", () => {
-		const { scratch, record } = landing();
-		aheadKeep(record, "{}\n", "this pass");
-		const elsewhere = linkedAway(scratch);
-		writeFileSync(join(elsewhere, record.name), '{"pass":9}\n');
+		const { record, records } = landing();
+		const elsewhere = folder(made, "elsewhere");
+		symlinkSync(elsewhere, records);
+		wrote(elsewhere, record.name, '{"pass":9}\n');
 
 		expect(aheadRead(record, 64)).toBeUndefined();
 		expect(aheadForgotten(record), "none is taken away there").toBe(false);
