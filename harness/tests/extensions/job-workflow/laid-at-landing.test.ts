@@ -152,7 +152,7 @@ describe("a notice that names a job or an approval", () => {
 
 		const taken = offerRegrownWord(bus, SESSION, "Your node regrew you.");
 
-		expect(taken).toBe(true);
+		expect(taken, "the notice took its node's word").toBe(true);
 		expect(laid).toEqual([
 			`Your node regrew you.\n\n${restingText(JOBS, time)}`,
 		]);
