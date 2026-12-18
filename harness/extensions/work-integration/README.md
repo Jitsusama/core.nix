@@ -2542,9 +2542,10 @@ until it is removed. Under it:
   and no pass over the strict sandbox's folders begins, so neither
   counts what a later pass would take by;
 - the session folders under a cloud machine's trees, the trees of
-  ended hyphae and the trees a carry brought are listed as their
-  `=list` passes list them, each saying the hold first, with no
-  list written, no session told and no session's end marked.
+  ended hyphae, the trees a carry brought and the temporary folders
+  of sealed hyphae are listed as their `=list` passes list them,
+  each saying the hold first, with no list written, no session told
+  and no session's end marked.
 
 The file is read again before each take, so one laid under a run
 stops the rest of it, the branch and dev-shell drops too, which
@@ -2558,7 +2559,8 @@ runs on under it. `hypha-trees-list-only` goes on holding the pass
 over hyphae's trees alone. Run by hand while the file stands,
 `PI_SWEEP_BY_HAND=1 node scripts/pi-sweep.ts` is the one command
 that lists what a held run would take: its journal names each
-session folder, hypha's tree and carried tree that would go, and
+session folder, hypha's tree, carried tree and temporary folder
+that would go, and
 says of every other pass only that it took none, since the tree
 sweep and the passes over kept work and the engine's and sandbox's
 folders have no listing. Two passes are left out, each removing no

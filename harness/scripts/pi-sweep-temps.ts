@@ -34,8 +34,10 @@ import {
 import { freesNothingFor } from "../extensions/work-integration/node-word-frees.ts";
 import { logSweep } from "../extensions/work-integration/sweep.ts";
 import { ON_A_CALL } from "../extensions/work-integration/sweep-call.ts";
+import { heldFor, heldNow } from "../extensions/work-integration/sweep-held.ts";
 import { callLook } from "../extensions/work-integration/sweep-passes.ts";
 import { armedAct } from "../lib/core/work/sweep-armed.ts";
+import { heldLine } from "../lib/core/work/sweep-held.ts";
 import { whyRealmsUnlisted } from "../lib/internal/paths.ts";
 import { discoverQuests } from "../lib/internal/quest/discovery/discovery.ts";
 import { isSealedStatus } from "../lib/internal/quest/status.ts";
@@ -132,6 +134,8 @@ export interface TempsRun {
 	readonly pass?: (asking: TempsSweptAsking) => Promise<void>;
 	/** How the machine's nodes are asked how sessions stand; their reader by default. */
 	readonly says?: typeof nodeSays;
+	/** The work state folder, where the whole sweep's hold lies; the machine's by default. */
+	readonly state?: string;
 }
 
 /**
@@ -148,12 +152,18 @@ export async function tempsRun(
 		temps = questTempsApart(),
 		pass = tempsSweptPass,
 		says = nodeSays,
+		state,
 	}: TempsRun = {},
 ): Promise<number> {
 	try {
+		// Held as it begins, the pass lists as one asked only to list
+		// does: it marks no machine as having listed and takes no
+		// folder, which nothing brings back (sweep-held.ts).
+		const held = heldNow(state);
+		if (held !== undefined) tell(heldLine("temporary folders", held));
 		await pass({
 			temps,
-			listOnly,
+			listOnly: listOnly || held !== undefined,
 			tell,
 			log: logSweep,
 			hyphae: async () => hyphaeRead(await questsRoot()),
@@ -161,7 +171,9 @@ export async function tempsRun(
 			// (node-word-frees.ts).
 			nodeSays: (sessions) => says({ env, frees: freesNothingFor }, sessions),
 			stoodIn: async (path) => (await elseStoodIn(path, machineHere()))?.why,
+			// The hold first, so one laid under the pass stops its next take.
 			standsDownFor: async () =>
+				heldFor(state) ??
 				armedAct(env, Date.now()) ??
 				((await callLook()) ? ON_A_CALL : undefined),
 		});

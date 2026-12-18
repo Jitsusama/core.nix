@@ -131,6 +131,36 @@ describe("the sweeper's pass over sealed hyphae's temporary folders", () => {
 		expect(sights[0]?.env).toBe(env);
 	});
 
+	it("only lists, saying the hold first, while the file that holds the machine's whole sweep stands, and stands down for one laid under it", async () => {
+		const hold = join(root, "sweep-list-only");
+		const asked: { listOnly: boolean; down: (string | undefined)[] }[] = [];
+		const run = () =>
+			tempsRun(false, (line) => told.push(line), {
+				env: {},
+				questsRoot: async () => join(root, "hyphae"),
+				temps: join(root, "temps"),
+				state: root,
+				pass: async (asking) => {
+					const before = await asking.standsDownFor?.();
+					writeFileSync(hold, "sixteen days off\n");
+					const after = await asking.standsDownFor?.();
+					asked.push({ listOnly: asking.listOnly, down: [before, after] });
+				},
+			});
+
+		expect(await run(), "a pass the hold is laid under").toBe(0);
+		expect(await run(), "a pass begun under the hold").toBe(0);
+
+		const laid = `the hold laid at ${hold}`;
+		expect(asked).toEqual([
+			{ listOnly: false, down: [undefined, laid] },
+			{ listOnly: true, down: [laid, laid] },
+		]);
+		expect(told).toEqual([
+			`temporary folders: this machine's sweep is held to listing, so this pass takes nothing, while ${hold} stands, which says: sixteen days off; a pass once that file is removed takes as before.`,
+		]);
+	});
+
 	it("says a pass that failed took nothing more, and exits 1", async () => {
 		const exit = await tempsRun(false, (line) => told.push(line), {
 			questsRoot: async () => join(root, "hyphae"),

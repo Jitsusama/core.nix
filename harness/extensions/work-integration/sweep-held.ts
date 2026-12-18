@@ -10,7 +10,8 @@
  * branches and dev-shell roots), the takes of trees set aside whole,
  * the work kept for ended sessions, the engine's folders and the
  * strict sandbox's, the session folders under a cloud machine's
- * trees, and the trees of ended hyphae and those a carry brought.
+ * trees, the trees of ended hyphae and those a carry brought, and
+ * the temporary folders of sealed hyphae.
  * Left out, each removing no tree and no work: the end of an owner
  * row whose process is gone (`sweep-rows.ts`), which lets a fenced
  * session have a tree and takes none, and the bounded passes that age
