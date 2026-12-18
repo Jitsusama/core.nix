@@ -99,7 +99,11 @@ machine left down reads that every file its carry named stands
 where it landed, `scratch-ahead-held.ts` for the hold that lets one
 process at a time pack or lay a session's passes, and
 `scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
-pass packed, kept as landed, or laid,
+pass packed, kept as landed, or laid, and what a landing named
+ahead and not taken holds taken away (`--dropped`); a session's
+trees hang on the same asks, named in the ahead file under `trees`
+and cut once the pass is laid, and a session whose scratch is worth
+no pass is sent one that holds nothing of it (`ahead.bare`),
 `above-left.ts`, `above-realm.ts` for whether the README of a hypha
 above the carried one names the node's realm, asked before it leaves
 a machine nothing made,

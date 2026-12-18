@@ -12,7 +12,11 @@
  * and only then the ahead file in the handover, which is what lets
  * a node send the pass: a pass the record doesn't know is never on
  * the road. A scratch that packs and lays within two seconds of a
- * move is sent no pass at all.
+ * move is sent no pass at all, unless its session's trees were
+ * named to go beside it ({@link How.trees}): then the pass holds
+ * nothing of the scratch and says so, numbered and written down as
+ * any pass is, so a node binds it and has it laid as it would any
+ * other, and the scratch goes whole with its carry.
  *
  * The parts are a second copy of what changed, on the disk the
  * session runs on, until the node has sent them: a pass takes out
@@ -38,11 +42,13 @@ import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { copyFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { errnoOf } from "../files/errno.ts";
+import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { HANDOVER } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
 	A_FOLDER,
+	type AheadSaid,
 	aheadFileOf,
 	aheadPartOf,
 	aheadWritten,
@@ -91,6 +97,9 @@ const WRITTEN_WHILE = "it was written while it was packed";
 /** What a pass's parts' names begin with, after their session. */
 const AHEAD_OPENS = ".ahead.";
 
+/** Why a scratch a move packs and lays in time is sent no pass. */
+const GOES_IN_TIME = "it packs and lays within two seconds of a move";
+
 /** A scratch, the session whose it is, and the machine it is sent to. */
 export interface Passing {
 	/** The quest's scratch folder. */
@@ -119,6 +128,8 @@ export interface Written {
 	readonly bytes: number;
 	/** How many paths it names as gone. */
 	readonly gone: number;
+	/** Set where it holds nothing of the scratch, and names trees alone. */
+	readonly bare?: true;
 }
 
 /**
@@ -128,7 +139,11 @@ export interface Written {
  */
 export type Passed =
 	| Written
-	| { readonly stands: number }
+	| {
+			readonly stands: number;
+			/** Set where its file names its session's trees anew. */
+			readonly renamed?: true;
+	  }
 	| {
 			readonly not: string;
 			/** Set where one was due and couldn't be written. */
@@ -160,6 +175,12 @@ export interface How {
 	readonly worth?: typeof worthAhead;
 	/** What the packing is held to; a test names its own. */
 	readonly limits?: Partial<Limits>;
+	/**
+	 * What the session's trees were named as, for the ahead file to
+	 * say beside the pass; left out where it holds none, or nothing
+	 * names them.
+	 */
+	readonly trees?: unknown;
 }
 
 /** A scratch as a pass walked it. */
@@ -235,7 +256,10 @@ function goingIn(walk: Walked, changed: Changed): Going[] {
 }
 
 /** Takes out each part of an earlier pass of the session's. */
-async function earlierTakenOut({ folder, session }: Names): Promise<void> {
+async function earlierTakenOut({
+	folder,
+	session,
+}: Pick<Names, "folder" | "session">): Promise<void> {
 	const opens = `${session}${AHEAD_OPENS}`;
 	const names = await readdir(folder).catch(() => []);
 	for (const name of names) {
@@ -315,18 +339,21 @@ async function passedAlone(passing: Passing, how: How): Promise<Passed> {
 	const worth = how.worth ?? worthAhead;
 	const { scratch, machine, session, to } = passing;
 	const walk = await walked(passing, held);
-	if (walk === undefined) return { not: "its scratch holds nothing" };
 	const kept = keptOf(passing);
+	if (walk === undefined) {
+		return bareOr(passing, kept, how, "its scratch holds nothing");
+	}
 	const sent = kept === undefined || !how.whole ? kept : { ...kept, landed: 0 };
 	const changed = changedSince(walk.now, sent);
-	if (changed.after === 0 && sent === undefined) {
+	// A pass that held nothing of the scratch sent none of it.
+	if (changed.after === 0 && (sent === undefined || sent.files.size === 0)) {
 		const { files, bytes } = holding(walk.now);
-		if (!worth(files, bytes)) {
-			return { not: "it packs and lays within two seconds of a move" };
-		}
+		if (!worth(files, bytes)) return bareOr(passing, kept, how, GOES_IN_TIME);
 	}
 	if (changed.goes.size === 0 && changed.gone.length === 0 && changed.after > 0)
-		return { stands: changed.after };
+		return renamed(passing, how.trees)
+			? { stands: changed.after, renamed: true }
+			: { stands: changed.after };
 	const pass = nextPass(sent);
 	const folder = partsFolderOf(scratch, machine);
 	const part = (n: number) => aheadPartOf(session, pass, n);
@@ -343,15 +370,86 @@ async function passedAlone(passing: Passing, how: How): Promise<Passed> {
 	const { wrote, unsent } = sends;
 	keep(passing, sentAfter(sent, walk.now, changed, { to, pass }, unsent));
 	const { after, gone } = changed;
-	const said = { pass, after, to, gone, parts: wrote.parts };
-	const into = join(scratch, HANDOVER, machine);
-	handoverMade(into);
-	writeWhole(
-		join(into, aheadFileOf(session)),
-		aheadWritten(session, passing.quest, said),
-		{ durable: true },
-	);
+	fileWritten(passing, { pass, after, to, gone, parts: wrote.parts }, how);
 	return { pass, after, ...wrote, gone: gone.length };
+}
+
+/** Where `passing`'s ahead file lies, in its machine's handover. */
+function fileOf({ scratch, machine, session }: Passing): string {
+	return join(scratch, HANDOVER, machine, aheadFileOf(session));
+}
+
+/** Writes `passing`'s ahead file for its pass `said`, whole and flushed. */
+function fileWritten(passing: Passing, said: AheadSaid, how: How): void {
+	const { session, quest } = passing;
+	const file = fileOf(passing);
+	handoverMade(dirname(file));
+	const text = aheadWritten(session, quest, said, how.trees);
+	writeWhole(file, text, { durable: true });
+}
+
+/** What `passing`'s ahead file says, as it stands; nothing where it is none. */
+function fileRead(passing: Passing): Record<string, unknown> | undefined {
+	try {
+		const read: unknown = JSON.parse(readFileSync(fileOf(passing), "utf8"));
+		return isRecord(read) ? read : undefined;
+	} catch {
+		// None was written, or one that is no ahead file.
+		return undefined;
+	}
+}
+
+/** Whether `one` and `other` are named as the same trees. */
+function sameTrees(one: unknown, other: unknown): boolean {
+	return JSON.stringify(one) === JSON.stringify(other);
+}
+
+/**
+ * Names `trees` in `passing`'s ahead file as it stands, where they
+ * were named and it says others: the pass and its parts as they
+ * were, so a node binds the file again and has it laid, and sends
+ * nothing. Whether it was written again.
+ */
+function renamed(passing: Passing, trees: unknown): boolean {
+	const read = fileRead(passing);
+	if (trees === undefined || read === undefined) return false;
+	if (sameTrees(read.trees, trees)) return false;
+	const text = `${JSON.stringify({ ...read, trees })}\n`;
+	writeWhole(fileOf(passing), text, { durable: true });
+	return true;
+}
+
+/**
+ * A pass of `passing`'s that holds nothing of its scratch, where
+ * `how` names its session's trees; else that there is none, for
+ * `not`. It is numbered after the last pass `kept`, and written
+ * down as one that sent nothing, so the pass after it sends the
+ * scratch whole once it is worth one. Asked again with the trees
+ * named as its file names them, it is the same pass.
+ */
+async function bareOr(
+	passing: Passing,
+	kept: Sent | undefined,
+	how: How,
+	not: string,
+): Promise<Passed> {
+	if (how.trees === undefined) return { not };
+	const { scratch, machine, session, to } = passing;
+	const bare = { after: 0, parts: [], files: 0, bytes: 0, gone: 0 };
+	const read = fileRead(passing);
+	const stood = isRecord(read?.ahead) ? read.ahead : {};
+	const last = kept?.files.size === 0 ? kept.pass : 0;
+	const stands = stood.bare === true && stood.to === to && stood.pass === last;
+	if (stands && sameTrees(read?.trees, how.trees)) {
+		return { pass: last, ...bare, bare: true };
+	}
+	const pass = nextPass(kept);
+	await earlierTakenOut({ folder: partsFolderOf(scratch, machine), session });
+	const none = { files: new Map(), gone: new Map() };
+	keep(passing, { to, pass, base: pass, landed: 0, ...none });
+	const nothing = { after: 0, gone: [], parts: [] };
+	fileWritten(passing, { pass, to, ...nothing, bare: true }, how);
+	return { pass, ...bare, bare: true };
 }
 
 /** How many files `now` holds, and their bytes. */
@@ -367,11 +465,13 @@ function holding(now: ReadonlyMap<string, Standing>): Omit<Whole, "sha256"> {
  * pass builds on it. One earlier than a pass kept as landed, or
  * none at all, is a pass no later one was built on there: none is
  * then kept as landed, and the next pass sends the scratch whole.
- * Whether it was one of the passes kept here.
+ * Whether it was one of the passes kept here: one that sent
+ * nothing of the scratch is none a later pass builds on.
  */
 export function passLanded(passing: Passing, pass: number): boolean {
 	const sent = keptOf(passing);
 	if (sent === undefined || pass > sent.pass) return false;
+	if (sent.files.size === 0) return false;
 	// What passes between the two named gone is no longer kept.
 	const lower = pass < sent.landed;
 	keep(passing, lower ? { ...sent, landed: 0 } : landedAt(sent, pass));

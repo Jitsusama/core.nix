@@ -78,7 +78,7 @@ Usage:
   pi-carry lays --session ID
   pi-carry ahead HYPHA --session ID --to MACHINE
       [--whole | --landed PASS]
-  pi-carry ahead HYPHA --session ID --from MACHINE
+  pi-carry ahead HYPHA --session ID --from MACHINE [--dropped]
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
@@ -160,7 +160,10 @@ Forms:
            MACHINE's ahead file names in a folder of its own,
            the line saying the pass that stands and whether
            whole; a failed line says wholeNext where only a
-           pass that holds the scratch whole would be laid
+           pass that holds the scratch whole would be laid;
+           --dropped lays nothing and takes away what the
+           session's passes left here, for a landing named
+           ahead that is not taken
 
 A value starting with a dash goes in one word, as --why=-h.
 

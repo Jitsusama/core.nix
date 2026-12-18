@@ -84,6 +84,12 @@ export interface Ahead {
 	readonly to: string;
 	/** The paths gone from the scratch since the pass it follows. */
 	readonly gone: readonly string[];
+	/**
+	 * Set where it holds nothing of the scratch, which then goes
+	 * whole with its carry: a pass that names its session's trees
+	 * alone, for a scratch that is worth none.
+	 */
+	readonly bare?: true;
 }
 
 /** A pass as its file names it: itself, and its parts in their order. */
@@ -114,15 +120,32 @@ export function aheadFolderOf(
 	return join(partsFolderOf(scratch, machine), `${session}.ahead`);
 }
 
-/** The ahead file's text for `session`'s pass `said` of `quest`'s scratch. */
+/**
+ * Whether `name` is a part of one of `session`'s passes, as
+ * {@link aheadPartOf} names one, and no other session's.
+ */
+export function isAheadPartOf(session: string, name: string): boolean {
+	const opens = `${session}.ahead.`;
+	if (!name.startsWith(opens)) return false;
+	return /^[1-9][0-9]*\.[1-9][0-9]*\.tar$/.test(name.slice(opens.length));
+}
+
+/**
+ * The ahead file's text for `session`'s pass `said` of `quest`'s
+ * scratch, with what its trees were named as, `trees`, after all
+ * else where they were: whoever cuts trees ahead reads that key,
+ * and nothing here does.
+ */
 export function aheadWritten(
 	session: string,
 	quest: string,
 	said: AheadSaid,
+	trees?: unknown,
 ): string {
 	const { parts, ...ahead } = said;
 	const file = { session, quest, scratch: { parts }, ahead };
-	return `${JSON.stringify(file)}\n`;
+	const named = trees === undefined ? file : { ...file, trees };
+	return `${JSON.stringify(named)}\n`;
 }
 
 /** Whether `count` is a whole number no less than `least`. */
@@ -178,7 +201,12 @@ export function aheadNamedIn(
 	const named = (n: number) => aheadPartOf(session, pass, n);
 	const parts = partsListed(scratch.parts, named, file) ?? [];
 	if (typeof parts === "string") return parts;
-	return { pass, after, to, gone, parts };
+	if (ahead.bare === undefined) return { pass, after, to, gone, parts };
+	const nothing = parts.length === 0 && gone.length === 0 && after === 0;
+	if (ahead.bare !== true || !nothing) {
+		return `${file} says it holds nothing of the scratch as no pass says it`;
+	}
+	return { pass, after, to, gone, parts, bare: true };
 }
 
 /**

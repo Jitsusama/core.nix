@@ -33,6 +33,12 @@
  * One process at a time lays into a folder or places it
  * (scratch-ahead-held.ts): whoever comes second is refused, and
  * asks again.
+ *
+ * A landing named ahead may never be taken. What its passes left
+ * is then taken away ({@link passesDropped}): the folder, each part
+ * of a pass that was never laid, and which pass stands, so the
+ * second copy of a scratch is off the disk and only a pass that
+ * holds the scratch whole is laid there after.
  */
 
 import { spawnSync } from "node:child_process";
@@ -42,6 +48,7 @@ import {
 	lstatSync,
 	mkdirSync,
 	openSync,
+	readdirSync,
 	readFileSync,
 	rmdirSync,
 	unlinkSync,
@@ -52,7 +59,11 @@ import { removeTree } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { messageOf } from "./message.ts";
-import { type AheadSaid, aheadFolderOf } from "./scratch-ahead.ts";
+import {
+	type AheadSaid,
+	aheadFolderOf,
+	isAheadPartOf,
+} from "./scratch-ahead.ts";
 import { HELD_BY_ANOTHER, heldAlone } from "./scratch-ahead-held.ts";
 import { BULK, type Stayed } from "./scratch-goes.ts";
 import { HELD_PATHS, HOLD_FOLDER } from "./scratch-laid.ts";
@@ -296,8 +307,38 @@ export function layPass(laying: PassLaying): PassLaid {
 	}
 }
 
-/** Lays as {@link layPass} does, the folder held for this process alone. */
-function laidAlone(laying: PassLaying): PassLaid {
+/**
+ * Takes away what the passes of `folder`'s session left here: the
+ * folder they were laid in, each part of one that was never laid,
+ * and which pass stands. Whether any of it stood. Which pass
+ * stands goes first: a dropping cut short then leaves a folder no
+ * record speaks for, which only a pass that holds the scratch
+ * whole is laid over, and never a record of a folder that is gone.
+ * Whoever asks holds the folder for itself alone
+ * ({@link folderHeld}).
+ */
+export function passesDropped(folder: Folder): boolean {
+	const { scratch, from, session } = folder;
+	const spent = [keptIn(folder)];
+	if (whyNoFolder(folder) === undefined) {
+		const parts = partsFolderOf(scratch, from);
+		const ours = (name: string) => isAheadPartOf(session, name);
+		const left = readdirSync(parts).filter(ours);
+		spent.push(...left.map((name) => join(parts, name)));
+		spent.push(aheadFolderOf(scratch, from, session));
+	}
+	const stood = spent.filter(
+		(at) => lstatSync(at, { throwIfNoEntry: false }) !== undefined,
+	);
+	for (const at of stood) removeTree(at);
+	return stood.length > 0;
+}
+
+/**
+ * Lays as {@link layPass} does, for whoever holds the folder for
+ * itself alone ({@link folderHeld}) and does more inside that hold.
+ */
+export function laidAlone(laying: PassLaying): PassLaid {
 	const { scratch, from, session, said, now } = laying;
 	const stands = standsIn(laying);
 	if (said.pass <= stands.pass && stands.cut === undefined) {

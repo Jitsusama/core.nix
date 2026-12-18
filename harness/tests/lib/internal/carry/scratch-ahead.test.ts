@@ -194,9 +194,7 @@ describe("a pass's file", () => {
 		const said = JSON.parse(aheadWritten(SESSION, QUEST, pass()));
 		said.ahead.bare = "yes";
 
-		expect(aheadNamedIn(said, SESSION)).toMatch(
-			/holds nothing of the scratch/,
-		);
+		expect(aheadNamedIn(said, SESSION)).toMatch(/holds nothing of the scratch/);
 	});
 
 	it("says what its session's trees were named as, after all else", () => {

@@ -15,7 +15,7 @@
  *   node scripts/pi-carry.ts left [--session <id>]
  *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine>
  *       [--whole | --landed <pass>]
- *   node scripts/pi-carry.ts ahead <quest> --session <id> --from <machine>
+ *   node scripts/pi-carry.ts ahead <quest> --session <id> --from <machine> [--dropped]
  *
  * The first, run on the machine the quest leaves once its steered
  * sessions have carried their own, carries the rest into the quest's
@@ -250,6 +250,7 @@ const asked = (() => {
 				why: { type: "string" },
 				landed: { type: "string" },
 				whole: { type: "boolean" },
+				dropped: { type: "boolean" },
 				say: { type: "string", multiple: true },
 			},
 		});
@@ -257,7 +258,7 @@ const asked = (() => {
 		return refuse(messageOf(error));
 	}
 })();
-const { say: saying, whole: wholePass, ...values } = asked.values;
+const { say: saying, whole: wholePass, dropped, ...values } = asked.values;
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",
@@ -265,7 +266,7 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
-await aheadAsked(positionals, values, wholePass === true);
+await aheadAsked(positionals, values, { whole: wholePass, dropped });
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
 	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");

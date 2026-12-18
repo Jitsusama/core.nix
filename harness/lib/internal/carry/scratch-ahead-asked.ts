@@ -19,7 +19,17 @@
  * (scratch-ahead-laid.ts), and its one line says the pass that
  * stands and whether whole. Where it isn't laid, the failed line
  * says `wholeNext` where only a pass that holds the scratch whole
- * would be.
+ * would be. With `--dropped` nothing is laid: the landing was named
+ * ahead and is not taken, so what the session's passes left here is
+ * taken away (scratch-ahead-laid.ts's `passesDropped`), and its one
+ * line says whether anything of them stood.
+ *
+ * A session's trees go by a road of their own, and hang on the
+ * same two asks ({@link TreesAhead}): what they are named as is
+ * written in the ahead file beside the pass, and they are cut from
+ * it once the pass is laid, inside the hold the laying took. A
+ * session whose scratch is worth no pass is then sent one that
+ * holds nothing of it, which the landing lays nothing for.
  *
  * Nothing here orders a carry or names a landing: whoever would
  * move the session does, and passes the number of the pass that
@@ -32,11 +42,19 @@ import { readPlain } from "../../core/work/plain-file.ts";
 import { isMachineName, thisMachine } from "../machine/machine.ts";
 import { isHyphaId } from "../quest/creation/id.ts";
 import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
+import { isRecord } from "../record.ts";
 import { handoverOf } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { aheadFileOf, aheadNamedIn } from "./scratch-ahead.ts";
-import { layPass } from "./scratch-ahead-laid.ts";
+import { HELD_BY_ANOTHER } from "./scratch-ahead-held.ts";
+import {
+	folderHeld,
+	laidAlone,
+	type PassLaid,
+	type PassLaying,
+	passesDropped,
+} from "./scratch-ahead-laid.ts";
 import { type How, passAhead, passLanded } from "./scratch-ahead-packed.ts";
 
 /** A session's id as a file's name may hold it. */
@@ -52,11 +70,53 @@ const AHEAD_FILE_MOST = 4 * 1024 * 1024;
 const STAYED_SAID = 10;
 
 const HOW =
-	"Say whose scratch and where: pi-carry ahead HYPHA --session ID --to MACHINE [--whole | --landed PASS] on the machine the session runs on, or pi-carry ahead HYPHA --session ID --from MACHINE on the machine its scratch is sent to.";
+	"Say whose scratch and where: pi-carry ahead HYPHA --session ID --to MACHINE [--whole | --landed PASS] on the machine the session runs on, or pi-carry ahead HYPHA --session ID --from MACHINE [--dropped] on the machine its scratch is sent to.";
 
 /** What an ask of another form is refused with where it names a pass. */
 export const PASS_ELSEWHERE =
-	"Only a pass ahead takes --whole or --landed: pi-carry ahead HYPHA --session ID --to MACHINE [--whole | --landed PASS].";
+	"Only a pass ahead takes --whole, --landed or --dropped: pi-carry ahead HYPHA --session ID --to MACHINE [--whole | --landed PASS], or --from MACHINE [--dropped].";
+
+/** Whose scratch an ask is of. */
+interface Whose {
+	readonly quest: string;
+	readonly session: string;
+}
+
+/** A session's trees at the machine its passes are sent to. */
+interface TreesFrom extends Whose {
+	/** The machine the session runs on. */
+	readonly from: string;
+	/**
+	 * What its ahead file names them as; left out where the landing
+	 * is dropped, so those cut ahead for it are taken away.
+	 */
+	readonly trees?: unknown;
+}
+
+/**
+ * What names a session's trees beside its pass and cuts them where
+ * the pass is laid: the trees' own road, which a pass only calls.
+ */
+export interface TreesAhead {
+	/**
+	 * What the session's ahead file is to say under `trees`, on the
+	 * machine it runs on; nothing where it holds none.
+	 */
+	readonly named: (whose: Whose) => Promise<unknown>;
+	/**
+	 * Cuts what `of` names on the machine the passes are sent to,
+	 * inside the hold on the session's folder there, and answers
+	 * what the ask's line says under `trees`. What it throws fails
+	 * no laying: the line says it under `trees.not`.
+	 */
+	readonly cut: (of: TreesFrom) => Promise<unknown>;
+}
+
+/** The words of an ask that are set or not: `--whole` and `--dropped`. */
+export interface Marks {
+	readonly whole?: boolean | undefined;
+	readonly dropped?: boolean | undefined;
+}
 
 /** Where an ask is answered: this machine, and its clock. */
 export interface AheadAt {
@@ -68,16 +128,12 @@ export interface AheadAt {
 	readonly now: number;
 	/** How a pass is packed; a test names its own. */
 	readonly how?: How;
+	/** The session's trees' road; left out where nothing names them. */
+	readonly trees?: TreesAhead;
 }
 
 /** What an ask's flags may hold. */
 type Flags = Readonly<Record<string, string | undefined>>;
-
-/** Whose scratch an ask is of. */
-interface Whose {
-	readonly quest: string;
-	readonly session: string;
-}
 
 /** An ask to pack a pass for the machine `to`, or keep one as landed there. */
 interface Sends extends Whose {
@@ -86,17 +142,23 @@ interface Sends extends Whose {
 	readonly whole: boolean;
 }
 
-/** An ask to lay the pass the machine `from` sent. */
+/**
+ * An ask to lay the pass the machine `from` sent, or to take away
+ * what its passes left where the landing is dropped.
+ */
 interface Lays extends Whose {
 	readonly from: string;
+	readonly dropped: boolean;
 }
 
-/** `positionals` and `values` as an ask, or nothing where they are none. */
+/** `positionals`, `values` and `marks` as an ask, or nothing where they are none. */
 function askedIn(
 	positionals: readonly string[],
 	values: Flags,
-	whole: boolean,
+	marks: Marks,
 ): Sends | Lays | undefined {
+	const whole = marks.whole === true;
+	const dropped = marks.dropped === true;
 	const [, quest, ...more] = positionals;
 	const { session, to, from, landed, ...others } = values;
 	if (quest === undefined || more.length > 0 || !isHyphaId(quest)) {
@@ -109,9 +171,9 @@ function askedIn(
 	if ((to === undefined) === (from === undefined)) return undefined;
 	if (from !== undefined) {
 		if (!isMachineName(from) || whole || landed !== undefined) return undefined;
-		return { quest, session, from };
+		return { quest, session, from, dropped };
 	}
-	if (!isMachineName(to)) return undefined;
+	if (!isMachineName(to) || dropped) return undefined;
 	if (landed === undefined) return { quest, session, to, whole };
 	if (whole || !PASS.test(landed)) return undefined;
 	return { quest, session, to, whole, landed: Number(landed) };
@@ -146,22 +208,88 @@ async function sent(
 		}
 		return { line: { kind: "ahead", session, landed: asked.landed }, code: 0 };
 	}
-	const passed = await passAhead(passing, { ...at.how, whole: asked.whole });
+	const trees = await at.trees?.named({ quest, session });
+	const passed = await passAhead(passing, {
+		...at.how,
+		whole: asked.whole,
+		...(trees === undefined ? {} : { trees }),
+	});
 	if ("not" in passed) {
 		return passed.failed
 			? failed(`No pass of ${session}'s scratch was written: ${passed.not}.`)
 			: { line: { kind: "ahead", session, not: passed.not }, code: 0 };
 	}
 	if ("stands" in passed) {
-		return { line: { kind: "ahead", session, stands: passed.stands }, code: 0 };
+		return { line: { kind: "ahead", session, ...passed }, code: 0 };
 	}
 	const { parts, ...pass } = passed;
 	const line = { kind: "ahead", session, ...pass, parts: parts.length };
 	return { line, code: 0 };
 }
 
+/**
+ * What an ask's line says of the session's trees once `of` is cut:
+ * nothing where nothing cuts trees here, and why under `not` where
+ * the cutting threw, which fails no laying.
+ */
+async function treesCut(
+	at: AheadAt,
+	of: TreesFrom,
+): Promise<{ readonly trees?: unknown }> {
+	if (at.trees === undefined) return {};
+	try {
+		return { trees: await at.trees.cut(of) };
+	} catch (error) {
+		return { trees: { not: messageOf(error) } };
+	}
+}
+
+/**
+ * Takes away what a session's passes left on the machine they were
+ * sent to, and the trees cut ahead for it, where its landing there
+ * is dropped.
+ */
+async function dropped(
+	asked: Lays,
+	scratch: string,
+	at: AheadAt,
+): Promise<Answer> {
+	const { quest, session, from } = asked;
+	const letGo = folderHeld({ scratch, from, session });
+	if (letGo === undefined) {
+		return failed(
+			`Nothing of ${session}'s passes was taken away: ${HELD_BY_ANOTHER}.`,
+		);
+	}
+	try {
+		const had = passesDropped({ scratch, from, session });
+		const cut = await treesCut(at, { quest, session, from });
+		return { line: { kind: "ahead-dropped", session, had, ...cut }, code: 0 };
+	} finally {
+		letGo();
+	}
+}
+
+/** What came of a laying another process held the folder against. */
+const UNHELD: PassLaid = { not: HELD_BY_ANOTHER };
+
+/**
+ * Lays `laying`'s pass, the folder held for this process alone. A
+ * pass that holds nothing of the scratch lays nothing, and leaves
+ * whichever pass stands here as it stood.
+ */
+function laidHeld(laying: PassLaying): PassLaid {
+	const { said } = laying;
+	if (!said.bare) return laidAlone(laying);
+	return { pass: said.pass, whole: false, files: 0, bytes: 0, stayed: [] };
+}
+
 /** Lays the pass a session's ahead file names, on the machine it is sent to. */
-function laid(asked: Lays, scratch: string, at: AheadAt): Answer {
+async function laid(
+	asked: Lays,
+	scratch: string,
+	at: AheadAt,
+): Promise<Answer> {
 	const { quest, session, from } = asked;
 	const file = join(
 		handoverOf(at.workspaces, quest, from),
@@ -189,42 +317,53 @@ function laid(asked: Lays, scratch: string, at: AheadAt): Answer {
 			`No pass of ${session}'s was laid: its ahead file is for ${said.to}, not this machine.`,
 		);
 	}
-	const pass = layPass({ scratch, from, session, said, now: at.now });
-	if ("not" in pass) {
-		const next = pass.wholeNext ? { wholeNext: true } : {};
-		return failed(
-			`Pass ${said.pass} of ${session}'s wasn't laid: ${pass.not}.`,
-			next,
-		);
+	const laying = { scratch, from, session, said, now: at.now };
+	const letGo = folderHeld(laying);
+	try {
+		const pass = letGo === undefined ? UNHELD : laidHeld(laying);
+		if ("not" in pass) {
+			const next = pass.wholeNext ? { wholeNext: true } : {};
+			return failed(
+				`Pass ${said.pass} of ${session}'s wasn't laid: ${pass.not}.`,
+				next,
+			);
+		}
+		const named = isRecord(read) ? read.trees : undefined;
+		const cut = await treesCut(at, { quest, session, from, trees: named });
+		const { stayed, ...stands } = pass;
+		const line = {
+			kind: "ahead-laid",
+			session,
+			...stands,
+			stayed: stayed.slice(0, STAYED_SAID),
+			...(stayed.length > STAYED_SAID
+				? { more: stayed.length - STAYED_SAID }
+				: {}),
+			...(said.bare ? { bare: true } : {}),
+			...cut,
+		};
+		return { line, code: 0 };
+	} finally {
+		letGo?.();
 	}
-	const { stayed, ...stands } = pass;
-	const line = {
-		kind: "ahead-laid",
-		session,
-		...stands,
-		stayed: stayed.slice(0, STAYED_SAID),
-		...(stayed.length > STAYED_SAID
-			? { more: stayed.length - STAYED_SAID }
-			: {}),
-	};
-	return { line, code: 0 };
 }
 
 /**
- * Answers `pi-carry ahead` as `positionals`, `values` and `whole`
+ * Answers `pi-carry ahead` as `positionals`, `values` and `marks`
  * ask it, `at` this machine: says its one line through `say`, an
- * `ahead` or `ahead-laid` line or `{"kind": "failed", "why"}`, and
+ * `ahead`, `ahead-laid` or `ahead-dropped` line or
+ * `{"kind": "failed", "why"}`, and
  * answers what to exit with. Whatever is thrown on the way is said
  * as that line, so a node that asked is never left with none.
  */
 export async function aheadAnswered(
 	positionals: readonly string[],
 	values: Flags,
-	whole: boolean,
+	marks: Marks,
 	at: AheadAt,
 	say: (line: object) => void,
 ): Promise<number> {
-	const asked = askedIn(positionals, values, whole);
+	const asked = askedIn(positionals, values, marks);
 	if (asked === undefined) {
 		say({ kind: "failed", why: HOW });
 		return ASKED_WRONGLY;
@@ -232,12 +371,17 @@ export async function aheadAnswered(
 	const scratch = join(at.workspaces, asked.quest);
 	let answer: Answer;
 	try {
-		if (lstatSync(scratch, { throwIfNoEntry: false })?.isDirectory() !== true) {
+		if ("from" in asked && asked.dropped) {
+			// A landing that never held the scratch is dropped all the same.
+			answer = await dropped(asked, scratch, at);
+		} else if (
+			lstatSync(scratch, { throwIfNoEntry: false })?.isDirectory() !== true
+		) {
 			answer = failed(`This machine holds no scratch of ${asked.quest}.`);
 		} else if ("to" in asked) {
 			answer = await sent(asked, scratch, at);
 		} else {
-			answer = laid(asked, scratch, at);
+			answer = await laid(asked, scratch, at);
 		}
 	} catch (error) {
 		const thrown = messageOf(error).replace(/\.+$/, "");
@@ -248,7 +392,7 @@ export async function aheadAnswered(
 }
 
 /**
- * What `pi-carry`, asked `positionals`, `values` and `whole`, says
+ * What `pi-carry`, asked `positionals`, `values` and `marks`, says
  * and exits with where the ask is `ahead`'s to answer: the form
  * itself, and any other form that names a pass, which is refused.
  * Nothing where it is another form's.
@@ -256,14 +400,15 @@ export async function aheadAnswered(
 export async function aheadOr(
 	positionals: readonly string[],
 	values: Flags,
-	whole: boolean,
+	marks: Marks,
 	at: () => AheadAt,
 	say: (line: object) => void,
 ): Promise<number | undefined> {
 	if (positionals[0] === "ahead") {
-		return aheadAnswered(positionals, values, whole, at(), say);
+		return aheadAnswered(positionals, values, marks, at(), say);
 	}
-	if (!whole && values.landed === undefined) return undefined;
+	const marked = marks.whole === true || marks.dropped === true;
+	if (!marked && values.landed === undefined) return undefined;
 	say({ kind: "failed", why: PASS_ELSEWHERE });
 	return ASKED_WRONGLY;
 }
@@ -278,12 +423,12 @@ const here = (): AheadAt => ({
 /**
  * Answers `ahead` and exits, where `positionals` ask it, and
  * refuses another form that names a pass ({@link aheadOr}); else
- * nothing. `whole` is the ask's `--whole`.
+ * nothing. `marks` are the ask's `--whole` and `--dropped`.
  */
 export async function aheadAsked(
 	positionals: readonly string[],
 	values: Flags,
-	whole: boolean,
+	marks: Marks,
 ): Promise<void> {
 	// What is printed and not yet taken is lost at an exit.
 	const taken: Promise<void>[] = [];
@@ -293,7 +438,7 @@ export async function aheadAsked(
 			new Promise((resolve) => process.stdout.write(text, () => resolve())),
 		);
 	};
-	const code = await aheadOr(positionals, values, whole, here, say);
+	const code = await aheadOr(positionals, values, marks, here, say);
 	if (code === undefined) return;
 	await Promise.all(taken);
 	process.exit(code);
