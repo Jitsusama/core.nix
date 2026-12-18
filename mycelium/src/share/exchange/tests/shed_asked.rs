@@ -15,6 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::*;
 use crate::share::shed::{self, Sheds};
 
+mod carry_waited;
+
 #[test]
 fn an_ended_quests_scratch_is_asked_of_the_sessions_account_once_this_nodes_taking_ends() {
     let skiff = Machine::new("skiff");

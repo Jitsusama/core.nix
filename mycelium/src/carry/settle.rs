@@ -38,6 +38,7 @@ use super::{PI_CARRY, shown};
 
 mod asked;
 pub(crate) mod asks;
+pub mod ended;
 mod seen;
 
 /// How long the node waits on one settling before it says in its log that
@@ -808,6 +809,7 @@ mod tests {
 
     mod arrived;
     mod back;
+    mod ended;
     mod told;
 
     /// How long a test waits on a settling before it fails.
