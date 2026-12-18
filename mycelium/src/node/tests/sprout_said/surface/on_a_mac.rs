@@ -13,10 +13,19 @@ const LABEL: &str = "org.example.agents";
 /// The pid version the stand-in kernel tells of launchd.
 const LAUNCHDS: u32 = 7;
 
+/// The number the stand-in kernel gave the asker alone.
+const ASKERS: u64 = 6100;
+
+/// What an ask is refused with where its process isn't known to be
+/// the one that connected.
+const TAKEN: &str = "the process that asked can't be told from one that took its number since";
+
 /// Has skiff read its processes as a Mac does, from a root under
 /// `dir` whose stand-in kernel tells of launchd and tells `of_asker`
 /// of [`ASKER`], a line a fact, and has it declare [`LABEL`] and the
-/// link `skiff_proving` laid as what proves its surfaces.
+/// link `skiff_proving` laid as what proves its surfaces. The node
+/// read of the asker, as it took its connection up, what the kernel
+/// tells of it now.
 fn on_a_mac(dir: &Path, skiff: &mut Shared<Memory>, of_asker: Option<&str>) {
     let root = dir.join("mac");
     let kernel = root.join("kernel");
@@ -32,7 +41,7 @@ fn on_a_mac(dir: &Path, skiff: &mut Shared<Memory>, of_asker: Option<&str>) {
     let link = dir.join("agents-in-the-profile");
     declaring(dir, Some(json!({"unit": LABEL, "program": link})));
     skiff.processes = Arc::new(Processes::Listed(root));
-    skiff.client_started = None;
+    skiff.client_started = start_taken(ASKER, &skiff.processes, "client");
 }
 
 /// What the stand-in kernel tells of an asker whose first parent
@@ -42,7 +51,7 @@ fn on_a_mac(dir: &Path, skiff: &mut Shared<Memory>, of_asker: Option<&str>) {
 fn told(dir: &Path, first: u32, program: &str, label: &str) -> String {
     let program = dir.join(program);
     format!(
-        "unique 6100\nversion 61\nfirst {first}\nprogram {}\nlabel {label}\n",
+        "unique {ASKERS}\nversion 61\nfirst {first}\nprogram {}\nlabel {label}\n",
         program.display()
     )
 }
@@ -67,6 +76,69 @@ async fn a_surface_said_by_launchds_own_job_running_the_declared_program_is_said
              the program this machine declares as proving its surfaces"
         )],
         "wanted the one line of a surface proved, naming it and the label"
+    );
+}
+
+// A Mac's kernel tells no start of a process, so as the node takes
+// a connection up it reads the number the kernel gave that process
+// alone, which no other bears while the machine runs.
+#[test]
+fn a_connection_taken_up_keeps_the_number_the_kernel_gave_its_process_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    let asker = told(&dir, LAUNCHDS, "agents-in-the-store", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    assert_eq!(
+        skiff.client_started,
+        Some(ASKERS),
+        "wanted the kernel's own number for the asker kept of its connection"
+    );
+    assert_eq!(
+        start_taken(ASKER + 1, &skiff.processes, "client"),
+        None,
+        "wanted nothing kept of a process the kernel tells nothing of"
+    );
+}
+
+// A process's number is taken again once it ends. Launchd may start
+// the declared job anew under the number a dead asker bore, so the
+// kernel's own number for the process, read as the connection was
+// taken up, is read again once all else is proved, and one that
+// differs is no word of the process that connected.
+#[tokio::test]
+async fn a_surface_said_at_a_connection_whose_number_another_process_took_is_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    let asker = told(&dir, LAUNCHDS, "agents-in-the-store", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    skiff.client_started = Some(ASKERS - 1);
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        TAKEN,
+        "wanted the word of a process that took the asker's number dropped"
+    );
+}
+
+// A process that had ended as the node took its connection up left
+// no number to keep, so whatever bears its pid once it is judged
+// can't be told to be the one that connected, though the kernel
+// tells all else of it.
+#[tokio::test]
+async fn a_surface_said_at_a_connection_the_kernel_told_no_number_of_is_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    let asker = told(&dir, LAUNCHDS, "agents-in-the-store", LABEL);
+    on_a_mac(&dir, &mut skiff, Some(&asker));
+    skiff.client_started = None;
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        TAKEN,
+        "wanted the word of a process no number was kept of dropped"
     );
 }
 
