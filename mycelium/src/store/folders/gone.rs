@@ -134,8 +134,7 @@ impl Folders {
         let (at, presence) = (now(), body);
         let laid = written::keep(&self.claims, &file, session, Gone { at, presence })?;
         let told = match laid {
-            Some(end) if level => end
-                .copied(&self.claims, &file)
+            Some(end) if level => written::copied(&end, &self.claims, &file)
                 .or_else(|_| gone_told(&self.claims, &file)),
             _ => gone_told(&self.claims, &file),
         };

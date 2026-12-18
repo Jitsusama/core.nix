@@ -39,6 +39,8 @@ use serde::de::DeserializeOwned;
 
 use super::rows::{Stamp, now};
 
+pub(super) mod at_end;
+
 /// How many files are kept at the most, and how many folders'
 /// names: several times what a hundred machines' marks, asks,
 /// endings, tallies and ways come to.

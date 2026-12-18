@@ -5,7 +5,8 @@ What `../gone.rs` keeps apart from itself:
 - `written.rs`: how a machine's file is written as one session more
   is let go, and read however a writer left it. The session is laid
   at the end of the file that stands, in one write over its closing
-  brace, so what a let-go writes is the session's own words whatever
+  brace (`../plain/at_end.rs`, which lays the file of what moved in
+  the claims too), so what a let-go writes is the session's own words whatever
   the file holds; the file is written whole while it is under a page,
   where over half of it would say nothing any more, and where it
   doesn't end as written. Its writers take turns by a lock on the
