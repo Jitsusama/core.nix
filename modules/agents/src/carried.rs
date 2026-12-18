@@ -122,6 +122,19 @@ enum Stands {
     Untold,
 }
 
+/// What a landing of core's is held off To Try for, where that isn't
+/// only the system's switch: such a one rose with the switch before
+/// the daemon weighed the install, so its rising is a return
+/// (`back_to_try.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lacks {
+    /// The system carries its merge, and the harness installed doesn't
+    /// hold what that moved of the harness.
+    Install,
+    /// Whether it is carried can't be read.
+    Reading,
+}
+
 /// What one of core's merges moved past its first parent: files under
 /// the harness's folder, and files anywhere else.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -297,6 +310,31 @@ impl Carried {
     pub fn untold(&self, one: &Value) -> bool {
         let (name, number) = numbered(one);
         name == "core.nix" && number.is_some_and(|number| self.stands(number) == Stands::Untold)
+    }
+
+    /// Whether anything is told of the system's core: that it is read,
+    /// or that its clone is only behind. Where nothing is, as on a
+    /// machine that follows none or where what says it can't be read,
+    /// nothing of core's is held back.
+    pub fn says_core(&self) -> bool {
+        self.core.is_some() || self.unfetched
+    }
+
+    /// What landing `one` is held off To Try for, where it is held and
+    /// not only waiting for the system's switch.
+    pub fn lacks(&self, one: &Value) -> Option<Lacks> {
+        let (name, number) = numbered(one);
+        let number = number.filter(|_| name == "core.nix")?;
+        let in_core = || {
+            self.core
+                .as_ref()
+                .is_some_and(|core| core.contains(&number))
+        };
+        match self.stands(number) {
+            Stands::Untold => Some(Lacks::Reading),
+            Stands::Waits if in_core() => Some(Lacks::Install),
+            Stands::Waits | Stands::Carried => None,
+        }
     }
 
     /// One whose system and harness both carry exactly `merged` of
@@ -1315,6 +1353,46 @@ mod tests {
     /// A landing of core's merge `number`.
     fn cores(number: u64) -> Value {
         json!({"repo": "Jitsusama/core.nix", "ref": format!("core.nix#{number}")})
+    }
+
+    // A landing held off though the system carries it may have stood in
+    // To Try before the install was weighed; one waiting for its switch
+    // never did (DM2UB0, 67d08adf: returns are counted, arrivals not).
+    #[test]
+    fn a_landing_held_off_says_what_it_lacks_unless_it_only_waits_for_its_switch() {
+        let harness = Moved {
+            harness: true,
+            rest: false,
+        };
+        let behind = Carried {
+            core: Some(HashSet::from([1, 2])),
+            installed: Some(HashSet::from([1])),
+            moved: HashMap::from([(2, harness)]),
+            ..Carried::default()
+        };
+        let unread = Carried::uninstalled(&[1, 2], &[2]);
+        let lacks = |machine: &Carried| -> Vec<Option<Lacks>> {
+            (1..=3)
+                .map(|number| machine.lacks(&cores(number)))
+                .collect()
+        };
+        assert_eq!(
+            lacks(&behind),
+            vec![None, Some(Lacks::Install), None],
+            "with the install behind the system: #1, which both hold, lacks nothing; #2, \
+             which moved the harness, lacks the install; #3, which no switch brought, only \
+             waits"
+        );
+        assert_eq!(
+            lacks(&unread),
+            vec![None, Some(Lacks::Reading), None],
+            "with no install told: #2, which moved the harness, lacks a reading"
+        );
+        assert_eq!(
+            behind.lacks(&json!({"repo": "Jitsusama/tide", "ref": "tide#2"})),
+            None,
+            "a landing of another repository's is said to lack something of core's"
+        );
     }
 
     // At 01:53Z on 18 December 2026 a switch brought core 2b6abd50ab03,

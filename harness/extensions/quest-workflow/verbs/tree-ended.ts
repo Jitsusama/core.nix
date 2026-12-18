@@ -56,6 +56,10 @@ import {
 	resolveTreeProvider,
 	type TreeProvider,
 } from "../../../lib/core/tree/index.ts";
+import {
+	folderStands,
+	holdsAtTop,
+} from "../../../lib/core/work/folder-stands.ts";
 import { oneLine } from "../../../lib/core/work/stranded.ts";
 import {
 	forgetGoneEntry,
@@ -651,6 +655,39 @@ export function releasedFromHere(
 	return ok(
 		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The hypha's ${stay} may no longer stand there.${also}`,
 		{ path, prunesSaid: said, recordedOn: machines },
+	);
+}
+
+/**
+ * The refusal for a tree whose folder still stands though `provider`
+ * answered its release as done, or nothing where the folder is gone.
+ * The verb dropped the hypha's record on that answer alone, so a
+ * folder its provider left was named by nothing again; the work
+ * tool's release took the same word on trust of a tree that stood
+ * whole on a cloud machine. The record stays, since it is what a
+ * second tree-release finds the tree by, and the release is noted as
+ * blocked, as one its provider refused is, until a release takes the
+ * folder. `also` is what the provider said it did, to end the answer.
+ */
+export function leftStanding(
+	state: QuestState,
+	{ path }: QuestTree,
+	provider: string,
+	also: string,
+): QuestResult | undefined {
+	if (!state.questDir || !folderStands(path)) return undefined;
+	const cause = `its provider, ${provider}, answered the release as done, but its folder still stands there`;
+	setPendingPrune(state.questDir, {
+		path,
+		reason: `${cause}.`,
+		detectedAt: new Date().toISOString(),
+	});
+	logHarnessEntry(
+		state,
+		`Tree at ${path} not released: ${cause}; its record is kept.`,
+	);
+	return refuse(
+		`Tree at ${displayPath(path)} is not released: ${cause}, ${holdsAtTop(path)}. The hypha's record of it is kept, so tree-release names it again. Release it again; where its folder stands after that too, the fault is in that provider's release, so say this to whoever keeps the ${provider} provider.${also}`,
 	);
 }
 

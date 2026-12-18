@@ -5,13 +5,18 @@
  * of what a session reading the web does. A session that runs a
  * stranger's code is another matter: whatever it can read it can send.
  * Landlock refuses only TCP, and a datagram still left the machine
- * under it on 16 December 2026, so the command also runs in a network
+ * under it on 16 December 2026, so the command runs in a network
  * namespace of its own, laid by bubblewrap; where that can't be had no
- * command runs. The node's worker socket is a road out too, to the
- * mesh and every machine on it, so no strict session's command is let
- * through to it, whatever the grants say of the network: on the same
- * day a strict command on a cloud machine listed the mesh's sessions
- * through it.
+ * command runs. That namespace holds a loopback and nothing else, and
+ * it alone closes the network: Landlock lets TCP through inside it, so
+ * a build's tests start a server on 127.0.0.1 and dial it, which 13 of
+ * a stranger's 19 test lines couldn't on 18 December 2026. Name
+ * lookups' socket leads out of the namespace, to a resolver that asks
+ * the network, so such a command isn't let through to it. The node's
+ * worker socket is a road out too, to the mesh and every machine on
+ * it, so no strict session's command is let through to it, whatever
+ * the grants say of the network: on 16 December 2026 a strict command
+ * on a cloud machine listed the mesh's sessions through it.
  */
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -74,16 +79,22 @@ describe("a strict command's network", () => {
 		expect(text).not.toContain("--unshare-net");
 	});
 
-	it("is closed to TCP by Landlock where the grants close it", () => {
-		expect(wrapped(CLOSED, "/bin/bwrap")).not.toContain(
-			"--unrestricted-network",
-		);
-	});
-
-	it("is a namespace of the command's own where the grants close it, so no datagram leaves either", () => {
+	it("is a namespace of the command's own where the grants close it, so neither TCP nor a datagram leaves", () => {
 		expect(wrapped(CLOSED, "/bin/bwrap")).toContain(
 			"'/bin/bwrap' --unshare-user --unshare-net --dev-bind / / -- '/bin/landrun'",
 		);
+	});
+
+	it("lets TCP through inside that namespace, so a command serves and dials itself on its loopback", () => {
+		const text = wrapped(CLOSED, "/bin/bwrap");
+
+		expect(text).toContain("--unshare-net");
+		expect(text).toContain("--unrestricted-network");
+	});
+
+	it("reaches name lookups' socket only where the network is open, a lookup being a road out of the namespace", () => {
+		expect(wrapped(OPEN, "/bin/bwrap")).toContain("--unix '/run/nscd/socket'");
+		expect(wrapped(CLOSED, "/bin/bwrap")).not.toContain("/run/nscd");
 	});
 
 	it("is closed to a language server too where the grants close it, which is granted no path all the same", () => {
@@ -93,18 +104,20 @@ describe("a strict command's network", () => {
 			true,
 		);
 
-		expect(text).not.toContain("--unrestricted-network");
 		expect(text).toContain("--unshare-net");
+		expect(text).toContain("--unrestricted-network");
+		expect(text).not.toContain("/run/nscd");
 		expect(text).not.toContain("/work/src");
 	});
 
-	it("runs no command where the grants close it and no bubblewrap is found", () => {
+	it("runs no command where the grants close it and no bubblewrap is found, Landlock alone letting no TCP through", () => {
 		const text = wrapped(CLOSED);
 
 		expect(text).toContain(
 			"grants close the network to strict commands, which needs bwrap",
 		);
 		expect(text).not.toContain("/bin/landrun");
+		expect(text).not.toContain("--unrestricted-network");
 	});
 
 	it("reaches no worker socket, the mesh being a road out, whether the network is open or closed", () => {
@@ -118,9 +131,9 @@ describe("a strict command's network", () => {
 });
 
 describe("what a strict session is told of its network", () => {
-	it("is told its commands reach no network where the grants close it", () => {
-		expect(strictSaid(CLOSED)).toMatch(
-			/Its commands reach no network: a fetch, a clone or a download there is refused/u,
+	it("is told its commands reach a loopback alone where the grants close it", () => {
+		expect(strictSaid(CLOSED)).toContain(
+			" Its commands reach no network but a loopback each has to itself: a command may serve and dial 127.0.0.1, which no other command reaches, and a fetch, a clone, a download or the lookup of a name there is refused, so what the work needs is laid in its folder before it starts.",
 		);
 	});
 

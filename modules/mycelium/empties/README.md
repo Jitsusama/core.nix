@@ -95,10 +95,21 @@ sixteen said at the most and the rest counted. A scratch the file says
 wasn't laid where
 the session landed, or says in a way that doesn't read, stops the run at 1
 as a carry not read back does; a file that says nothing of a scratch is
-said so, and the move stands. Four carries are out at once unless said
-(`--at-once`, 1 to 16), each looked at beside the others, and one more is
-asked only once one came in: read back, refused by its session, or
-stopped at its bound.
+said so, and the move stands. So does the move of a session whose scratch
+wasn't laid and whose file names that scratch's own archive
+(`SESSION.scratch.tar`) among what its laying left as one that wasn't
+there (`the archive isn't here`): it came on ahead of the archive, which
+its own pi lays as a turn of the session next begins once it has landed,
+so the run says `of ADDRESS's scratch the archive is still to land on
+MACHINE`, keeps the row of it and asks the next. The row is ended by a
+later run on the landing machine's own word that the archive was laid, and
+by none where the archive never lands: nothing asks for it again, so the
+machine left stays barred until that row is read. An archive that landed
+and wasn't laid still stops the run, since no pi reads it again by itself,
+and so does a scratch that went in parts. Four carries are out at once
+unless said (`--at-once`, 1 to 16), each looked at beside the others, and
+one more is asked only once one came in: read back, refused by its
+session, or stopped at its bound.
 
 A quest's giving is asked with a second's wait first. One the landing
 machine holds by then has its carry asked at once. One it doesn't hold
@@ -443,38 +454,23 @@ between. A release is decided from that file, runs later.
   read and nothing cordoned, given or carried. One that answered as the
   run began and answers no more is asked nothing more, and the run ends
   69 as for a list that can't be read.
-- **It judges by the list of the node it asks only where that list is
-  whole.** The ask ends 69 where the machine left was asked nothing, a
-  node on the way to it being from before this ask. The node of a
-  machine nobody made is told each session whole: the run says `judges
-  MACHINE's sessions by the list of this node, which is told each
-  whole: MACHINE's node is from before it answers of its own sessions`
-  and judges by that list. A worker's node is told some
-  sessions of other machines cut short: one its own sessions don't work
-  with is told without `wanting` or when the person spoke, and one on a
-  quest kept from it without `wants` either. Judged from that, a session
-  holding a question for the person reads as holding none, and would be
-  carried onto a machine that lays none of it again. So there the run
-  reads whose node it asks: the node's own machine is the first its list
-  of machines names, and its line says which machine made it (`made_by`)
-  where the node reads one for itself. Where it says one, the run says
-  `LEFT's node is from before it answers of its own sessions and
-  MACHINE, a worker, is told them cut short, so nothing is judged here;
-  run this on MAKER` and ends 78, dry or not, with no list of sessions
-  read and nothing cordoned, given or carried. Where a maker is said in
-  a word that is no machine's name, it says to run on `the machine that
-  made it`. The two machines the run names are not read for it: the one
-  left may be the node's own, and a machine's line may say no maker. A
-  worker whose node reads no maker for itself says none, and its run is
-  judged. The ask ends 64 where the `mycelium` on the run's path is
-  itself from before this ask and takes no such word. The run reads
-  a 64 of this one ask alone as that, and goes as it does at 69, naming
-  that build in the place of the machine left's node: `this machine's
-  mycelium is from before it asks a machine of its own sessions` where
-  it judges by its own list, and `this machine's mycelium is from
-  before it asks a machine of its own sessions and MACHINE, a worker,
-  is told them cut short, so nothing is judged here; run this on MAKER`
-  at a worker's node.
+- **It judges by no node's list of another machine.** A node is told
+  some sessions of other machines cut short: one its own sessions
+  don't work with is told without `wanting` or when the person spoke,
+  and one on a hypha kept from it without `wants` either. Judged from
+  that, a session holding a question for the person reads as holding
+  none, and would be carried onto a machine that lays no such question
+  again. So where the machine left runs a node from before this ask,
+  the ask ends 69 with that machine asked nothing, and the run goes
+  as for one out of reach: it says `nothing is judged, and MACHINE is
+  left as it is:` and the node's own line, and ends 78. That machine
+  is emptied once its node runs a build that answers. The ask ends 64
+  where the `mycelium` on the run's path is itself from before this
+  ask and takes no such word. Of this one ask alone the run reads a 64
+  so, and in the place of the usage the ask ended on it says ``nothing
+  is judged, and MACHINE is left as it is: the `mycelium` on this
+  run's path is from before it asks a machine of its own sessions, so
+  run this with one that does``, and ends 78 the same way.
 - **It takes neither machine on trust.** Both must be ready. The landing
   one must say `arrives_fenced`, and the one left that or the unit its
   sessions leave by (`leaves_by`), as the machine a person works at does,

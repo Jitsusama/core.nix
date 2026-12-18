@@ -7,7 +7,9 @@ use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use crate::node::stops_starts::armed::{Armed, Arming, May, Outside, armed, armed_as};
+use crate::node::stops_starts::armed::{
+    Armed, Arming, May, Outside, armed, armed_as, read_by, taken_as,
+};
 
 /// This test's own user, which stands for root where a case lays a
 /// file that is taken: a test can lay nothing as root.
@@ -75,6 +77,86 @@ fn the_file_names_the_machines_a_node_may_stop() {
         lay(&file, said);
         assert_eq!(armed_as(&file, me()), may, "the file {said:?}");
     }
+}
+
+// A node started machines for a placer's count the day two nodes
+// took a build, on a count known wrong that night: root's file now
+// arms it to, by a line `lists` and how many may stand started so.
+// The line names no machine, and a file without it arms no such
+// start; the word alone, or with a place and an asker, is a machine
+// as it ever was.
+#[test]
+fn a_line_lists_arms_starts_for_the_placers_lists_and_names_no_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = folder(dir.path());
+    for (said, may, lists) in [
+        ("armed\nkestrel\nlists 3\n", vec!["kestrel"], Some(3)),
+        ("armed\nlists 0\nkestrel\n", vec!["kestrel"], Some(0)),
+        ("armed\nlists 2\nlists 4", vec![], Some(4)),
+        ("armed\nkestrel\n", vec!["kestrel"], None),
+        ("armed\nlists\n", vec!["lists"], None),
+        ("armed\nlists 512\n", vec![], Some(512)),
+    ] {
+        lay(&file, said);
+        assert_eq!(
+            taken_as(&file, me()),
+            (names(&may), lists),
+            "the file {said:?}"
+        );
+    }
+    for said in ["armed\nlists 513\n", "armed\nlists three\n", "lists 3\n"] {
+        lay(&file, said);
+        assert!(
+            matches!(taken_as(&file, me()), (Armed::Untaken(_), None)),
+            "the file {said:?} isn't taken, and arms nothing"
+        );
+    }
+    lay(&file, "armed\nlists 3\n");
+    assert_eq!(
+        taken_as(&file, me() + 1).1,
+        None,
+        "another's file arms none"
+    );
+}
+
+// What a node's log is told of its starts for the lists is told
+// once, and again only as root's line changes.
+#[test]
+fn the_log_is_told_once_whether_root_arms_starts_for_the_lists() {
+    let mut arming = Arming::default();
+    let said = arming.lists(None).unwrap_or_default();
+    assert!(
+        said.contains("starts no machine for what the placers' lists lack"),
+        "a file with no such line: {said}"
+    );
+    assert_eq!(arming.lists(None), None, "and not at the next look");
+    let said = arming.lists(Some(2)).unwrap_or_default();
+    assert!(said.contains("2 at the most"), "root's line: {said}");
+    assert_eq!(arming.lists(Some(2)), None, "told once");
+}
+
+// A node root didn't arm for the lists reads the realm's balance as
+// it did before any machine said a list: the lists are left out of
+// what its readings take, so nothing asks at once.
+#[test]
+fn a_node_not_armed_for_the_lists_reads_no_list() {
+    let mut heron = crate::facts::measure("heron", &crate::facts::Sources::nowhere());
+    heron.runs_listed = Some(Box::new(crate::facts::RunsListed {
+        machines: vec!["osprey".to_owned()],
+        lets_go: None,
+    }));
+    let read = read_by(vec![heron.clone()], None);
+    assert_eq!(
+        read.first().map(|one| one.runs_listed.is_none()),
+        Some(true),
+        "its list is left out"
+    );
+    let read = read_by(vec![heron], Some(0));
+    assert_eq!(
+        read.first().map(|one| one.runs_listed.is_some()),
+        Some(true),
+        "armed, its list is read"
+    );
 }
 
 // A machine the node's book doesn't hold is named with what a line

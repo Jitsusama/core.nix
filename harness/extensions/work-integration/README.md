@@ -1944,6 +1944,28 @@ a fence: that the earlier pi ended. The rule rests on a session's
 log being one pi's at a time; of two pis on one session in two
 fences, the later reads the earlier as ended.
 
+A release says «Released» only where the tree's folder is gone,
+which it looks at once the release has answered. On 18 December a
+release of a clean tree on a cloud machine said «Released» while
+its folder stood whole, 71 GB of it, and the disk gave nothing
+back: the provider's answer was taken on trust. Where a provider
+answers as done and the folder stands, the broker's release throws
+inside the removal (`lib/core/work/folder-stands.ts`), so the
+tree's records are put back as they stood and the session holds it
+still, the record being all a second release finds the tree by.
+The answer is then a refusal (`tools/release-stands.ts`): where
+the folder stands, what it holds at its top, and which provider to
+tell where a second release leaves it too; its details carry
+`stands`, `provider` and `held`. What the folder holds is one
+reading of one folder, never a walk, so no size is said: counting
+a standing tree reads its whole disk. Where another removal held
+the tree's record, a sweep's or another session's release, the
+provider is asked nothing and only the session's hold goes, which
+was said as «Released» too: it is now said as that, with `stands`
+in its details, while the folder stands. Left as they are: the
+sweep's own releases, which take a provider's answer as the tree
+gone.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -2817,7 +2839,19 @@ git shows it removed rather than left out. One line each, `{"kind": "tree", "pat
 "branch", "did": "cloned" | "fetched" | "refused", "why"?}`. A
 folder with another origin or changes of its own, or a branch
 holding commits the carried one lacks, is refused, never written
-over; a tree that already stands as carried is left as it is. On a
+over; a tree that already stands as carried is left as it is. One
+such branch gives way: the arriving session's own, standing with
+nothing uncommitted at the commit the done file of its last leaving
+of this machine names, in a tree on that branch which the work
+tool's records say it alone holds and this carry never arrived in,
+the carry made since that leaving, no pi here running the session
+and nothing working in the tree. A branch that stays says which of
+these didn't hold. The commit it stood at is kept under a ref in
+`refs/pi-aside/`, which the sweep of kept work takes past its days
+where its git runs in that repository, and which goes sooner with a
+tree given back whole at its hypha's end. The line names that ref
+in `gaveWay` once the branch has moved, and the session is told of
+it as the tree comes. On a
 room, where a tree placed in the trees its sessions share is made
 from the room's store and never written into, the tree its session
 left at that place before, behind what it is carried back with,

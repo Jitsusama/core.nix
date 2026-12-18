@@ -100,6 +100,7 @@ fn nowhere() -> mycelium::facts::Sources {
         told_queue: None,
         found_queue: None,
         disk_guard: None,
+        disk_account: None,
         declared: None,
         reached: "/nowhere".into(),
         updated: "/nowhere".into(),

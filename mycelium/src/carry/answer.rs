@@ -3,20 +3,53 @@
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use serde_json::Value;
 
 use super::{
-    Arrived, BACK_HERE, Crossed, Failed, Hands, Saying, Step, Stood, Watched, named, of_sessions,
-    owed_said, parked, parts, plural, runs, session_id,
+    Arose, Arrived, BACK_HERE, Crossed, Failed, Hands, Saying, Step, Stood, Watched, named,
+    of_sessions, owed_said, parked, parts, plural, runs, session_id,
 };
 use crate::link::dial::quoted;
 use crate::record::{Session, State};
 
+/// How long a carry waiting to see its starts run leaves between two
+/// asks of the node of the machine they went to, whether the arrival
+/// of each start not seen to run began no session there: an arrival
+/// that refuses what it was handed ends within seconds, and its
+/// session runs on neither machine until its carry fails. What it
+/// gives: such a session waits ten seconds and not the wait's whole
+/// length, for one ask a start in ten seconds of that node.
+const ASKED_EVERY: Duration = Duration::from_secs(10);
+
+/// What a carry's hands answer for the yes of a machine's node,
+/// asked whether an arrival began no session there
+/// ([`Hands::arrival_said`]). No no of that node's reaches a carry
+/// in these words: a no that says them is handed on as nothing.
+pub(crate) const BEGAN_NONE: &str = "its arrival began no session";
+
+/// Why a carry's wait to see its starts run failed, and where that
+/// arose, where the wait can tell.
+pub(super) struct Unseen {
+    /// What is said of each start never seen to run.
+    why: String,
+    /// On the machine they went to, where its node said an arrival
+    /// began no session; nothing of any other failure.
+    arose: Option<Arose>,
+}
+
+impl From<String> for Unseen {
+    fn from(why: String) -> Self {
+        Self { why, arose: None }
+    }
+}
+
 /// How a carry's hands ask, through the node they are of, the node
 /// of the machine a session went to whether its arrival began no
 /// session there, given that machine, the session and the hold its
-/// start was answered with: that node's no, in its words, or nothing.
+/// start was answered with: that node's no, in its words, its yes as
+/// [`BEGAN_NONE`], or nothing.
 type Said = Box<dyn Fn(&str, &str, &str) -> Option<String> + Send>;
 
 /// How they ask that node to end the hold an arrival runs in, given
@@ -59,7 +92,13 @@ pub(super) fn step<F: FnMut(&Value)>(
     let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
         said.line(Step::Answer, Stood::Doing, waiting);
     });
-    let parks = said.or_failed(Step::Answer, answering)?;
+    let parks = match answering {
+        Ok(parks) => parks,
+        Err(Unseen { why, arose }) => {
+            said.line_arisen(Step::Answer, Stood::Failed, why, arose);
+            return Err(Failed { step: Step::Answer });
+        }
+    };
     if arrived.is_empty() {
         said.line(
             Step::Answer,
@@ -133,12 +172,22 @@ pub(super) fn step<F: FnMut(&Value)>(
 /// no way back by hand for it: a carry kept failed at this step is
 /// the one its node asks after, and starts again where it left once
 /// `to`'s node says its arrival began no session.
+///
+/// An arrival that refuses what it was handed ends within seconds,
+/// and its session then runs on neither machine for as long as it
+/// is waited for. So `to`'s node is asked after each start not seen
+/// to run as the wait goes on too, [`ASKED_EVERY`] apart
+/// ([`asked_after`]), and the wait fails at once where it says one's
+/// arrival began no session, whatever else still arrives: it says so
+/// of that one ([`began_none`]), the rest as starts never seen to
+/// run, and that the failure arose on `to`, by which the node of
+/// `here` asks `to`'s node after the carry as it keeps the failure.
 pub(super) fn answered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
     (arrived, watched): (&[Arrived], Option<Watched<'_>>),
     waiting: &mut impl FnMut(String),
-) -> Result<usize, String> {
+) -> Result<usize, Unseen> {
     if arrived.is_empty() {
         return Ok(0);
     }
@@ -146,6 +195,8 @@ pub(super) fn answered(
     let mut parks: BTreeSet<&str> = BTreeSet::new();
     let mut there: Vec<Session> = Vec::new();
     let mut crossed = Crossed::default();
+    let mut clock = hands.clock();
+    let mut asked = clock();
     loop {
         let unread = match hands.sessions() {
             Ok(looked) => {
@@ -188,11 +239,22 @@ pub(super) fn answered(
                 owed_said(quest, owed)
             ));
         }
-        if !hands.wait() {
-            // A start whose arrival still runs there is only slow,
-            // but for one with nothing whole to begin from.
-            let arriving = still_arriving(hands, to, &silent, &there);
-            let (ended, unended) = end_unheld(hands, (quest, to), (watched, &mut there), &arriving);
+        let more = hands.wait();
+        if more && clock().saturating_duration_since(asked) < ASKED_EVERY {
+            continue;
+        }
+        // A start whose arrival began no session is waited for no
+        // longer. One whose arrival still runs there is only slow,
+        // but for one with nothing whole to begin from.
+        let (arriving, unbegun) = asked_after(hands, to, &silent, &there);
+        asked = clock();
+        let mut ended = Vec::new();
+        if unbegun.is_empty() {
+            if more {
+                continue;
+            }
+            let unended;
+            (ended, unended) = end_unheld(hands, (quest, to), (watched, &mut there), &arriving);
             if ended.is_empty() && !arriving.is_empty() {
                 hands.wait_afresh();
                 if hands.wait() {
@@ -209,32 +271,70 @@ pub(super) fn answered(
             if ended.is_empty() && hands.stopped() {
                 let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
                 let unheld = unheld(hands, (quest, here, to), watched, &silent);
-                return Err(format!(
+                let stopped = format!(
                     "{} started on {to}, but {here}'s node stopped before it could see them run, \
                      so look with `mycelium sessions` once it is back{unheld}",
                     addresses.join(", ")
-                ));
+                );
+                return Err(stopped.into());
             }
-            let (given, rest): (Vec<&Arrived>, Vec<&Arrived>) = silent
-                .iter()
-                .copied()
-                .partition(|one| ended.contains(&one.session.as_str()));
-            let given = given.iter().map(|one| given_back(one, (quest, here, to)));
-            let each: Vec<String> = given
-                .chain((rest.iter()).map(|one| never_ran(one, record_there(&there, to, one), to)))
-                .collect();
-            let unread = unread
-                .map(|error| format!("; the last look at what runs failed: {error}"))
-                .unwrap_or_default();
-            let owed = crossed.ended_said(quest, to);
-            let unheld = unheld(hands, (quest, here, to), watched, &rest);
-            return Err(format!(
-                "{}{unread}{owed}{unheld}; a carry asked again carries only the hypha's \
-                 trees and won't say whether they run, so look with `mycelium sessions`",
-                each.join("; ")
-            ));
         }
+        let names = (quest, here, to);
+        let waited = (unread, &crossed);
+        let back = (&ended[..], &unbegun[..]);
+        return Err(unseen(
+            hands,
+            names,
+            (watched, &there),
+            (&silent, back),
+            waited,
+        ));
     }
+}
+
+/// Why a wait to see `silent` run on `to` failed, they being started
+/// there and never seen to run: of each whose arrival was `ended` at
+/// this carry's asking, that it was given back ([`given_back`]); of
+/// each whose arrival `to`'s node says is `unbegun`, that
+/// ([`began_none`]); and of the rest, where to see why
+/// ([`never_ran`]), their record on `to` being among `there`. Those
+/// given back or unbegun are said first. After them, that the last
+/// look at what runs went `unread`, what of `quest` had yet to cross
+/// (`crossed`), and which done files `to` never said it holds
+/// ([`unheld`]). It arose on `to` where any is unbegun, as only
+/// `to`'s node says that, and that is said of no other failure.
+fn unseen(
+    hands: &mut impl Hands,
+    (quest, here, to): (&str, &str, &str),
+    (watched, there): (Option<Watched<'_>>, &[Session]),
+    (silent, (ended, unbegun)): (&[&Arrived], (&[&str], &[&Arrived])),
+    (unread, crossed): (Option<String>, &Crossed),
+) -> Unseen {
+    let began_none_of = |one: &Arrived| unbegun.iter().any(|it| it.session == one.session);
+    let back = |one: &&Arrived| began_none_of(one) || ended.contains(&one.session.as_str());
+    let (back, rest): (Vec<&Arrived>, Vec<&Arrived>) = silent.iter().copied().partition(back);
+    let back = back.iter().map(|one| {
+        if began_none_of(one) {
+            began_none(one, (here, to))
+        } else {
+            given_back(one, (quest, here, to))
+        }
+    });
+    let each: Vec<String> = back
+        .chain((rest.iter()).map(|one| never_ran(one, record_there(there, to, one), to)))
+        .collect();
+    let unread = unread
+        .map(|error| format!("; the last look at what runs failed: {error}"))
+        .unwrap_or_default();
+    let owed = crossed.ended_said(quest, to);
+    let unheld = unheld(hands, (quest, here, to), watched, &rest);
+    let why = format!(
+        "{}{unread}{owed}{unheld}; a carry asked again carries only the hypha's trees and \
+         won't say whether they run, so look with `mycelium sessions`",
+        each.join("; ")
+    );
+    let arose = (!unbegun.is_empty()).then_some(Arose::There);
+    Unseen { why, arose }
 }
 
 /// What is said, in the carry's line and as a log line too, of the done
@@ -364,6 +464,19 @@ fn given_back(one: &Arrived, (quest, here, to): (&str, &str, &str)) -> String {
     )
 }
 
+/// What is said of `one`, whose arrival on `to` that machine's node
+/// says began no session: who said so, and who starts its session
+/// again, which is the node of `here` and never this carry, as the
+/// node alone keeps what a start asked there may have left.
+fn began_none(one: &Arrived, (here, to): (&str, &str)) -> String {
+    format!(
+        "{} started on {to}, but {to}'s node says its arrival there began no session, so \
+         this wait is over; {here}'s node starts it on {here} again once {to}'s node says \
+         so to {here}'s node",
+        one.address
+    )
+}
+
 /// Whether `there`, the record on the machine `one` started on, reads
 /// parked under the hold that start made: only a pi that took the
 /// session up parks it, and that hold keeps it to wake.
@@ -371,30 +484,39 @@ fn parked_as_started(there: &Session, one: &Arrived) -> bool {
     parked(there, None) && there.held.as_deref() == Some(one.held.as_str())
 }
 
-/// Those of `silent`, started on `to` and not seen
-/// to run there, whose arrival `to`'s node says still runs: its no,
-/// asked whether the arrival began no session ([`Hands::arrival_said`]),
-/// ends as one of a hold that runs does ([`HOLD_RUNS`]). It is that
-/// node's reading of its own holds, never the arrival's words, and any
-/// other answer is none of these. They are asked as a wait for them
-/// runs out, and of none once the node these hands are of has stopped,
-/// since a stopped node puts no ask to a link. One whose pi ended
-/// there ([`died`]) is asked after by none: its arrival ended with it.
-fn still_arriving<'a>(
+/// Those of `silent`, started on `to` and not seen to run there,
+/// whose arrival `to`'s node says still runs, and those whose arrival
+/// it says began no session, asked that of each
+/// ([`Hands::arrival_said`]). One still runs where that node's no
+/// ends as one of a hold that runs does ([`HOLD_RUNS`]), and began
+/// none where it says yes ([`BEGAN_NONE`]). It is that node's reading
+/// of its own holds, never the arrival's words, and any other answer
+/// is neither. They are asked as a wait for them goes on and as it
+/// runs out, and of none once the node these hands are of has
+/// stopped, since a stopped node puts no ask to a link. One whose pi
+/// ended there ([`died`]) is asked after by none: its arrival ended
+/// with it.
+fn asked_after<'a>(
     hands: &mut impl Hands,
     to: &str,
     silent: &[&'a Arrived],
     there: &[Session],
-) -> Vec<&'a Arrived> {
+) -> (Vec<&'a Arrived>, Vec<&'a Arrived>) {
+    let (mut arriving, mut unbegun) = (Vec::new(), Vec::new());
     if hands.stopped() {
-        return Vec::new();
+        return (arriving, unbegun);
     }
-    silent
-        .iter()
-        .filter(|one| !died(one, record_there(there, to, one)))
-        .filter(|one| (hands.arrival_said(to, one)).is_some_and(|no| no.ends_with(HOLD_RUNS)))
-        .copied()
-        .collect()
+    for one in silent {
+        if died(one, record_there(there, to, one)) {
+            continue;
+        }
+        match hands.arrival_said(to, one) {
+            Some(yes) if yes == BEGAN_NONE => unbegun.push(*one),
+            Some(no) if no.ends_with(HOLD_RUNS) => arriving.push(*one),
+            _ => {}
+        }
+    }
+    (arriving, unbegun)
 }
 
 /// The record on `to`, among `there`, of the session `one` started as.
