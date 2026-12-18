@@ -6899,11 +6899,15 @@ Three seams shape a link:
   no machine for it. That node takes it as an agent's start whichever
   machine dialled: stopped where the person stopped agents' starts,
   counted and limited, and strict but where the machine keeps a proven
-  relay's agent fence (above). Such a start may say in its `asked`
-  the quest the asking machine's node gave this machine to write on
-  its own word, for the lane it starts: `"gives": ID` (The Socket,
-  `"Start"`). This end weighs that quest before its node is handed
-  anything. One this machine shares in its own right is weighed no
+  relay's agent fence (above). Such a start from a node from before
+  this may say in its `asked` the quest the asking machine's node
+  gave this machine to write on its own word, for the lane it
+  starts: `"gives": ID` (The Socket, `"Start"`). Only a node from
+  before this gives so, since a quest takes no second session (The
+  Worker Socket, a sprout's `quest`); this end reads the key
+  wherever it is said. It
+  weighs that quest before its node is handed anything. One this
+  machine shares in its own right is weighed no
   further: the lane starts as one that said nothing, and no mark is
   made. Any other is taken on the asking machine's own word as a
   session's own arrival is, above, and on its terms: this machine

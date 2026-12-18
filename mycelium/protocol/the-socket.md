@@ -6862,10 +6862,12 @@ counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
 
-Where a worker machine's node relays a sprout to a worker machine
-beside it, and gave that machine the quest the lane works to write
-on its own word (The Worker Socket, a sprout's `quest`), `asked`
-says `"gives": ID` beside its other keys: that quest's id. It is the
+Where a worker machine's node from before this relays a sprout to
+a worker machine beside it, and gives that machine the quest the
+lane works to write on its own word, `asked` says `"gives": ID`
+beside its other keys: that quest's id. Only such a node gives so
+(The Worker Socket, a sprout's `quest`), so no other says the key.
+It is the
 node's word and no asker's: nothing asked at either of a node's
 sockets sets it, and a node keeps none of one relayed to it. It is
 held to an `asked` otherwise kept, of a cell's ask and as a quest's
@@ -7969,9 +7971,30 @@ before anything is asked, saying `mycelium sprout: --typed is left
 out, since WHY: the lane is asked all the same and is told nothing
 of what was typed`. `quest` is the quest its session works, by that
 quest's id (`mycelium sprout --quest`), as a worker's sprout names
-one and on its terms (The Worker Socket), but that a sprout asked
-here gives no machine the quest: the node shares no quest and
-judges nothing of whose it is. The session is told `Work them in
+one and on its terms (The Worker Socket). One that names a quest a
+session this node holds extends is refused as it is there, in the
+same words and before who asks is read, whoever asks: home holds
+every session of its realm whole, so it sees one that extends the
+quest on any machine a link reaches. The log says `a sprout is
+refused at the node's socket: the hypha it names is one a session
+extends`. The start the node asks itself for a desk that has no
+cell is not held to this: what staffs a desk is its feeder's to
+judge. A plain `"Start"` here whose command opens a new pi told the
+quest to load, `QUEST_WORKFLOW_AUTOLOAD_ID=ID` among the variables
+a harness's held spawn sets, is as much that quest's second
+session, and is refused in the same words before anything starts,
+with no line in the log. One the person asks himself is refused
+nothing and starts: the refusal's way is a sprout, which a cell
+takes and a hand at a launcher can't. A start that reopens a
+session, as a
+regrow's, a carry's arrival and one the node brings back are, opens
+no new pi and is refused nothing by this; nor is a sprout or a
+start asked under a name (`once`) by which the node holds a start,
+as there, so an ask again is answered the session its first ask
+began. KNOWN WRONG: a start
+relayed here from another machine is not held to this by the node
+it lands on, and `mycelium fork` begins a second session on its
+source's quest. The session is told `Work them in
 hypha ID: extend it now, with hypha extend ID, and make none. If that
 is refused, say so to FROM in the refusal's own words and do
 nothing more.` in place of the words that have it make a quest,

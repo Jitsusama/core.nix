@@ -1209,6 +1209,9 @@ The harness mesh's messages and presence, carried between machines:
   so a realm of thousands of sessions still fits a screen: the
   worrying first, then the busiest few, then one row
   counting the rest; `--all` unfolds it, and a name opens any one.
+  Where more than one living session works on one hypha, each is
+  drawn by what it says it works on, or by its title and the cell
+  that started it, so the list tells them apart.
   `mycelium cells --standing needs-you,stuck` lists only the cells
   standing so. Into a pipe, as `watch` and `less` read it, swarm's,
   networks' and cells' tables, and machines' asked for with `-o
