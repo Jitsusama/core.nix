@@ -28,7 +28,12 @@
 #   empty), its labels and their fingerprint, asked for those fields
 #   alone; 404 of a VM the cloud doesn't find and 503 where it can't be
 #   asked. `GET disks/NAME` says the disk's id and when it was last
-#   attached and detached, or 404. `GET instances` says the name,
+#   attached and detached, or 404; asked for `sourceImageId,id`, as a
+#   make asks of the boot disk it made, it says those, and asked for
+#   `sourceSnapshotId`, as of a data disk, that. `GET images/NAME` and
+#   `GET snapshots/NAME`, each asked of the project and of no zone, say
+#   the id and the size of its disk, or 404 of one the stand-in cloud
+#   refuses. `GET instances` says the name,
 #   status and id of each VM in the zone, asked for those alone, of at
 #   most 500 and by the filter for the names machines here open with;
 #   while $LIST_IN_PART is set it says a next page's token too, as of a
@@ -197,10 +202,18 @@ for nth in "${!urls[@]}"; do
   [[ "${rest}" != "${url}" ]] || refuse "asked of ${url}, which is no project's of Compute Engine's API"
   project=${rest%%/*}
   rest=${rest#*/}
-  [[ "${rest}" = zones/*/* ]] || refuse "asked of ${url}, which is in no zone"
-  rest=${rest#zones/}
-  zone=${rest%%/*}
-  rest=${rest#*/}
+  # An image and a snapshot are no zone's: asked as global/KIND/NAME,
+  # each is read on as `KIND NAME` with no zone.
+  if [[ "${rest}" = global/images/* || "${rest}" = global/snapshots/* ]]; then
+    zone=
+    rest=${rest#global/}
+    rest=${rest/\// }
+  else
+    [[ "${rest}" = zones/*/* ]] || refuse "asked of ${url}, which is in no zone"
+    rest=${rest#zones/}
+    zone=${rest%%/*}
+    rest=${rest#*/}
+  fi
   query=
   if [[ "${rest}" = *\?* ]]; then
     query=${rest#*\?}
@@ -281,8 +294,39 @@ for nth in "${!urls[@]}"; do
       answer 503 "$(error 503 "The service is currently unavailable.")"
     fi
     ;;
+  "GET images "* | "GET snapshots "*)
+    kind=${rest%% *}
+    name=${rest#* }
+    [[ "&${query}&" = *"&fields=id,diskSizeGb&"* ]] ||
+      refuse "asked of ${kind} for ${query}, not the fields the provider reads"
+    if body=$(cloud "${kind}" describe "${name}" "--project=${project}" '--format=value(id,diskSizeGb)' 2>/dev/null); then
+      answer 200 "$(jq -Rc 'split("\t") | {id: .[0], diskSizeGb: .[1]}' <<<"${body}")"
+    else
+      answer 404 "$(error 404 "The resource 'projects/${project}/global/${kind}/${name}' was not found")"
+    fi
+    ;;
   "GET disks/"*)
     name=${rest#disks/}
+    # A make reads the disks of the VM it made: the boot disk's image
+    # and id, and the data disk's snapshot.
+    if [[ "&${query}&" = *"&fields=sourceImageId,id&"* ]]; then
+      if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(sourceImageId,id)' 2>/dev/null); then
+        answer 200 "$(jq -Rc 'split("\t") | {id: .[1], sourceImageId: .[0]}' <<<"${body}")"
+      else
+        answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+      fi
+      rm -f "${said}"
+      continue
+    fi
+    if [[ "&${query}&" = *"&fields=sourceSnapshotId&"* ]]; then
+      if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" '--format=value(sourceSnapshotId)' 2>/dev/null); then
+        answer 200 "$(jq -Rc '{sourceSnapshotId: .}' <<<"${body}")"
+      else
+        answer 404 "$(error 404 "The resource 'projects/${project}/zones/${zone}/disks/${name}' was not found")"
+      fi
+      rm -f "${said}"
+      continue
+    fi
     [[ "&${query}&" = *"&fields=id,lastAttachTimestamp,lastDetachTimestamp&"* ]] ||
       refuse "asked of a disk for ${query}, not the fields the provider reads"
     if body=$(cloud disks describe "${name}" "--project=${project}" "--zone=${zone}" --format=json 2>/dev/null); then

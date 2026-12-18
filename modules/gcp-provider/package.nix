@@ -28,7 +28,8 @@
   # API, asked in gcloud's own words (`auth print-access-token
   # --impersonate-service-account=NAME`), which a start and a stop then
   # ask the cloud by over HTTPS, in about a second where gcloud's calls
-  # took sixteen (api.sh); or none, which leaves every call to gcloud.
+  # took sixteen, and a make reads the cloud by around its create
+  # (api.sh); or none, which leaves every call to gcloud.
   apiToken ? null,
   # Put first on the path, for the gcloud that makes, finds and deletes
   # machines; none leaves the path as it's found.

@@ -203,6 +203,13 @@ let
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
       ${lib.getExe (provider script)}
   '';
+  # The check's commands for a make's reads by Compute Engine's API,
+  # given the provider's script: the same two providers.
+  makes = script: ''
+    ${lib.getExe pkgs.bash} ${./a-make-reads-the-cloud-by-its-api.sh} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
+      ${lib.getExe (provider script)}
+  '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.
   tunnels = script: ''
@@ -580,7 +587,7 @@ onLinux {
   # an error is never asked of gcloud, and the token is in no file. At
   # the most a start counts by a list asked of the API beside its
   # reads, or by one kept within ten minutes, and refuses nothing on a
-  # kept one alone; a make counts by gcloud's fresh list always
+  # kept one alone; a make counts by a fresh list always
   # (modules/gcp-provider/a-start-reaches-the-cloud-by-its-api.sh).
   a-start-reaches-the-cloud-by-its-api =
     pkgs.runCommandLocal "a-start-reaches-the-cloud-by-its-api" inputs
@@ -588,6 +595,19 @@ onLinux {
         ${starts ./provider.sh}
         touch $out
       '';
+
+  # A provider built with that token program reads what a make asks of
+  # the cloud around its create by the API: the image, the data
+  # snapshot and, at the most, the list it counts by in one curl before
+  # the create, and the disks it made in one after, gcloud asked for
+  # the create alone; each guard holds on what the API said, what the
+  # API doesn't answer for is gcloud's with a line in `stops` saying
+  # why, and how long the make took is written there
+  # (modules/gcp-provider/a-make-reads-the-cloud-by-its-api.sh).
+  a-make-reads-the-cloud-by-its-api = pkgs.runCommandLocal "a-make-reads-the-cloud-by-its-api" inputs ''
+    ${makes ./provider.sh}
+    touch $out
+  '';
 
   # Each stop, start and release is said to the node by `mycelium made`
   # once, the provider and its asker named, a release written down in

@@ -1,7 +1,8 @@
 # shellcheck shell=bash # package.nix reads it into provider.sh, before its dispatch.
 # gcp-provider's road to Compute Engine's API over HTTPS, which a start
-# and a stop take in place of gcloud where package.nix names a program
-# that says the agents' account's token.
+# and a stop take in place of gcloud, and a make for what it reads
+# around its create, where package.nix names a program that says the
+# agents' account's token.
 #
 # Each call of gcloud is a Python process that mints a token of its own,
 # three to four seconds before the cloud hears anything. A start made
@@ -30,6 +31,15 @@
 # and a start that had none of its own asks it afresh behind its wait
 # on the cloud, where it costs the verb nothing, as a stop does once
 # its VM has stopped.
+#
+# A make asked gcloud four or five times around its create: the list
+# where the places reach the most, the image it boots, the snapshot
+# its data disk is filled of, and after the create the two disks made,
+# each 2.4 to 2.5 s at home on 18 December where the API answered the
+# same reads in 0.26 to 0.32 s. So a make reads them by this road too:
+# the image, the snapshot and the list in one curl before it takes
+# make's lock, and the two disks in one after its create. The create
+# itself is gcloud's still.
 #
 # The token is the agents' account's, as every gcloud call here acts
 # (provider.sh's `acts_as`), said by the token program for this one
@@ -80,6 +90,22 @@ api_disk=
 # list was asked or had.
 api_listed=
 api_listed_at=
+# What the API said, as JSON, of the image and of the snapshot a make
+# asked it of, and of the boot disk and the data disk of the VM a make
+# made, each beside the name it was asked by; nothing of one it wasn't
+# asked of or didn't answer 200 and a JSON object of.
+api_image=
+api_image_of=
+api_snapshot=
+api_snapshot_of=
+api_boot=
+api_boot_of=
+api_data=
+api_data_of=
+# The places a list of the VMs here is held to naming one of, where
+# the verb read no VM of its own: a make's, each place here short of
+# its end.
+api_known=()
 
 # Words of another's, $1, as one printable line of at most 200
 # characters, for a line in `stops` or a refusal.
@@ -233,11 +259,26 @@ api_takes_lists() {
   done
   # The VM this verb read is in a zone asked, so a list without it is
   # no list of the VMs here, whatever the cloud answered it with: a
-  # filter it reads otherwise than it is written would list none.
-  [[ $'\n'"${lines}" = *$'\n'"${api_of}"$'\t'* ]] || {
-    api_unlisted="the cloud's API listed the VMs here without ${api_of}, which it read"
-    return 1
-  }
+  # filter it reads otherwise than it is written would list none. A
+  # make reads no VM, and the zones it lists are those the places
+  # short of their end keep, so its list is held to naming one of
+  # those: a list of none of them would refuse a make at the most.
+  if [[ -n "${api_of}" ]]; then
+    [[ $'\n'"${lines}" = *$'\n'"${api_of}"$'\t'* ]] || {
+      api_unlisted="the cloud's API listed the VMs here without ${api_of}, which it read"
+      return 1
+    }
+  else
+    some=
+    for each in "${api_known[@]}"; do
+      [[ -z "${each}" || $'\n'"${lines}" != *$'\n'"${each}"$'\t'* ]] || some=${each}
+      [[ -z "${some}" ]] || break
+    done
+    [[ -n "${some}" ]] || {
+      api_unlisted="the cloud's API listed the VMs here without one place short of its end"
+      return 1
+    }
+  fi
   api_listed=${lines}
   api_listed_at=${asked}
 }
@@ -301,6 +342,120 @@ api_reads() {
   api_vm=${said[0]}
   api_disk=${said[2]}
   ((${#zones[@]} == 0)) || api_takes_lists 4 "${asked}" "${zones[@]}" || true
+}
+
+# Whether the answer api_said holds at its entry $1 is 200 and a JSON
+# object.
+api_answered() {
+  [[ "${api_said[$1 + 1]:-}" = 200 ]] && jq -e 'type == "object"' <<<"${api_said[$1]}" >/dev/null 2>&1
+}
+
+# Reads by the API, in one curl, what a make asks of the cloud before
+# its create: the image $1 and the snapshot $2, each its id and the
+# size of its disk, one left empty or of no name the cloud gives being
+# asked for nothing, and the VMs here in each zone named after, which
+# api_takes_lists keeps where the list is whole and names one of
+# api_known. Keeps what the cloud said of the image and the snapshot
+# it answered 200 and a JSON object of. Whatever it didn't so answer is
+# gcloud's to ask, which says a refusal in its own words: said in
+# api_left, as in api_unlisted of the list. Fails where no token is
+# said, leaving the whole make to gcloud.
+api_reads_make() {
+  local image=$1 snapshot=$2 asked at=0 within=20 urls=() left=()
+  local global=${api}/projects/${project}/global named='^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$'
+  shift 2
+  api_left=
+  api_of=
+  api_image=
+  api_image_of=
+  api_snapshot=
+  api_snapshot_of=
+  api_listed=
+  api_listed_at=
+  api_unlisted=
+  api_signs_in || return 1
+  [[ "${image}" =~ ${named} ]] || image=
+  [[ "${snapshot}" =~ ${named} ]] || snapshot=
+  [[ -z "${image}" ]] || urls+=("${global}/images/${image}?prettyPrint=false&fields=id,diskSizeGb")
+  [[ -z "${snapshot}" ]] || urls+=("${global}/snapshots/${snapshot}?prettyPrint=false&fields=id,diskSizeGb")
+  api_list_urls "$@" || set --
+  ((${#urls[@]} + ${#api_urls[@]})) || return 0
+  printf -v asked '%(%s)T' -1
+  # As a start's reads: ten seconds where a list rides them.
+  ((${#api_urls[@]} == 0)) || within=10
+  api_asks "${within}" -- "${urls[@]}" "${api_urls[@]}"
+  if [[ -n "${image}" ]]; then
+    if api_answered "${at}"; then
+      api_image=${api_said[at]}
+      api_image_of=${image}
+    else
+      left+=("${api_said[at + 1]:-nothing} of the image")
+    fi
+    at=$((at + 2))
+  fi
+  if [[ -n "${snapshot}" ]]; then
+    if api_answered "${at}"; then
+      api_snapshot=${api_said[at]}
+      api_snapshot_of=${snapshot}
+    else
+      left+=("${api_said[at + 1]:-nothing} of the snapshot")
+    fi
+    at=$((at + 2))
+  fi
+  (($# == 0)) || api_takes_lists "${at}" "${asked}" "$@" || true
+  ((${#left[@]} == 0)) || {
+    printf -v api_left '%s and ' "${left[@]}"
+    api_left="the cloud's API answered ${api_left% and }${api_curl:+ (${api_curl})}"
+  }
+}
+
+# Reads by the API, in one curl and within $4 seconds, the disks of
+# the VM a make made, $1 in zone $2: its boot disk's image and id, and
+# where $3 names one, its data disk's snapshot. Keeps what the cloud
+# said of each it answered 200 and a JSON object of, for the make to
+# judge as it judges gcloud's answers; one not so answered is gcloud's
+# to ask, said in api_left, and so is every one where this make was
+# said no token, of which nothing more is said.
+api_reads_made() {
+  local name=$1 zone=$2 data=$3 within=$4 at urls=() left=()
+  api_left=
+  api_boot=
+  api_boot_of=
+  api_data=
+  api_data_of=
+  [[ -n "${api_word}" && "${zone}" =~ ^[a-z0-9-]{1,40}$ ]] || return 0
+  at=${api}/projects/${project}/zones/${zone}/disks
+  urls=("${at}/${name}?prettyPrint=false&fields=sourceImageId,id")
+  [[ -z "${data}" ]] || urls+=("${at}/${data}?prettyPrint=false&fields=sourceSnapshotId")
+  api_asks "${within}" -- "${urls[@]}"
+  if api_answered 0; then
+    api_boot=${api_said[0]}
+    api_boot_of=${name}
+  else
+    left+=("${api_said[1]:-nothing} of its boot disk")
+  fi
+  if [[ -n "${data}" ]]; then
+    if api_answered 2; then
+      api_data=${api_said[2]}
+      api_data_of=${data}
+    else
+      left+=("${api_said[3]:-nothing} of its data disk")
+    fi
+  fi
+  ((${#left[@]} == 0)) || {
+    printf -v api_left '%s and ' "${left[@]}"
+    api_left="the cloud's API answered ${api_left% and }${api_curl:+ (${api_curl})}"
+  }
+}
+
+# The seconds, to the thousandth, since the second and microsecond $1,
+# as EPOCHREALTIME says them.
+api_since() {
+  local from=${1//[!0-9]/} to=${EPOCHREALTIME//[!0-9]/} took
+  [[ "${from}" =~ ^[0-9]{13,}$ ]] || return 0
+  took=$(((to - from) / 1000))
+  ((took >= 0)) || took=0
+  printf '%d.%03d' "$((took / 1000))" "$((took % 1000))"
 }
 
 # Lists by the API, with the token a read of this verb's was said, the

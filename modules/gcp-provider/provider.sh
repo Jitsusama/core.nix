@@ -576,7 +576,8 @@ listed_from=
 # else a start by the API waits on before the cloud hears it. So a
 # start alone, which sets reads_kept, may count by a list asked up to
 # ten minutes before (GEC99M d4e6b9e5): a make asks a fresh one
-# always, and so does a start that had none kept in those minutes.
+# always, of the API beside its own reads where it has that road, and
+# so does a start that had none kept in those minutes.
 # What the provider itself did since still counts as it does by a
 # fresh list: a place it started since is marked or keeps the
 # second it started in, one stopped since counts as running still, and
@@ -618,9 +619,10 @@ reads_kept_list() {
 # Asks Compute Engine, in one list and within twenty seconds, which VMs
 # here are stopped: a cloud that never answers holds a make or a start
 # no longer than that, and what it leaves unsaid counts every place. A
-# start that had the list of the cloud's API beside its reads (api.sh)
-# counts by that, and keeps it; one that had none there counts by the
-# kept list while it is read. Neither starts gcloud.
+# start or a make that had the list of the cloud's API beside its
+# reads (api.sh) counts by that, and keeps it; a start that had none
+# there counts by the kept list while it is read, which no make
+# reads. None of those starts gcloud.
 ask_stopped() {
   local answer had
   if had=$(api_lists); then
@@ -761,9 +763,12 @@ logged_images() {
 # that mustn't be skipped raises the floor in its own commit. The image
 # taken is the one gcp-image made, by the id its make logged, so one
 # deleted and made again under its name by anyone holding the project's
-# account is booted by no VM (ISXEG8's F18).
-logged_image() {
-  local logged taken described size answer listed number name id best named
+# account is booted by no VM (ISXEG8's F18). image_logged says which,
+# from the log alone; logged_image holds it to what the cloud says of
+# that name now, by its API where this make read the image there
+# (api.sh's api_reads_make) and by gcloud else.
+image_logged() {
+  local logged taken listed number name id best named
   named=$(image_ids) || named=
   taken=${image} logged='' number='' best=0
   if [[ -n "${named}" ]]; then
@@ -784,16 +789,29 @@ logged_image() {
   fi
   [[ "${logged}" =~ ^[0-9]+$ ]] ||
     fail "gcp-image's make logged no id for ${image} in ${images}: publish it again, logged there"
-  answer=$(mktemp)
-  described=$(gcloud compute images describe "${taken}" --project="${project}" \
-    --format='value(id,diskSizeGb)' 2>"${answer}") || described=
-  read -r described size <<<"${described}" || true
-  [[ "${described}" = "${logged}" ]] || {
-    described="${described:-unknown}: $(tr '\n' ' ' <"${answer}")"
+  printf '%s %s\n' "${logged}" "${taken}"
+}
+logged_image() {
+  local chosen logged taken described size answer
+  chosen=$(image_logged) || return 1
+  read -r logged taken <<<"${chosen}"
+  if [[ -n "${api_image_of}" && "${api_image_of}" = "${taken}" ]]; then
+    described=$(jq -r '[.id // "", .diskSizeGb // ""] | join(" ")' <<<"${api_image}" 2>/dev/null) || described=
+    read -r described size <<<"${described}" || true
+    [[ "${described}" = "${logged}" ]] ||
+      fail "${taken} is image ${described:-unknown} by the cloud's API, not the ${logged} gcp-image's make logged"
+  else
+    answer=$(mktemp)
+    described=$(gcloud compute images describe "${taken}" --project="${project}" \
+      --format='value(id,diskSizeGb)' 2>"${answer}") || described=
+    read -r described size <<<"${described}" || true
+    [[ "${described}" = "${logged}" ]] || {
+      described="${described:-unknown}: $(tr '\n' ' ' <"${answer}")"
+      rm -f "${answer}"
+      fail "${taken} is image ${described}, not the ${logged} gcp-image's make logged"
+    }
     rm -f "${answer}"
-    fail "${taken} is image ${described}, not the ${logged} gcp-image's make logged"
-  }
-  rm -f "${answer}"
+  fi
   # Compute Engine refuses a boot disk smaller than its image only at the
   # create, once the make's keys are made, so it's refused here, in words
   # that name the setting.
@@ -820,25 +838,68 @@ data_disk_words() {
   read -r snapshot kept <<<"${line}" || true
   [[ "${snapshot:-}" =~ ^[a-z]([-a-z0-9]{0,61}[a-z0-9])?$ && "${kept:-}" =~ ^[0-9]+$ ]] ||
     fail "${data_snapshot} names no snapshot and id, as NAME ID on one line"
-  answer=$(mktemp)
-  described=$(gcloud compute snapshots describe "${snapshot}" --project="${project}" \
-    --format='value(id,diskSizeGb)' 2>"${answer}") || described=
-  read -r described size <<<"${described}" || true
-  [[ "${described}" = "${kept}" ]] || {
-    described="${described:-unknown}: $(tr '\n' ' ' <"${answer}")"
+  # Described by the cloud's API where this make read the snapshot
+  # there (api.sh's api_reads_make), and by gcloud else.
+  if [[ -n "${api_snapshot_of}" && "${api_snapshot_of}" = "${snapshot}" ]]; then
+    described=$(jq -r '[.id // "", .diskSizeGb // ""] | join(" ")' <<<"${api_snapshot}" 2>/dev/null) || described=
+    read -r described size <<<"${described}" || true
+    [[ "${described}" = "${kept}" ]] ||
+      fail "${snapshot} is snapshot ${described:-unknown} by the cloud's API, not the ${kept} kept"
+  else
+    answer=$(mktemp)
+    described=$(gcloud compute snapshots describe "${snapshot}" --project="${project}" \
+      --format='value(id,diskSizeGb)' 2>"${answer}") || described=
+    read -r described size <<<"${described}" || true
+    [[ "${described}" = "${kept}" ]] || {
+      described="${described:-unknown}: $(tr '\n' ' ' <"${answer}")"
+      rm -f "${answer}"
+      fail "${snapshot} is snapshot ${described}, not the ${kept} kept"
+    }
     rm -f "${answer}"
-    fail "${snapshot} is snapshot ${described}, not the ${kept} kept"
-  }
-  rm -f "${answer}"
+  fi
   [[ "${size:-}" =~ ^[1-9][0-9]*$ ]] || fail "${snapshot} says no size of its disk"
   [[ "${size}" -le "${gib}" ]] || gib=${size}
   printf '%s %s\n' "${kept}" "--create-disk=name=${name}-${data_disk},device-name=${data_disk},size=${gib}GB,type=${data_type},auto-delete=yes,source-snapshot=${snapshot}"
 }
 
+# Asks the cloud's API, where package.nix names a token program, what
+# the make of $1 at the second $4 asks of the cloud before its create,
+# in one curl and before make's lock is taken, so no make waits on it:
+# the image it would boot and the snapshot its data disk would be
+# filled of, as the log and the kept file name them, and, where the
+# places alone reach the most, the VMs here. Each is judged where it
+# always was, by logged_image, data_disk_words and the count, so a
+# make refused is refused in the order and the words it was; what the
+# API didn't answer those ask of gcloud as they stood, and a line in
+# `stops` says why, $2 the asker and $3 what it said where that
+# differs.
+make_reads() {
+  local name=$1 asker=$2 now=$4 at as chosen taken='' line='' snapshot='' live
+  as=$3
+  [[ -n "${api_token}" ]] || return 0
+  chosen=$(image_logged 2>/dev/null) || chosen=
+  [[ -z "${chosen}" ]] || taken=${chosen#* }
+  [[ ! -e "${data_snapshot}" ]] || { line=$(<"${data_snapshot}"); } 2>/dev/null || line=
+  [[ "${line}" = *$'\n'* ]] || read -r snapshot _ <<<"${line}" || true
+  lists_matter "${now}"
+  live=$(live_places "${now}")
+  mapfile -t api_known <<<"${live}"
+  at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  api_reads_make "${taken}" "${snapshot}" "${zones_here[@]}" || {
+    printf '%s %s %s make goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" "${as}" >>"${stops}"
+    return 0
+  }
+  [[ -z "${api_left}" ]] ||
+    printf '%s %s %s make reads by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" "${as}" >>"${stops}"
+  [[ -z "${api_unlisted}" ]] ||
+    printf '%s %s %s make counts by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_unlisted}" "${as}" >>"${stops}"
+}
+
 make_machine() {
   local shape=${1:-} seconds type said asker name dir now until leaves_said zone answer lock created made_id
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
-  local make_by settle_by left asked=()
+  local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named=''
+  as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
   settle_by=$((make_by + settle_within))
@@ -960,6 +1021,11 @@ make_machine() {
   [[ -z "${builder}" ]] || room_words+=",room-builder=yes"
   dir=${places}/${name}
   mkdir -p "${places}"
+  # Its asker as `stops` says one, and what it said where that differs,
+  # as a start's lines say theirs.
+  by=$(printf '%s' "${said}" | tr -cd 'A-Za-z0-9_.-' | cut -c1-64)
+  [[ "${said}" = "${by}" ]] || printf -v as ' said %q' "${said:0:256}"
+  make_reads "${name}" "${by}" "${as}" "${now}"
   # Mycelium asks for makes at once, so two askers of one fold would each
   # pass the check before either was kept (ISXEG8 63a559fd): one make at a
   # time holds the places from the check until its own keeps its asker and
@@ -1038,6 +1104,13 @@ make_machine() {
     # own words write that file afresh.
     printf '%s %s\n' "${name}" "${zone}" >>"${dir}/asked"
     asked+=("${zone}")
+    # How long the make took to ask its create is written down where
+    # the API road is, as a start's is, with which list it counted by.
+    [[ -z "${api_token}" ]] || {
+      at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+      printf '%s %s %s make asked its create in %s %s s after it was asked%s%s\n' "${at}" "${name}" "${by}" \
+        "${zone}" "$(api_since "${began}")" "${listed_from:+, list ${listed_from}}" "${as}" >>"${stops}"
+    }
     left=$(wait_left "${create_within}")
     if made_id=$(within=${left} gcloud compute instances create "${name}" --project="${project}" \
       --zone="${zone}" --machine-type="${type}" \
@@ -1062,9 +1135,24 @@ make_machine() {
       # described, which may have been replaced since: Compute Engine
       # takes an image by its name alone, so one booted of another is
       # found here and deleted.
+      # Both disks are read in one curl where this make has a token
+      # of the cloud's API, and by gcloud, one call each, where it
+      # has none or the API didn't answer for one.
+      [[ "${data_kept}" = none ]] || data_named=${name}-${data_disk}
       left=$(wait_left 20 "${settle_by}")
-      answer=$(within=${left} gcloud compute disks describe "${name}" --project="${project}" \
-        --zone="${zone}" --format='value(sourceImageId,id)' 2>/dev/null) || answer=
+      api_reads_made "${name}" "${zone}" "${data_named}" "${left}"
+      [[ -z "${api_left}" ]] || {
+        at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        printf '%s %s %s make reads its disks by gcloud, %s%s\n' "${at}" "${name}" "${by}" "${api_left}" \
+          "${as}" >>"${stops}"
+      }
+      if [[ "${api_boot_of}" = "${name}" ]]; then
+        answer=$(jq -r '[.sourceImageId // "", .id // ""] | join(" ")' <<<"${api_boot}" 2>/dev/null) || answer=
+      else
+        left=$(wait_left 20 "${settle_by}")
+        answer=$(within=${left} gcloud compute disks describe "${name}" --project="${project}" \
+          --zone="${zone}" --format='value(sourceImageId,id)' 2>/dev/null) || answer=
+      fi
       read -r booted disk_id <<<"${answer}" || true
       if [[ ! "${made_id}" =~ ^[0-9]+$ || ! "${disk_id}" =~ ^[0-9]+$ ||
         "${booted}" != "${logged}" ]]; then
@@ -1077,9 +1165,13 @@ make_machine() {
       # alone and one made again under it since data_disk_words asked would
       # be this VM's data. It goes with the VM.
       if [[ "${data_kept}" != none ]]; then
-        left=$(wait_left 20 "${settle_by}")
-        filled=$(within=${left} gcloud compute disks describe "${name}-${data_disk}" --project="${project}" \
-          --zone="${zone}" --format='value(sourceSnapshotId)' 2>/dev/null) || filled=
+        if [[ "${api_data_of}" = "${data_named}" ]]; then
+          filled=$(jq -r '.sourceSnapshotId // ""' <<<"${api_data}" 2>/dev/null) || filled=
+        else
+          left=$(wait_left 20 "${settle_by}")
+          filled=$(within=${left} gcloud compute disks describe "${name}-${data_disk}" --project="${project}" \
+            --zone="${zone}" --format='value(sourceSnapshotId)' 2>/dev/null) || filled=
+        fi
         if [[ "${filled}" != "${data_kept}" ]]; then
           unmake "${name}" "${asked[@]}"
           rm -rf "${dir}"
@@ -1092,6 +1184,11 @@ make_machine() {
       printf '%s\n' "${project}" >"${dir}/project"
       printf '%s\n' "${zone}" >"${dir}/zone"
       [[ ! -e "${dir}/room" ]] || rooms_say "${name}"
+      [[ -z "${api_token}" ]] || {
+        at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+        printf '%s %s %s made in %s %s s after it was asked%s\n' "${at}" "${name}" "${by}" "${zone}" \
+          "$(api_since "${began}")" "${as}" >>"${stops}"
+      }
       jq -nc --arg place "${name}" --arg until "${until}" \
         '{place: $place, machine: $place, until: $until}'
       return 0
