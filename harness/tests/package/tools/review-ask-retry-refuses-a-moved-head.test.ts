@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { askFunctions } from "./ask-source.ts";
+import { askFunctions } from "../../extensions/review-integration/rounds/ask-source.ts";
 
 /**
  * Where the retry asks whether the head moved against the round it

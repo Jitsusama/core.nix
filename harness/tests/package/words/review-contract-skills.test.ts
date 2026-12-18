@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { contractSkills } from "../../../../extensions/review-integration/tools/ask-reviewer.ts";
+import { contractSkills } from "../../../extensions/review-integration/tools/ask-reviewer.ts";
 
 /** Every round a prompt tells a participant to read a contract for. */
 const ROUNDS = ["council", "judge", "critique", "audit", "stack"] as const;
@@ -13,13 +13,7 @@ const FINDING_ROUNDS = ["council", "judge", "stack"] as const;
 /** The rounds that answer with positions and standings, not findings. */
 const OTHER_ROUNDS = ["critique", "audit"] as const;
 
-const root = join(
-	dirname(fileURLToPath(import.meta.url)),
-	"..",
-	"..",
-	"..",
-	"..",
-);
+const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 /**
  * The path `ask-reviewer.ts` builds, spelled the same way.
