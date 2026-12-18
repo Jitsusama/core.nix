@@ -11,6 +11,7 @@ mod chosen;
 mod documents;
 mod lines;
 mod runs;
+mod sensed;
 
 /// The quests the sessions of [`harbour_dialling`]'s node are on,
 /// HARBOR's last.

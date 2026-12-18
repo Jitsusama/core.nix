@@ -1,0 +1,111 @@
+//! A unit its source says stays on this machine, as a worker
+//! machine is told of it: open to the worker as its fence opens it,
+//! so the worker may ask of it, and a line of it told only where the
+//! judge of what leaves answers for the session it names. Which
+//! sessions that judge shows is its own cases'
+//! (`node/tests/shown/sensed.rs`); the node of these cases lists no
+//! session, so it shows none.
+
+use super::super::machines::asked_under;
+use super::*;
+use crate::declared::Kind;
+use crate::wire::Request;
+
+/// A line typed here to a session, and one typed on skiff, whose
+/// word the source leaves out of those that stay.
+const STAYS: &str = "typed/kestrel/AB12CD";
+const HELD_OPEN: &str = "typed/skiff/EF34GH";
+
+/// A table that says the lines typed under two words, kestrel's
+/// said to stay, each opened as `lists` says.
+fn typed(lists: &Value) -> Value {
+    let mut table = json!({"sources": {"typed": {
+        "units": [[["kestrel", "skiff"], "id"]],
+        "fields": {"at": "time", "chars": "count"},
+        "stays": ["kestrel"],
+    }}});
+    let (Some(table), Some(lists)) = (table.as_object_mut(), lists.as_object()) else {
+        panic!("a table and its lists are objects");
+    };
+    table.extend(lists.clone());
+    Value::Object(table.clone())
+}
+
+/// A reader's line of a line typed, as `unit` names its session.
+fn typed_line(unit: &str) -> Value {
+    json!({"unit": unit, "fields": {"at": "2026-12-16T14:00:00Z", "chars": "5"}})
+}
+
+/// What `shared` answers wren asking of `units` of the lines typed,
+/// each at the fence `fence` says, or with none said: its lines and
+/// the units it says are shut.
+fn asks_of_typed(
+    shared: &Shared<Memory>,
+    units: &[&str],
+    fence: Option<Kind>,
+) -> (Vec<Value>, Vec<String>) {
+    let units: Vec<String> = units.iter().map(|unit| (*unit).to_owned()).collect();
+    let asked = Request::MachineSenses {
+        machine: "wren".to_owned(),
+        source: "typed".to_owned(),
+        fences: (units.iter())
+            .filter_map(|unit| Some((unit.clone(), fence?)))
+            .collect(),
+        units,
+        after: 0,
+        ask: 0,
+        opened: 0,
+    };
+    match shared.answer(asked) {
+        Ok(Response::MachineSensed { lines, shut, .. }) => (lines, shut),
+        other => panic!("a worker machine's ask is answered what it senses: {other:?}"),
+    }
+}
+
+// Home's table opens that the person typed a line there to its own
+// cells, and so names it; a worker machine is told whatever home's
+// table names, at the fence the worker says, and a worker's
+// sessions can change what its node asks. So a source says which
+// of its words stay. Shut to every worker whole, what stayed left
+// no cell of the realm on one able to be told the person typed, of
+// any session. So a unit that stays is open to a worker as its
+// fence opens it, and what is held back is each line the judge of
+// what leaves doesn't answer for.
+#[tokio::test]
+async fn a_unit_that_stays_is_open_to_a_worker_machine_by_its_fence_and_told_unjudged_never() {
+    let table = typed(&json!({"open": ["typed/kestrel", "typed/skiff"]}));
+    for fence in [
+        None,
+        Some(Kind::Strict),
+        Some(Kind::Fence),
+        Some(Kind::None),
+    ] {
+        let dir = tempfile::tempdir().expect("a folder");
+        let shared = asked_under(dir.path(), &table);
+        let asked = ["typed/kestrel", STAYS, HELD_OPEN];
+        assert_eq!(
+            asks_of_typed(&shared, &asked, fence),
+            (Vec::new(), Vec::new()),
+            "what stays is open to a worker machine where the table opens it to every \
+             cell, by the word and by the unit beneath it, with the fence said as {fence:?}"
+        );
+        let taken = shared
+            .sensing
+            .tray
+            .found("typed", &[typed_line(STAYS), typed_line(HELD_OPEN)], 2_000)
+            .expect("lines of the lines typed");
+        assert_eq!(
+            (taken.moved, taken.unwanted, taken.refused),
+            (2, 0, 0),
+            "so each line is kept for the worker machine as it is said, and this node's \
+             reader goes on reading what the worker asks of"
+        );
+        assert_eq!(
+            asks_of_typed(&shared, &asked, fence),
+            (vec![typed_line(HELD_OPEN)], Vec::new()),
+            "and the worker is told the line of the word that doesn't stay, and never the \
+             one that does of a session nothing shows to be the realm's work, which is \
+             shut to it no more than told"
+        );
+    }
+}
