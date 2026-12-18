@@ -77,13 +77,12 @@ import {
 	TO_DO_ANSWER_LOST,
 	TO_DO_UNWRITTEN,
 	toDoGone,
-	unheldAnswer,
-	unheldText,
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import { fillPrompt } from "./fill-prompt.ts";
 import type { MeshState } from "./mesh.ts";
 import { createNoTurn } from "./no-turn.ts";
+import { toldInWords } from "./steer-cleared.ts";
 import { counts, countUntaken } from "./steer-counts.ts";
 import { steerAsks, steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
@@ -391,11 +390,11 @@ export function createSteerer(m: MeshState) {
 			try {
 				taken = waiting !== undefined && answerToDo(waiting, one);
 				// Their done on one nothing here holds is read by the session
-				// that has its hypha loaded, in words, where it settles nothing.
-				const unheld =
-					taken || !waiting ? undefined : unheldAnswer(waiting, one);
-				if (unheld !== undefined) {
-					noteToSession(m, unheldText(unheld), at.isIdle?.() ?? false);
+				// that has its hypha loaded, in words, where it settles nothing;
+				// so is their clear on a to-do, which settles none.
+				const words = taken || !waiting ? undefined : toldInWords(waiting, one);
+				if (words !== undefined) {
+					noteToSession(m, words, at.isIdle?.() ?? false);
 					taken = true;
 				}
 				// Said now and not at the clock's next tick, so no reader lists
