@@ -274,7 +274,7 @@ impl Count {
             ),
             None => format!(
                 "asks no more for its own machine to be stopped once its keeper releases \
-                 it: the file at {at} names no place for a keeper's word"
+                 it: the file at {at} doesn't arm it for that"
             ),
         };
         self.armed = now;
@@ -363,13 +363,24 @@ impl<S: Store> Shared<S> {
     }
 
     /// One reading by the file at `file`, taken as `owner`'s:
-    /// root's, but for a test. Where the count has run
-    /// ([`Count::takes`]) it keeps the asking's line and lays the
-    /// request ([`done`]); none is made while one is under way or
-    /// inside [`super::acts::ASKED_AGAIN_AFTER`] of the last.
-    pub(super) async fn released_as(
+    /// root's, but for a test, what keeps the machine up weighed as
+    /// a look's asking weighs it ([`Self::released_by`]).
+    pub(super) async fn released_as(&self, root: (&Path, u32), count: &mut Count, state: &Path) {
+        let weighs = |node: &Self| node.keeps_itself_up(Timestamp::now());
+        self.released_by(root, weighs, count, state).await;
+    }
+
+    /// One reading by the file at `file`, taken as `owner`'s, what
+    /// keeps the machine up weighed by `keeps`: the node's own
+    /// weighing, but for a test, since that reads the machine it
+    /// runs on. Where the count has run ([`Count::takes`]) it keeps
+    /// the asking's line and lays the request ([`done`]); none is
+    /// made while one is under way or inside
+    /// [`super::acts::ASKED_AGAIN_AFTER`] of the last.
+    pub(super) async fn released_by(
         &self,
         (file, owner): (&Path, u32),
+        keeps: impl FnOnce(&Self) -> Vec<String> + Send,
         count: &mut Count,
         state: &Path,
     ) {
@@ -377,8 +388,7 @@ impl<S: Store> Shared<S> {
         let read = tokio::task::spawn_blocking(move || read_as((&file, owner), &own, word_at))
             .await
             .unwrap_or_else(|error| (Err(error.to_string()), None));
-        let keeps = || self.keeps_itself_up(Timestamp::now());
-        let (due, said) = count.takes(read, keeps, Instant::now());
+        let (due, said) = count.takes(read, || keeps(self), Instant::now());
         for said in said {
             said!("{said}");
         }
@@ -392,17 +402,5 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(|error| Ended::Unlaid(error.to_string()));
         count.judged.end(&self.machine, Instant::now());
         said!("{}", said_of(&ended));
-    }
-
-    /// One reading as [`Self::released_as`] makes it, what keeps the
-    /// machine up weighed by `keeps`: not yet written.
-    pub(super) async fn released_by(
-        &self,
-        (_file, _owner): (&Path, u32),
-        _keeps: impl FnOnce(&Self) -> Vec<String> + Send,
-        _count: &mut Count,
-        _state: &Path,
-    ) {
-        todo!()
     }
 }
