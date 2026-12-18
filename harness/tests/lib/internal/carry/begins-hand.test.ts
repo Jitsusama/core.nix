@@ -102,7 +102,7 @@ describe("pi-carry begins, asked as a launcher asks it", () => {
 				why: `No start made again is led to ${SESSION}: 2 records of it lie beneath pi's sessions folder, and a start is led to one alone.`,
 			},
 		]);
-		expect(said[0]?.endsWith("\n")).toBe(true);
+		expect(said[0]).toMatch(/\n$/);
 	});
 
 	it.each([
