@@ -75,12 +75,17 @@ row this machine's config names laid over it (`lib/roles/settled.ts`):
   "watch": ["anthropic/claude-opus-5-5:medium"] } } } }
 ```
 
-The shipped row for `watch` names no candidate, so a session started
-on `role/watch` runs on the machine's default model unless its
-machine's config gives the role a row. The one setting measured for
-watching rested without a message its watch owed more often than the
-default did, and the row is filled once a measure names a setting
-that misses no more than the default.
+The shipped row for `watch` names Opus 5.5 at high and no second
+candidate, so a session started on `role/watch` on a machine that
+can't ask it runs on the machine's default model, unless its
+machine's config gives the role a row. The row was empty until a
+setting passed a bar set before any pass was read. Replayed on 1,175
+real passes of four sessions that wait and watch, Opus 5.5 at high
+rested without a message both of two blind judges call needed in 3
+passes, against 1 for Fable 5.2 at high, which those sessions ran on,
+asked again; the bar allowed 3. It passes at the bar's edge, and each
+cheaper setting measured missed more, so nothing follows it in the
+row.
 
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort
@@ -195,8 +200,8 @@ does once this pi was given the roles, and can ask one of the models
 this machine's table names for it, the kind's
 role goes as the model, `--model role/find`; on another machine,
 from a pi that holds none, or for a role whose row names nothing it
-can ask, as `watch` ships, it names what it would have with no kind
-said, and its answer says why.
+can ask, it names what it would have with no kind said, and its
+answer says why.
 
 A session started with `--model role/find` carries those words into
 every restart of it. Rolling a machine's harness back past roles
